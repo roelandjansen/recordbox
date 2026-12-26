@@ -2,8 +2,7 @@
 //! XML collection export (read-only).
 
 use crate::model::*;
-use lofty::file::{AudioFile, TaggedFileExt};
-use lofty::prelude::{Accessor, ItemKey};
+use crate::export::c_tags::{read_tags, TagText};
 use std::path::Path;
 
 pub fn read_track(path: &Path) -> Track {
@@ -22,68 +21,57 @@ pub fn read_track(path: &Path) -> Track {
             t.date_created = dt.format("%Y-%m-%d").to_string();
         }
     }
-    let Ok(tagged) = lofty::read_from_path(path) else {
-        t.title = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-        return t;
-    };
-    let props = tagged.properties();
-    t.duration = props.duration().as_secs_f64();
-    t.sample_rate = props.sample_rate().unwrap_or(0);
-    t.bitrate = props.audio_bitrate().unwrap_or(0);
-    t.bit_depth = props.bit_depth().unwrap_or(0) as u32;
-    if let Some(tag) = tagged.primary_tag().or_else(|| tagged.first_tag()) {
-        t.title = tag.title().map(|s| s.to_string()).unwrap_or_default();
-        t.artist = tag.artist().map(|s| s.to_string()).unwrap_or_default();
-        t.album = tag.album().map(|s| s.to_string()).unwrap_or_default();
-        t.genre = tag.genre().map(|s| s.to_string()).unwrap_or_default();
-        t.comment = tag.comment().map(|s| s.to_string()).unwrap_or_default();
-        t.year = tag.year().unwrap_or(0) as i32;
-        t.track_no = tag.track().unwrap_or(0) as i32;
-        t.disc_no = tag.disk().unwrap_or(0) as i32;
-        let g = |k: ItemKey| tag.get_string(&k).map(|s| s.to_string()).unwrap_or_default();
-        t.album_artist = g(ItemKey::AlbumArtist);
-        t.label = g(ItemKey::Label);
-        t.remixer = g(ItemKey::Remixer);
-        t.original_artist = g(ItemKey::OriginalArtist);
-        t.composer = g(ItemKey::Composer);
-        t.lyricist = g(ItemKey::Lyricist);
-        t.grouping = g(ItemKey::ContentGroup);
-        t.mix_name = g(ItemKey::TrackSubtitle);
-        let rd = g(ItemKey::RecordingDate);
-        if rd.len() >= 4 {
-            t.release_date = rd.clone();
-            if t.year == 0 {
-                t.year = rd[..4].parse().unwrap_or(0);
-            }
+    let tags = read_tags(path).unwrap_or_default();
+    let text = |kind| tags.text(kind).to_string();
+    t.duration = std::time::Duration::from_millis(tags.duration_ms).as_secs_f64();
+    t.sample_rate = tags.sample_rate;
+    t.bitrate = tags.bitrate;
+    t.bit_depth = tags.bit_depth;
+    t.title = text(TagText::Title);
+    t.artist = text(TagText::Artist);
+    t.album = text(TagText::Album);
+    t.genre = text(TagText::Genre);
+    t.comment = text(TagText::Comment);
+    t.album_artist = text(TagText::AlbumArtist);
+    t.label = text(TagText::Label);
+    t.remixer = text(TagText::Remixer);
+    t.original_artist = text(TagText::OriginalArtist);
+    t.composer = text(TagText::Composer);
+    t.lyricist = text(TagText::Lyricist);
+    t.grouping = text(TagText::Grouping);
+    t.mix_name = text(TagText::MixName);
+    t.track_no = tags.track as i32;
+    t.disc_no = tags.disc as i32;
+    t.year = tags.year as i32;
+    let date = tags.text(TagText::Date);
+    if date.len() >= 4 {
+        t.release_date = date.to_string();
+        if t.year == 0 {
+            t.year = date.get(..4).and_then(|y| y.parse().ok()).unwrap_or(0);
         }
-        let bpm = g(ItemKey::Bpm);
-        if let Ok(b) = bpm.trim().parse::<f64>() {
-            if b > 0.0 && b < 1000.0 {
-                t.bpm = b;
-            }
+    }
+    if let Ok(b) = tags.text(TagText::Bpm).trim().parse::<f64>() {
+        if b > 0.0 && b < 1000.0 {
+            t.bpm = b;
         }
-        let key = g(ItemKey::InitialKey);
-        if !key.is_empty() {
-            t.key = parse_key(&key);
-            t.key_text = key.trim().to_string();
+    }
+    let key = tags.text(TagText::Key);
+    if !key.is_empty() {
+        t.key = parse_key(key);
+        t.key_text = key.trim().to_string();
+    }
+    if let Some((data, png)) = &tags.picture {
+        let ext = if *png { "png" } else { "jpg" };
+        let mut h: u64 = 1469598103934665603;
+        for b in data.iter().step_by(7) {
+            h = (h ^ *b as u64).wrapping_mul(1099511628211);
         }
-        if let Some(pic) = tag.pictures().first() {
-            let data = pic.data();
-            let ext = match pic.mime_type() {
-                Some(lofty::picture::MimeType::Png) => "png",
-                _ => "jpg",
-            };
-            let mut h: u64 = 1469598103934665603;
-            for b in data.iter().step_by(7) {
-                h = (h ^ *b as u64).wrapping_mul(1099511628211);
-            }
-            h ^= data.len() as u64;
-            let out = crate::db::artwork_dir().join(format!("{h:016x}.{ext}"));
-            if !out.exists() {
-                let _ = std::fs::write(&out, data);
-            }
-            t.artwork = out.to_string_lossy().to_string();
+        h ^= data.len() as u64;
+        let out = crate::db::artwork_dir().join(format!("{h:016x}.{ext}"));
+        if !out.exists() {
+            let _ = std::fs::write(&out, data);
         }
+        t.artwork = out.to_string_lossy().to_string();
     }
     if t.title.trim().is_empty() {
         t.title = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
@@ -515,6 +503,43 @@ pub fn nearest_hot_color(rgb: [u8; 3]) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every field has a text of its own, so that none can be in the place of another.
+    #[test]
+    fn a_track_has_the_tags_of_its_file() {
+        let frames = [
+            ("TIT2", "Title"), ("TPE1", "Artist"), ("TALB", "Album"), ("TCON", "House"), ("TPE2", "Album artist"), ("TPUB", "Label"),
+            ("TPE4", "Remixer"), ("TOPE", "Original artist"), ("TCOM", "Composer"), ("TEXT", "Lyricist"), ("TIT1", "Grouping"),
+            ("TIT3", "Mix"), ("TDRC", "2024-05-31"), ("TKEY", " 8A "), ("TRCK", "3/12"), ("TPOS", "2"),
+        ];
+        let mut body = vec![];
+        for (id, text) in frames {
+            body.extend(id.bytes().chain([0, 0, 0, text.len() as u8 + 1, 0, 0, 3]).chain(text.bytes()));
+        }
+        body.extend(b"COMM\0\0\0\x0c\0\0\x03eng\0Comment");
+        let mut file = b"ID3\x04\0\0\0\0".to_vec();
+        file.extend([(body.len() >> 7) as u8, (body.len() & 127) as u8]);
+        file.extend(body);
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Some file.mp3");
+        std::fs::write(&path, &file).unwrap();
+        let t = read_track(&path);
+        let texts = [
+            &t.title, &t.artist, &t.album, &t.genre, &t.album_artist, &t.label, &t.remixer, &t.original_artist, &t.composer, &t.lyricist,
+            &t.grouping, &t.mix_name, &t.release_date, &t.key_text, &t.comment,
+        ];
+        assert_eq!(
+            texts,
+            ["Title", "Artist", "Album", "House", "Album artist", "Label", "Remixer", "Original artist", "Composer", "Lyricist", "Grouping", "Mix", "2024-05-31", "8A", "Comment"]
+        );
+        assert_eq!((t.year, t.track_no, t.disc_no, t.key), (2024, 3, 2, parse_key("8A")));
+        assert_eq!((t.file_size, t.file_type.as_str()), (file.len() as u64, "mp3"));
+
+        // What cannot be read has the name of its file.
+        std::fs::write(&path, "no music").unwrap();
+        assert_eq!(read_track(&path).title, "Some file");
+        assert_eq!(read_track(&dir.path().join("absent.flac")).title, "absent");
+    }
     #[test]
     fn parses_xml() {
         let x = r#"<?xml version="1.0" encoding="UTF-8"?>

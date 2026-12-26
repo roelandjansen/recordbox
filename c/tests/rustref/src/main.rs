@@ -58,6 +58,9 @@ mod c_drive;
 #[path = "../../../../app/src/export/c_notes.rs"]
 mod c_notes;
 
+#[path = "../../../../app/src/export/c_tags.rs"]
+mod c_tags;
+
 #[path = "../../../../app/src/export/c_export.rs"]
 mod c_export;
 
@@ -65,6 +68,8 @@ mod c_export;
 mod old_export;
 
 mod old_notes;
+
+mod old_tags;
 
 mod phrase {
     pub use crate::list::stand_ins::phrase_analysis::*;
@@ -444,6 +449,7 @@ fn main() {
             list::pictures(std::path::Path::new(&args[2]));
             return;
         }
+        "songs" => std::process::exit(!songs(args[2].parse().unwrap(), &args[3..]) as i32),
         "recover" => {
             old_drive::recover_device(std::path::Path::new(&args[2]));
             return;
@@ -540,4 +546,162 @@ fn main() {
         }
         other => panic!("unknown command {other}"),
     }
+}
+
+/// What is not the same in two results.
+fn unlike(a: &c_tags::Tags, b: &c_tags::Tags) -> Vec<String> {
+    let mut out = vec![];
+    let mut check = |name: String, x: String, y: String| {
+        if x != y {
+            out.push(format!("{name}: {x:.60} / {y:.60}"));
+        }
+    };
+    for (i, (x, y)) in a.texts.iter().zip(&b.texts).enumerate() {
+        check(format!("text {i}"), format!("{x:?}"), format!("{y:?}"));
+    }
+    let picture = |t: &c_tags::Tags| t.picture.as_ref().map(|(data, png)| (data.len(), *png)).unwrap_or_default();
+    for (name, x, y) in [
+        ("year", a.year, b.year),
+        ("track", a.track, b.track),
+        ("disc", a.disc, b.disc),
+        ("sample rate", a.sample_rate, b.sample_rate),
+        ("bitrate", a.bitrate, b.bitrate),
+        ("bit depth", a.bit_depth, b.bit_depth),
+        ("duration", a.duration_ms as u32, b.duration_ms as u32),
+    ] {
+        check(name.into(), x.to_string(), y.to_string());
+    }
+    check("picture".into(), format!("{:?}", picture(a)), format!("{:?}", picture(b)));
+    if a.picture != b.picture && picture(a) == picture(b) {
+        check("picture bytes".into(), "one".into(), "other".into());
+    }
+    out
+}
+
+/// Numbers that look random, and are the same each time.
+struct Dice(u64);
+
+impl Dice {
+    fn below(&mut self, n: usize) -> usize {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        (self.0 >> 16) as usize % n.max(1)
+    }
+}
+
+/// Changes a few bytes, takes some out, puts some in, or cuts the end off; mostly where the tags are.
+fn damage(b: &mut Vec<u8>, dice: &mut Dice) {
+    for _ in 0..=dice.below(3) {
+        let near = [64, 512, 4096, b.len()][dice.below(4)].min(b.len());
+        let at = if dice.below(4) == 0 { b.len() - near + dice.below(near) } else { dice.below(near) };
+        if at >= b.len() {
+            continue;
+        }
+        match dice.below(12) {
+            0..=3 => b[at] = dice.below(256) as u8,
+            4..=6 => b[at] ^= 1 << dice.below(8),
+            7 => b[at] = [0, 0xff, 1, 0x7f, b'/', b' '][dice.below(6)],
+            8 => drop(b.drain(at..(at + 1 + dice.below(8)).min(b.len()))),
+            9 => drop(b.splice(at..at, (0..=dice.below(8)).map(|i| i as u8))),
+            10 => b[at] = b[at].wrapping_add(1),
+            _ => b.truncate(at),
+        }
+    }
+}
+
+/// Compares the C reader of tags with the crate the app used before, for each file, and for `count`
+/// damaged copies of each. Where Rust reads a file, C has to give the same.
+fn songs(count: usize, files: &[String]) -> bool {
+    std::panic::set_hook(Box::new(|_| {}));
+    let results: Vec<_> = std::thread::scope(|scope| {
+        let threads: Vec<_> = files.iter().map(|f| scope.spawn(move || song(count, f))).collect();
+        threads.into_iter().map(|t| t.join().unwrap()).collect()
+    });
+    let mut sum = [0; 5];
+    for (f, (counts, messages)) in files.iter().zip(&results) {
+        for (a, b) in sum.iter_mut().zip(counts) {
+            *a += b;
+        }
+        for m in messages {
+            println!("{f} {m}");
+        }
+    }
+    let [same, different, only_c, neither, more] = sum;
+    println!("tags of {} files and {} damaged copies: {same} the same, {different} different, {only_c} only read in C, {neither} not at all, {more} with more in C", files.len(), files.len() * count);
+    // Of the files as they are, none may differ. Of the badly damaged ones a few do, where a length is wrong
+    // and each program guesses in its own way what belongs to what.
+    let whole = results.iter().flat_map(|r| &r.1).filter(|m| m.starts_with("copy 0:")).count();
+    whole == 0 && different * 500 <= files.len() * count
+}
+
+/// Takes over what Rust has not got at all. True if there is anything.
+fn fill(old: &mut c_tags::Tags, new: &c_tags::Tags) -> bool {
+    let before = old.clone();
+    let date = old.texts[c_tags::TagText::Date as usize].is_empty();
+    for (a, b) in old.texts.iter_mut().zip(&new.texts) {
+        if a.is_empty() {
+            a.clone_from(b);
+        }
+    }
+    if old.year == 0 || date {
+        old.year = new.year;
+    }
+    for (a, b) in [(&mut old.track, new.track), (&mut old.disc, new.disc), (&mut old.sample_rate, new.sample_rate), (&mut old.bitrate, new.bitrate), (&mut old.bit_depth, new.bit_depth)] {
+        if *a == 0 {
+            *a = b;
+        }
+    }
+    if old.duration_ms == 0 {
+        old.duration_ms = new.duration_ms;
+    }
+    if old.picture.is_none() {
+        old.picture.clone_from(&new.picture);
+    }
+    *old != before
+}
+
+fn song(count: usize, file: &str) -> ([usize; 5], Vec<String>) {
+    let path = std::path::Path::new(file);
+    let whole = std::fs::read(path).unwrap();
+    let (mut counts, mut messages) = ([0; 5], vec![]);
+    let copy = std::env::temp_dir().join(format!("songs-{}-{}", std::process::id(), path.file_name().unwrap().to_string_lossy()));
+    let mut dice = Dice(whole.iter().fold(88172645463325252, |h, b| (h ^ *b as u64).wrapping_mul(1099511628211)) | 1);
+    for i in 0..=count {
+        let mut b = whole.clone();
+        if i > 0 {
+            damage(&mut b, &mut dice);
+        }
+        std::fs::write(&copy, &b).unwrap();
+        let place = match (c_tags::read_tags(&copy), old_tags::read_tags(&copy)) {
+            (Some(new), Some(mut old)) => {
+                let lost = fill(&mut old, &new);
+                let unlike = unlike(&new, &old);
+                // It puts four bits of the length of FLAC in the wrong place; more than a day needs them.
+                let day = file.ends_with(".flac") && new.duration_ms > 86_400_000;
+                if !unlike.is_empty() && !day {
+                    messages.push(format!("copy {i}: {}", unlike.join(", ")));
+                    1
+                } else if lost {
+                    4
+                } else {
+                    0
+                }
+            }
+            (None, Some(_)) => {
+                messages.push(format!("copy {i}: not read in C"));
+                1
+            }
+            (Some(_), None) => 2,
+            (None, None) => 3,
+        };
+        counts[place] += 1;
+        if place == 1 {
+            if let Ok(dir) = std::env::var("KEEP") {
+                std::fs::copy(&copy, std::path::Path::new(&dir).join(format!("{i}-{}", path.file_name().unwrap().to_string_lossy()))).unwrap();
+            }
+        }
+    }
+    std::fs::remove_file(&copy).unwrap();
+    (counts, messages)
 }
