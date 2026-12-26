@@ -65,6 +65,19 @@ enum drive_file drive_look(const struct drive *d, struct text path);
 // Reads a file; false, and no failure of the drive, when that is not possible.
 bool drive_load(const struct drive *d, struct text path, struct buf *out);
 
+// The size of a file; false without it.
+bool drive_size(const struct drive *d, struct text path, uint64_t *size);
+
+// When a file was changed, in nanoseconds since 1970; false without the file.
+bool drive_modified(const struct drive *d, struct text path, int64_t *ns);
+
+// Copies a file of the drive to the computer and compares the two. An existing file is replaced;
+// its folder must be there.
+bool drive_fetch(struct drive *d, struct text path, const char *to);
+
+// The size of the filesystem a path is on, and what is still free on it, in bytes.
+bool drive_space(const char *path, uint64_t *total, uint64_t *available);
+
 //
 // Changing. After a failure all further steps fail, and `error` says why.
 //
@@ -88,6 +101,18 @@ bool drive_commit(struct drive *d, const struct library *lib, struct text date);
 void drive_end(struct drive *d);
 
 enum drive_recovery drive_recover(const char *root);
+
+//
+// Changes of one file that the databases do not know. They happen at once, without a journal, and
+// a failure is not one of the drive.
+//
+
+// Deletes a file, and the folders that are then empty.
+bool drive_remove(const struct drive *d, struct text path);
+
+// Writes one of the app's own notes: the old one stays until the new one is complete. A note that
+// was there keeps its time of change.
+bool drive_note(const struct drive *d, struct text path, const struct buf *data);
 
 //
 // Names for new files. Texts must be in Unicode's composed form (NFC).

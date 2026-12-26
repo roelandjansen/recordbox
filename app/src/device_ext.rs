@@ -801,7 +801,7 @@ fn confirm_windows(app: &mut App, ctx: &Context) {
                 if crate::ui_feel::key_button(ui, "Yes").clicked() {
                     app.device_ui.confirm_delete_settings = None;
                     if !app.device_busy() {
-                        let n = device_import::delete_my_settings(Path::new(&root));
+                        let n = usb::delete_my_settings(Path::new(&root));
                         app.toast(format!("{n} My Settings file(s) deleted from the device."));
                     }
                 }

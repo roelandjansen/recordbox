@@ -1,16 +1,17 @@
-//! What the app does with a drive apart from exporting, by the C library (`c/src/contents.h`,
-//! `c/src/change.h`): reads its library, recovers an interrupted change, removes playlists,
-//! tracks and histories, and writes its settings.
+//! What the app does with a drive apart from exporting, by the C library: reads its library, recovers
+//! an interrupted change, removes playlists, tracks and histories, reads and writes its settings, and
+//! finds unused files and cues that were changed on a player.
 
-use super::c_api::{self as c, given, same_path, Texts};
+use super::c_api::{self as c, given, text, Texts};
 use super::device_library::*;
 use super::settings::UsbSettings;
+use crate::model::{Cue, CueKind};
 use anyhow::{anyhow, Result};
 use std::collections::{BTreeMap, HashMap};
 use std::ffi::{c_char, CStr, CString};
 use std::mem::MaybeUninit;
-use std::path::Path;
-use std::ptr::{null, null_mut};
+use std::path::{Path, PathBuf};
+use std::ptr::null;
 
 fn c_path(root: &Path) -> Result<CString> {
     use std::os::unix::ffi::OsStrExt;
@@ -200,7 +201,7 @@ pub fn change_drive(root: &Path, change: &DriveChange) -> Result<usize> {
         browse: browse.as_ref().map_or(null(), |b| b as *const _),
         device_name: device_name.as_ref().map_or(null(), |t| t as *const _),
         color_names: color_names.as_ref().map_or(null(), |n| n.as_ptr()),
-        paths: c::PathRule { same: Some(same_path), context: null_mut() },
+        paths: c::path_rule(),
     };
     let mut report = Box::new(MaybeUninit::<c::ChangeReport>::zeroed());
     // SAFETY: a report of zeros is a valid one. All the request points to lives until the end of
@@ -231,4 +232,212 @@ pub fn delete_tracks(root: &Path, ids: &[u32]) -> Result<usize> {
 /// Remove a play history and its entries from the device.
 pub fn delete_history(root: &Path, history_id: u32) -> Result<()> {
     change_drive(root, &DriveChange { remove_histories: &[history_id], ..Default::default() }).map(|_| ())
+}
+
+// ------------------------------------------------------------------------------------------
+// Unused files
+// ------------------------------------------------------------------------------------------
+
+/// The unused files of a drive; with `delete`, those of them that were in that list and are gone now.
+fn unused(root: &Path, delete: Option<&[PathBuf]>) -> Result<Vec<(PathBuf, u64)>> {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+    let path = c_path(root)?;
+    let rule = c::path_rule();
+    // As the library has them: from the top of the drive, with a "/" at the start.
+    let wanted: Option<Vec<Vec<u8>>> = delete.map(|files| files.iter().filter_map(|f| f.strip_prefix(root).ok()).map(|f| [b"/", f.as_os_str().as_bytes()].concat()).collect());
+    let texts: Vec<c::Text> = wanted.iter().flatten().map(|f| c::Text { s: f.as_ptr().cast(), len: f.len() }).collect();
+    let mut files = Box::new(MaybeUninit::<c::UnusedFiles>::zeroed());
+    // SAFETY: a struct of zeros is a valid one, and is used only until it is freed.
+    unsafe {
+        let ok = match wanted {
+            Some(_) => c::unused_delete(files.as_mut_ptr(), path.as_ptr(), &rule, texts.as_ptr(), texts.len()),
+            None => c::unused_find(files.as_mut_ptr(), path.as_ptr(), &rule),
+        };
+        let files = files.assume_init_mut();
+        let list = items(files.list, files.count).iter().map(|f| (root.join(OsStr::from_bytes(&items(f.path.s.cast::<u8>(), f.path.len)[1..])), f.size)).collect();
+        let result = if ok { Ok(list) } else { Err(anyhow!(error_text(&files.error))) };
+        c::unused_free(files);
+        result
+    }
+}
+
+/// Files in the drive's music, analysis and artwork folders that no track in its library uses
+/// (left behind by deleted playlists, other programs or copies made by hand), with sizes. An error
+/// when that cannot be known.
+pub fn unused_files(root: &Path) -> Result<Vec<(PathBuf, u64)>> {
+    unused(root, None)
+}
+
+/// Delete the given unused files (re-checked against the drive's current library) and then
+/// any folders left empty. Returns how many files were deleted.
+pub fn delete_unused(root: &Path, files: &[PathBuf]) -> Result<usize> {
+    unused(root, Some(files)).map(|gone| gone.len())
+}
+
+// ------------------------------------------------------------------------------------------
+// Cues changed on a player
+// ------------------------------------------------------------------------------------------
+
+/// A track whose cues on the drive differ from what Recordbox last wrote there: edited on a
+/// player (or by another program).
+#[derive(Clone, Debug)]
+pub struct PlayerCueEdit {
+    pub file_path: String,
+    pub source: String,
+    pub title: String,
+    pub artist: String,
+    pub cues: Vec<Cue>,
+    /// Fingerprint Recordbox recorded at export.
+    pub exported: String,
+    /// Fingerprint of the cues now on the drive.
+    pub now: String,
+}
+
+/// SAFETY: the cue must be one the library gives.
+unsafe fn cue(from: &c::Cue) -> Cue {
+    Cue {
+        id: 0,
+        track_id: 0,
+        kind: if from.slot == c::CUE_MEMORY { CueKind::Memory } else { CueKind::Hot },
+        slot: from.slot,
+        start: from.start_us as f64 / 1e6,
+        end: (from.end_us > from.start_us).then(|| from.end_us as f64 / 1e6),
+        color: from.color,
+        comment: string(from.comment),
+        active_loop: from.active_loop,
+    }
+}
+
+/// Tracks on the drive whose cues changed since Recordbox exported them.
+pub fn player_cue_edits(root: &Path) -> Result<Vec<PlayerCueEdit>> {
+    let path = c_path(root)?;
+    let mut edits = Box::new(MaybeUninit::<c::CueEdits>::zeroed());
+    // SAFETY: a struct of zeros is a valid one, and is used only until it is freed.
+    unsafe {
+        let ok = c::edits_find(edits.as_mut_ptr(), path.as_ptr());
+        let edits = edits.assume_init_mut();
+        let list = items(edits.list, edits.count)
+            .iter()
+            .map(|e| PlayerCueEdit {
+                file_path: string(e.path),
+                source: string(e.source),
+                title: string(e.title),
+                artist: string(e.artist),
+                cues: items(e.cues.list, e.cues.count).iter().map(|c| cue(c)).collect(),
+                exported: string(e.exported),
+                now: error_text(&e.now),
+            })
+            .collect();
+        let result = if ok { Ok(list) } else { Err(anyhow!(error_text(&edits.contents.error))) };
+        c::edits_free(edits);
+        result
+    }
+}
+
+/// Notes on the drive that the collection has the cues of these edits now.
+pub fn player_edits_taken(root: &Path, edits: &[&PlayerCueEdit]) -> Result<()> {
+    let path = c_path(root)?;
+    let taken: Vec<c::Record> = edits.iter().map(|e| c::Record { key: text(&e.file_path), value: text(&e.now) }).collect();
+    // SAFETY: the texts live until the end of this function.
+    if unsafe { c::edits_taken(path.as_ptr(), taken.as_ptr(), taken.len()) } {
+        Ok(())
+    } else {
+        Err(anyhow!("the notes on the device could not be written"))
+    }
+}
+
+// ------------------------------------------------------------------------------------------
+// Player settings
+// ------------------------------------------------------------------------------------------
+
+/// The drive's settings files laid over `current`, and which ones there were, in the order of
+/// `UsbSettings::files`. Damaged ones are left out.
+pub fn drive_settings(root: &Path, current: &UsbSettings) -> (UsbSettings, [bool; 4]) {
+    let mut out = current.clone().normalized();
+    let mut found = [false; 4];
+    let Ok(path) = c_path(root) else { return (out, found) };
+    let mut values = c::settings(&out);
+    // SAFETY: both are as large as the library wants.
+    unsafe { c::contents_settings(&mut values, found.as_mut_ptr(), path.as_ptr()) };
+    for (to, from) in [&mut out.my, &mut out.my2, &mut out.dev, &mut out.djm].into_iter().zip(values) {
+        let len = to.len();
+        to.copy_from_slice(&from[..len]);
+    }
+    (out, found)
+}
+
+/// "Delete My Settings": remove the players' and mixers' settings files from the drive.
+/// Returns how many files were deleted.
+pub fn delete_my_settings(root: &Path) -> usize {
+    // SAFETY: the path ends with a NUL.
+    c_path(root).map_or(0, |path| unsafe { c::contents_delete_settings(path.as_ptr()) })
+}
+
+// ------------------------------------------------------------------------------------------
+// Copying to the computer
+// ------------------------------------------------------------------------------------------
+
+/// The outcome of a copy: its path, and whether it was there already.
+fn copied(copy: impl FnOnce(*mut c::ImportReport) -> bool) -> Result<(PathBuf, bool)> {
+    use std::os::unix::ffi::OsStrExt;
+    let mut report = Box::new(MaybeUninit::<c::ImportReport>::zeroed());
+    let ok = copy(report.as_mut_ptr());
+    // SAFETY: a report of zeros is a valid one, and its texts end with a NUL.
+    let (report, file) = unsafe {
+        let report = report.assume_init_ref();
+        (report, CStr::from_ptr(report.file.as_ptr()))
+    };
+    if ok {
+        Ok((PathBuf::from(std::ffi::OsStr::from_bytes(file.to_bytes())), report.reused))
+    } else if report.missing {
+        Err(anyhow!("file not found on the device"))
+    } else {
+        Err(anyhow!("could not copy the file: {}", error_text(&report.error)))
+    }
+}
+
+/// Copies a track's music file to `<music_dir>/<artist>/<album>/<file name>`, the same folder rule
+/// the export uses on the drive. A different file already at that name gets " (2)", " (3)" …; the
+/// same file (same size) is reused, and then the second value is true.
+pub fn import_music(root: &Path, track: &DevTrack, music_dir: &Path) -> Result<(PathBuf, bool)> {
+    let (root, folder) = (c_path(root)?, c_path(music_dir)?);
+    let mut texts = Texts::default();
+    let (artist, album) = (texts.add(&track.artist), texts.add(&track.album));
+    // SAFETY: the texts live until the end of this function.
+    copied(|report| unsafe { c::import_music(report, root.as_ptr(), text(&track.file_path), artist, album, folder.as_ptr()) })
+}
+
+/// Copies a track's analysis files to `folder`, as ANLZ0000.DAT and so on.
+pub fn import_analysis(root: &Path, track: &DevTrack, folder: &Path) -> Result<()> {
+    let (root, folder) = (c_path(root)?, c_path(folder)?);
+    // SAFETY: the texts live until the end of this function.
+    copied(|report| unsafe { c::import_analysis(report, root.as_ptr(), text(&track.analyze_path), folder.as_ptr()) }).map(|_| ())
+}
+
+/// Copies the file at `path` on the drive to `to`.
+pub fn import_file(root: &Path, path: &str, to: &Path) -> Result<()> {
+    let (root, to) = (c_path(root)?, c_path(to)?);
+    // SAFETY: the texts live until the end of this function.
+    copied(|report| unsafe { c::import_file(report, root.as_ptr(), text(path), to.as_ptr()) }).map(|_| ())
+}
+
+// ------------------------------------------------------------------------------------------
+// Space
+// ------------------------------------------------------------------------------------------
+
+/// Size of the filesystem a folder is on, and what is free on it, in bytes.
+fn space(path: &Path) -> Option<(u64, u64)> {
+    let path = c_path(path).ok()?;
+    let (mut total, mut free) = (0, 0);
+    // SAFETY: the path ends with a NUL.
+    unsafe { c::drive_space(path.as_ptr(), &mut total, &mut free) }.then_some((total, free))
+}
+
+pub fn free_space(root: &Path) -> Option<u64> {
+    space(root).map(|s| s.1)
+}
+
+pub fn total_space(root: &Path) -> Option<u64> {
+    space(root).map(|s| s.0)
 }

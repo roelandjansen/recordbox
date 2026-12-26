@@ -5,7 +5,10 @@
 
 #include "change.h"
 #include "contents.h"
+#include "edits.h"
 #include "export.h"
+#include "import.h"
+#include "unused.h"
 
 #define SIZE(type) sizeof(struct type)
 #define AT(type, field) offsetof(struct type, field)
@@ -28,11 +31,18 @@ const size_t recordbox_layout[] = {
 	AT(library, device_name), AT(library, has_color_names), AT(library, color_names), AT(library, has_browse), AT(library, browse), AT(library, pages),
 	AT(library, tag_pages), AT(library, blocks), AT(library, failed),
 	SIZE(drive_contents), AT(drive_contents, sources), AT(drive_contents, error),
-	SIZE(path_rule), AT(path_rule, context),
+	SIZE(path_rule), AT(path_rule, fold), AT(path_rule, context),
 	SIZE(change_request), AT(change_request, nodes), AT(change_request, node_count), AT(change_request, remove_unused), AT(change_request, tracks), AT(change_request, track_count),
 	AT(change_request, histories), AT(change_request, history_count), AT(change_request, settings), AT(change_request, browse), AT(change_request, device_name),
 	AT(change_request, color_names), AT(change_request, paths),
 	SIZE(change_report), AT(change_report, removed_tracks), AT(change_report, problem), AT(change_report, error),
+	SIZE(unused_file), AT(unused_file, size),
+	SIZE(unused_files), AT(unused_files, count), AT(unused_files, lib), AT(unused_files, error),
+	SIZE(analysis_cues), AT(analysis_cues, count), AT(analysis_cues, comments),
+	SIZE(cue_edit), AT(cue_edit, source), AT(cue_edit, title), AT(cue_edit, artist), AT(cue_edit, cues), AT(cue_edit, exported), AT(cue_edit, now),
+	SIZE(cue_edits), AT(cue_edits, count), AT(cue_edits, contents),
+	SIZE(record), AT(record, value),
+	SIZE(import_report), AT(import_report, reused), AT(import_report, missing), AT(import_report, error),
 	SIZE(analysis_beat), AT(analysis_beat, bpm), AT(analysis_beat, beat),
 	SIZE(analysis_cue), AT(analysis_cue, start_us), AT(analysis_cue, end_us), AT(analysis_cue, color), AT(analysis_cue, active_loop), AT(analysis_cue, comment),
 	SIZE(analysis_wave), AT(analysis_wave, small), AT(analysis_wave, rgb), AT(analysis_wave, bands), AT(analysis_wave, blue_detail), AT(analysis_wave, blue_count),

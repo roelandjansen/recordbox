@@ -11,20 +11,25 @@
 #define _GNU_SOURCE
 #include <dirent.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "../src/change.h"
 #include "../src/contents.h"
 #include "../src/drive.h"
+#include "../src/edits.h"
 #include "../src/export.h"
 #include "../src/file.h"
+#include "../src/import.h"
 #include "../src/records.h"
 #include "../src/settings.h"
+#include "../src/unused.h"
 
 #define EXIT_STOPPED 3
 
@@ -888,6 +893,253 @@ static void test_changes(void)
 	remove_tree(full);
 }
 
+static bool find_names(struct unused_files *u, const char *const *names, size_t count)
+{
+	bool same = u->count == count;
+
+	for (size_t i = 0; same && i < count; i++)
+		same = text_equal(u->list[i].path, (struct text){ names[i], strlen(names[i]) });
+	return same;
+}
+
+static void test_unused(void)
+{
+	static const char *const names[] = { "/Contents/A/z.mp3", "/Contents/A-b/old.mp3", "/Contents/new/A.MP3", "/PIONEER/Artwork/x.jpg", "/PIONEER/USBANLZ/P0/ANLZ0000.EXT" };
+	const size_t count = sizeof(names) / sizeof(*names);
+	struct unused_files u;
+	char full[400];
+	char link[500];
+
+	snprintf(full, sizeof(full), "%s/full", base);
+	make_full_drive(full);
+	copy_tree(full, work);
+
+	// What tracks use is not listed, also when it is spelled in capitals.
+	CHECK(unused_find(&u, work, NULL));
+	const size_t before_count = u.count;
+	unused_free(&u);
+	snprintf(link, sizeof(link), "%s/Contents/New", work);
+	char upper[500];
+	snprintf(upper, sizeof(upper), "%s/Contents/NEW", work);
+	CHECK(rename(link, upper) == 0);
+	CHECK(unused_find(&u, work, NULL) && u.count == before_count);
+	unused_free(&u);
+	CHECK(rename(upper, link) == 0);
+
+	// The other files of the made-up drive have no track.
+	CHECK(unused_find(&u, work, NULL));
+	struct text *old = calloc(u.count + 1, sizeof(*old));
+	for (size_t i = 0; old && i < u.count; i++)
+		old[i] = u.list[i].path;
+	struct unused_files gone;
+	CHECK(unused_delete(&gone, work, NULL, old, u.count) && gone.count == u.count);
+	unused_free(&gone);
+	unused_free(&u);
+	free(old);
+	CHECK(unused_find(&u, work, NULL) && u.count == 0);
+	unused_free(&u);
+
+	for (size_t i = 0; i < count; i++)
+		put(work, names[i] + 1, "12345");
+	put(work, "Contents/A/.DS_Store", "x");
+	put(work, "Contents/A/._z.mp3", "x");
+	snprintf(link, sizeof(link), "%s/Contents/link", work);
+	CHECK(symlink(host, link) == 0);
+	CHECK(unused_find(&u, work, NULL) && find_names(&u, names, count) && u.list[0].size == 5);
+	unused_free(&u);
+
+	// Only what was asked for goes, and never what is in use or elsewhere.
+	const struct text ask[] = { TEXT("/Contents/A-b/old.mp3"), TEXT("/Contents/New/UnknownAlbum/a.mp3"), TEXT("/../host/a.mp3"), TEXT("/Contents/link/a.mp3"), TEXT("/PIONEER/USBANLZ/P0/ANLZ0000.EXT") };
+	CHECK(unused_delete(&u, work, NULL, ask, 5) && u.count == 2);
+	unused_free(&u);
+	CHECK(has(work, "Contents/A-b", NULL) && has(work, "PIONEER/USBANLZ/P0", NULL) && has(work, "Contents/New/UnknownAlbum/a.mp3", "music a") && has(host, "a.mp3", "music a"));
+	CHECK(unlink(link) == 0);
+
+	// When it cannot be known what is in use, nothing is unused.
+	put(work, ".Recordbox/journal/journal.log", "B\n");
+	CHECK(!unused_find(&u, work, NULL) && u.count == 0 && strstr(u.error, "not finished"));
+	unused_free(&u);
+	CHECK(!unused_delete(&u, work, NULL, ask, 5) && u.count == 0);
+	unused_free(&u);
+	CHECK(drive_recover(work) == DRIVE_UNDONE);
+	put(work, "PIONEER/rekordbox/exportLibrary.db", "other");
+	CHECK(!unused_find(&u, work, NULL) && strstr(u.error, "newer database"));
+	unused_free(&u);
+	snprintf(link, sizeof(link), "%s/PIONEER/rekordbox/exportLibrary.db", work);
+	CHECK(unlink(link) == 0);
+	put(work, "PIONEER/rekordbox/export.pdb", "damaged");
+	CHECK(!unused_find(&u, work, NULL) && strstr(u.error, "export.pdb"));
+	unused_free(&u);
+	snprintf(link, sizeof(link), "%s/PIONEER/rekordbox/export.pdb", work);
+	CHECK(unlink(link) == 0);
+	CHECK(!unused_delete(&u, work, NULL, ask, 5) && strstr(u.error, "no library") && has(work, "Contents/A/z.mp3", "12345"));
+	unused_free(&u);
+	remove_tree(work);
+	remove_tree(full);
+}
+
+// Gives a file on the drive another time, in seconds from now.
+static void set_time(const char *root, const char *path, int seconds)
+{
+	char full[DRIVE_PATH];
+	struct timespec t[2];
+
+	snprintf(full, sizeof(full), "%s/%s", root, path);
+	clock_gettime(CLOCK_REALTIME, &t[0]);
+	t[0].tv_sec += seconds;
+	t[1] = t[0];
+	CHECK(utimensat(AT_FDCWD, full, t, 0) == 0);
+}
+
+// Writes the analysis files of a track with a cue at another place, as a player would.
+static void move_cue(const char *root, struct text analyze_path, uint64_t us)
+{
+	static const char *const extensions[] = { "DAT", "EXT", "2EX" };
+	const struct analysis_wave wave = {
+		.blue = pattern, .small = pattern, .rgb = pattern, .bands = pattern,
+		.blue_detail = pattern, .blue_count = 1000, .rgb_detail = pattern, .bands_detail = pattern, .detail_count = 1000,
+	};
+	const struct analysis_cue cue = { .slot = 1, .start_us = us, .end_us = us + 2000000, .active_loop = true, .comment = TEXT("Player") };
+	const struct analysis a = { .path = TEXT("/x.mp3"), .cues = &cue, .cue_count = 1, .wave = &wave };
+	struct buf out[ANALYSIS_FILES] = { { 0 } };
+
+	CHECK(analysis_write(out, &a) == ANLZ_OK);
+	for (size_t i = 0; i < ANALYSIS_FILES; i++) {
+		char full[DRIVE_PATH];
+
+		snprintf(full, sizeof(full), "%s%.*s%s", root, (int)(analyze_path.len - 3), analyze_path.s, extensions[i]);
+		unlink(full);
+		CHECK(file_write_new(full, &out[i]));
+		buf_free(&out[i]);
+	}
+}
+
+static void test_edits(void)
+{
+	struct cue_edits e;
+	struct drive_contents c;
+	struct text moved[2];
+	size_t n = 0;
+
+	make_full_drive(work);
+	set_time(work, ".Recordbox/cues.json", -60);
+	CHECK(edits_find(&e, work) && e.count == 0);
+	edits_free(&e);
+
+	CHECK(contents_read(&c, work));
+	for (size_t i = 0; i < c.lib.track_count; i++) {
+		if (c.sources[i].len && n < 2)
+			moved[n++] = c.lib.tracks[i].analyze_path;
+	}
+	CHECK(n == 2);
+	move_cue(work, moved[0], 3000000);
+	move_cue(work, moved[1], 4000000);
+	contents_free(&c);
+	CHECK(edits_find(&e, work) && e.count == 2);
+	if (e.count == 2) {
+		const struct cue_edit *a = &e.list[0];
+
+		CHECK(a->cues.count == 1 && a->cues.list[0].slot == 1 && a->cues.list[0].active_loop && text_equal(a->cues.list[0].comment, TEXT("Player")));
+		CHECK(a->source.len && a->exported.len == CUES_CODE - 1 && strcmp(a->now, e.list[1].now) != 0);
+		CHECK(edits_taken(work, &(struct record){ a->path, { a->now, strlen(a->now) } }, 1));
+	}
+	edits_free(&e);
+
+	// The other one is still found.
+	CHECK(edits_find(&e, work) && e.count == 1);
+	edits_free(&e);
+
+	// Files that are not newer than the export are not read.
+	set_time(work, ".Recordbox/cues.json", 60);
+	CHECK(edits_find(&e, work) && e.count == 0);
+	edits_free(&e);
+	put(work, "PIONEER/rekordbox/export.pdb", "damaged");
+	CHECK(!edits_find(&e, work) && strstr(e.contents.error, "export.pdb"));
+	edits_free(&e);
+	CHECK(!edits_taken("/nonexistent", NULL, 0));
+	remove_tree(work);
+}
+
+static void test_player_settings(void)
+{
+	struct settings s;
+	struct settings mine;
+	struct buf file = { 0 };
+	bool found[SETTINGS_FILES];
+	char path[400];
+
+	mkdir(work, 0777);
+	settings_init(&s);
+	contents_settings(&s, found, work);
+	CHECK(!found[0] && !found[1] && !found[2] && !found[3] && contents_delete_settings(work) == 0);
+
+	mine = s;
+	mine.values[SETTINGS_MY][10] ^= 1;
+	mine.values[SETTINGS_DEVICE][20] ^= 1;
+	put(work, "PIONEER/MYSETTING.DAT", "damaged");
+	put(work, ".PIONEER/x", "");
+	settings_write(&file, &mine, SETTINGS_MY);
+	snprintf(path, sizeof(path), "%s/.PIONEER/MYSETTING.DAT", work);
+	CHECK(file_write_new(path, &file));
+	file.len = 0;
+	settings_write(&file, &mine, SETTINGS_DEVICE);
+	snprintf(path, sizeof(path), "%s/PIONEER/DEVSETTING.DAT", work);
+	CHECK(file_write_new(path, &file));
+	buf_free(&file);
+
+	contents_settings(&s, found, work);
+	CHECK(found[SETTINGS_MY] && !found[SETTINGS_MY2] && found[SETTINGS_DEVICE] && !found[SETTINGS_MIXER] && memcmp(&s, &mine, sizeof(s)) == 0);
+	CHECK(contents_delete_settings(work) == 2 && !has(work, "PIONEER/MYSETTING.DAT", "damaged"));
+	contents_settings(&s, found, work);
+	CHECK(!found[SETTINGS_MY] && found[SETTINGS_DEVICE]);
+	remove_tree(work);
+}
+
+static void test_import(void)
+{
+	static const char song_path[] = "/Contents/New/UnknownAlbum/a.mp3";
+	const struct text path = TEXT(song_path);
+	struct import_report r;
+	struct drive_contents c;
+	char to[400];
+	char link[500];
+	uint64_t total;
+	uint64_t available;
+
+	make_full_drive(work);
+	snprintf(to, sizeof(to), "%s/music", base);
+	CHECK(import_music(&r, work, path, TEXT("AC/DC"), TEXT(""), to) && !r.reused);
+	CHECK(has(to, "AC_DC/UnknownAlbum/a.mp3", "music a") && has(to, "AC_DC/UnknownAlbum/a.mp3.part", NULL));
+	CHECK(import_music(&r, work, path, TEXT("AC/DC"), TEXT(""), to) && r.reused);
+	put(to, "AC_DC/UnknownAlbum/a.mp3", "something else");
+	CHECK(import_music(&r, work, path, TEXT("AC/DC"), TEXT(""), to) && !r.reused && strstr(r.file, "/a (2).mp3"));
+	CHECK(has(to, "AC_DC/UnknownAlbum/a.mp3", "something else") && has(to, "AC_DC/UnknownAlbum/a (2).mp3", "music a"));
+
+	// Nothing that is not on the drive.
+	CHECK(!import_music(&r, work, TEXT("/Contents/none.mp3"), TEXT(""), TEXT(""), to) && r.missing);
+	CHECK(!import_music(&r, work, TEXT("/../host/a.mp3"), TEXT(""), TEXT(""), to) && r.missing);
+	snprintf(link, sizeof(link), "%s/Contents/link.mp3", work);
+	CHECK(symlink(song[0], link) == 0);
+	CHECK(!import_music(&r, work, TEXT("/Contents/link.mp3"), TEXT(""), TEXT(""), to) && r.missing);
+	snprintf(link, sizeof(link), "%s/x.mp3", to);
+	CHECK(!import_file(&r, work, TEXT("/Contents/link.mp3"), link) && !import_file(&r, work, TEXT("/../host/a.mp3"), link) && has(to, "x.mp3", NULL));
+	CHECK(import_file(&r, work, path, link) && has(to, "x.mp3", "music a"));
+
+	CHECK(contents_read(&c, work));
+	for (size_t i = 0; i < c.lib.track_count; i++) {
+		if (c.sources[i].len) {
+			snprintf(link, sizeof(link), "%s/analysis", to);
+			CHECK(import_analysis(&r, work, c.lib.tracks[i].analyze_path, link));
+			CHECK(count_entries(link) == 4 && !has(to, "analysis/ANLZ0000.DAT", NULL));
+		}
+	}
+	contents_free(&c);
+	CHECK(!import_analysis(&r, work, TEXT("/Contents/a.DAT"), link) && r.missing);
+	CHECK(drive_space(work, &total, &available) && total >= available && total > 0 && !drive_space("/nonexistent", &total, &available));
+	remove_tree(to);
+	remove_tree(work);
+}
+
 int main(int argc, char **argv)
 {
 	if (argc == 3 && strcmp(argv[1], "make") == 0)
@@ -941,6 +1193,10 @@ int main(int argc, char **argv)
 		test_old_folder();
 		test_changes();
 		test_notes();
+		test_unused();
+		test_edits();
+		test_player_settings();
+		test_import();
 	}
 	remove_tree(base);
 	if (failures) {

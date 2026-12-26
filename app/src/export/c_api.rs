@@ -285,6 +285,7 @@ pub struct Contents {
 #[repr(C)]
 pub struct PathRule {
     pub same: Option<unsafe extern "C" fn(*mut c_void, Text, Text) -> bool>,
+    pub fold: Option<unsafe extern "C" fn(*mut c_void, Text, *mut Buf)>,
     pub context: *mut c_void,
 }
 
@@ -316,6 +317,59 @@ pub struct ChangeReport {
     pub error: [c_char; DRIVE_ERROR],
 }
 
+#[repr(C)]
+pub struct UnusedFile {
+    pub path: Text,
+    pub size: u64,
+}
+
+#[repr(C)]
+pub struct UnusedFiles {
+    pub list: *mut UnusedFile,
+    pub count: usize,
+    pub lib: Library,
+    pub error: [c_char; DRIVE_ERROR],
+}
+
+#[repr(C)]
+pub struct Cues {
+    pub list: *mut Cue,
+    pub count: usize,
+    pub comments: Buf,
+}
+
+#[repr(C)]
+pub struct CueEdit {
+    pub path: Text,
+    pub source: Text,
+    pub title: Text,
+    pub artist: Text,
+    pub cues: Cues,
+    pub exported: Text,
+    pub now: [c_char; 17],
+}
+
+#[repr(C)]
+pub struct CueEdits {
+    pub list: *mut CueEdit,
+    pub count: usize,
+    pub contents: Contents,
+}
+
+#[repr(C)]
+pub struct Record {
+    pub key: Text,
+    pub value: Text,
+}
+
+#[repr(C)]
+pub struct ImportReport {
+    pub file: [c_char; 4096],
+    pub reused: bool,
+    pub missing: bool,
+    pub error: [c_char; DRIVE_ERROR],
+}
+
 pub const DRIVE_UNDONE: c_int = 1;
 pub const DRIVE_FINISHED: c_int = 2;
 
@@ -328,6 +382,18 @@ extern "C" {
     pub fn contents_free(contents: *mut Contents);
     pub fn change_run(report: *mut ChangeReport, request: *const ChangeRequest) -> bool;
     pub fn drive_recover(root: *const c_char) -> c_int;
+    pub fn drive_space(path: *const c_char, total: *mut u64, available: *mut u64) -> bool;
+    pub fn contents_settings(settings: *mut Settings, found: *mut bool, root: *const c_char);
+    pub fn contents_delete_settings(root: *const c_char) -> usize;
+    pub fn unused_find(files: *mut UnusedFiles, root: *const c_char, rule: *const PathRule) -> bool;
+    pub fn unused_delete(files: *mut UnusedFiles, root: *const c_char, rule: *const PathRule, paths: *const Text, count: usize) -> bool;
+    pub fn unused_free(files: *mut UnusedFiles);
+    pub fn edits_find(edits: *mut CueEdits, root: *const c_char) -> bool;
+    pub fn edits_free(edits: *mut CueEdits);
+    pub fn edits_taken(root: *const c_char, taken: *const Record, count: usize) -> bool;
+    pub fn import_music(report: *mut ImportReport, root: *const c_char, path: Text, artist: Text, album: Text, folder: *const c_char) -> bool;
+    pub fn import_analysis(report: *mut ImportReport, root: *const c_char, path: Text, folder: *const c_char) -> bool;
+    pub fn import_file(report: *mut ImportReport, root: *const c_char, path: Text, to: *const c_char) -> bool;
 }
 
 /// The tests stop the library at every step of a change; without them nothing fails here.
@@ -363,7 +429,7 @@ pub(crate) mod faults {
 pub const NO_TEXT: Text = Text { s: null(), len: 0 };
 pub const NO_BYTES: Bytes = Bytes { data: null(), len: 0 };
 
-fn text(s: &str) -> Text {
+pub fn text(s: &str) -> Text {
     Text { s: s.as_ptr().cast(), len: s.len() }
 }
 
@@ -412,6 +478,16 @@ pub unsafe extern "C" fn same_path(_context: *mut c_void, a: Text, b: Text) -> b
     }
 }
 
+/// SAFETY: the text and the buffer must be ones the library gives.
+unsafe extern "C" fn fold_path(_context: *mut c_void, path: Text, out: *mut Buf) {
+    let key = path_key(&given(path));
+    buf_add(out, key.as_ptr().cast(), key.len());
+}
+
+pub fn path_rule() -> PathRule {
+    PathRule { same: Some(same_path), fold: Some(fold_path), context: std::ptr::null_mut() }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -438,9 +514,16 @@ mod tests {
             LibTag: parent pos category name;
             Library: track_count nodes node_count histories history_count tags tag_count device_name has_color_names color_names has_browse browse pages tag_pages blocks failed;
             Contents: sources error;
-            PathRule: context;
+            PathRule: fold context;
             ChangeRequest: nodes node_count remove_unused tracks track_count histories history_count settings browse device_name color_names paths;
             ChangeReport: removed_tracks problem error;
+            UnusedFile: size;
+            UnusedFiles: count lib error;
+            Cues: count comments;
+            CueEdit: source title artist cues exported now;
+            CueEdits: count contents;
+            Record: value;
+            ImportReport: reused missing error;
             Beat: bpm beat;
             Cue: start_us end_us color active_loop comment;
             Wave: small rgb bands blue_detail blue_count rgb_detail bands_detail detail_count gain;

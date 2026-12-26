@@ -1,9 +1,10 @@
 //! Drives as the app read and changed them in Rust before it used the C library: the journal, and
-//! removing playlists, tracks and histories. The reference for tests/parity.sh, and for tests of the
+//! removing playlists, tracks and histories, cues changed on a player and unused files. The reference for tests/parity.sh, and for tests of the
 //! app that need a drive with something special on it.
 
 use super::device_library::*;
 pub(crate) use super::files::*;
+use super::anlz;
 use super::names::{anlz_base, path_key};
 use super::old_library::*;
 use super::usb::{has_onelibrary, pdb_path, ANLZ_EXTS};
@@ -482,4 +483,111 @@ pub fn delete_history(root: &Path, history_id: u32) -> Result<()> {
         Ok(vec![])
     })
     .map(|_| ())
+}
+
+// What the app did itself, before the C library had it: cues changed on a player, unused files.
+
+/// Tracks on the drive whose cues changed since Recordbox exported them.
+pub fn player_cue_edits(root: &Path, lib: &DeviceLibrary) -> Vec<super::c_drive::PlayerCueEdit> {
+    let record = read_cue_record(root);
+    // An edit made on a player rewrites the analysis file, so only files newer than the record
+    // (with FAT's 2-second timestamp resolution as margin) need reading.
+    let since = std::fs::metadata(cue_record_path(root)).and_then(|m| m.modified()).ok().map(|t| t + std::time::Duration::from_secs(2));
+    let newer = |p: &Path| match (since, std::fs::metadata(p).and_then(|m| m.modified())) {
+        (Some(s), Ok(m)) => m > s,
+        _ => true,
+    };
+    let mut out = vec![];
+    for t in lib.tracks.values() {
+        let Some(exported) = record.get(&t.file_path) else { continue };
+        let Some(base) = anlz_base(&t.analyze_path) else { continue };
+        let b = root.join(base.trim_start_matches('/'));
+        if !newer(&b.with_extension("EXT")) && !newer(&b.with_extension("DAT")) {
+            continue;
+        }
+        let ext = anlz::read_section_list(&b.with_extension("EXT"));
+        let dat = anlz::read_section_list(&b.with_extension("DAT"));
+        if ext.is_empty() && dat.is_empty() {
+            continue;
+        }
+        let cues = anlz::parse_cues(&ext, &dat);
+        let now = anlz::cue_fingerprint(&cues);
+        if &now != exported {
+            out.push(super::c_drive::PlayerCueEdit { file_path: t.file_path.clone(), source: t.source.clone(), title: t.title.clone(), artist: t.artist.clone(), cues, exported: exported.clone(), now });
+        }
+    }
+    out.sort_by(|a, b| a.title.cmp(&b.title));
+    out
+}
+
+/// Files in the drive's music, analysis and artwork folders that no track in its library uses
+/// (left behind by deleted playlists, other programs or copies made by hand), with sizes.
+/// Nothing is listed while an interrupted export's journal is still on the drive.
+pub fn unused_files(root: &Path, lib: &DeviceLibrary) -> Vec<(PathBuf, u64)> {
+    // A OneLibrary database (which Recordbox can't read) may use files export.pdb doesn't.
+    if journal_dir(root).join("journal.log").exists() || has_onelibrary(root) {
+        return vec![];
+    }
+    // Compared after Unicode normalisation and case folding: FAT/exFAT names are
+    // case-insensitive and HFS+ may hand back decomposed accents, so a name spelled
+    // differently in the database is still recognised as used.
+    fn norm(p: &Path) -> String {
+        use unicode_normalization::UnicodeNormalization;
+        p.to_string_lossy().nfc().collect::<String>().to_lowercase()
+    }
+    let mut used: std::collections::HashSet<PathBuf> = std::collections::HashSet::new();
+    for t in lib.tracks.values() {
+        if !t.file_path.is_empty() {
+            used.insert(root.join(t.file_path.trim_start_matches('/')));
+        }
+        if let Some(b) = anlz_base(&t.analyze_path) {
+            let b = root.join(b.trim_start_matches('/'));
+            for e in ANLZ_EXTS {
+                used.insert(b.with_extension(e));
+            }
+        }
+        if !t.artwork_path.is_empty() {
+            let a = root.join(t.artwork_path.trim_start_matches('/'));
+            if let (Some(stem), Some(ext)) = (a.file_stem().map(|x| x.to_string_lossy().to_string()), a.extension().map(|x| x.to_string_lossy().to_string())) {
+                used.insert(a.with_file_name(format!("{stem}_m.{ext}")));
+            }
+            used.insert(a);
+        }
+    }
+    let used_norm: std::collections::HashSet<String> = used.iter().map(|p| norm(p)).collect();
+    let mut out = vec![];
+    let mut stack: Vec<PathBuf> = [root.join("Contents"), root.join("PIONEER").join("USBANLZ"), root.join("PIONEER").join("Artwork")].into_iter().filter(|d| d.is_dir()).collect();
+    while let Some(d) = stack.pop() {
+        let Ok(rd) = std::fs::read_dir(&d) else { continue };
+        for e in rd.flatten() {
+            let p = e.path();
+            let Ok(ft) = e.file_type() else { continue };
+            if ft.is_dir() {
+                stack.push(p);
+            } else if ft.is_file() && !used_norm.contains(&norm(&p)) {
+                let name = e.file_name().to_string_lossy().to_string();
+                // macOS bookkeeping files are not the library's concern.
+                if name == ".DS_Store" || name.starts_with("._") {
+                    continue;
+                }
+                out.push((p, e.metadata().map(|m| m.len()).unwrap_or(0)));
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
+pub fn cue_record_path(root: &Path) -> PathBuf {
+    root.join(".Recordbox").join("cues.json")
+}
+
+/// Cue fingerprints of the tracks Recordbox last wrote to this drive, by media path.
+pub fn read_cue_record(root: &Path) -> HashMap<String, String> {
+    std::fs::read_to_string(cue_record_path(root)).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+}
+
+pub fn write_cue_record(root: &Path, record: &HashMap<String, String>) -> Result<()> {
+    std::fs::create_dir_all(root.join(".Recordbox"))?;
+    write_atomic(&cue_record_path(root), &serde_json::to_vec_pretty(&record.iter().collect::<std::collections::BTreeMap<_, _>>())?)
 }

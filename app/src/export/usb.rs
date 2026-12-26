@@ -8,7 +8,7 @@ pub(crate) use super::files::*;
 pub use super::names::*;
 use crate::model::*;
 use anyhow::{anyhow, Result};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 pub fn file_type_code(ext: &str) -> u16 {
@@ -39,150 +39,6 @@ pub fn pdb_path(root: &Path) -> PathBuf {
     root.join("PIONEER").join("rekordbox").join("export.pdb")
 }
 
-fn cue_record_path(root: &Path) -> PathBuf {
-    root.join(".Recordbox").join("cues.json")
-}
-
-/// Cue fingerprints of the tracks Recordbox last wrote to this drive, by media path.
-pub fn read_cue_record(root: &Path) -> HashMap<String, String> {
-    std::fs::read_to_string(cue_record_path(root)).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
-}
-
-/// Update the drive's cue record (Recordbox's own folder; players never read it).
-pub fn write_cue_record(root: &Path, record: &HashMap<String, String>) -> Result<()> {
-    std::fs::create_dir_all(root.join(".Recordbox"))?;
-    write_atomic(&cue_record_path(root), &serde_json::to_vec_pretty(&record.iter().collect::<BTreeMap<_, _>>())?)
-}
-
-/// A track whose cues on the drive differ from what Recordbox last wrote there: edited on a
-/// player (or by another program).
-#[derive(Clone, Debug)]
-pub struct PlayerCueEdit {
-    pub file_path: String,
-    pub source: String,
-    pub title: String,
-    pub artist: String,
-    pub cues: Vec<Cue>,
-    /// Fingerprint Recordbox recorded at export.
-    pub exported: String,
-    /// Fingerprint of the cues now on the drive.
-    pub now: String,
-}
-
-/// Tracks on the drive whose cues changed since Recordbox exported them.
-pub fn player_cue_edits(root: &Path, lib: &DeviceLibrary) -> Vec<PlayerCueEdit> {
-    let record = read_cue_record(root);
-    // An edit made on a player rewrites the analysis file, so only files newer than the record
-    // (with FAT's 2-second timestamp resolution as margin) need reading.
-    let since = std::fs::metadata(cue_record_path(root)).and_then(|m| m.modified()).ok().map(|t| t + std::time::Duration::from_secs(2));
-    let newer = |p: &Path| match (since, std::fs::metadata(p).and_then(|m| m.modified())) {
-        (Some(s), Ok(m)) => m > s,
-        _ => true,
-    };
-    let mut out = vec![];
-    for t in lib.tracks.values() {
-        let Some(exported) = record.get(&t.file_path) else { continue };
-        let Some(base) = anlz_base(&t.analyze_path) else { continue };
-        let b = root.join(base.trim_start_matches('/'));
-        if !newer(&b.with_extension("EXT")) && !newer(&b.with_extension("DAT")) {
-            continue;
-        }
-        let ext = anlz::read_section_list(&b.with_extension("EXT"));
-        let dat = anlz::read_section_list(&b.with_extension("DAT"));
-        if ext.is_empty() && dat.is_empty() {
-            continue;
-        }
-        let cues = anlz::parse_cues(&ext, &dat);
-        let now = anlz::cue_fingerprint(&cues);
-        if &now != exported {
-            out.push(PlayerCueEdit { file_path: t.file_path.clone(), source: t.source.clone(), title: t.title.clone(), artist: t.artist.clone(), cues, exported: exported.clone(), now });
-        }
-    }
-    out.sort_by(|a, b| a.title.cmp(&b.title));
-    out
-}
-
-/// Files in the drive's music, analysis and artwork folders that no track in its library uses
-/// (left behind by deleted playlists, other programs or copies made by hand), with sizes.
-/// Nothing is listed while an interrupted export's journal is still on the drive.
-pub fn unused_files(root: &Path, lib: &DeviceLibrary) -> Vec<(PathBuf, u64)> {
-    // A OneLibrary database (which Recordbox can't read) may use files export.pdb doesn't.
-    if journal_dir(root).join("journal.log").exists() || has_onelibrary(root) {
-        return vec![];
-    }
-    // Compared after Unicode normalisation and case folding: FAT/exFAT names are
-    // case-insensitive and HFS+ may hand back decomposed accents, so a name spelled
-    // differently in the database is still recognised as used.
-    fn norm(p: &Path) -> String {
-        use unicode_normalization::UnicodeNormalization;
-        p.to_string_lossy().nfc().collect::<String>().to_lowercase()
-    }
-    let mut used: std::collections::HashSet<PathBuf> = std::collections::HashSet::new();
-    for t in lib.tracks.values() {
-        if !t.file_path.is_empty() {
-            used.insert(root.join(t.file_path.trim_start_matches('/')));
-        }
-        if let Some(b) = anlz_base(&t.analyze_path) {
-            let b = root.join(b.trim_start_matches('/'));
-            for e in ANLZ_EXTS {
-                used.insert(b.with_extension(e));
-            }
-        }
-        if !t.artwork_path.is_empty() {
-            let a = root.join(t.artwork_path.trim_start_matches('/'));
-            if let (Some(stem), Some(ext)) = (a.file_stem().map(|x| x.to_string_lossy().to_string()), a.extension().map(|x| x.to_string_lossy().to_string())) {
-                used.insert(a.with_file_name(format!("{stem}_m.{ext}")));
-            }
-            used.insert(a);
-        }
-    }
-    let used_norm: std::collections::HashSet<String> = used.iter().map(|p| norm(p)).collect();
-    let mut out = vec![];
-    let mut stack: Vec<PathBuf> = [root.join("Contents"), root.join("PIONEER").join("USBANLZ"), root.join("PIONEER").join("Artwork")].into_iter().filter(|d| d.is_dir()).collect();
-    while let Some(d) = stack.pop() {
-        let Ok(rd) = std::fs::read_dir(&d) else { continue };
-        for e in rd.flatten() {
-            let p = e.path();
-            let Ok(ft) = e.file_type() else { continue };
-            if ft.is_dir() {
-                stack.push(p);
-            } else if ft.is_file() && !used_norm.contains(&norm(&p)) {
-                let name = e.file_name().to_string_lossy().to_string();
-                // macOS bookkeeping files are not the library's concern.
-                if name == ".DS_Store" || name.starts_with("._") {
-                    continue;
-                }
-                out.push((p, e.metadata().map(|m| m.len()).unwrap_or(0)));
-            }
-        }
-    }
-    out.sort();
-    out
-}
-
-/// Delete the given unused files (re-checked against the drive's current library) and then
-/// any folders left empty. Returns how many files were deleted.
-pub fn delete_unused(root: &Path, files: &[PathBuf]) -> Result<usize> {
-    let lib = read_device(root)?;
-    let still: std::collections::HashSet<PathBuf> = unused_files(root, &lib).into_iter().map(|f| f.0).collect();
-    let mut n = 0;
-    for f in files.iter().filter(|f| still.contains(*f)) {
-        if std::fs::remove_file(f).is_ok() {
-            n += 1;
-            let mut dir = f.parent().map(Path::to_path_buf);
-            while let Some(d) = dir {
-                if d == root.join("Contents") || d == root.join("PIONEER").join("USBANLZ") || d == root.join("PIONEER").join("Artwork") || !d.starts_with(root) {
-                    break;
-                }
-                if std::fs::remove_dir(&d).is_err() {
-                    break;
-                }
-                dir = d.parent().map(Path::to_path_buf);
-            }
-        }
-    }
-    Ok(n)
-}
 
 // ------------------------------------------------------------------------------------------
 // Export job
@@ -468,22 +324,6 @@ pub fn read_node_record(root: &Path) -> HashMap<i64, u32> {
 /// Extensions of a track's analysis files (.3EX is rekordbox 7's, carried over when present).
 pub const ANLZ_EXTS: [&str; 4] = ["DAT", "EXT", "2EX", "3EX"];
 
-pub fn free_space(root: &Path) -> Option<u64> {
-    let out = std::process::Command::new("/bin/df").arg("-k").arg(root).output().ok()?;
-    let s = String::from_utf8_lossy(&out.stdout);
-    let line = s.lines().nth(1)?;
-    let cols: Vec<&str> = line.split_whitespace().collect();
-    cols.get(3)?.parse::<u64>().ok().map(|k| k * 1024)
-}
-
-pub fn total_space(root: &Path) -> Option<u64> {
-    let out = std::process::Command::new("/bin/df").arg("-k").arg(root).output().ok()?;
-    let s = String::from_utf8_lossy(&out.stdout);
-    let line = s.lines().nth(1)?;
-    let cols: Vec<&str> = line.split_whitespace().collect();
-    cols.get(1)?.parse::<u64>().ok().map(|k| k * 1024)
-}
-
 #[cfg(test)]
 mod tests {
     /// Rewriting a rekordbox-made export.pdb keeps every track's unmanaged bytes and strings.
@@ -586,6 +426,7 @@ mod tests {
     }
 
     use super::*;
+    use super::super::old_drive::{cue_record_path, read_cue_record};
     use super::super::old_library::*;
     use super::super::pdb;
     #[test]
@@ -661,17 +502,25 @@ mod tests {
         let fp = write(&[cue(1.0)]);
         let mut lib = DeviceLibrary::default();
         lib.tracks.insert(1, DevTrack { id: 1, title: "A".into(), file_path: "/Contents/a.mp3".into(), analyze_path: format!("{base}.DAT"), ..Default::default() });
-        write_cue_record(&root, &HashMap::from([("/Contents/a.mp3".to_string(), fp.clone())])).unwrap();
+        std::fs::create_dir_all(root.join("PIONEER/rekordbox")).unwrap();
+        std::fs::write(pdb_path(&root), build_export_pdb(&lib)).unwrap();
+        std::fs::create_dir_all(root.join(".Recordbox")).unwrap();
+        std::fs::write(cue_record_path(&root), format!("{{\"/Contents/a.mp3\":\"{fp}\"}}")).unwrap();
         // As if the export had happened a minute ago.
         let backdate = |p: &Path| std::fs::File::options().write(true).open(p).unwrap().set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(60)).unwrap();
         backdate(&cue_record_path(&root));
-        assert!(player_cue_edits(&root, &lib).is_empty());
+        assert!(player_cue_edits(&root).unwrap().is_empty());
         assert_eq!(fp, anlz::local_cue_fingerprint(&[cue(1.0)]));
         write(&[cue(2.0)]);
-        let edits = player_cue_edits(&root, &lib);
+        let edits = player_cue_edits(&root).unwrap();
         assert_eq!(edits.len(), 1);
         assert_eq!(edits[0].exported, fp);
         assert_eq!(edits[0].cues[0].start, 2.0);
+        // Once the collection has them they are no longer an edit, but later ones are.
+        player_edits_taken(&root, &[&edits[0]]).unwrap();
+        assert!(player_cue_edits(&root).unwrap().is_empty());
+        write(&[cue(3.0)]);
+        assert_eq!(player_cue_edits(&root).unwrap().len(), 1);
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -698,11 +547,13 @@ mod tests {
         let mut lib = DeviceLibrary::default();
         lib.tracks.insert(2, DevTrack { id: 2, file_path: "/Contents/A/CAFÉ.mp3".into(), ..Default::default() });
         lib.tracks.insert(1, DevTrack { id: 1, file_path: "/Contents/A/kept.mp3".into(), analyze_path: "/PIONEER/USBANLZ/P001/0000AAAA/ANLZ0000.DAT".into(), artwork_path: "/PIONEER/Artwork/00001/a1.jpg".into(), ..Default::default() });
-        let found: Vec<PathBuf> = unused_files(&root, &lib).into_iter().map(|f| f.0).collect();
+        assert!(unused_files(&root).is_err(), "without a library nothing is known");
+        std::fs::create_dir_all(root.join("PIONEER/rekordbox")).unwrap();
+        std::fs::write(pdb_path(&root), build_export_pdb(&lib)).unwrap();
+        let found: Vec<PathBuf> = unused_files(&root).unwrap().into_iter().map(|f| f.0).collect();
         assert_eq!(found, { let mut v = vec![orphan.clone(), orphan_anlz.clone()]; v.sort(); v });
-        // Deletion re-reads the drive's library: with no export.pdb there, every file is
-        // unused, so only the listed ones go.
-        let n = delete_unused(&root, &found).unwrap();
+        // A file that is in use stays, whoever asks.
+        let n = delete_unused(&root, &[found, vec![root.join("Contents/A/kept.mp3")]].concat()).unwrap();
         assert_eq!(n, 2);
         assert!(!root.join("Contents/B").exists() && !root.join("PIONEER/USBANLZ/P002").exists());
         assert!(root.join("Contents/A/kept.mp3").exists() && root.join("PIONEER/Artwork/00001/a1_m.jpg").exists());

@@ -13,7 +13,6 @@
 #include "change.h"
 #include "records.h"
 
-#define CUES "/.Recordbox/cues.json"
 #define PICTURES "/.Recordbox/artwork.json"
 #define NODES "/.Recordbox/nodes.json"
 
@@ -261,7 +260,7 @@ static bool read_drive(struct job *j)
 	j->sources = calloc(tracks, sizeof(*j->sources));
 	j->taken = calloc(tracks, sizeof(*j->taken));
 	records_load(&sources, &j->lib, &j->drive, TEXT(RECORDS_SOURCES), RECORD_TEXTS);
-	records_load(&j->cues, &j->lib, &j->drive, TEXT(CUES), RECORD_TEXTS);
+	records_load(&j->cues, &j->lib, &j->drive, TEXT(RECORDS_CUES), RECORD_TEXTS);
 	records_load(&j->pictures, &j->lib, &j->drive, TEXT(PICTURES), RECORD_TEXTS);
 	records_load(&nodes, &j->lib, &j->drive, TEXT(NODES), RECORD_NUMBERS);
 	j->links = calloc(nodes.count + j->req->node_count + 1, sizeof(*j->links));
@@ -1023,7 +1022,7 @@ static bool write_track_notes(struct job *j)
 	}
 	records_free(&paths);
 	records_free(&pictures);
-	return write_notes(j, TEXT(CUES), &j->cues, RECORD_TEXTS) && write_notes(j, TEXT(PICTURES), &j->pictures, RECORD_TEXTS);
+	return write_notes(j, TEXT(RECORDS_CUES), &j->cues, RECORD_TEXTS) && write_notes(j, TEXT(PICTURES), &j->pictures, RECORD_TEXTS);
 }
 
 // ---------------------------------------------------------------------------------------
@@ -1099,7 +1098,7 @@ bool export_run(struct export_report *report, const struct export_request *reque
 	}
 	j->req = request;
 	j->report = report;
-	j->paths = (struct path_rule){ request->same_path, request->context };
+	j->paths = (struct path_rule){ .same = request->same_path, .context = request->context };
 	j->drive.log = -1;
 
 	bool ok = change_date(j->date);

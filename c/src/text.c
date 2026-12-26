@@ -162,3 +162,18 @@ struct text text_extension(struct text name)
 	}
 	return (struct text){ 0 };
 }
+
+void text_fold(struct buf *out, struct text t)
+{
+	for (size_t at = 0; at < t.len;) {
+		uint32_t cp;
+		size_t bad;
+		const size_t n = utf8_decode((const uint8_t *)t.s + at, t.len - at, &cp, &bad);
+
+		if (n)
+			buf_add_codepoint(out, small_letter(cp));
+		else
+			buf_add_u8(out, (uint8_t)t.s[at]);
+		at += n ? n : 1;
+	}
+}
