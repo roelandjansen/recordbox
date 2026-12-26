@@ -3,7 +3,8 @@ set -euo pipefail
 
 #
 # Lets rbtool, the app and the export the app had in Rust do the same exports, one after the other
-# on the same drive, and compares the whole drives after each.
+# on the same drive, and compares the whole drives after each. The app and its earlier code also take
+# the same things off a drive.
 # usage: tests/parity_export.sh RBTOOL_BINARY RUSTREF_BINARY REKORDCRATE_DATA_DIR
 #
 
@@ -21,6 +22,7 @@ readonly C_ANLZ2="${C_DEMO}/PIONEER/USBANLZ/P053/0001D21F/ANLZ0000"
 G_TMP="$(mktemp -d)"
 trap 'rm -rf -- "${G_TMP}"' EXIT
 G_COUNT=0
+G_REMOVED=0
 G_ANLZ="${C_ANLZ1}"
 G_FAILED=0
 readonly C_SRC="${G_TMP}/src"
@@ -111,6 +113,42 @@ said() {
 		cat -- "${G_TMP}/c.out"
 		G_FAILED=$((G_FAILED + 1))
 	fi
+}
+
+#
+# Takes something off the drives with the code the app had, and with what it does now
+# usage: remove NAME KIND ID...; see the command in rustref
+#
+
+remove() {
+	local L_NAME="$1"
+	local L_OK=1
+
+	shift
+	"${C_RUSTREF}" read-drive "${G_TMP}/app" > "${G_TMP}/c.out" || L_OK=0
+	"${C_RUSTREF}" remove "${G_TMP}/rust" "$@" > "${G_TMP}/rust.out" 2>&1 || L_OK=0
+	MALLOC_PERTURB_=165 "${C_RUSTREF}" remove-app "${G_TMP}/app" "$@" > "${G_TMP}/app.out" 2>&1 || L_OK=0
+	if ! diff -r -q -x backup -- "${G_TMP}/app" "${G_TMP}/rust"; then
+		L_OK=0
+	fi
+	if ! cmp -s -- "${G_TMP}/app.out" "${G_TMP}/rust.out"; then
+		L_OK=0
+	fi
+	G_REMOVED=$((G_REMOVED + 1))
+	if [[ "${L_OK}" -eq 0 ]]; then
+		printf 'DIFFERENT: %s\n' "${L_NAME}"
+		cat -- "${G_TMP}/c.out" "${G_TMP}/rust.out" "${G_TMP}/app.out"
+		G_FAILED=$((G_FAILED + 1))
+	fi
+}
+
+#
+# Copies the drive of the app, to go on with it after a removal
+#
+
+keep() {
+	rm -rf -- "${G_TMP}/kept"
+	cp -r -- "${G_TMP}/app" "${G_TMP}/kept"
 }
 
 #
@@ -213,6 +251,22 @@ compare "changes"
 said "3 tracks copied, 1 updated"
 
 #
+# Taking things off this drive, each time from the state it has now
+#
+
+keep
+for G_ID in 1 2 3 4 5 6 7 99; do
+	for G_KIND in list list-only tracks; do
+		start "${G_TMP}/kept"
+		remove "${G_KIND} ${G_ID}" "${G_KIND}" "${G_ID}"
+	done
+done
+start "${G_TMP}/kept"
+remove "several tracks" tracks 5 1 99 3
+remove "the last tracks" tracks 2 4 6 7
+start "${G_TMP}/kept"
+
+#
 # Cues that stay as they are on the drive
 #
 
@@ -271,8 +325,19 @@ compare "drive of rekordbox"
 said "1 tracks copied, 2 updated"
 compare "drive of rekordbox again"
 said "0 tracks copied, 3 updated"
+remove "a track of rekordbox" tracks 1
+remove "a playlist of rekordbox" list 1
+remove "a history that is not there" history 77
+start "$3/pdb/num_rows"
+for G_DRIVE in rust app; do
+	mkdir -p -- "${G_TMP}/${G_DRIVE}/PIONEER/rekordbox"
+	mv -- "${G_TMP}/${G_DRIVE}/export.pdb" "${G_TMP}/${G_DRIVE}/PIONEER/rekordbox/"
+done
+remove "a track of a large drive" tracks 1 2 3 1000
+remove "a playlist of a large drive" list 1
+remove "a history of a large drive" history 1
 
-printf '%d exports, %d different\n' "${G_COUNT}" "${G_FAILED}"
+printf '%d exports and %d removals, %d different\n' "${G_COUNT}" "${G_REMOVED}" "${G_FAILED}"
 if [[ "${G_FAILED}" -ne 0 ]]; then
 	exit 1
 fi

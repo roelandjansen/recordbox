@@ -1,4 +1,4 @@
-//! Builds the C library in `c/`, which does the USB export. Also used by c/tests/rustref.
+//! Builds the C library in `c/`, which reads and changes USB drives. Also used by c/tests/rustref.
 
 use std::path::{Path, PathBuf};
 
@@ -16,7 +16,7 @@ fn main() {
         lib.define("DRIVE_FAULTS", None);
     }
     lib.compile("crecordbox");
-    // Sizes and places of the fields, for the test of c_export.rs.
+    // Sizes and places of the fields, for the test of c_api.rs.
     compiler(&c).file(c.join("tests/layout.c")).compile("crecordbox_layout");
 
     for path in ["Makefile", "src", "tests/layout.c"] {

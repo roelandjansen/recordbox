@@ -1,12 +1,13 @@
 pub mod anlz;
 pub(crate) mod beat_grid;
+mod c_api;
+mod c_drive;
 mod c_export;
 pub mod device_import;
 pub mod device_library;
 pub mod hotcue_bank;
-pub mod journal;
+pub mod files;
 pub mod names;
-pub mod pdb;
 pub mod settings;
 pub mod settings_fields;
 pub mod usb;
@@ -26,3 +27,18 @@ mod anlz_compare;
 mod wave_fit;
 #[cfg(test)]
 mod xml_compare;
+
+// How the app read and changed drives before it used the C library: the tests compare with it, and
+// make drives with it that have something special on them.
+#[cfg(test)]
+#[allow(dead_code)]
+#[path = "../../../c/tests/rustref/src/old_drive.rs"]
+mod old_drive;
+#[cfg(test)]
+#[allow(dead_code)]
+#[path = "../../../c/tests/rustref/src/old_library.rs"]
+mod old_library;
+#[cfg(test)]
+#[allow(dead_code)]
+#[path = "../../../c/tests/rustref/src/pdb.rs"]
+mod pdb;

@@ -3,6 +3,7 @@
 //! target/export_test.
 
 use super::device_import::*;
+use super::old_drive::{self, change_device};
 use super::pdb::{self, Database};
 use super::settings::{SettingFile, UsbSettings, DEV_WAVEFORM_COLOR};
 use super::usb::*;
@@ -190,16 +191,9 @@ fn b2_device_property_is_written_in_one_journaled_step() {
     let mut settings = UsbSettings::default();
     settings.set(SettingFile::Dev, DEV_WAVEFORM_COLOR, 3);
     settings.set(SettingFile::My, 10, 0x80);
-    let files: Vec<(PathBuf, Vec<u8>)> = settings.files().into_iter().map(|(n, b)| (root.join("PIONEER").join(n), b)).collect();
     let browse = UsbBrowse { categories: vec![4, 2, 11], sorts: vec![5] }.normalized();
-    let b2 = browse.clone();
-    change_device_with(&root, |lib| {
-        lib.device_name = "ADAM USB 1".into();
-        lib.color_names = ["Warm up", "Peak", "Orange", "Yellow", "Green", "Aqua", "Closing", "Purple"].iter().map(|s| s.to_string()).collect();
-        lib.browse = Some(b2);
-        Ok((vec![], files))
-    })
-    .unwrap();
+    let names = ["Warm up", "Peak", "Orange", "Yellow", "Green", "Aqua", "Closing", "Purple"].map(String::from);
+    change_drive(&root, &DriveChange { settings: Some(&settings), browse: Some(&browse), device_name: Some("ADAM USB 1"), color_names: Some(&names), ..Default::default() }).unwrap();
     let lib = read_device(&root).unwrap();
     assert_eq!(lib.device_name, "ADAM USB 1");
     assert_eq!(lib.color_names[0], "Warm up");
@@ -216,7 +210,7 @@ fn b2_device_property_is_written_in_one_journaled_step() {
     assert_eq!(&first[..8], &[0, 0, 0, 0, 1, 1, 0, 0]);
     assert_eq!(pdb::read_dstr(first, 8), "Warm up");
     // Category and sort tables hold the choice.
-    assert_eq!(crate::device_ext::device_browse(&root), Some(browse));
+    assert_eq!(lib.browse, Some(browse));
     // The settings files are on the drive, valid, and read back by "Import My Settings".
     let (got, found) = read_my_settings(&root, &UsbSettings::default());
     assert_eq!(found.len(), 4);
@@ -311,4 +305,51 @@ fn b9_rekordbox_3ex_files_are_recognised_and_passed_through() {
     let plain = scratch("threeex_plain");
     export(request(&plain, &demo_tracks(&src_dir(), 1), vec![playlist(1, "Set", vec![1])]));
     assert_eq!(count_files(&plain, "PIONEER/USBANLZ"), 3);
+}
+
+/// The C library reads a drive as the app did before.
+#[test]
+fn a_drive_is_read_as_before() {
+    let root = scratch("read");
+    let mut tracks = demo_tracks(&src_dir(), 3);
+    for (id, t) in tracks.iter_mut() {
+        t.tags = vec![("Mood".into(), "Dark".into()), ("Genre".into(), format!("Tag {id}"))];
+    }
+    let categories = vec![("Genre".into(), vec!["Tag 1".into(), "Tag 2".into(), "Tag 3".into()]), ("Mood".into(), vec!["Dark".into(), "Tag 1".into()])];
+    export(ExportRequest { tag_categories: categories.clone(), ..request(&root, &tracks, vec![playlist(1, "Set", vec![3, 1]), playlist(2, "Other", vec![2])]) });
+    change_device(&root, |lib| {
+        lib.histories.push(DevHistory { id: 4, name: "HISTORY 004".into(), entries: vec![2, 1, 2] });
+        lib.device_name = "Ünïcode 𝄞".into();
+        Ok(vec![])
+    })
+    .unwrap();
+    let lib = read_device(&root).unwrap();
+    assert_eq!(serde_json::to_value(&lib).unwrap(), serde_json::to_value(old_drive::read_device(&root).unwrap()).unwrap());
+    assert_eq!((lib.tracks.len(), lib.nodes.len(), lib.histories.len(), lib.tag_categories), (3, 2, 1, categories));
+    assert!(lib.tracks.values().all(|t| t.tags.len() == 2 && !t.source.is_empty()));
+    // A drive without a library, and one that is not there.
+    assert!(read_device(&src_dir()).unwrap().tracks.is_empty());
+    assert!(change_drive(Path::new("/nonexistent"), &DriveChange::default()).unwrap_err().to_string().contains("not available"));
+    // A damaged one is not changed.
+    let mut bytes = std::fs::read(pdb_path(&root)).unwrap();
+    bytes.truncate(bytes.len() / 2);
+    std::fs::write(pdb_path(&root), &bytes).unwrap();
+    assert!(read_device(&root).is_err());
+    let why = delete_tracks(&root, &[1]).unwrap_err().to_string();
+    assert!(why.starts_with("Device library is corrupted (") && why.ends_with("). Nothing was changed."), "{why}");
+    assert_eq!(std::fs::read(pdb_path(&root)).unwrap(), bytes);
+}
+
+/// Taking something off a drive leaves its categories, sort options and names as they are.
+#[test]
+fn removing_keeps_the_settings_of_the_drive() {
+    let root = scratch("keep_settings");
+    let tracks = demo_tracks(&src_dir(), 2);
+    let browse = UsbBrowse { categories: vec![4, 2, 11], sorts: vec![5] }.normalized();
+    export(ExportRequest { browse: browse.clone(), device_name: Some("Stick".into()), ..request(&root, &tracks, vec![playlist(1, "Set", vec![1, 2])]) });
+    let before = read_device(&root).unwrap();
+    assert_eq!(delete_tracks(&root, &[before.nodes[0].entries[0]]).unwrap(), 1);
+    remove_node(&root, before.nodes[0].id, false).unwrap();
+    let after = read_device(&root).unwrap();
+    assert_eq!((after.tracks.len(), after.nodes.len(), after.browse, after.device_name.as_str()), (1, 0, Some(browse), "Stick"));
 }

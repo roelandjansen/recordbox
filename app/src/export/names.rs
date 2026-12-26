@@ -52,6 +52,14 @@ pub(crate) fn cap(s: &str, n: usize) -> String {
     v
 }
 
+/// `s` cut to at most `max` characters (never inside a character).
+pub fn clip_chars(s: &str, max: usize) -> &str {
+    match s.char_indices().nth(max) {
+        Some((i, _)) => &s[..i],
+        None => s,
+    }
+}
+
 pub fn media_dir(artist: &str, album: &str) -> String {
     media_dir_fs(artist, album, false)
 }

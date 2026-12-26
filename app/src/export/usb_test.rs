@@ -1,7 +1,8 @@
 //! End-to-end export test: two synthetic tracks into a folder inside target/.
 
 use super::usb::*;
-use super::usb::{CRASH, FAIL_AT, STEP};
+use super::c_api::faults::{CRASH, FAIL_AT, STEP};
+use super::old_drive::change_device;
 use crate::model::*;
 use std::collections::HashMap;
 
@@ -406,8 +407,5 @@ fn a_database_cannot_name_files_outside_the_drive() {
     assert_eq!(std::fs::read_to_string(base.join("own.mp3")).unwrap(), "mine");
     assert_eq!(std::fs::read_to_string(base.join("own.DAT")).unwrap(), "mine");
     assert!(!root.join("Contents/a.mp3").exists());
-    let own = base.join("own.DAT");
-    assert!(change_device_with(&root, |_| Ok((vec![], vec![(root.join("PIONEER/../../own.DAT"), b"theirs".to_vec())]))).is_err());
-    assert_eq!(std::fs::read_to_string(&own).unwrap(), "mine");
     let _ = std::fs::remove_dir_all(&base);
 }

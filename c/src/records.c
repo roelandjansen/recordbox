@@ -221,6 +221,15 @@ void records_read(struct records *r, struct library *lib, enum record_kind kind,
 		r->count = 0;
 }
 
+void records_load(struct records *r, struct library *lib, const struct drive *d, struct text path, enum record_kind kind)
+{
+	struct buf b = { 0 };
+
+	if (drive_load(d, path, &b))
+		records_read(r, lib, kind, b.data, b.len);
+	buf_free(&b);
+}
+
 // ---------------------------------------------------------------------------------------
 // Writing, as the app does it
 // ---------------------------------------------------------------------------------------

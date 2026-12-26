@@ -3,6 +3,8 @@
 //! target/export_test.
 
 use super::{anlz, fixtures};
+use super::old_drive::{self, change_device};
+use super::old_library::*;
 use super::pdb::{self, Database};
 use super::usb::*;
 use super::usb_test::demo_tracks;
@@ -129,7 +131,7 @@ fn a1_export_with_a_huge_comment_completes() {
     t.track.release_date = "2024/3/5".into();
     t.track.key_text = "7A".into();
     export(request(&root, &tracks, vec![playlist(1, "Set", vec![1])]));
-    let lib = read_device(&root).unwrap();
+    let lib = old_drive::read_device(&root).unwrap();
     let d = lib.tracks.values().next().unwrap();
     assert_eq!(d.comment.chars().count(), 255);
     // A8: whole seconds cut, dates normalised, multi-byte date text no longer panics, the key
@@ -329,7 +331,7 @@ fn a4_a_track_rekordbox_exported_is_updated_in_place() {
     assert!(read_device(&root).unwrap().tracks.values().all(|t| t.source.is_empty()));
     let (audio, anlz) = (files_under(&root, "Contents"), files_under(&root, "PIONEER/USBANLZ"));
     export(request(&root, &tracks, vec![playlist(1, "Set", vec![2, 1])]));
-    let second = read_device(&root).unwrap();
+    let second = old_drive::read_device(&root).unwrap();
     assert_eq!(second.tracks.keys().collect::<Vec<_>>(), first.tracks.keys().collect::<Vec<_>>(), "no duplicate rows");
     assert_eq!(files_under(&root, "Contents"), audio, "no \"name-1.wav\" copy");
     assert_eq!(files_under(&root, "PIONEER/USBANLZ"), anlz, "no second analysis set");

@@ -528,7 +528,7 @@ impl App {
         let lib = dev.lib.clone().unwrap_or_default();
         let (settings, _) = device_import::read_my_settings(Path::new(root), &self.prefs.usb_settings);
         // The drive's own category/sort tables; a drive without a library starts from Preferences.
-        let browse = if dev.lib.is_some() { device_browse(Path::new(root)).unwrap_or_else(|| self.prefs.usb_browse.clone()) } else { self.prefs.usb_browse.clone() };
+        let browse = lib.browse.clone().unwrap_or_else(|| self.prefs.usb_browse.clone());
         let colors: [String; 8] = if lib.color_names.len() == 8 { std::array::from_fn(|i| lib.color_names[i].clone()) } else { std::array::from_fn(|i| self.prefs.color_name(i as u8 + 1)) };
         let bg = device_import::read_props(Path::new(root)).bg_color;
         let name = lib.device_name.clone();
@@ -542,14 +542,9 @@ impl App {
             return false;
         }
         let root = PathBuf::from(&st.root);
-        let files: Vec<(PathBuf, Vec<u8>)> = st.settings.files().into_iter().map(|(n, b)| (root.join("PIONEER").join(n), b)).collect();
-        let (name, browse, colors) = (st.name.clone(), st.browse.clone(), st.colors.clone());
-        let r = usb::change_device_with(&root, |lib| {
-            lib.device_name = name.trim().chars().take(63).collect();
-            lib.browse = Some(browse);
-            lib.color_names = colors.iter().enumerate().map(|(i, c)| if c.trim().is_empty() { COLOR_NAMES[i + 1].to_string() } else { c.trim().to_string() }).collect();
-            Ok((vec![], files))
-        });
+        // A colour without a name gets its usual one.
+        let colors: [String; 8] = std::array::from_fn(|i| if st.colors[i].trim().is_empty() { COLOR_NAMES[i + 1].to_string() } else { st.colors[i].clone() });
+        let r = usb::change_drive(&root, &usb::DriveChange { settings: Some(&st.settings), browse: Some(&st.browse), device_name: Some(&st.name), color_names: Some(&colors), ..Default::default() });
         let props = device_import::write_props(&root, &DeviceProps { bg_color: st.bg });
         match (r, props) {
             (Ok(_), Ok(_)) => {
@@ -650,31 +645,6 @@ impl App {
             }
         }
     }
-}
-
-/// The category/sort choices stored in a drive's menu tables (17, 18), read back.
-pub fn device_browse(root: &Path) -> Option<usb::UsbBrowse> {
-    let db = crate::export::pdb::Database::parse(std::fs::read(usb::pdb_path(root)).ok()?).ok()?;
-    let mut cats: Vec<(u16, u16)> = vec![];
-    for (h, o) in db.rows(17) {
-        let r = db.row_bytes(h, o);
-        if r.len() >= 8 && r[5] != 1 {
-            cats.push((u16::from_le_bytes([r[6], r[7]]), u16::from_le_bytes([r[0], r[1]])));
-        }
-    }
-    let mut sorts: Vec<(u8, u16)> = vec![];
-    for (h, o) in db.rows(18) {
-        let r = db.row_bytes(h, o);
-        if r.len() >= 8 && r[4] != 1 {
-            sorts.push((r[5], u16::from_le_bytes([r[0], r[1]])));
-        }
-    }
-    if cats.is_empty() && sorts.is_empty() {
-        return None;
-    }
-    cats.sort();
-    sorts.sort();
-    Some(usb::UsbBrowse { categories: cats.into_iter().map(|c| c.1).collect(), sorts: sorts.into_iter().map(|c| c.1).collect() }.normalized())
 }
 
 // ------------------------------------------------------------------------------------------

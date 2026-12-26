@@ -1,8 +1,14 @@
-//! The journal that keeps a drive whole when an export is stopped, fails or is cut short, and
-//! the ways files get onto a drive.
+//! Drives as the app read and changed them in Rust before it used the C library: the journal, and
+//! removing playlists, tracks and histories. The reference for tests/parity.sh, and for tests of the
+//! app that need a drive with something special on it.
 
-use super::device_library::{parse_pdb, try_build_export_ext, try_build_export_pdb, DeviceLibrary};
+use super::device_library::*;
+pub(crate) use super::files::*;
+use super::names::{anlz_base, path_key};
+use super::old_library::*;
+use super::usb::{has_onelibrary, pdb_path, ANLZ_EXTS};
 use anyhow::{anyhow, Result};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 /// Drives written before the rename keep Recordbox's own data in `/.PrepDeck`: it moves to
@@ -52,46 +58,6 @@ pub(crate) fn remove_file_and_empty_dirs(root: &Path, f: &Path) {
     }
 }
 
-pub(crate) fn journal_dir(root: &Path) -> PathBuf {
-    root.join(".Recordbox").join("journal")
-}
-
-#[cfg(test)]
-thread_local! {
-    /// Fault injection: fail at this journal step (1-based); with `CRASH`, skip the in-process
-    /// rollback as if the program had died there.
-    pub(crate) static FAIL_AT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-    pub(crate) static STEP: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-    pub(crate) static CRASH: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-}
-
-pub(crate) fn fault_point() -> Result<()> {
-    #[cfg(test)]
-    {
-        let n = STEP.with(|s| {
-            s.set(s.get() + 1);
-            s.get()
-        });
-        if FAIL_AT.with(|f| f.get()) == n {
-            return Err(anyhow!("injected fault at step {n}"));
-        }
-    }
-    Ok(())
-}
-
-/// The same for the C library: true lets the step fail. After a crash nothing more is done, so
-/// then all later steps fail as well.
-#[cfg(debug_assertions)]
-pub(crate) fn c_fault_point() -> bool {
-    #[cfg(test)]
-    {
-        let crashed = CRASH.with(|c| c.get()) && (1..=STEP.with(|s| s.get())).contains(&FAIL_AT.with(|f| f.get()));
-        crashed || fault_point().is_err()
-    }
-    #[cfg(not(test))]
-    false
-}
-
 impl Created {
     pub(crate) fn begin(root: &Path) -> Result<Created> {
         let dir = journal_dir(root);
@@ -111,14 +77,14 @@ impl Created {
     }
     fn line(&mut self, l: &str, sync: bool) -> Result<()> {
         use std::io::Write;
-        fault_point()?;
+
         if let Some(f) = self.log.as_mut() {
             writeln!(f, "{l}")?;
             if sync {
                 f.sync_all()?;
             }
         }
-        fault_point()
+        Ok(())
     }
     /// A new file this export is about to write.
     pub(crate) fn note_created(&mut self, p: &Path) -> Result<()> {
@@ -174,10 +140,6 @@ impl Created {
 
 impl Drop for Created {
     fn drop(&mut self) {
-        #[cfg(test)]
-        if CRASH.with(|c| c.get()) {
-            return;
-        }
         if self.committed {
             return;
         }
@@ -266,22 +228,6 @@ pub fn recover_device(root: &Path) -> Option<String> {
     Some(msg.to_string())
 }
 
-pub(crate) fn sha256_file(p: &Path) -> Result<[u8; 32]> {
-    use sha2::{Digest, Sha256};
-    use std::io::Read;
-    let mut f = std::fs::File::open(p)?;
-    let mut h = Sha256::new();
-    let mut buf = vec![0u8; 1 << 20];
-    loop {
-        let n = f.read(&mut buf)?;
-        if n == 0 {
-            break;
-        }
-        h.update(&buf[..n]);
-    }
-    Ok(h.finalize().into())
-}
-
 /// Copy the drive's current databases to /.Recordbox/backup before they are replaced,
 /// keeping the five most recent copies.
 pub(crate) fn backup_device_db(root: &Path) {
@@ -312,12 +258,6 @@ pub(crate) fn backup_device_db(root: &Path) {
     }
 }
 
-pub(crate) fn sync_dir(dir: &Path) {
-    if let Ok(f) = std::fs::File::open(dir) {
-        let _ = f.sync_all();
-    }
-}
-
 /// Copy a media file to the drive via a temporary name, flush it to the device and check
 /// that the full length arrived before giving it its final name.
 pub(crate) fn copy_durable(src: &Path, dest: &Path, created: &mut Created) -> Result<()> {
@@ -343,35 +283,6 @@ pub(crate) fn copy_durable(src: &Path, dest: &Path, created: &mut Created) -> Re
     Ok(())
 }
 
-/// Write via a temporary file that is flushed to the device before it replaces `path`.
-pub(crate) fn write_atomic(path: &Path, data: &[u8]) -> Result<()> {
-    write_tmp(path, data)?;
-    publish_tmp(path)
-}
-
-pub(crate) fn tmp_for(path: &Path) -> PathBuf {
-    path.with_file_name(format!("{}.tmp_write", path.file_name().unwrap_or_default().to_string_lossy()))
-}
-
-pub(crate) fn write_tmp(path: &Path, data: &[u8]) -> Result<()> {
-    use std::io::Write;
-    // A new file: one left from before may be a link to somewhere else.
-    let tmp = tmp_for(path);
-    let _ = std::fs::remove_file(&tmp);
-    let mut f = std::fs::File::create_new(&tmp)?;
-    f.write_all(data)?;
-    f.sync_all()?;
-    Ok(())
-}
-
-pub(crate) fn publish_tmp(path: &Path) -> Result<()> {
-    std::fs::rename(tmp_for(path), path)?;
-    if let Some(p) = path.parent() {
-        sync_dir(p);
-    }
-    Ok(())
-}
-
 /// Write both databases under the export's journal: fully written and flushed, then "P",
 /// then the two renames.
 pub(crate) fn write_device_journaled(root: &Path, lib: &DeviceLibrary, created: &mut Created) -> Result<()> {
@@ -387,7 +298,188 @@ pub(crate) fn write_device_journaled(root: &Path, lib: &DeviceLibrary, created: 
     write_tmp(&dir.join("exportExt.pdb"), &ext)?;
     created.publishing()?;
     publish_tmp(&dir.join("export.pdb"))?;
-    fault_point()?;
+
     publish_tmp(&dir.join("exportExt.pdb"))?;
-    fault_point()
+    Ok(())
+}
+
+fn sidecar_path(root: &Path) -> PathBuf {
+    root.join(".Recordbox").join("device.json")
+}
+
+pub fn read_device(root: &Path) -> Result<DeviceLibrary> {
+    migrate_app_dir(root);
+    let p = pdb_path(root);
+    if !p.exists() {
+        return Ok(DeviceLibrary::default());
+    }
+    let mut lib = parse_pdb(std::fs::read(&p)?)?;
+    // Sources recorded by this app (so re-exports update instead of duplicating).
+    if let Ok(s) = std::fs::read_to_string(sidecar_path(root)) {
+        if let Ok(m) = serde_json::from_str::<HashMap<String, String>>(&s) {
+            for t in lib.tracks.values_mut() {
+                if let Some(src) = m.get(&t.file_path) {
+                    t.source = src.clone();
+                }
+            }
+        }
+    }
+    let ext = root.join("PIONEER").join("rekordbox").join("exportExt.pdb");
+    if let Ok(b) = std::fs::read(ext) {
+        read_ext_tags(b, &mut lib).map_err(|e| anyhow!("exportExt.pdb: {e}"))?;
+    }
+    Ok(lib)
+}
+
+/// Remove nodes and everything under them; returns the tracks their playlists held.
+pub fn drop_nodes(lib: &mut DeviceLibrary, ids: &[u32]) -> Vec<u32> {
+    let mut doomed: Vec<u32> = ids.to_vec();
+    let mut i = 0;
+    while i < doomed.len() {
+        let p = doomed[i];
+        let kids: Vec<u32> = lib.nodes.iter().filter(|n| n.parent == p && !doomed.contains(&n.id)).map(|n| n.id).collect();
+        doomed.extend(kids);
+        i += 1;
+    }
+    let mut tracks: Vec<u32> = lib.nodes.iter().filter(|n| doomed.contains(&n.id)).flat_map(|n| n.entries.clone()).collect();
+    tracks.sort_unstable();
+    tracks.dedup();
+    lib.nodes.retain(|n| !doomed.contains(&n.id));
+    // Sequence numbers of the remaining siblings close up.
+    let parents: std::collections::BTreeSet<u32> = lib.nodes.iter().map(|n| n.parent).collect();
+    for p in parents {
+        let mut sibs: Vec<(u32, u32)> = lib.nodes.iter().filter(|n| n.parent == p).map(|n| (n.seq, n.id)).collect();
+        sibs.sort();
+        for (k, (_, id)) in sibs.into_iter().enumerate() {
+            if let Some(n) = lib.nodes.iter_mut().find(|n| n.id == id) {
+                n.seq = k as u32;
+            }
+        }
+    }
+    tracks
+}
+
+/// Take tracks out of the device library altogether: their rows, their places in playlists
+/// and in play histories (rekordbox removes history memberships and renumbers the rest:
+/// rekordbox-rea reports/usb-single-track-removal.md). Returns the files to delete once the
+/// new databases are published: audio, analysis files, and artwork no remaining track shows.
+/// Nothing is listed for a drive that also has a OneLibrary catalogue, which Recordbox can't
+/// read and which may still use the files.
+pub fn remove_tracks(lib: &mut DeviceLibrary, root: &Path, ids: &[u32]) -> Vec<PathBuf> {
+    let mut gone: Vec<PathBuf> = vec![];
+    let mut art: Vec<String> = vec![];
+    for id in ids {
+        let Some(dt) = lib.tracks.remove(id) else { continue };
+        if !dt.file_path.is_empty() {
+            gone.push(root.join(dt.file_path.trim_start_matches('/')));
+        }
+        if let Some(base) = anlz_base(&dt.analyze_path) {
+            let b = root.join(base.trim_start_matches('/'));
+            for e in ANLZ_EXTS {
+                gone.push(b.with_extension(e));
+            }
+        }
+        if !dt.artwork_path.is_empty() {
+            art.push(dt.artwork_path);
+        }
+    }
+    for n in lib.nodes.iter_mut() {
+        n.entries.retain(|t| !ids.contains(t));
+    }
+    for h in lib.histories.iter_mut() {
+        h.entries.retain(|t| !ids.contains(t));
+    }
+    art.sort();
+    art.dedup();
+    for a in art {
+        if !lib.tracks.values().any(|t| t.artwork_path == a) && (a.starts_with("/PIONEER/Artwork/") || a.starts_with("/.PIONEER/Artwork/")) {
+            let p = root.join(a.trim_start_matches('/'));
+            if let (Some(stem), Some(ext)) = (p.file_stem().map(|x| x.to_string_lossy().to_string()), p.extension().map(|x| x.to_string_lossy().to_string())) {
+                gone.push(p.with_file_name(format!("{stem}_m.{ext}")));
+            }
+            gone.push(p);
+        }
+    }
+    // A file another remaining row still points at stays.
+    let used: std::collections::HashSet<String> = lib.tracks.values().map(|t| path_key(&t.file_path)).collect();
+    gone.retain(|f| !used.contains(&path_key(&format!("/{}", f.strip_prefix(root).unwrap_or(f).to_string_lossy()))));
+    if has_onelibrary(root) {
+        gone.clear();
+    }
+    gone
+}
+
+/// Change the device library in one journaled step: `change` edits the library read from the
+/// drive and returns the files to delete afterwards. The databases are published first and
+/// the files deleted only then; the deletions are listed in the journal ("D" lines), so one
+/// cut short by a crash or a pulled drive is finished the next time the drive is seen, and an
+/// interruption before publication changes nothing.
+pub fn change_device(root: &Path, change: impl FnOnce(&mut DeviceLibrary) -> Result<Vec<PathBuf>>) -> Result<DeviceLibrary> {
+    change_device_with(root, |lib| Ok((change(lib)?, vec![])))
+}
+
+/// [`change_device`] that also writes files (player settings) inside the same journal:
+/// `change` returns (files to delete afterwards, files to write as (path, bytes)). The files
+/// are written before the databases are published and restored if the change is undone.
+pub fn change_device_with(root: &Path, change: impl FnOnce(&mut DeviceLibrary) -> Result<(Vec<PathBuf>, Vec<(PathBuf, Vec<u8>)>)>) -> Result<DeviceLibrary> {
+    if !root.is_dir() {
+        return Err(anyhow!("The device is not available"));
+    }
+    recover_device(root);
+    let mut lib = read_device(root).map_err(|e| anyhow!("Device library is corrupted ({e}). Nothing was changed."))?;
+    let (gone, write) = change(&mut lib)?;
+    let mut created = Created::begin(root)?;
+    backup_device_db(root);
+    for (p, bytes) in &write {
+        if !p.starts_with(root) {
+            return Err(anyhow!("{} is not on the device", p.display()));
+        }
+        if let Some(d) = p.parent() {
+            std::fs::create_dir_all(d)?;
+        }
+        created.will_replace(p)?;
+        write_atomic(p, bytes)?;
+    }
+    for f in &gone {
+        created.will_delete(f)?;
+    }
+    write_device_journaled(root, &lib, &mut created)?;
+    created.finish();
+    Ok(lib)
+}
+
+/// Remove a playlist/folder from the device library (and optionally its tracks that no other
+/// playlist uses, with their audio, analysis and artwork files and history entries).
+pub fn remove_node(root: &Path, node_id: u32, delete_tracks: bool) -> Result<()> {
+    change_device(root, |lib| {
+        let removed = drop_nodes(lib, &[node_id]);
+        if !delete_tracks {
+            return Ok(vec![]);
+        }
+        let gone: Vec<u32> = removed.into_iter().filter(|t| !lib.nodes.iter().any(|n| n.entries.contains(t))).collect();
+        Ok(remove_tracks(lib, root, &gone))
+    })
+    .map(|_| ())
+}
+
+/// Delete tracks from the device: rows, playlist and history entries, and their files.
+pub fn delete_tracks(root: &Path, ids: &[u32]) -> Result<usize> {
+    let mut n = 0;
+    change_device(root, |lib| {
+        n = ids.iter().filter(|i| lib.tracks.contains_key(i)).count();
+        Ok(remove_tracks(lib, root, ids))
+    })?;
+    Ok(n)
+}
+
+/// Remove a play history (table 11) and its entries (table 12) from the device.
+pub fn delete_history(root: &Path, history_id: u32) -> Result<()> {
+    change_device(root, |lib| {
+        if !lib.histories.iter().any(|h| h.id == history_id) {
+            return Err(anyhow!("That history is no longer on the device."));
+        }
+        lib.histories.retain(|h| h.id != history_id);
+        Ok(vec![])
+    })
+    .map(|_| ())
 }

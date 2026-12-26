@@ -1,287 +1,22 @@
 //! The USB export of the C library (`c/src/export.h`): hands it the tracks and playlists of an
-//! [`ExportRequest`]. build.rs builds the library.
+//! [`ExportRequest`].
 //!
 //! What is large (waveforms, rekordbox's analysis files, pictures) is made when the library asks
 //! for it, one track at a time.
 
 use super::anlz;
-use super::names::{decompose, path_key};
+use super::c_api::{self as c, bytes, given, same_path, settings, Texts, NO_BYTES, NO_TEXT};
+use super::names::decompose;
 use super::usb::{is_3ex, row_key_name, row_tempo, ExportNode, ExportReport, ExportRequest, ExportTrack, Progress};
 use crate::model::*;
 use anyhow::{anyhow, Result};
 use std::any::Any;
 use std::collections::HashMap;
-use std::ffi::{c_char, c_int, c_void, CStr, CString};
+use std::ffi::{c_void, CStr, CString};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
 use std::ptr::null;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
-
-/// The structs of the library's header files, field by field. `layout_is_that_of_the_c_library`
-/// checks them.
-mod c {
-    use super::*;
-
-    #[repr(C)]
-    #[derive(Clone, Copy)]
-    pub struct Text {
-        pub s: *const c_char,
-        pub len: usize,
-    }
-
-    #[repr(C)]
-    pub struct Buf {
-        pub data: *mut u8,
-        pub len: usize,
-        pub cap: usize,
-        pub failed: bool,
-    }
-
-    #[repr(C)]
-    #[derive(Clone, Copy)]
-    pub struct LibTrack {
-        pub id: u32,
-        pub artist: Text,
-        pub album: Text,
-        pub album_artist: Text,
-        pub genre: Text,
-        pub label: Text,
-        pub remixer: Text,
-        pub original_artist: Text,
-        pub composer: Text,
-        pub key: Text,
-        pub title: Text,
-        pub mix_name: Text,
-        pub comment: Text,
-        pub message: Text,
-        pub lyricist: Text,
-        pub date_added: Text,
-        pub release_date: Text,
-        pub analyze_date: Text,
-        pub file_path: Text,
-        pub analyze_path: Text,
-        pub artwork_path: Text,
-        pub track_no: u32,
-        pub bpm100: u32,
-        pub bitrate: u32,
-        pub sample_rate: u32,
-        pub file_size: u32,
-        pub disc_no: u16,
-        pub year: u16,
-        pub duration: u16,
-        pub sample_depth: u16,
-        pub file_type: u16,
-        pub play_count: u16,
-        pub rating: u8,
-        pub color: u8,
-        pub autoload: bool,
-        pub tags: *mut u32,
-        pub tag_count: usize,
-        pub from_drive: bool,
-        pub drive_head: [u8; 0x5c],
-        pub drive_texts: [Text; 21],
-    }
-
-    #[repr(C)]
-    pub struct LibBrowse {
-        pub categories: *const u16,
-        pub category_count: usize,
-        pub sorts: *const u16,
-        pub sort_count: usize,
-    }
-
-    #[repr(C)]
-    pub struct Beat {
-        pub us: u64,
-        pub bpm: f64,
-        pub beat: u8,
-    }
-
-    pub const CUE_MEMORY: c_int = -1;
-
-    #[repr(C)]
-    pub struct Cue {
-        pub slot: c_int,
-        pub start_us: u64,
-        pub end_us: u64,
-        pub color: u8,
-        pub active_loop: bool,
-        pub comment: Text,
-    }
-
-    #[repr(C)]
-    pub struct Wave {
-        pub blue: *const u8,
-        pub small: *const u8,
-        pub rgb: *const u8,
-        pub bands: *const u8,
-        pub blue_detail: *const u8,
-        pub blue_count: usize,
-        pub rgb_detail: *const u8,
-        pub bands_detail: *const u8,
-        pub detail_count: usize,
-        pub gain: [u16; 3],
-    }
-
-    #[repr(C)]
-    #[derive(Clone, Copy)]
-    pub struct Bytes {
-        pub data: *const u8,
-        pub len: usize,
-    }
-
-    #[repr(C)]
-    pub struct Analysis {
-        pub path: Text,
-        pub samples: u64,
-        pub beats: *const Beat,
-        pub beat_count: usize,
-        pub bar_start: u32,
-        pub cues: *const Cue,
-        pub cue_count: usize,
-        pub wave: *const Wave,
-        pub phrases: Bytes,
-        pub vocals: Bytes,
-        pub rekordbox: [Bytes; 3],
-        pub grid_same: bool,
-        pub drive: [Bytes; 3],
-    }
-
-    #[repr(C)]
-    pub struct Tag {
-        pub category: Text,
-        pub name: Text,
-    }
-
-    #[repr(C)]
-    pub struct Category {
-        pub name: Text,
-        pub tags: *const Text,
-        pub tag_count: usize,
-    }
-
-    #[repr(C)]
-    pub struct Picture {
-        pub key: Text,
-        pub small: Bytes,
-        pub large: Bytes,
-    }
-
-    #[repr(C)]
-    pub struct Track {
-        pub id: i64,
-        pub file: *const c_char,
-        pub name: Text,
-        pub info: LibTrack,
-        pub tags: *const Tag,
-        pub tag_count: usize,
-        pub analysis: Analysis,
-        pub picture: Picture,
-        pub embedding: Bytes,
-    }
-
-    #[repr(C)]
-    pub struct Node {
-        pub id: i64,
-        pub parent: usize,
-        pub folder: bool,
-        pub name: Text,
-        pub tracks: *const i64,
-        pub track_count: usize,
-    }
-
-    #[repr(C)]
-    pub struct Request {
-        pub root: *const c_char,
-        pub fat32: bool,
-        pub tracks: *const Track,
-        pub track_count: usize,
-        pub nodes: *const Node,
-        pub node_count: usize,
-        pub settings: [[u8; 52]; 4],
-        pub browse: *const LibBrowse,
-        pub device_name: *const Text,
-        pub color_names: *const Text,
-        pub categories: *const Category,
-        pub category_count: usize,
-        pub copy_changed: bool,
-        pub keep_cues: bool,
-        pub remove_nodes: *const u32,
-        pub remove_node_count: usize,
-        pub remove_unused: bool,
-        pub load: Option<unsafe extern "C" fn(*mut c_void, usize, *mut Track) -> bool>,
-        pub load_picture: Option<unsafe extern "C" fn(*mut c_void, usize, *mut Picture) -> bool>,
-        pub spell: Option<unsafe extern "C" fn(*mut c_void, *mut Buf)>,
-        pub same_path: Option<unsafe extern "C" fn(*mut c_void, Text, Text) -> bool>,
-        pub progress: Option<unsafe extern "C" fn(*mut c_void, usize, usize) -> bool>,
-        pub context: *mut c_void,
-    }
-
-    #[repr(C)]
-    pub struct Skipped {
-        pub id: i64,
-        pub reason: c_int,
-    }
-
-    #[repr(C)]
-    pub struct Report {
-        pub copied: usize,
-        pub updated: usize,
-        pub removed_lists: usize,
-        pub removed_tracks: usize,
-        pub tracks: usize,
-        pub playlists: usize,
-        pub onelibrary: bool,
-        pub skipped: *mut Skipped,
-        pub skipped_count: usize,
-        pub error: [c_char; 4096 + 256],
-    }
-
-    extern "C" {
-        pub fn export_run(report: *mut Report, request: *const Request) -> bool;
-        pub fn export_free(report: *mut Report);
-        pub fn export_skip_text(reason: c_int) -> *const c_char;
-        pub fn buf_add(b: *mut Buf, data: *const c_void, len: usize);
-    }
-}
-
-/// The tests stop the library at every step of an export; without them nothing fails here.
-#[cfg(debug_assertions)]
-#[no_mangle]
-extern "C" fn drive_fault() -> bool {
-    super::journal::c_fault_point()
-}
-
-const NO_TEXT: c::Text = c::Text { s: null(), len: 0 };
-const NO_BYTES: c::Bytes = c::Bytes { data: null(), len: 0 };
-
-fn text(s: &str) -> c::Text {
-    c::Text { s: s.as_ptr().cast(), len: s.len() }
-}
-
-fn bytes(b: &[u8]) -> c::Bytes {
-    c::Bytes { data: b.as_ptr(), len: b.len() }
-}
-
-/// SAFETY: the text must be one the library gave to a callback, and be used only there.
-unsafe fn given<'a>(t: c::Text) -> std::borrow::Cow<'a, str> {
-    if t.len == 0 {
-        return "".into();
-    }
-    String::from_utf8_lossy(std::slice::from_raw_parts(t.s.cast(), t.len))
-}
-
-/// Texts in the form the library wants (NFC). They stay where they are until this is dropped.
-#[derive(Default)]
-struct Texts(Vec<String>);
-
-impl Texts {
-    fn add(&mut self, s: &str) -> c::Text {
-        use unicode_normalization::UnicodeNormalization;
-        self.0.push(s.nfc().collect());
-        text(&self.0[self.0.len() - 1])
-    }
-}
 
 fn us(t: f64) -> u64 {
     (t.max(0.0) * 1e6).round() as u64
@@ -464,8 +199,8 @@ impl Job<'_> {
         out.embedding = bytes(&l.embedding);
         // A picture is known by the hash of its file, so the tracks of an album share one.
         let artwork = &et.track.artwork;
-        if let Some(hash) = (!artwork.is_empty()).then(|| super::journal::sha256_file(Path::new(artwork)).ok()).flatten() {
-            out.picture.key = l.texts.add(&super::usb::hex(hash));
+        if let Some(hash) = (!artwork.is_empty()).then(|| super::files::sha256_file(Path::new(artwork)).ok()).flatten() {
+            out.picture.key = l.texts.add(&super::files::hex(hash));
         }
     }
 
@@ -547,26 +282,6 @@ unsafe extern "C" fn spell(context: *mut c_void, path: *mut c::Buf) {
     })
 }
 
-unsafe extern "C" fn same_path(context: *mut c_void, a: c::Text, b: c::Text) -> bool {
-    call(context, false, |_| {
-        let (a, b) = (given(a), given(b));
-        if a.is_ascii() && b.is_ascii() {
-            a.eq_ignore_ascii_case(&b)
-        } else {
-            path_key(&a) == path_key(&b)
-        }
-    })
-}
-
-fn settings(req: &ExportRequest) -> [[u8; 52]; 4] {
-    let s = req.settings.clone().normalized();
-    [&s.my, &s.my2, &s.dev, &s.djm].map(|from| {
-        let mut to = [0; 52];
-        to[..from.len()].copy_from_slice(from);
-        to
-    })
-}
-
 /// The app's words for what went wrong.
 fn error_text(why: &str) -> String {
     match why {
@@ -638,7 +353,7 @@ pub fn run(req: &ExportRequest, phrases: &HashMap<i64, crate::phrase::Structure>
         track_count: tracks.len(),
         nodes: nodes.as_ptr(),
         node_count: nodes.len(),
-        settings: settings(req),
+        settings: settings(&req.settings),
         browse: &browse,
         device_name: device_name.as_ref().map_or(null(), |t| t as *const _),
         color_names: color_names.as_ref().map_or(null(), |n| n.as_ptr()),
@@ -678,48 +393,4 @@ pub fn run(req: &ExportRequest, phrases: &HashMap<i64, crate::phrase::Structure>
     let (mut result, onelibrary) = given;
     result.skipped = skipped.into_iter().filter_map(|(id, why)| req.tracks.get(&id).map(|t| format!("{} ({why})", t.track.display_title()))).collect();
     Ok((result, onelibrary))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::c::*;
-    use std::mem::{offset_of, size_of};
-
-    extern "C" {
-        static recordbox_layout: [usize; 0];
-        static recordbox_layout_count: usize;
-    }
-
-    /// The same list as in c/tests/layout.c.
-    #[test]
-    fn layout_is_that_of_the_c_library() {
-        macro_rules! layout {
-            ($($t:ident: $($f:ident)*;)*) => { vec![$((stringify!($t), "", size_of::<$t>()), $((stringify!($t), stringify!($f), offset_of!($t, $f)),)*)*] };
-        }
-        let ours = layout! {
-            Text: len;
-            Buf: len cap failed;
-            LibTrack: artist key title analyze_date file_path artwork_path track_no file_size disc_no play_count rating autoload tags tag_count from_drive drive_head drive_texts;
-            LibBrowse: category_count sorts sort_count;
-            Beat: bpm beat;
-            Cue: start_us end_us color active_loop comment;
-            Wave: small rgb bands blue_detail blue_count rgb_detail bands_detail detail_count gain;
-            Bytes: len;
-            Analysis: samples beats beat_count bar_start cues cue_count wave phrases vocals rekordbox grid_same drive;
-            Tag: name;
-            Category: tags tag_count;
-            Picture: small large;
-            Track: file name info tags tag_count analysis picture embedding;
-            Node: parent folder name tracks track_count;
-            Request: fat32 tracks track_count nodes node_count settings browse device_name color_names categories category_count copy_changed keep_cues remove_nodes remove_node_count remove_unused load load_picture spell same_path progress context;
-            Skipped: reason;
-            Report: updated removed_lists removed_tracks tracks playlists onelibrary skipped skipped_count error;
-        };
-        // SAFETY: the array has as many numbers as the count says.
-        let theirs = unsafe { std::slice::from_raw_parts(recordbox_layout.as_ptr(), recordbox_layout_count) };
-        assert_eq!(ours.len(), theirs.len());
-        for ((name, field, n), m) in ours.iter().zip(theirs) {
-            assert_eq!(n, m, "{name}.{field}");
-        }
-    }
 }

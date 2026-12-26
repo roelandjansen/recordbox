@@ -1,11 +1,11 @@
 //! USB export: gets the tracks and playlists ready and lets the C library put them on the drive
-//! (see c_export.rs). Also reads a drive, and changes one in other ways.
+//! (see c_export.rs).
 
 use super::anlz;
 pub use super::device_library::*;
-pub use super::journal::*;
+pub use super::c_drive::*;
+pub(crate) use super::files::*;
 pub use super::names::*;
-use super::pdb;
 use crate::model::*;
 use anyhow::{anyhow, Result};
 use std::collections::{BTreeMap, HashMap};
@@ -27,7 +27,7 @@ pub fn player_supported(ext: &str) -> bool {
 }
 
 // ------------------------------------------------------------------------------------------
-// Reading an existing device library
+// What is on a drive
 // ------------------------------------------------------------------------------------------
 
 /// The drive carries rekordbox's newer OneLibrary catalogue (exportLibrary.db).
@@ -37,10 +37,6 @@ pub fn has_onelibrary(root: &Path) -> bool {
 
 pub fn pdb_path(root: &Path) -> PathBuf {
     root.join("PIONEER").join("rekordbox").join("export.pdb")
-}
-
-fn sidecar_path(root: &Path) -> PathBuf {
-    root.join(".Recordbox").join("device.json")
 }
 
 fn cue_record_path(root: &Path) -> PathBuf {
@@ -186,30 +182,6 @@ pub fn delete_unused(root: &Path, files: &[PathBuf]) -> Result<usize> {
         }
     }
     Ok(n)
-}
-
-pub fn read_device(root: &Path) -> Result<DeviceLibrary> {
-    migrate_app_dir(root);
-    let p = pdb_path(root);
-    if !p.exists() {
-        return Ok(DeviceLibrary::default());
-    }
-    let mut lib = parse_pdb(std::fs::read(&p)?)?;
-    // Sources recorded by this app (so re-exports update instead of duplicating).
-    if let Ok(s) = std::fs::read_to_string(sidecar_path(root)) {
-        if let Ok(m) = serde_json::from_str::<HashMap<String, String>>(&s) {
-            for t in lib.tracks.values_mut() {
-                if let Some(src) = m.get(&t.file_path) {
-                    t.source = src.clone();
-                }
-            }
-        }
-    }
-    let ext = root.join("PIONEER").join("rekordbox").join("exportExt.pdb");
-    if let Ok(b) = std::fs::read(ext) {
-        read_ext_tags(b, &mut lib).map_err(|e| anyhow!("exportExt.pdb: {e}"))?;
-    }
-    Ok(lib)
 }
 
 // ------------------------------------------------------------------------------------------
@@ -362,7 +334,7 @@ pub fn row_tempo(grid: Option<&BeatGrid>, duration: f64, fallback: f64) -> u32 {
 pub fn row_key_name(t: &Track) -> String {
     let text = t.key_text.trim();
     if !text.is_empty() {
-        return pdb::clip_chars(text, 31).to_string();
+        return clip_chars(text, 31).to_string();
     }
     if t.key >= 0 {
         key_name(t.key, false)
@@ -493,174 +465,8 @@ pub fn read_node_record(root: &Path) -> HashMap<i64, u32> {
     m.into_iter().filter_map(|(k, v)| k.parse::<i64>().ok().map(|k| (k, v))).collect()
 }
 
-pub(crate) fn hex(b: [u8; 32]) -> String {
-    b.iter().map(|x| format!("{x:02x}")).collect()
-}
-
-/// Remove nodes and everything under them; returns the tracks their playlists held.
-fn drop_nodes(lib: &mut DeviceLibrary, ids: &[u32]) -> Vec<u32> {
-    let mut doomed: Vec<u32> = ids.to_vec();
-    let mut i = 0;
-    while i < doomed.len() {
-        let p = doomed[i];
-        let kids: Vec<u32> = lib.nodes.iter().filter(|n| n.parent == p && !doomed.contains(&n.id)).map(|n| n.id).collect();
-        doomed.extend(kids);
-        i += 1;
-    }
-    let mut tracks: Vec<u32> = lib.nodes.iter().filter(|n| doomed.contains(&n.id)).flat_map(|n| n.entries.clone()).collect();
-    tracks.sort_unstable();
-    tracks.dedup();
-    lib.nodes.retain(|n| !doomed.contains(&n.id));
-    // Sequence numbers of the remaining siblings close up.
-    let parents: std::collections::BTreeSet<u32> = lib.nodes.iter().map(|n| n.parent).collect();
-    for p in parents {
-        let mut sibs: Vec<(u32, u32)> = lib.nodes.iter().filter(|n| n.parent == p).map(|n| (n.seq, n.id)).collect();
-        sibs.sort();
-        for (k, (_, id)) in sibs.into_iter().enumerate() {
-            if let Some(n) = lib.nodes.iter_mut().find(|n| n.id == id) {
-                n.seq = k as u32;
-            }
-        }
-    }
-    tracks
-}
-
-/// Take tracks out of the device library altogether: their rows, their places in playlists
-/// and in play histories (rekordbox removes history memberships and renumbers the rest:
-/// rekordbox-rea reports/usb-single-track-removal.md). Returns the files to delete once the
-/// new databases are published: audio, analysis files, and artwork no remaining track shows.
-/// Nothing is listed for a drive that also has a OneLibrary catalogue, which Recordbox can't
-/// read and which may still use the files.
-pub fn remove_tracks(lib: &mut DeviceLibrary, root: &Path, ids: &[u32]) -> Vec<PathBuf> {
-    let mut gone: Vec<PathBuf> = vec![];
-    let mut art: Vec<String> = vec![];
-    for id in ids {
-        let Some(dt) = lib.tracks.remove(id) else { continue };
-        if !dt.file_path.is_empty() {
-            gone.push(root.join(dt.file_path.trim_start_matches('/')));
-        }
-        if let Some(base) = anlz_base(&dt.analyze_path) {
-            let b = root.join(base.trim_start_matches('/'));
-            for e in ANLZ_EXTS {
-                gone.push(b.with_extension(e));
-            }
-        }
-        if !dt.artwork_path.is_empty() {
-            art.push(dt.artwork_path);
-        }
-    }
-    for n in lib.nodes.iter_mut() {
-        n.entries.retain(|t| !ids.contains(t));
-    }
-    for h in lib.histories.iter_mut() {
-        h.entries.retain(|t| !ids.contains(t));
-    }
-    art.sort();
-    art.dedup();
-    for a in art {
-        if !lib.tracks.values().any(|t| t.artwork_path == a) && (a.starts_with("/PIONEER/Artwork/") || a.starts_with("/.PIONEER/Artwork/")) {
-            let p = root.join(a.trim_start_matches('/'));
-            if let (Some(stem), Some(ext)) = (p.file_stem().map(|x| x.to_string_lossy().to_string()), p.extension().map(|x| x.to_string_lossy().to_string())) {
-                gone.push(p.with_file_name(format!("{stem}_m.{ext}")));
-            }
-            gone.push(p);
-        }
-    }
-    // A file another remaining row still points at stays.
-    let used: std::collections::HashSet<String> = lib.tracks.values().map(|t| path_key(&t.file_path)).collect();
-    gone.retain(|f| !used.contains(&path_key(&format!("/{}", f.strip_prefix(root).unwrap_or(f).to_string_lossy()))));
-    if has_onelibrary(root) {
-        gone.clear();
-    }
-    gone
-}
-
 /// Extensions of a track's analysis files (.3EX is rekordbox 7's, carried over when present).
 pub const ANLZ_EXTS: [&str; 4] = ["DAT", "EXT", "2EX", "3EX"];
-
-/// Change the device library in one journaled step: `change` edits the library read from the
-/// drive and returns the files to delete afterwards. The databases are published first and
-/// the files deleted only then; the deletions are listed in the journal ("D" lines), so one
-/// cut short by a crash or a pulled drive is finished the next time the drive is seen, and an
-/// interruption before publication changes nothing.
-pub fn change_device(root: &Path, change: impl FnOnce(&mut DeviceLibrary) -> Result<Vec<PathBuf>>) -> Result<DeviceLibrary> {
-    change_device_with(root, |lib| Ok((change(lib)?, vec![])))
-}
-
-/// [`change_device`] that also writes files (player settings) inside the same journal:
-/// `change` returns (files to delete afterwards, files to write as (path, bytes)). The files
-/// are written before the databases are published and restored if the change is undone.
-pub fn change_device_with(root: &Path, change: impl FnOnce(&mut DeviceLibrary) -> Result<(Vec<PathBuf>, Vec<(PathBuf, Vec<u8>)>)>) -> Result<DeviceLibrary> {
-    if !root.is_dir() {
-        return Err(anyhow!("The device is not available"));
-    }
-    recover_device(root);
-    let mut lib = read_device(root).map_err(|e| anyhow!("Device library is corrupted ({e}). Nothing was changed."))?;
-    let (gone, write) = change(&mut lib)?;
-    let mut created = Created::begin(root)?;
-    backup_device_db(root);
-    for (p, bytes) in &write {
-        if !p.starts_with(root) {
-            return Err(anyhow!("{} is not on the device", p.display()));
-        }
-        if let Some(d) = p.parent() {
-            std::fs::create_dir_all(d)?;
-        }
-        created.will_replace(p)?;
-        write_atomic(p, bytes)?;
-    }
-    for f in &gone {
-        created.will_delete(f)?;
-    }
-    write_device_journaled(root, &lib, &mut created)?;
-    created.finish();
-    Ok(lib)
-}
-
-/// Remove a playlist/folder from the device library (and optionally its tracks that no other
-/// playlist uses, with their audio, analysis and artwork files and history entries).
-pub fn remove_node(root: &Path, node_id: u32, delete_tracks: bool) -> Result<()> {
-    change_device(root, |lib| {
-        let removed = drop_nodes(lib, &[node_id]);
-        if !delete_tracks {
-            return Ok(vec![]);
-        }
-        let gone: Vec<u32> = removed.into_iter().filter(|t| !lib.nodes.iter().any(|n| n.entries.contains(t))).collect();
-        Ok(remove_tracks(lib, root, &gone))
-    })
-    .map(|_| ())
-}
-
-/// Delete tracks from the device: rows, playlist and history entries, and their files.
-pub fn delete_tracks(root: &Path, ids: &[u32]) -> Result<usize> {
-    let mut n = 0;
-    change_device(root, |lib| {
-        n = ids.iter().filter(|i| lib.tracks.contains_key(i)).count();
-        Ok(remove_tracks(lib, root, ids))
-    })?;
-    Ok(n)
-}
-
-/// Remove a play history (table 11) and its entries (table 12) from the device.
-pub fn delete_history(root: &Path, history_id: u32) -> Result<()> {
-    change_device(root, |lib| {
-        if !lib.histories.iter().any(|h| h.id == history_id) {
-            return Err(anyhow!("That history is no longer on the device."));
-        }
-        lib.histories.retain(|h| h.id != history_id);
-        Ok(vec![])
-    })
-    .map(|_| ())
-}
-
-/// Set the device label rekordbox keeps in its synchronisation history row.
-pub fn set_device_name(root: &Path, name: &str) -> Result<()> {
-    change_device(root, |lib| {
-        lib.device_name = pdb::clip_chars(name.trim(), 63).to_string();
-        Ok(vec![])
-    })
-    .map(|_| ())
-}
 
 pub fn free_space(root: &Path) -> Option<u64> {
     let out = std::process::Command::new("/bin/df").arg("-k").arg(root).output().ok()?;
@@ -780,6 +586,8 @@ mod tests {
     }
 
     use super::*;
+    use super::super::old_library::*;
+    use super::super::pdb;
     #[test]
     fn media_paths_follow_rules() {
         assert_eq!(media_dir("", ""), "/Contents/UnknownArtist/UnknownAlbum");
@@ -916,7 +724,7 @@ mod tests {
         assert_eq!(read_cue_record(&root).get("/Contents/a.mp3").map(String::as_str), Some("x"));
         // A drive that already has the new folder is left alone.
         std::fs::create_dir_all(root.join(".PrepDeck")).unwrap();
-        migrate_app_dir(&root);
+        read_device(&root).unwrap();
         assert!(root.join(".PrepDeck").exists());
         let _ = std::fs::remove_dir_all(&root);
     }

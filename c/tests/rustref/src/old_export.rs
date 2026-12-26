@@ -1,9 +1,10 @@
 //! The export as the app did it in Rust before it used the C library: the reference for
 //! tests/parity_export.sh. Nothing else uses it, so it stays as it is.
 
+use crate::old_drive::{backup_device_db, copy_durable, drop_nodes, read_device, recover_device, remove_tracks, write_device_journaled, Created};
 use crate::usb::*;
 use crate::model::*;
-use crate::{anlz, pdb};
+use crate::anlz;
 use anyhow::{anyhow, Result};
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -477,11 +478,11 @@ pub fn run_export(mut req: ExportRequest, progress: &dyn Fn(Progress), cancel: &
     }
     node_ids.retain(|_, dev| lib.nodes.iter().any(|n| n.id == *dev));
     if let Some(name) = &req.device_name {
-        lib.device_name = pdb::clip_chars(name.trim(), 63).to_string();
+        lib.device_name = clip_chars(name.trim(), 63).to_string();
     }
     if let Some(names) = &req.color_names {
         if names.len() == 8 {
-            lib.color_names = names.iter().map(|n| pdb::clip_chars(n.trim(), 63).to_string()).collect();
+            lib.color_names = names.iter().map(|n| clip_chars(n.trim(), 63).to_string()).collect();
         }
     }
     if lib.nodes.len() > 1000 {
@@ -655,82 +656,3 @@ fn short_list(items: &[String], n: usize) -> String {
     }
     s
 }
-
-/// Remove nodes and everything under them; returns the tracks their playlists held.
-fn drop_nodes(lib: &mut DeviceLibrary, ids: &[u32]) -> Vec<u32> {
-    let mut doomed: Vec<u32> = ids.to_vec();
-    let mut i = 0;
-    while i < doomed.len() {
-        let p = doomed[i];
-        let kids: Vec<u32> = lib.nodes.iter().filter(|n| n.parent == p && !doomed.contains(&n.id)).map(|n| n.id).collect();
-        doomed.extend(kids);
-        i += 1;
-    }
-    let mut tracks: Vec<u32> = lib.nodes.iter().filter(|n| doomed.contains(&n.id)).flat_map(|n| n.entries.clone()).collect();
-    tracks.sort_unstable();
-    tracks.dedup();
-    lib.nodes.retain(|n| !doomed.contains(&n.id));
-    // Sequence numbers of the remaining siblings close up.
-    let parents: std::collections::BTreeSet<u32> = lib.nodes.iter().map(|n| n.parent).collect();
-    for p in parents {
-        let mut sibs: Vec<(u32, u32)> = lib.nodes.iter().filter(|n| n.parent == p).map(|n| (n.seq, n.id)).collect();
-        sibs.sort();
-        for (k, (_, id)) in sibs.into_iter().enumerate() {
-            if let Some(n) = lib.nodes.iter_mut().find(|n| n.id == id) {
-                n.seq = k as u32;
-            }
-        }
-    }
-    tracks
-}
-
-/// Take tracks out of the device library altogether: their rows, their places in playlists
-/// and in play histories (rekordbox removes history memberships and renumbers the rest:
-/// rekordbox-rea reports/usb-single-track-removal.md). Returns the files to delete once the
-/// new databases are published: audio, analysis files, and artwork no remaining track shows.
-/// Nothing is listed for a drive that also has a OneLibrary catalogue, which Recordbox can't
-/// read and which may still use the files.
-pub fn remove_tracks(lib: &mut DeviceLibrary, root: &Path, ids: &[u32]) -> Vec<PathBuf> {
-    let mut gone: Vec<PathBuf> = vec![];
-    let mut art: Vec<String> = vec![];
-    for id in ids {
-        let Some(dt) = lib.tracks.remove(id) else { continue };
-        if !dt.file_path.is_empty() {
-            gone.push(root.join(dt.file_path.trim_start_matches('/')));
-        }
-        if let Some(base) = anlz_base(&dt.analyze_path) {
-            let b = root.join(base.trim_start_matches('/'));
-            for e in ANLZ_EXTS {
-                gone.push(b.with_extension(e));
-            }
-        }
-        if !dt.artwork_path.is_empty() {
-            art.push(dt.artwork_path);
-        }
-    }
-    for n in lib.nodes.iter_mut() {
-        n.entries.retain(|t| !ids.contains(t));
-    }
-    for h in lib.histories.iter_mut() {
-        h.entries.retain(|t| !ids.contains(t));
-    }
-    art.sort();
-    art.dedup();
-    for a in art {
-        if !lib.tracks.values().any(|t| t.artwork_path == a) && (a.starts_with("/PIONEER/Artwork/") || a.starts_with("/.PIONEER/Artwork/")) {
-            let p = root.join(a.trim_start_matches('/'));
-            if let (Some(stem), Some(ext)) = (p.file_stem().map(|x| x.to_string_lossy().to_string()), p.extension().map(|x| x.to_string_lossy().to_string())) {
-                gone.push(p.with_file_name(format!("{stem}_m.{ext}")));
-            }
-            gone.push(p);
-        }
-    }
-    // A file another remaining row still points at stays.
-    let used: std::collections::HashSet<String> = lib.tracks.values().map(|t| path_key(&t.file_path)).collect();
-    gone.retain(|f| !used.contains(&path_key(&format!("/{}", f.strip_prefix(root).unwrap_or(f).to_string_lossy()))));
-    if has_onelibrary(root) {
-        gone.clear();
-    }
-    gone
-}
-
