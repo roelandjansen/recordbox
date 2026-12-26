@@ -206,6 +206,21 @@ struct lib_tag *library_add_tag(struct library *lib);
 struct lib_track *library_find_track(const struct library *lib, uint32_t id);
 
 //
+// Changing a library
+//
+
+// Removes playlists and folders with everything in them. Returns the ids of the tracks that
+// were in them, sorted, each once.
+uint32_t *library_remove_nodes(struct library *lib, const uint32_t *ids, size_t count, size_t *track_count);
+
+// Keeps only the ids of tracks that are in no playlist. Returns how many there are.
+size_t library_unused_tracks(struct library *lib, uint32_t *ids, size_t count);
+
+// Removes tracks, also from the playlists and histories. The ids must be sorted. Returns how
+// many tracks there were.
+size_t library_remove_tracks(struct library *lib, const uint32_t *ids, size_t count);
+
+//
 // Files
 //
 

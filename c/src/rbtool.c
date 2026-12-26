@@ -5,6 +5,8 @@
 #include "analysis.h"
 #include "anlz.h"
 #include "drive.h"
+#include "export.h"
+#include "export_list.h"
 #include "file.h"
 #include "library.h"
 #include "pdb.h"
@@ -20,6 +22,7 @@ static const char USAGE[] =
 	"  beats FILE             list the beats of an ANLZ0000.DAT: ms, beat in bar, BPM\n"
 	"  cues FILE              list the cues of an ANLZ0000.EXT or .DAT: hot cue, start ms, end ms, name\n"
 	"  rewrite FILE NEWFILE   read a file and write it again; never overwrites\n"
+	"  export DRIVE LIST      put the tracks and playlists of a list on a drive\n"
 	"  recover DRIVE          undo or finish a change of a drive that was cut short\n";
 
 static bool is_anlz(const struct buf *f)
@@ -322,6 +325,31 @@ static bool cmd_recover(const char *root)
 	return false;
 }
 
+static int cmd_export(const char *root, const char *path)
+{
+	struct export_list list;
+	struct export_report report = { 0 };
+	bool ok = export_list_read(&list, path);
+
+	list.request.root = root;
+	if (ok) {
+		ok = export_run(&report, &list.request);
+		if (!ok)
+			fprintf(stderr, "%s: %s\n", root, report.error);
+	}
+	if (ok) {
+		printf("%zu tracks copied, %zu updated, %zu removed; %zu tracks and %zu playlists on the drive\n", report.copied, report.updated, report.removed_tracks, report.tracks,
+		       report.playlists);
+		for (size_t i = 0; i < report.skipped_count; i++)
+			printf("track %lld was left out: %s\n", (long long)report.skipped[i].id, export_skip_text(report.skipped[i].reason));
+		if (report.onelibrary)
+			printf("rekordbox 7's newer database on this drive was not changed\n");
+	}
+	export_free(&report);
+	export_list_free(&list);
+	return ok ? 0 : 1;
+}
+
 int main(int argc, char **argv)
 {
 	if (argc < 3) {
@@ -332,6 +360,8 @@ int main(int argc, char **argv)
 	const char *cmd = argv[1];
 	bool rewrite = strcmp(cmd, "rewrite") == 0;
 
+	if (strcmp(cmd, "export") == 0 && argc == 4)
+		return cmd_export(argv[2], argv[3]);
 	if (strcmp(cmd, "recover") == 0 && argc == 3)
 		return cmd_recover(argv[2]) ? 0 : 1;
 

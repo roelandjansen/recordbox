@@ -275,15 +275,17 @@ static bool exists(const char *path)
 	return lstat(path, &st) == 0;
 }
 
-// Removes the folders above a file that are empty, but not the ones every drive has.
-static void remove_empty_dirs(const char *root, const struct path *file)
+// Removes the folders above a file that are empty, but not the ones every drive has. The last two
+// go when they were made by the change that is undone.
+static void remove_empty_dirs(const char *root, const struct path *file, bool undoing)
 {
-	static const char *const keep[] = { "Contents", "PIONEER", ".PIONEER", "PIONEER/USBANLZ", "PIONEER/Artwork", ".Recordbox" };
+	static const char *const keep[] = { "Contents", "PIONEER", ".PIONEER", ".Recordbox", "PIONEER/USBANLZ", "PIONEER/Artwork" };
+	const size_t count = sizeof(keep) / sizeof(*keep) - (undoing ? 2 : 0);
 	const size_t top = strlen(root) + 1;
 	struct path dir = parent_of(file);
 
 	while (strlen(dir.s) > top) {
-		for (size_t i = 0; i < sizeof(keep) / sizeof(*keep); i++) {
+		for (size_t i = 0; i < count; i++) {
 			if (strcmp(dir.s + top, keep[i]) == 0)
 				return;
 		}
@@ -511,7 +513,7 @@ static bool finish(const char *root, const struct entry *list, size_t count)
 		if (list[i].kind != 'D' || !list[i].file || !drive_path(&to, root, list[i].file))
 			continue;
 		if (unlink(to.s) == 0)
-			remove_empty_dirs(root, &to);
+			remove_empty_dirs(root, &to, false);
 		else if (errno != ENOENT && errno != ENOTDIR)
 			ok = false;
 	}
@@ -554,7 +556,7 @@ static bool undo(const char *root, const struct entry *list, size_t count)
 		if (make_path(&partial, "%s" PARTIAL, file.s))
 			(void)unlink(partial.s);
 		if (list[i].kind == 'C')
-			remove_empty_dirs(root, &file);
+			remove_empty_dirs(root, &file, true);
 	}
 	for (size_t i = 0; i < 2; i++) {
 		if (make_path(&file, "%s/" DATABASES "/%s" PARTIAL, root, databases[i]) && inside(root, &file) && unlink(file.s) != 0 && errno != ENOENT && errno != ENOTDIR)
@@ -879,6 +881,34 @@ void drive_end(struct drive *d)
 // ---------------------------------------------------------------------------------------
 // Reading
 // ---------------------------------------------------------------------------------------
+
+static bool text_path(struct path *p, const struct drive *d, struct text path)
+{
+	struct path rel;
+
+	if (path.len && path.s[0] == '/') {
+		path.s++;
+		path.len--;
+	}
+	return path.len < sizeof(rel.s) && !(path.len && memchr(path.s, '\0', path.len)) && make_path(&rel, "%.*s", (int)path.len, path.len ? path.s : "") &&
+	       drive_path(p, d->root, rel.s);
+}
+
+enum drive_file drive_look(const struct drive *d, struct text path)
+{
+	struct path p;
+
+	if (!text_path(&p, d, path))
+		return DRIVE_BAD_PATH;
+	return exists(p.s) ? DRIVE_PRESENT : DRIVE_MISSING;
+}
+
+bool drive_load(const struct drive *d, struct text path, struct buf *out)
+{
+	struct path p;
+
+	return text_path(&p, d, path) && read_plain(p.s, out);
+}
 
 bool drive_read(struct drive *d, struct library *lib)
 {

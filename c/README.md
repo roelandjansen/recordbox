@@ -11,8 +11,10 @@ does not use it; it is a separate first step towards C, checked against the app'
 | `src/analysis.[ch]` | the three analysis files of a track, made from its beats, cues, waveforms and phrases; reading cues |
 | `src/settings.[ch]` | the player settings on a drive: `MYSETTING.DAT` and the other three |
 | `src/drive.[ch]` | changing a drive: copying music, writing files and databases, undoing or finishing a change that was cut short |
+| `src/export.[ch]`, `src/records.[ch]` | a complete export: which tracks are new, changed or gone, playlists, My Tags, pictures, and the app's own notes on a drive |
 | `src/buf.[ch]`, `src/text.[ch]`, `src/bytes.h` | byte buffer, UTF-8/UTF-16 text, byte order |
 | `src/rbtool.c` | command-line tool |
+| `src/export_list.[ch]` | the list of `rbtool export` |
 
 ## Building
 
@@ -32,11 +34,36 @@ rbtool playlists FILE         folders and playlists of export.pdb, with their nu
 rbtool beats FILE             beats of an ANLZ0000.DAT: ms, beat in bar, BPM
 rbtool cues FILE              cues of an ANLZ0000.EXT or .DAT: hot cue, start ms, end ms, name
 rbtool rewrite FILE NEWFILE   read a file and write it again; never overwrites
+rbtool export DRIVE LIST      put the tracks and playlists of a list on a drive
 rbtool recover DRIVE          undo or finish a change of a drive that was cut short
 ```
 
 A rewritten database holds the same rows, but not the deleted ones, and its pages are laid out
 again. A rewritten analysis file is identical to the original.
+
+## An export by hand
+
+`rbtool export` puts tracks on a drive that a text file lists. The parts of a line have tabs
+between them; lines that begin with `#` are comments.
+
+| Line | Meaning |
+|---|---|
+| `track ID FILE` | a track, with a number of its own; the lines below it belong to it |
+| `analysis BASE` | its analysis files, without the extension: `BASE.DAT`, `BASE.EXT` and `BASE.2EX`. Needed: the C code cannot measure waveforms |
+| `title`, `artist`, `album`, `album-artist`, `genre`, `label`, `remixer`, `original-artist`, `composer`, `key`, `mix-name`, `comment`, `message`, `lyricist`, `date-added`, `release-date` | texts, as `title TEXT` |
+| `duration` (s), `bpm100` (BPM × 100), `samples`, `sample-rate`, `sample-depth`, `bitrate`, `year`, `track-no`, `disc-no`, `rating` (0-5), `color` (0-8), `autoload` (0 or 1) | whole numbers |
+| `cue SLOT START END COLOR TEXT` | `SLOT` is `A` to `H` or `memory`; times in ms, `END` 0 without a loop. Cues in the analysis files are not used |
+| `tag CATEGORY NAME` | a My Tag |
+| `picture KEY SMALL LARGE` | JPEG files of 80 and 240 pixels; the same key for the same picture |
+| `embedding FILE` | a `.3EX` file of rekordbox 7 |
+| `folder ID PARENT NAME` | a folder; `PARENT` is the id of an earlier folder, or 0 |
+| `playlist ID PARENT NAME TRACK...` | a playlist, with the numbers of its tracks |
+| `category NAME TAG...` | the My Tags of the drive |
+| `remove-list ID` | a playlist or folder to remove, by its id on the drive |
+| `device-name TEXT` | the name of the drive |
+| `fat32`, `copy-changed`, `keep-cues`, `remove-unused` | alone on a line: keep to the limits of FAT32; copy files again that changed; keep the cues that tracks have on the drive; also remove the tracks of removed playlists |
+
+What is on the drive already stays. A track or playlist that was exported before is updated.
 
 ## Changing a drive
 
@@ -74,15 +101,17 @@ make parity REKORDCRATE=/path/to/rekordcrate
   built from the library that was read, also with every track as a new one, with texts at the
   limits, and after 120 exports. The same goes
   for My Tags, the analysis files, the settings and the names of files. It also lets each program
-  recover a drive the other one left at every step of a change. It needs cargo.
+  recover a drive the other one left at every step of a change, and does the same series of exports
+  with both (the app's `usb.rs`), comparing the complete drives after each. It needs cargo.
 
 ## Not done yet
 
 - Measuring waveforms, and finding beats, phrases and vocals: they have to be given. The C code
   does not scramble vocal levels, and does not estimate waveforms for tracks analysed by old
   versions of the app; it reports an error when a waveform is missing.
-- Artwork: pictures have to be made smaller first, which needs an image library
-- A complete export: choosing which files are new or changed, and putting the parts above together
+- Making pictures smaller, which needs an image library: an export takes them in the two sizes a
+  drive has
+- Drives with HFS+, which spell names in another way
 
 ## Licence
 

@@ -653,25 +653,32 @@ static void add_history_page(struct writer *w)
 	size_t index = 0;
 	bool added = false;
 
+	// The first row of a new drive is a row like any other.
+	if (pages == 0) {
+		history_row(w, &row, 0);
+		if (w->status == PDB_OK) {
+			buf_add(&w->rows[PDB_HISTORY].data, row.data, row.len);
+			rows_end(&w->rows[PDB_HISTORY]);
+		}
+		buf_free(&row);
+		return;
+	}
+
 	buf_add(&w->history, kept->data, pages * PDB_PAGE);
 	if (w->history.failed) {
 		fail(w, PDB_ERR_MEMORY);
 		return;
 	}
-	if (pages)
-		index = pdb_page_rows(w->history.data + (pages - 1) * PDB_PAGE);
+	index = pdb_page_rows(w->history.data + (pages - 1) * PDB_PAGE);
 	for (size_t i = 0; i + 1 < pages; i++)
 		pdb_page_retire(w->history.data + i * PDB_PAGE);
 
-	if (pages) {
-		history_row(w, &row, index);
-		if (w->status == PDB_OK)
-			added = pdb_page_replace(w->history.data + (pages - 1) * PDB_PAGE, row.data, row.len);
-		buf_free(&row);
-	}
+	history_row(w, &row, index);
+	if (w->status == PDB_OK)
+		added = pdb_page_replace(w->history.data + (pages - 1) * PDB_PAGE, row.data, row.len);
+	buf_free(&row);
 	if (!added && w->status == PDB_OK) {
-		if (pages)
-			pdb_page_retire(w->history.data + (pages - 1) * PDB_PAGE);
+		pdb_page_retire(w->history.data + (pages - 1) * PDB_PAGE);
 		buf_add_zeros(&w->history, PDB_PAGE);
 		history_row(w, &row, 0);
 		if (w->status == PDB_OK && !w->history.failed) {

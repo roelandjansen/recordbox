@@ -19,7 +19,9 @@
 #include <unistd.h>
 
 #include "../src/drive.h"
+#include "../src/export.h"
 #include "../src/file.h"
+#include "../src/records.h"
 #include "../src/settings.h"
 
 #define EXIT_STOPPED 3
@@ -497,6 +499,239 @@ static void test_settings(void)
 	}
 }
 
+//
+// Exports
+//
+
+static uint8_t pattern[8192];
+static char host[400];			// a folder of the computer
+static char song[2][500];
+
+struct example {
+	struct export_request request;
+	struct export_track tracks[2];
+	struct export_node nodes[2];
+	struct analysis_wave wave;
+	struct analysis_cue cue;
+	int64_t entries[3];
+	size_t stop_before;		// 0: does not stop
+};
+
+static bool count_down(void *context, size_t done, size_t total)
+{
+	struct example *e = context;
+
+	(void)total;
+	return !e->stop_before || done + 1 < e->stop_before;
+}
+
+// Two new tracks in a playlist in a folder, with all a track can have.
+static void make_example(struct example *e)
+{
+	*e = (struct example){ 0 };
+	for (size_t i = 0; i < sizeof(pattern); i++)
+		pattern[i] = (uint8_t)(i * 7);
+	e->wave = (struct analysis_wave){
+		.blue = pattern, .small = pattern, .rgb = pattern, .bands = pattern,
+		.blue_detail = pattern, .blue_count = 1000, .rgb_detail = pattern, .bands_detail = pattern, .detail_count = 1000,
+	};
+	e->cue = (struct analysis_cue){ .slot = 0, .start_us = 1000000, .comment = TEXT("Go") };
+	for (int i = 0; i < 2; i++) {
+		struct export_track *t = &e->tracks[i];
+
+		t->id = 7 - i;
+		t->file = song[i];
+		t->info.artist = TEXT("New");
+		t->analysis.wave = &e->wave;
+		t->analysis.cues = &e->cue;
+		t->analysis.cue_count = 1;
+		t->picture = (struct export_picture){ TEXT("key"), { pattern, 100 }, { pattern, 200 } };
+		t->embedding = (struct analysis_bytes){ (const uint8_t *)"\x81\xa9" "embedding\xc0", 12 };
+		e->entries[i] = t->id;
+	}
+	e->entries[2] = 99;
+	e->nodes[0] = (struct export_node){ .id = 1, .folder = true, .name = TEXT("Folder") };
+	e->nodes[1] = (struct export_node){ .id = 2, .parent = 1, .name = TEXT("List"), .tracks = e->entries, .track_count = 3 };
+	e->request = (struct export_request){
+		.root = work, .tracks = e->tracks, .track_count = 2, .nodes = e->nodes, .node_count = 2, .progress = count_down, .context = e,
+	};
+	settings_init(&e->request.settings);
+}
+
+static bool export_example(struct example *e, struct export_report *r)
+{
+	bool ok = export_run(r, &e->request);
+
+	CHECK(ok == (r->error[0] == '\0'));
+	return ok;
+}
+
+static void test_export_failures(void)
+{
+	struct example e;
+	struct export_report r;
+	char done[400];
+	unsigned undone = 0;
+
+	snprintf(done, sizeof(done), "%s/exported", base);
+	make_example(&e);
+	copy_tree(before, work);
+	CHECK(export_example(&e, &r));
+	CHECK(r.copied == 2 && r.updated == 0 && r.tracks == 4 && r.playlists == 1 && r.skipped_count == 0);
+	export_free(&r);
+	copy_tree(work, done);
+	remove_tree(work);
+
+	for (unsigned at = 1; ; at++) {
+		copy_tree(before, work);
+		stop_at = at;
+		step = 0;
+		const bool ok = export_example(&e, &r);
+		stop_at = 0;
+		export_free(&r);
+		if (ok) {
+			CHECK(same_tree(work, done));
+		} else if (same_tree(work, before)) {
+			undone++;
+		} else {
+			CHECK(drive_recover(work) == DRIVE_FINISHED && same_tree(work, done));
+		}
+		remove_tree(work);
+		if (ok && at > step)
+			break;
+	}
+	CHECK(undone > 50);
+
+	for (e.stop_before = 1; e.stop_before <= 3; e.stop_before++) {
+		copy_tree(before, work);
+		CHECK(!export_example(&e, &r) && strstr(r.error, "stopped"));
+		export_free(&r);
+		CHECK(same_tree(work, before));
+		remove_tree(work);
+	}
+	remove_tree(done);
+}
+
+static void test_export_refusals(void)
+{
+	struct example e;
+	struct export_report r;
+
+	copy_tree(before, work);
+	make_example(&e);
+	e.tracks[1].id = e.tracks[0].id;
+	CHECK(!export_example(&e, &r) && strstr(r.error, "same id"));
+	export_free(&r);
+	make_example(&e);
+	e.nodes[1].parent = 2;
+	CHECK(!export_example(&e, &r) && strstr(r.error, "folder"));
+	export_free(&r);
+	make_example(&e);
+	e.request.root = "/nonexistent";
+	CHECK(!export_example(&e, &r) && strstr(r.error, "/nonexistent"));
+	export_free(&r);
+	CHECK(same_tree(work, before));
+
+	// A track without waveforms leaves nothing behind, and does not stop the other one.
+	make_example(&e);
+	e.tracks[0].analysis.wave = NULL;
+	CHECK(export_example(&e, &r));
+	CHECK(r.copied == 1 && r.skipped_count == 1 && r.skipped[0].id == 7 && r.skipped[0].reason == EXPORT_NO_WAVEFORM);
+	CHECK(has(work, "Contents/New/UnknownAlbum/a.mp3", NULL) && has(work, "Contents/New/UnknownAlbum/b.mp3", "music b"));
+	export_free(&r);
+	remove_tree(work);
+}
+
+// A drive whose database and notes name files outside it.
+static void test_foreign_database(void)
+{
+	static const char *const paths[] = { "/Contents/../../own", "/../own", "", "/link/own" };
+	struct drive d;
+	struct library lib = { 0 };
+	struct example e;
+	struct export_report r;
+	char link[400];
+	uint32_t node = 1;
+
+	put(base, "own", "mine");
+	mkdir(work, 0777);
+	snprintf(link, sizeof(link), "%s/link", work);
+	CHECK(symlink(base, link) == 0);
+	CHECK(drive_begin(&d, work));
+	struct lib_node *n = library_add_node(&lib);
+	n->id = 1;
+	n->name = TEXT("All");
+	n->entries = library_ids(&lib, 4);
+	n->entry_count = 4;
+	for (uint32_t i = 0; i < 4; i++) {
+		struct lib_track *t = library_add_track(&lib);
+
+		t->id = i + 1;
+		t->file_path = (struct text){ paths[i], strlen(paths[i]) };
+		t->analyze_path = TEXT("/PIONEER/USBANLZ/../../../own.DAT");
+		t->artwork_path = TEXT("/PIONEER/Artwork/../../../own");
+		lib.nodes[0].entries[i] = i + 1;
+	}
+	CHECK(drive_commit(&d, &lib, TEXT("2024-12-31")));
+	drive_end(&d);
+	library_free(&lib);
+
+	// One is said to be the copy of a file that is exported now.
+	char notes[700];
+	snprintf(notes, sizeof(notes), "{\"/Contents/../../own\": \"%s\"}", song[0]);
+	put(work, ".Recordbox/device.json", notes);
+	make_example(&e);
+	CHECK(export_example(&e, &r) && r.copied == 2 && r.tracks == 5);
+	export_free(&r);
+	CHECK(has(base, "own", "mine") && has(base, "own.DAT", NULL) && has(work, "Contents/New/UnknownAlbum/a.mp3", "music a"));
+
+	e.request.node_count = 0;
+	e.request.remove_nodes = &node;
+	e.request.remove_node_count = 1;
+	e.request.remove_unused = true;
+	CHECK(export_example(&e, &r) && r.removed_lists == 1 && r.removed_tracks >= 3);
+	export_free(&r);
+	CHECK(has(base, "own", "mine"));
+	unlink(link);
+	remove_tree(work);
+	snprintf(link, sizeof(link), "%s/own", base);
+	unlink(link);
+}
+
+static void check_notes(const char *json, enum record_kind kind, size_t count, const char *key, const char *value)
+{
+	struct library lib = { 0 };
+	struct records r = { 0 };
+
+	records_read(&r, &lib, kind, (const uint8_t *)json, strlen(json));
+	CHECK(r.count == count);
+	if (key) {
+		const struct text *v = records_find(&r, (struct text){ key, strlen(key) });
+
+		CHECK(v && text_equal(*v, (struct text){ value, strlen(value) }));
+	}
+	records_free(&r);
+	library_free(&lib);
+}
+
+static void test_notes(void)
+{
+	static const char *const bad[] = {
+		"", "[]", "{", "{\"a\"}", "{\"a\":}", "{\"a\":\"b\"", "{\"a\":\"b\",}", "{\"a\":\"b\"} x", "{\"a\":1}", "{\"a\":\"\\x\"}",
+		"{\"a\":\"\\ud800\"}", "{\"a\":\"\\udc00\"}", "{\"a\":\"\\u12\"}", "{\"a\":\"b", "{\"a\":\"\n\"}", "{\"a\":\"\xff\"}", "{\"a\":null}", "{,}",
+	};
+
+	for (size_t i = 0; i < sizeof(bad) / sizeof(*bad); i++)
+		check_notes(bad[i], RECORD_TEXTS, 0, NULL, NULL);
+	check_notes(" {\n} ", RECORD_TEXTS, 0, NULL, NULL);
+	check_notes("{ \"b\" : \" x \" , \"a\":\"\\\"\\\\\\/\\n\\u00e9\\ud834\\udd1e\", \"b\":\"last\"}", RECORD_TEXTS, 2, "a", "\"\\/\né𝄞");
+	check_notes("{\"b\":\"first\",\"b\":\" last\"}", RECORD_TEXTS, 1, "b", " last");
+	check_notes("{\"-5\": 4294967295 }", RECORD_NUMBERS, 1, "-5", "4294967295");
+	check_notes("{\"1\": 4294967296}", RECORD_NUMBERS, 0, NULL, NULL);
+	check_notes("{\"1\": 01}", RECORD_NUMBERS, 0, NULL, NULL);
+	check_notes("{\"1\": -1}", RECORD_NUMBERS, 0, NULL, NULL);
+}
+
 int main(int argc, char **argv)
 {
 	if (argc == 3 && strcmp(argv[1], "make") == 0)
@@ -521,6 +756,12 @@ int main(int argc, char **argv)
 	snprintf(after, sizeof(after), "%s/after", base);
 	snprintf(work, sizeof(work), "%s/work", base);
 
+	snprintf(host, sizeof(host), "%s/host", base);
+	snprintf(song[0], sizeof(song[0]), "%s/a.mp3", host);
+	snprintf(song[1], sizeof(song[1]), "%s/b.mp3", host);
+	put(base, "host/a.mp3", "music a");
+	put(base, "host/b.mp3", "music b");
+
 	struct drive d;
 	mkdir(before, 0777);
 	CHECK(make_drive(before));
@@ -538,6 +779,10 @@ int main(int argc, char **argv)
 		test_foreign_journal();
 		test_backups();
 		test_settings();
+		test_export_failures();
+		test_export_refusals();
+		test_foreign_database();
+		test_notes();
 	}
 	remove_tree(base);
 	if (failures) {

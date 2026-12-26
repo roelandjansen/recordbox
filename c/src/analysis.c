@@ -760,3 +760,55 @@ enum anlz_status analysis_folder(struct buf *out, struct text path)
 	buf_add(out, name, (size_t)len);
 	return out->failed ? ANLZ_ERR_MEMORY : ANLZ_OK;
 }
+
+// ---------------------------------------------------------------------------------------
+// Code for a list of cues
+// ---------------------------------------------------------------------------------------
+
+static int by_line(const void *a, const void *b)
+{
+	const struct text *x = a;
+	const struct text *y = b;
+	const size_t n = x->len < y->len ? x->len : y->len;
+	const int order = memcmp(x->s, y->s, n);
+
+	return order ? order : (x->len > y->len) - (x->len < y->len);
+}
+
+bool analysis_cues_code(char code[CUES_CODE], const struct analysis_cues *cues)
+{
+	struct text *lines = calloc(cues->count + 1, sizeof(*lines));
+	struct buf all = { 0 };
+	uint64_t hash = UINT64_C(0xcbf29ce484222325);
+
+	// The buffer can move while it grows: only the lengths are kept at first.
+	for (size_t i = 0; lines && i < cues->count; i++) {
+		const struct analysis_cue *c = &cues->list[i];
+		const size_t from = all.len;
+		char s[96];
+		int len = snprintf(s, sizeof(s), "%c%d:%llu:%lld:%u:", c->slot == CUE_MEMORY ? 'M' : 'H', c->slot, (unsigned long long)(c->start_us / 1000),
+				   c->end_us > c->start_us ? (long long)(c->end_us / 1000) : -1, (unsigned)c->color);
+
+		buf_add(&all, s, (size_t)len);
+		buf_add(&all, c->comment.s, c->comment.len);
+		lines[i].len = all.len - from;
+	}
+
+	bool ok = lines && !all.failed;
+	for (size_t i = 0, at = 0; ok && i < cues->count; i++) {
+		lines[i].s = (const char *)all.data + at;
+		at += lines[i].len;
+	}
+	if (ok)
+		qsort(lines, cues->count, sizeof(*lines), by_line);
+	for (size_t i = 0; ok && i < cues->count; i++) {
+		if (i)
+			hash = (hash ^ 0x1f) * UINT64_C(0x100000001b3);
+		for (size_t k = 0; k < lines[i].len; k++)
+			hash = (hash ^ (uint8_t)lines[i].s[k]) * UINT64_C(0x100000001b3);
+	}
+	snprintf(code, CUES_CODE, "%016llx", (unsigned long long)hash);
+	free(lines);
+	buf_free(&all);
+	return ok;
+}

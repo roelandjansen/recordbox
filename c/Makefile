@@ -4,8 +4,8 @@ WARN = -Wall -Wextra -Wpedantic -Wconversion -Wshadow
 SAN = -fsanitize=address,undefined -fno-sanitize-recover=all
 B = build
 
-LIB_SRC = src/buf.c src/text.c src/pdb.c src/library.c src/library_read.c src/library_write.c src/library_tags.c src/rows.c src/anlz.c src/analysis.c src/settings.c src/drive.c
-APP_SRC = src/file.c src/rewrite.c
+LIB_SRC = src/buf.c src/text.c src/pdb.c src/library.c src/library_read.c src/library_write.c src/library_tags.c src/library_edit.c src/rows.c src/anlz.c src/analysis.c src/settings.c src/drive.c src/records.c src/export.c
+APP_SRC = src/file.c src/rewrite.c src/export_list.c
 HDR = $(wildcard src/*.h)
 LIB_OBJ = $(LIB_SRC:src/%.c=$(B)/%.o)
 APP_OBJ = $(APP_SRC:src/%.c=$(B)/%.o)
@@ -41,6 +41,11 @@ $(B)/test_drive: tests/test_drive.c src/file.c $(LIB_SRC) $(HDR)
 	@mkdir -p $(B)
 	$(CC) -std=c11 $(WARN) $(SAN) -DDRIVE_FAULTS -O1 -g $(filter-out %.h,$^) -o $@
 
+# For the exports of tests/parity_export.sh.
+$(B)/rbtool_san: src/rbtool.c $(APP_SRC) $(LIB_SRC) $(HDR)
+	@mkdir -p $(B)
+	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -o $@
+
 test: $(B)/test_format $(B)/test_drive
 	$(B)/test_format
 	$(B)/test_drive
@@ -51,10 +56,11 @@ test-files: $(B)/test_format
 	$(B)/test_format --beats $(DEMO)/P016/0000875E/ANLZ0000.DAT $(DEMO)/P016/0000875E/ANLZ0000.EXT
 	$(B)/test_format --beats $(DEMO)/P053/0001D21F/ANLZ0000.DAT $(DEMO)/P053/0001D21F/ANLZ0000.EXT
 
-parity: $(B)/parity $(B)/test_drive
+parity: $(B)/parity $(B)/test_drive $(B)/rbtool_san
 	@test -d "$(DATA)" || { printf '%s\n' "set REKORDCRATE to a rekordcrate checkout" >&2; exit 1; }
 	cargo build --release --locked --manifest-path tests/rustref/Cargo.toml --target-dir $(B)/rustref
 	tests/parity.sh $(B)/parity $(B)/rustref/release/rustref $(B)/test_drive "$(DATA)"
+	tests/parity_export.sh $(B)/rbtool_san $(B)/rustref/release/rustref "$(DATA)"
 
 clean:
 	rm -rf $(B)

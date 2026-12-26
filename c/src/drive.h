@@ -45,6 +45,17 @@ enum drive_recovery {
 // a database gives an empty library.
 bool drive_read(struct drive *d, struct library *lib);
 
+enum drive_file {
+	DRIVE_BAD_PATH = 0,		// not a path on the drive, as "/../x" or behind a link that leads away
+	DRIVE_MISSING,
+	DRIVE_PRESENT,
+};
+
+enum drive_file drive_look(const struct drive *d, struct text path);
+
+// Reads a file; false, and no failure of the drive, when that is not possible.
+bool drive_load(const struct drive *d, struct text path, struct buf *out);
+
 //
 // Changing. After a failure all further steps fail, and `error` says why.
 //

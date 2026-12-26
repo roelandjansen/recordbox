@@ -28,7 +28,20 @@ mod export {
 }
 
 #[path = "../../../../app/src/phrase_mask.rs"]
-mod phrase;
+mod phrase_mask;
+
+#[allow(dead_code)]
+#[path = "../../../../app/src/export/usb.rs"]
+mod usb;
+
+mod phrase {
+    pub use crate::list::stand_ins::phrase_analysis::*;
+    pub use crate::phrase_mask::*;
+}
+
+mod list;
+use export::settings;
+use list::stand_ins::{analysis, app, audio, key_nn, key_nn_app, rbimport};
 
 // What the files above take from the rest of the app. model.rs is a link, because it has a
 // module of its own.
@@ -264,6 +277,14 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     // These work on a drive, not on a file.
     match args[1].as_str() {
+        "export" => {
+            let text = std::fs::read_to_string(&args[3]).unwrap();
+            std::process::exit(!list::export(std::path::Path::new(&args[2]), &text) as i32);
+        }
+        "pictures" => {
+            list::pictures(std::path::Path::new(&args[2]));
+            return;
+        }
         "recover" => {
             journal::recover_device(std::path::Path::new(&args[2]));
             return;

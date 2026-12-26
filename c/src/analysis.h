@@ -129,3 +129,9 @@ void analysis_free_cues(struct analysis_cues *cues);
 // database, from "/Contents" on): "/PIONEER/USBANLZ/P016/0000875E". Some players work out the
 // folder themselves, so it has to be this one.
 enum anlz_status analysis_folder(struct buf *out, struct text path);
+
+// A code for what the cues are, in whole milliseconds; the app keeps it to see whether cues were
+// changed on a player. 16 characters and a NUL.
+#define CUES_CODE 17
+
+bool analysis_cues_code(char code[CUES_CODE], const struct analysis_cues *cues);
