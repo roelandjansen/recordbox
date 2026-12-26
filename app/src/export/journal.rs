@@ -160,11 +160,27 @@ impl Drop for Created {
     }
 }
 
+/// The file a journal line names, when it is on the drive. The journal comes from whoever wrote
+/// the drive: a line must not reach the computer's own files, by an absolute path, by ".." or
+/// through a link on the drive.
+fn listed_file(root: &Path, rel: &str) -> Option<PathBuf> {
+    use std::path::Component;
+    let p = Path::new(rel);
+    if p.file_name().is_none() || !p.components().all(|c| matches!(c, Component::Normal(_))) {
+        return None;
+    }
+    let full = root.join(p);
+    let folder = full.ancestors().skip(1).find(|d| d.symlink_metadata().is_ok())?;
+    let real = folder.canonicalize().ok()?;
+    real.starts_with(root.canonicalize().ok()?).then_some(full)
+}
+
 /// Finish or undo an export that did not complete, from the drive's journal. Returns what was
 /// done, or None when there was nothing to recover.
 pub fn recover_device(root: &Path) -> Option<String> {
     migrate_app_dir(root);
     let dir = journal_dir(root);
+    listed_file(root, ".Recordbox/journal/journal.log")?;
     let text = std::fs::read_to_string(dir.join("journal.log")).ok()?;
     let lines: Vec<Vec<&str>> = text.lines().map(|l| l.split('\t').collect()).collect();
     let rb = root.join("PIONEER").join("rekordbox");
@@ -177,7 +193,9 @@ pub fn recover_device(root: &Path) -> Option<String> {
         // Deletions the change had listed (files of removed tracks) are carried out.
         for l in &lines {
             if let ["D", path] = l.as_slice() {
-                remove_file_and_empty_dirs(root, &root.join(path));
+                if let Some(p) = listed_file(root, path) {
+                    remove_file_and_empty_dirs(root, &p);
+                }
             }
         }
         "An export to this device that was interrupted has been completed."
@@ -185,12 +203,14 @@ pub fn recover_device(root: &Path) -> Option<String> {
         for l in lines.iter().rev() {
             match l.as_slice() {
                 ["R", path, backup] => {
-                    if let Ok(b) = std::fs::read(dir.join(backup)) {
-                        let _ = write_atomic(&root.join(path), &b);
+                    let saved = dir.join(Path::new(backup).file_name().unwrap_or_default());
+                    let is_file = saved.symlink_metadata().is_ok_and(|m| m.is_file());
+                    if let (Some(p), true, Ok(b)) = (listed_file(root, path), is_file, std::fs::read(&saved)) {
+                        let _ = write_atomic(&p, &b);
                     }
                 }
                 ["C", path] => {
-                    let p = root.join(path);
+                    let Some(p) = listed_file(root, path) else { continue };
                     let _ = std::fs::remove_file(&p);
                     // Folders this export created and left empty go too (never the top ones).
                     let mut dir = p.parent().map(Path::to_path_buf);
@@ -204,8 +224,8 @@ pub fn recover_device(root: &Path) -> Option<String> {
                 _ => {}
             }
             // Half-written replacements of any listed file.
-            if let Some(path) = l.get(1) {
-                let _ = std::fs::remove_file(tmp_for(&root.join(path)));
+            if let Some(p) = l.get(1).and_then(|path| listed_file(root, path)) {
+                let _ = std::fs::remove_file(tmp_for(&p));
             }
         }
         for f in ["export.pdb", "exportExt.pdb"] {
@@ -306,7 +326,10 @@ pub(crate) fn tmp_for(path: &Path) -> PathBuf {
 
 pub(crate) fn write_tmp(path: &Path, data: &[u8]) -> Result<()> {
     use std::io::Write;
-    let mut f = std::fs::File::create(tmp_for(path))?;
+    // A new file: one left from before may be a link to somewhere else.
+    let tmp = tmp_for(path);
+    let _ = std::fs::remove_file(&tmp);
+    let mut f = std::fs::File::create_new(&tmp)?;
     f.write_all(data)?;
     f.sync_all()?;
     Ok(())

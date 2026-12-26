@@ -332,3 +332,35 @@ fn export_key_respects_the_detector_and_existing_keys() {
     fill_export_key(&mut t, &s, 8, nn);
     assert_eq!(t.key, -1);
 }
+
+/// The journal of a drive somebody else prepared can't reach files outside the drive.
+#[test]
+fn a_journal_cannot_name_files_outside_the_drive() {
+    let base = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target").join("export_test").join(format!("foreign_journal_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let (root, home) = (base.join("drive"), base.join("home"));
+    let journal = root.join(".Recordbox/journal");
+    std::fs::create_dir_all(root.join("PIONEER")).unwrap();
+    std::fs::create_dir_all(&home).unwrap();
+    let own = home.join("own.txt");
+    std::fs::write(&own, "mine").unwrap();
+    std::os::unix::fs::symlink(&home, root.join("link")).unwrap();
+    std::os::unix::fs::symlink(&own, root.join("PIONEER/a.txt.tmp_write")).unwrap();
+    let abs = own.to_string_lossy();
+    for (undo, last) in [(true, ""), (false, "P\n")] {
+        std::fs::create_dir_all(&journal).unwrap();
+        std::fs::write(journal.join("r0"), "theirs").unwrap();
+        std::fs::write(root.join("PIONEER/a.txt"), "new").unwrap();
+        let mut log = String::from("B\nR\tPIONEER/a.txt\tr0\n");
+        for path in [&abs as &str, "../home/own.txt", "PIONEER/../../home/own.txt", "link/own.txt", "..", ""] {
+            log.push_str(&format!("C\t{path}\nR\t{path}\tr0\nD\t{path}\n"));
+        }
+        std::fs::write(journal.join("journal.log"), log + last).unwrap();
+        assert!(recover_device(&root).is_some());
+        assert_eq!(std::fs::read_to_string(&own).unwrap(), "mine");
+        assert_eq!(std::fs::read_dir(&home).unwrap().count(), 1);
+        // What is on the drive is still put back.
+        assert_eq!(std::fs::read_to_string(root.join("PIONEER/a.txt")).unwrap(), if undo { "theirs" } else { "new" });
+    }
+    let _ = std::fs::remove_dir_all(&base);
+}
