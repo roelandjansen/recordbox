@@ -9,7 +9,8 @@
 #include "text.h"
 
 //
-// The library on a drive: what export.pdb says about tracks, playlists and histories.
+// The library on a drive: what export.pdb says about tracks, playlists and histories, and
+// exportExt.pdb about My Tags.
 //
 // All texts and lists belong to the library and live until library_free(). Once an allocation
 // fails, `failed` stays set, later calls do nothing, and library_write() reports it. A zeroed
@@ -24,6 +25,10 @@
 
 // Tables that are copied page by page; the last one gets a row at every export.
 #define LIBRARY_KEPT_TABLES { 9, 10, 14, 15, PDB_HISTORY }
+
+// The same for My Tags, and the number of tables in exportExt.pdb.
+#define LIBRARY_KEPT_TAG_TABLES { 0, 1, 2, 5, 6, 8 }
+#define LIBRARY_TAG_TABLES 9
 
 struct lib_track {
 	uint32_t id;
@@ -79,6 +84,12 @@ struct lib_track {
 	bool autoload;			// load the hot cues with the track
 
 	//
+	// My Tags, by id
+	//
+	uint32_t *tags;
+	size_t tag_count;
+
+	//
 	// The row as it was read from a drive, for the fields that are not understood
 	//
 	bool from_drive;
@@ -112,6 +123,15 @@ struct lib_history {
 	size_t entry_count;
 };
 
+// A My Tag, or a category of them. Ids are unique among both, and not 0.
+struct lib_tag {
+	uint32_t id;
+	uint32_t parent;		// the category; 0 for a category
+	uint32_t pos;			// order within the category
+	bool category;
+	struct text name;
+};
+
 // Browse categories and sort options a player offers, in order, by column id. Ids that do not
 // exist are skipped; the ones a player always has are added.
 struct lib_browse {
@@ -133,6 +153,8 @@ struct library {
 	size_t node_count;
 	struct lib_history *histories;
 	size_t history_count;
+	struct lib_tag *tags;
+	size_t tag_count;
 
 	//
 	// Settings of the drive
@@ -148,6 +170,11 @@ struct library {
 	// by table type
 	//
 	struct buf pages[PDB_HISTORY + 1];
+
+	//
+	// The same for exportExt.pdb
+	//
+	struct buf tag_pages[LIBRARY_TAG_TABLES];
 
 	//
 	// Memory
@@ -173,6 +200,10 @@ uint32_t *library_ids(struct library *lib, size_t count);
 struct lib_track *library_add_track(struct library *lib);
 struct lib_node *library_add_node(struct library *lib);
 struct lib_history *library_add_history(struct library *lib);
+struct lib_tag *library_add_tag(struct library *lib);
+
+// The track with this id, or NULL. The tracks must be sorted by id, as library_read() leaves them.
+struct lib_track *library_find_track(const struct library *lib, uint32_t id);
 
 //
 // Files
@@ -185,3 +216,9 @@ enum pdb_status library_read(struct library *lib, const uint8_t *data, size_t le
 // Appends export.pdb to `out`, which must be empty. `date` is the day of the export, as in
 // 2024-12-31.
 enum pdb_status library_write(struct buf *out, const struct library *lib, struct text date);
+
+// Reads exportExt.pdb into a library that library_read() has filled.
+enum pdb_status library_read_tags(struct library *lib, const uint8_t *data, size_t len);
+
+// Appends exportExt.pdb to `out`, which must be empty.
+enum pdb_status library_write_tags(struct buf *out, const struct library *lib);

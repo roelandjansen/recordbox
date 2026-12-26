@@ -2,7 +2,7 @@
 set -euo pipefail
 
 #
-# Compares the C code with the app's pdb.rs and device_library.rs, byte for byte.
+# Compares the C code with the app's own code, byte for byte.
 # usage: tests/parity.sh PARITY_BINARY RUSTREF_BINARY REKORDCRATE_DATA_DIR
 #
 
@@ -31,7 +31,7 @@ compare() {
 	local L_OK=1
 
 	rm -f -- "${G_TMP}/c" "${G_TMP}/rust"
-	if [[ "${L_CMD}" == "library" ]]; then
+	if [[ -n "${L_MODE}" ]]; then
 		"${C_PARITY}" "${L_CMD}" "${L_FILE}" "${G_TMP}/c" "${L_MODE}" || L_OK=0
 		"${C_RUSTREF}" "${L_CMD}" "${L_FILE}" "${G_TMP}/rust" "${L_MODE}" || L_OK=0
 	elif [[ "${L_CMD}" == "rewrite" ]]; then
@@ -74,7 +74,7 @@ while IFS= read -r -d '' G_FILE; do
 done < <(find "${C_DATA}" -name '*.pdb' -print0)
 
 # One export after the other is slow for the large file, and says no more than for a small one.
-while IFS= read -r -d "" G_FILE; do
+while IFS= read -r -d '' G_FILE; do
 	for G_MODE in keep new odd browse repeat; do
 		if [[ "${G_MODE}" == "repeat" && "$(wc -c < "${G_FILE}")" -gt 1000000 ]]; then
 			continue
@@ -82,6 +82,18 @@ while IFS= read -r -d "" G_FILE; do
 		compare library "${G_FILE}" "${G_MODE}"
 	done
 done < <(find "${C_DATA}" -name export.pdb -print0)
+
+while IFS= read -r -d '' G_FILE; do
+	for G_MODE in keep set; do
+		compare tags "${G_FILE}" "${G_MODE}"
+	done
+done < <(find "${C_DATA}" -name exportExt.pdb -print0)
+
+while IFS= read -r -d '' G_FILE; do
+	for G_MODE in own 'new cues' 'old cues' drive library moved read; do
+		compare analysis "${G_FILE}" "${G_MODE}"
+	done
+done < <(find "${C_DATA}" -name 'ANLZ0000.DAT' -print0)
 
 while IFS= read -r -d '' G_FILE; do
 	compare decode "${G_FILE}"

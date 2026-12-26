@@ -88,6 +88,7 @@ mod model;
 mod motion;
 mod manual;
 mod phrase;
+mod phrase_mask;
 mod phrase_rb;
 mod phrase_rb_b;
 mod phrase_rb_c;

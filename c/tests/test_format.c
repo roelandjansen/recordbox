@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../src/analysis.h"
 #include "../src/anlz.h"
 #include "../src/bytes.h"
 #include "../src/file.h"
@@ -295,6 +296,175 @@ static void test_text(void)
 	CHECK(text_file_name(TEXT("/a/..")).len == 0 && text_file_name(TEXT("/")).len == 0);
 }
 
+static void test_tags(void)
+{
+	struct library lib = { 0 };
+	struct library back = { 0 };
+	struct buf main_file = { 0 };
+	struct buf out = { 0 };
+	char name[300];
+	const struct lib_tag made[] = {
+		// A tag before its category, positions with a gap, and a tag without a category.
+		{ .id = 7, .parent = 5, .pos = 9, .name = TEXT("Later") },
+		{ .id = 5, .pos = 1, .category = true, .name = TEXT("Mood") },
+		{ .id = 6, .parent = 5, .pos = 2, .name = { name, sizeof(name) } },
+		{ .id = 8, .pos = 0, .category = true, .name = TEXT("Genre") },
+		{ .id = 9, .parent = 99, .name = TEXT("Lost") },
+	};
+
+	memset(name, 'n', sizeof(name));
+	for (size_t i = 0; i < sizeof(made) / sizeof(*made); i++) {
+		struct lib_tag *t = library_add_tag(&lib);
+
+		if (t)
+			*t = made[i];
+	}
+	for (uint32_t id = 2; id >= 1; id--) {
+		struct lib_track *t = library_add_track(&lib);
+
+		if (!t)
+			break;
+		t->id = id;
+		t->tags = library_ids(&lib, 3);
+		t->tag_count = t->tags ? 3 : 0;
+		// The second one does not exist, the third is not written.
+		if (t->tags)
+			memcpy(t->tags, (const uint32_t[]){ 5 + id, 77, 9 }, 3 * sizeof(uint32_t));
+	}
+	CHECK(library_write(&main_file, &lib, TEXT("2024-12-31")) == PDB_OK);
+	CHECK(library_write_tags(&out, &lib) == PDB_OK);
+	CHECK(library_read(&back, main_file.data, main_file.len) == PDB_OK);
+	CHECK(library_read_tags(&back, out.data, out.len) == PDB_OK);
+	CHECK(back.tag_count == 4);
+	if (back.tag_count == 4) {
+		CHECK(back.tags[0].id == 8 && back.tags[0].category && back.tags[1].id == 5 && back.tags[1].pos == 1);
+		CHECK(back.tags[2].id == 6 && back.tags[2].pos == 0 && back.tags[2].name.len == 100);
+		CHECK(back.tags[3].id == 7 && back.tags[3].pos == 1 && text_equal(back.tags[3].name, TEXT("Later")));
+	}
+	for (size_t i = 0; i < back.track_count; i++)
+		CHECK(back.tracks[i].tag_count == 1 && back.tracks[i].tags[0] == 5 + back.tracks[i].id);
+
+	library_free(&lib);
+	library_free(&back);
+	buf_free(&main_file);
+	buf_free(&out);
+}
+
+static struct analysis_bytes bytes_of(const struct buf *b)
+{
+	return (struct analysis_bytes){ b->data, b->len };
+}
+
+static void test_analysis(void)
+{
+	static const uint8_t wave_data[WAVE_COLUMNS * 6];
+	const struct analysis_wave wave = {
+		.blue = wave_data, .small = wave_data, .rgb = wave_data, .bands = wave_data,
+		.blue_detail = wave_data, .blue_count = 150, .rgb_detail = wave_data, .bands_detail = wave_data, .detail_count = 150,
+	};
+	const struct analysis_beat beats[] = { { 500250, 120, 1 }, { 1000250, 120, 2 }, { 1500250, 120, 3 } };
+	const struct analysis_cue cues[] = {
+		{ .slot = CUE_MEMORY, .start_us = 9000001, .color = 3, .comment = TEXT("Break 𝄞") },
+		{ .slot = 7, .start_us = 1000250, .end_us = 3000250, .active_loop = true },
+		{ .slot = 8, .start_us = 1 },
+		{ .slot = 0, .start_us = 2000999, .color = 64, .comment = TEXT("In") },
+		{ .slot = CUE_MEMORY, .start_us = 0 },
+	};
+	struct analysis a = {
+		.path = TEXT("/Contents/a.mp3"), .samples = 44100, .beats = beats, .beat_count = 3, .bar_start = 2,
+		.cues = cues, .cue_count = sizeof(cues) / sizeof(*cues), .wave = &wave,
+	};
+	struct buf out[ANALYSIS_FILES] = { { 0 } };
+	struct buf again[ANALYSIS_FILES] = { { 0 } };
+	struct analysis_cues back = { 0 };
+	struct anlz_section s;
+	size_t at;
+
+	CHECK(analysis_write(out, &a) == ANLZ_OK);
+	for (size_t i = 0; i < ANALYSIS_FILES; i++)
+		CHECK(anlz_check(out[i].data, out[i].len, &at) == ANLZ_OK);
+	at = 0;
+	while (anlz_next(out[ANALYSIS_EXT].data, out[ANALYSIS_EXT].len, &at, &s)) {
+		if (strcmp(s.tag, "PQT2") == 0)
+			CHECK(get_be32(s.data + 48) == 2 && get_be16(s.data + 56) == 250);
+	}
+
+	// Hot cues by letter, then memory cues by time; slot 8 does not exist on a player.
+	CHECK(analysis_read_cues(&back, bytes_of(&out[ANALYSIS_EXT]), bytes_of(&out[ANALYSIS_DAT])) == ANLZ_OK && back.count == 4);
+	if (back.count == 4) {
+		CHECK(back.list[0].slot == 0 && back.list[0].start_us == 2000999 && back.list[0].color == 64 && text_equal(back.list[0].comment, TEXT("In")));
+		CHECK(back.list[1].slot == 7 && back.list[1].start_us == 1000250 && back.list[1].end_us == 3000250);
+		CHECK(back.list[2].slot == CUE_MEMORY && back.list[2].start_us == 0);
+		CHECK(back.list[3].start_us == 9000001 && back.list[3].color == 3 && text_equal(back.list[3].comment, TEXT("Break 𝄞")));
+	}
+	analysis_free_cues(&back);
+	CHECK(analysis_read_cues(&back, (struct analysis_bytes){ 0 }, bytes_of(&out[ANALYSIS_DAT])) == ANLZ_OK && back.count == 4);
+	if (back.count == 4)
+		CHECK(back.list[1].active_loop && back.list[1].end_us == 3000000 && !back.list[0].active_loop);
+	analysis_free_cues(&back);
+
+	// The files on the drive have what is needed, and a section that is not known stays.
+	anlz_section_write(&out[ANALYSIS_2EX], "PNEW", NULL, 0, (const uint8_t *)"new", 3);
+	CHECK(anlz_finish(&out[ANALYSIS_2EX]) == ANLZ_OK);
+	a.wave = NULL;
+	for (size_t i = 0; i < ANALYSIS_FILES; i++)
+		a.drive[i] = bytes_of(&out[i]);
+	CHECK(analysis_write(again, &a) == ANLZ_OK);
+	for (size_t i = 0; i < ANALYSIS_FILES; i++) {
+		CHECK(again[i].len == out[i].len && memcmp(again[i].data, out[i].data, out[i].len) == 0);
+		buf_free(&again[i]);
+	}
+
+	// A damaged file does not count, so that its waveforms are missing.
+	out[ANALYSIS_2EX].data[8] ^= 1;
+	CHECK(analysis_write(again, &a) == ANLZ_ERR_WAVE);
+	for (size_t i = 0; i < ANALYSIS_FILES; i++) {
+		buf_free(&again[i]);
+		buf_free(&out[i]);
+	}
+
+	// A comment that is not UTF-8.
+	const struct analysis_cue bad = { .slot = 0, .comment = TEXT("\xff") };
+	a.wave = &wave;
+	memset(a.drive, 0, sizeof(a.drive));
+	a.cues = &bad;
+	a.cue_count = 1;
+	CHECK(analysis_write(again, &a) == ANLZ_ERR_TEXT);
+	for (size_t i = 0; i < ANALYSIS_FILES; i++)
+		buf_free(&again[i]);
+
+	uint8_t phrases[24] = { 'P', 'S', 'S', 'I', [17] = 0, [19] = 2 };
+	CHECK(!anlz_phrases_masked(phrases, sizeof(phrases)));
+	anlz_phrases_mask(phrases, sizeof(phrases));
+	CHECK(anlz_phrases_masked(phrases, sizeof(phrases)));
+	anlz_phrases_mask(phrases, sizeof(phrases));
+	CHECK(phrases[18] == 0 && phrases[19] == 2 && phrases[23] == 0);
+}
+
+// Uses one file in every place an analysis can come from.
+static void use_analysis(const uint8_t *data, size_t len)
+{
+	const struct analysis_bytes file = { data, len };
+	const struct analysis_beat beat = { 1000, 128, 1 };
+	struct analysis_cues cues = { 0 };
+
+	if (analysis_read_cues(&cues, file, file) == ANLZ_OK) {
+		struct analysis a = {
+			.path = TEXT("/a.mp3"), .beats = &beat, .beat_count = 1, .cues = cues.list, .cue_count = cues.count,
+			.rekordbox = { file, file, file }, .drive = { file, file, file }, .vocals = file,
+		};
+		for (int i = 0; i < 2; i++) {
+			struct buf out[ANALYSIS_FILES] = { { 0 } };
+
+			a.grid_same = i;
+			(void)analysis_write(out, &a);
+			for (size_t k = 0; k < ANALYSIS_FILES; k++)
+				buf_free(&out[k]);
+		}
+	}
+	analysis_free_cues(&cues);
+}
+
 static void read_everything(const uint8_t *data, size_t len)
 {
 	struct buf out = { 0 };
@@ -322,6 +492,9 @@ static void read_everything(const uint8_t *data, size_t len)
 		struct library lib = { 0 };
 		if (library_read(&lib, data, len) == PDB_OK)
 			(void)library_write(&out, &lib, TEXT("2024-12-31"));
+		buf_free(&out);
+		if (library_read_tags(&lib, data, len) == PDB_OK)
+			(void)library_write_tags(&out, &lib);
 		library_free(&lib);
 	}
 	buf_free(&out);
@@ -338,6 +511,7 @@ static void read_everything(const uint8_t *data, size_t len)
 	}
 	buf_free(&out);
 	(void)anlz_rewrite(&out, data, len);
+	use_analysis(data, len);
 	buf_free(&out);
 }
 
@@ -457,6 +631,8 @@ int main(int argc, char **argv)
 		test_limits();
 		test_text();
 		test_library();
+		test_tags();
+		test_analysis();
 		test_large_library();
 		for (int i = 1; i < argc; i++)
 			test_file(argv[i]);

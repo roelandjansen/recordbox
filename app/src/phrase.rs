@@ -4,6 +4,7 @@
 //! `analyze` below is recordbox's earlier algorithm, kept behind `PREPDECK_PHRASE=own`.
 
 use crate::model::Beat;
+pub use crate::phrase_mask::{is_masked, mask_section};
 
 /// High-mood phrase kinds (the mood rekordbox gives most dance music).
 pub const INTRO: u16 = 1;
@@ -277,10 +278,6 @@ pub fn beat_number(beats: &[Beat], t: f64) -> u16 {
     beats.partition_point(|b| b.time <= t + 1e-4).clamp(1, u16::MAX as usize) as u16
 }
 
-const KEY: [u8; 19] = [0xCB, 0xE1, 0xEE, 0xFA, 0xE5, 0xEE, 0xAD, 0xEE, 0xE9, 0xD2, 0xE9, 0xEB, 0xE1, 0xE9, 0xF3, 0xE8, 0xE9, 0xF4, 0xE1];
-
-/// XOR the data part of a PSSI section (everything after the entry count) with rekordbox 6's
-/// mask. Applying it twice restores the original.
 /// Name of a phrase kind (high-mood labels).
 pub fn kind_name(kind: u16) -> &'static str {
     match kind {
@@ -302,25 +299,6 @@ pub fn cue_proposals(s: &Structure, beats: &[Beat]) -> Vec<(f64, &'static str)> 
         .filter(|p| p.beat > 1)
         .filter_map(|p| beats.get(p.beat as usize - 1).map(|b| (b.time, label(s.mood, p.kind))))
         .collect()
-}
-
-pub fn mask_section(section: &mut [u8]) {
-    if section.len() < 18 || &section[..4] != b"PSSI" {
-        return;
-    }
-    let n = u16::from_be_bytes([section[16], section[17]]);
-    for (i, b) in section[18..].iter_mut().enumerate() {
-        *b ^= KEY[i % KEY.len()].wrapping_add(n as u8);
-    }
-}
-
-/// The mood field of an unmasked section is 1..=3; a masked one decodes to that range.
-pub fn is_masked(section: &[u8]) -> bool {
-    if section.len() < 20 {
-        return false;
-    }
-    let mood = u16::from_be_bytes([section[18], section[19]]);
-    !(1..=3).contains(&mood)
 }
 
 /// The PSSI section (unmasked) for a structure.

@@ -50,9 +50,12 @@ void library_free(struct library *lib)
 	}
 	for (size_t i = 0; i <= PDB_HISTORY; i++)
 		buf_free(&lib->pages[i]);
+	for (size_t i = 0; i < LIBRARY_TAG_TABLES; i++)
+		buf_free(&lib->tag_pages[i]);
 	free(lib->tracks);
 	free(lib->nodes);
 	free(lib->histories);
+	free(lib->tags);
 	memset(lib, 0, sizeof(*lib));
 }
 
@@ -131,4 +134,30 @@ struct lib_history *library_add_history(struct library *lib)
 		return NULL;
 	lib->histories = p;
 	return &p[lib->history_count - 1];
+}
+
+struct lib_tag *library_add_tag(struct library *lib)
+{
+	struct lib_tag *p = add(lib, lib->tags, &lib->tag_count, sizeof(*p));
+
+	if (!p)
+		return NULL;
+	lib->tags = p;
+	return &p[lib->tag_count - 1];
+}
+
+struct lib_track *library_find_track(const struct library *lib, uint32_t id)
+{
+	size_t from = 0;
+	size_t to = lib->track_count;
+
+	while (from < to) {
+		size_t mid = from + (to - from) / 2;
+
+		if (lib->tracks[mid].id < id)
+			from = mid + 1;
+		else
+			to = mid;
+	}
+	return from < lib->track_count && lib->tracks[from].id == id ? &lib->tracks[from] : NULL;
 }

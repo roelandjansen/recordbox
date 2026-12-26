@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "bytes.h"
+#include "rows.h"
 
 #define COUNT(a) (sizeof(a) / sizeof(*(a)))
 
@@ -106,65 +107,6 @@ static const uint16_t fixed_sorts[] = { 25, 26 };
 static const struct text default_colors[TRACK_COLORS] = {
 	{ "Pink", 4 }, { "Red", 3 }, { "Orange", 6 }, { "Yellow", 6 }, { "Green", 5 }, { "Aqua", 4 }, { "Blue", 4 }, { "Purple", 6 },
 };
-
-// ---------------------------------------------------------------------------------------
-// Lists of rows
-// ---------------------------------------------------------------------------------------
-
-struct rows {
-	struct buf data;
-	struct buf ends;		// size_t: where each row ends in `data`
-	struct pdb_bytes *list;		// made by finish_rows()
-	size_t count;
-};
-
-static void end_row(struct rows *r)
-{
-	buf_add(&r->ends, &r->data.len, sizeof(r->data.len));
-	r->count++;
-}
-
-static void add_u16(struct rows *r, uint16_t v)
-{
-	uint8_t b[2];
-
-	put_le16(b, v);
-	buf_add(&r->data, b, sizeof(b));
-}
-
-static void add_u32(struct rows *r, uint32_t v)
-{
-	uint8_t b[4];
-
-	put_le32(b, v);
-	buf_add(&r->data, b, sizeof(b));
-}
-
-static bool finish_rows(struct rows *r)
-{
-	size_t from = 0;
-
-	if (r->data.failed || r->ends.failed)
-		return false;
-	r->list = calloc(r->count + 1, sizeof(*r->list));
-	if (!r->list)
-		return false;
-	for (size_t i = 0; i < r->count; i++) {
-		size_t end;
-
-		memcpy(&end, r->ends.data + i * sizeof(end), sizeof(end));
-		r->list[i] = (struct pdb_bytes){ r->data.data + from, end - from };
-		from = end;
-	}
-	return true;
-}
-
-static void free_rows(struct rows *r)
-{
-	buf_free(&r->data);
-	buf_free(&r->ends);
-	free(r->list);
-}
 
 // ---------------------------------------------------------------------------------------
 // Numbering of names: the first new name gets 1
@@ -343,7 +285,7 @@ static void add_track_row(struct writer *w, const uint8_t *head, struct text *te
 	if (encoded.failed)
 		fail(w, PDB_ERR_MEMORY);
 	buf_free(&encoded);
-	end_row(r);
+	rows_end(r);
 }
 
 static void add_track(struct writer *w, const struct lib_track *t)
@@ -452,7 +394,7 @@ static void add_name_row(struct writer *w, struct rows *r, const uint8_t *fixed,
 	if (status != PDB_OK)
 		fail(w, status);
 	buf_free(&s);
-	end_row(r);
+	rows_end(r);
 }
 
 static void add_names(struct writer *w, uint32_t type)
@@ -476,11 +418,11 @@ static void add_names(struct writer *w, uint32_t type)
 			add_name_row(w, r, fixed, 20, n->list[i].text);
 			break;
 		default:
-			add_u32(r, i + 1);
+			rows_u32(r, i + 1);
 			if (type == PDB_KEYS)
-				add_u32(r, i + 1);
+				rows_u32(r, i + 1);
 			add_string(w, r, n->list[i].text);
-			end_row(r);
+			rows_end(r);
 			break;
 		}
 	}
@@ -495,7 +437,7 @@ static void add_colors(struct writer *w)
 
 		buf_add(&r->data, fixed, sizeof(fixed));
 		add_string(w, r, w->lib->has_color_names ? w->lib->color_names[i] : default_colors[i]);
-		end_row(r);
+		rows_end(r);
 	}
 }
 
@@ -511,18 +453,18 @@ static void add_playlists(struct writer *w)
 	for (size_t i = 0; i < w->lib->node_count; i++) {
 		const struct lib_node *n = &w->lib->nodes[i];
 
-		add_u32(tree, n->parent);
-		add_u32(tree, 0);
-		add_u32(tree, n->seq);
-		add_u32(tree, n->id);
-		add_u32(tree, n->folder);
+		rows_u32(tree, n->parent);
+		rows_u32(tree, 0);
+		rows_u32(tree, n->seq);
+		rows_u32(tree, n->id);
+		rows_u32(tree, n->folder);
 		add_string(w, tree, n->name);
-		end_row(tree);
+		rows_end(tree);
 		for (size_t k = 0; k < n->entry_count; k++) {
-			add_u32(entries, (uint32_t)k + 1);
-			add_u32(entries, n->entries[k]);
-			add_u32(entries, n->id);
-			end_row(entries);
+			rows_u32(entries, (uint32_t)k + 1);
+			rows_u32(entries, n->entries[k]);
+			rows_u32(entries, n->id);
+			rows_end(entries);
 		}
 	}
 }
@@ -535,14 +477,14 @@ static void add_histories(struct writer *w)
 	for (size_t i = 0; i < w->lib->history_count; i++) {
 		const struct lib_history *h = &w->lib->histories[i];
 
-		add_u32(lists, h->id);
+		rows_u32(lists, h->id);
 		add_string(w, lists, h->name);
-		end_row(lists);
+		rows_end(lists);
 		for (size_t k = 0; k < h->entry_count; k++) {
-			add_u32(entries, h->entries[k]);
-			add_u32(entries, h->id);
-			add_u32(entries, (uint32_t)k + 1);
-			end_row(entries);
+			rows_u32(entries, h->entries[k]);
+			rows_u32(entries, h->id);
+			rows_u32(entries, (uint32_t)k + 1);
+			rows_end(entries);
 		}
 	}
 }
@@ -563,10 +505,10 @@ static void add_columns(struct writer *w)
 		buf_add_codepoint(&name, 0xfffb);
 		if (name.failed)
 			fail(w, PDB_ERR_MEMORY);
-		add_u16(r, columns[i].id);
-		add_u16(r, columns[i].kind);
+		rows_u16(r, columns[i].id);
+		rows_u16(r, columns[i].kind);
 		add_string(w, r, (struct text){ (const char *)name.data, name.len });
-		end_row(r);
+		rows_end(r);
 		buf_free(&name);
 	}
 }
@@ -660,7 +602,7 @@ static void add_menus(struct writer *w)
 			put_le16(row + 6, (uint16_t)at);
 		}
 		buf_add(&r->data, row, sizeof(row));
-		end_row(r);
+		rows_end(r);
 	}
 	for (size_t i = 0; i < COUNT(sorts); i++) {
 		struct rows *r = &w->rows[PDB_SORTS];
@@ -674,7 +616,7 @@ static void add_menus(struct writer *w)
 			row[5] = (uint8_t)at;
 		}
 		buf_add(&r->data, row, sizeof(row));
-		end_row(r);
+		rows_end(r);
 	}
 }
 
@@ -687,12 +629,12 @@ static void history_row(struct writer *w, struct buf *out, size_t index)
 {
 	struct rows r = { 0 };
 
-	add_u16(&r, 0x0280);
-	add_u16(&r, (uint16_t)(index * 0x20));
-	add_u32(&r, (uint32_t)w->lib->track_count);
-	add_u32(&r, 0);
+	rows_u16(&r, 0x0280);
+	rows_u16(&r, (uint16_t)(index * 0x20));
+	rows_u32(&r, (uint32_t)w->lib->track_count);
+	rows_u32(&r, 0);
 	add_string(w, &r, w->date);
-	add_u16(&r, 0x1e19);
+	rows_u16(&r, 0x1e19);
 	add_string(w, &r, TEXT("1000"));
 	add_string(w, &r, text_clip(w->lib->device_name, 63));
 
@@ -766,7 +708,7 @@ enum pdb_status library_write(struct buf *out, const struct library *lib, struct
 	for (uint32_t i = 0; i <= PDB_HISTORY; i++) {
 		const struct buf *pages = i == PDB_HISTORY ? &w.history : &lib->pages[i];
 
-		if (!finish_rows(&w.rows[i]))
+		if (!rows_finish(&w.rows[i]))
 			fail(&w, PDB_ERR_MEMORY);
 		tables[i] = (struct pdb_table){
 			.type = i,
@@ -782,7 +724,7 @@ enum pdb_status library_write(struct buf *out, const struct library *lib, struct
 		w.status = pdb_write(out, tables, COUNT(tables), HEADER_UNKNOWN, HEADER_SEQUENCE);
 
 	for (size_t i = 0; i <= PDB_HISTORY; i++)
-		free_rows(&w.rows[i]);
+		rows_free(&w.rows[i]);
 	for (size_t i = 0; i <= PDB_ARTWORK; i++)
 		free_numbers(&w.numbers[i]);
 	buf_free(&w.history);

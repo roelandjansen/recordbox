@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "analysis.h"
 #include "anlz.h"
 #include "file.h"
 #include "library.h"
@@ -16,6 +17,7 @@ static const char USAGE[] =
 	"  tracks FILE            list the tracks of export.pdb: id, artist, title, path\n"
 	"  playlists FILE         list the folders and playlists of export.pdb, with their number of tracks\n"
 	"  beats FILE             list the beats of an ANLZ0000.DAT: ms, beat in bar, BPM\n"
+	"  cues FILE              list the cues of an ANLZ0000.EXT or .DAT: hot cue, start ms, end ms, name\n"
 	"  rewrite FILE NEWFILE   read a file and write it again; never overwrites\n";
 
 static bool is_anlz(const struct buf *f)
@@ -240,6 +242,39 @@ static bool cmd_beats(const char *path, const struct buf *f)
 	return false;
 }
 
+static bool cmd_cues(const char *path, const struct buf *f)
+{
+	struct analysis_cues cues = { 0 };
+	const struct analysis_bytes file = { f->data, f->len };
+	size_t at = 0;
+
+	if (anlz_check(f->data, f->len, &at) != ANLZ_OK) {
+		cmd_check(path, f);
+		return false;
+	}
+	if (analysis_read_cues(&cues, file, file) != ANLZ_OK) {
+		fprintf(stderr, "%s: %s\n", path, anlz_strerror(ANLZ_ERR_MEMORY));
+		analysis_free_cues(&cues);
+		return false;
+	}
+	for (size_t i = 0; i < cues.count; i++) {
+		const struct analysis_cue *c = &cues.list[i];
+
+		if (c->slot >= 0 && c->slot < HOT_CUES)
+			printf("%c", 'A' + c->slot);
+		else
+			printf("%s", c->slot == CUE_MEMORY ? "memory" : "?");
+		printf("\t%llu\t", (unsigned long long)c->start_us / 1000);
+		if (c->end_us > c->start_us)
+			printf("%llu", (unsigned long long)c->end_us / 1000);
+		putchar('\t');
+		print_text(c->comment);
+		putchar('\n');
+	}
+	analysis_free_cues(&cues);
+	return true;
+}
+
 static bool cmd_rewrite(const char *path, const struct buf *f, const char *to)
 {
 	struct buf out = { 0 };
@@ -284,6 +319,8 @@ int main(int argc, char **argv)
 		run = cmd_tracks;
 	else if (strcmp(cmd, "playlists") == 0)
 		run = cmd_playlists;
+	else if (strcmp(cmd, "cues") == 0)
+		run = cmd_cues;
 	else if (strcmp(cmd, "beats") == 0)
 		run = cmd_beats;
 	if ((!run && !rewrite) || (run != cmd_check && argc != (rewrite ? 4 : 3))) {

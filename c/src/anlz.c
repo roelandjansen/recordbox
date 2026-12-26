@@ -26,6 +26,8 @@ const char *anlz_strerror(enum anlz_status status)
 		return "the path section is damaged";
 	case ANLZ_ERR_BEATS:
 		return "the beat section is damaged";
+	case ANLZ_ERR_WAVE:
+		return "a waveform is missing";
 	case ANLZ_ERR_TEXT:
 		return "text is not valid UTF-8";
 	}
@@ -200,10 +202,9 @@ enum anlz_status anlz_finish(struct buf *out)
 	return ANLZ_OK;
 }
 
-enum anlz_status anlz_path_write(struct buf *out, const char *path, size_t len)
+enum anlz_status anlz_text_write(struct buf *out, const char *text, size_t len)
 {
-	const uint8_t *s = (const uint8_t *)path;
-	struct buf body = { 0 };
+	const uint8_t *s = (const uint8_t *)text;
 	uint8_t u[4];
 
 	for (size_t i = 0; i < len;) {
@@ -211,30 +212,34 @@ enum anlz_status anlz_path_write(struct buf *out, const char *path, size_t len)
 		size_t bad;
 		size_t n = utf8_decode(s + i, len - i, &cp, &bad);
 
-		if (!n) {
-			buf_free(&body);
+		if (!n)
 			return ANLZ_ERR_TEXT;
-		}
 		if (cp < 0x10000) {
 			put_be16(u, (uint16_t)cp);
-			buf_add(&body, u, 2);
+			buf_add(out, u, 2);
 		} else {
 			put_be16(u, (uint16_t)(0xd800 + ((cp - 0x10000) >> 10)));
 			put_be16(u + 2, (uint16_t)(0xdc00 + ((cp - 0x10000) & 0x3ff)));
-			buf_add(&body, u, 4);
+			buf_add(out, u, 4);
 		}
 		i += n;
 	}
-	buf_add_zeros(&body, 2);
-	if (body.failed) {
-		buf_free(&body);
-		return ANLZ_ERR_MEMORY;
-	}
-
-	put_be32(u, (uint32_t)body.len);
-	anlz_section_write(out, "PPTH", u, 4, body.data, body.len);
-	buf_free(&body);
+	buf_add_zeros(out, 2);
 	return out->failed ? ANLZ_ERR_MEMORY : ANLZ_OK;
+}
+
+enum anlz_status anlz_path_write(struct buf *out, const char *path, size_t len)
+{
+	struct buf body = { 0 };
+	enum anlz_status status = anlz_text_write(&body, path, len);
+	uint8_t h[4];
+
+	if (status == ANLZ_OK) {
+		put_be32(h, (uint32_t)body.len);
+		anlz_section_write(out, "PPTH", h, sizeof(h), body.data, body.len);
+	}
+	buf_free(&body);
+	return status == ANLZ_OK && out->failed ? ANLZ_ERR_MEMORY : status;
 }
 
 void anlz_beats_write(struct buf *out, const struct anlz_beat *beats, size_t count)
@@ -274,4 +279,34 @@ void anlz_beats_ext_write(struct buf *out, const struct anlz_beat *beats, const 
 		put_be16(e, micros[i] < 999 ? micros[i] : 999);
 		buf_add(out, e, sizeof(e));
 	}
+}
+
+// ---------------------------------------------------------------------------------------
+// Phrases
+// ---------------------------------------------------------------------------------------
+
+#define PHRASES_COUNT 16
+#define PHRASES_MOOD 18
+
+bool anlz_phrases_masked(const uint8_t *data, size_t len)
+{
+	if (len < PHRASES_MOOD + 2)
+		return false;
+
+	// The mood is 1, 2 or 3; the mask always takes it out of that range.
+	uint16_t mood = get_be16(data + PHRASES_MOOD);
+	return mood < 1 || mood > 3;
+}
+
+void anlz_phrases_mask(uint8_t *data, size_t len)
+{
+	static const uint8_t mask[19] = {
+		0xcb, 0xe1, 0xee, 0xfa, 0xe5, 0xee, 0xad, 0xee, 0xe9, 0xd2,
+		0xe9, 0xeb, 0xe1, 0xe9, 0xf3, 0xe8, 0xe9, 0xf4, 0xe1,
+	};
+
+	if (len < PHRASES_MOOD || memcmp(data, "PSSI", 4) != 0)
+		return;
+	for (size_t i = 0; i < len - PHRASES_MOOD; i++)
+		data[PHRASES_MOOD + i] ^= (uint8_t)(mask[i % sizeof(mask)] + data[PHRASES_COUNT + 1]);
 }

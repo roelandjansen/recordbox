@@ -9,7 +9,7 @@
 //
 // Reader and writer for the players' analysis files (ANLZ0000.DAT, .EXT and .2EX): a "PMAI"
 // header followed by tagged sections, all big-endian. Sections that are not understood can
-// be copied as they are.
+// be copied as they are. analysis.h builds complete files.
 //
 
 enum anlz_status {
@@ -21,6 +21,7 @@ enum anlz_status {
 	ANLZ_ERR_PATH,
 	ANLZ_ERR_BEATS,
 	ANLZ_ERR_TEXT,
+	ANLZ_ERR_WAVE,
 };
 
 // One section, its own header included.
@@ -58,11 +59,22 @@ enum anlz_status anlz_beats_count(const struct anlz_section *s, size_t *count);
 struct anlz_beat anlz_beat_at(const struct anlz_section *s, size_t i);
 
 //
+// PSSI, the phrases: rekordbox 6 and later mask everything behind the number of phrases.
+// Masking a masked section gives the original back.
+//
+
+bool anlz_phrases_masked(const uint8_t *data, size_t len);
+void anlz_phrases_mask(uint8_t *data, size_t len);
+
+//
 // Writing: anlz_begin(), the sections in order, anlz_finish()
 //
 
 void anlz_begin(struct buf *out);
 void anlz_section_write(struct buf *out, const char tag[4], const uint8_t *header, size_t header_len, const uint8_t *body, size_t body_len);
+// Appends text as big-endian UTF-16 with a terminating NUL.
+enum anlz_status anlz_text_write(struct buf *out, const char *text, size_t len);
+
 enum anlz_status anlz_path_write(struct buf *out, const char *path, size_t len);
 void anlz_beats_write(struct buf *out, const struct anlz_beat *beats, size_t count);
 enum anlz_status anlz_finish(struct buf *out);

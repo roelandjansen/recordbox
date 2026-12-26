@@ -1,12 +1,14 @@
 //
 // Prints what the C code makes of a file. tests/rustref prints the same from the app's own
-// pdb.rs and device_library.rs; tests/parity.sh compares the two.
+// pdb.rs, device_library.rs and anlz.rs; tests/parity.sh compares the two.
 //
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
+#include "../src/analysis.h"
 #include "../src/file.h"
 #include "../src/library.h"
 #include "../src/pdb.h"
@@ -182,6 +184,233 @@ static int library(struct buf *f, const char *to, const char *mode)
 	return status == PDB_OK && file_write_new(to, f) ? 0 : 1;
 }
 
+//
+// My Tags: read beside the library they belong to, given to the tracks in mode "set", and
+// written; twice, so that what was written is read as well
+//
+
+static int by_value(const void *a, const void *b)
+{
+	const uint32_t *x = a;
+	const uint32_t *y = b;
+
+	return (*x > *y) - (*x < *y);
+}
+
+static void set_tags(struct library *lib)
+{
+	uint32_t *all = library_ids(lib, lib->tag_count);
+	size_t n = 0;
+
+	for (size_t i = 0; all && i < lib->tag_count; i++) {
+		if (!lib->tags[i].category)
+			all[n++] = lib->tags[i].id;
+	}
+	if (n == 0)
+		return;
+	qsort(all, n, sizeof(*all), by_value);
+	for (size_t i = 0; i < lib->track_count; i++) {
+		struct lib_track *t = &lib->tracks[i];
+
+		t->tag_count = 1 + t->id % 5;
+		t->tags = library_ids(lib, t->tag_count);
+		for (size_t k = 0; t->tags && k < t->tag_count; k++)
+			t->tags[k] = all[(t->id * 3 + k * 7) % n];
+	}
+}
+
+// Reads the file with another name or extension beside `path`.
+static bool read_beside(const char *path, char after, const char *name, struct buf *f)
+{
+	const char *cut = strrchr(path, after);
+	char other[4096];
+
+	*f = (struct buf){ 0 };
+	snprintf(other, sizeof(other), "%.*s%s", (int)(cut ? cut + 1 - path : 0), path, name);
+	return file_read(other, f);
+}
+
+static int tags(struct buf *f, const char *path, const char *to, const char *mode)
+{
+	struct buf main_file;
+	enum pdb_status status = read_beside(path, '/', "export.pdb", &main_file) ? PDB_OK : PDB_ERR_HEADER;
+
+	for (int i = 0; i < 2 && status == PDB_OK; i++) {
+		struct library lib = { 0 };
+		struct buf out = { 0 };
+
+		status = library_read(&lib, main_file.data, main_file.len);
+		if (status == PDB_OK)
+			status = library_read_tags(&lib, f->data, f->len);
+		if (i == 0 && strcmp(mode, "set") == 0)
+			set_tags(&lib);
+		if (status == PDB_OK)
+			status = library_write_tags(&out, &lib);
+		library_free(&lib);
+		buf_free(f);
+		*f = out;
+	}
+	buf_free(&main_file);
+	if (status != PDB_OK)
+		fprintf(stderr, "%s\n", pdb_strerror(status));
+	return status == PDB_OK && file_write_new(to, f) ? 0 : 1;
+}
+
+//
+// Analysis files: made from the ones in a folder in the way `mode` says, and written one after
+// the other
+//
+
+#define BEATS 400
+#define CUES 60
+
+static uint8_t pattern[8192];
+
+static void make_beats(struct analysis_beat *beats)
+{
+	for (uint64_t i = 0; i < BEATS; i++) {
+		beats[i].us = 120123 + i * 468750 + i % 5 * 7;
+		beats[i].bpm = 128.0 + (double)(i / 100) * 0.333;
+		beats[i].beat = (uint8_t)(i % 4 + 1);
+	}
+}
+
+static void make_cues(struct analysis_cue *cues)
+{
+	const struct text comments[] = { TEXT(""), TEXT("Drop"), TEXT("é𝄞"), TEXT(" ") };
+
+	for (uint64_t i = 0; i < CUES; i++) {
+		struct analysis_cue *c = &cues[i];
+
+		c->slot = i % 2 == 0 ? CUE_MEMORY : (int)(i % 10);
+		c->start_us = 1000000 + i * 7919 % 200 * 468750 + i * 13;
+		c->end_us = i % 3 == 0 ? c->start_us + ((UINT64_C(468750) << i % 17) >> 7) + i % 4 * 300 : 0;
+		c->color = (uint8_t)(i % 2 == 0 ? i % 9 : i * 3 % 70);
+		c->comment = comments[i % 4];
+		c->active_loop = i % 6 == 0;
+	}
+}
+
+// The beats of a .DAT file; NULL when it has none.
+static struct analysis_beat *read_beats(const struct buf *dat, size_t *count)
+{
+	struct anlz_section s;
+	size_t at = 0;
+
+	while (anlz_next(dat->data, dat->len, &at, &s)) {
+		if (strcmp(s.tag, "PQTZ") != 0 || anlz_beats_count(&s, count) != ANLZ_OK)
+			continue;
+
+		struct analysis_beat *beats = calloc(*count + 1, sizeof(*beats));
+		for (size_t i = 0; beats && i < *count; i++) {
+			struct anlz_beat b = anlz_beat_at(&s, i);
+
+			beats[i] = (struct analysis_beat){ (uint64_t)b.ms * 1000, b.bpm100 / 100.0, (uint8_t)b.beat };
+		}
+		return beats;
+	}
+	return NULL;
+}
+
+// The app reads whole milliseconds only.
+static void cut_cues(struct analysis_cues *cues)
+{
+	for (size_t i = 0; i < cues->count; i++) {
+		cues->list[i].start_us -= cues->list[i].start_us % 1000;
+		cues->list[i].end_us -= cues->list[i].end_us % 1000;
+	}
+}
+
+static int analysis(const struct buf *f, const char *path, const char *to, const char *mode)
+{
+	static const uint8_t phrases_head[20] = { 'P', 'S', 'S', 'I', 0, 0, 0, 0x20, 0, 0, 0, 0x50, 0, 0, 0, 0x18, 0, 2, 0, 2 };
+	const bool own = strcmp(mode, "own") == 0;
+	const bool from_library = strcmp(mode, "library") == 0;
+	const bool new_cues = strcmp(mode, "new cues") == 0;
+	const bool old_cues = strcmp(mode, "old cues") == 0;
+	const struct analysis_wave wave = {
+		.blue = pattern, .small = pattern, .rgb = pattern, .bands = pattern,
+		.blue_detail = pattern, .blue_count = 1230,
+		.rgb_detail = pattern, .bands_detail = pattern, .detail_count = 1234,
+		.gain = { 91, 138, 396 },
+	};
+	struct analysis_beat beats[BEATS];
+	struct analysis_cue made[CUES];
+	struct analysis_cues cues = { 0 };
+	struct analysis_beat *beats_read = NULL;
+	struct buf files[ANALYSIS_FILES] = { { 0 } };
+	struct buf out[ANALYSIS_FILES] = { { 0 } };
+	struct buf all = { 0 };
+	uint8_t phrases[80];
+
+	for (size_t i = 0; i < sizeof(pattern); i++)
+		pattern[i] = (uint8_t)(i * 7 + i / 251);
+	memcpy(phrases, phrases_head, sizeof(phrases_head));
+	memcpy(phrases + sizeof(phrases_head), pattern, sizeof(phrases) - sizeof(phrases_head));
+	make_beats(beats);
+	make_cues(made);
+
+	struct analysis a = {
+		.path = own ? TEXT("/Contents/Ünï/𝄞.MP3") : TEXT("/Contents/a.wav"),
+		.samples = 12345678,
+		.beats = beats, .beat_count = BEATS, .bar_start = 6,
+		.cues = made, .cue_count = CUES,
+		.wave = &wave,
+		.grid_same = from_library,
+	};
+	buf_add(&files[ANALYSIS_DAT], f->data, f->len);
+	bool ok = read_beside(path, '.', "EXT", &files[ANALYSIS_EXT]) && read_beside(path, '.', "2EX", &files[ANALYSIS_2EX]);
+
+	struct analysis_bytes given[ANALYSIS_FILES];
+	for (size_t i = 0; i < ANALYSIS_FILES; i++)
+		given[i] = (struct analysis_bytes){ files[i].data, files[i].len };
+	if (own || new_cues || old_cues) {
+		a.phrases = (struct analysis_bytes){ phrases, sizeof(phrases) };
+	} else if (strcmp(mode, "drive") == 0) {
+		memcpy(a.drive, given, sizeof(given));
+	} else if (from_library || strcmp(mode, "moved") == 0) {
+		memcpy(a.rekordbox, given, sizeof(given));
+	} else if (strcmp(mode, "read") == 0) {
+		ok = ok && analysis_read_cues(&cues, given[ANALYSIS_EXT], given[ANALYSIS_DAT]) == ANLZ_OK;
+		cut_cues(&cues);
+		beats_read = read_beats(f, &a.beat_count);
+		ok = ok && beats_read;
+		a.beats = beats_read;
+		a.cues = cues.list;
+		a.cue_count = cues.count;
+	} else {
+		ok = false;
+	}
+
+	enum anlz_status status = ok ? analysis_write(out, &a) : ANLZ_ERR_HEADER;
+	if (status == ANLZ_OK && (new_cues || old_cues)) {
+		// The cues that were written, read from the list with names or from the old one.
+		struct analysis_bytes ext = { out[ANALYSIS_EXT].data, new_cues ? out[ANALYSIS_EXT].len : 0 };
+		struct analysis_bytes dat = { out[ANALYSIS_DAT].data, out[ANALYSIS_DAT].len };
+
+		status = analysis_read_cues(&cues, ext, dat);
+		cut_cues(&cues);
+		a.cues = cues.list;
+		a.cue_count = cues.count;
+		for (size_t i = 0; i < ANALYSIS_FILES; i++)
+			buf_free(&out[i]);
+		if (status == ANLZ_OK)
+			status = analysis_write(out, &a);
+	}
+	if (status != ANLZ_OK)
+		fprintf(stderr, "%s\n", anlz_strerror(status));
+	for (size_t i = 0; i < ANALYSIS_FILES; i++) {
+		buf_add(&all, out[i].data, out[i].len);
+		buf_free(&out[i]);
+		buf_free(&files[i]);
+	}
+	analysis_free_cues(&cues);
+	free(beats_read);
+	ok = status == ANLZ_OK && file_write_new(to, &all);
+	buf_free(&all);
+	return ok ? 0 : 1;
+}
+
 int main(int argc, char **argv)
 {
 	struct buf f = { 0 };
@@ -199,6 +428,10 @@ int main(int argc, char **argv)
 		status = rewrite(&f, argv[3]);
 	else if (strcmp(argv[1], "library") == 0 && argc == 5)
 		status = library(&f, argv[3], argv[4]);
+	else if (strcmp(argv[1], "tags") == 0 && argc == 5)
+		status = tags(&f, argv[2], argv[3], argv[4]);
+	else if (strcmp(argv[1], "analysis") == 0 && argc == 5)
+		status = analysis(&f, argv[2], argv[3], argv[4]);
 	else
 		status = 2;
 	buf_free(&f);

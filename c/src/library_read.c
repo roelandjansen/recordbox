@@ -306,22 +306,6 @@ static void read_tracks(struct reader *r)
 	sort_tracks(r);
 }
 
-static bool has_track(const struct library *lib, uint32_t id)
-{
-	size_t from = 0;
-	size_t to = lib->track_count;
-
-	while (from < to) {
-		size_t mid = from + (to - from) / 2;
-
-		if (lib->tracks[mid].id < id)
-			from = mid + 1;
-		else
-			to = mid;
-	}
-	return from < lib->track_count && lib->tracks[from].id == id;
-}
-
 // ---------------------------------------------------------------------------------------
 // Playlists and histories
 // ---------------------------------------------------------------------------------------
@@ -386,7 +370,7 @@ static uint32_t *take_entries(struct reader *r, struct entry *list, size_t count
 	if (!ids)
 		return NULL;
 	for (size_t i = from; i < from + n; i++) {
-		if (!only_known || has_track(r->lib, list[i].track))
+		if (!only_known || library_find_track(r->lib, list[i].track))
 			ids[(*taken)++] = list[i].track;
 	}
 	return ids;
