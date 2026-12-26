@@ -1,0 +1,549 @@
+//
+// Changes a made-up drive and stops at every step on the way, as a crash and as a failure: the
+// drive must be as before, or complete.
+//
+// For tests/parity.sh, which lets the app recover what this program left, and the reverse:
+//   test_drive make DRIVE           a drive to start from
+//   test_drive change DRIVE STEP    change it, and stop at a step; 0: complete. Exits with 3 when
+//                                   there was such a step.
+//
+
+#define _GNU_SOURCE
+#include <dirent.h>
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+#include "../src/drive.h"
+#include "../src/file.h"
+#include "../src/settings.h"
+
+#define EXIT_STOPPED 3
+
+static int failures;
+
+#define CHECK(cond) \
+	do { \
+		if (!(cond)) { \
+			fprintf(stderr, "%s:%d: failed: %s\n", __FILE__, __LINE__, #cond); \
+			failures++; \
+		} \
+	} while (0)
+
+//
+// Stopping. drive.c calls drive_fault() at every step.
+//
+
+static unsigned step;
+static unsigned stop_at;		// 0: never
+static bool crash;
+
+bool drive_fault(void);
+
+bool drive_fault(void)
+{
+	if (++step != stop_at)
+		return false;
+	if (crash)
+		_exit(EXIT_STOPPED);
+	return true;
+}
+
+//
+// The drive
+//
+
+static void put(const char *root, const char *path, const char *text)
+{
+	char full[DRIVE_PATH];
+	FILE *f;
+
+	snprintf(full, sizeof(full), "%s/%s", root, path);
+	for (char *s = full + strlen(root) + 1; (s = strchr(s, '/')); s++) {
+		*s = '\0';
+		mkdir(full, 0777);
+		*s = '/';
+	}
+	f = fopen(full, "wb");
+	if (!f || fputs(text, f) < 0 || fclose(f) != 0) {
+		perror(full);
+		exit(2);
+	}
+}
+
+static bool has(const char *root, const char *path, const char *text)
+{
+	char full[DRIVE_PATH];
+	struct buf b = { 0 };
+	struct stat st;
+
+	snprintf(full, sizeof(full), "%s/%s", root, path);
+	if (stat(full, &st) != 0)
+		return text == NULL;
+
+	bool same = text && file_read(full, &b) && b.len == strlen(text) && memcmp(b.data, text, b.len) == 0;
+	buf_free(&b);
+	return same;
+}
+
+static bool add_track(struct drive *d, struct library *lib, const char *source, struct text title)
+{
+	struct lib_track *t = library_add_track(lib);
+	struct buf path = { 0 };
+	struct buf analysis = { 0 };
+	struct buf data = { 0 };
+
+	bool ok = t && drive_new_media_path(d, &path, TEXT("AC/DC"), TEXT("Live."), TEXT("song.mp3"));
+	if (ok) {
+		t->file_path = library_text(lib, path.data, path.len);
+		buf_add_u8(&path, '\0');
+		ok = drive_copy(d, source, (const char *)path.data) && drive_new_analysis_path(d, &analysis, t->file_path);
+	}
+	if (ok) {
+		buf_add(&analysis, ".DAT", 4);
+		t->analyze_path = library_text(lib, analysis.data, analysis.len);
+		buf_add_u8(&analysis, '\0');
+		buf_add(&data, title.s, title.len);
+		ok = drive_write(d, (const char *)analysis.data, &data);
+		t->id = (uint32_t)lib->track_count;
+		t->title = title;
+	}
+	buf_free(&path);
+	buf_free(&analysis);
+	buf_free(&data);
+	return ok;
+}
+
+static bool write_text(struct drive *d, const char *path, const char *text)
+{
+	struct buf b = { 0 };
+
+	buf_add(&b, text, strlen(text));
+	bool ok = drive_write(d, path, &b);
+	buf_free(&b);
+	return ok;
+}
+
+// A drive with two tracks, and the files the next change works on.
+static bool make_drive(const char *root)
+{
+	struct drive d;
+	struct library lib = { 0 };
+	char source[DRIVE_PATH];
+
+	put(root, "Contents/old/album/gone.mp3", "a track that goes");
+	put(root, "PIONEER/MYSETTING.DAT", "old settings");
+	put(root, "source", "music of the first track");
+	snprintf(source, sizeof(source), "%s/source", root);
+
+	bool ok = drive_begin(&d, root);
+	ok = ok && add_track(&d, &lib, source, TEXT("One")) && add_track(&d, &lib, source, TEXT("Two"));
+	ok = ok && drive_commit(&d, &lib, TEXT("2024-12-30"));
+	drive_end(&d);
+	if (d.failed)
+		fprintf(stderr, "%s\n", d.error);
+	library_free(&lib);
+	return ok;
+}
+
+// Everything a change can do: new files, replaced ones, one of them twice, and a deleted one.
+static bool change_drive(const char *root, struct drive *d)
+{
+	struct library lib = { 0 };
+	char source[DRIVE_PATH];
+
+	snprintf(source, sizeof(source), "%s/source", root);
+	bool ok = drive_begin(d, root) && drive_read(d, &lib);
+	ok = ok && add_track(d, &lib, source, TEXT("Three"));
+	ok = ok && drive_copy(d, source, "/PIONEER/MYSETTING.DAT");
+	ok = ok && write_text(d, "/PIONEER/MYSETTING.DAT", "new settings");
+	ok = ok && write_text(d, "/PIONEER/new/deep/file", "new");
+	ok = ok && write_text(d, "/top", "new");
+	ok = ok && drive_delete(d, "/Contents/old/album/gone.mp3");
+	ok = ok && drive_commit(d, &lib, TEXT("2024-12-31"));
+	drive_end(d);
+	library_free(&lib);
+	return ok;
+}
+
+//
+// Copies and comparisons of whole drives, without the journal and the backups
+//
+
+static bool left_out(const char *name)
+{
+	return strcmp(name, ".") == 0 || strcmp(name, "..") == 0 || strcmp(name, "backup") == 0 || strcmp(name, "journal") == 0;
+}
+
+static void copy_tree(const char *from, const char *to)
+{
+	DIR *dir = opendir(from);
+	struct dirent *e;
+
+	mkdir(to, 0777);
+	while (dir && (e = readdir(dir))) {
+		char a[DRIVE_PATH];
+		char b[DRIVE_PATH];
+		struct stat st;
+		struct buf data = { 0 };
+
+		if (left_out(e->d_name))
+			continue;
+		snprintf(a, sizeof(a), "%s/%s", from, e->d_name);
+		snprintf(b, sizeof(b), "%s/%s", to, e->d_name);
+		if (stat(a, &st) == 0 && S_ISDIR(st.st_mode))
+			copy_tree(a, b);
+		else
+			CHECK(file_read(a, &data) && file_write_new(b, &data));
+		buf_free(&data);
+	}
+	if (dir)
+		closedir(dir);
+}
+
+static size_t count_entries(const char *path)
+{
+	DIR *dir = opendir(path);
+	struct dirent *e;
+	size_t n = 0;
+
+	while (dir && (e = readdir(dir)))
+		n += !left_out(e->d_name);
+	if (dir)
+		closedir(dir);
+	return n;
+}
+
+static bool same_tree(const char *x, const char *y)
+{
+	DIR *dir = opendir(x);
+	struct dirent *e;
+	bool same = dir && count_entries(x) == count_entries(y);
+
+	while (same && (e = readdir(dir))) {
+		char a[DRIVE_PATH];
+		char b[DRIVE_PATH];
+		struct stat s;
+		struct stat t;
+		struct buf p = { 0 };
+		struct buf q = { 0 };
+
+		if (left_out(e->d_name))
+			continue;
+		snprintf(a, sizeof(a), "%s/%s", x, e->d_name);
+		snprintf(b, sizeof(b), "%s/%s", y, e->d_name);
+		if (stat(a, &s) != 0 || stat(b, &t) != 0 || S_ISDIR(s.st_mode) != S_ISDIR(t.st_mode))
+			same = false;
+		else if (S_ISDIR(s.st_mode))
+			same = same_tree(a, b);
+		else
+			same = file_read(a, &p) && file_read(b, &q) && p.len == q.len && (p.len == 0 || memcmp(p.data, q.data, p.len) == 0);
+		buf_free(&p);
+		buf_free(&q);
+	}
+	if (dir)
+		closedir(dir);
+	return same;
+}
+
+static void remove_tree(const char *path)
+{
+	DIR *dir = opendir(path);
+	struct dirent *e;
+
+	while (dir && (e = readdir(dir))) {
+		char p[DRIVE_PATH];
+		struct stat st;
+
+		if (strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0)
+			continue;
+		snprintf(p, sizeof(p), "%s/%s", path, e->d_name);
+		if (lstat(p, &st) == 0 && S_ISDIR(st.st_mode))
+			remove_tree(p);
+		else
+			unlink(p);
+	}
+	if (dir)
+		closedir(dir);
+	rmdir(path);
+}
+
+//
+// Tests
+//
+
+static char base[256];
+static char before[300];
+static char after[300];
+static char work[300];
+
+// Runs a change or a recovery in a process of its own that dies at a step; true when it got there.
+static bool dies(bool recover, unsigned at)
+{
+	fflush(NULL);
+
+	pid_t pid = fork();
+	if (pid == 0) {
+		struct drive d;
+
+		crash = true;
+		stop_at = at;
+		step = 0;
+		if (recover)
+			_exit(drive_recover(work) == DRIVE_FAILED);
+		_exit(!change_drive(work, &d));
+	}
+
+	int status = -1;
+	CHECK(pid > 0 && waitpid(pid, &status, 0) == pid && WIFEXITED(status));
+	CHECK(WEXITSTATUS(status) == 0 || WEXITSTATUS(status) == EXIT_STOPPED);
+	return WIFEXITED(status) && WEXITSTATUS(status) == EXIT_STOPPED;
+}
+
+static void check_recovered(unsigned at, enum drive_recovery r, unsigned *undone, unsigned *finished)
+{
+	const bool old = same_tree(work, before);
+	const bool new = same_tree(work, after);
+
+	if (!(r == DRIVE_UNDONE && old) && !(r == DRIVE_FINISHED && new)) {
+		fprintf(stderr, "step %u: recovery %d; as before %d, complete %d\n", at, (int)r, old, new);
+		failures++;
+	}
+	*undone += old;
+	*finished += new;
+	CHECK(drive_recover(work) == DRIVE_NOTHING);
+}
+
+static void test_crashes(void)
+{
+	unsigned undone = 0;
+	unsigned finished = 0;
+	unsigned again = 0;
+
+	for (unsigned at = 1; ; at++) {
+		copy_tree(before, work);
+		bool stopped = dies(false, at);
+		if (stopped)
+			check_recovered(at, drive_recover(work), &undone, &finished);
+		else
+			CHECK(same_tree(work, after));
+		remove_tree(work);
+		if (!stopped)
+			break;
+
+		// The recovery is cut short as well, at each of its own steps.
+		for (unsigned in = 1; in < 100; in++) {
+			copy_tree(before, work);
+			CHECK(dies(false, at));
+			stopped = dies(true, in);
+			if (stopped)
+				check_recovered(at, drive_recover(work), &undone, &finished);
+			remove_tree(work);
+			if (!stopped)
+				break;
+			again++;
+		}
+	}
+	CHECK(undone > 20 && finished > 2 && again > 50);
+}
+
+static void test_failures(void)
+{
+	unsigned undone = 0;
+
+	for (unsigned at = 1; ; at++) {
+		struct drive d;
+
+		copy_tree(before, work);
+		stop_at = at;
+		step = 0;
+		bool ok = change_drive(work, &d);
+		stop_at = 0;
+		CHECK(ok != d.failed && ok == (d.error[0] == '\0'));
+		if (ok) {
+			CHECK(same_tree(work, after));
+		} else if (same_tree(work, before)) {
+			undone++;
+		} else {
+			// The databases were complete: the rest follows later.
+			CHECK(drive_recover(work) == DRIVE_FINISHED && same_tree(work, after));
+		}
+		remove_tree(work);
+		if (ok)
+			break;
+	}
+	CHECK(undone > 20);
+}
+
+static void test_misuse(void)
+{
+	static const char *const bad[] = { "", "/", "..", "/../x", "/PIONEER/../../x", "/a//b", "/a/", "/a\tb", "/a\nb", "/link/x" };
+	struct drive d;
+	struct library lib = { 0 };
+	char link[400];
+
+	copy_tree(before, work);
+	snprintf(link, sizeof(link), "%s/link", work);
+	CHECK(symlink(base, link) == 0);
+	for (size_t i = 0; i < sizeof(bad) / sizeof(*bad); i++) {
+		CHECK(drive_begin(&d, work));
+		CHECK(!write_text(&d, bad[i], "x") && d.failed);
+		CHECK(!write_text(&d, "/good", "x") && !drive_commit(&d, &lib, TEXT("2024-12-31")));
+		drive_end(&d);
+	}
+	CHECK(drive_begin(&d, work));
+	CHECK(!drive_copy(&d, "/nonexistent", "/Contents/new/x.mp3"));
+	CHECK(strstr(d.error, "/nonexistent"));
+	drive_end(&d);
+	unlink(link);
+	CHECK(same_tree(work, before));
+
+	CHECK(!drive_begin(&d, "/nonexistent") && d.failed);
+	CHECK(!write_text(&d, "/x", "x"));
+	drive_end(&d);
+	remove_tree(work);
+}
+
+// A journal somebody else wrote.
+static void test_foreign_journal(void)
+{
+	char own[400];
+	char link[400];
+	char log[4096];
+
+	snprintf(own, sizeof(own), "%s/own", base);
+	put(base, "own", "mine");
+	for (int publishing = 0; publishing < 2; publishing++) {
+		mkdir(work, 0777);
+		put(work, "PIONEER/a", "new");
+		put(work, "Contents/a.mp3", "music");
+		put(work, ".Recordbox/journal/r0", "old");
+		snprintf(link, sizeof(link), "%s/link", work);
+		CHECK(symlink(base, link) == 0);
+		snprintf(link, sizeof(link), "%s/.Recordbox/journal/r1", work);
+		CHECK(symlink(own, link) == 0);
+		snprintf(log, sizeof(log),
+			 "B\nR\tPIONEER/a\tr0\nR\tPIONEER/b\tr1\nR\tPIONEER/c\t../../PIONEER/a\nC\nR\nD\n\t\n\nnonsense\n"
+			 "C\t%s\nR\t%s\tr0\nD\t%s\nC\t../own\nR\t../own\tr0\nD\t../own\nC\tlink/own\nR\tlink/own\tr0\nD\tlink/own\n%s"
+			 "C\tContents/a.mp3",
+			 own, own, own, publishing ? "P\n" : "");
+		put(work, ".Recordbox/journal/journal.log", log);
+		CHECK(drive_recover(work) == (publishing ? DRIVE_FINISHED : DRIVE_UNDONE));
+		CHECK(has(base, "own", "mine"));
+		CHECK(has(work, "PIONEER/a", publishing ? "new" : "old"));
+		CHECK(has(work, "PIONEER/b", NULL) && has(work, "PIONEER/c", NULL));
+		CHECK(has(work, "Contents/a.mp3", "music"));
+		CHECK(has(work, ".Recordbox/journal/journal.log", NULL));
+		remove_tree(work);
+	}
+	unlink(own);
+}
+
+static void test_backups(void)
+{
+	char dir[400];
+
+	copy_tree(before, work);
+	for (int i = 1; i <= 7; i++) {
+		char name[100];
+
+		snprintf(name, sizeof(name), ".Recordbox/backup/2020010%d-120000-export.pdb", i);
+		put(work, name, "x");
+		snprintf(name, sizeof(name), ".Recordbox/backup/2020010%d-120000-exportExt.pdb", i);
+		put(work, name, "x");
+	}
+	put(work, ".Recordbox/backup/note.txt", "mine");
+
+	struct drive d;
+	CHECK(change_drive(work, &d));
+	snprintf(dir, sizeof(dir), "%s/.Recordbox/backup", work);
+	// Four of the old ones, the new one, and the file that is not a backup.
+	CHECK(count_entries(dir) == 11);
+	CHECK(has(work, ".Recordbox/backup/20200103-120000-export.pdb", NULL));
+	CHECK(has(work, ".Recordbox/backup/20200104-120000-export.pdb", "x"));
+	CHECK(has(work, ".Recordbox/backup/note.txt", "mine"));
+	remove_tree(work);
+}
+
+static void test_settings(void)
+{
+	struct settings s;
+	struct settings other;
+
+	settings_init(&s);
+	for (enum settings_file f = 0; f < SETTINGS_FILES; f++) {
+		struct buf b = { 0 };
+
+		settings_write(&b, &s, f);
+		other = s;
+		memset(other.values[f], 0, SETTINGS_MAX);
+		for (size_t len = 0; len < b.len; len++) {
+			struct buf cut = { 0 };
+
+			buf_add(&cut, b.data, len);
+			CHECK(!settings_read(&other, f, cut.data, cut.len));
+			buf_free(&cut);
+		}
+		b.data[110] ^= 1;
+		CHECK(!settings_read(&other, f, b.data, b.len) && !settings_keep_unknown(&other, f, b.data, b.len));
+		CHECK(other.values[f][0] == 0);
+		b.data[110] ^= 1;
+		CHECK(settings_read(&other, f, b.data, b.len) && memcmp(&other, &s, sizeof(s)) == 0);
+		buf_free(&b);
+	}
+}
+
+int main(int argc, char **argv)
+{
+	if (argc == 3 && strcmp(argv[1], "make") == 0)
+		return make_drive(argv[2]) ? 0 : 1;
+	if (argc == 4 && strcmp(argv[1], "change") == 0) {
+		struct drive d;
+
+		crash = true;
+		stop_at = (unsigned)strtoul(argv[3], NULL, 10);
+		return change_drive(argv[2], &d) ? 0 : 1;
+	}
+	if (argc != 1)
+		return 2;
+
+	const char *tmp = getenv("TMPDIR");
+	snprintf(base, sizeof(base), "%s/test_drive.XXXXXX", tmp ? tmp : "/tmp");
+	if (!mkdtemp(base)) {
+		perror(base);
+		return 2;
+	}
+	snprintf(before, sizeof(before), "%s/before", base);
+	snprintf(after, sizeof(after), "%s/after", base);
+	snprintf(work, sizeof(work), "%s/work", base);
+
+	struct drive d;
+	mkdir(before, 0777);
+	CHECK(make_drive(before));
+	CHECK(has(before, "Contents/AC_DC/Live_/song-1.mp3", "music of the first track"));
+	copy_tree(before, after);
+	CHECK(change_drive(after, &d));
+	CHECK(!same_tree(before, after));
+	CHECK(has(after, "PIONEER/MYSETTING.DAT", "new settings") && has(after, "Contents/old", NULL));
+	CHECK(has(after, "Contents/AC_DC/Live_/song-2.mp3", "music of the first track"));
+
+	if (!failures) {
+		test_crashes();
+		test_failures();
+		test_misuse();
+		test_foreign_journal();
+		test_backups();
+		test_settings();
+	}
+	remove_tree(base);
+	if (failures) {
+		fprintf(stderr, "%d checks failed\n", failures);
+		return 1;
+	}
+	printf("ok (drive)\n");
+	return 0;
+}

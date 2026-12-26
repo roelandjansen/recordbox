@@ -1,6 +1,6 @@
 //
 // Prints what the C code makes of a file. tests/rustref prints the same from the app's own
-// pdb.rs, device_library.rs and anlz.rs; tests/parity.sh compares the two.
+// code; tests/parity.sh compares the two.
 //
 
 #include <stdio.h>
@@ -9,10 +9,12 @@
 #include <time.h>
 
 #include "../src/analysis.h"
+#include "../src/drive.h"
 #include "../src/file.h"
 #include "../src/library.h"
 #include "../src/pdb.h"
 #include "../src/rewrite.h"
+#include "../src/settings.h"
 
 static void hex(const uint8_t *p, size_t n)
 {
@@ -411,11 +413,76 @@ static int analysis(const struct buf *f, const char *path, const char *to, const
 	return ok ? 0 : 1;
 }
 
+//
+// Settings: a file as it is written, and one over the file of a drive that keeps what is not
+// known. Every known setting is changed.
+//
+
+static int settings(const struct buf *f, const char *path)
+{
+	struct settings s;
+	struct buf out = { 0 };
+	struct text name = text_file_name((struct text){ path, strlen(path) });
+
+	for (enum settings_file file = 0; file < SETTINGS_FILES; file++) {
+		const char *own = settings_file_name(file);
+
+		settings_init(&s);
+		settings_write(&out, &s, file);
+		for (size_t i = 0; i < SETTINGS_MAX; i++)
+			s.values[file][i] = (uint8_t)~s.values[file][i];
+		if (name.len == strlen(own) && memcmp(name.s, own, name.len) == 0 && settings_keep_unknown(&s, file, f->data, f->len))
+			settings_write(&out, &s, file);
+	}
+	hex(out.data, out.len);
+	printf("\n");
+	buf_free(&out);
+	return 0;
+}
+
+// Names on a drive, for every line of the file: artist, album and file name, with tabs between.
+static void names(const struct buf *f)
+{
+	size_t at = 0;
+
+	while (at < f->len) {
+		const char *line = (const char *)f->data + at;
+		const char *end = memchr(line, '\n', f->len - at);
+		struct text part[3] = { { 0 } };
+		struct buf out = { 0 };
+
+		for (size_t i = 0; i < 3; i++) {
+			const char *stop = i < 2 ? memchr(line, '\t', (size_t)(end - line)) : end;
+
+			part[i] = (struct text){ line, (size_t)(stop - line) };
+			line = stop + 1;
+		}
+		at = (size_t)(end + 1 - (const char *)f->data);
+
+		drive_media_folder(&out, part[0], part[1]);
+		buf_add_u8(&out, '/');
+		drive_media_name(&out, part[2], (unsigned)(at % 3 * 7));
+
+		size_t len = out.len;
+		struct buf path = { 0 };
+		buf_add(&path, out.data, out.len);
+		buf_add_u8(&out, ' ');
+		if (analysis_folder(&out, (struct text){ (const char *)path.data, path.len }) != ANLZ_OK)
+			printf("error");
+		fwrite(out.data, 1, out.len, stdout);
+		printf(" %zu\n", len);
+		buf_free(&out);
+		buf_free(&path);
+	}
+}
+
 int main(int argc, char **argv)
 {
 	struct buf f = { 0 };
 	int status = 0;
 
+	if (argc == 3 && strcmp(argv[1], "recover") == 0)
+		return drive_recover(argv[2]) == DRIVE_FAILED ? 1 : 0;
 	if (argc < 3 || !file_read(argv[2], &f))
 		return 2;
 	if (strcmp(argv[1], "rows") == 0)
@@ -424,6 +491,10 @@ int main(int argc, char **argv)
 		decode(&f);
 	else if (strcmp(argv[1], "encode") == 0)
 		encode(&f);
+	else if (strcmp(argv[1], "names") == 0)
+		names(&f);
+	else if (strcmp(argv[1], "settings") == 0)
+		status = settings(&f, argv[2]);
 	else if (strcmp(argv[1], "rewrite") == 0 && argc == 4)
 		status = rewrite(&f, argv[3]);
 	else if (strcmp(argv[1], "library") == 0 && argc == 5)

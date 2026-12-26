@@ -3,17 +3,18 @@ set -euo pipefail
 
 #
 # Compares the C code with the app's own code, byte for byte.
-# usage: tests/parity.sh PARITY_BINARY RUSTREF_BINARY REKORDCRATE_DATA_DIR
+# usage: tests/parity.sh PARITY_BINARY RUSTREF_BINARY TEST_DRIVE_BINARY REKORDCRATE_DATA_DIR
 #
 
-if [[ "$#" -ne 3 ]]; then
-	printf '%s\n' "usage: parity.sh PARITY RUSTREF DATA_DIR" >&2
+if [[ "$#" -ne 4 ]]; then
+	printf '%s\n' "usage: parity.sh PARITY RUSTREF TEST_DRIVE DATA_DIR" >&2
 	exit 2
 fi
 
 readonly C_PARITY="$1"
 readonly C_RUSTREF="$2"
-readonly C_DATA="$3"
+readonly C_DRIVE="$3"
+readonly C_DATA="$4"
 
 G_TMP="$(mktemp -d)"
 trap 'rm -rf -- "${G_TMP}"' EXIT
@@ -68,6 +69,90 @@ make_strings() {
 	done
 }
 
+#
+# Writes artists, albums and file names, with tabs between: what a drive cannot have, and
+# lengths around the limit
+#
+
+make_names() {
+	local L_LEN
+	local L_LONG
+
+	printf '%s\t%s\t%s\n' "" "" "a.mp3"
+	printf '%s\t%s\t%s\n' "AC/DC" "Back: In ~ Black?" 'a "b" <c>|*.flac'
+	printf '%s\t%s\t%s\n' " . " "..." "x..mp3"
+	printf '%s\t%s\t%s\n' "Dr. " "Vol. 1." "no extension"
+	printf '%s\t%s\t%s\n' "  Ünïcødé 𝄞" "日本語　" ".hidden"
+	printf '%s\t%s\t%s\n' "a\\b" "$(printf '\001\177\302\205x')" "name. .wav"
+	printf '%s\t%s\t%s\n' "🚀" "e.g." "song.Mp3"
+	for L_LEN in 40 43 44 45 46 47 48 49 50 80; do
+		L_LONG="$(printf '%*s' "${L_LEN}" "" | sed 's/ /é/g')"
+		printf '%s\t%s\t%s\n' "${L_LONG}" "${L_LONG}. x" "${L_LONG}.mp3"
+		printf '%s\t%s\t%s\n' "${L_LONG} . y" "𝄞${L_LONG}" "${L_LONG} .aiff"
+	done
+	printf '%s\t%s\t%s\n' "x" "y" "a.$(printf '%*s' 60 "" | tr ' ' 'e')"
+}
+
+#
+# Whether two drives are the same, apart from the journal and the backups
+#
+
+same_drive() {
+	diff -r -q -x backup -x journal -- "$1" "$2" > /dev/null 2>&1
+}
+
+#
+# Lets one program change a drive and die at every step, and the other one recover the drive
+# usage: recover_each NAME RECOVERING_PROGRAM CHANGING_PROGRAM
+#
+
+recover_each() {
+	local L_NAME="$1"
+	local L_RECOVER="$2"
+	local L_CHANGE="$3"
+	local L_STEP=1
+	local L_STATUS=3
+	local L_UNDONE=0
+	local L_FINISHED=0
+	local L_WORK="${G_TMP}/work"
+
+	rm -rf -- "${G_TMP}/before" "${G_TMP}/after"
+	mkdir -- "${G_TMP}/before"
+	"${C_DRIVE}" make "${G_TMP}/before"
+	cp -r -- "${G_TMP}/before" "${G_TMP}/after"
+	"${L_CHANGE}" change "${G_TMP}/after" 0
+
+	while [[ "${L_STEP}" -lt 200 ]]; do
+		rm -rf -- "${L_WORK}"
+		cp -r -- "${G_TMP}/before" "${L_WORK}"
+		L_STATUS=0
+		"${L_CHANGE}" change "${L_WORK}" "${L_STEP}" || L_STATUS="$?"
+		if [[ "${L_STATUS}" -ne 3 ]]; then
+			break
+		fi
+		G_COUNT=$((G_COUNT + 1))
+		if ! "${L_RECOVER}" recover "${L_WORK}"; then
+			printf 'NOT RECOVERED: %s, step %d\n' "${L_NAME}" "${L_STEP}"
+			G_FAILED=$((G_FAILED + 1))
+		elif [[ -e "${L_WORK}/.Recordbox/journal" ]]; then
+			printf 'JOURNAL LEFT: %s, step %d\n' "${L_NAME}" "${L_STEP}"
+			G_FAILED=$((G_FAILED + 1))
+		elif same_drive "${L_WORK}" "${G_TMP}/before"; then
+			L_UNDONE=$((L_UNDONE + 1))
+		elif same_drive "${L_WORK}" "${G_TMP}/after"; then
+			L_FINISHED=$((L_FINISHED + 1))
+		else
+			printf 'HALF CHANGED: %s, step %d\n' "${L_NAME}" "${L_STEP}"
+			G_FAILED=$((G_FAILED + 1))
+		fi
+		L_STEP=$((L_STEP + 1))
+	done
+	printf '%s: %d undone, %d finished\n' "${L_NAME}" "${L_UNDONE}" "${L_FINISHED}"
+	if [[ "${L_STATUS}" -ne 0 || "${L_UNDONE}" -eq 0 || "${L_FINISHED}" -eq 0 ]]; then
+		G_FAILED=$((G_FAILED + 1))
+	fi
+}
+
 while IFS= read -r -d '' G_FILE; do
 	compare rows "${G_FILE}"
 	compare rewrite "${G_FILE}"
@@ -101,6 +186,16 @@ done < <(find "${C_DATA}" \( -name '*_page*.bin' -o -name 'ANLZ0000.DAT' \) -pri
 
 make_strings > "${G_TMP}/strings"
 compare encode "${G_TMP}/strings"
+
+while IFS= read -r -d '' G_FILE; do
+	compare settings "${G_FILE}"
+done < <(find "${C_DATA}" -name '*SETTING*.DAT' -print0)
+
+make_names > "${G_TMP}/names"
+compare names "${G_TMP}/names"
+
+recover_each "changed by C, recovered by the app" "${C_RUSTREF}" "${C_DRIVE}"
+recover_each "changed by the app, recovered by C" "${C_PARITY}" "${C_RUSTREF}"
 
 printf '%d comparisons, %d different\n' "${G_COUNT}" "${G_FAILED}"
 if [[ "${G_COUNT}" -lt 2 || "${G_FAILED}" -ne 0 ]]; then

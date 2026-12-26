@@ -85,3 +85,23 @@ uint32_t text_hash(struct text t)
 		h = (h ^ (uint8_t)t.s[i]) * 16777619u;
 	return h;
 }
+
+struct text text_trim(struct text t)
+{
+	size_t from = 0;
+	size_t to = 0;
+
+	for (size_t at = 0; at < t.len;) {
+		uint32_t cp;
+		size_t bad;
+		size_t n = utf8_decode((const uint8_t *)t.s + at, t.len - at, &cp, &bad);
+		bool space = n && is_space(cp);
+
+		at += n ? n : bad;
+		if (!space)
+			to = at;
+		else if (to == 0)
+			from = at;
+	}
+	return to ? (struct text){ t.s + from, to - from } : (struct text){ 0 };
+}

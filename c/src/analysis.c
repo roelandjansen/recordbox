@@ -1,5 +1,6 @@
 #include "analysis.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -724,4 +725,38 @@ void analysis_free_cues(struct analysis_cues *cues)
 	free(cues->list);
 	buf_free(&cues->comments);
 	*cues = (struct analysis_cues){ 0 };
+}
+
+// ---------------------------------------------------------------------------------------
+// Folder
+// ---------------------------------------------------------------------------------------
+
+// Found by the author of rhythmbox-to-pioneer-xdj-exporter (posterity/WAVEFORMS.md there), and
+// described in rekordcrate's src/device/layout.rs.
+enum anlz_status analysis_folder(struct buf *out, struct text path)
+{
+	static const uint8_t bits[] = { 0, 2, 6, 7, 9, 13, 16 };
+	struct buf utf16 = { 0 };
+	enum anlz_status status = anlz_text_write(&utf16, path.s, path.len);
+	uint32_t hash = 0;
+	uint32_t group = 0;
+	char name[48];
+
+	// The text ends with a NUL, which does not count.
+	for (size_t i = 0; status == ANLZ_OK && i + 2 < utf16.len; i += 2) {
+		uint32_t unit = get_be16(utf16.data + i);
+
+		hash = hash * 0x5bc9 + unit;
+		hash = hash * 0x93b5 + unit;
+	}
+	buf_free(&utf16);
+	if (status != ANLZ_OK)
+		return status;
+	hash %= 200003;
+	for (uint32_t i = 0; i < sizeof(bits); i++)
+		group |= (hash >> bits[i] & 1) << i;
+
+	int len = snprintf(name, sizeof(name), "/PIONEER/USBANLZ/P%03X/%08X", (unsigned)group, (unsigned)hash);
+	buf_add(out, name, (size_t)len);
+	return out->failed ? ANLZ_ERR_MEMORY : ANLZ_OK;
 }

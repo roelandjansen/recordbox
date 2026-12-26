@@ -124,3 +124,8 @@ enum anlz_status analysis_write(struct buf out[ANALYSIS_FILES], const struct ana
 // and freed in any case.
 enum anlz_status analysis_read_cues(struct analysis_cues *cues, struct analysis_bytes ext, struct analysis_bytes dat);
 void analysis_free_cues(struct analysis_cues *cues);
+
+// Appends the folder on the drive for the analysis of the track at `path` (as it is in the
+// database, from "/Contents" on): "/PIONEER/USBANLZ/P016/0000875E". Some players work out the
+// folder themselves, so it has to be this one.
+enum anlz_status analysis_folder(struct buf *out, struct text path);

@@ -29,3 +29,6 @@ struct text text_clip(struct text t, size_t max);
 struct text text_file_name(struct text path);
 
 uint32_t text_hash(struct text t);
+
+// Without white space at the start and the end.
+struct text text_trim(struct text t);

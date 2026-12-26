@@ -4,6 +4,7 @@
 
 #include "analysis.h"
 #include "anlz.h"
+#include "drive.h"
 #include "file.h"
 #include "library.h"
 #include "pdb.h"
@@ -18,7 +19,8 @@ static const char USAGE[] =
 	"  playlists FILE         list the folders and playlists of export.pdb, with their number of tracks\n"
 	"  beats FILE             list the beats of an ANLZ0000.DAT: ms, beat in bar, BPM\n"
 	"  cues FILE              list the cues of an ANLZ0000.EXT or .DAT: hot cue, start ms, end ms, name\n"
-	"  rewrite FILE NEWFILE   read a file and write it again; never overwrites\n";
+	"  rewrite FILE NEWFILE   read a file and write it again; never overwrites\n"
+	"  recover DRIVE          undo or finish a change of a drive that was cut short\n";
 
 static bool is_anlz(const struct buf *f)
 {
@@ -301,6 +303,25 @@ static bool cmd_rewrite(const char *path, const struct buf *f, const char *to)
 	return ok;
 }
 
+static bool cmd_recover(const char *root)
+{
+	switch (drive_recover(root)) {
+	case DRIVE_NOTHING:
+		puts("nothing to recover");
+		return true;
+	case DRIVE_UNDONE:
+		puts("undone: the drive is as it was before the change");
+		return true;
+	case DRIVE_FINISHED:
+		puts("finished: the change is complete");
+		return true;
+	case DRIVE_FAILED:
+		break;
+	}
+	fprintf(stderr, "%s: could not be recovered completely; trying again may help\n", root);
+	return false;
+}
+
 int main(int argc, char **argv)
 {
 	if (argc < 3) {
@@ -310,6 +331,10 @@ int main(int argc, char **argv)
 
 	const char *cmd = argv[1];
 	bool rewrite = strcmp(cmd, "rewrite") == 0;
+
+	if (strcmp(cmd, "recover") == 0 && argc == 3)
+		return cmd_recover(argv[2]) ? 0 : 1;
+
 	bool (*run)(const char *, const struct buf *) = NULL;
 	if (strcmp(cmd, "check") == 0)
 		run = cmd_check;

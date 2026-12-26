@@ -1,4 +1,4 @@
-//! The app's own pdb.rs, device_library.rs and anlz.rs, run on a file: the reference for tests/parity.c.
+//! The app's own code for the files of a drive, run on a file: the reference for tests/parity.c.
 
 #[allow(dead_code)]
 #[path = "../../../../app/src/export/pdb.rs"]
@@ -11,6 +11,21 @@ mod device_library;
 #[allow(dead_code)]
 #[path = "../../../../app/src/export/anlz.rs"]
 mod anlz;
+
+#[allow(dead_code)]
+#[path = "../../../../app/src/export/journal.rs"]
+mod journal;
+
+#[allow(dead_code)]
+#[path = "../../../../app/src/export/names.rs"]
+mod names;
+
+#[allow(dead_code)]
+#[path = "../../../../app/src/export"]
+mod export {
+    pub mod settings;
+    pub mod settings_fields;
+}
 
 #[path = "../../../../app/src/phrase_mask.rs"]
 mod phrase;
@@ -166,6 +181,72 @@ fn analysis(dat: &std::path::Path, mode: &str) -> Vec<u8> {
     [f.dat, f.ext, f.ex2].concat()
 }
 
+/// The settings files, as tests/parity.c makes them.
+fn settings(path: &std::path::Path) -> Vec<u8> {
+    use export::settings::UsbSettings;
+    let changed = |v: &Vec<u8>| v.iter().map(|b| !b).collect::<Vec<u8>>();
+    let d = UsbSettings::default();
+    let mine = UsbSettings { my: changed(&d.my), my2: changed(&d.my2), dev: changed(&d.dev), djm: changed(&d.djm) };
+    let merged = mine.merged_onto_drive(path.parent().unwrap());
+    let mut out = vec![];
+    for ((plain, new), own) in d.files().into_iter().zip(merged.files()).zip(mine.files()) {
+        out.extend(plain.1);
+        if path.file_name().unwrap() == new.0 && new != own {
+            out.extend(new.1);
+        }
+    }
+    out
+}
+
+/// Changes a drive that tests/test_drive.c made, and stops, as if the program had died, before
+/// step `at`, when there are that many.
+fn change_drive(root: &std::path::Path, at: usize) {
+    use journal::*;
+    let db = root.join("PIONEER/rekordbox");
+    let old = std::fs::read(db.join("export.pdb")).unwrap();
+    let mut j = Created::begin(root).unwrap();
+    let mut n = 0;
+    let mut step = || {
+        n += 1;
+        if n == at {
+            std::process::exit(3);
+        }
+    };
+    step();
+    let new = root.join("Contents/n/x.mp3");
+    std::fs::create_dir_all(new.parent().unwrap()).unwrap();
+    copy_durable(&root.join("source"), &new, &mut j).unwrap();
+    step();
+    let own = root.join("PIONEER/MYSETTING.DAT");
+    for text in ["first", "second"] {
+        j.will_replace(&own).unwrap();
+        step();
+        write_tmp(&own, text.as_bytes()).unwrap();
+        step();
+        publish_tmp(&own).unwrap();
+        step();
+    }
+    let created = root.join("PIONEER/deep/er/file");
+    j.will_replace(&created).unwrap();
+    step();
+    std::fs::create_dir_all(created.parent().unwrap()).unwrap();
+    write_atomic(&created, b"new").unwrap();
+    step();
+    j.will_delete(&root.join("Contents/old/album/gone.mp3")).unwrap();
+    step();
+    write_tmp(&db.join("export.pdb"), &[old, vec![0; 4096]].concat()).unwrap();
+    step();
+    write_tmp(&db.join("exportExt.pdb"), b"tags").unwrap();
+    step();
+    j.publishing().unwrap();
+    step();
+    publish_tmp(&db.join("export.pdb")).unwrap();
+    step();
+    publish_tmp(&db.join("exportExt.pdb")).unwrap();
+    step();
+    j.finish();
+}
+
 /// The present rows of a page, each with the bytes the page allots it.
 fn page_rows(pg: &[u8]) -> Vec<Vec<u8>> {
     pdb::page_rows(pg).into_iter().filter(|r| r.2).map(|(at, len, _)| pg[0x28 + at..0x28 + at + len].to_vec()).collect()
@@ -181,6 +262,18 @@ fn hex(b: &[u8]) -> String {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    // These work on a drive, not on a file.
+    match args[1].as_str() {
+        "recover" => {
+            journal::recover_device(std::path::Path::new(&args[2]));
+            return;
+        }
+        "change" => {
+            change_drive(std::path::Path::new(&args[2]), args[3].parse().unwrap());
+            return;
+        }
+        _ => {}
+    }
     let bytes = std::fs::read(&args[2]).unwrap();
     match args[1].as_str() {
         "rows" => {
@@ -201,6 +294,21 @@ fn main() {
         "encode" => {
             for line in String::from_utf8(bytes).unwrap().split_terminator('\n') {
                 println!("{} {}", hex(&pdb::dstr(line)), hex(&pdb::dstr_isrc(line)));
+            }
+        }
+        "settings" => println!("{}", hex(&settings(std::path::Path::new(&args[2])))),
+        "names" => {
+            let text = String::from_utf8(bytes).unwrap();
+            let mut at = 0;
+            for line in text.split_terminator('\n') {
+                at += line.len() + 1;
+                let p: Vec<&str> = line.split('\t').collect();
+                let name = std::path::Path::new(p[2]);
+                let part = |s: Option<&std::ffi::OsStr>| s.unwrap_or_default().to_str().unwrap().to_string();
+                let n = (at % 3 * 7) as u32;
+                let file = names::file_candidate(&names::sanitize(&part(name.file_stem())), &part(name.extension()), (n > 0).then_some(n));
+                let path = format!("{}/{file}", names::media_dir(p[0], p[1]));
+                println!("{path} {} {}", anlz::anlz_folder(&path), path.len());
             }
         }
         "rewrite" => {
