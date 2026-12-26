@@ -605,3 +605,98 @@ enum pdb_status pdb_write(struct buf *out, const struct pdb_table *tables, size_
 	}
 	return PDB_OK;
 }
+
+// ---------------------------------------------------------------------------------------
+// Single pages
+// ---------------------------------------------------------------------------------------
+
+// Row offsets and present rows of a page, and its flags, share one field.
+static void put_counts(uint8_t *pg, size_t rows, size_t present, uint8_t flags)
+{
+	put_le32(pg + 24, (uint32_t)(rows & 0x1fff) | (uint32_t)(present & 0x7ff) << 13 | (uint32_t)flags << 24);
+}
+
+enum pdb_status pdb_data_pages(struct buf *out, const struct pdb *db, uint32_t type)
+{
+	struct pdb_iter it;
+	const uint8_t *pg;
+
+	pdb_rows(&it, db, type);
+	if (it.done)
+		return PDB_OK;
+	for (;;) {
+		pg = page_at(db, it.page);
+		if (!pg || it.pages_seen++ >= db->len / db->page_size)
+			return PDB_ERR_CHAIN;
+		if (is_data_page(pg, type) && page_row_count(pg))
+			buf_add(out, pg, db->page_size);
+		if (it.page == it.last)
+			return out->failed ? PDB_ERR_MEMORY : PDB_OK;
+		it.page = get_le32(pg + 12);
+	}
+}
+
+void pdb_page_init(uint8_t *pg, uint32_t type)
+{
+	memset(pg, 0, PDB_PAGE);
+	put_le32(pg + 8, type);
+	put_le32(pg + 16, 1);
+	put_counts(pg, 0, 0, 0x24);
+	put_le16(pg + 28, PDB_PAGE - HEAP_START);
+}
+
+size_t pdb_page_rows(const uint8_t *pg)
+{
+	return pg[PAGE_FLAGS] & FLAG_NOT_DATA ? 0 : page_row_count(pg);
+}
+
+// Marks the present rows deleted. The second flag word of a group lists the rows the latest
+// change touched.
+static void delete_rows(uint8_t *pg, size_t n)
+{
+	for (size_t i = 0; i < n; i += ROWS_PER_GROUP) {
+		uint8_t *group = pg + PDB_PAGE - i / ROWS_PER_GROUP * GROUP_BYTES;
+
+		put_le16(group - 2, get_le16(group - 4));
+		put_le16(group - 4, 0);
+	}
+}
+
+void pdb_page_retire(uint8_t *pg)
+{
+	size_t n = page_row_count(pg);
+	size_t present = get_le32(pg + 24) >> 13 & 0x7ff;
+
+	if (pg[PAGE_FLAGS] & FLAG_NOT_DATA || present == 0 || HEAP_START + groups_bytes(n) > PDB_PAGE)
+		return;
+	delete_rows(pg, n);
+	put_counts(pg, n, 0, 0x34);
+}
+
+bool pdb_page_replace(uint8_t *pg, const uint8_t *row, size_t len)
+{
+	size_t n = page_row_count(pg);
+	size_t present = get_le32(pg + 24) >> 13 & 0x7ff;
+	size_t used = get_le16(pg + 30);
+	size_t size = align4(len);
+
+	if (pg[PAGE_FLAGS] & FLAG_NOT_DATA || len > PDB_MAX_ROW || HEAP_START + used + size + groups_bytes(n + 1) > PDB_PAGE)
+		return false;
+
+	delete_rows(pg, n);
+
+	uint8_t *group = pg + PDB_PAGE - n / ROWS_PER_GROUP * GROUP_BYTES;
+	size_t k = n % ROWS_PER_GROUP;
+	if (k == 0)
+		put_le32(group - 4, 0);
+	put_le16(group - 6 - 2 * k, (uint16_t)used);
+	put_le16(group - 4, (uint16_t)(get_le16(group - 4) | 1u << k));
+	put_le16(group - 2, (uint16_t)(get_le16(group - 2) | 1u << k));
+
+	memset(pg + HEAP_START + used, 0, size);
+	memcpy(pg + HEAP_START + used, row, len);
+	put_counts(pg, n + 1, 1, present ? 0x34 : pg[PAGE_FLAGS]);
+	put_le16(pg + 28, (uint16_t)(PDB_PAGE - HEAP_START - used - size - groups_bytes(n + 1)));
+	put_le16(pg + 30, (uint16_t)(used + size));
+	return true;
+}

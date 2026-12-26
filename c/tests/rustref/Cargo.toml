@@ -6,3 +6,5 @@ publish = false
 
 [dependencies]
 anyhow = "1"
+chrono = "0.4"
+serde = { version = "1", features = ["derive"] }

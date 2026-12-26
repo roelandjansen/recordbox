@@ -1,10 +1,56 @@
-//! The app's own pdb.rs, run on a file: the reference for tests/parity.c.
+//! The app's own pdb.rs and device_library.rs, run on a file: the reference for tests/parity.c.
 
 #[allow(dead_code)]
 #[path = "../../../../app/src/export/pdb.rs"]
 mod pdb;
 
+#[allow(dead_code)]
+#[path = "../../../../app/src/export/device_library.rs"]
+mod device_library;
+
+// What device_library.rs takes from the rest of the app.
+mod model {
+    pub const COLOR_NAMES: [&str; 9] = ["No Color", "Pink", "Red", "Orange", "Yellow", "Green", "Aqua", "Blue", "Purple"];
+}
+
+use device_library::{build_export_pdb, parse_pdb, DeviceLibrary, UsbBrowse};
 use pdb::{Database, TableSpec};
+
+/// The changes tests/parity.c makes to a library, by the same names.
+fn change(lib: &mut DeviceLibrary, mode: &str) {
+    match mode {
+        "keep" | "repeat" => {}
+        // As if every track were new.
+        "new" => {
+            for t in lib.tracks.values_mut() {
+                t.raw_head.clear();
+                t.raw_strings.clear();
+            }
+        }
+        // Names, paths and texts at the limits.
+        "odd" => {
+            const PATHS: [&str; 6] = ["/Contents/a/b.mp3", "/Contents/a/.", "/Contents/a/..", "/", "", "/Contents//c.wav//"];
+            for (id, t) in lib.tracks.iter_mut() {
+                let k = *id as usize;
+                t.album = format!("Album {}", k % 7);
+                t.album_artist = ["", " \u{3000}\t", "Various", "Ünïcødé"][k % 4].into();
+                t.genre = "\u{a0}".into();
+                t.file_path = PATHS[k % 6].into();
+                t.comment = "é".repeat(300);
+                t.message = "𝄞".repeat(300);
+                t.lyricist = "𝄞".repeat(k % 300);
+                t.mix_name = "x".repeat(300);
+                t.release_date = "é".repeat(255);
+                t.title = "𝄞".repeat(255);
+                t.autoload = k % 2 == 1;
+            }
+            lib.device_name = "é".repeat(70);
+            lib.color_names = (1..=8).map(|i| format!("Colour {i}")).collect();
+        }
+        "browse" => lib.browse = Some(UsbBrowse { categories: vec![18, 1, 1, 2, 99, 1, 20], sorts: vec![3, 25, 8, 8, 99] }),
+        other => panic!("unknown mode {other}"),
+    }
+}
 
 /// The present rows of a page, each with the bytes the page allots it.
 fn page_rows(pg: &[u8]) -> Vec<Vec<u8>> {
@@ -61,6 +107,16 @@ fn main() {
                 })
                 .collect();
             std::fs::write(&args[3], pdb::write_database(&specs, unknown, sequence).unwrap()).unwrap();
+        }
+        // Reads a library, changes it (`args[4]`) and writes it again.
+        "library" => {
+            let mut bytes = bytes;
+            for _ in 0..if args[4] == "repeat" { 120 } else { 1 } {
+                let mut lib = parse_pdb(bytes).unwrap();
+                change(&mut lib, &args[4]);
+                bytes = build_export_pdb(&lib);
+            }
+            std::fs::write(&args[3], bytes).unwrap();
         }
         // Reads all rows the way the app reads a drive.
         "read" => {

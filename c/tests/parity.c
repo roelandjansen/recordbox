@@ -1,12 +1,14 @@
 //
 // Prints what the C code makes of a file. tests/rustref prints the same from the app's own
-// pdb.rs; tests/parity.sh compares the two.
+// pdb.rs and device_library.rs; tests/parity.sh compares the two.
 //
 
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 #include "../src/file.h"
+#include "../src/library.h"
 #include "../src/pdb.h"
 #include "../src/rewrite.h"
 
@@ -85,6 +87,101 @@ static int rewrite(const struct buf *f, const char *to)
 	return ok ? 0 : 1;
 }
 
+//
+// Libraries: read, changed in the way `mode` says, and written again
+//
+
+// `s`, `count` times.
+static struct text repeat(struct library *lib, const char *s, size_t count)
+{
+	struct buf b = { 0 };
+
+	for (size_t i = 0; i < count; i++)
+		buf_add(&b, s, strlen(s));
+
+	struct text t = library_text(lib, b.data, b.len);
+	buf_free(&b);
+	return t;
+}
+
+static struct text numbered(struct library *lib, const char *name, unsigned n)
+{
+	char s[32];
+	int len = snprintf(s, sizeof(s), "%s %u", name, n);
+
+	return library_text(lib, s, (size_t)len);
+}
+
+static void make_odd(struct library *lib)
+{
+	const struct text paths[] = { TEXT("/Contents/a/b.mp3"), TEXT("/Contents/a/."), TEXT("/Contents/a/.."), TEXT("/"), TEXT(""), TEXT("/Contents//c.wav//") };
+	const struct text artists[] = { TEXT(""), TEXT(" \u3000\t"), TEXT("Various"), TEXT("Ünïcødé") };
+
+	for (size_t i = 0; i < lib->track_count; i++) {
+		struct lib_track *t = &lib->tracks[i];
+
+		t->album = numbered(lib, "Album", t->id % 7);
+		t->album_artist = artists[t->id % 4];
+		t->genre = TEXT("\u00a0");
+		t->file_path = paths[t->id % 6];
+		t->comment = repeat(lib, "é", 300);
+		t->message = repeat(lib, "𝄞", 300);
+		t->lyricist = repeat(lib, "𝄞", t->id % 300);
+		t->mix_name = repeat(lib, "x", 300);
+		t->release_date = repeat(lib, "é", 255);
+		t->title = repeat(lib, "𝄞", 255);
+		t->autoload = t->id % 2;
+	}
+	lib->device_name = repeat(lib, "é", 70);
+	lib->has_color_names = true;
+	for (unsigned i = 0; i < TRACK_COLORS; i++)
+		lib->color_names[i] = numbered(lib, "Colour", i + 1);
+}
+
+static bool change(struct library *lib, const char *mode)
+{
+	static const uint16_t categories[] = { 18, 1, 1, 2, 99, 1, 20 };
+	static const uint16_t sorts[] = { 3, 25, 8, 8, 99 };
+
+	if (strcmp(mode, "new") == 0) {
+		for (size_t i = 0; i < lib->track_count; i++)
+			lib->tracks[i].from_drive = false;
+	} else if (strcmp(mode, "odd") == 0) {
+		make_odd(lib);
+	} else if (strcmp(mode, "browse") == 0) {
+		lib->has_browse = true;
+		lib->browse = (struct lib_browse){ categories, sizeof(categories) / 2, sorts, sizeof(sorts) / 2 };
+	} else {
+		return strcmp(mode, "keep") == 0 || strcmp(mode, "repeat") == 0;
+	}
+	return true;
+}
+
+static int library(struct buf *f, const char *to, const char *mode)
+{
+	char date[16];
+	time_t now = time(NULL);
+	size_t date_len = strftime(date, sizeof(date), "%Y-%m-%d", localtime(&now));
+	enum pdb_status status = PDB_OK;
+
+	for (int i = 0; i < (strcmp(mode, "repeat") == 0 ? 120 : 1) && status == PDB_OK; i++) {
+		struct library lib = { 0 };
+		struct buf out = { 0 };
+
+		status = library_read(&lib, f->data, f->len);
+		if (status == PDB_OK && !change(&lib, mode))
+			status = PDB_ERR_TEXT;
+		if (status == PDB_OK)
+			status = library_write(&out, &lib, (struct text){ date, date_len });
+		library_free(&lib);
+		buf_free(f);
+		*f = out;
+	}
+	if (status != PDB_OK)
+		fprintf(stderr, "%s\n", pdb_strerror(status));
+	return status == PDB_OK && file_write_new(to, f) ? 0 : 1;
+}
+
 int main(int argc, char **argv)
 {
 	struct buf f = { 0 };
@@ -100,6 +197,8 @@ int main(int argc, char **argv)
 		encode(&f);
 	else if (strcmp(argv[1], "rewrite") == 0 && argc == 4)
 		status = rewrite(&f, argv[3]);
+	else if (strcmp(argv[1], "library") == 0 && argc == 5)
+		status = library(&f, argv[3], argv[4]);
 	else
 		status = 2;
 	buf_free(&f);

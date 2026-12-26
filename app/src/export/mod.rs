@@ -1,6 +1,7 @@
 pub mod anlz;
 pub(crate) mod beat_grid;
 pub mod device_import;
+pub mod device_library;
 pub mod hotcue_bank;
 pub mod pdb;
 pub mod settings;

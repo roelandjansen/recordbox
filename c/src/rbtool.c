@@ -4,6 +4,7 @@
 
 #include "anlz.h"
 #include "file.h"
+#include "library.h"
 #include "pdb.h"
 #include "rewrite.h"
 
@@ -13,6 +14,7 @@ static const char USAGE[] =
 	"  check FILE...          check databases and analysis files\n"
 	"  info FILE              list the tables of a database or the sections of an analysis file\n"
 	"  tracks FILE            list the tracks of export.pdb: id, artist, title, path\n"
+	"  playlists FILE         list the folders and playlists of export.pdb, with their number of tracks\n"
 	"  beats FILE             list the beats of an ANLZ0000.DAT: ms, beat in bar, BPM\n"
 	"  rewrite FILE NEWFILE   read a file and write it again; never overwrites\n";
 
@@ -58,6 +60,8 @@ static const char *table_name(const char *path, uint32_t type)
 		return "columns";
 	case PDB_MENU:
 		return "menu";
+	case PDB_SORTS:
+		return "sort options";
 	case PDB_HISTORY:
 		return "export history";
 	default:
@@ -136,64 +140,75 @@ static bool cmd_info(const char *path, const struct buf *f)
 	return ok;
 }
 
-static void print_text(const struct buf *text)
+static void print_text(struct text text)
 {
-	for (size_t i = 0; i < text->len; i++) {
-		uint8_t c = text->data[i];
+	for (size_t i = 0; i < text.len; i++) {
+		uint8_t c = (uint8_t)text.s[i];
 
 		putchar(c < 0x20 || c == 0x7f ? ' ' : c);
 	}
 }
 
-static void artist_name(struct buf *out, const struct pdb *db, uint32_t id)
+static bool open_library(struct library *lib, const char *path, const struct buf *f)
 {
-	struct pdb_iter it;
+	enum pdb_status status = library_read(lib, f->data, f->len);
 
-	pdb_rows(&it, db, PDB_ARTISTS);
-	while (id && pdb_next(&it)) {
-		if (pdb_u32(it.row, it.len, 4) == id) {
-			pdb_row_string(out, it.row, it.len, 8, 0, pdb_u16(it.row, it.len, 0) & 4);
-			return;
-		}
-	}
+	if (status == PDB_OK)
+		return true;
+	fprintf(stderr, "%s: %s\n", path, pdb_strerror(status));
+	library_free(lib);
+	return false;
 }
 
 static bool cmd_tracks(const char *path, const struct buf *f)
 {
-	struct pdb db;
-	struct pdb_iter it;
+	struct library lib = { 0 };
 
-	if (is_anlz(f)) {
-		fprintf(stderr, "%s: not a database\n", path);
+	if (!open_library(&lib, path, f))
 		return false;
-	}
-	if (!open_db(&db, path, f))
-		return false;
+	for (size_t i = 0; i < lib.track_count; i++) {
+		const struct lib_track *t = &lib.tracks[i];
 
-	pdb_rows(&it, &db, PDB_TRACKS);
-	while (pdb_next(&it)) {
-		bool wide = pdb_u16(it.row, it.len, 0) & 4;
-		struct buf artist = { 0 };
-		struct buf title = { 0 };
-		struct buf file = { 0 };
-
-		artist_name(&artist, &db, pdb_u32(it.row, it.len, 0x44));
-		pdb_row_string(&title, it.row, it.len, 0x5c, 17, wide);
-		pdb_row_string(&file, it.row, it.len, 0x5c, 20, wide);
-		printf("%u\t", (unsigned)pdb_u32(it.row, it.len, 0x48));
-		print_text(&artist);
+		printf("%u\t", (unsigned)t->id);
+		print_text(t->artist);
 		putchar('\t');
-		print_text(&title);
+		print_text(t->title);
 		putchar('\t');
-		print_text(&file);
+		print_text(t->file_path);
 		putchar('\n');
-		buf_free(&artist);
-		buf_free(&title);
-		buf_free(&file);
 	}
-	if (it.status != PDB_OK)
-		fprintf(stderr, "%s: %s\n", path, pdb_strerror(it.status));
-	return it.status == PDB_OK;
+	library_free(&lib);
+	return true;
+}
+
+// Folders of a damaged database can contain each other: the depth is limited.
+static void print_folder(const struct library *lib, uint32_t parent, int depth)
+{
+	for (size_t i = 0; i < lib->node_count && depth < 16; i++) {
+		const struct lib_node *n = &lib->nodes[i];
+
+		if (n->parent != parent || n->id == parent)
+			continue;
+		printf("%*s", depth * 2, "");
+		print_text(n->name);
+		if (n->folder) {
+			printf("/\n");
+			print_folder(lib, n->id, depth + 1);
+		} else {
+			printf(" (%zu)\n", n->entry_count);
+		}
+	}
+}
+
+static bool cmd_playlists(const char *path, const struct buf *f)
+{
+	struct library lib = { 0 };
+
+	if (!open_library(&lib, path, f))
+		return false;
+	print_folder(&lib, 0, 0);
+	library_free(&lib);
+	return true;
 }
 
 static bool cmd_beats(const char *path, const struct buf *f)
@@ -267,6 +282,8 @@ int main(int argc, char **argv)
 		run = cmd_info;
 	else if (strcmp(cmd, "tracks") == 0)
 		run = cmd_tracks;
+	else if (strcmp(cmd, "playlists") == 0)
+		run = cmd_playlists;
 	else if (strcmp(cmd, "beats") == 0)
 		run = cmd_beats;
 	if ((!run && !rewrite) || (run != cmd_check && argc != (rewrite ? 4 : 3))) {

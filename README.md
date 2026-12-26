@@ -43,6 +43,8 @@ cd app
 cargo run --release
 ```
 
+`cargo` builds the program only. The C library is not part of it yet and has its own `make` in `c/`.
+
 Used at run time when present:
 
 | Program | For |

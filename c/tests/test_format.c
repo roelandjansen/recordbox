@@ -10,6 +10,7 @@
 #include "../src/anlz.h"
 #include "../src/bytes.h"
 #include "../src/file.h"
+#include "../src/library.h"
 #include "../src/pdb.h"
 #include "../src/rewrite.h"
 
@@ -173,6 +174,127 @@ static void test_limits(void)
 	buf_free(&out);
 }
 
+static void check_track(const struct library *lib, size_t i, uint32_t id, struct text artist, struct text album_artist)
+{
+	CHECK(i < lib->track_count);
+	if (i >= lib->track_count)
+		return;
+	CHECK(lib->tracks[i].id == id);
+	CHECK(text_equal(lib->tracks[i].artist, artist));
+	CHECK(text_equal(lib->tracks[i].album_artist, album_artist));
+}
+
+// A library made by hand is written, read back, and written again.
+static void test_library(void)
+{
+	struct library lib = { 0 };
+	struct library back = { 0 };
+	struct buf out = { 0 };
+	struct buf again = { 0 };
+
+	// Out of order: tracks are written by id.
+	for (uint32_t id = 3; id >= 1; id--) {
+		struct lib_track *t = library_add_track(&lib);
+
+		CHECK(t != NULL);
+		if (!t)
+			break;
+		t->id = id;
+		t->artist = id == 2 ? TEXT("Zoë") : TEXT("Artist");
+		t->album = TEXT("Album");
+		t->album_artist = id == 3 ? TEXT("Various") : TEXT("");
+		t->title = TEXT("Title");
+		t->file_path = TEXT("/Contents/Artist/Album/Title.mp3");
+		t->bpm100 = 12850;
+		t->rating = 4;
+		t->autoload = id == 1;
+	}
+	struct lib_node *folder = library_add_node(&lib);
+	if (folder)
+		*folder = (struct lib_node){ .id = 1, .folder = true, .name = TEXT("Folder") };
+	struct lib_node *list = library_add_node(&lib);
+	if (list) {
+		*list = (struct lib_node){ .id = 2, .parent = 1, .name = TEXT("List"), .entries = library_ids(&lib, 3), .entry_count = 3 };
+		// A track twice, and one that does not exist.
+		if (list->entries) {
+			list->entries[0] = 3;
+			list->entries[1] = 3;
+			list->entries[2] = 99;
+		}
+	}
+	lib.device_name = TEXT("STICK");
+
+	CHECK(library_write(&out, &lib, TEXT("2024-12-31")) == PDB_OK);
+	CHECK(library_read(&back, out.data, out.len) == PDB_OK);
+	CHECK(back.track_count == 3 && back.node_count == 2);
+	check_track(&back, 0, 1, TEXT("Artist"), TEXT("Artist"));
+	check_track(&back, 1, 2, TEXT("Zoë"), TEXT("Zoë"));
+	check_track(&back, 2, 3, TEXT("Artist"), TEXT("Various"));
+	if (back.track_count == 3) {
+		CHECK(back.tracks[0].bpm100 == 12850 && back.tracks[0].rating == 4);
+		CHECK(back.tracks[0].autoload && !back.tracks[1].autoload);
+		// The file name is a text of its own.
+		CHECK(text_equal(back.tracks[0].drive_texts[19], TEXT("Title.mp3")));
+	}
+	if (back.node_count == 2) {
+		CHECK(back.nodes[0].folder && text_equal(back.nodes[1].name, TEXT("List")));
+		CHECK(back.nodes[1].entry_count == 2 && back.nodes[1].entries[0] == 3 && back.nodes[1].entries[1] == 3);
+	}
+	CHECK(text_equal(back.device_name, TEXT("STICK")));
+	CHECK(back.has_color_names && text_equal(back.color_names[7], TEXT("Purple")));
+
+	CHECK(library_write(&again, &back, TEXT("2025-01-01")) == PDB_OK);
+	library_free(&back);
+	CHECK(library_read(&back, again.data, again.len) == PDB_OK && back.track_count == 3);
+
+	library_free(&lib);
+	library_free(&back);
+	buf_free(&out);
+	buf_free(&again);
+}
+
+// More tracks than an index page can list pages for, and as many artists.
+static void test_large_library(void)
+{
+	struct library lib = { 0 };
+	struct library back = { 0 };
+	struct buf out = { 0 };
+	const uint32_t count = 20000;
+
+	for (uint32_t id = 1; id <= count; id++) {
+		struct lib_track *t = library_add_track(&lib);
+		char name[128];
+		int n = snprintf(name, sizeof(name), "Name %u, with a text behind it that makes the row of the track longer", (unsigned)id);
+
+		if (!t)
+			break;
+		t->id = id;
+		t->artist = library_text(&lib, name, (size_t)n);
+		t->title = t->artist;
+		t->comment = t->artist;
+	}
+	CHECK(library_write(&out, &lib, TEXT("2024-12-31")) == PDB_OK);
+	CHECK(library_read(&back, out.data, out.len) == PDB_OK && back.track_count == count);
+	for (size_t i = 0; i < back.track_count; i++) {
+		if (back.tracks[i].id != i + 1 || !text_equal(back.tracks[i].artist, lib.tracks[i].artist)) {
+			CHECK(!"a track changed");
+			break;
+		}
+	}
+	library_free(&lib);
+	library_free(&back);
+	buf_free(&out);
+}
+
+static void test_text(void)
+{
+	CHECK(text_blank(TEXT("")) && text_blank(TEXT(" \t\u3000\u00a0")) && !text_blank(TEXT(" x")));
+	CHECK(text_chars(TEXT("aé𝄞")) == 3 && text_equal(text_clip(TEXT("aé𝄞"), 2), TEXT("aé")));
+	CHECK(text_equal(text_file_name(TEXT("/a/b.mp3")), TEXT("b.mp3")));
+	CHECK(text_equal(text_file_name(TEXT("a//./")), TEXT("a")));
+	CHECK(text_file_name(TEXT("/a/..")).len == 0 && text_file_name(TEXT("/")).len == 0);
+}
+
 static void read_everything(const uint8_t *data, size_t len)
 {
 	struct buf out = { 0 };
@@ -194,6 +316,13 @@ static void read_everything(const uint8_t *data, size_t len)
 		}
 		out.len = 0;
 		(void)pdb_rewrite(&out, &db, PDB_COLUMNS);
+		buf_free(&out);
+
+		// What was read of a damaged library can be written, though not every time.
+		struct library lib = { 0 };
+		if (library_read(&lib, data, len) == PDB_OK)
+			(void)library_write(&out, &lib, TEXT("2024-12-31"));
+		library_free(&lib);
 	}
 	buf_free(&out);
 
@@ -326,6 +455,9 @@ int main(int argc, char **argv)
 		test_strings();
 		test_rows();
 		test_limits();
+		test_text();
+		test_library();
+		test_large_library();
 		for (int i = 1; i < argc; i++)
 			test_file(argv[i]);
 	}

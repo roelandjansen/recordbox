@@ -50,6 +50,7 @@ enum pdb_table_type {
 	PDB_ARTWORK = 13,
 	PDB_COLUMNS = 16,
 	PDB_MENU = 17,
+	PDB_SORTS = 18,
 	PDB_HISTORY = 19,
 };
 
@@ -168,3 +169,23 @@ enum pdb_status pdb_row_write(struct buf *out, const uint8_t *fixed, size_t fixe
 
 // Appends a complete database to `out`, which must be empty.
 enum pdb_status pdb_write(struct buf *out, const struct pdb_table *tables, size_t count, uint32_t unknown, uint32_t sequence);
+
+//
+// Single data pages of PDB_PAGE bytes, for a table that is kept page by page
+//
+
+// Appends the data pages of a table that have rows, deleted ones included.
+enum pdb_status pdb_data_pages(struct buf *out, const struct pdb *db, uint32_t type);
+
+// An empty page.
+void pdb_page_init(uint8_t *pg, uint32_t type);
+
+// Number of rows, deleted ones included.
+size_t pdb_page_rows(const uint8_t *pg);
+
+// Marks every row deleted; the bytes stay, as rekordbox leaves them.
+void pdb_page_retire(uint8_t *pg);
+
+// Adds a row and marks the ones before it deleted. Returns false, with the page as it was, when
+// it does not fit.
+bool pdb_page_replace(uint8_t *pg, const uint8_t *row, size_t len);
