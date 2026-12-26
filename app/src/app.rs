@@ -1,0 +1,4999 @@
+//! Application state and operations (library, player, analysis, export).
+
+mod grid_edit;
+mod key_analysis;
+
+use eframe::egui;
+use crate::analysis::{AnalysisSettings, BPM_RANGES};
+use crate::audio::{Decoded, Player};
+use crate::db::Db;
+use crate::jobs::*;
+use crate::model::*;
+use crate::smart::SmartRule;
+use crossbeam_channel::Receiver;
+use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+use std::time::Instant;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Col {
+    Num,
+    Status,
+    Preview,
+    Artwork,
+    Title,
+    Artist,
+    Album,
+    Genre,
+    Bpm,
+    Rating,
+    Time,
+    Key,
+    DateAdded,
+    Color,
+    Comments,
+    Label,
+    Remixer,
+    OriginalArtist,
+    Composer,
+    Year,
+    Bitrate,
+    SampleRate,
+    FileType,
+    Size,
+    Location,
+    FileName,
+    PlayCount,
+    MixName,
+    TrackNumber,
+    MyTag,
+    ReleaseDate,
+    AlbumArtist,
+    DiscNumber,
+    Bitdepth,
+    Grouping,
+    Lyricist,
+    Message,
+    HotCue,
+    DateCreated,
+}
+
+pub const ALL_COLS: [Col; 39] = [
+    Col::Num,
+    Col::Status,
+    Col::Preview,
+    Col::Artwork,
+    Col::Title,
+    Col::Artist,
+    Col::Album,
+    Col::Genre,
+    Col::Bpm,
+    Col::Rating,
+    Col::Time,
+    Col::Key,
+    Col::DateAdded,
+    Col::Color,
+    Col::Comments,
+    Col::Label,
+    Col::Remixer,
+    Col::OriginalArtist,
+    Col::Composer,
+    Col::Year,
+    Col::Bitrate,
+    Col::SampleRate,
+    Col::FileType,
+    Col::Size,
+    Col::Location,
+    Col::FileName,
+    Col::PlayCount,
+    Col::MixName,
+    Col::TrackNumber,
+    Col::MyTag,
+    Col::ReleaseDate,
+    Col::AlbumArtist,
+    Col::DiscNumber,
+    Col::Bitdepth,
+    Col::Grouping,
+    Col::Lyricist,
+    Col::Message,
+    Col::HotCue,
+    Col::DateCreated,
+];
+
+impl Col {
+    pub fn label(self) -> &'static str {
+        match self {
+            Col::Num => "#",
+            Col::Status => "",
+            Col::Preview => "Preview",
+            Col::Artwork => "Artwork",
+            Col::Title => "Track Title",
+            Col::Artist => "Artist",
+            Col::Album => "Album",
+            Col::Genre => "Genre",
+            Col::Bpm => "BPM",
+            Col::Rating => "Rating",
+            Col::Time => "Time",
+            Col::Key => "Key",
+            Col::DateAdded => "Date Added",
+            Col::Color => "Color",
+            Col::Comments => "Comments",
+            Col::Label => "Label",
+            Col::Remixer => "Remixer",
+            Col::OriginalArtist => "Original Artist",
+            Col::Composer => "Composer",
+            Col::Year => "Year",
+            Col::Bitrate => "Bitrate",
+            Col::SampleRate => "Sample Rate",
+            Col::FileType => "File Type",
+            Col::Size => "Size",
+            Col::Location => "Location",
+            Col::FileName => "File Name",
+            Col::PlayCount => "DJ Play Count",
+            Col::MixName => "Mix Name",
+            Col::TrackNumber => "Track number",
+            Col::MyTag => "My Tag",
+            Col::ReleaseDate => "Release Date",
+            Col::AlbumArtist => "Album Artist",
+            Col::DiscNumber => "Disc number",
+            Col::Bitdepth => "Bitdepth",
+            Col::Grouping => "Grouping",
+            Col::Lyricist => "Lyricist",
+            Col::Message => "Message",
+            Col::HotCue => "Hot Cue",
+            Col::DateCreated => "Date Created",
+        }
+    }
+    pub fn key(self) -> String {
+        format!("{:?}", self)
+    }
+    pub fn width(self) -> f32 {
+        match self {
+            // Default widths measured on the original's Collection view (pt).
+            Col::Num => 60.0,
+            Col::Status => 60.0,
+            Col::Preview => 141.0,
+            Col::Artwork => 80.0,
+            Col::Title | Col::Artist | Col::Album | Col::Genre => 128.0,
+            Col::Bpm => 80.0,
+            Col::Rating => 90.0,
+            Col::Time => 80.0,
+            Col::Key => 128.0,
+            Col::DateAdded | Col::ReleaseDate | Col::DateCreated => 82.0,
+            Col::Color => 46.0,
+            Col::Location => 260.0,
+            Col::Comments | Col::MyTag => 160.0,
+            Col::HotCue => 90.0,
+            _ => 100.0,
+        }
+    }
+    pub fn right_aligned(self) -> bool {
+        matches!(self, Col::Bpm | Col::Time | Col::Bitrate | Col::SampleRate | Col::Size | Col::PlayCount | Col::Year | Col::TrackNumber | Col::DiscNumber | Col::Bitdepth | Col::Num)
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Prefs {
+    pub key_alnum: bool,
+    pub bpm_range: usize,
+    pub analyze_grid: bool,
+    pub analyze_key: bool,
+    pub auto_analysis: bool,
+    pub wave_color: u8,
+    pub quantize: bool,
+    pub time_remain: bool,
+    pub beat_jump: f64,
+    pub loop_beats: f64,
+    pub loop_auto: bool,
+    /// Earlier libraries used an index into a list of doubling spans.
+    #[serde(rename = "zoom", skip_serializing_if = "Option::is_none")]
+    pub(crate) legacy_zoom: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub export_zoom_seconds: Option<u8>,
+    pub columns: Vec<Col>,
+    pub sort_col: Col,
+    pub sort_asc: bool,
+    pub delete_device_tracks: bool,
+    pub target_lufs: f64,
+    pub tooltips: bool,
+    pub show_mytag: bool,
+    pub devices_extra: Vec<String>,
+    pub widths: HashMap<String, f32>,
+    pub browser_only: bool,
+    /// Copy and sync the installed rekordbox library (master.db) every time Recordbox starts.
+    pub rekordbox_sync: bool,
+    /// Player settings written to every exported USB (Preferences > DJ System).
+    pub usb_settings: crate::export::settings::UsbSettings,
+    /// Which field the track-list search looks in (0 = all; see SEARCH_SCOPES).
+    pub search_scope: u8,
+    pub related: RelatedRules,
+    /// Browse categories and sort options written to USB (Preferences > DJ System).
+    pub usb_browse: crate::export::usb::UsbBrowse,
+    /// Separation model chosen for this machine (None: choose on next launch).
+    pub stem_model: Option<String>,
+    /// Download the chosen model in the background at launch.
+    pub stems_auto_download: bool,
+    /// Preferences > Controller > Deck (Performance mode). Eject/Load Lock: a playing deck
+    /// refuses a new track. Instant Doubles: loading the track that is on the other deck
+    /// takes over its position, tempo and play state. Both off by default, as in rekordbox.
+    pub deck_load_lock: bool,
+    pub instant_doubles: bool,
+    /// Performance: the FX panel is shown.
+    pub perf_fx: bool,
+    /// Performance: 4Deck Horizontal instead of 2Deck Horizontal.
+    pub perf_four: bool,
+    /// The rest of the Performance layout (vertical, Browse, zoom ...): ui_perf_layouts.rs.
+    pub perf_lay: crate::ui_perf_layouts::LayoutPrefs,
+    /// Performance: the sampler panel is shown.
+    pub perf_sampler: bool,
+    /// The sampler deck: its slots and settings.
+    pub sampler: crate::ui_sampler::SamplerPrefs,
+    /// Traffic Light (traffic.rs): on / off, target per mode, range.
+    pub traffic: crate::traffic::TrafficPrefs,
+    /// The Performance deck's settings (Preferences > Controller > Deck and Mixer; `deck.rs`).
+    #[serde(default)]
+    pub deck: crate::deck::DeckPrefs,
+    /// Groove Circuit: Preferences > Extensions > STEMS, its rows (groove.rs).
+    pub groove: crate::groove::GroovePrefs,
+    /// Controller settings (midi.rs).
+    pub midi: crate::midi::MidiPrefs,
+    /// Recording: the panel and Preferences > Controller > Recordings (ui_rec.rs).
+    pub rec: crate::ui_rec::RecPrefs,
+    /// The pad modes' settings (layout, BEAT JUMP pages, hot cue colour set, slicer, USER pads).
+    pub pads: crate::pads::PadsPrefs,
+    /// Automix, MIX POINT LINK and the sampler lists (automix.rs, mpl.rs, sampler_lib.rs).
+    pub mixx: crate::automix::MixPrefs,
+    /// The FX panel's choices (rekordbox's FxUnitSettings): modes, effects, beat values,
+    /// single-mode snapshots, RELEASE FX and the CFX row.
+    pub fx: crate::ui_fx::FxSaved,
+    /// 0 = EXPORT, 1 = PERFORMANCE (the header's mode list).
+    pub app_mode: u8,
+    /// EDIT mode's settings (ui_edit.rs); `app_mode` 2 is EDIT.
+    pub edit: crate::ui_edit::EditPrefs,
+    /// Preferences > Controller > Mixer: HIGH / MID / LOW as an isolator (else an equalizer),
+    /// and the channel fader curve (0 Exponential, 1 Linear, 2 Logarithmic).
+    pub eq_isolator: bool,
+    pub ch_fader_curve: u8,
+    /// Separate a track when it is loaded, as rekordbox does while its STEMS function is on.
+    pub stems_auto_separate: bool,
+    /// Most disk space the kept stems may use, in GB (the least recently used go first).
+    pub stem_cache_gb: u32,
+    /// Import play histories from connected devices automatically.
+    pub import_device_history: bool,
+    /// Keyboard shortcuts changed from their defaults: action id -> key name.
+    pub keymap: std::collections::BTreeMap<String, String>,
+    /// Column browser (Genre / Artist / Album) above the track list.
+    pub column_browser: bool,
+    /// Auto gain never lifts a track's measured peak to full scale (rekordbox's optional cap).
+    pub auto_gain_peak_cap: bool,
+    /// Quantize resolution: 1 = whole beats, 2 = half, 4 = quarter, 8 = eighth beats.
+    pub quantize_div: u8,
+    /// Legacy first-downbeat option. Never enable Manual from a saved setting.
+    pub auto_first_downbeat_cue: bool,
+    pub manual_cues: crate::browser_ext::ManualCues,
+    /// Stem pads: 4 (vocal, inst, bass, drums) or 3 (vocal, inst with bass, drums).
+    pub stem_parts: u8,
+    /// Settings this version doesn't know (written by a newer Recordbox), kept as they are
+    /// when the preferences are saved again.
+    #[serde(flatten)]
+    pub other: std::collections::BTreeMap<String, serde_json::Value>,
+    /// Audio output device by name; None follows the system's default output.
+    pub audio_device: Option<String>,
+    /// Sub-browser: a second track list under the main one.
+    pub sub_browser: bool,
+    /// Preferences > View > Browse: font size and line space steps (0–4), bold text, and
+    /// keeping the selected track in the middle of the list.
+    pub browse_font: u8,
+    pub browse_line: u8,
+    pub browse_bold: bool,
+    pub center_selected: bool,
+    /// Vocal positions above the overview waveform.
+    pub show_vocal: bool,
+    /// Detect vocals when analysing (rekordbox's detector, `vocal_rb`; the stem model without rekordbox).
+    pub vocal_analysis: bool,
+    /// The column set and sort not in use: playlists and the collection each keep their own
+    /// (rekordbox shows # and fewer columns in playlists). `columns_for_playlist` says which
+    /// set `columns` currently holds.
+    pub columns_other: Vec<Col>,
+    pub sort_other: (Col, bool),
+    pub columns_for_playlist: bool,
+    // ---- Preferences window (prefs_ext.rs documents each and who reads it) ----
+    /// View > Layout > Tree View: source name -> shown (a missing name is shown).
+    pub tree_items: std::collections::BTreeMap<String, bool>,
+    /// View > Layout: Add "My Tag" to the "Comments".
+    pub mytag_to_comments: bool,
+    /// View > Layout: "Display Cue Markers on Preview".
+    pub cue_markers_on_preview: bool,
+    /// View > Color: Half Waveform (upper half only) instead of Full Waveform (mirrored).
+    pub wave_half: bool,
+    /// View > Color > Customize Color Comments: names of the 8 track colours (Pink..Purple).
+    pub color_names: [String; 8],
+    /// Analysis: "Use high precision BeatGrid analysis".
+    pub high_precision_grid: bool,
+    /// CUE Analysis: "Set Memory Cue at the first beat of track when analyzing".
+    pub memory_cue_first_beat: bool,
+    /// Audio: buffer size in frames (0 = the device's default), sample rate (0 = the
+    /// device's default) and the first channel of the output pair (0 = channels 1/2).
+    pub audio_buffer: u32,
+    pub audio_rate: u32,
+    pub audio_channel: u16,
+    /// First channel of the headphones output pair on the same device (None: no headphones
+    /// output).
+    pub hp_channel: Option<u16>,
+    /// DJ System > General: Background Color (0 Default Color, 1..8 Pink..Purple).
+    pub device_bg_color: u8,
+    /// DJ System > Device: "Delete from the device after importing the play history".
+    pub delete_history_after_import: bool,
+    /// Folder that "Import To Collection" copies a device's music into (empty: the default,
+    /// see `App::device_import_dir`).
+    pub device_import_dir: String,
+    /// DJ System > Others: Hot Cue Auto Load switched on for tracks as they are imported.
+    pub hot_cue_auto_load_on_import: bool,
+    /// Phrase analysis: shown in the player and written to USB exports.
+    pub phrase_analysis: bool,
+    /// Library (see library_ext.rs). Auto Relocate Search Folders: missing files are looked
+    /// for under these.
+    pub relocate_folders: Vec<String>,
+    /// iTunes Library File chosen by the user (None: the usual places, else the Music app).
+    pub itunes_xml: Option<String>,
+    /// The rekordbox xml file browsed under "rekordbox xml" in the tree.
+    pub rekordbox_xml_path: Option<String>,
+    /// Track list artwork: false shows the upper part in normal rows, true the entire artwork
+    /// in taller rows.
+    pub artwork_full: bool,
+    /// Playlist Palette: up to four playlists (0 = not assigned) and whether it is shown.
+    pub palette: Vec<i64>,
+    pub palette_open: bool,
+    /// Tree shortcuts to playlists and folders.
+    pub shortcuts: Vec<i64>,
+    pub shortcuts_open: bool,
+    /// Information window docked at the right of the browser.
+    pub info_panel: bool,
+    /// Saved "Related Tracks" lists; `related` holds the criteria of the selected one.
+    pub related_lists: Vec<crate::library_ext::RelatedList>,
+    pub related_sel: usize,
+    /// Browser layout and right-hand panels (browser_ext.rs).
+    pub bx: crate::browser_ext::BrowserPrefs,
+    /// Player (see player_ext.rs). Beat Count Display above the enlarged waveform: 0 Current
+    /// Position (Bars), 1 Count to the next MEMORY CUE (Bars), 2 the same in Beats.
+    pub beat_count_mode: u8,
+    /// "Click on the waveform for PLAY and CUE".
+    pub wave_click_play_cue: bool,
+    /// Player layout: 0 = 1 Player, 1 = 2 Players, 2 = Simple Player (`browser_only` hides it).
+    pub player_layout: u8,
+    /// Metronome volume step 1–3.
+    pub metronome_vol: u8,
+    /// Beat jump length shown and chosen in bars (`beat_jump` stays in beats).
+    pub beat_jump_bars: bool,
+    /// Recordbox extras in the player: the STEMS button and the phrase bar (the vocal layer
+    /// is `show_vocal`).
+    pub show_stems: bool,
+    pub show_phrase_bar: bool,
+    /// Analysis Mode: 0 = Normal (one tempo), 1 = Dynamic (the grid follows tempo changes).
+    pub analysis_mode: u8,
+    /// Analysis Mode while high precision is on (rekordbox keeps it apart; default Auto).
+    pub hp: crate::analysis::rb_hp::HpPrefs,
+    /// A key already written in the file's tag (for example by Mixed In Key) is kept when the
+    /// track is first analysed; Analyze Key still replaces it.
+    pub keep_tag_key: bool,
+    // ---- Preferences pages added from the rekordbox 7.2.19 references (ui_prefs.rs) ----
+    /// View > Layout > Browser panel: "Playlist Palette" (the palette and its switch exist at all;
+    /// `palette_open` is whether it is showing).
+    pub palette_enabled: bool,
+    /// View > Layout > Browser panel: "Playlist search filter" (the search tile of the playlist tree).
+    pub playlist_search_filter: bool,
+    /// View > Layout > Browser panel: "Display All Tracks in the Playlists".
+    pub all_tracks_in_playlists: bool,
+    /// View > Layout > Browser panel: "Display the number of tracks in a playlist on the Tree View".
+    pub playlist_track_counts: bool,
+    /// View > Layout > Phrases: "Phrase (Enlarged Waveform)" and "Always show types of phrases"
+    /// ("Phrase (Full Waveform)" is `show_phrase_bar`).
+    pub phrase_enlarged: bool,
+    pub phrase_types_always: bool,
+    /// View > Layout > Vocal: "Vocal (Enlarged Waveform)" ("Vocal (Full Waveform)" is `show_vocal`).
+    pub vocal_enlarged: bool,
+    /// Audio > Metronome: click sound 0–2 ("Click Sound 01".."03").
+    pub metronome_sound: u8,
+    /// Audio > Preview Volume, 0..1; the middle (0.5) plays previews at the master volume.
+    pub preview_volume: f32,
+    /// STEMS > ACTIVE STEM Setting: false = MUTE (a part button mutes its part), true = SOLO
+    /// (a part button plays that part alone). See `prefs_ext::stem_part_click`.
+    pub stem_solo: bool,
+    /// STEMS: "Reset the MUTE/SOLO state while loading".
+    pub stem_reset_on_load: bool,
+    /// STEMS > STEM Waveform Display: the waveform shows only the parts that sound.
+    pub stem_waveform: bool,
+    /// Stem export (Extensions > STEMS > Stem Export; stem_export.rs).
+    pub stemx: crate::stem_export::StemExportPrefs,
+    /// Enhanced (beta) key analysis, recordbox's own (key_nn_app.rs).
+    pub key_nn: crate::key_nn_app::KeyNnPrefs,
+    /// The settings of rekordbox's Preferences that came with the full window (prefs_rb.rs).
+    pub rb: crate::prefs_rb::RbPrefs,
+}
+
+/// Keyboard actions: (id, label, default shortcut in stored form or "" for none, category).
+/// The table lives in prefs_ext.rs.
+pub use crate::prefs_ext::ACTIONS;
+
+/// A key with modifiers, stored as "Ctrl+Alt+Shift+Cmd+Key" (any subset, in that order).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Shortcut {
+    pub key: egui::Key,
+    pub ctrl: bool,
+    pub alt: bool,
+    pub shift: bool,
+    pub cmd: bool,
+}
+
+impl Shortcut {
+    pub fn parse(s: &str) -> Option<Shortcut> {
+        let mut sc = Shortcut { key: egui::Key::Space, ctrl: false, alt: false, shift: false, cmd: false };
+        let mut parts: Vec<&str> = s.split('+').collect();
+        // "Shift++" style is not used: the key name is always the last part.
+        let key = parts.pop()?;
+        for m in parts {
+            match m {
+                "Ctrl" => sc.ctrl = true,
+                "Alt" => sc.alt = true,
+                "Shift" => sc.shift = true,
+                "Cmd" => sc.cmd = true,
+                _ => return None,
+            }
+        }
+        sc.key = egui::Key::from_name(key)?;
+        Some(sc)
+    }
+    pub fn from_event(key: egui::Key, m: &egui::Modifiers) -> Shortcut {
+        Shortcut { key, ctrl: m.ctrl && !m.mac_cmd, alt: m.alt, shift: m.shift, cmd: m.mac_cmd || (m.command && !m.ctrl) }
+    }
+    /// Stored form.
+    pub fn name(&self) -> String {
+        let mut s = String::new();
+        for (on, n) in [(self.ctrl, "Ctrl+"), (self.alt, "Alt+"), (self.shift, "Shift+"), (self.cmd, "Cmd+")] {
+            if on {
+                s.push_str(n);
+            }
+        }
+        s.push_str(self.key.name());
+        s
+    }
+    /// As shown in menus on macOS: ⌃⌥⇧⌘ then the key.
+    pub fn label(&self) -> String {
+        let mut s = String::new();
+        for (on, n) in [(self.ctrl, "⌃"), (self.alt, "⌥"), (self.shift, "⇧"), (self.cmd, "⌘")] {
+            if on {
+                s.push_str(n);
+            }
+        }
+        s.push_str(self.key.name());
+        s
+    }
+    /// The held modifiers are exactly this shortcut's. `free_shift`: Shift may be added
+    /// (beat jumps use it for a one-beat jump).
+    pub fn mods_match(&self, m: &egui::Modifiers, free_shift: bool) -> bool {
+        let o = Shortcut::from_event(self.key, m);
+        o.ctrl == self.ctrl && o.alt == self.alt && o.cmd == self.cmd && (o.shift == self.shift || (free_shift && !self.shift))
+    }
+}
+
+impl Prefs {
+    /// The shortcut assigned to an action (the user's choice, else the default).
+    pub fn shortcut_for(&self, action: &str) -> Option<Shortcut> {
+        let name = self.keymap.get(action).cloned().or_else(|| ACTIONS.iter().find(|a| a.0 == action).map(|a| a.2.to_string()))?;
+        Shortcut::parse(&name)
+    }
+    /// The key of an action's shortcut (releases end previews whatever modifiers are held).
+    pub fn key_for(&self, action: &str) -> Option<egui::Key> {
+        self.shortcut_for(action).map(|s| s.key)
+    }
+}
+
+/// Related Tracks rules (the original offers Same Key / Related Key 1–3, BPM range and more).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct RelatedRules {
+    /// 0 off, 1 Same Key, 2 Related Key 1, 3 Related Key 2, 4 Related Key 3.
+    pub key: u8,
+    pub bpm: bool,
+    /// Allowed BPM difference in percent (half and double tempo also count).
+    pub bpm_pct: f64,
+    pub genre: bool,
+    pub artist: bool,
+    pub label: bool,
+    pub color: bool,
+    pub rating: bool,
+    /// Only tracks registered as a good match of the source track ("Matching").
+    pub matching: bool,
+}
+
+impl Default for RelatedRules {
+    fn default() -> Self {
+        RelatedRules { key: 2, bpm: true, bpm_pct: 6.0, genre: false, artist: false, label: false, color: false, rating: false, matching: false }
+    }
+}
+
+/// Distance between two keys on the key wheel: steps around the wheel plus one when the
+/// mode differs (0 same key, 1 neighbour or relative major/minor, 2 diagonal or two steps…).
+#[cfg(test)]
+mod prefs_tests {
+    #[test]
+    fn export_zoom_restores_old_spans_and_saves_the_new_scale() {
+        let mut fresh = super::Prefs::default();
+        assert_eq!(fresh.export_zoom(), 8);
+        for step in (1..8).rev() {
+            assert!(fresh.export_zoom_step(-1));
+            assert_eq!(fresh.export_zoom(), step);
+        }
+        assert!(!fresh.export_zoom_step(-1));
+        for step in 2..=20 {
+            assert!(fresh.export_zoom_step(1));
+            assert_eq!(fresh.export_zoom(), step);
+        }
+        assert!(!fresh.export_zoom_step(1));
+        for (index, expected) in [5,10,20,20,20,20].into_iter().enumerate() {
+            let mut saved: super::Prefs = serde_json::from_value(serde_json::json!({"zoom":index})).unwrap();
+            assert_eq!(saved.export_zoom(),expected);
+            assert!(saved.export_zoom_step(0));
+            assert_eq!(saved.export_zoom(),8);
+            saved.export_zoom_step(1);
+            let json = serde_json::to_value(&saved).unwrap();
+            assert!(json.get("zoom").is_none());
+            assert_eq!(serde_json::from_value::<super::Prefs>(json).unwrap().export_zoom(),9);
+        }
+    }
+
+    #[test]
+    fn unknown_settings_survive_a_save() {
+        let json = r#"{"tooltips": false, "future_setting": {"a": 1}, "another": [1, 2]}"#;
+        let p: super::Prefs = serde_json::from_str(json).unwrap();
+        assert!(!p.tooltips);
+        let back: serde_json::Value = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
+        assert_eq!(back["future_setting"]["a"], 1);
+        assert_eq!(back["another"][1], 2);
+    }
+}
+
+#[cfg(test)]
+mod relocation_tests {
+    use std::path::PathBuf;
+    #[test]
+    fn picks_only_unambiguous_files() {
+        let p = |s: &str| PathBuf::from(s);
+        assert_eq!(super::pick_relocation(&[(p("/a/x.mp3"), 100)], 100), Some(p("/a/x.mp3")));
+        assert_eq!(super::pick_relocation(&[(p("/a/x.mp3"), 99)], 100), None, "lone file of another size");
+        assert_eq!(super::pick_relocation(&[(p("/a/x.mp3"), 99)], 0), Some(p("/a/x.mp3")), "size unknown");
+        assert_eq!(super::pick_relocation(&[(p("/a/x.mp3"), 99), (p("/b/x.mp3"), 100)], 100), Some(p("/b/x.mp3")));
+        assert_eq!(super::pick_relocation(&[(p("/a/x.mp3"), 100), (p("/b/x.mp3"), 100)], 100), None, "two with the same size");
+        assert_eq!(super::pick_relocation(&[], 100), None);
+    }
+}
+
+#[cfg(test)]
+mod lufs_migration_tests {
+    #[test]
+    fn shifts_library_and_trash_once() {
+        let dir = std::env::temp_dir().join(format!("recordbox_lufs_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let db = crate::db::Db::open(&dir.join("library.db")).unwrap();
+        let mk = |p: &str, g: f32| crate::model::Track { path: p.into(), analyzed: 1, gain_db: g, ..Default::default() };
+        let a = db.insert_track(&mk("/a.mp3", 3.0)).unwrap();
+        let b = db.insert_track(&mk("/b.mp3", 1.5)).unwrap();
+        db.trash_track(b).unwrap();
+        let mut prefs = super::Prefs::default();
+        prefs.target_lufs = -8.0;
+        let next = super::migrate_lufs_default(&db, &prefs, None).unwrap();
+        assert_eq!(next.target_lufs, -10.0);
+        assert!((db.track(a).unwrap().gain_db - 1.0).abs() < 1e-6);
+        let t = db.trash_list().unwrap()[0].0;
+        let back = db.restore_trash(t).unwrap().unwrap();
+        assert!((db.track(back).unwrap().gain_db - (-0.5)).abs() < 1e-6, "trashed gain shifted too");
+        assert_eq!(db.setting("lufs_default_migrated").as_deref(), Some("1"));
+        // A user already on -10 (or a new library) gets no shift.
+        let c = db.insert_track(&mk("/c.mp3", 2.0)).unwrap();
+        let _ = super::migrate_lufs_default(&db, &next, None).unwrap();
+        assert!((db.track(c).unwrap().gain_db - 2.0).abs() < 1e-6);
+        // Unparsable preferences: the old target is still found in the raw text.
+        let d = db.insert_track(&mk("/d.mp3", 2.0)).unwrap();
+        let fallback = super::Prefs::default();
+        let n2 = super::migrate_lufs_default(&db, &fallback, Some(r#"{"target_lufs": -8.0, "broken": "#)).unwrap_or(fallback.clone());
+        let _ = n2;
+        let raw_ok = super::migrate_lufs_default(&db, &fallback, Some(r#"{"target_lufs": -8.0}"#)).unwrap();
+        assert_eq!(raw_ok.target_lufs, -10.0);
+        assert!((db.track(d).unwrap().gain_db - 0.0).abs() < 1e-6);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod history_key_tests {
+    use std::collections::HashSet;
+    #[test]
+    fn keys_and_legacy_migration() {
+        // Same drive and history names on two sticks: different first files, different keys.
+        assert_ne!(super::history_key("NO NAME", "HISTORY 001", "/Contents/a.mp3"), super::history_key("NO NAME", "HISTORY 001", "/Contents/b.mp3"));
+        // An earlier version's key with entries [3, 5] counts as 2 imported when the history now
+        // starts with them; a different history with the same name does not match.
+        let old: HashSet<String> = ["NO NAME\u{1f}HISTORY 001\u{1f}[3, 5]".to_string()].into_iter().collect();
+        assert_eq!(super::legacy_imported(&old, "NO NAME", "HISTORY 001", &[3, 5, 9]), Some(2));
+        assert_eq!(super::legacy_imported(&old, "NO NAME", "HISTORY 001", &[4, 5, 9]), None);
+        assert_eq!(super::legacy_imported(&old, "NO NAME", "HISTORY 002", &[3, 5]), None);
+    }
+}
+
+#[cfg(test)]
+mod quantize_tests {
+    use crate::model::Beat;
+    #[test]
+    fn snaps_to_beat_divisions() {
+        let beats: Vec<Beat> = (0..8).map(|i| Beat { time: i as f64 * 0.5, bpm: 120.0, beat: (i % 4 + 1) as u8, index: i }).collect();
+        assert!((super::quantize_to(&beats, 1.12, 1) - 1.0).abs() < 1e-9);
+        assert!((super::quantize_to(&beats, 1.2, 2) - 1.25).abs() < 1e-9);
+        assert!((super::quantize_to(&beats, 1.06, 4) - 1.0).abs() < 1e-9);
+        assert!((super::quantize_to(&beats, 1.07, 8) - 1.0625).abs() < 1e-9);
+        // Past the last beat the last interval continues.
+        assert!((super::quantize_to(&beats, 3.8, 1) - 4.0).abs() < 1e-9);
+    }
+}
+
+#[cfg(test)]
+mod grid_jump_tests {
+    use crate::model::Beat;
+    #[test]
+    fn follows_tempo_changes() {
+        // 4 beats at 0.5 s, then 4 at 0.25 s.
+        let times = [0.0, 0.5, 1.0, 1.5, 2.0, 2.25, 2.5, 2.75, 3.0];
+        let beats: Vec<Beat> = times.iter().enumerate().map(|(i, t)| Beat { time: *t, bpm: 120.0, beat: (i % 4 + 1) as u8, index: i }).collect();
+        // From halfway through the beat at 1.0 s, 4 beats on lands halfway through the one at 2.5 s.
+        assert!((super::grid_jump(&beats, 1.25, 4.0).unwrap() - 2.625).abs() < 1e-9);
+        assert!((super::grid_jump(&beats, 2.625, -4.0).unwrap() - 1.25).abs() < 1e-9);
+        // Past the end the last interval continues.
+        assert!((super::grid_jump(&beats, 2.75, 2.0).unwrap() - 3.25).abs() < 1e-9);
+        assert!(super::grid_jump(&beats, 1.0, 0.5).is_none());
+    }
+}
+
+#[cfg(test)]
+mod pvdi_tests {
+    #[test]
+    fn reads_vocal_levels() {
+        let mut s = b"PVDI".to_vec();
+        s.extend_from_slice(&24u32.to_be_bytes());
+        s.extend_from_slice(&28u32.to_be_bytes());
+        for w in [0u16, 1024, 22050, 1] {
+            s.extend_from_slice(&w.to_be_bytes());
+        }
+        s.extend_from_slice(&4u32.to_be_bytes());
+        s.extend_from_slice(&[0, 2, 4, 1]);
+        let v = super::parse_pvdi(&s).unwrap();
+        assert!((v.0 - 1024.0 / 22050.0).abs() < 1e-9);
+        assert_eq!(v.1, vec![0, 2, 4, 1]);
+        // Scrambled sections (as on a device) read back the same; truncated ones are refused.
+        let mut scr = s.clone();
+        crate::export::anlz::scramble_pvdi(&mut scr);
+        assert!(scr[12] & 0x80 != 0 && scr[24..] != s[24..]);
+        assert_eq!(super::parse_pvdi(&scr).unwrap().1, vec![0, 2, 4, 1]);
+        assert!(super::parse_pvdi(&s[..26]).is_none());
+        assert!(super::parse_pvdi(&scr[..26]).is_none());
+    }
+
+    #[test]
+    fn own_vocal_section_reads_back() {
+        let levels = vec![0u8, 0, 1, 3, 4, 4, 2, 0];
+        let sec = crate::export::anlz::pvdi(&levels);
+        let v = super::parse_pvdi(&sec).unwrap();
+        assert_eq!(v.1, levels);
+        assert!((v.0 - crate::stems::VOCAL_HOP as f64 / 44100.0).abs() < 1e-9);
+        // Silence has no vocals; a loud vocal over a quiet mix does.
+        let quiet = vec![0f32; 2048 * 100];
+        assert!(crate::stems::vocal_levels(&quiet, &quiet).iter().all(|l| *l == 0));
+        let voc: Vec<f32> = (0..2048 * 100).map(|i| 0.3 * (i as f32 * 0.05).sin()).collect();
+        let mix: Vec<f32> = voc.iter().map(|x| x * 1.2).collect();
+        assert!(crate::stems::vocal_levels(&voc, &mix).iter().all(|l| *l >= 3));
+    }
+}
+
+#[cfg(test)]
+mod keymap_tests {
+    #[test]
+    fn default_and_custom_keys() {
+        let mut p = super::Prefs::default();
+        for (id, _, def, _) in super::ACTIONS {
+            assert!(def.is_empty() || p.key_for(id).is_some(), "{id}: default key {def} is not a key name");
+        }
+        assert_eq!(p.key_for("play"), Some(eframe::egui::Key::Space));
+        p.keymap.insert("play".into(), "P".into());
+        assert_eq!(p.key_for("play"), Some(eframe::egui::Key::P));
+        p.keymap.insert("cue".into(), String::new());
+        assert_eq!(p.key_for("cue"), None);
+        // Modifiers.
+        p.keymap.insert("memory".into(), "Alt+Shift+M".into());
+        let sc = p.shortcut_for("memory").unwrap();
+        assert_eq!((sc.key, sc.alt, sc.shift, sc.ctrl, sc.cmd), (eframe::egui::Key::M, true, true, false, false));
+        assert_eq!(sc.name(), "Alt+Shift+M");
+        assert_eq!(sc.label(), "⌥⇧M");
+        let m = eframe::egui::Modifiers { alt: true, shift: true, ..Default::default() };
+        assert!(sc.mods_match(&m, false));
+        assert!(!sc.mods_match(&eframe::egui::Modifiers::NONE, false));
+        let left = p.shortcut_for("jump_back").unwrap();
+        assert!(left.mods_match(&eframe::egui::Modifiers::SHIFT, true));
+        assert!(!left.mods_match(&eframe::egui::Modifiers::SHIFT, false));
+        assert!(super::Shortcut::parse("Hyper+K").is_none());
+    }
+}
+
+#[cfg(test)]
+mod related_tests {
+    #[test]
+    fn key_wheel_distance() {
+        // 8A (Am, index 7) vs 8A, 9A, 8B (C), 9B, 10A, 2A
+        assert_eq!(super::key_distance(7, 7), Some(0));
+        assert_eq!(super::key_distance(7, 8), Some(1));
+        assert_eq!(super::key_distance(7, 19), Some(1));
+        assert_eq!(super::key_distance(7, 20), Some(2));
+        assert_eq!(super::key_distance(7, 9), Some(2));
+        assert_eq!(super::key_distance(7, 1), Some(6));
+        // 12A and 1A are neighbours on the wheel
+        assert_eq!(super::key_distance(11, 0), Some(1));
+        assert_eq!(super::key_distance(-1, 3), None);
+    }
+}
+
+/// Two grids describe the same beats (same anchors within 1 ms and 0.01 BPM).
+pub fn grids_match(a: &BeatGrid, b: &BeatGrid) -> bool {
+    // Cached analysis sections can otherwise replace a newly analysed
+    // beat list with the same anchors but different fractions or length.
+    a.bar_origin == b.bar_origin && a.current_list() == b.current_list() && a.anchors.len() == b.anchors.len() && a.anchors.iter().zip(&b.anchors).all(|(x, y)| (x.time - y.time).abs() < 0.001 && (x.bpm - y.bpm).abs() < 0.01 && x.beat == y.beat)
+}
+
+pub fn key_distance(a: i32, b: i32) -> Option<i32> {
+    if !(0..24).contains(&a) || !(0..24).contains(&b) {
+        return None;
+    }
+    let d = (a % 12 - b % 12).rem_euclid(12);
+    Some(d.min(12 - d) + i32::from(a / 12 != b / 12))
+}
+
+/// Search field choices, in the order of the search box's menu.
+pub const SEARCH_SCOPES: [&str; 8] = ["All", "Track Title", "Artist", "Album", "Genre", "Label", "Comments", "My Tag"];
+
+impl Default for Prefs {
+    fn default() -> Self {
+        Prefs {
+            key_alnum: false,
+            bpm_range: 0,
+            analyze_grid: true,
+            analyze_key: true,
+            auto_analysis: true,
+            wave_color: 2,
+            quantize: true,
+            time_remain: true,
+            beat_jump: 4.0,
+            loop_beats: 4.0,
+            loop_auto: true,
+            legacy_zoom: None,
+            export_zoom_seconds: None,
+            columns: vec![Col::Status, Col::Preview, Col::Artwork, Col::Title, Col::Artist, Col::Album, Col::Genre, Col::Bpm, Col::Rating, Col::Time, Col::Key, Col::DateAdded],
+            sort_col: Col::DateAdded,
+            sort_asc: false,
+            rekordbox_sync: true,
+            usb_settings: Default::default(),
+            search_scope: 0,
+            related: Default::default(),
+            usb_browse: Default::default(),
+            stem_model: None,
+            stems_auto_download: true,
+            deck_load_lock: false,
+            instant_doubles: false,
+            perf_fx: false,
+            fx: Default::default(),
+            perf_four: false,
+            perf_lay: Default::default(),
+            perf_sampler: false,
+            sampler: Default::default(),
+            traffic: Default::default(),
+            deck: Default::default(),
+            groove: Default::default(),
+            midi: Default::default(),
+            rec: Default::default(),
+            pads: Default::default(),
+            mixx: Default::default(),
+            app_mode: 0,
+            edit: Default::default(),
+            eq_isolator: false,
+            ch_fader_curve: 1,
+            stems_auto_separate: true,
+            stem_cache_gb: 20,
+            import_device_history: true,
+            keymap: Default::default(),
+            column_browser: false,
+            audio_device: None,
+            stem_parts: 4,
+            auto_first_downbeat_cue: false,
+            manual_cues: Default::default(),
+            quantize_div: 1,
+            auto_gain_peak_cap: false,
+            other: Default::default(),
+            sub_browser: false,
+            browse_font: 0,
+            browse_line: 0,
+            browse_bold: false,
+            center_selected: false,
+            show_vocal: true,
+            vocal_analysis: true,
+            columns_other: vec![Col::Num, Col::Status, Col::Preview, Col::Artwork, Col::Title, Col::Artist, Col::Genre, Col::Bpm, Col::Time, Col::Key, Col::DateAdded],
+            sort_other: (Col::Num, true),
+            columns_for_playlist: false,
+            tree_items: Default::default(),
+            mytag_to_comments: false,
+            cue_markers_on_preview: true,
+            wave_half: false,
+            color_names: crate::prefs_ext::default_color_names(),
+            high_precision_grid: true,
+            memory_cue_first_beat: false,
+            audio_buffer: 0,
+            audio_rate: 0,
+            audio_channel: 0,
+            hp_channel: None,
+            device_bg_color: 0,
+            delete_history_after_import: false,
+            device_import_dir: String::new(),
+            hot_cue_auto_load_on_import: true,
+            phrase_analysis: true,
+            relocate_folders: vec![],
+            itunes_xml: None,
+            rekordbox_xml_path: None,
+            artwork_full: false,
+            palette: vec![0; 4],
+            palette_open: false,
+            shortcuts: vec![],
+            shortcuts_open: true,
+            info_panel: false,
+            related_lists: vec![],
+            related_sel: 0,
+            bx: Default::default(),
+            beat_count_mode: 0,
+            wave_click_play_cue: false,
+            player_layout: 0,
+            metronome_vol: 2,
+            beat_jump_bars: false,
+            show_stems: true,
+            // As rekordbox: "Phrase (Full Waveform)" is not ticked until the user ticks it.
+            show_phrase_bar: false,
+            analysis_mode: 0,
+            hp: Default::default(),
+            keep_tag_key: true,
+            palette_enabled: true,
+            playlist_search_filter: true,
+            all_tracks_in_playlists: true,
+            playlist_track_counts: true,
+            phrase_enlarged: false,
+            phrase_types_always: true,
+            vocal_enlarged: false,
+            metronome_sound: 0,
+            preview_volume: 0.5,
+            rb: Default::default(),
+            stem_solo: false,
+            stem_reset_on_load: true,
+            stem_waveform: true,
+            stemx: Default::default(),
+            key_nn: Default::default(),
+            delete_device_tracks: false,
+            // rekordbox's standard: gain = -10 - integrated loudness.
+            target_lufs: -10.0,
+            tooltips: true,
+            show_mytag: false,
+            devices_extra: vec![],
+            widths: HashMap::new(),
+            browser_only: false,
+        }
+    }
+}
+
+/// Seconds shown across the enlarged waveform; the default (index 2) matches the original's default
+/// zoom, measured at about 21 beats from the playhead to the right edge at 126 BPM.
+/// One undoable library edit: the state before it.
+#[derive(Clone)]
+pub enum Edit {
+    Cues { track: i64, before: Vec<Cue> },
+    Track { before: Track },
+    Grid { track: i64, before: BeatGrid },
+    /// PHRASE EDIT: the track's edited phrases before the change (None: no edits yet).
+    Phrases { track: i64, before: Option<crate::phrase::Structure> },
+}
+
+pub enum StemMsg {
+    Hardware(crate::stems::Hardware, String),
+    Download(u64, u64),
+    DownloadDone(Result<(), String>),
+    Progress(i64, f32),
+    /// A separation has started: its stems, usable stretch by stretch as they finish.
+    Live(i64, std::sync::Arc<crate::stems::Live>),
+    Done(i64, Result<std::sync::Arc<crate::stems::Stems>, String>),
+}
+
+/// Stem separation status: hardware, model, download and the current separation.
+pub struct StemState {
+    pub hw: Option<crate::stems::Hardware>,
+    pub model: Option<String>,
+    pub model_ready: bool,
+    pub downloading: Option<(u64, u64)>,
+    pub separating: Option<(i64, f32)>,
+    pub loading: Option<i64>,
+    pub error: Option<String>,
+    /// Track to separate as soon as the model download finishes.
+    pub pending: Option<i64>,
+    pub cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    /// The separation in progress, shared with its deck's player (track id).
+    pub live: Option<(i64, std::sync::Arc<crate::stems::Live>)>,
+    pub tx: crossbeam_channel::Sender<StemMsg>,
+    pub rx: crossbeam_channel::Receiver<StemMsg>,
+}
+
+impl StemState {
+    pub fn new() -> Self {
+        let (tx, rx) = crossbeam_channel::unbounded();
+        StemState { hw: None, model: None, model_ready: false, downloading: None, separating: None, loading: None, error: None, pending: None, cancel: Default::default(), live: None, tx, rx }
+    }
+}
+
+// UiPlayer::handleSwitchEvent, switches 53, 54, 55. Export's ratio is
+// the number of seconds across the player. Performance has separate
+// per-layout step tables in ui_perf_layouts.
+impl Prefs {
+    const RESET_SECONDS: u8 = 8;
+
+    pub fn export_zoom(&self) -> u8 {
+        self.export_zoom_seconds.unwrap_or_else(|| match self.legacy_zoom {
+            None => Self::RESET_SECONDS,
+            Some(0) => 5,
+            Some(1) => 10,
+            Some(_) => 20,
+        }).clamp(1, 20)
+    }
+
+    pub fn export_zoom_step(&mut self, dir: i32) -> bool {
+        let old = self.export_zoom();
+        let next = match dir {
+            0 => Self::RESET_SECONDS,
+            d if d < 0 => (old - 1).max(1),
+            _ => (old + 1).min(20),
+        };
+        if next == old { return false; }
+        self.export_zoom_seconds = Some(next);
+        self.legacy_zoom = None;
+        true
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum View {
+    Collection,
+    Playlist(i64),
+    Device { root: String, node: Option<u32> },
+    /// A play history saved on a device by the players.
+    DeviceHistory { root: String, id: u32 },
+    /// Tracks related to the loaded (or selected) track by the Related Tracks rules.
+    Related,
+    /// Collection browsed by one field: 0 Date Added, 1 Genre, 2 Artist, 3 Album.
+    Category { field: u8, value: String },
+    /// A folder on disk (Explorer); its audio files are listed whether or not they are in the
+    /// collection.
+    Explorer(String),
+    /// A day's play history kept by Recordbox (0: the Histories item itself, an empty list).
+    History(i64),
+    /// The Tag List (temporary pick list).
+    TagList,
+    /// Good matches registered for the loaded (or selected) track.
+    Matching,
+    /// Track Suggestion for the loaded (or selected) track: 0 Rank, 1 Era, 2 Mood,
+    /// 3 Association (browser_ext.rs).
+    Suggest(u8),
+    /// An outside library (kind 0 iTunes, 1 rekordbox xml): node "" is All Tracks, else the
+    /// playlist's key (see `SourceLib::node`). Its tracks are not collection tracks.
+    Source { kind: u8, node: String },
+    /// A row of the Sampler tree (sampler_lib.rs): -1 All Samples, -2 Capture, else a list.
+    Sampler(i64),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SideMode {
+    Collection,
+    Playlists,
+    Devices,
+    History,
+    Related,
+    /// Track Suggestion.
+    Suggest,
+    Explorer,
+    Itunes,
+    RekordboxXml,
+    /// The Recordings folder (ui_rec.rs).
+    Recordings,
+    /// The Sampler tree (PERFORMANCE mode).
+    Sampler,
+}
+
+pub struct Deck {
+    /// Phrase structure shown under the overview (rekordbox's own, or Recordbox's).
+    pub phrases: Option<crate::phrase::Structure>,
+    /// Phrase analysis running in the background for (track id).
+    pub phrases_rx: Option<Receiver<(i64, Option<crate::phrase::Structure>)>>,
+    /// Current decode only. The loader computes millisecond peaks after
+    /// delivering the playable audio. A different track gets a fresh cell.
+    pub zoom: Arc<std::sync::OnceLock<crate::analysis::rb_wave::zoom::Zoom>>,
+    /// Device columns from the imported analysis or local waveform cache.
+    pub rb_wave: Option<crate::model::BandWave>,
+    /// Vocal activity (rekordbox's PVDI, else Recordbox's): (seconds per entry, level 0–4).
+    pub vocal: Option<std::sync::Arc<(f64, Vec<u8>)>>,
+    pub vocal_rx: Option<Receiver<(i64, Option<Vec<u8>>)>>,
+    pub track: Option<i64>,
+    pub audio: Option<Arc<Decoded>>,
+    pub loading: Option<Receiver<(i64, Result<Arc<Decoded>, String>)>>,
+    /// Only the deck under the pointer on release can accept this sample.
+    pub sample_drop: Option<Receiver<Option<Track>>>,
+    pub wave: Option<Waveform>,
+    pub grid: BeatGrid,
+    pub beats: Vec<Beat>,
+    pub cues: Vec<Cue>,
+    pub cue_point: f64,
+    pub duration: f64,
+    pub cue_preview: bool,
+    pub hot_preview: Option<f64>,
+    pub loop_in: Option<f64>,
+    pub last_loop: Option<(f64, f64)>,
+    pub grid_undo: Vec<BeatGrid>,
+    pub grid_redo: Vec<BeatGrid>,
+    pub taps: Vec<Instant>,
+    pub ctrl_tab: u8,
+    pub panel_tab: u8,
+    pub drag_origin: Option<(f32, f64)>,
+    /// A cue marker being dragged on the zoomed waveform: its id, the cues before the drag
+    /// (for Undo and Esc) and where on the marker it was grabbed (seconds after its start).
+    pub cue_drag: Option<(i64, Vec<Cue>, f64)>,
+    /// Where the zoomed waveform was last drawn (rect, playhead time, pixels per second), so
+    /// the scripted screenshot check (PREPDECK_SHOT_DRAG) can aim at a marker.
+    pub detail_map: Option<(egui::Rect, f64, f64)>,
+    pub editing_comment: Option<i64>,
+    pub metronome: bool,
+    pub bpm_text: String,
+    /// Loop adjust, waveform menu and other state added in player_ext.rs.
+    pub x: crate::player_ext::DeckExt,
+}
+
+impl Default for Deck {
+    fn default() -> Self {
+        Deck {
+            phrases: None,
+            phrases_rx: None,
+            zoom: Default::default(),
+            rb_wave: None,
+            vocal: None,
+            vocal_rx: None,
+            track: None,
+            audio: None,
+            loading: None,
+            sample_drop: None,
+            wave: None,
+            grid: BeatGrid::default(),
+            beats: vec![],
+            cues: vec![],
+            cue_point: 0.0,
+            duration: 0.0,
+            cue_preview: false,
+            hot_preview: None,
+            loop_in: None,
+            last_loop: None,
+            grid_undo: vec![],
+            grid_redo: vec![],
+            taps: vec![],
+            ctrl_tab: 0,
+            panel_tab: 0,
+            drag_origin: None,
+            cue_drag: None,
+            detail_map: None,
+            editing_comment: None,
+            metronome: false,
+            bpm_text: String::new(),
+            x: Default::default(),
+        }
+    }
+}
+
+pub struct Toast {
+    pub text: String,
+    pub until: Instant,
+    pub error: bool,
+}
+
+pub(crate) struct PendingGridEdit {
+    deck: u8,
+    track: i64,
+    start: Option<usize>,
+    before: BeatGrid,
+    after: BeatGrid,
+}
+
+#[derive(Default)]
+pub struct Dialogs {
+    pub(crate) confirm_grid: Option<PendingGridEdit>,
+    pub prefs_open: bool,
+    pub prefs_tab: u8,
+    /// Shortcuts window, backup/restore, reset confirmations (prefs_ext.rs).
+    pub ext: crate::prefs_ext::DialogsExt,
+    pub info_track: Option<Track>,
+    pub smart_edit: Option<(Option<i64>, i64, String, SmartRule)>,
+    pub rename: Option<(i64, String)>,
+    pub new_tag: Option<(i64, String)>,
+    pub rename_tag: Option<(i64, String)>,
+    pub confirm_remove: Option<Vec<i64>>,
+    /// Playlist/folder waiting for delete confirmation: (id, name, is folder).
+    pub confirm_delete_node: Option<(i64, String, bool)>,
+    pub export_open: bool,
+    pub export_root: Option<String>,
+    pub export_sel: HashSet<i64>,
+    pub export_tracks: Vec<i64>,
+    pub about: bool,
+    pub device_remove: Option<(String, u32, String)>,
+    /// Restore Removed Tracks window: the ticked trash entries.
+    pub trash: Option<HashSet<i64>>,
+    /// Cue edits found on a connected drive, waiting for review.
+    pub player_edits: Option<PlayerEdits>,
+    /// Unused files on a drive, waiting for confirmation: (root, device name, files with sizes).
+    pub device_cleanup: Option<(String, String, Vec<(std::path::PathBuf, u64)>)>,
+}
+
+pub struct PlayerEdits {
+    pub root: String,
+    pub device: String,
+    pub items: Vec<PlayerEditItem>,
+}
+
+pub struct PlayerEditItem {
+    pub track: i64,
+    pub edit: crate::export::usb::PlayerCueEdit,
+    /// The track's cues were also changed in Recordbox since the export.
+    pub conflict: bool,
+    pub pick: bool,
+}
+
+pub struct DeviceInfo {
+    pub root: String,
+    pub name: String,
+    pub fs: String,
+    pub lib: Option<crate::export::usb::DeviceLibrary>,
+    pub error: Option<String>,
+    pub total: Option<u64>,
+    pub free: Option<u64>,
+}
+
+pub struct App {
+    pub db: Db,
+    pub prefs: Prefs,
+    pub tracks: Vec<Track>,
+    pub index: HashMap<i64, usize>,
+    pub previews: HashMap<i64, Arc<[u8]>>,
+    pub cue_counts: HashMap<i64, (usize, usize)>,
+    pub hot_positions: HashMap<i64, Vec<(f64, i32, u8)>>,
+    pub nodes: Vec<PlaylistNode>,
+    pub node_counts: HashMap<i64, usize>,
+    pub mytags: Vec<MyTag>,
+    pub track_tags: HashMap<i64, HashSet<i64>>,
+    pub view: View,
+    pub side: SideMode,
+    pub expanded: HashSet<i64>,
+    pub list: Vec<i64>,
+    pub list_dirty: bool,
+    pub selected: HashSet<i64>,
+    pub anchor: Option<usize>,
+    /// Track the keyboard/shift-click anchor points at; `anchor` is its row in `list` and is
+    /// re-derived whenever the list is rebuilt (sort, search, view change).
+    pub anchor_id: Option<i64>,
+    pub search: String,
+    pub filter_open: bool,
+    /// Sub-browser source (shown while `prefs.sub_browser` is on) and its selection.
+    pub sub_view: View,
+    pub sub_sel: HashSet<i64>,
+    /// A track drag that started in the sub-browser (the main list is then a drop target).
+    pub sub_drag: bool,
+    /// Column browser selections (Genre, Artist, Album); None = All.
+    pub colbrowse: [Option<String>; 3],
+    /// Values each column browser column offers, with track counts (cascading left to right).
+    pub colbrowse_values: [Vec<(String, usize)>; 3],
+    pub filter_bpm: (f64, f64),
+    pub filter_key: i32,
+    pub filter_rating: u8,
+    pub filter_color: u8,
+    pub filter_tags: HashSet<i64>,
+    pub filter_tags_all: bool,
+    pub player: Player,
+    /// The active deck (deck A, or in the 2 Players layout the one last operated). The other
+    /// deck is kept in `px` and the two are swapped when the active deck changes.
+    pub deck: Deck,
+    /// Second deck, active deck number and other player state (player_ext.rs).
+    pub px: crate::player_ext::PlayerExt,
+    /// Duplicated File Manager (dupes.rs), Split Screen (split.rs) and the keys Traffic Light
+    /// lights up this frame (traffic.rs).
+    pub dupes: crate::dupes::Dupes,
+    pub split: crate::split::Split,
+    pub cue_tools: crate::cue_tools::CueTools,
+    pub traffic_now: Vec<i32>,
+    /// Groove Circuit's state while the app runs (groove.rs).
+    pub gc: crate::groove::GrooveUi,
+    /// The recorder: the recording in progress and the steps after it (ui_rec.rs).
+    pub rec: crate::ui_rec::RecUi,
+    /// The pad modes' state per deck (`pads_ext.rs`).
+    pub pads: crate::pads_ext::PadsState,
+    /// Automix, MIX POINT LINK and the sampler lists (automix.rs, mpl.rs, sampler_lib.rs).
+    pub mixx: crate::automix::MixExt,
+    /// Preferences rows that act over time (prefs_bridge.rs).
+    pub wiring: crate::prefs_bridge::WiringState,
+    /// Deck that double-click / Return / "Load to Player" load into: 0 = PLAYER A, 1 = PLAYER B
+    /// (B only in the 2 Players layout).
+    pub load_target: u8,
+    /// The deck as it was before the load in progress, with its playback position and gain;
+    /// put back if the new file can't be decoded, so a failed load never empties the player.
+    pub deck_backup: Option<(Deck, f64, f32)>,
+    /// Source track the Related Tracks list was last built for.
+    pub related_built_for: Option<i64>,
+    /// File to load into the player once the import in progress has added it.
+    pub load_after_import: Option<String>,
+    /// Playlist/folder being dragged in the tree.
+    pub node_drag: Option<i64>,
+    pub stem: StemState,
+    pub undo: Vec<Edit>,
+    pub redo: Vec<Edit>,
+    pub pool: AnalysisPool,
+    pub analysis_total: usize,
+    pub analysis_done: usize,
+    pub importing: Option<Receiver<Option<Track>>>,
+    pub import_count: usize,
+    pub import_to_playlist: Option<i64>,
+    pub export_job: Option<ExportJob>,
+    /// What the last export did (shown in the export window until it is closed).
+    pub export_report: Option<crate::export::usb::ExportReport>,
+    /// Device windows and per-device state (device_ext.rs).
+    pub device_ui: crate::device_ext::DeviceUi,
+    /// Background snapshot + read of the rekordbox library, started at launch.
+    pub rb_job: Option<crossbeam_channel::Receiver<anyhow::Result<Option<crate::rbimport::RbLibrary>>>>,
+    pub devices: Vec<DeviceInfo>,
+    pub devices_scanned: Option<Instant>,
+    /// Drives already checked for player cue edits while connected.
+    pub edits_checked: HashSet<String>,
+    /// Last attempt to reopen a lost audio device, and whether the loss was reported.
+    pub audio_retry: Option<(Instant, bool)>,
+    /// Folder scan for Relocate Missing Files: file names (folded) to paths.
+    pub relocate_rx: Option<Receiver<HashMap<String, Vec<std::path::PathBuf>>>>,
+    /// Only for deduplication. Permission to replace a key travels with the actual job.
+    pub key_requested: HashSet<i64>,
+    /// Tracks whose vocal detection failed this session (not retried on every load).
+    pub vocal_failed: HashSet<i64>,
+    /// Vocal levels for already analysed tracks, filled in in the background (`vocal_rb`).
+    pub vocal_backfill: crate::vocal_rb::Backfill,
+    pub dialogs: Dialogs,
+    pub toasts: Vec<Toast>,
+    pub drag: Option<Vec<i64>>,
+    pub textures: HashMap<String, Option<egui::TextureHandle>>,
+    pub ctx: egui::Context,
+    pub screenshot: Option<(String, u32)>,
+    pub scroll_to_selected: bool,
+    /// The track list's vertical scroll position set by dragging its scroll bar (applied on the
+    /// next frame).
+    pub list_scroll_to: Option<f32>,
+    /// Native menu bar (kept alive for the app's lifetime).
+    pub menu: Option<muda::Menu>,
+    /// Edit menu commands waiting to be handed to egui as input events on the next frame:
+    /// 0 cut, 1 copy, 2 paste, 3 select all.
+    pub edit_cmds: Vec<u8>,
+    /// Library management state kept by `library_ext` (histories, Tag List, filter, preview…).
+    pub ext: crate::library_ext::LibExt,
+    /// MIDI controllers and the MIDI setting window (midi.rs).
+    pub midi: crate::midi::MidiState,
+    /// EDIT mode: the open project and the editor's state (ui_edit.rs).
+    pub edit: crate::ui_edit::EditState,
+    /// Stem export: the exports in progress and the first-export pop-up (stem_export.rs).
+    pub stemx: crate::stem_export::StemExport,
+    /// Enhanced (beta) key analysis: both keys per track, the model download (key_nn_app.rs).
+    pub keynn: crate::key_nn_app::KeyNnState,
+}
+
+impl App {
+    pub fn new(cc: &eframe::CreationContext, screenshot: Option<String>) -> App {
+        crate::theme::apply(&cc.egui_ctx);
+        // SVG images (the recordbox logo).
+        egui_extras::install_image_loaders(&cc.egui_ctx);
+        let db_path = crate::db::data_dir().join("library.db");
+        let db = Db::open(&db_path).expect("open library database");
+        // Removed tracks stay restorable for 30 days.
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
+        let _ = db.purge_trash(Some(now - 30 * 86_400));
+        // Unreadable saved preferences are kept under another key (not silently replaced).
+        let raw_prefs = db.setting("prefs");
+        let prefs: Prefs = match raw_prefs.as_deref().map(serde_json::from_str::<Prefs>) {
+            Some(Ok(p)) => p,
+            Some(Err(_)) => {
+                let key = format!("prefs_unreadable_{}", chrono::Local::now().format("%Y%m%d%H%M%S"));
+                db.set_setting(&key, raw_prefs.as_deref().unwrap_or_default());
+                eprintln!("preferences could not be read; kept as {key}, using defaults");
+                Prefs::default()
+            }
+            None => Prefs::default(),
+        };
+        // The reference loudness used to default to -8 LUFS; rekordbox's is -10. A saved -8 that
+        // was never changed moves to the new default once.
+        let mut prefs = prefs;
+        if db.setting("lufs_default_migrated").is_none() {
+            match migrate_lufs_default(&db, &prefs, raw_prefs.as_deref()) {
+                Ok(next) => prefs = next,
+                Err(e) => eprintln!("loudness default migration postponed: {e}"),
+            }
+        }
+        crate::prefs_ext::set_stream_opts(&prefs);
+        let audio_device = prefs.audio_device.clone();
+        let pool = AnalysisPool::new(cc.egui_ctx.clone());
+        let mut app = App {
+            db,
+            prefs,
+            tracks: vec![],
+            index: HashMap::new(),
+            previews: HashMap::new(),
+            cue_counts: HashMap::new(),
+            hot_positions: HashMap::new(),
+            nodes: vec![],
+            node_counts: HashMap::new(),
+            mytags: vec![],
+            track_tags: HashMap::new(),
+            view: View::Collection,
+            side: SideMode::Collection,
+            expanded: HashSet::new(),
+            list: vec![],
+            list_dirty: true,
+            selected: HashSet::new(),
+            anchor: None,
+            anchor_id: None,
+            deck_backup: None,
+            related_built_for: None,
+            load_after_import: None,
+            node_drag: None,
+            stem: StemState::new(),
+            undo: vec![],
+            redo: vec![],
+            search: String::new(),
+            filter_open: false,
+            sub_view: View::Collection,
+            sub_sel: HashSet::new(),
+            sub_drag: false,
+            colbrowse: Default::default(),
+            colbrowse_values: Default::default(),
+            filter_bpm: (0.0, 0.0),
+            filter_key: -1,
+            filter_rating: 0,
+            filter_color: 0,
+            filter_tags: HashSet::new(),
+            filter_tags_all: false,
+            player: Player::with_device(audio_device.as_deref()),
+            px: Default::default(),
+            dupes: Default::default(),
+            split: Default::default(),
+            cue_tools: Default::default(),
+            traffic_now: Vec::new(),
+            gc: Default::default(),
+            rec: Default::default(),
+            pads: Default::default(),
+            mixx: Default::default(),
+            wiring: Default::default(),
+            load_target: 0,
+            deck: Deck::default(),
+            pool,
+            analysis_total: 0,
+            analysis_done: 0,
+            importing: None,
+            import_count: 0,
+            import_to_playlist: None,
+            export_job: None,
+            export_report: None,
+            device_ui: Default::default(),
+            rb_job: None,
+            devices: vec![],
+            devices_scanned: None,
+            edits_checked: HashSet::new(),
+            vocal_failed: HashSet::new(),
+            vocal_backfill: Default::default(),
+            key_requested: HashSet::new(),
+            relocate_rx: None,
+            audio_retry: None,
+            dialogs: Dialogs::default(),
+            toasts: vec![],
+            drag: None,
+            textures: HashMap::new(),
+            ctx: cc.egui_ctx.clone(),
+            screenshot: screenshot.map(|s| (s, 0)),
+            scroll_to_selected: false,
+            list_scroll_to: None,
+            menu: None,
+            edit_cmds: vec![],
+            ext: Default::default(),
+            midi: Default::default(),
+            edit: Default::default(),
+            stemx: Default::default(),
+            keynn: Default::default(),
+        };
+        app.menu = crate::menus::build();
+        crate::ui_edit::attach_menu(&mut app);
+        crate::menus::wake_on_menu(&app.ctx);
+        app.reload_all();
+        app.reload_library_ext();
+        if let Some(e) = app.player.error.clone() {
+            app.toast_err(format!("Audio output unavailable: {e}"));
+        }
+        // First start: add original demo loops (like the bundled demo tracks of the original).
+        let rb_library = app.prefs.rekordbox_sync && crate::rbimport::library_dir().is_some();
+        if app.tracks.is_empty() && app.db.setting("demo_added").is_none() && (!rb_library || (app.screenshot.is_some() && std::env::var("PREPDECK_SHOT_SYNC").is_err())) {
+            app.db.set_setting("demo_added", "1");
+            let files = crate::demo::ensure_demo_files();
+            for f in files {
+                let mut t = crate::importer::read_track(&f);
+                t.artist = "recordbox".into();
+                t.album = "Demo Tracks".into();
+                t.genre = "Demo".into();
+                let _ = app.db.insert_track(&t);
+            }
+            app.reload_all();
+            if app.screenshot.is_some() {
+                let s = app.analysis_settings();
+                let todo: Vec<(i64, String)> = app.tracks.iter().map(|t| (t.id, t.path.clone())).collect();
+                for (id, p) in todo {
+                    if let Ok(r) = crate::analysis::analyze_file(&p, &s) {
+                        app.apply_analysis(id, Ok(r));
+                    }
+                }
+            } else {
+                let ids: Vec<i64> = app.tracks.iter().map(|t| t.id).collect();
+                app.analyze(&ids, false);
+            }
+        }
+        if app.screenshot.is_none() || std::env::var("PREPDECK_SHOT_STEMS").is_ok() {
+            app.stems_init();
+        }
+        // Test switch: open Preferences at launch.
+        if std::env::var("PREPDECK_OPEN_PREFS").is_ok() {
+            app.dialogs.prefs_open = true;
+        }
+        if app.prefs.rekordbox_sync && (app.screenshot.is_none() || std::env::var("PREPDECK_SHOT_SYNC").is_ok()) {
+            app.start_rekordbox_sync();
+        }
+        if app.screenshot.is_some() {
+            // Optional state for checking other screens: PREPDECK_SHOT_VIEW=playlists|devices|grid|hotcue|prefs|mytag|smart|export|info
+            // Several states can be combined with commas (PREPDECK_SHOT_VIEW=playlists,mytag).
+            for v in std::env::var("PREPDECK_SHOT_VIEW").unwrap_or_default().split(',').filter(|v| !v.is_empty()).map(|v| v.to_string()) {
+                match v.as_str() {
+                    // The Light appearance (Preferences > View > Color > Appearance).
+                    "light" => app.prefs.rb.color_theme = 2,
+                    // Windows the reference states do not show (appearance checks).
+                    "padeditor" => app.pads.editor_open = true,
+                    "automix" => crate::ui_automix::toggle_pane(&mut app),
+                    "automixset" => app.mixx.automix.settings_open = true,
+                    "toast" => app.toast("Appearance check: a message in the status line."),
+                    "playlists" | "smart" => {
+                        app.side = SideMode::Playlists;
+                        if app.nodes.is_empty() {
+                            let f = app.db.create_node(0, "Friday Set", NodeKind::Folder, None).unwrap_or(0);
+                            let p = app.db.create_node(f, "Warm Up", NodeKind::Playlist, None).unwrap_or(0);
+                            let ids: Vec<i64> = app.tracks.iter().map(|t| t.id).collect();
+                            let _ = app.db.set_playlist_tracks(p, &ids);
+                            let mut rule = SmartRule::default();
+                            rule.conditions[0] = crate::smart::Condition { field: crate::smart::Field::Bpm, op: crate::smart::Op::InRange, value: "120".into(), value2: "128".into(), months: false };
+                            let _ = app.db.create_node(0, "120-128 BPM", NodeKind::Smart, Some(&rule));
+                            app.reload_playlists();
+                            app.expanded.insert(f);
+                            app.view = View::Playlist(p);
+                            app.set_view(View::Collection);
+                            app.set_view(View::Playlist(p));
+                        }
+                        // PREPDECK_SHOT_PLAYLIST=1: open the first playlist of 20+ tracks (its folders
+                        // expanded) and select its 29th row, the state of reference 04.
+                        if std::env::var("PREPDECK_SHOT_PLAYLIST").is_ok() {
+                            let pick = app.nodes.iter().find(|n| n.kind == NodeKind::Playlist && app.node_counts.get(&n.id).copied().unwrap_or(0) >= 20).cloned();
+                            if let Some(n) = pick {
+                                let mut up = n.parent;
+                                while up != 0 {
+                                    app.expanded.insert(up);
+                                    up = app.nodes.iter().find(|x| x.id == up).map(|x| x.parent).unwrap_or(0);
+                                }
+                                app.set_view(View::Playlist(n.id));
+                                app.rebuild_list();
+                                if let Some(id) = app.list.get(28).copied() {
+                                    app.selected.clear();
+                                    app.selected.insert(id);
+                                }
+                            }
+                        }
+                        if v == "smart" {
+                            let n = app.nodes.iter().find(|n| n.kind == NodeKind::Smart).cloned();
+                            if let Some(n) = n {
+                                app.dialogs.smart_edit = Some((Some(n.id), n.parent, n.name.clone(), n.smart.clone().unwrap_or_default()));
+                            }
+                        }
+                    }
+                    "devices" => {
+                        app.side = SideMode::Devices;
+                        app.view = View::Device { root: String::new(), node: None };
+                    }
+                    "history" => app.side = SideMode::History,
+                    // Device windows and lists (device_ext.rs).
+                    "devicelist" | "deviceprop" | "devicesync" | "devicereport" | "hotcuebank" => crate::device_ext::shot_setup(&mut app, v.as_str()),
+                    "explorer" => {
+                        app.side = SideMode::Explorer;
+                        let d = dirs::audio_dir().unwrap_or_default().to_string_lossy().to_string();
+                        app.view = View::Explorer(d);
+                    }
+                    "related" => {
+                        app.side = SideMode::Related;
+                        app.view = View::Related;
+                    }
+                    "grid" => app.deck.ctrl_tab = 1,
+                    // EXPORT mode whatever mode was saved (the 1 Player layout: "exportmode1").
+                    "exportmode" => app.prefs.app_mode = 0,
+                    "exportmode1" => {
+                        app.prefs.app_mode = 0;
+                        app.prefs.browser_only = false;
+                        app.prefs.player_layout = 0;
+                    }
+                    "dupes" | "dupesmerge" => crate::dupes::shot_setup(&mut app, v.as_str()),
+                    // Traffic Light on, for the target PREPDECK_SHOT_TRAFFIC names (default: the
+                    // mode's default target).
+                    "traffic" => {
+                        app.prefs.traffic.on = true;
+                        if let Some(t) = std::env::var("PREPDECK_SHOT_TRAFFIC").ok().and_then(|v| v.parse::<u8>().ok()) {
+                            app.prefs.traffic.target_export = t;
+                            app.prefs.traffic.target_perf = t;
+                        }
+                    }
+                    "hotcue" => app.deck.panel_tab = 1,
+                    "info" => app.deck.panel_tab = 2,
+                    "prefs" => {
+                        app.dialogs.prefs_open = true;
+                        // PREPDECK_SHOT_PREFS=<tab>,<subtab> (default 1,0).
+                        let (t, st) = std::env::var("PREPDECK_SHOT_PREFS").ok().and_then(|v| {
+                            let mut it = v.split(',').map(|x| x.trim().parse::<usize>().ok());
+                            Some((it.next()??, it.next().flatten().unwrap_or(0)))
+                        }).unwrap_or((1, 0));
+                        app.dialogs.prefs_tab = t as u8;
+                        cc.egui_ctx.data_mut(|d| d.insert_temp(egui::Id::new(format!("prefs_subtab_{t}")), st));
+                    }
+                    "mytag" => app.prefs.show_mytag = true,
+                    "shortcuts" => app.dialogs.ext.shortcuts_open = true,
+                    "backupask" => app.dialogs.ext.backup_ask = true,
+                    "prefsearch" => {
+                        app.dialogs.prefs_open = true;
+                        app.dialogs.ext.prefs_search = std::env::var("PREPDECK_SHOT_SEARCH").unwrap_or_else(|_| "waveform".into());
+                    }
+                    "colbrowse" => {
+                        app.prefs.column_browser = true;
+                        app.list_dirty = true;
+                    }
+                    "trash" => {
+                        if app.db.trash_list().map(|l| l.is_empty()).unwrap_or(true) {
+                            let ids: Vec<i64> = app.tracks.iter().rev().take(2).map(|t| t.id).collect();
+                            app.remove_from_collection(&ids);
+                        }
+                        app.dialogs.trash = Some(app.db.trash_list().unwrap_or_default().first().map(|e| e.0).into_iter().collect());
+                    }
+                    "playeredits" => {
+                        // End-to-end check of player cue edits: export two tracks with hot cues to
+                        // a scratch folder device, move one cue in its analysis file as a player
+                        // would, then scan.
+                        let root = std::path::PathBuf::from(std::env::var("PREPDECK_SHOT_DEVICE").unwrap_or_else(|_| std::env::temp_dir().join("recordbox_shot_device").to_string_lossy().to_string()));
+                        let _ = std::fs::remove_dir_all(&root);
+                        let _ = std::fs::create_dir_all(&root);
+                        let ids: Vec<i64> = app.tracks.iter().filter(|t| !t.missing && app.db.cues(t.id).map(|c| c.iter().any(|c| c.kind == CueKind::Hot)).unwrap_or(false)).take(2).map(|t| t.id).collect();
+                        let mut tracks = HashMap::new();
+                        for id in &ids {
+                            if let Some(t) = app.track(*id).cloned() {
+                                tracks.insert(*id, crate::export::usb::ExportTrack { cues: app.db.cues(*id).unwrap_or_default(), grid: app.db.grid(*id), wave: app.db.wave(*id), track: t, tags: vec![], rb_anlz: None, grid_same: false, vocal: None, phrases: None });
+                            }
+                        }
+                        let req = crate::export::usb::ExportRequest { root: root.clone(), nodes: vec![crate::export::usb::ExportNode { id: 0, name: "Check".into(), folder: false, children: vec![], tracks: ids.clone() }], tracks, tag_categories: vec![], skipped: vec![], analysis: app.analysis_settings(), settings: Default::default(), browse: Default::default(), phrases: false, ..Default::default() };
+                        let cancel = std::sync::atomic::AtomicBool::new(false);
+                        match crate::export::usb::run_export(req, &|_| {}, &cancel) {
+                            Ok(m) => eprintln!("shot export: {m}"),
+                            Err(e) => eprintln!("shot export failed: {e}"),
+                        }
+                        if let Ok(lib) = crate::export::usb::read_device(&root) {
+                            if let Some(t) = lib.tracks.values().next() {
+                                let base = root.join(t.analyze_path.trim_start_matches('/')).with_extension("");
+                                let mut cues = crate::export::anlz::parse_cues(&crate::export::anlz::read_section_list(&base.with_extension("EXT")), &crate::export::anlz::read_section_list(&base.with_extension("DAT")));
+                                if let Some(c) = cues.iter_mut().find(|c| c.kind == CueKind::Hot) {
+                                    c.start += 2.0;
+                                }
+                                let f = crate::export::anlz::build(&t.file_path, &[], &Waveform::default(), &cues, 0, 44100);
+                                let _ = std::fs::write(base.with_extension("DAT"), &f.dat);
+                                let _ = std::fs::write(base.with_extension("EXT"), &f.ext);
+                                if let Ok(file) = std::fs::File::options().write(true).open(root.join(".Recordbox/cues.json")) {
+                                    let _ = file.set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(60));
+                                }
+                            }
+                        }
+                        let r = root.to_string_lossy().to_string();
+                        if !app.prefs.devices_extra.contains(&r) {
+                            app.prefs.devices_extra.push(r.clone());
+                        }
+                        app.scan_devices();
+                        if app.dialogs.player_edits.is_none() {
+                            app.check_player_cue_edits(&r, true);
+                        }
+                    }
+                    "updatedevice" => {
+                        // Check of Update Playlists on This Device: the drive has "Update Check"
+                        // with one track; the library's "Update Check" has three.
+                        let root = std::path::PathBuf::from(std::env::var("PREPDECK_SHOT_DEVICE").unwrap_or_else(|_| std::env::temp_dir().join("recordbox_shot_update").to_string_lossy().to_string()));
+                        let _ = std::fs::remove_dir_all(&root);
+                        let _ = std::fs::create_dir_all(&root);
+                        let ids: Vec<i64> = app.tracks.iter().filter(|t| !t.missing && t.analyzed == 1).take(3).map(|t| t.id).collect();
+                        let pl = app.nodes.iter().find(|n| n.name == "Update Check").map(|n| n.id).unwrap_or_else(|| app.db.create_node(0, "Update Check", NodeKind::Playlist, None).unwrap_or(0));
+                        let _ = app.db.set_playlist_tracks(pl, &ids);
+                        app.reload_playlists();
+                        let mut tracks = HashMap::new();
+                        if let Some(t) = ids.first().and_then(|id| app.track(*id).cloned()) {
+                            tracks.insert(t.id, crate::export::usb::ExportTrack { cues: vec![], grid: app.db.grid(t.id), wave: app.db.wave(t.id), track: t, tags: vec![], rb_anlz: None, grid_same: false, vocal: None, phrases: None });
+                        }
+                        let req = crate::export::usb::ExportRequest { root: root.clone(), nodes: vec![crate::export::usb::ExportNode { id: 0, name: "Update Check".into(), folder: false, children: vec![], tracks: ids[..1].to_vec() }], tracks, tag_categories: vec![], skipped: vec![], analysis: app.analysis_settings(), settings: Default::default(), browse: Default::default(), phrases: false, ..Default::default() };
+                        let cancel = std::sync::atomic::AtomicBool::new(false);
+                        let _ = crate::export::usb::run_export(req, &|_| {}, &cancel);
+                        let r = root.to_string_lossy().to_string();
+                        if !app.prefs.devices_extra.contains(&r) {
+                            app.prefs.devices_extra.push(r.clone());
+                        }
+                        app.scan_devices();
+                        app.update_device_playlists(&r);
+                        // Let the export finish before the screenshot (the app exits after it).
+                        let t0 = std::time::Instant::now();
+                        while app.export_job.is_some() && t0.elapsed() < std::time::Duration::from_secs(120) {
+                            app.poll_export();
+                            std::thread::sleep(std::time::Duration::from_millis(50));
+                        }
+                    }
+                    "relocate" => {
+                        // Check of Relocate Missing Files. This never touches the track's real
+                        // file (an earlier form of this switch MOVED it, which took audio files
+                        // out of the user's folders): a copy goes into a subfolder of
+                        // PREPDECK_SHOT_MOVED, the track of the throwaway library is pointed at a
+                        // path that does not exist, and that folder is searched. Without
+                        // PREPDECK_SHOT_MOVED, or with a library that is not a throwaway copy
+                        // (PREPDECK_DATA), nothing is done.
+                        let moved = std::env::var("PREPDECK_SHOT_MOVED").unwrap_or_default();
+                        let throwaway = std::env::var_os("PREPDECK_DATA").is_some();
+                        if !moved.trim().is_empty() && throwaway {
+                            let dest = std::path::PathBuf::from(moved);
+                            if let Some(t) = app.tracks.iter().find(|t| !t.missing).cloned() {
+                                let name = std::path::Path::new(&t.path).file_name().unwrap().to_owned();
+                                let to = dest.join("nested").join(&name);
+                                let _ = std::fs::create_dir_all(to.parent().unwrap());
+                                let gone = dest.join("was-here").join(&name);
+                                if std::fs::copy(&t.path, &to).is_ok() && app.relocate_track(t.id, &gone.to_string_lossy()) {
+                                    app.reload_tracks();
+                                    app.relocate_missing(&dest);
+                                    let t0 = std::time::Instant::now();
+                                    while app.relocate_rx.is_some() && t0.elapsed() < std::time::Duration::from_secs(30) {
+                                        app.poll_relocate();
+                                        std::thread::sleep(std::time::Duration::from_millis(20));
+                                    }
+                                }
+                            }
+                        } else {
+                            eprintln!("relocate: skipped (needs PREPDECK_SHOT_MOVED and a throwaway PREPDECK_DATA; it works on a copy)");
+                        }
+                    }
+                    "subbrowser" => {
+                        app.prefs.sub_browser = true;
+                        // The largest playlist.
+                        let best = app.nodes.iter().filter(|n| n.kind == NodeKind::Playlist).max_by_key(|n| app.db.playlist_tracks(n.id).map(|v| v.len()).unwrap_or(0)).map(|n| n.id);
+                        if let Some(id) = best {
+                            app.sub_view = View::Playlist(id);
+                        }
+                    }
+                    "export" => app.dialogs.export_open = true,
+                    // Dialogs of ui_dialogs.rs.
+                    "property" => app.dialogs.info_track = app.tracks.first().cloned(),
+                    "confirmremove" => app.dialogs.confirm_remove = Some(app.tracks.iter().take(3).map(|t| t.id).collect()),
+                    "confirmdelete" => app.dialogs.confirm_delete_node = Some((0, "Warm Up".into(), false)),
+                    "about" => app.dialogs.about = true,
+                    "performance" => app.prefs.app_mode = 1,
+                    // Performance, 4Deck Horizontal.
+                    // Performance with the sampler panel.
+                    "perfsampler" => {
+                        app.prefs.app_mode = 1;
+                        app.prefs.perf_sampler = true;
+                        app.prefs.perf_four = false;
+                        app.prefs.perf_fx = false;
+                        // Three slots loaded (one a loop), for the screenshot.
+                        let ids: Vec<i64> = app.tracks.iter().filter(|t| !t.missing).take(3).map(|t| t.id).collect();
+                        for (i, id) in ids.into_iter().enumerate() {
+                            app.sampler_load([0usize, 1, 9][i], id);
+                        }
+                        if let Some(Some(sl)) = app.prefs.sampler.slots.get_mut(1) {
+                            sl.looped = true;
+                        }
+                        // Deck 1's pads play the sampler, deck 2's call the sequences.
+                        app.px.pad_mode = [crate::ui_perf::PAD_SAMPLER, crate::ui_perf::PAD_SEQ_CALL, 0, 0];
+                    }
+                    "perf4" => {
+                        app.prefs.app_mode = 1;
+                        app.prefs.perf_four = true;
+                    }
+                    // 4Deck Horizontal with the sampler: decks 1 and 3 in SAMPLER pad mode,
+                    // decks 2 and 4 in SEQ. CALL.
+                    "perf4sampler" => {
+                        app.prefs.app_mode = 1;
+                        app.prefs.perf_four = true;
+                        app.prefs.perf_sampler = true;
+                        app.prefs.perf_fx = false;
+                        let ids: Vec<i64> = app.tracks.iter().filter(|t| !t.missing).take(3).map(|t| t.id).collect();
+                        for (i, id) in ids.into_iter().enumerate() {
+                            app.sampler_load([0usize, 1, 9][i], id);
+                        }
+                        app.px.pad_mode = [crate::ui_perf::PAD_SAMPLER, crate::ui_perf::PAD_SEQ_CALL, crate::ui_perf::PAD_SAMPLER, crate::ui_perf::PAD_SEQ_CALL];
+                    }
+                    // Performance with the FX panel open.
+                    "perffx" | "perffx2" => {
+                        app.prefs.app_mode = 1;
+                        app.prefs.perf_fx = true;
+                    }
+                    // Performance with BEAT JUMP pads on deck 1 and BEAT LOOP pads on deck 2.
+                    // The recording panel (ui_rec.rs).
+                    "perfrec" | "exportrec" => crate::ui_rec::shot_view(&mut app, &v),
+                    "perfpads" => {
+                        app.prefs.app_mode = 1;
+                        app.px.pad_mode = [2, 3, 0, 0];
+                    }
+                    v if crate::ui_edit::shot_view(&mut app, v) => {}
+                    v if crate::ui_perf_layouts::shot_view(&mut app, v) => {}
+                    other => crate::library_ext::shot_view(&mut app, other),
+                }
+            }
+            // PREPDECK_SHOT_TRACK=<part of a title>: load that track (analysed first if needed).
+            let wanted = std::env::var("PREPDECK_SHOT_TRACK").ok().map(|w| w.to_lowercase());
+            let first = match &wanted {
+                Some(w) => app.tracks.iter().find(|t| t.title.to_lowercase().contains(w) && !t.missing).map(|t| t.id),
+                None => app.tracks.iter().find(|t| t.analyzed == 1 && !t.missing).map(|t| t.id),
+            };
+            if let Some(id) = first.filter(|id| app.track(*id).map(|t| t.analyzed != 1).unwrap_or(false)) {
+                let s = app.analysis_settings();
+                if let Some(p) = app.track(id).map(|t| t.path.clone()) {
+                    if let Ok(r) = crate::analysis::analyze_file(&p, &s) {
+                        app.apply_analysis(id, Ok(r));
+                    }
+                }
+            }
+            if let Some(t) = first {
+                app.load_track(t);
+                // ("row2" keeps its own selection: the second row of the list.)
+                if !std::env::var("PREPDECK_SHOT_VIEW").map(|v| v.contains("row2")).unwrap_or(false) {
+                    app.selected.insert(t);
+                }
+                // PREPDECK_SHOT_STEMS=1: show the stems strip; =separate: separate the whole
+                // track first (synchronously, model from PREPDECK_STEM_MODEL) and mute vocals.
+                if let Ok(v) = std::env::var("PREPDECK_SHOT_STEMS") {
+                    app.deck.ctrl_tab = 2;
+                    let m = std::env::var("PREPDECK_STEM_MODEL").ok().and_then(|id| crate::stems::spec(&id)).unwrap_or(&crate::stems::CATALOG[1]);
+                    app.stem.model = Some(m.id.to_string());
+                    if v == "separate" {
+                        if let Some(tr) = app.track(t).cloned() {
+                            let t0 = std::time::Instant::now();
+                            let r = crate::audio::decode_file(&tr.path).map_err(|e| e.to_string()).and_then(|dec| crate::stems::separate(m, &dec.samples, dec.sr, &mut |_| true).map_err(|e| e.to_string()));
+                            match r {
+                                Ok(st) => {
+                                    eprintln!("separated {} ({:.0} s of audio) in {:.1} s", tr.display_title(), st.len as f64 / 44100.0, t0.elapsed().as_secs_f64());
+                                    let _ = crate::stems::save(&crate::stems::cache_path(&tr.path, m.id), &st);
+                                    let mut ps = app.player.state.lock();
+                                    ps.stems = Some(std::sync::Arc::new(st));
+                                    ps.stem_on = [true, true, true, false];
+                                }
+                                Err(e) => eprintln!("separation failed: {e}"),
+                            }
+                        }
+                    }
+                }
+                if let Some(rx) = app.deck.loading.take() {
+                    if let Ok(msg) = rx.recv_timeout(std::time::Duration::from_secs(20)) {
+                        let (tx2, rx2) = crossbeam_channel::bounded(1);
+                        let _ = tx2.send(msg);
+                        app.deck.loading = Some(rx2);
+                        app.poll_load();
+                    }
+                }
+                if std::env::var("PREPDECK_SHOT_VIEW").map(|v| v == "hotcue" || v == "grid").unwrap_or(false) && app.deck.cues.is_empty() {
+                    let beats = app.deck.beats.clone();
+                    for (slot, bi) in [(0, 16usize), (1, 48), (3, 80)] {
+                        if let Some(b) = beats.get(bi) {
+                            app.seek(b.time);
+                            app.hot_cue_down(slot);
+                        }
+                    }
+                    if let Some(b) = beats.get(32) {
+                        app.deck.cue_point = b.time;
+                        app.memory_set();
+                    }
+                    let c = app.deck.cue_point;
+                    app.seek(c + 2.0);
+                }
+            }
+            // PREPDECK_SHOT_PLAYER=…: player layouts and states (player_ext.rs).
+            app.shot_player_setup();
+            crate::mix_selftest::shot_setup(&mut app);
+        }
+        app
+    }
+
+    pub fn save_prefs(&self) {
+        // While the sub-browser's own columns and sort are swapped in, nothing is written
+        // (ui_browser_ext.rs saves afterwards).
+        if self.ext.in_sub {
+            self.ext.sub_save_wanted.set(true);
+            return;
+        }
+        if let Ok(s) = serde_json::to_string(&self.prefs) {
+            self.db.set_setting("prefs", &s);
+        }
+    }
+
+    pub fn toast(&mut self, s: impl Into<String>) {
+        self.toasts.push(Toast { text: s.into(), until: Instant::now() + std::time::Duration::from_secs(5), error: false });
+    }
+    pub fn toast_err(&mut self, s: impl Into<String>) {
+        self.toasts.push(Toast { text: s.into(), until: Instant::now() + std::time::Duration::from_secs(8), error: true });
+    }
+
+    /// Standard and high precision analysis have separate mode preferences.
+    pub fn analysis_dynamic(&self) -> bool {
+        if self.prefs.high_precision_grid { self.prefs.hp.mode == 1 } else { self.prefs.analysis_mode == 1 }
+    }
+    pub fn analysis_settings(&self) -> AnalysisSettings {
+        let (lo, hi) = BPM_RANGES[self.prefs.bpm_range.min(BPM_RANGES.len() - 1)];
+        let hp_mode = crate::analysis::rb_hp::request_mode(self.prefs.high_precision_grid, self.prefs.hp.mode);
+        AnalysisSettings {
+            bpm_min: lo, bpm_max: hi, do_grid: self.prefs.analyze_grid, do_key: self.prefs.analyze_key,
+            target_lufs: self.prefs.target_lufs, dynamic: self.analysis_dynamic(), hp_mode,
+            vocal: self.prefs.vocal_analysis, key_nn: crate::key_nn_app::analysis_flag(self),
+            key_pitch: self.prefs.key_nn.pitch_check(),
+        }
+    }
+
+    // ------------------------------------------------------------------ loading
+    pub fn reload_all(&mut self) {
+        self.reload_tracks();
+        self.previews = self.db.previews().unwrap_or_default();
+        self.cue_counts = self.db.tracks_with_cues().unwrap_or_default();
+        self.hot_positions = self.db.hot_positions().unwrap_or_default();
+        self.reload_playlists();
+        self.reload_tags();
+    }
+    pub fn reload_tracks(&mut self) {
+        let queued: HashSet<i64> = self.tracks.iter().filter(|t| t.analyzed == 3).map(|t| t.id).collect();
+        self.tracks = self.db.all_tracks().unwrap_or_default();
+        let mut replaced: Vec<i64> = vec![];
+        let stamps = self.db.media_stamps();
+        for t in self.tracks.iter_mut() {
+            let meta = std::fs::metadata(&t.path).ok();
+            t.missing = meta.is_none();
+            if queued.contains(&t.id) {
+                t.analyzed = 3;
+            } else if t.analyzed == 3 {
+                t.analyzed = 0;
+            }
+            // The audio file changed since Recordbox analysed it (size or modification time differ
+            // from the stamp taken then): its waveform no longer fits.
+            if let (Some(m), Some(stamp)) = (meta, stamps.get(&t.id)) {
+                if t.analyzed == 1 && !t.grid_locked && media_stamp(&m) != *stamp {
+                    replaced.push(t.id);
+                }
+            }
+        }
+        self.index = self.tracks.iter().enumerate().map(|(i, t)| (t.id, i)).collect();
+        self.list_dirty = true;
+        crate::key_nn_app::refresh(self);
+        if !replaced.is_empty() {
+            for &id in &replaced {
+                crate::key_nn_app::forget(self, id);
+            }
+            // Waveform and gain are measured again; the grid (possibly edited by hand, and a tag
+            // edit in another program also changes the size) is kept for the user to check.
+            self.toast(format!("{} audio file(s) changed on disk since they were analysed. Their waveforms are being measured again; check their beat grids.", replaced.len()));
+            self.queue_analysis(&replaced, true, AnalysisKind::RefreshAudio);
+        }
+    }
+    /// Move a playlist/folder before or after `target`, or into `target` when it is a folder.
+    /// Refuses to put a folder inside itself or one of its own subfolders.
+    pub fn drop_node(&mut self, id: i64, target: i64, zone: i8) {
+        // (Advanced > Browse > Library Protection.)
+        if crate::prefs_bridge::library_protected(self) {
+            return;
+        }
+        if id == target {
+            return;
+        }
+        let Some(t) = self.node(target).cloned() else { return };
+        let (parent, seq) = if zone == 0 && t.kind == NodeKind::Folder {
+            (t.id, self.nodes.iter().filter(|n| n.parent == t.id).count() as i64)
+        } else if zone < 0 {
+            (t.parent, t.seq)
+        } else {
+            (t.parent, t.seq + 1)
+        };
+        let mut p = parent;
+        while p != 0 {
+            if p == id {
+                self.toast_err("A folder cannot be moved into itself.");
+                return;
+            }
+            p = self.node(p).map(|n| n.parent).unwrap_or(0);
+        }
+        let _ = self.db.move_node(id, parent, seq);
+        // Renumber the destination's children so their order stays contiguous.
+        if let Ok(all) = self.db.playlists() {
+            let mut kids: Vec<_> = all.into_iter().filter(|n| n.parent == parent).collect();
+            kids.sort_by_key(|n| (n.seq, n.id != id));
+            for (i, n) in kids.iter().enumerate() {
+                let _ = self.db.conn.execute("UPDATE playlists SET seq=?2 WHERE id=?1", rusqlite::params![n.id, i as i64]);
+            }
+        }
+        if zone == 0 && t.kind == NodeKind::Folder {
+            self.expanded.insert(t.id);
+        }
+        self.reload_playlists();
+    }
+
+    pub fn reload_playlists(&mut self) {
+        self.nodes = self.db.playlists().unwrap_or_default();
+        self.node_counts = self.db.playlist_counts().unwrap_or_default();
+        self.list_dirty = true;
+    }
+    pub fn reload_tags(&mut self) {
+        self.mytags = self.db.mytags().unwrap_or_default();
+        self.track_tags = self.db.track_tags().unwrap_or_default();
+        self.list_dirty = true;
+    }
+
+    pub fn track(&self, id: i64) -> Option<&Track> {
+        self.index.get(&id).map(|i| &self.tracks[*i])
+    }
+    pub fn track_mut(&mut self, id: i64) -> Option<&mut Track> {
+        crate::ui_feel::tracks_touched();
+        let i = *self.index.get(&id)?;
+        Some(&mut self.tracks[i])
+    }
+    /// Save a track without recording an undo step (analysis, sync and other system updates).
+    pub fn save_track_quiet(&mut self, id: i64) {
+        if let Some(t) = self.track(id).cloned() {
+            let mut t = t;
+            if t.analyzed == 3 {
+                t.analyzed = 0;
+            }
+            let _ = self.db.update_track(&t);
+        }
+        self.list_dirty = true;
+    }
+
+    pub fn save_track(&mut self, id: i64) {
+        // The database still holds the previous values: keep them for Undo.
+        if let Some(before) = self.db.track(id) {
+            if self.track(id).map(|t| format!("{t:?}") != format!("{before:?}")).unwrap_or(false) {
+                self.record(Edit::Track { before });
+            }
+        }
+        if let Some(t) = self.track(id).cloned() {
+            let mut t = t;
+            if t.analyzed == 3 {
+                t.analyzed = 0;
+            }
+            let _ = self.db.update_track(&t);
+        }
+        self.list_dirty = true;
+    }
+
+    pub fn node(&self, id: i64) -> Option<&PlaylistNode> {
+        self.nodes.iter().find(|n| n.id == id)
+    }
+
+    // ------------------------------------------------------------------ list
+    pub fn smart_tracks(&self, rule: &SmartRule) -> Vec<i64> {
+        let today = crate::smart::today_days();
+        let empty = HashSet::new();
+        self.tracks
+            .iter()
+            .filter(|t| crate::smart::matches(rule, t, self.track_tags.get(&t.id).unwrap_or(&empty), today))
+            .map(|t| t.id)
+            .collect()
+    }
+
+    pub fn view_tracks(&self) -> Vec<i64> {
+        self.view_tracks_of(&self.view)
+    }
+
+    /// Tracks of any list view (the main browser's or the sub-browser's).
+    pub fn view_tracks_of(&self, view: &View) -> Vec<i64> {
+        match view {
+            View::Collection => self.tracks.iter().map(|t| t.id).collect(),
+            View::Playlist(id) => match self.node(*id) {
+                Some(n) if n.kind == NodeKind::Smart => n.smart.as_ref().map(|r| self.smart_tracks(r)).unwrap_or_default(),
+                Some(n) if n.kind == NodeKind::Folder => {
+                    let mut out = vec![];
+                    let mut seen = HashSet::new();
+                    self.folder_tracks(n.id, &mut out, &mut seen);
+                    out
+                }
+                Some(_) => self.db.playlist_tracks(*id).unwrap_or_default().into_iter().filter(|t| self.index.contains_key(t)).collect(),
+                None => vec![],
+            },
+            View::Device { .. } | View::DeviceHistory { .. } | View::Explorer(_) | View::Source { .. } => vec![],
+            View::Sampler(_) => vec![],
+            View::History(id) => self.db.history_tracks(*id).unwrap_or_default().into_iter().filter(|t| self.index.contains_key(t)).collect(),
+            View::TagList => self.ext.tag_list.iter().copied().filter(|t| self.index.contains_key(t)).collect(),
+            View::Matching => self.related_source().map(|s| self.matching_of(s)).unwrap_or_default(),
+            View::Related => self.related_tracks(),
+            View::Suggest(kind) => self.related_source().map(|s| self.suggestions(s, 0, *kind).into_iter().map(|x| x.0).collect()).unwrap_or_default(),
+            View::Category { field, value } => self
+                .tracks
+                .iter()
+                .filter(|t| &Self::category_value(t, *field) == value)
+                .map(|t| t.id)
+                .collect(),
+        }
+    }
+
+    /// The value a track has for one Collection category (Date Added is grouped by day).
+    pub fn category_value(t: &Track, field: u8) -> String {
+        match field {
+            0 => t.date_added.get(..10).unwrap_or(&t.date_added).to_string(),
+            1 => t.genre.trim().to_string(),
+            2 => t.artist.trim().to_string(),
+            _ => t.album.trim().to_string(),
+        }
+    }
+
+    /// Track the Related Tracks list is built around: the loaded track, else the selection.
+    pub fn related_source(&self) -> Option<i64> {
+        self.deck.track.or_else(|| self.anchor_id).or_else(|| self.selected.iter().next().copied())
+    }
+
+    /// Tracks matching the Related Tracks rules for the source track, best matches first.
+    pub fn related_tracks(&self) -> Vec<i64> {
+        self.related_source().map(|s| self.related_tracks_of(s)).unwrap_or_default()
+    }
+
+    /// The same for any source track.
+    pub fn related_tracks_of(&self, src: i64) -> Vec<i64> {
+        let Some(src) = self.track(src).cloned() else { return vec![] };
+        let r = &self.prefs.related;
+        let mut out: Vec<(i64, i64)> = self
+            .tracks
+            .iter()
+            .filter(|t| t.id != src.id && !t.missing)
+            .filter_map(|t| {
+                let mut score = 0i64;
+                if r.matching && !self.is_match(src.id, t.id) {
+                    return None;
+                }
+                if r.key > 0 {
+                    let d = key_distance(src.key, t.key)?;
+                    if d > r.key as i32 - 1 {
+                        return None;
+                    }
+                    score += (4 - d as i64) * 100;
+                }
+                if r.bpm {
+                    if src.bpm <= 0.0 || t.bpm <= 0.0 {
+                        return None;
+                    }
+                    let best = [t.bpm, t.bpm * 2.0, t.bpm / 2.0].iter().map(|b| ((b - src.bpm) / src.bpm * 100.0).abs()).fold(f64::MAX, f64::min);
+                    if best > r.bpm_pct {
+                        return None;
+                    }
+                    score += (100.0 - best * 10.0).max(0.0) as i64;
+                }
+                let same = |a: &str, b: &str| !a.trim().is_empty() && a.trim().eq_ignore_ascii_case(b.trim());
+                if r.genre && !same(&src.genre, &t.genre) {
+                    return None;
+                }
+                if r.artist && !same(&src.artist, &t.artist) {
+                    return None;
+                }
+                if r.label && !same(&src.label, &t.label) {
+                    return None;
+                }
+                if r.color && (src.color == 0 || src.color != t.color) {
+                    return None;
+                }
+                if r.rating && t.rating < src.rating {
+                    return None;
+                }
+                Some((t.id, score))
+            })
+            .collect();
+        out.sort_by(|a, b| b.1.cmp(&a.1));
+        out.into_iter().map(|x| x.0).collect()
+    }
+
+    fn folder_tracks(&self, id: i64, out: &mut Vec<i64>, seen: &mut HashSet<i64>) {
+        for n in self.nodes.iter().filter(|n| n.parent == id) {
+            match n.kind {
+                NodeKind::Folder => self.folder_tracks(n.id, out, seen),
+                NodeKind::Smart => {
+                    for t in n.smart.as_ref().map(|r| self.smart_tracks(r)).unwrap_or_default() {
+                        if seen.insert(t) {
+                            out.push(t);
+                        }
+                    }
+                }
+                NodeKind::Playlist => {
+                    for t in self.db.playlist_tracks(n.id).unwrap_or_default() {
+                        if self.index.contains_key(&t) && seen.insert(t) {
+                            out.push(t);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    pub fn is_manual_playlist(&self) -> Option<i64> {
+        match self.view {
+            View::Playlist(id) => self.node(id).filter(|n| n.kind == NodeKind::Playlist).map(|n| n.id),
+            _ => None,
+        }
+    }
+
+    pub fn tag_text(&self, id: i64) -> String {
+        let names: HashMap<i64, &str> = self.mytags.iter().map(|t| (t.id, t.name.as_str())).collect();
+        let mut v: Vec<&str> = self.track_tags.get(&id).map(|s| s.iter().filter_map(|x| names.get(x).copied()).collect()).unwrap_or_default();
+        v.sort();
+        v.join(", ")
+    }
+
+    pub fn rebuild_list(&mut self) {
+        if self.edit.attr_filter.is_some() && crate::ui_edit::attributes_available(self) {
+            crate::ui_edit::edited_set(self);
+            self.track_types_ready();
+        }
+        self.related_built_for = self.related_source();
+        let base = self.view_tracks();
+        let order: HashMap<i64, usize> = base.iter().enumerate().map(|(i, t)| (*t, i)).collect();
+        let q = crate::smart::fold(self.search.trim());
+        let words: Vec<&str> = q.split_whitespace().collect();
+        // My Tag names once for the whole pass (not once per track looked at).
+        let tag_names: HashMap<i64, &str> = self.mytags.iter().map(|t| (t.id, t.name.as_str())).collect();
+        let tag_text = |id: i64| -> String {
+            let mut v: Vec<&str> = self.track_tags.get(&id).map(|s| s.iter().filter_map(|x| tag_names.get(x).copied()).collect()).unwrap_or_default();
+            v.sort();
+            v.join(", ")
+        };
+        let mut v: Vec<i64> = base
+            .into_iter()
+            .filter(|id| {
+                let Some(t) = self.track(*id) else { return false };
+                if !words.is_empty() {
+                    let hay = match self.prefs.search_scope {
+                        1 => crate::smart::fold(&t.display_title()),
+                        2 => crate::smart::fold(&format!("{} {} {}", t.artist, t.remixer, t.original_artist)),
+                        3 => crate::smart::fold(&t.album),
+                        4 => crate::smart::fold(&t.genre),
+                        5 => crate::smart::fold(&t.label),
+                        6 => crate::smart::fold(&t.comment),
+                        7 => crate::smart::fold(&tag_text(t.id)),
+                        _ => crate::smart::fold(&format!(
+                        "{} {} {} {} {} {} {} {} {} {} {}",
+                        t.display_title(),
+                        t.artist,
+                        t.album,
+                        t.genre,
+                        t.label,
+                        t.remixer,
+                        t.comment,
+                        t.composer,
+                        t.mix_name,
+                        format!("{} {}", t.key_label(self.prefs.key_alnum), key_name(t.key, self.prefs.key_alnum)),
+                        tag_text(t.id)
+                    )),
+                    };
+                    if !words.iter().all(|w| hay.contains(w)) {
+                        return false;
+                    }
+                }
+                if !crate::ui_edit::attribute_pass(self, t.id) {
+                    return false;
+                }
+                if self.filter_open {
+                    if !crate::library_ext::filter_pass(&self.ext.filter, t) {
+                        return false;
+                    }
+                    if self.ext.filter.tags_on && !self.filter_tags.is_empty() {
+                        let empty = HashSet::new();
+                        let tt = self.track_tags.get(&t.id).unwrap_or(&empty);
+                        let ok = if self.filter_tags_all { self.filter_tags.iter().all(|x| tt.contains(x)) } else { self.filter_tags.iter().any(|x| tt.contains(x)) };
+                        if !ok {
+                            return false;
+                        }
+                    }
+                }
+                true
+            })
+            .collect();
+        // Column browser: each column lists the values left after the columns to its left.
+        if self.prefs.column_browser {
+            let field = |t: &Track, i: usize| -> String {
+                match i {
+                    0 => t.genre.trim().to_string(),
+                    1 => t.artist.trim().to_string(),
+                    _ => t.album.trim().to_string(),
+                }
+            };
+            let mut values: [Vec<(String, usize)>; 3] = Default::default();
+            for i in 0..3 {
+                let mut counts: HashMap<String, usize> = HashMap::new();
+                for id in &v {
+                    if let Some(t) = self.track(*id) {
+                        *counts.entry(field(t, i)).or_default() += 1;
+                    }
+                }
+                let mut list: Vec<(String, usize)> = counts.into_iter().collect();
+                list.sort_by(|a, b| (a.0.is_empty(), crate::smart::fold(&a.0)).cmp(&(b.0.is_empty(), crate::smart::fold(&b.0))));
+                // A selection that no longer exists here falls back to All.
+                if let Some(sel) = &self.colbrowse[i] {
+                    if !list.iter().any(|(x, _)| x == sel) {
+                        self.colbrowse[i] = None;
+                    }
+                }
+                if let Some(sel) = self.colbrowse[i].clone() {
+                    v.retain(|id| self.track(*id).map(|t| field(t, i) == sel).unwrap_or(false));
+                }
+                values[i] = list;
+            }
+            self.colbrowse_values = values;
+        }
+        let col = self.prefs.sort_col;
+        let asc = self.prefs.sort_asc;
+        let alnum = self.prefs.key_alnum;
+        if col == Col::Key {
+            let source = self.related_built_for.filter(|_| self.view == View::Related)
+                .and_then(|id| self.track(id)).map(|t| t.key_label(alnum)).unwrap_or_default();
+            key_order::sort(&mut v, asc, &source, |id| self.track(id).map(|t| t.key_label(alnum)).unwrap_or_default());
+            self.install_list(v, &order);
+            return;
+        }
+        let tagtexts: HashMap<i64, String> = if col == Col::MyTag { v.iter().map(|id| (*id, tag_text(*id))).collect() } else { HashMap::new() };
+        // Text columns compare case- and accent-folded text: fold each row's text once, not
+        // twice per comparison.
+        let folded: HashMap<i64, String> = v
+            .iter()
+            .filter_map(|id| {
+                let t = self.track(*id)?;
+                let text = match col {
+                    Col::Title => t.display_title(),
+                    Col::Artist => t.artist.clone(),
+                    Col::Album => t.album.clone(),
+                    Col::Genre => t.genre.clone(),
+                    Col::Comments => t.comment.clone(),
+                    Col::Label => t.label.clone(),
+                    Col::Remixer => t.remixer.clone(),
+                    Col::OriginalArtist => t.original_artist.clone(),
+                    Col::Composer => t.composer.clone(),
+                    Col::FileName => t.file_name(),
+                    Col::MixName => t.mix_name.clone(),
+                    Col::AlbumArtist => t.album_artist.clone(),
+                    Col::Grouping => t.grouping.clone(),
+                    Col::Lyricist => t.lyricist.clone(),
+                    Col::Message => t.message.clone(),
+                    _ => return None,
+                };
+                Some((*id, crate::smart::fold(&text)))
+            })
+            .collect();
+        v.sort_by(|a, b| {
+            if let (Some(x), Some(y)) = (folded.get(a), folded.get(b)) {
+                let o = x.cmp(y);
+                let o = if asc { o } else { o.reverse() };
+                return o.then(order[a].cmp(&order[b]));
+            }
+            let ta = self.track(*a).unwrap();
+            let tb = self.track(*b).unwrap();
+            use std::cmp::Ordering;
+            let tc = |x: &str, y: &str| crate::smart::fold(x).cmp(&crate::smart::fold(y));
+            let fc = |x: f64, y: f64| x.partial_cmp(&y).unwrap_or(Ordering::Equal);
+            let o = match col {
+                Col::Num | Col::Status | Col::Preview | Col::Artwork => order[a].cmp(&order[b]),
+                Col::Title => tc(&ta.display_title(), &tb.display_title()),
+                Col::Artist => tc(&ta.artist, &tb.artist),
+                Col::Album => tc(&ta.album, &tb.album),
+                Col::Genre => tc(&ta.genre, &tb.genre),
+                Col::Bpm => fc(ta.bpm, tb.bpm),
+                Col::Rating => ta.rating.cmp(&tb.rating),
+                Col::Time => fc(ta.duration, tb.duration),
+                // By the label on screen (an imported spelling such as "1A" is shown whatever
+                // notation is chosen here, and used to be sorted by the note name under it).
+                Col::Key => unreachable!("sorted by key label above"),
+                Col::DateAdded => ta.date_added.cmp(&tb.date_added).then(ta.id.cmp(&tb.id)),
+                Col::Color => ta.color.cmp(&tb.color),
+                Col::Comments => tc(&ta.comment, &tb.comment),
+                Col::Label => tc(&ta.label, &tb.label),
+                Col::Remixer => tc(&ta.remixer, &tb.remixer),
+                Col::OriginalArtist => tc(&ta.original_artist, &tb.original_artist),
+                Col::Composer => tc(&ta.composer, &tb.composer),
+                Col::Year => ta.year.cmp(&tb.year),
+                Col::Bitrate => ta.bitrate.cmp(&tb.bitrate),
+                Col::SampleRate => ta.sample_rate.cmp(&tb.sample_rate),
+                Col::FileType => ta.file_type.cmp(&tb.file_type),
+                Col::Size => ta.file_size.cmp(&tb.file_size),
+                Col::Location => ta.path.cmp(&tb.path),
+                Col::FileName => tc(&ta.file_name(), &tb.file_name()),
+                Col::PlayCount => ta.play_count.cmp(&tb.play_count),
+                Col::MixName => tc(&ta.mix_name, &tb.mix_name),
+                Col::TrackNumber => ta.track_no.cmp(&tb.track_no),
+                Col::MyTag => tagtexts.get(a).cmp(&tagtexts.get(b)),
+                Col::ReleaseDate => ta.release_date.cmp(&tb.release_date),
+                Col::AlbumArtist => tc(&ta.album_artist, &tb.album_artist),
+                Col::DiscNumber => ta.disc_no.cmp(&tb.disc_no),
+                Col::Bitdepth => ta.bit_depth.cmp(&tb.bit_depth),
+                Col::Grouping => tc(&ta.grouping, &tb.grouping),
+                Col::Lyricist => tc(&ta.lyricist, &tb.lyricist),
+                Col::Message => tc(&ta.message, &tb.message),
+                Col::HotCue => self.cue_counts.get(a).map(|c| c.0).cmp(&self.cue_counts.get(b).map(|c| c.0)),
+                Col::DateCreated => ta.date_created.cmp(&tb.date_created),
+            };
+            let o = if asc { o } else { o.reverse() };
+            o.then(order[a].cmp(&order[b]))
+        });
+        self.install_list(v, &order);
+    }
+
+    fn install_list(&mut self, v: Vec<i64>, order: &HashMap<i64, usize>) {
+        self.ext.list_num = v.iter().map(|id| order[id] + 1).collect();
+        self.list = v;
+        let idx = &self.index;
+        self.selected.retain(|id| idx.contains_key(id));
+        self.anchor = self.anchor_id.and_then(|id| self.list.iter().position(|x| *x == id));
+        self.list_dirty = false;
+    }
+
+    /// Phrases for the loaded track, worked out on a background thread: rekordbox's own while
+    /// its grid is unchanged, else analysed from the decoded audio on the current grid.
+    fn start_deck_phrases(&mut self, a: Arc<crate::audio::DeckAnalysis>) {
+        let Some(id) = self.deck.track else { return };
+        // Phrases edited with PHRASE EDIT take the place of analysed ones.
+        if let Some(st) = self.stored_phrases(id) {
+            self.deck.phrases = Some(st);
+            self.deck.x.phrases_edited = true;
+            return;
+        }
+        self.deck.x.phrases_edited = false;
+        if !self.prefs.phrase_analysis {
+            return;
+        }
+        let Some(path) = self.track(id).map(|t| t.path.clone()) else { return };
+        let (key, bpm) = self.track(id).map(|t| (crate::phrase::key_input(t), t.bpm)).unwrap_or((-1, 0.0));
+        let map: HashMap<String, String> = self.db.setting("rb_anlz").and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+        let base = map.get(&path).map(std::path::PathBuf::from);
+        let grid = self.deck.grid.clone();
+        let beats = self.deck.beats.clone();
+        let (tx, rx) = crossbeam_channel::bounded(1);
+        let ctx = self.ctx.clone();
+        std::thread::spawn(move || {
+            let from_rb = base.and_then(|b| {
+                let same = crate::rbimport::read_pqtz_grid(&b.with_extension("DAT")).map(|r| grids_match(&r, &grid)).unwrap_or(false);
+                if !same {
+                    return None;
+                }
+                crate::export::anlz::read_sections(&b.with_extension("EXT")).get("PSSI").and_then(|s| crate::phrase::parse(s))
+            });
+            let r = from_rb.or_else(|| if beats.is_empty() { None } else { crate::phrase::analyze_audio(a.samples(&path), &beats, bpm, key) });
+            let _ = tx.send((id, r));
+            ctx.request_repaint();
+        });
+        self.deck.phrases_rx = Some(rx);
+    }
+
+    /// Vocal detection for the loaded track when neither rekordbox nor an earlier run has it.
+    fn start_deck_vocal(&mut self, a: Arc<crate::audio::DeckAnalysis>) {
+        if !self.prefs.vocal_analysis || self.deck.vocal.is_some() || self.screenshot.is_some() {
+            return;
+        }
+        // rekordbox's detector (CPU, about a second per track) unless PREPDECK_VOCAL=stems or
+        // rekordbox is not installed.
+        let rb = !crate::vocal_rb::use_stems();
+        // The stem model only when downloaded and with a GPU (about a minute per track there;
+        // much slower on the CPU).
+        if !rb && (!crate::stems::CATALOG.iter().any(crate::stems::model_ready) || !self.stem.hw.as_ref().map(|h| h.gpu).unwrap_or(false)) {
+            return;
+        }
+        let Some(id) = self.deck.track else { return };
+        if self.vocal_failed.contains(&id) {
+            return;
+        }
+        let path = self.track(id).map(|t| t.path.clone()).unwrap_or_default();
+        let (tx, rx) = crossbeam_channel::bounded(1);
+        let ctx = self.ctx.clone();
+        std::thread::spawn(move || {
+            let r = if rb {
+                crate::vocal_rb::analyse(a.samples(&path))
+            } else {
+                let a = &a.playback;
+                crate::stems::separate_vocals(&a.samples, a.sr, &mut |_| true).ok()
+                    .map(|v| crate::stems::vocal_levels(&v, &crate::stems::mono_44k(&a.samples, a.sr)))
+            };
+            let _ = tx.send((id, r));
+            ctx.request_repaint();
+        });
+        self.deck.vocal_rx = Some(rx);
+    }
+
+/// The audio device went away (unplugged, switched off): stop, say so once, and try to
+    /// reopen the chosen output (else the default) every two seconds until it works.
+    pub fn poll_audio_device(&mut self) {
+        if !self.player.lost.load(std::sync::atomic::Ordering::Relaxed) {
+            self.audio_retry = None;
+            return;
+        }
+        let (last, told) = self.audio_retry.unwrap_or((Instant::now() - std::time::Duration::from_secs(10), false));
+        if !told {
+            self.player.state.lock().playing = false;
+            self.toast_err("The audio output stopped working (device disconnected?). recordbox will reconnect when it is available.");
+        }
+        if last.elapsed() >= std::time::Duration::from_secs(2) {
+            // The system's default output: opening it needs no device search (which can block),
+            // so this never stalls the window. A chosen device is used again from the next launch
+            // or by picking it in Preferences > Audio.
+            match self.player.switch_device(None) {
+                Ok(()) => {
+                    self.audio_retry = None;
+                    self.toast("Audio output reconnected (system default output).");
+                    return;
+                }
+                Err(_) => self.audio_retry = Some((Instant::now(), true)),
+            }
+        } else {
+            self.audio_retry = Some((last, true));
+        }
+        self.ctx.request_repaint_after(std::time::Duration::from_secs(1));
+    }
+
+    pub fn poll_vocal(&mut self) {
+        crate::vocal_rb::backfill_poll(self);
+        let Some(rx) = &self.deck.vocal_rx else { return };
+        if let Ok((id, r)) = rx.try_recv() {
+            self.deck.vocal_rx = None;
+            if r.is_none() {
+                self.vocal_failed.insert(id);
+            }
+            if let Some(levels) = r {
+                let _ = self.db.save_vocal(id, &levels);
+                if self.deck.track == Some(id) {
+                    self.deck.vocal = Some(std::sync::Arc::new((crate::stems::VOCAL_HOP as f64 / 44100.0, levels)));
+                }
+            }
+        }
+    }
+
+    pub fn poll_phrases(&mut self) {
+        let Some(rx) = &self.deck.phrases_rx else { return };
+        if let Ok((id, r)) = rx.try_recv() {
+            self.deck.phrases_rx = None;
+            if self.deck.track == Some(id) {
+                self.deck.phrases = r;
+            }
+        }
+    }
+
+    /// rekordbox's PWV7 (detail) and PWV6 (overview) 3-band waveforms for an audio file.
+    fn rb_waveforms(&self, path: &str) -> Option<crate::model::BandWave> {
+        let map: HashMap<String, String> = self.db.setting("rb_anlz").and_then(|s| serde_json::from_str(&s).ok())?;
+        let base = std::path::PathBuf::from(map.get(path)?);
+        let sec = crate::export::anlz::read_sections(&base.with_extension("2EX"));
+        let triples = |s: &Vec<u8>| -> Option<Vec<[u8; 3]>> {
+            let hlen = u32::from_be_bytes(s.get(4..8)?.try_into().ok()?) as usize;
+            let n = u32::from_be_bytes(s.get(16..20)?.try_into().ok()?) as usize;
+            let body = s.get(hlen..hlen + n * 3)?;
+            Some(body.chunks_exact(3).map(|c| [c[0], c[1], c[2]]).collect())
+        };
+        let detail = triples(sec.get("PWV7")?)?;
+        let overview = triples(sec.get("PWV6")?)?;
+        Some(std::sync::Arc::new((detail, overview)))
+    }
+
+/// rekordbox's vocal detection for this audio file (PVDI in the .2EX file: a u16 hop in
+    /// samples and u16 sample rate, then one level 0–4 per hop).
+    fn rb_vocals(&self, path: &str) -> Option<std::sync::Arc<(f64, Vec<u8>)>> {
+        let map: HashMap<String, String> = self.db.setting("rb_anlz").and_then(|s| serde_json::from_str(&s).ok())?;
+        let base = std::path::PathBuf::from(map.get(path)?);
+        let sec = crate::export::anlz::read_sections(&base.with_extension("2EX"));
+        parse_pvdi(sec.get("PVDI")?)
+    }
+
+    /// Point the selection anchor at row `i` of the current list.
+    pub fn set_anchor(&mut self, i: usize) {
+        self.anchor = Some(i);
+        self.anchor_id = self.list.get(i).copied();
+    }
+
+    pub fn set_view(&mut self, v: View) {
+        if self.view != v {
+            self.edit.attr_popup = false;
+            self.view = v;
+            self.colbrowse = Default::default();
+            let manual = matches!(self.view, View::History(_) | View::TagList | View::Suggest(_)) || matches!(self.view, View::Playlist(id) if self.node(id).map(|n| n.kind == NodeKind::Playlist).unwrap_or(false));
+            // Switch to the other column set and sort when moving between playlists and the
+            // rest; each keeps the user's own choices.
+            if manual != self.prefs.columns_for_playlist {
+                let p = &mut self.prefs;
+                std::mem::swap(&mut p.columns, &mut p.columns_other);
+                let cur = (p.sort_col, p.sort_asc);
+                (p.sort_col, p.sort_asc) = p.sort_other;
+                p.sort_other = cur;
+                p.columns_for_playlist = manual;
+                if manual && !p.columns.contains(&Col::Num) {
+                    p.columns.insert(0, Col::Num);
+                }
+                if !manual {
+                    p.columns.retain(|c| *c != Col::Num);
+                    if p.sort_col == Col::Num {
+                        p.sort_col = Col::DateAdded;
+                        p.sort_asc = false;
+                    }
+                }
+            }
+            self.list_dirty = true;
+            self.anchor = None;
+            self.anchor_id = None;
+        }
+    }
+
+    // ------------------------------------------------------------------ import
+    pub fn import_paths(&mut self, paths: Vec<std::path::PathBuf>, to_playlist: Option<i64>) {
+        if crate::prefs_bridge::import_protected(self) {
+            return;
+        }
+        if paths.is_empty() {
+            return;
+        }
+        self.import_to_playlist = to_playlist;
+        self.import_count = 0;
+        self.importing = Some(spawn_import(paths, self.ctx.clone()));
+    }
+
+    pub(crate) fn import_new_track(&self, mut t: Track) -> anyhow::Result<i64> {
+        t.autoload_hotcue = self.prefs.hot_cue_auto_load_on_import;
+        crate::sampler_lib::pack_grid::insert_imported(&self.db, t)
+    }
+
+    pub fn poll_import(&mut self) {
+        let Some(rx) = self.importing.clone() else { return };
+        let mut added = vec![];
+        let mut finished = false;
+        while let Ok(m) = rx.try_recv() {
+            match m {
+                Some(t) => {
+                    if let Some(id) = self.db.track_by_path(&t.path) {
+                        added.push(id);
+                        continue;
+                    }
+                    if let Ok(id) = self.import_new_track(t) {
+                        added.push(id);
+                        self.import_count += 1;
+                    }
+                }
+                None => finished = true,
+            }
+        }
+        if !added.is_empty() {
+            self.reload_tracks();
+            if let Some(pl) = self.import_to_playlist {
+                let mut cur = self.db.playlist_tracks(pl).unwrap_or_default();
+                for a in &added {
+                    if !cur.contains(a) {
+                        cur.push(*a);
+                    }
+                }
+                let _ = self.db.set_playlist_tracks(pl, &cur);
+                self.reload_playlists();
+            }
+            if self.prefs.auto_analysis {
+                let todo: Vec<i64> = added.iter().copied().filter(|id| self.track(*id).map(|t| t.analyzed == 0).unwrap_or(false)).collect();
+                self.analyze(&todo, false);
+            }
+        }
+        if finished {
+            self.importing = None;
+            let n = self.import_count;
+            self.toast(format!("{n} track(s) added to the collection"));
+            if let Some(p) = self.load_after_import.take() {
+                if let Some(id) = self.db.track_by_path(&p) {
+                    self.load_track(id);
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ stems
+    /// Assess the hardware, settle on a model and download it if needed (background thread).
+    pub fn stems_init(&mut self) {
+        let tx = self.stem.tx.clone();
+        let ctx = self.ctx.clone();
+        let wanted = std::env::var("PREPDECK_STEM_MODEL").ok().or_else(|| self.prefs.stem_model.clone());
+        let auto = self.prefs.stems_auto_download;
+        let cancel = self.stem.cancel.clone();
+        let enabled = self.prefs.show_stems;
+        std::thread::spawn(move || {
+            let hw = crate::stems::assess();
+            let m = wanted.as_deref().and_then(crate::stems::spec).unwrap_or_else(|| crate::stems::choose(&hw));
+            let _ = tx.send(StemMsg::Hardware(hw, m.id.to_string()));
+            ctx.request_repaint();
+            // The engine (GPU kernels, model) is made ready now, off the path of the first
+            // separation (rekordbox loads its engine at start when STEMS is enabled).
+            if enabled && crate::stems::model_ready(m) {
+                let _ = crate::stems::warm_up(m);
+            }
+            if auto && !crate::stems::model_ready(m) {
+                let tx2 = tx.clone();
+                let ctx2 = ctx.clone();
+                let mut last = std::time::Instant::now();
+                let r = crate::stems::download(m, &mut |d, t, _| {
+                    if last.elapsed().as_millis() > 200 {
+                        let _ = tx2.send(StemMsg::Download(d, t));
+                        ctx2.request_repaint();
+                        last = std::time::Instant::now();
+                    }
+                }, &cancel);
+                let ok = r.is_ok();
+                let _ = tx.send(StemMsg::DownloadDone(r.map_err(|e| e.to_string())));
+                ctx.request_repaint();
+                if ok && enabled {
+                    let _ = crate::stems::warm_up(m);
+                }
+            }
+        });
+    }
+
+    pub fn stems_download(&mut self) {
+        let Some(m) = self.stem.model.as_deref().and_then(crate::stems::spec) else { return };
+        if self.stem.downloading.is_some() {
+            return;
+        }
+        self.stem.cancel.store(false, std::sync::atomic::Ordering::Relaxed);
+        self.stem.downloading = Some((0, 0));
+        self.stem.error = None;
+        let tx = self.stem.tx.clone();
+        let ctx = self.ctx.clone();
+        let cancel = self.stem.cancel.clone();
+        std::thread::spawn(move || {
+            let tx2 = tx.clone();
+            let ctx2 = ctx.clone();
+            let mut last = std::time::Instant::now();
+            let r = crate::stems::download(m, &mut |d, t, _| {
+                if last.elapsed().as_millis() > 200 {
+                    let _ = tx2.send(StemMsg::Download(d, t));
+                    ctx2.request_repaint();
+                    last = std::time::Instant::now();
+                }
+            }, &cancel);
+            let _ = tx.send(StemMsg::DownloadDone(r.map_err(|e| e.to_string())));
+            ctx.request_repaint();
+        });
+    }
+
+    /// Stems for a track that has just been loaded: the kept ones if this track was separated
+    /// before, else (as rekordbox does on every load while STEMS is on) a fresh separation in
+    /// the background, during which the original plays. A separation still running for a
+    /// track that is no longer on a deck is stopped.
+    fn stems_for_loaded(&mut self, id: i64) {
+        if let Some((sid, _)) = self.stem.separating {
+            if sid != id && !(0..self.deck_count()).any(|n| self.deck_of(n).track == Some(sid)) {
+                self.stem.cancel.store(true, std::sync::atomic::Ordering::Relaxed);
+                self.stem.separating = None;
+            }
+        }
+        if self.load_cached_stems(id) {
+            return;
+        }
+        let quiet = self.screenshot.is_some() && std::env::var("PREPDECK_SHOT_STEMS").is_err();
+        let ready = self.stem.model.as_deref().and_then(crate::stems::spec).map(crate::stems::model_ready).unwrap_or(false);
+        if self.prefs.show_stems && self.prefs.stems_auto_separate && ready && !quiet && self.deck.track == Some(id) {
+            self.separate_loaded();
+        }
+    }
+
+    /// Start reading a track's kept stems, if it has any (false: it has none).
+    fn load_cached_stems(&mut self, id: i64) -> bool {
+        let (Some(model), Some(t)) = (self.stem.model.clone(), self.track(id).cloned()) else { return false };
+        let path = crate::stems::cache_path(&t.path, &model);
+        if !path.exists() {
+            return false;
+        }
+        self.stem.loading = Some(id);
+        let tx = self.stem.tx.clone();
+        let ctx = self.ctx.clone();
+        std::thread::spawn(move || {
+            let r = crate::stems::load(&path).map(std::sync::Arc::new).map_err(|e| e.to_string());
+            let _ = tx.send(StemMsg::Done(id, r));
+            ctx.request_repaint();
+        });
+        true
+    }
+
+    /// Separate the loaded track (downloading the model first if it is missing).
+    pub fn separate_loaded(&mut self) {
+        let Some(id) = self.deck.track else { return };
+        if self.stem.separating.is_some() || self.stem.loading == Some(id) {
+            return;
+        }
+        let Some(m) = self.stem.model.as_deref().and_then(crate::stems::spec) else {
+            self.toast_err("Checking this computer for stem separation; try again in a moment.");
+            return;
+        };
+        if !crate::stems::model_ready(m) {
+            self.stem.pending = Some(id);
+            self.stems_download();
+            return;
+        }
+        let Some(t) = self.track(id).cloned() else { return };
+        self.stem.separating = Some((id, 0.0));
+        self.stem.error = None;
+        let tx = self.stem.tx.clone();
+        let ctx = self.ctx.clone();
+        // Each separation has its own stop flag, so stopping one (its track left the deck)
+        // cannot stop the next.
+        let cancel: std::sync::Arc<std::sync::atomic::AtomicBool> = Default::default();
+        self.stem.cancel = cancel.clone();
+        let cache_limit = self.prefs.stem_cache_gb as u64 * 1_000_000_000;
+        // The stretch under the playhead is separated first, then the hot cues' (seconds).
+        let cues: Vec<f64> = self.deck.cues.iter().filter(|c| c.kind == CueKind::Hot).map(|c| c.start).collect();
+        std::thread::spawn(move || {
+            let run = || -> anyhow::Result<std::sync::Arc<crate::stems::Stems>> {
+                let dec = crate::audio::decode_file(&t.path)?;
+                let tx2 = tx.clone();
+                let ctx2 = ctx.clone();
+                let live = std::sync::Arc::new(crate::stems::Live::for_track(&dec.samples, dec.sr));
+                live.set_cues(cues.iter().map(|c| (c.max(0.0) * crate::stems::htdemucs::SAMPLE_RATE as f64) as usize).collect());
+                let _ = tx.send(StemMsg::Live(id, live.clone()));
+                crate::stems::separate_live(m, &dec.samples, dec.sr, &live, &mut |p| {
+                    let _ = tx2.send(StemMsg::Progress(id, p));
+                    ctx2.request_repaint();
+                    !cancel.load(std::sync::atomic::Ordering::Relaxed)
+                })?;
+                let st = live.stems();
+                let kept = crate::stems::cache_path(&t.path, m.id);
+                let _ = crate::stems::save(&kept, &st);
+                crate::stems::trim_cache(cache_limit, &kept);
+                Ok(st)
+            };
+            let _ = tx.send(StemMsg::Done(id, run().map_err(|e| e.to_string())));
+            ctx.request_repaint();
+        });
+    }
+
+    pub fn stop_separation(&mut self) {
+        self.stem.cancel.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    /// Mute or unmute one part (source index: 0 drums, 1 bass, 2 other, 3 vocals).
+    pub fn toggle_stem(&mut self, src: usize) {
+        let have = self.player.state.lock().stems.is_some();
+        if !have {
+            self.separate_loaded();
+            return;
+        }
+        let mut st = self.player.state.lock();
+        st.stem_on[src] = !st.stem_on[src];
+    }
+
+    pub fn poll_stems(&mut self) {
+        self.poll_live_stems();
+        while let Ok(m) = self.stem.rx.try_recv() {
+            match m {
+                StemMsg::Hardware(hw, model) => {
+                    self.stem.model_ready = crate::stems::spec(&model).map(crate::stems::model_ready).unwrap_or(false);
+                    if self.prefs.stem_model.is_none() {
+                        self.prefs.stem_model = Some(model.clone());
+                        self.save_prefs();
+                    }
+                    self.stem.model = Some(model);
+                    self.stem.hw = Some(hw);
+                    if !self.stem.model_ready && self.prefs.stems_auto_download {
+                        self.stem.downloading = Some((0, 0));
+                    }
+                    if let Some(id) = self.deck.track {
+                        self.stems_for_loaded(id);
+                    }
+                }
+                StemMsg::Download(d, t) => self.stem.downloading = Some((d, t)),
+                StemMsg::DownloadDone(r) => {
+                    self.stem.downloading = None;
+                    match r {
+                        Ok(()) => {
+                            self.stem.model_ready = true;
+                            if let Some(id) = self.stem.pending.take() {
+                                if self.deck.track == Some(id) {
+                                    self.separate_loaded();
+                                }
+                            }
+                        }
+                        Err(e) if e == "stopped" => {
+                            self.stem.pending = None;
+                            self.stem.cancel.store(false, std::sync::atomic::Ordering::Relaxed);
+                        }
+                        Err(e) => {
+                            self.stem.error = Some(format!("Model download failed: {e}"));
+                            self.stem.pending = None;
+                        }
+                    }
+                }
+                StemMsg::Progress(id, p) => {
+                    // (Not for a separation that was stopped because its track left the deck.)
+                    if self.stem.separating.map(|s| s.0) == Some(id) {
+                        self.stem.separating = Some((id, p));
+                    }
+                }
+                StemMsg::Live(id, live) => {
+                    if let Some(n) = (0..self.deck_count()).find(|&n| self.deck_of(n).track == Some(id)) {
+                        let mut ps = self.player.decks[n as usize].lock();
+                        ps.stems = Some(live.stems());
+                        ps.stems_ready = Some(live.clone());
+                        drop(ps);
+                        self.stem.live = Some((id, live));
+                    }
+                }
+                StemMsg::Done(id, r) => {
+                    if self.stem.separating.map(|s| s.0) == Some(id) {
+                        self.stem.separating = None;
+                    }
+                    self.finish_live_stems(id, r.is_ok());
+                    if self.stem.loading == Some(id) {
+                        self.stem.loading = None;
+                    }
+                    match r {
+                        Ok(st) => {
+                            // Separated stems give vocal detection for free.
+                            if self.db.vocal(id).is_none() && st.len > 0 && crate::vocal_rb::use_stems() {
+                                let (l, r) = (&st.data[6 * st.len..7 * st.len], &st.data[7 * st.len..8 * st.len]);
+                                let mono: Vec<f32> = l.iter().zip(r).map(|(a, b)| 0.5 * (a + b)).collect();
+                                // The mix is the sum of the four stems.
+                                let mix: Vec<f32> = (0..st.len).map(|i| (0..8).map(|c| st.data[c * st.len + i]).sum::<f32>() * 0.5).collect();
+                                let levels = crate::stems::vocal_levels(&mono, &mix);
+                                let _ = self.db.save_vocal(id, &levels);
+                                if self.deck.track == Some(id) && self.deck.vocal.is_none() {
+                                    self.deck.vocal = Some(std::sync::Arc::new((crate::stems::VOCAL_HOP as f64 / 44100.0, levels)));
+                                }
+                            }
+                            if self.deck.track == Some(id) {
+                                let mut ps = self.player.state.lock();
+                                ps.stems = Some(st);
+                                ps.stems_ready = None;
+                            }
+                        }
+                        Err(e) if e == "stopped" => self.stem.cancel.store(false, std::sync::atomic::Ordering::Relaxed),
+                        Err(e) => self.stem.error = Some(format!("Stem separation failed: {e}")),
+                    }
+                }
+            }
+        }
+    }
+
+    /// Copy rekordbox's library into Recordbox's data folder and read the copy, off the UI thread.
+    /// rekordbox's own files are only read (byte copy), never opened by a database or written.
+    pub fn start_rekordbox_sync(&mut self) {
+        if self.rb_job.is_some() {
+            return;
+        }
+        let (tx, rx) = crossbeam_channel::bounded(1);
+        let ctx = self.ctx.clone();
+        let dest = crate::db::data_dir().join("rekordbox-copy");
+        std::thread::spawn(move || {
+            let _ = tx.send(crate::rbimport::load_installed(&dest));
+            ctx.request_repaint();
+        });
+        self.rb_job = Some(rx);
+    }
+
+    pub fn poll_rekordbox_sync(&mut self) {
+        let Some(rx) = &self.rb_job else { return };
+        let Ok(r) = rx.try_recv() else { return };
+        self.rb_job = None;
+        match r {
+            Ok(Some(lib)) => self.apply_rekordbox(lib),
+            Ok(None) => {}
+            Err(e) => self.toast_err(format!("Could not read the rekordbox library: {e}. It was not changed.")),
+        }
+    }
+
+    /// Merge a rekordbox library read from a snapshot. New tracks are added; a track that
+    /// rekordbox changed since the last sync gets rekordbox's metadata, grid, cues and My Tags;
+    /// one it did not change keeps any edits made in Recordbox. The playlist tree is mirrored
+    /// into the "rekordbox" folder, which is rebuilt on every sync.
+    pub fn apply_rekordbox(&mut self, lib: crate::rbimport::RbLibrary) {
+        // One transaction for the whole sync (much faster, and all-or-nothing).
+        let _ = self.db.conn.execute_batch("BEGIN");
+        let mut seen: HashMap<String, String> = self.db.setting("rb_sync_fingerprints").and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+        let first = seen.is_empty();
+        // A cue or My Tag edit changes the entire fingerprint. Keep the previous
+        // imported key separately so those changes don't undo a local Analyze Key.
+        let mut imported_keys: HashMap<String, String> = self.db.setting("rb_sync_key_labels").and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+        // My Tag categories and tags, matched by name.
+        let mut tag_id: HashMap<(String, String), i64> = HashMap::new();
+        let mut rb_tag_ids: HashSet<i64> = HashSet::new();
+        let existing = self.db.mytags().unwrap_or_default();
+        for (cat, tags) in &lib.tag_categories {
+            let cid = match existing.iter().find(|t| t.parent == 0 && &t.name == cat) {
+                Some(t) => t.id,
+                None => self.db.add_mytag(0, cat).unwrap_or(0),
+            };
+            for tg in tags {
+                let tid = match existing.iter().find(|t| t.parent == cid && &t.name == tg) {
+                    Some(t) => t.id,
+                    None => self.db.add_mytag(cid, tg).unwrap_or(0),
+                };
+                tag_id.insert((cat.clone(), tg.clone()), tid);
+                rb_tag_ids.insert(tid);
+            }
+        }
+        let (mut added, mut updated) = (0, 0);
+        let mut idmap: HashMap<String, i64> = HashMap::new();
+        // Where rekordbox's own analysis of each audio file lives (used by the USB export).
+        let mut rb_anlz: HashMap<String, String> = self.db.setting("rb_anlz").and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+        for rt in lib.tracks.iter() {
+            if let Some(b) = &rt.anlz_base {
+                rb_anlz.insert(rt.xt.track.path.clone(), b.to_string_lossy().to_string());
+            }
+        }
+        self.db.set_setting("rb_anlz", &serde_json::to_string(&rb_anlz).unwrap_or_default());
+        // Tracks the user removed from Recordbox stay removed.
+        let removed: HashSet<String> = self.db.setting("rb_removed_paths").and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+        let mut failed: Option<String> = None;
+        for rt in lib.tracks {
+            if removed.contains(&rt.xt.track.path) {
+                continue;
+            }
+            // known: synced before; changed: rekordbox edited it since the last sync.
+            let known = seen.contains_key(&rt.rb_id);
+            let changed = known && seen.get(&rt.rb_id) != Some(&rt.fingerprint);
+            let old_label = imported_keys.insert(rt.rb_id.clone(), rt.xt.track.key_text.clone());
+            let existing = self.db.track_by_path(&rt.xt.track.path);
+            // Libraries synced before the key's spelling was kept: fill it in once, where the
+            // stored key is still rekordbox's own (not analysed over or chosen by the user).
+            if let Some(mut t) = existing.filter(|_| known && !changed && old_label.is_none()).and_then(|id| self.db.track(id)) {
+                let rb = &rt.xt.track;
+                if key_analysis::backfill_spelling(&t, rb, self.keynn.stored.get(&t.id)) {
+                    t.key_text = rb.key_text.clone();
+                    let _ = self.db.update_track(&t);
+                    if let Some(m) = self.track_mut(t.id) {
+                        m.key_text = t.key_text.clone();
+                    }
+                }
+            }
+            let (id, fresh) = match existing {
+                None => {
+                    let mut t = rt.xt.track.clone();
+                    if t.sample_rate == 0 || t.duration <= 0.0 {
+                        let real = crate::importer::read_track(std::path::Path::new(&t.path));
+                        t.sample_rate = real.sample_rate;
+                        t.bit_depth = real.bit_depth;
+                        if t.duration <= 0.0 {
+                            t.duration = real.duration;
+                        }
+                        if t.artwork.is_empty() {
+                            t.artwork = real.artwork;
+                        }
+                    }
+                    match self.db.insert_track(&t) {
+                        Ok(id) => {
+                            added += 1;
+                            (id, true)
+                        }
+                        Err(e) => {
+                            failed.get_or_insert(e.to_string());
+                            continue;
+                        }
+                    }
+                }
+                Some(id) => (id, false),
+            };
+            let cur = self.track(id).cloned();
+            let locked = cur.as_ref().map(|t| t.grid_locked).unwrap_or(false);
+            if changed {
+                if let Some(cur) = &cur {
+                    let r = &rt.xt.track;
+                    let mut t = Track {
+                        id,
+                        analyzed: cur.analyzed,
+                        grid_locked: cur.grid_locked,
+                        gain_db: cur.gain_db,
+                        raw_samples: cur.raw_samples,
+                        missing: cur.missing,
+                        artwork: if r.artwork.is_empty() { cur.artwork.clone() } else { r.artwork.clone() },
+                        sample_rate: if r.sample_rate > 0 { r.sample_rate } else { cur.sample_rate },
+                        bit_depth: if r.bit_depth > 0 { r.bit_depth } else { cur.bit_depth },
+                        duration: if r.duration > 0.0 { r.duration } else { cur.duration },
+                        // A locked grid keeps its tempo.
+                        bpm: if locked { cur.bpm } else { r.bpm },
+                        ..r.clone()
+                    };
+                    key_analysis::preserve_on_sync(&mut t, cur, old_label.as_deref());
+                    if let Err(e) = self.db.update_track(&t) {
+                        failed.get_or_insert(e.to_string());
+                    }
+                    updated += 1;
+                }
+            }
+            let my_cues = if fresh { vec![] } else { self.db.cues(id).unwrap_or_default() };
+            let my_grid = if fresh { None } else { self.db.grid(id).filter(|g| !g.is_empty()) };
+            // Grid: new tracks and tracks without one get rekordbox's; a changed track gets it
+            // unless the grid is locked.
+            if let Some(g) = &rt.xt.grid {
+                if crate::export::beat_grid::should_sync(my_grid.as_ref(), g, known, changed, locked) {
+                    if let Err(e) = self.db.save_grid(id, g) {
+                        failed.get_or_insert(e.to_string());
+                    }
+                }
+            }
+            // Cues: new tracks and tracks without cues get rekordbox's; a changed track gets
+            // them only when rekordbox has some (Recordbox's are never wiped by an empty list).
+            if (fresh || my_cues.is_empty() || changed) && !(rt.xt.cues.is_empty() && !my_cues.is_empty()) {
+                if let Err(e) = self.db.replace_cues(id, &rt.xt.cues) {
+                    failed.get_or_insert(e.to_string());
+                }
+            }
+            // My Tags: rekordbox's are added; on a change in rekordbox, ones it removed are too.
+            let mine: HashSet<i64> = rt.tags.iter().filter_map(|k| tag_id.get(k).copied()).collect();
+            for t in &rb_tag_ids {
+                if mine.contains(t) {
+                    let _ = self.db.set_track_tag(id, *t, true);
+                } else if changed {
+                    let _ = self.db.set_track_tag(id, *t, false);
+                }
+            }
+            seen.insert(rt.rb_id.clone(), rt.fingerprint.clone());
+            idmap.insert(rt.rb_id, id);
+        }
+        self.db.set_setting("rb_sync_fingerprints", &serde_json::to_string(&seen).unwrap_or_default());
+        self.db.set_setting("rb_sync_key_labels", &serde_json::to_string(&imported_keys).unwrap_or_default());
+        // Playlists: rebuild the mirrored folder.
+        if let Some(old) = self.db.setting("rb_folder_id").and_then(|s| s.parse::<i64>().ok()) {
+            if self.db.playlists().map(|v| v.iter().any(|n| n.id == old)).unwrap_or(false) {
+                let _ = self.db.delete_node(old);
+            }
+        }
+        fn add_nodes(app: &mut App, parent: i64, nodes: &[crate::importer::XmlNode], idmap: &HashMap<String, i64>, tag_id: &HashMap<(String, String), i64>) {
+            for n in nodes {
+                if n.folder {
+                    let id = app.db.create_node(parent, &n.name, NodeKind::Folder, None).unwrap_or(0);
+                    add_nodes(app, id, &n.children, idmap, tag_id);
+                } else if let Some(rule) = &n.smart {
+                    // Intelligent playlist: My Tag conditions name their tag until now.
+                    let mut rule = rule.clone();
+                    let mut ok = true;
+                    for c in rule.conditions.iter_mut().filter(|c| c.field == crate::smart::Field::MyTag) {
+                        let found = c.value.strip_prefix('\u{1}').and_then(|v| v.split_once('\u{1f}')).and_then(|(cat, t)| tag_id.get(&(cat.to_string(), t.to_string())));
+                        match found {
+                            Some(id) => c.value = id.to_string(),
+                            None => ok = false,
+                        }
+                    }
+                    if ok {
+                        let _ = app.db.create_node(parent, &n.name, NodeKind::Smart, Some(&rule));
+                    }
+                } else {
+                    let id = app.db.create_node(parent, &n.name, NodeKind::Playlist, None).unwrap_or(0);
+                    let tr: Vec<i64> = n.track_keys.iter().filter_map(|k| idmap.get(k).copied()).collect();
+                    let _ = app.db.set_playlist_tracks(id, &tr);
+                }
+            }
+        }
+        if !lib.playlists.is_empty() || !lib.histories.is_empty() {
+            let root = self.db.create_node(0, "rekordbox", NodeKind::Folder, None).unwrap_or(0);
+            self.db.set_setting("rb_folder_id", &root.to_string());
+            add_nodes(self, root, &lib.playlists, &idmap, &tag_id);
+            if !lib.histories.is_empty() {
+                let h = self.db.create_node(root, "Histories", NodeKind::Folder, None).unwrap_or(0);
+                add_nodes(self, h, &lib.histories, &idmap, &tag_id);
+            }
+        }
+        if let Some(e) = failed {
+            let _ = self.db.conn.execute_batch("ROLLBACK");
+            self.toast_err(format!("The rekordbox library could not be synced ({e}). Nothing was changed."));
+            return;
+        }
+        if let Err(e) = self.db.conn.execute_batch("COMMIT") {
+            let _ = self.db.conn.execute_batch("ROLLBACK");
+            self.toast_err(format!("The rekordbox library could not be synced ({e}). Nothing was changed."));
+            return;
+        }
+        self.reload_all();
+        // The loaded track may have new cues or a new grid now.
+        if let Some(t) = self.deck.track {
+            self.deck.cues = self.db.cues(t).unwrap_or_default();
+            if let Some(g) = self.db.grid(t) {
+                self.set_deck_grid(g, false);
+            }
+            self.refresh_cue_counts(t);
+        }
+        let mut msg = if first {
+            format!("Loaded your rekordbox library: {added} tracks, with cues, grids, My Tags and playlists. rekordbox's own files were not changed.")
+        } else if added + updated > 0 {
+            format!("Synced from rekordbox: {added} new, {updated} updated.")
+        } else {
+            String::new()
+        };
+        if first && lib.not_local > 0 {
+            msg.push_str(&format!(" {} track(s) without a local file (streaming) were left out.", lib.not_local));
+        }
+        if first && lib.smart_lists > 0 {
+            msg.push_str(&format!(" {} intelligent playlist(s) use a condition recordbox doesn't have and were not copied.", lib.smart_lists));
+        }
+        if !msg.is_empty() {
+            self.toast(msg);
+        }
+        if added > 0 && self.prefs.auto_analysis {
+            // Waveforms and loudness are Recordbox's own; grids and keys from rekordbox are kept.
+            let todo: Vec<i64> = self.tracks.iter().filter(|t| t.analyzed == 0 && !t.missing).map(|t| t.id).collect();
+            self.analyze(&todo, false);
+        }
+    }
+
+    pub fn import_xml(&mut self, path: &std::path::Path) {
+        // Bounded size: a 100,000-track collection is a few hundred MB.
+        if std::fs::metadata(path).map(|m| m.len() > 1 << 30).unwrap_or(false) {
+            return self.toast_err("This file is larger than 1 GB, too large to be a collection file.");
+        }
+        let text = match std::fs::read_to_string(path) {
+            Ok(t) => t,
+            Err(e) => return self.toast_err(format!("Could not read the file: {e}")),
+        };
+        let lib = match crate::importer::parse_rekordbox_xml(&text) {
+            Ok(l) => l,
+            Err(e) => return self.toast_err(format!("This is not a readable collection file: {e}")),
+        };
+        let mut idmap: HashMap<String, i64> = HashMap::new();
+        let mut added = 0;
+        // All or nothing: one transaction, rolled back on the first database error.
+        let _ = self.db.conn.execute_batch("BEGIN");
+        let mut failed: Option<String> = None;
+        let mut note = |r: anyhow::Result<()>| {
+            if let Err(e) = r {
+                failed.get_or_insert(e.to_string());
+            }
+        };
+        for xt in lib.tracks {
+            let id = match self.db.track_by_path(&xt.track.path) {
+                Some(id) => id,
+                None => {
+                    let mut t = xt.track.clone();
+                    let real = crate::importer::read_track(std::path::Path::new(&t.path));
+                    if real.sample_rate > 0 {
+                        t.sample_rate = real.sample_rate;
+                        t.bit_depth = real.bit_depth;
+                        t.artwork = real.artwork;
+                        if t.duration <= 0.0 {
+                            t.duration = real.duration;
+                        }
+                    }
+                    if t.date_added.is_empty() {
+                        t.date_added = real.date_added;
+                    }
+                    match self.db.insert_track(&t) {
+                        Ok(id) => {
+                            added += 1;
+                            id
+                        }
+                        Err(e) => {
+                            note(Err(e));
+                            continue;
+                        }
+                    }
+                }
+            };
+            if let Some(g) = &xt.grid {
+                note(self.db.save_grid(id, g));
+            }
+            if !xt.cues.is_empty() {
+                note(self.db.replace_cues(id, &xt.cues));
+            }
+            // What the imported TEMPO/POSITION_MARK elements became, to tell later whether they
+            // were edited.
+            let mut extra = xt.extra.clone();
+            extra.grid_fp = crate::importer::grid_fingerprint(&self.db.grid(id));
+            extra.cues_fp = crate::importer::cues_fingerprint(&self.db.cues(id).unwrap_or_default());
+            if xt.grid.is_none() {
+                extra.tempo.clear();
+            }
+            if xt.cues.is_empty() {
+                extra.marks.clear();
+            }
+            note(self.db.set_xml_extra(id, &extra));
+            idmap.insert(xt.xml_id.clone(), id);
+        }
+        if let Some(e) = failed {
+            let _ = self.db.conn.execute_batch("ROLLBACK");
+            self.reload_all();
+            return self.toast_err(format!("The collection could not be imported ({e}). Nothing was changed."));
+        }
+        fn add_nodes(app: &mut App, parent: i64, nodes: &[crate::importer::XmlNode], idmap: &HashMap<String, i64>, missing: &mut usize) {
+            for n in nodes {
+                if n.folder {
+                    let id = app.db.create_node(parent, &n.name, NodeKind::Folder, None).unwrap_or(0);
+                    add_nodes(app, id, &n.children, idmap, missing);
+                } else {
+                    let id = app.db.create_node(parent, &n.name, NodeKind::Playlist, None).unwrap_or(0);
+                    // KeyType="1" playlists refer to tracks by file location.
+                    let tr: Vec<i64> = n.track_keys.iter().filter_map(|k| if n.by_location { app.db.track_by_path(k) } else { idmap.get(k).copied() }).collect();
+                    *missing += n.track_keys.len() - tr.len();
+                    let _ = app.db.set_playlist_tracks(id, &tr);
+                }
+            }
+        }
+        let mut missing_refs = 0usize;
+        if !lib.playlists.is_empty() {
+            let root = self.db.create_node(0, "Imported collection", NodeKind::Folder, None).unwrap_or(0);
+            add_nodes(self, root, &lib.playlists, &idmap, &mut missing_refs);
+        }
+        if let Err(e) = self.db.conn.execute_batch("COMMIT") {
+            let _ = self.db.conn.execute_batch("ROLLBACK");
+            self.reload_all();
+            return self.toast_err(format!("The collection could not be imported ({e}). Nothing was changed."));
+        }
+        self.reload_all();
+        let mut notes = lib.warnings.clone();
+        if missing_refs > 0 {
+            notes.push(format!("{missing_refs} playlist entr{} referred to tracks not in the collection and were left out", if missing_refs == 1 { "y" } else { "ies" }));
+        }
+        let extra = if notes.is_empty() { String::new() } else { format!(" Note: {}.", notes.join("; ")) };
+        self.toast(format!("Imported {added} new track(s) with their cues, grids and playlists. Original files were not changed.{extra}"));
+        if self.prefs.auto_analysis {
+            let todo: Vec<i64> = self.tracks.iter().filter(|t| t.analyzed == 0 && !t.missing).map(|t| t.id).collect();
+            self.analyze(&todo, false);
+        }
+    }
+
+    // ------------------------------------------------------------------ analysis
+    pub fn analyze(&mut self, ids: &[i64], force: bool) {
+        self.queue_analysis(ids, force, AnalysisKind::FillMissing);
+    }
+
+    /// Analyze Track replaces a stored grid only when BPM analysis is on
+    /// and the new grid has actually been measured.
+    pub fn reanalyze(&mut self, ids: &[i64]) {
+        self.queue_analysis(ids, true, AnalysisKind::Reanalyze);
+    }
+
+    pub fn analyze_key_tracks(&mut self, ids: &[i64]) {
+        self.queue_analysis(ids, true, AnalysisKind::KeyOnly);
+    }
+
+    fn queue_analysis(&mut self, ids: &[i64], force: bool, kind: AnalysisKind) {
+        let mut settings = self.analysis_settings();
+        if kind == AnalysisKind::KeyOnly {
+            settings.do_key = true;
+        }
+        for &id in ids {
+            let Some(t) = self.track(id) else { continue };
+            if t.missing || t.analyzed == 3 || (!force && t.analyzed == 1)
+                || (t.grid_locked && (t.analyzed == 1 || kind == AnalysisKind::KeyOnly)) {
+                continue;
+            }
+            let job = AnalysisJob::for_track(t, settings.clone(), kind, &self.db);
+            if kind == AnalysisKind::KeyOnly {
+                if !self.key_requested.insert(id) {
+                    continue;
+                }
+            } else if let Some(t) = self.track_mut(id) {
+                t.analyzed = 3;
+            }
+            self.pool.submit(job);
+            self.analysis_total += 1;
+        }
+        self.list_dirty = true;
+    }
+
+    pub fn poll_analysis(&mut self) {
+        while let Ok((job, reply)) = self.pool.rx.try_recv() {
+            self.analysis_done += 1;
+            match reply {
+                AnalysisReply::Key(r) => self.apply_key_job(job, r),
+                AnalysisReply::Track(r) => self.apply_analysis_result(job.track_id, r, Some(&job)),
+            }
+        }
+        if self.pool.pending.load(std::sync::atomic::Ordering::Relaxed) == 0 {
+            self.analysis_total = 0;
+            self.analysis_done = 0;
+            for n in crate::analysis::rb_hp::take_notes() {
+                self.toast(n);
+            }
+        }
+    }
+
+    pub fn apply_analysis(&mut self, id: i64, r: Result<crate::analysis::AnalysisResult, String>) {
+        self.apply_analysis_result(id, r, None);
+    }
+
+    fn apply_analysis_result(&mut self, id: i64, r: Result<crate::analysis::AnalysisResult, String>, job: Option<&AnalysisJob>) {
+        let Some(t) = self.track(id) else { return };
+        if job.is_some_and(|j| j.path != t.path) {
+            let status = self.db.track(id).filter(|t| t.analyzed != 3).map_or(0, |t| t.analyzed);
+            if let Some(t) = self.track_mut(id).filter(|t| t.analyzed == 3) {
+                t.analyzed = status;
+                self.list_dirty = true;
+            }
+            return;
+        }
+        let existing_grid = self.db.grid(id).filter(|g| !g.is_empty());
+        let grid_unchanged = job.is_none_or(|j| j.same_grid(existing_grid.as_ref()));
+        let key_unchanged = grid_unchanged && job.is_none_or(|j| j.same_key(t));
+        let refresh_key = job.is_some_and(|j| matches!(j.kind, AnalysisKind::Reanalyze | AnalysisKind::RefreshAudio));
+        let refresh_grid = job.is_some_and(|j| j.kind == AnalysisKind::Reanalyze && j.settings.do_grid);
+        // Earlier analysis means a stored waveform (a grid alone can come from an import).
+        let had_analysis = self.db.has_wave(id);
+        let keep_tag_key = self.prefs.keep_tag_key;
+        // Enhanced (beta) key analysis: both keys are kept (recorded at the end); the preference
+        // picks the one shown.
+        let key_nn_rec = r.as_ref().ok().and_then(|x| x.key_nn.map(|n| (x.key, n)));
+        let key_nn_prefs = self.prefs.key_nn.clone();
+        let mut key_nn_applied = false;
+        let mut locked_peak: Option<f32> = None;
+        let Some(t) = self.track_mut(id) else { return };
+        match r {
+            Err(e) => {
+                t.analyzed = if e == "stopped" { 0 } else { 2 };
+            }
+            Ok(res) if t.grid_locked && had_analysis => {
+                // Analysis Lock: a locked track keeps its grid, key, waveform and gain, whatever
+                // the job's queued state (the lock is checked here, when results arrive). Its
+                // measured peak is still recorded (for the optional peak cap).
+                locked_peak = Some(res.peak);
+                t.analyzed = 1;
+            }
+            Ok(res) => {
+                // The job's queued state can't tell this (analyze() marks every job queued).
+                let first_analysis = !had_analysis;
+                t.analyzed = 1;
+                t.duration = res.duration;
+                t.sample_rate = res.sample_rate;
+                t.raw_samples = res.raw_samples;
+                t.gain_db = res.gain_db;
+                let measured_peak = res.peak;
+                let replace_grid = refresh_grid && grid_unchanged && res.grid.as_ref().is_some_and(|g| !g.is_empty());
+                let keep_grid = t.grid_locked || !grid_unchanged || (existing_grid.is_some() && !replace_grid);
+                let res_key = crate::key_nn_app::chosen_key(&key_nn_prefs, res.key, res.key_nn);
+                let replace_tag = first_analysis && existing_grid.is_none() && !keep_tag_key;
+                key_nn_applied = key_unchanged && key_analysis::apply_track_key(t, res_key, refresh_key, replace_tag);
+                let mut save_grid = None;
+                if !keep_grid {
+                    if let Some(g) = res.grid {
+                        // On changing tempos the first beat can be in a
+                        // different range from the track as a whole. Keep
+                        // the tempo used by the fresh key decision on reload.
+                        t.bpm = key_analysis::track_tempo(res.bpm, &g);
+                        save_grid = Some(g);
+                    }
+                } else if let Some(g) = &existing_grid {
+                    if t.bpm <= 0.0 && g.first_bpm() > 0.0 {
+                        t.bpm = g.first_bpm();
+                    }
+                }
+                if let Ok(m) = std::fs::metadata(&t.path) {
+                    let _ = self.db.set_media_stamp(id, media_stamp(&m));
+                }
+                if measured_peak > 0.0 {
+                    let _ = self.db.set_peak(id, measured_peak);
+                }
+                let preview = res.wave.preview_bytes();
+                let _ = self.db.save_wave(id, &res.wave, &preview);
+                self.previews.insert(id, preview.into());
+                if let Some(v) = &res.vocal {
+                    let _ = self.db.save_vocal(id, v);
+                    if self.deck.track == Some(id) && self.deck.vocal.is_none() {
+                        self.deck.vocal = Some(std::sync::Arc::new((crate::vocal_rb::hop_seconds(), v.clone())));
+                    }
+                }
+                if let Some(g) = save_grid {
+                    // Place only on a newly saved grid, never on a stale job, an
+                    // imported grid, a locked track or an ordinary reanalysis.
+                    if self.db.save_grid(id, &g).is_ok() && first_analysis && existing_grid.is_none() {
+                        self.apply_analysis_cues(id, &g);
+                        if !self.prefs.manual_cues.enabled && self.prefs.memory_cue_first_beat {
+                            crate::prefs_ext::memory_cue_at_first_beat(self, id, &g);
+                        }
+                    }
+                }
+                // A worker can finish after the user changes active decks.
+                // Refresh every copy of the track, including instant doubles.
+                let decks: Vec<_> = (0..4).filter(|&d| self.deck_of(d).track == Some(id)).collect();
+                if !decks.is_empty() {
+                    let bands = self.track(id).and_then(|t| self.rb_waveforms(&t.path))
+                        .or_else(|| res.wave.measured.as_ref().map(|w| w.bands.clone()));
+                    let grid = self.db.grid(id);
+                    let mut result = Some(res.wave);
+                    for (i, &d) in decks.iter().enumerate() {
+                        self.with_deck(d, |a| {
+                            a.deck.rb_wave = bands.clone();
+                            a.deck.wave = if i + 1 == decks.len() { result.take() } else { result.clone() };
+                            if a.deck.audio.is_none() {
+                                a.deck.duration = res.duration;
+                            }
+                            if let Some(g) = &grid {
+                                a.set_deck_grid(g.clone(), false);
+                            }
+                        });
+                    }
+                }
+            }
+        }
+        if let Some(pk) = locked_peak.filter(|p| *p > 0.0) {
+            let _ = self.db.set_peak(id, pk);
+        }
+        if let Some((rb, nn)) = key_nn_rec {
+            crate::key_nn_app::record(self, id, rb, nn, key_nn_applied);
+        } else if key_nn_applied {
+            crate::key_nn_app::forget(self, id);
+        }
+        // Analysis results are not user edits: keep them off the undo stack.
+        self.save_track_quiet(id);
+    }
+
+    // ------------------------------------------------------------------ player
+    pub fn pos(&self) -> f64 {
+        let s = self.player.state.lock();
+        match &s.audio {
+            Some(a) => s.pos / a.sr as f64,
+            None => 0.0,
+        }
+    }
+    pub fn playing(&self) -> bool {
+        self.player.state.lock().playing
+    }
+    pub fn seek(&mut self, t: f64) {
+        let t = t.clamp(0.0, self.deck.duration.max(0.0));
+        let mut s = self.player.state.lock();
+        if let Some(a) = &s.audio {
+            s.pos = t * a.sr as f64;
+        }
+    }
+    pub fn set_playing(&mut self, p: bool) {
+        self.player.state.lock().playing = p && self.deck.audio.is_some();
+    }
+
+    /// Load a track into the load-target deck (`load_target`; deck A outside 2 Players).
+    pub fn load_track(&mut self, id: i64) {
+        if crate::ui_edit::intercept_load(self, id) { return; }
+        self.load_track_to(self.load_target, id);
+    }
+
+    pub(crate) fn can_load_here(&mut self) -> bool {
+        // Eject/Load Lock (Performance): not while the deck plays, unless it stands at the end.
+        if self.performance() && self.prefs.deck_load_lock && self.playing() && self.pos() < self.deck.duration - 0.05 {
+            self.toast_err("Load Lock. Not available during playback.");
+            return false;
+        }
+        true
+    }
+
+    /// Load a track into the active deck.
+    pub fn load_track_here(&mut self, id: i64) {
+        if !self.can_load_here() {
+            return;
+        }
+        let Some(t) = self.track(id).cloned() else { return };
+        if t.missing {
+            self.toast_err(format!("The file for \"{}\" cannot be found.", t.display_title()));
+            return;
+        }
+        let (old_pos, old_gain) = {
+            let mut s = self.player.state.lock();
+            let keep = (s.pos, s.gain);
+            s.playing = false;
+            s.audio = None;
+            s.pos = 0.0;
+            s.loop_range = None;
+            s.metronome = None;
+            s.search = 0.0;
+            let mut g = if t.gain_db.is_finite() && crate::prefs_bridge::auto_gain_on(self) { 10f32.powf(t.gain_db / 20.0).min(4.0) } else { 1.0 };
+            // rekordbox's optional peak cap (traced): when gain × peak reaches 1, the gain becomes
+            // 0.9999998807907104 / peak.
+            if self.prefs.auto_gain_peak_cap {
+                if let Some(pk) = self.db.peak(t.id).filter(|p| *p > 0.0) {
+                    if g * pk >= 1.0 {
+                        g = 0.999_999_88 / pk;
+                    }
+                }
+            }
+            s.gain = g;
+            keep
+        };
+        let ctrl = self.deck.ctrl_tab;
+        let panel = self.deck.panel_tab;
+        let metronome = self.deck.metronome;
+        let x = self.deck.x.carried();
+        // An old sample drop must not come back if this load fails and we restore the backup.
+        self.deck.sample_drop = None;
+        let old = std::mem::replace(&mut self.deck, Deck { ctrl_tab: ctrl, panel_tab: panel, metronome, x, ..Deck::default() });
+        // Keep the last successfully loaded deck (not a deck that is itself still loading).
+        if old.audio.is_some() {
+            self.deck_backup = Some((old, old_pos, old_gain));
+        }
+        self.deck.track = Some(id);
+        self.deck.duration = t.duration;
+        self.deck.wave = self.db.wave(id);
+        self.deck.rb_wave = self.rb_waveforms(&t.path).or_else(|| {
+            self.deck.wave.as_ref()?.measured.as_ref().map(|w| w.bands.clone())
+        });
+        self.deck.vocal = self.rb_vocals(&t.path).or_else(|| self.db.vocal(id).map(|v| std::sync::Arc::new((crate::stems::VOCAL_HOP as f64 / 44100.0, v))));
+        self.deck.cues = self.db.cues(id).unwrap_or_default();
+        let g = self.db.grid(id).unwrap_or_default();
+        self.set_deck_grid(g, false);
+        self.deck.bpm_text = format!("{:.2}", self.deck.grid.first_bpm());
+        let first_mem = self.deck.cues.iter().filter(|c| c.kind == CueKind::Memory).map(|c| c.start).fold(f64::NAN, f64::min);
+        self.deck.cue_point = if first_mem.is_nan() { self.deck.beats.first().map(|b| b.time).unwrap_or(0.0) } else { first_mem };
+        crate::prefs_bridge::on_load(self);
+        self.deck.loading = Some(spawn_load(id, t.path.clone(), self.ctx.clone(), Arc::downgrade(&self.deck.zoom)));
+        {
+            let mut st = self.player.state.lock();
+            st.stems = None;
+            st.stems_ready = None;
+            // Preferences > STEMS: "Reset the MUTE/SOLO state while loading".
+            if self.prefs.stem_reset_on_load {
+                st.stem_on = [true; 4];
+            }
+        }
+        self.stems_for_loaded(id);
+        if t.analyzed == 0 {
+            self.analyze(&[id], false);
+        }
+    }
+
+    pub fn poll_load(&mut self) {
+        if self.deck.sample_drop.is_some() {
+            self.poll_sample_drop();
+        }
+        let Some(rx) = &self.deck.loading else { return };
+        if let Ok((id, r)) = rx.try_recv() {
+            self.deck.loading = None;
+            if self.deck.track != Some(id) {
+                return;
+            }
+            match r {
+                Ok(a) => {
+                    self.deck_backup = None;
+                    if a.damaged > 0 {
+                        self.toast_err(format!("This file is damaged: {} part(s) could not be decoded and are silent or skipped.", a.damaged));
+                    } else if a.truncated {
+                        self.toast_err("This file is incomplete: it ends before the length its header declares (cut short when copied or downloaded?).");
+                    }
+                    self.deck.duration = a.duration();
+                    crate::prefs_bridge::after_load(self, &a);
+                    let cp = self.deck.cue_point;
+                    let mut s = self.player.state.lock();
+                    s.pos = cp * a.sr as f64;
+                    s.audio = Some(a.clone());
+                    drop(s);
+                    self.deck.audio = Some(a.clone());
+                    let g = self.deck.grid.clone();
+                    self.set_deck_grid(g, false);
+                    self.deck.phrases = None;
+                    let analysis = crate::audio::DeckAnalysis::new(a.clone());
+                    self.start_deck_phrases(analysis.clone());
+                    self.start_deck_vocal(analysis);
+                    self.instant_double();
+                }
+                Err(e) => {
+                    if let Some((old, pos, gain)) = self.deck_backup.take() {
+                        let mut s = self.player.state.lock();
+                        s.audio = old.audio.clone();
+                        s.pos = pos;
+                        s.gain = gain;
+                        drop(s);
+                        self.deck = old;
+                    }
+                    self.toast_err(format!("This file cannot be played: {e}"));
+                }
+            }
+        }
+    }
+
+    pub fn set_deck_grid(&mut self, g: BeatGrid, save: bool) {
+        let dur = if self.deck.duration > 0.0 { self.deck.duration } else { self.deck.track.and_then(|id| self.track(id)).map(|t| t.duration).unwrap_or(0.0) };
+        self.deck.beats = g.beats(dur);
+        // A partial grid edit can change internal beats and keep both endpoints.
+        self.deck.x.grid_sig = (usize::MAX, 0, 0);
+        if self.deck.x.grid_start.is_some_and(|i| i >= self.deck.beats.len()) {
+            self.deck.x.grid_start = None;
+        }
+        self.deck.grid = g;
+        self.deck.bpm_text = format!("{:.2}", self.deck.grid.first_bpm());
+        if save {
+            if let Some(id) = self.deck.track {
+                let _ = self.db.save_grid(id, &self.deck.grid);
+                let bpm = self.deck.grid.first_bpm();
+                if let Some(t) = self.track_mut(id) {
+                    t.bpm = bpm;
+                }
+                self.save_track(id);
+            }
+        }
+        self.update_metronome();
+    }
+
+    pub fn update_metronome(&mut self) {
+        let beats = if self.deck.metronome { Some(Arc::new(self.deck.beats.iter().map(|b| b.time).collect::<Vec<f64>>())) } else { None };
+        let mut s = self.player.state.lock();
+        s.metronome = beats;
+        s.metronome_vol = crate::audio::metronome_level(self.prefs.metronome_vol);
+    }
+
+    pub fn quantized(&self, t: f64) -> f64 {
+        if self.prefs.quantize && !self.deck.beats.is_empty() {
+            quantize_to(&self.deck.beats, t, self.prefs.quantize_div)
+        } else {
+            t
+        }
+    }
+
+    pub fn current_bpm(&self) -> f64 {
+        let p = self.pos();
+        let i = self.deck.beats.partition_point(|b| b.time <= p);
+        if i > 0 {
+            self.deck.beats[i - 1].bpm
+        } else {
+            self.deck.beats.first().map(|b| b.bpm).or(self.deck.track.and_then(|id| self.track(id)).map(|t| t.bpm)).unwrap_or(0.0)
+        }
+    }
+
+    pub fn beat_len(&self) -> f64 {
+        let b = self.current_bpm();
+        if b > 0.0 {
+            60.0 / b
+        } else {
+            0.5
+        }
+    }
+
+    pub fn cue_down(&mut self) {
+        if self.deck.audio.is_none() {
+            return;
+        }
+        // As rekordbox's `eventCueOn`: CUE leaves loop adjust and ends a running loop first.
+        self.deck.x.loop_adjust = 0;
+        if self.playing() {
+            self.set_playing(false);
+            let c = self.deck.cue_point;
+            self.seek(c);
+            let mut s = self.player.state.lock();
+            s.loop_range = None;
+            s.dk.warp = None;
+            s.dk.arm_loop = None;
+        } else {
+            let p = self.pos();
+            if (p - self.deck.cue_point).abs() < 0.01 {
+                self.deck.cue_preview = true;
+                self.set_playing(true);
+            } else if p >= self.deck.duration - 0.01 {
+                // (At the end of the track CUE does nothing.)
+            } else if self.before_start() {
+            } else {
+                let q = self.quantized(p);
+                self.deck.cue_point = q;
+                self.seek(q);
+            }
+        }
+    }
+    pub fn cue_up(&mut self) {
+        if self.deck.cue_preview {
+            self.deck.cue_preview = false;
+            self.set_playing(false);
+            let c = self.deck.cue_point;
+            self.seek(c);
+        }
+    }
+    pub fn play_pause(&mut self) {
+        if self.deck.audio.is_none() {
+            return;
+        }
+        self.deck.x.loop_adjust = 0;
+        if self.deck.cue_preview {
+            self.deck.cue_preview = false;
+            return;
+        }
+        let p = !self.playing();
+        self.set_playing(p);
+    }
+
+    pub fn hot_cue_down(&mut self, slot: i32) {
+        let Some(tid) = self.deck.track else { return };
+        if self.deck.audio.is_none() {
+            return;
+        }
+        if let Some(c) = self.deck.cues.iter().find(|c| c.kind == CueKind::Hot && c.slot == slot).cloned() {
+            {
+                // SLIP on a playing deck: the hot cue sounds while the pad is held and the
+                // track carries on underneath.
+                let mut st = self.player.state.lock();
+                if st.slip && st.playing && st.slip_pos.is_none() {
+                    st.slip_pos = Some(st.pos);
+                }
+                st.slip_hold = st.slip && st.playing;
+            }
+            if c.end.is_some() || !self.hot_cue_quantized(c.start) {
+                self.seek(c.start);
+            }
+            self.stem_caution_at(c.start);
+            if let Some(e) = c.end.filter(|e| *e > c.start) {
+                self.player.state.lock().loop_range = Some((c.start, e));
+                self.deck.last_loop = Some((c.start, e));
+            }
+            crate::prefs_bridge::smart_cue(self, c.start);
+            if !self.playing() {
+                // Gate Cue: it plays while held; off, it plays on.
+                if crate::prefs_bridge::gate_cue(self) {
+                    self.deck.hot_preview = Some(c.start);
+                }
+                self.set_playing(true);
+            }
+        } else {
+            let lr = self.player.state.lock().loop_range;
+            let (start, end, color) = match lr {
+                Some((a, b)) => (a, Some(b), crate::pads::hot_cue_set_color(self.prefs.pads.hot_cue_color, slot, true)),
+                None => (self.quantized(self.pos()), None, crate::pads::hot_cue_set_color(self.prefs.pads.hot_cue_color, slot, false)),
+            };
+            let mut c = Cue { id: 0, track_id: tid, kind: CueKind::Hot, slot, start, end, color, comment: String::new(), active_loop: false };
+            crate::prefs_bridge::smart_cue(self, start);
+            self.snapshot_cues();
+            if let Ok(id) = self.db.save_cue(&c) {
+                c.id = id;
+                self.deck.cues.push(c);
+                self.refresh_cue_counts(tid);
+            }
+        }
+    }
+    pub fn hot_cue_up(&mut self) {
+        // SLIP: letting go of the pad returns to where the track would have been.
+        self.player.state.lock().slip_hold = false;
+        if let Some(start) = self.deck.hot_preview.take() {
+            self.set_playing(false);
+            self.player.state.lock().loop_range = None;
+            self.seek(start);
+        }
+    }
+    /// Remember the loaded track's cues before an edit (for Undo).
+    pub fn snapshot_cues(&mut self) {
+        if let Some(t) = self.deck.track {
+            self.record(Edit::Cues { track: t, before: self.deck.cues.clone() });
+        }
+    }
+
+    fn record(&mut self, e: Edit) {
+        self.undo.push(e);
+        if self.undo.len() > 200 {
+            self.undo.remove(0);
+        }
+        self.redo.clear();
+    }
+
+    /// The current state matching `e` (what Redo/Undo will need to go back to).
+    fn current_of(&self, e: &Edit) -> Option<Edit> {
+        match e {
+            Edit::Cues { track, .. } => Some(Edit::Cues { track: *track, before: self.db.cues(*track).unwrap_or_default() }),
+            Edit::Track { before } => self.db.track(before.id).map(|t| Edit::Track { before: t }),
+            Edit::Grid { track, .. } => Some(Edit::Grid { track: *track, before: self.db.grid(*track).unwrap_or_default() }),
+            Edit::Phrases { track, .. } => Some(Edit::Phrases { track: *track, before: self.stored_phrases(*track) }),
+        }
+    }
+
+    /// Remember a track's edited phrases before a PHRASE EDIT change (for Undo).
+    pub fn record_phrases(&mut self, track: i64) {
+        let before = self.stored_phrases(track);
+        self.record(Edit::Phrases { track, before });
+    }
+
+    /// Work out the active deck's phrases again (after its phrase edits were removed).
+    pub fn reanalyse_deck_phrases(&mut self) {
+        self.deck.phrases = None;
+        if let Some(a) = self.deck.audio.clone() {
+            self.start_deck_phrases(crate::audio::DeckAnalysis::new(a));
+        }
+    }
+
+    fn restore(&mut self, e: Edit) {
+        match e {
+            Edit::Phrases { track, before } => self.store_phrases(track, before),
+            Edit::Cues { track, before } => {
+                let _ = self.db.replace_cues(track, &before);
+                if self.deck.track == Some(track) {
+                    self.deck.cues = self.db.cues(track).unwrap_or_default();
+                }
+                for d in self.px.parked.iter_mut() {
+                    if d.track == Some(track) {
+                        d.cues = self.db.cues(track).unwrap_or_default();
+                    }
+                }
+                let cues = self.db.cues(track).unwrap_or_default();
+                let hp: Vec<(f64, i32, u8)> = cues.iter().filter(|c| c.kind == CueKind::Hot).map(|c| (c.start, c.slot, c.color)).collect();
+                if hp.is_empty() {
+                    self.hot_positions.remove(&track);
+                } else {
+                    self.hot_positions.insert(track, hp);
+                }
+                let (h, m) = (cues.iter().filter(|c| c.kind == CueKind::Hot).count(), cues.iter().filter(|c| c.kind == CueKind::Memory).count());
+                if h + m == 0 {
+                    self.cue_counts.remove(&track);
+                } else {
+                    self.cue_counts.insert(track, (h, m));
+                }
+            }
+            Edit::Track { before } => {
+                let _ = self.db.update_track(&before);
+                if let Some(t) = self.track_mut(before.id) {
+                    *t = before;
+                }
+                self.list_dirty = true;
+            }
+            Edit::Grid { track, before } => {
+                // Analysis Lock also holds against Undo/Redo.
+                if self.track(track).map(|t| t.grid_locked).unwrap_or(false) {
+                    self.toast_err("This track's analysis is locked; unlock it to change its grid.");
+                    return;
+                }
+                let _ = self.db.save_grid(track, &before);
+                for n in 0..4u8 {
+                    if n != self.px.active && self.px.parked[n as usize].track == Some(track) {
+                        let g = before.clone();
+                        self.with_deck(n, |a| a.set_deck_grid(g, false));
+                    }
+                }
+                if self.deck.track == Some(track) {
+                    self.set_deck_grid(before, false);
+                }
+            }
+        }
+    }
+
+    pub fn undo_len(&self) -> usize {
+        self.undo.len()
+    }
+
+    pub fn undo_edit(&mut self) {
+        let Some(e) = self.undo.pop() else { return };
+        if let Some(cur) = self.current_of(&e) {
+            self.redo.push(cur);
+        }
+        self.restore(e);
+    }
+
+    pub fn redo_edit(&mut self) {
+        let Some(e) = self.redo.pop() else { return };
+        if let Some(cur) = self.current_of(&e) {
+            self.undo.push(cur);
+        }
+        self.restore(e);
+    }
+
+    pub fn delete_cue(&mut self, cue_id: i64) {
+        self.snapshot_cues();
+        let _ = self.db.delete_cue(cue_id);
+        self.deck.cues.retain(|c| c.id != cue_id);
+        if let Some(t) = self.deck.track {
+            self.refresh_cue_counts(t);
+        }
+    }
+    pub fn update_cue(&mut self, c: Cue) {
+        self.snapshot_cues();
+        let _ = self.db.save_cue(&c);
+        if let Some(x) = self.deck.cues.iter_mut().find(|x| x.id == c.id) {
+            *x = c;
+        }
+    }
+    /// Finish dragging a cue marker: one Undo step for the whole drag, saved once.
+    pub fn commit_cue_drag(&mut self, cancel: bool) {
+        let Some((id, before, _)) = self.deck.cue_drag.take() else { return };
+        let Some(tid) = self.deck.track else { return };
+        let moved = self.deck.cues.iter().find(|c| c.id == id).cloned();
+        let orig = before.iter().find(|c| c.id == id).cloned();
+        match (moved, orig) {
+            (Some(m), Some(o)) if !cancel && (m.start - o.start).abs() > 1e-6 => {
+                self.record(Edit::Cues { track: tid, before });
+                let _ = self.db.save_cue(&m);
+                self.refresh_cue_counts(tid);
+            }
+            _ => self.deck.cues = before,
+        }
+    }
+    pub fn refresh_cue_counts(&mut self, tid: i64) {
+        let hp: Vec<(f64, i32, u8)> = self.deck.cues.iter().filter(|c| c.kind == CueKind::Hot).map(|c| (c.start, c.slot, c.color)).collect();
+        if hp.is_empty() {
+            self.hot_positions.remove(&tid);
+        } else {
+            self.hot_positions.insert(tid, hp);
+        }
+        let h = self.deck.cues.iter().filter(|c| c.kind == CueKind::Hot).count();
+        let m = self.deck.cues.iter().filter(|c| c.kind == CueKind::Memory).count();
+        if h + m == 0 {
+            self.cue_counts.remove(&tid);
+        } else {
+            self.cue_counts.insert(tid, (h, m));
+        }
+    }
+
+    pub fn memory_set(&mut self) {
+        let Some(tid) = self.deck.track else { return };
+        let lr = self.player.state.lock().loop_range;
+        let (start, end) = match lr {
+            Some((a, b)) => (a, Some(b)),
+            None => (if self.playing() { self.quantized(self.pos()) } else { self.deck.cue_point }, None),
+        };
+        if self.deck.cues.iter().any(|c| c.kind == CueKind::Memory && (c.start - start).abs() < 0.001 && c.end == end) {
+            return;
+        }
+        // One shared capacity of ten memory cues and loops per track (rekordbox-rea AUD-004:
+        // the duplicate check comes first, then a new one is admitted only at a count of 0–9).
+        if self.deck.cues.iter().filter(|c| c.kind == CueKind::Memory).count() >= 10 {
+            self.toast_err("This track already has 10 memory cues and loops, the most it can hold. Delete one to add another.");
+            return;
+        }
+        let mut c = Cue { id: 0, track_id: tid, kind: CueKind::Memory, slot: -1, start, end, color: 0, comment: String::new(), active_loop: false };
+        self.snapshot_cues();
+        if let Ok(id) = self.db.save_cue(&c) {
+            c.id = id;
+            self.deck.cues.push(c);
+            self.refresh_cue_counts(tid);
+        }
+    }
+    pub fn memory_cues(&self) -> Vec<Cue> {
+        let mut v: Vec<Cue> = self.deck.cues.iter().filter(|c| c.kind == CueKind::Memory).cloned().collect();
+        v.sort_by(|a, b| a.start.partial_cmp(&b.start).unwrap());
+        v
+    }
+    pub fn memory_jump(&mut self, dir: i32) {
+        if crate::prefs_bridge::memory_call_locked(self) {
+            return;
+        }
+        let p = if self.playing() { self.pos() } else { self.deck.cue_point };
+        let m = self.memory_cues();
+        let target = if dir > 0 { m.iter().find(|c| c.start > p + 0.005) } else { m.iter().rev().find(|c| c.start < p - 0.005) };
+        if let Some(c) = target.cloned() {
+            self.call_memory(&c);
+        }
+    }
+    pub fn call_memory(&mut self, c: &Cue) {
+        if crate::prefs_bridge::memory_call_locked(self) {
+            return;
+        }
+        self.deck.cue_point = c.start;
+        self.seek(c.start);
+        if let Some(e) = c.end.filter(|e| *e > c.start) {
+            self.deck.last_loop = Some((c.start, e));
+            if c.active_loop {
+                self.player.state.lock().loop_range = Some((c.start, e));
+            }
+        }
+    }
+    pub fn memory_delete_current(&mut self) {
+        let cp = self.deck.cue_point;
+        if let Some(c) = self.deck.cues.iter().find(|c| c.kind == CueKind::Memory && (c.start - cp).abs() < 0.005).map(|c| c.id) {
+            self.delete_cue(c);
+        }
+    }
+
+    pub fn beat_jump(&mut self, beats: f64) {
+        let p = self.pos();
+        let t = grid_jump(&self.deck.beats, p, beats).unwrap_or(p + beats * self.beat_len());
+        let t = t.clamp(0.0, self.deck.duration.max(0.0));
+        self.seek(t);
+        if !self.playing() {
+            self.deck.cue_point = self.pos();
+        }
+    }
+
+    pub fn auto_loop(&mut self, beats: f64) {
+        if self.deck.audio.is_none() || self.perf_auto_loop(beats) {
+            return;
+        }
+        let sr = self.deck.audio.as_ref().map(|a| a.sr).unwrap_or(44100);
+        // With Q the loop starts on the nearest beat (rekordbox prepares an auto beat loop
+        // with its SNAP rule; a loop ahead of the playhead begins when the playhead gets
+        // there). Loops shorter than a beat start on the beat behind, so they sound at once.
+        let start = if self.prefs.quantize && !self.deck.beats.is_empty() {
+            let p = self.pos();
+            let i = self.deck.beats.partition_point(|b| b.time <= p + 0.001);
+            let behind = if i > 0 { self.deck.beats[i - 1].time } else { p };
+            if self.performance() && beats >= 1.0 && self.playing() { crate::deck::quantize_point(&self.deck.beats, p, crate::deck::QType::Snap, 1.0, false) } else { behind }
+        } else {
+            self.pos()
+        };
+        let start = crate::deck::on_frame(start, sr);
+        // The end is found on the grid (so a tempo change inside the loop is followed) and
+        // both ends are whole frames; never shorter than rekordbox's minimum loop.
+        let end = crate::deck::grid_pos(&self.deck.beats, start).and_then(|p| crate::deck::grid_time(&self.deck.beats, p + beats)).unwrap_or(start + beats * self.beat_len());
+        let end = crate::deck::on_frame(end.max(start + crate::deck::MIN_LOOP_SECS), sr);
+        self.player.state.lock().loop_range = Some((start, end));
+        self.deck.last_loop = Some((start, end));
+    }
+    pub fn loop_active(&self) -> Option<(f64, f64)> {
+        self.player.state.lock().loop_range
+    }
+    pub fn loop_exit(&mut self) {
+        let mut s = self.player.state.lock();
+        s.loop_range = None;
+        if s.dk.arm_loop.take().is_some() {
+            s.dk.warp = None;
+        }
+    }
+    pub fn reloop(&mut self) {
+        if let Some((a, b)) = self.deck.last_loop {
+            self.player.state.lock().loop_range = Some((a, b));
+            self.seek(a);
+        }
+    }
+    pub fn loop_in(&mut self) {
+        if self.perf_loop_in() {
+            return;
+        }
+        let q = crate::prefs_bridge::loop_point(self, self.pos());
+        self.deck.loop_in = Some(q);
+    }
+    pub fn loop_out(&mut self) {
+        if self.perf_loop_out() {
+            return;
+        }
+        if let Some(a) = self.deck.loop_in {
+            let sr = self.deck.audio.as_ref().map(|a| a.sr).unwrap_or(44100);
+            let (a, b) = (crate::deck::on_frame(a, sr), crate::deck::on_frame(crate::prefs_bridge::loop_point(self, self.pos()), sr));
+            if b > a + crate::deck::MIN_LOOP_SECS {
+                self.player.state.lock().loop_range = Some((a, b));
+                self.deck.last_loop = Some((a, b));
+                self.seek(a);
+            }
+        }
+    }
+    pub fn resize_loop(&mut self, factor: f64) {
+        // (One step in the 16 sizes; a running loop is halved or doubled on the beat grid.)
+        self.loop_step(if factor > 1.0 { 1 } else { -1 });
+    }
+
+    // ------------------------------------------------------------------ grid editing
+    fn grid_editable(&mut self) -> bool {
+        let Some(id) = self.deck.track else { return false };
+        if self.deck.grid.is_empty() {
+            self.toast_err("This track has no beat grid yet. Analyse it first.");
+            return false;
+        }
+        if self.track(id).map(|t| t.grid_locked).unwrap_or(false) {
+            self.toast_err("The beat grid is locked (Analysis Lock). Unlock it to edit.");
+            return false;
+        }
+        true
+    }
+    fn push_grid(&mut self, g: BeatGrid) {
+        let old = self.deck.grid.clone();
+        if let Some(t) = self.deck.track {
+            self.record(Edit::Grid { track: t, before: old.clone() });
+        }
+        self.deck.grid_undo.push(old);
+        self.deck.grid_redo.clear();
+        self.set_deck_grid(g, true);
+    }
+    pub fn grid_tap(&mut self) {
+        if self.deck.track.and_then(|id| self.track(id)).map(|t| t.grid_locked).unwrap_or(false) {
+            self.toast_err("The beat grid is locked (Analysis Lock). Unlock it to edit.");
+            return;
+        }
+        let now = Instant::now();
+        if let Some(l) = self.deck.taps.last() {
+            if now.duration_since(*l).as_secs_f64() > 2.0 {
+                self.deck.taps.clear();
+            }
+        }
+        self.deck.taps.push(now);
+        if self.deck.taps.len() >= 4 {
+            let n = self.deck.taps.len();
+            let span = self.deck.taps[n - 1].duration_since(self.deck.taps[0]).as_secs_f64();
+            let bpm = ((n - 1) as f64 * 60.0 / span * 100.0).round() / 100.0;
+            if self.deck.grid.is_empty() {
+                let p = self.pos();
+                self.push_grid(BeatGrid::constant(p, bpm, 1));
+            } else {
+                self.grid_set_bpm(bpm);
+            }
+        }
+    }
+    pub fn grid_undo(&mut self) {
+        if !self.grid_editable() {
+            return;
+        }
+        if let Some(g) = self.deck.grid_undo.pop() {
+            let cur = self.deck.grid.clone();
+            self.deck.grid_redo.push(cur);
+            self.set_deck_grid(g, true);
+        }
+    }
+    pub fn grid_redo(&mut self) {
+        if !self.grid_editable() {
+            return;
+        }
+        if let Some(g) = self.deck.grid_redo.pop() {
+            let cur = self.deck.grid.clone();
+            self.deck.grid_undo.push(cur);
+            self.set_deck_grid(g, true);
+        }
+    }
+
+    // ------------------------------------------------------------------ playlists
+    pub fn add_to_playlist(&mut self, pl: i64, ids: &[i64]) {
+        // (Advanced > Browse > Library Protection.)
+        if crate::prefs_bridge::library_protected(self) {
+            return;
+        }
+        if self.node(pl).map(|n| n.kind != NodeKind::Playlist).unwrap_or(true) {
+            return;
+        }
+        let cur = self.db.playlist_tracks(pl).unwrap_or_default();
+        if cur.len() + ids.len() > 10000 {
+            self.toast_err("Up to 10000 tracks can be added in one playlist");
+            return;
+        }
+        // "There are duplicates being added to the playlist.": asked first.
+        if self.dup_pending(pl, ids) {
+            return;
+        }
+        self.add_to_playlist_force(pl, ids);
+    }
+    /// Add tracks to a playlist without asking about duplicates.
+    pub fn add_to_playlist_force(&mut self, pl: i64, ids: &[i64]) {
+        // (Advanced > Browse > Library Protection.)
+        if crate::prefs_bridge::library_protected(self) {
+            return;
+        }
+        let mut cur = self.db.playlist_tracks(pl).unwrap_or_default();
+        cur.extend_from_slice(ids);
+        let _ = self.db.set_playlist_tracks(pl, &cur);
+        self.reload_playlists();
+        let name = self.node(pl).map(|n| n.name.clone()).unwrap_or_default();
+        self.toast(format!("Added {} track(s) to \"{name}\"", ids.len()));
+    }
+    pub fn remove_from_playlist(&mut self, pl: i64, ids: &HashSet<i64>) {
+        // (Advanced > Browse > Library Protection.)
+        if crate::prefs_bridge::library_protected(self) {
+            return;
+        }
+        let cur: Vec<i64> = self.db.playlist_tracks(pl).unwrap_or_default().into_iter().filter(|t| !ids.contains(t)).collect();
+        let _ = self.db.set_playlist_tracks(pl, &cur);
+        self.reload_playlists();
+    }
+    pub fn move_in_playlist(&mut self, pl: i64, ids: &[i64], to: usize) {
+        // (Advanced > Browse > Library Protection.)
+        if crate::prefs_bridge::library_protected(self) {
+            return;
+        }
+        let cur = self.db.playlist_tracks(pl).unwrap_or_default();
+        let set: HashSet<i64> = ids.iter().copied().collect();
+        let before = cur.iter().take(to).filter(|t| set.contains(t)).count();
+        let mut rest: Vec<i64> = cur.into_iter().filter(|t| !set.contains(t)).collect();
+        let at = to.saturating_sub(before).min(rest.len());
+        let moving: Vec<i64> = self.list.iter().filter(|t| set.contains(t)).copied().collect();
+        for (k, t) in moving.into_iter().enumerate() {
+            rest.insert(at + k, t);
+        }
+        let _ = self.db.set_playlist_tracks(pl, &rest);
+        self.reload_playlists();
+    }
+    pub fn create_node(&mut self, parent: i64, kind: NodeKind) -> i64 {
+        if crate::prefs_bridge::library_protected(self) {
+            return 0;
+        }
+        if kind == NodeKind::Smart && self.nodes.iter().filter(|n| n.kind == NodeKind::Smart).count() >= 128 {
+            self.toast_err("You can't create more than 128 intelligent lists.");
+            return 0;
+        }
+        let name = match kind {
+            NodeKind::Folder => "Untitled Folder",
+            NodeKind::Smart => "Untitled Intelligent List",
+            NodeKind::Playlist => "Untitled Playlist",
+        };
+        let smart = if kind == NodeKind::Smart { Some(SmartRule::default()) } else { None };
+        let id = self.db.create_node(parent, name, kind.clone(), smart.as_ref()).unwrap_or(0);
+        self.reload_playlists();
+        if parent > 0 {
+            self.expanded.insert(parent);
+        }
+        if kind == NodeKind::Smart {
+            self.dialogs.smart_edit = Some((Some(id), parent, name.to_string(), SmartRule::default()));
+        } else {
+            self.dialogs.rename = Some((id, name.to_string()));
+        }
+        id
+    }
+
+    pub fn remove_from_collection(&mut self, ids: &[i64]) {
+        // (Advanced > Browse > Library Protection.)
+        if crate::prefs_bridge::library_protected(self) {
+            return;
+        }
+        // Remember removed files so a rekordbox sync does not add them back.
+        let mut removed: HashSet<String> = self.db.setting("rb_removed_paths").and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+        for id in ids {
+            if let Some(t) = self.track(*id) {
+                removed.insert(t.path.clone());
+            }
+        }
+        let _ = self.db.conn.execute_batch("BEGIN");
+        self.db.set_setting("rb_removed_paths", &serde_json::to_string(&removed).unwrap_or_default());
+        let mut failed = None;
+        for id in ids {
+            if let Err(e) = self.db.trash_track(*id) {
+                failed = Some(e);
+                break;
+            }
+        }
+        if let Some(e) = failed {
+            let _ = self.db.conn.execute_batch("ROLLBACK");
+            self.toast_err(format!("Could not remove the tracks ({e}). Nothing was changed."));
+            return;
+        }
+        let _ = self.db.conn.execute_batch("COMMIT");
+        for id in ids {
+            if self.deck.track == Some(*id) {
+                let mut s = self.player.state.lock();
+                s.playing = false;
+                s.audio = None;
+                drop(s);
+                self.deck = Deck::default();
+            }
+        }
+        self.selected.clear();
+        self.reload_all();
+        self.toast(format!("Removed {} track(s) from the collection. The files were not deleted; Track > Restore Removed Tracks brings them back.", ids.len()));
+    }
+
+    /// Put trashed tracks back, with their cues, grids, tags and playlist positions.
+    pub fn restore_removed(&mut self, trash_ids: &[i64]) {
+        let list = self.db.trash_list().unwrap_or_default();
+        let mut removed: HashSet<String> = self.db.setting("rb_removed_paths").and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+        let (mut ok, mut dup, mut err) = (0, 0, None);
+        // Newest removal first, so each track goes back into the playlist positions it had.
+        let mut trash_ids = trash_ids.to_vec();
+        trash_ids.sort_by(|a, b| b.cmp(a));
+        for id in &trash_ids {
+            match self.db.restore_trash(*id) {
+                Ok(Some(_)) => {
+                    ok += 1;
+                    if let Some(e) = list.iter().find(|e| e.0 == *id) {
+                        removed.remove(&e.3);
+                    }
+                }
+                Ok(None) => dup += 1,
+                Err(e) => err = Some(e),
+            }
+        }
+        self.db.set_setting("rb_removed_paths", &serde_json::to_string(&removed).unwrap_or_default());
+        self.reload_all();
+        if let Some(e) = err {
+            self.toast_err(format!("Restored {ok} track(s); some could not be restored ({e})."));
+        } else if dup > 0 {
+            self.toast(format!("Restored {ok} track(s). {dup} are in the collection again already and were left in the list."));
+        } else {
+            self.toast(format!("Restored {ok} track(s) to the collection."));
+        }
+    }
+
+    pub fn set_tag(&mut self, ids: &[i64], tag: i64, on: bool) {
+        // (Advanced > Browse > Library Protection.)
+        if crate::prefs_bridge::library_protected(self) {
+            return;
+        }
+        for id in ids {
+            let _ = self.db.set_track_tag(*id, tag, on);
+            let e = self.track_tags.entry(*id).or_default();
+            if on {
+                e.insert(tag);
+            } else {
+                e.remove(&tag);
+            }
+        }
+        // Preferences > View > Layout: Add "My Tag" to the "Comments".
+        if self.prefs.mytag_to_comments {
+            crate::prefs_ext::sync_mytag_comments(self, ids);
+        }
+        self.list_dirty = true;
+    }
+
+    pub fn reload_tags_from_files(&mut self, ids: &[i64]) {
+        for id in ids {
+            let Some(t) = self.track(*id).cloned() else { continue };
+            let mut fresh = crate::importer::read_track(std::path::Path::new(&t.path));
+            fresh.id = t.id;
+            fresh.date_added = t.date_added.clone();
+            fresh.rating = t.rating;
+            fresh.color = t.color;
+            fresh.analyzed = t.analyzed;
+            fresh.grid_locked = t.grid_locked;
+            fresh.autoload_hotcue = t.autoload_hotcue;
+            fresh.gain_db = t.gain_db;
+            fresh.play_count = t.play_count;
+            fresh.missing = t.missing;
+            fresh.raw_samples = t.raw_samples;
+            key_analysis::preserve_on_tag_reload(&mut fresh, &t);
+            if t.analyzed == 1 {
+                fresh.bpm = t.bpm;
+                fresh.duration = t.duration;
+            }
+            if let Some(slot) = self.track_mut(*id) {
+                *slot = fresh;
+            }
+            self.save_track(*id);
+        }
+    }
+
+    // ------------------------------------------------------------------ devices / export
+    pub fn scan_devices(&mut self) {
+        let mut found: Vec<(String, String, String)> = crate::drives::list().into_iter().map(|d| (d.root, d.name, d.fs)).collect();
+        for extra in &self.prefs.devices_extra {
+            if std::path::Path::new(extra).is_dir() {
+                let name = std::path::Path::new(extra).file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+                found.push((extra.clone(), name, "folder".into()));
+            }
+        }
+        let mut devices = vec![];
+        for (root, name, fs) in found {
+            let p = std::path::Path::new(&root);
+            // An export that was cut short (crash, power loss, drive pulled) is finished or
+            // undone from the drive's journal before anything reads the drive.
+            if self.export_job.is_none() {
+                if let Some(msg) = crate::export::usb::recover_device(p) {
+                    self.toast(format!("{name}: {msg}"));
+                }
+            }
+            let (lib, error) = if crate::export::usb::pdb_path(p).exists() {
+                match crate::export::usb::read_device(p) {
+                    Ok(l) => (Some(l), None),
+                    Err(e) => (None, Some(format!("Device library is corrupted. ({e})"))),
+                }
+            } else {
+                (None, None)
+            };
+            devices.push(DeviceInfo { total: crate::export::usb::total_space(p), free: crate::export::usb::free_space(p), root, name, fs, lib, error });
+        }
+        self.devices = devices;
+        self.devices_scanned = Some(Instant::now());
+        if self.prefs.import_device_history && self.screenshot.is_none() {
+            self.import_device_histories();
+            // "Delete from the device after importing the play history".
+            if self.delete_imported_histories() > 0 {
+                for d in self.devices.iter_mut() {
+                    d.lib = crate::export::usb::read_device(std::path::Path::new(&d.root)).ok().filter(|_| crate::export::usb::pdb_path(std::path::Path::new(&d.root)).exists());
+                }
+            }
+        }
+        self.offer_auto_sync();
+        // Look for player cue edits once per connection of each drive.
+        let roots: HashSet<String> = self.devices.iter().map(|d| d.root.clone()).collect();
+        self.edits_checked.retain(|r| roots.contains(r));
+        if self.screenshot.is_none() && self.dialogs.player_edits.is_none() {
+            let pending: Vec<String> = self.devices.iter().filter(|d| d.lib.is_some() && !self.edits_checked.contains(&d.root)).map(|d| d.root.clone()).collect();
+            for root in pending {
+                self.edits_checked.insert(root.clone());
+                if self.check_player_cue_edits(&root, false) {
+                    break;
+                }
+            }
+        }
+    }
+
+    /// A device track's counterpart in the collection: the local file Recordbox exported, else
+    /// the same title and artist.
+    pub fn match_device_track(&self, source: &str, title: &str, artist: &str) -> Option<i64> {
+        let by_source = (!source.is_empty()).then(|| self.db.track_by_path(source)).flatten();
+        by_source.or_else(|| self.tracks.iter().find(|t| t.display_title().eq_ignore_ascii_case(title) && t.artist.eq_ignore_ascii_case(artist)).map(|t| t.id))
+    }
+
+    /// Compare the cues on a drive with what Recordbox last exported there and offer edits made
+    /// on players for import. `asked`: the user chose the menu item (report when nothing is
+    /// found, and include edits dismissed before). Returns whether the review dialog opened.
+    pub fn check_player_cue_edits(&mut self, root: &str, asked: bool) -> bool {
+        let Some(dev) = self.devices.iter().find(|d| d.root == root) else { return false };
+        let Some(lib) = dev.lib.clone() else { return false };
+        let device = dev.name.clone();
+        let dismissed: HashSet<String> = self.db.setting("dismissed_player_edits").and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+        let mut items = vec![];
+        for edit in crate::export::usb::player_cue_edits(std::path::Path::new(root), &lib) {
+            if !asked && dismissed.contains(&format!("{}\u{1f}{}", edit.file_path, edit.now)) {
+                continue;
+            }
+            // Cues are replaced, so only the exact local file Recordbox exported counts as a match.
+            let Some(track) = (!edit.source.is_empty()).then(|| self.db.track_by_path(&edit.source)).flatten() else { continue };
+            let local = crate::export::anlz::local_cue_fingerprint(&self.db.cues(track).unwrap_or_default());
+            if local == edit.now {
+                continue;
+            }
+            let conflict = local != edit.exported;
+            items.push(PlayerEditItem { track, edit, conflict, pick: !conflict });
+        }
+        if items.is_empty() {
+            if asked {
+                self.toast(format!("No cue changes made on players were found on {device}."));
+            }
+            return false;
+        }
+        self.dialogs.player_edits = Some(PlayerEdits { root: root.to_string(), device, items });
+        true
+    }
+
+    /// Replace the chosen tracks' cues with the ones on the drive.
+    pub fn apply_player_edits(&mut self, pe: &PlayerEdits) {
+        let root = std::path::Path::new(&pe.root);
+        let mut record = crate::export::usb::read_cue_record(root);
+        let mut n = 0;
+        for it in pe.items.iter().filter(|i| i.pick) {
+            if self.db.replace_cues(it.track, &it.edit.cues).is_ok() {
+                record.insert(it.edit.file_path.clone(), it.edit.now.clone());
+                n += 1;
+            }
+        }
+        let _ = crate::export::usb::write_cue_record(root, &record);
+        self.dismiss_player_edits(pe, false);
+        self.cue_counts = self.db.tracks_with_cues().unwrap_or_default();
+        self.hot_positions = self.db.hot_positions().unwrap_or_default();
+        if let Some(t) = self.deck.track {
+            if pe.items.iter().any(|i| i.pick && i.track == t) {
+                self.deck.cues = self.db.cues(t).unwrap_or_default();
+            }
+        }
+        self.list_dirty = true;
+        self.toast(format!("Imported cue changes for {n} track{} from {}.", if n == 1 { "" } else { "s" }, pe.device));
+    }
+
+    /// Don't offer these edits again (until the cues on the drive change once more).
+    pub fn dismiss_player_edits(&mut self, pe: &PlayerEdits, only_unpicked: bool) {
+        let mut dismissed: HashSet<String> = self.db.setting("dismissed_player_edits").and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+        for it in pe.items.iter().filter(|i| !only_unpicked || !i.pick) {
+            dismissed.insert(format!("{}\u{1f}{}", it.edit.file_path, it.edit.now));
+        }
+        self.db.set_setting("dismissed_player_edits", &serde_json::to_string(&dismissed).unwrap_or_default());
+    }
+
+    /// Copy play histories saved on connected devices into the "Histories" folder as playlists
+    /// (once each). Device tracks are matched to the collection by the local file Recordbox
+    /// exported, else by title and artist. The device itself is not changed.
+    pub fn import_device_histories(&mut self) -> usize {
+        // How many entries of each device history (device + name) were imported already. A
+        // history that grew on a player since only adds its new entries (and plays).
+        let mut counts: HashMap<String, usize> = self.db.setting("imported_history_counts").and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+        // Histories imported by an earlier version (keyed with their entries) count as done.
+        let old: HashSet<String> = self.db.setting("imported_histories").and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+        let mut imported = 0;
+        let devices: Vec<(String, String, crate::export::usb::DeviceLibrary)> = self.devices.iter().filter_map(|d| d.lib.clone().map(|l| (d.root.clone(), d.name.clone(), l))).collect();
+        for (_root, dev_name, lib) in devices {
+            for h in &lib.histories {
+                // A history is identified by the drive's name, its own name and the file of its
+                // first entry (default volume names and history names repeat across sticks).
+                // The first entry's file: fixed from the history's first play on, so the key
+                // stays the same as the history grows.
+                let head = h.entries.first().and_then(|e| lib.tracks.get(e)).map(|t| t.file_path.clone()).unwrap_or_default();
+                let key = history_key(&dev_name, &h.name, &head);
+                // An earlier version recorded the entries it imported; if they are the start of
+                // this history, only what came after them is new.
+                let legacy = legacy_imported(&old, &dev_name, &h.name, &h.entries);
+                let done = counts.get(&key).copied().or(legacy).unwrap_or(0);
+                if h.entries.len() <= done {
+                    counts.insert(key, done);
+                    continue;
+                }
+                let mut ids = vec![];
+                let mut plays = vec![];
+                for e in &h.entries[done..] {
+                    let Some(dt) = lib.tracks.get(e) else { continue };
+                    // Play counts only for the exact file Recordbox exported; the history list
+                    // itself also takes title/artist matches.
+                    let exact = (!dt.source.is_empty()).then(|| self.db.track_by_path(&dt.source)).flatten();
+                    if let Some(id) = exact {
+                        plays.push(id);
+                    }
+                    if let Some(id) = exact.or_else(|| self.match_device_track("", &dt.title, &dt.artist)) {
+                        ids.push(id);
+                    }
+                }
+                let folder = match self.nodes.iter().find(|n| n.parent == 0 && n.name == "Histories" && n.kind == NodeKind::Folder) {
+                    Some(n) => n.id,
+                    None => self.db.create_node(0, "Histories", NodeKind::Folder, None).unwrap_or(0),
+                };
+                let name = format!("{} ({dev_name})", h.name);
+                let existing = self.db.playlists().unwrap_or_default().into_iter().find(|n| n.parent == folder && n.name == name && n.kind == NodeKind::Playlist).map(|n| n.id);
+                let pl = match existing {
+                    Some(pl) => Some(pl),
+                    None => self.db.create_node(folder, &name, NodeKind::Playlist, None).ok(),
+                };
+                if let Some(pl) = pl {
+                    let mut all = self.db.playlist_tracks(pl).unwrap_or_default();
+                    all.extend(ids);
+                    let _ = self.db.set_playlist_tracks(pl, &all);
+                    imported += 1;
+                    for id in &plays {
+                        if let Some(t) = self.track_mut(*id) {
+                            t.play_count = t.play_count.saturating_add(1);
+                            self.save_track_quiet(*id);
+                        }
+                    }
+                    counts.insert(key, h.entries.len());
+                }
+                self.reload_playlists();
+            }
+        }
+        self.db.set_setting("imported_history_counts", &serde_json::to_string(&counts).unwrap_or_default());
+        if imported > 0 {
+            self.toast(format!("Imported {imported} play histor{} from your devices into the Histories folder.", if imported == 1 { "y" } else { "ies" }));
+        }
+        imported
+    }
+
+    pub fn fs_label(fs: &str) -> &'static str {
+        match fs {
+            "msdos" => "FAT32",
+            "exfat" => "exFAT",
+            "hfs" => "HFS+",
+            "apfs" => "APFS (not readable by DJ players)",
+            _ => "Folder",
+        }
+    }
+
+    /// Device menu > Update Playlists on This Device: export again every playlist that is on the
+    /// drive and in the library (same folder path and name), so the drive catches up with edits.
+    /// Each is exported through its top-level folder, keeping the folder structure.
+    pub fn update_device_playlists(&mut self, root: &str) {
+        if self.export_job.is_some() {
+            return self.toast_err("An export is already running.");
+        }
+        let Some(lib) = self.devices.iter().find(|d| d.root == root).and_then(|d| d.lib.clone()) else {
+            return self.toast_err("This device has no library to update.");
+        };
+        let dev_path = |id: u32| -> Vec<String> {
+            let mut out = vec![];
+            let mut cur = Some(id);
+            while let Some(c) = cur.filter(|c| *c != 0) {
+                let Some(n) = lib.nodes.iter().find(|n| n.id == c) else { break };
+                out.push(n.name.clone());
+                cur = Some(n.parent);
+            }
+            out.reverse();
+            out
+        };
+        let on_drive: HashSet<Vec<String>> = lib.nodes.iter().filter(|n| !n.folder).map(|n| dev_path(n.id)).collect();
+        let lib_path = |app: &App, id: i64| -> (Vec<String>, i64) {
+            let mut out = vec![];
+            let mut top = id;
+            let mut cur = id;
+            while cur != 0 {
+                let Some(n) = app.node(cur) else { break };
+                out.push(n.name.clone());
+                top = n.id;
+                cur = n.parent;
+            }
+            out.reverse();
+            (out, top)
+        };
+        // Only the matched playlists, each under copies of its folders, so the drive's
+        // structure is kept and nothing new is added.
+        fn insert(tree: &mut Vec<crate::export::usb::ExportNode>, path: &[String], tracks: Vec<i64>) {
+            if path.len() == 1 {
+                tree.push(crate::export::usb::ExportNode { id: 0, name: path[0].clone(), folder: false, children: vec![], tracks });
+                return;
+            }
+            let i = match tree.iter().position(|n| n.folder && n.name == path[0]) {
+                Some(i) => i,
+                None => {
+                    tree.push(crate::export::usb::ExportNode { id: 0, name: path[0].clone(), folder: true, children: vec![], tracks: vec![] });
+                    tree.len() - 1
+                }
+            };
+            insert(&mut tree[i].children, &path[1..], tracks);
+        }
+        let mut tree: Vec<crate::export::usb::ExportNode> = vec![];
+        let mut matched = 0;
+        let playlists: Vec<(i64, NodeKind, Option<crate::smart::SmartRule>)> = self.nodes.iter().filter(|n| n.kind != NodeKind::Folder).map(|n| (n.id, n.kind.clone(), n.smart.clone())).collect();
+        for (id, kind, smart) in playlists {
+            let (path, _) = lib_path(self, id);
+            if on_drive.contains(&path) {
+                matched += 1;
+                let tracks = if kind == NodeKind::Smart { smart.as_ref().map(|r| self.smart_tracks(r)).unwrap_or_default() } else { self.db.playlist_tracks(id).unwrap_or_default() };
+                insert(&mut tree, &path, tracks);
+            }
+        }
+        if tree.is_empty() {
+            return self.toast("None of this device's playlists are in your library under the same name.");
+        }
+        self.toast(format!("Updating {matched} playlist(s) on the device…"));
+        self.start_export_nodes(root, tree, &[]);
+    }
+
+    /// Point a track at another file. Refused when another track already uses that file.
+    pub fn relocate_track(&mut self, id: i64, path: &str) -> bool {
+        if let Some(other) = self.db.track_by_path(path).filter(|o| *o != id) {
+            let name = self.track(other).map(|t| t.display_title()).unwrap_or_default();
+            self.toast_err(format!("That file already belongs to \"{name}\" in your collection."));
+            return false;
+        }
+        if let Some(t) = self.track_mut(id) {
+            t.path = path.to_string();
+            t.missing = false;
+        }
+        self.save_track(id);
+        true
+    }
+
+    /// File > Relocate Missing Files: look for each missing track's file name under `folder`
+    /// (all subfolders). A unique match is used; several files with that name are narrowed to
+    /// the one with the track's size, else left for the user (reported).
+    pub fn relocate_missing(&mut self, folder: &std::path::Path) {
+        if !self.tracks.iter().any(|t| t.missing) {
+            return self.toast("No tracks are missing.");
+        }
+        if self.relocate_rx.is_some() {
+            return self.toast_err("Already searching for missing files.");
+        }
+        // The folder is scanned off the window's thread (it can be large or on a network).
+        let (tx, rx) = crossbeam_channel::bounded(1);
+        let folder = folder.to_path_buf();
+        let ctx = self.ctx.clone();
+        std::thread::spawn(move || {
+            let mut by_name: HashMap<String, Vec<std::path::PathBuf>> = HashMap::new();
+            for e in walkdir::WalkDir::new(&folder).into_iter().flatten() {
+                if e.file_type().is_file() {
+                    if let Some(n) = e.file_name().to_str() {
+                        by_name.entry(crate::smart::fold(n)).or_default().push(e.path().to_path_buf());
+                    }
+                }
+            }
+            let _ = tx.send(by_name);
+            ctx.request_repaint();
+        });
+        self.relocate_rx = Some(rx);
+        self.toast("Searching the folder for the missing files…");
+    }
+
+    pub fn poll_relocate(&mut self) {
+        let Some(rx) = &self.relocate_rx else { return };
+        let Ok(by_name) = rx.try_recv() else { return };
+        self.relocate_rx = None;
+        let missing: Vec<(i64, String, u64)> = self.tracks.iter().filter(|t| t.missing).map(|t| (t.id, t.file_name(), t.file_size)).collect();
+        let (mut moved, mut ambiguous, mut not_found) = (0, 0, 0);
+        for (id, name, size) in missing {
+            let cands = by_name.get(&crate::smart::fold(&name)).cloned().unwrap_or_default();
+            let cands: Vec<std::path::PathBuf> = cands.into_iter().filter(|p| self.db.track_by_path(&p.to_string_lossy()).is_none()).collect();
+            let sized: Vec<(std::path::PathBuf, u64)> = cands.into_iter().map(|p| { let l = std::fs::metadata(&p).map(|m| m.len()).unwrap_or(u64::MAX); (p, l) }).collect();
+            let pick = pick_relocation(&sized, size);
+            match pick {
+                Some(p) => {
+                    if self.relocate_track(id, &p.to_string_lossy()) {
+                        moved += 1;
+                    }
+                }
+                None if by_name.contains_key(&crate::smart::fold(&name)) => ambiguous += 1,
+                None => not_found += 1,
+            }
+        }
+        self.list_dirty = true;
+        let mut msg = format!("Relocated {moved} track(s).");
+        if ambiguous > 0 {
+            msg.push_str(&format!(" {ambiguous} had several files with the same name; relocate those one by one."));
+        }
+        if not_found > 0 {
+            msg.push_str(&format!(" {not_found} were not found in that folder."));
+        }
+        self.toast(msg);
+    }
+
+    pub fn start_export(&mut self, root: &str, playlist_ids: &[i64], extra_tracks: &[i64]) {
+        if self.export_job.is_some() {
+            self.toast_err("An export is already running.");
+            return;
+        }
+        fn build(app: &App, id: i64) -> Option<crate::export::usb::ExportNode> {
+            let n = app.node(id)?;
+            match n.kind {
+                NodeKind::Folder => {
+                    let children: Vec<_> = app.nodes.iter().filter(|c| c.parent == id).filter_map(|c| build(app, c.id)).collect();
+                    Some(crate::export::usb::ExportNode { id, name: n.name.clone(), folder: true, children, tracks: vec![] })
+                }
+                NodeKind::Smart => {
+                    let tracks = n.smart.as_ref().map(|r| app.smart_tracks(r)).unwrap_or_default();
+                    Some(crate::export::usb::ExportNode { id, name: n.name.clone(), folder: false, children: vec![], tracks })
+                }
+                NodeKind::Playlist => Some(crate::export::usb::ExportNode { id, name: n.name.clone(), folder: false, children: vec![], tracks: app.db.playlist_tracks(id).unwrap_or_default() }),
+            }
+        }
+        // Children of a selected folder come with the folder.
+        let sel: HashSet<i64> = playlist_ids.iter().copied().collect();
+        let mut nodes = vec![];
+        for id in playlist_ids {
+            let mut p = self.node(*id).map(|n| n.parent).unwrap_or(0);
+            let mut covered = false;
+            while p != 0 {
+                if sel.contains(&p) {
+                    covered = true;
+                    break;
+                }
+                p = self.node(p).map(|n| n.parent).unwrap_or(0);
+            }
+            if !covered {
+                if let Some(n) = build(self, *id) {
+                    nodes.push(n);
+                }
+            }
+        }
+        self.start_export_nodes(root, nodes, extra_tracks);
+    }
+
+    /// Export a prepared playlist tree (and extra tracks) to the drive at `root`.
+    pub fn start_export_nodes(&mut self, root: &str, nodes: Vec<crate::export::usb::ExportNode>, extra_tracks: &[i64]) {
+        if self.export_job.is_some() {
+            self.toast_err("An export is already running.");
+            return;
+        }
+        let mut track_ids: HashSet<i64> = extra_tracks.iter().copied().collect();
+        fn collect(n: &crate::export::usb::ExportNode, out: &mut HashSet<i64>) {
+            out.extend(n.tracks.iter().copied());
+            for c in &n.children {
+                collect(c, out);
+            }
+        }
+        for n in &nodes {
+            collect(n, &mut track_ids);
+        }
+        let names: HashMap<i64, (String, i64)> = self.mytags.iter().map(|t| (t.id, (t.name.clone(), t.parent))).collect();
+        let mut tracks = HashMap::new();
+        let mut skipped: Vec<String> = vec![];
+        let rb_anlz: HashMap<String, String> = self.db.setting("rb_anlz").and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+        let settings = self.analysis_settings();
+        let mut ids: Vec<i64> = track_ids.into_iter().collect();
+        ids.sort();
+        for id in &ids {
+            let Some(t) = self.track(*id).cloned() else { continue };
+            // A missing track still goes to the export job: if the drive already has its file,
+            // the drive's copy is kept in the playlists; otherwise the job reports it skipped.
+            if !t.missing && !crate::export::usb::player_supported(&t.file_type) {
+                skipped.push(format!("{} (file type not supported by the players)", t.display_title()));
+                continue;
+            }
+            let tags: Vec<(String, String)> = self
+                .track_tags
+                .get(id)
+                .map(|s| s.iter().filter_map(|x| names.get(x)).map(|(n, p)| (names.get(p).map(|c| c.0.clone()).unwrap_or_default(), n.clone())).collect())
+                .unwrap_or_default();
+            // rekordbox's own analysis of this file, when the library was synced from it.
+            let grid = self.db.grid(*id);
+            let rb_anlz = rb_anlz.get(&t.path).map(std::path::PathBuf::from).filter(|b| b.with_extension("DAT").is_file());
+            // Whether the grid still matches rekordbox's is worked out on the export thread.
+            tracks.insert(*id, crate::export::usb::ExportTrack { cues: self.db.cues(*id).unwrap_or_default(), grid, wave: self.db.wave(*id), track: t, tags, rb_anlz, grid_same: false, vocal: self.db.vocal(*id), phrases: self.stored_phrases(*id) });
+        }
+        // Tracks without analysis are analysed by the export job itself (off the UI thread).
+        let tag_categories: Vec<(String, Vec<String>)> = self
+            .mytags
+            .iter()
+            .filter(|c| c.parent == 0)
+            .map(|c| (c.name.clone(), self.mytags.iter().filter(|t| t.parent == c.id).map(|t| t.name.clone()).collect()))
+            .collect();
+        let req = crate::export::usb::ExportRequest { root: std::path::PathBuf::from(root), nodes, tracks, tag_categories, skipped, analysis: settings, settings: self.prefs.usb_settings.clone(), browse: self.prefs.usb_browse.clone(), phrases: self.prefs.phrase_analysis, ..self.export_options(root) };
+        self.export_report = None;
+        self.export_job = Some(spawn_export(req, self.ctx.clone()));
+    }
+
+    pub fn poll_export(&mut self) {
+        let Some(job) = self.export_job.as_mut() else { return };
+        let mut finished = None;
+        let mut report = None;
+        let mut analyzed = vec![];
+        while let Ok(p) = job.rx.try_recv() {
+            match p {
+                crate::export::usb::Progress::Step { done, total, text } => job.last = (done, total, text),
+                crate::export::usb::Progress::Analyzed(id, r) => analyzed.push((id, *r)),
+                crate::export::usb::Progress::Report(r) => report = Some(r),
+                crate::export::usb::Progress::Finished(r) => finished = Some(r),
+            }
+        }
+        for (id, r) in analyzed {
+            self.apply_analysis(id, r);
+        }
+        if let Some(r) = report {
+            self.export_report = Some(r);
+        }
+        if let Some(r) = finished {
+            self.export_job = None;
+            match r {
+                Ok(msg) => self.toast(msg),
+                Err(e) => self.toast_err(e),
+            }
+            self.scan_devices();
+        }
+    }
+
+    pub fn export_collection_xml(&mut self, path: &std::path::Path) {
+        let xml = crate::xmlexport::build(self);
+        match std::fs::write(path, xml) {
+            Ok(_) => self.toast("Collection exported in xml format."),
+            Err(e) => self.toast_err(format!("Could not write the file: {e}")),
+        }
+    }
+}
+
+/// Same key or harmonically related (±1 on the wheel, or relative major/minor).
+pub fn compatible_key(a: i32, b: i32) -> bool {
+    if a < 0 || b < 0 {
+        return false;
+    }
+    let (na, ma) = (a % 12, a / 12);
+    let (nb, mb) = (b % 12, b / 12);
+    if ma == mb {
+        let d = (na - nb).rem_euclid(12);
+        d == 0 || d == 1 || d == 11
+    } else {
+        na == nb
+    }
+}
+
+/// Which same-named file a missing track moves to: a lone candidate only if its size matches
+/// (when the track's size is known), several only if exactly one has the track's size.
+pub fn pick_relocation(cands: &[(std::path::PathBuf, u64)], size: u64) -> Option<std::path::PathBuf> {
+    match cands {
+        [] => None,
+        [(p, l)] => (size == 0 || *l == size).then(|| p.clone()),
+        _ => {
+            let same: Vec<_> = cands.iter().filter(|(_, l)| size > 0 && *l == size).collect();
+            if same.len() == 1 { Some(same[0].0.clone()) } else { None }
+        }
+    }
+}
+
+/// One-time move of the reference loudness from the old default -8 LUFS to rekordbox's -10.
+/// Stored gains (library and trash) are measured against the target, so they shift by -2 dB
+/// with it. Everything happens in one transaction with the "done" flag; on error nothing
+/// changes and the caller tries again next launch. Returns the preferences to use.
+pub fn migrate_lufs_default(db: &Db, prefs: &Prefs, raw_prefs: Option<&str>) -> anyhow::Result<Prefs> {
+    // Read from the raw text too, in case the preferences could not be parsed as a whole.
+    let was_old_default = prefs.target_lufs == -8.0 || raw_prefs.and_then(|r| serde_json::from_str::<serde_json::Value>(r).ok()).and_then(|v| v.get("target_lufs").and_then(|x| x.as_f64())) == Some(-8.0);
+    let mut next = prefs.clone();
+    if was_old_default {
+        next.target_lufs = -10.0;
+    }
+    db.conn.execute_batch("BEGIN")?;
+    let r = (|| -> anyhow::Result<()> {
+        if was_old_default {
+            db.conn.execute("UPDATE tracks SET gain_db = gain_db - 2.0 WHERE analyzed = 1 AND gain_db IS NOT NULL", [])?;
+            db.conn.execute(
+                "UPDATE trash SET json = json_set(json, '$.track.gain_db', json_extract(json, '$.track.gain_db') - 2.0) WHERE json_extract(json, '$.track.analyzed') = 1 AND json_extract(json, '$.track.gain_db') IS NOT NULL",
+                [],
+            )?;
+            db.conn.execute("INSERT OR REPLACE INTO settings(key,value) VALUES('prefs', ?1)", [serde_json::to_string(&next)?])?;
+        }
+        db.conn.execute("INSERT OR REPLACE INTO settings(key,value) VALUES('lufs_default_migrated', '1')", [])?;
+        Ok(())
+    })();
+    match r {
+        Ok(()) => {
+            db.conn.execute_batch("COMMIT")?;
+            Ok(next)
+        }
+        Err(e) => {
+            let _ = db.conn.execute_batch("ROLLBACK");
+            Err(e)
+        }
+    }
+}
+
+/// Identity of a device play history for "already imported" counting: drive name, history
+/// name and the file of its first entry (stable as the history grows).
+pub fn history_key(device: &str, name: &str, first_file: &str) -> String {
+    format!("{device}\u{1f}{name}\u{1f}{first_file}")
+}
+
+/// Entries of `entries` an earlier version imported (its keys held the full entry list then):
+/// the longest recorded list that is a prefix of the current one.
+pub fn legacy_imported(old: &HashSet<String>, device: &str, name: &str, entries: &[u32]) -> Option<usize> {
+    let prefix = format!("{device}\u{1f}{name}\u{1f}");
+    old.iter()
+        .filter_map(|k| k.strip_prefix(&prefix))
+        .filter_map(|list| serde_json::from_str::<Vec<u32>>(list).ok())
+        .filter(|prev| entries.starts_with(prev))
+        .map(|prev| prev.len())
+        .max()
+}
+
+/// Snap `t` to the nearest 1/`div` of a beat along the grid's own beats (div 1 = whole
+/// beats). Beyond the grid's ends the nearest beat interval is extended.
+pub fn quantize_to(beats: &[Beat], t: f64, div: u8) -> f64 {
+    let div = div.max(1) as f64;
+    if beats.len() < 2 {
+        return nearest_beat(beats, t).map(|b| b.time).unwrap_or(t);
+    }
+    let n = beats.len();
+    let i = beats.partition_point(|b| b.time <= t).saturating_sub(1).min(n - 2);
+    let (a, b) = (beats[i].time, beats[i + 1].time);
+    let len = (b - a).max(1e-9);
+    let steps = ((t - a) / len * div).round();
+    (a + steps / div * len).max(0.0)
+}
+
+/// Size and modification time (seconds) of an audio file, taken when it is analysed.
+pub fn media_stamp(m: &std::fs::Metadata) -> (i64, i64) {
+    let mtime = m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs() as i64).unwrap_or(0);
+    (m.len() as i64, mtime)
+}
+
+/// Jump a whole number of beats along the grid's own beats (so tempo changes are followed),
+/// keeping the position within the beat. None for fractional jumps or an empty grid; beyond
+/// the grid's ends the nearest beat interval is extended.
+/// Where a loop of `n` beats starting at `start` ends, walking the grid's own beats so the
+/// loop stays on the grid through a tempo change (AUD-006). Whole numbers of beats use
+/// [`grid_jump`]; a fraction is that part of the beat interval the loop starts in.
+pub fn loop_end_on_grid(beats: &[Beat], start: f64, n: f64) -> Option<f64> {
+    if n <= 0.0 {
+        return None;
+    }
+    if n.fract() == 0.0 {
+        return grid_jump(beats, start, n).filter(|e| *e > start);
+    }
+    let whole = n.floor();
+    let from = if whole > 0.0 { grid_jump(beats, start, whole)? } else { start };
+    let next = grid_jump(beats, from, 1.0)?;
+    Some(from + (next - from) * (n - whole)).filter(|e| *e > start)
+}
+
+pub fn grid_jump(beats: &[Beat], p: f64, n: f64) -> Option<f64> {
+    if beats.len() < 2 || n.fract() != 0.0 {
+        return None;
+    }
+    let len = beats.len() as i64;
+    let i = (beats.partition_point(|b| b.time <= p) as i64 - 1).clamp(0, len - 2);
+    let (a, b) = (beats[i as usize].time, beats[i as usize + 1].time);
+    let frac = (p - a) / (b - a).max(1e-9);
+    let k = i + n as i64;
+    let at = |k: i64| -> f64 {
+        if k < 0 {
+            beats[0].time + k as f64 * (beats[1].time - beats[0].time)
+        } else if k >= len - 1 {
+            let d = beats[(len - 1) as usize].time - beats[(len - 2) as usize].time;
+            beats[(len - 1) as usize].time + (k - (len - 1)) as f64 * d
+        } else {
+            beats[k as usize].time
+        }
+    };
+    Some(at(k) + frac * (at(k + 1) - at(k)))
+}
+
+/// A PVDI section: header 24 bytes (u16 discriminator at 12, hop at 14, sample rate at 16,
+/// stride at 18, count at 20), then count × stride bytes. Scrambled sections (negative
+/// discriminator, as on a device) are unscrambled first, as rekordbox's reader does.
+pub fn parse_pvdi(s: &[u8]) -> Option<std::sync::Arc<(f64, Vec<u8>)>> {
+    let plain;
+    let s = if s.get(12).map(|b| *b & 0x80 != 0).unwrap_or(false) {
+        let mut v = s.to_vec();
+        crate::export::anlz::unscramble_pvdi(&mut v);
+        if v.get(12).map(|b| *b & 0x80 != 0).unwrap_or(true) {
+            return None;
+        }
+        plain = v;
+        &plain[..]
+    } else {
+        s
+    };
+    let u16at = |o: usize| -> Option<u16> { Some(u16::from_be_bytes(s.get(o..o + 2)?.try_into().ok()?)) };
+    let hlen = u32::from_be_bytes(s.get(4..8)?.try_into().ok()?) as usize;
+    let (hop, sr, stride) = (u16at(14)? as f64, u16at(16)? as f64, u16at(18)?.max(1) as usize);
+    let n = u32::from_be_bytes(s.get(20..24)?.try_into().ok()?) as usize;
+    if hop <= 0.0 || sr <= 0.0 {
+        return None;
+    }
+    let body = s.get(hlen..hlen + n.checked_mul(stride)?)?;
+    Some(std::sync::Arc::new((hop / sr, body.chunks_exact(stride).map(|c| c[0]).collect())))
+}
+
+pub fn fmt_time(secs: f64, tenths: bool) -> String {
+    let s = secs.max(0.0);
+    let m = (s / 60.0).floor() as u64;
+    let r = s - m as f64 * 60.0;
+    if tenths {
+        format!("{:02}:{:04.1}", m, (r * 10.0).floor() / 10.0)
+    } else {
+        format!("{:02}:{:02}", m, r.floor() as u64)
+    }
+}
