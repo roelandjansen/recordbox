@@ -182,6 +182,9 @@ pub fn recover_device(root: &Path) -> Option<String> {
     let dir = journal_dir(root);
     listed_file(root, ".Recordbox/journal/journal.log")?;
     let text = std::fs::read_to_string(dir.join("journal.log")).ok()?;
+    // A last line without its end was cut off: its step was not made, and its name could be the
+    // one of another file.
+    let text = &text[..text.rfind('\n').map_or(0, |n| n + 1)];
     let lines: Vec<Vec<&str>> = text.lines().map(|l| l.split('\t').collect()).collect();
     let rb = root.join("PIONEER").join("rekordbox");
     let msg = if lines.iter().any(|l| l[0] == "P") {

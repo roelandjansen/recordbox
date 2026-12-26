@@ -364,3 +364,20 @@ fn a_journal_cannot_name_files_outside_the_drive() {
     }
     let _ = std::fs::remove_dir_all(&base);
 }
+
+/// A line that was being written when the drive was pulled out can end in the name of another file.
+#[test]
+fn a_cut_off_journal_line_is_ignored() {
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target").join("export_test").join(format!("cut_journal_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let journal = root.join(".Recordbox/journal");
+    std::fs::create_dir_all(&journal).unwrap();
+    std::fs::create_dir_all(root.join("Contents")).unwrap();
+    std::fs::write(root.join("Contents/a.mp3"), "old").unwrap();
+    // On its way to "C\tContents/a.mp3.part\n".
+    std::fs::write(journal.join("journal.log"), "B\nC\tContents/a.mp3").unwrap();
+    assert!(recover_device(&root).is_some());
+    assert_eq!(std::fs::read_to_string(root.join("Contents/a.mp3")).unwrap(), "old");
+    assert!(!journal.exists());
+    let _ = std::fs::remove_dir_all(&root);
+}
