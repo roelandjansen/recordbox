@@ -92,6 +92,10 @@ impl Created {
     fn rel(&self, p: &Path) -> String {
         p.strip_prefix(&self.root).unwrap_or(p).to_string_lossy().to_string()
     }
+    /// Paths come from the databases on the drive too, which anyone can have written.
+    fn on_drive(&self, p: &Path) -> bool {
+        p.strip_prefix(&self.root).ok().and_then(Path::to_str).and_then(|rel| listed_file(&self.root, rel)).is_some()
+    }
     fn line(&mut self, l: &str, sync: bool) -> Result<()> {
         use std::io::Write;
         fault_point()?;
@@ -105,6 +109,9 @@ impl Created {
     }
     /// A new file this export is about to write.
     pub(crate) fn note_created(&mut self, p: &Path) -> Result<()> {
+        if !self.on_drive(p) {
+            return Err(anyhow!("{} is not a file on the device", p.display()));
+        }
         self.files.push(p.to_path_buf());
         let l = format!("C\t{}", self.rel(p));
         // Durable before the file exists, so a crash can't leave an unlisted file.
@@ -112,6 +119,9 @@ impl Created {
     }
     /// About to write `p`: keep a durable copy of what is there now, or note it as new.
     pub(crate) fn will_replace(&mut self, p: &Path) -> Result<()> {
+        if !self.on_drive(p) {
+            return Err(anyhow!("{} is not a file on the device", p.display()));
+        }
         if !p.is_file() {
             return self.note_created(p);
         }
@@ -126,6 +136,9 @@ impl Created {
     /// A file to delete once the new databases are published (a removed track's audio,
     /// analysis and artwork). Listed durably first, so the deletion is finished after a crash.
     pub(crate) fn will_delete(&mut self, p: &Path) -> Result<()> {
+        if !self.on_drive(p) {
+            return Ok(());
+        }
         let l = format!("D\t{}", self.rel(p));
         self.doomed.push(p.to_path_buf());
         self.line(&l, true)

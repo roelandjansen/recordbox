@@ -381,3 +381,32 @@ fn a_cut_off_journal_line_is_ignored() {
     assert!(!journal.exists());
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// The database of a drive somebody else prepared can't make a deletion or an update reach files
+/// outside the drive.
+#[test]
+fn a_database_cannot_name_files_outside_the_drive() {
+    let base = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target").join("export_test").join(format!("foreign_db_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let root = base.join("drive");
+    std::fs::create_dir_all(root.join("Contents")).unwrap();
+    std::fs::create_dir_all(root.join("PIONEER/USBANLZ")).unwrap();
+    std::fs::write(base.join("own.mp3"), "mine").unwrap();
+    std::fs::write(base.join("own.DAT"), "mine").unwrap();
+    std::fs::write(root.join("Contents/a.mp3"), "music").unwrap();
+    change_device(&root, |lib| {
+        for (id, path) in [(1, "/Contents/../../own.mp3"), (2, "/Contents/a.mp3")] {
+            lib.tracks.insert(id, DevTrack { id, title: "x".into(), file_path: path.into(), analyze_path: "/PIONEER/USBANLZ/../../../own.DAT".into(), ..Default::default() });
+        }
+        Ok(vec![])
+    })
+    .unwrap();
+    assert_eq!(delete_tracks(&root, &[1, 2]).unwrap(), 2);
+    assert_eq!(std::fs::read_to_string(base.join("own.mp3")).unwrap(), "mine");
+    assert_eq!(std::fs::read_to_string(base.join("own.DAT")).unwrap(), "mine");
+    assert!(!root.join("Contents/a.mp3").exists());
+    let own = base.join("own.DAT");
+    assert!(change_device_with(&root, |_| Ok((vec![], vec![(root.join("PIONEER/../../own.DAT"), b"theirs".to_vec())]))).is_err());
+    assert_eq!(std::fs::read_to_string(&own).unwrap(), "mine");
+    let _ = std::fs::remove_dir_all(&base);
+}
