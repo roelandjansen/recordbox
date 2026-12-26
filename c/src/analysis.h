@@ -120,6 +120,7 @@ struct analysis {
 enum anlz_status analysis_write(struct buf out[ANALYSIS_FILES], const struct analysis *a);
 
 // The cues in a track's files: those of the .EXT file, which have names and colours, or else
-// those of the .DAT file. `cues` must be zeroed, and freed in any case.
+// those of the .DAT file. Which loops are active is in the .DAT file only. `cues` must be zeroed,
+// and freed in any case.
 enum anlz_status analysis_read_cues(struct analysis_cues *cues, struct analysis_bytes ext, struct analysis_bytes dat);
 void analysis_free_cues(struct analysis_cues *cues);

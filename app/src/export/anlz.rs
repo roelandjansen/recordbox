@@ -680,6 +680,7 @@ pub fn read_sections(path: &std::path::Path) -> std::collections::HashMap<String
 
 /// Cues stored in a track's analysis files: the EXT file's PCO2 lists (names, colours) when
 /// present, else the DAT file's PCOB lists.
+/// Only the DAT lists say that a loop is active, so that comes from there in either case.
 pub fn parse_cues(ext: &[(String, Vec<u8>)], dat: &[(String, Vec<u8>)]) -> Vec<Cue> {
     let be32 = |b: &[u8], o: usize| -> Option<u32> { Some(u32::from_be_bytes(b.get(o..o + 4)?.try_into().ok()?)) };
     let mut out = vec![];
@@ -722,6 +723,10 @@ pub fn parse_cues(ext: &[(String, Vec<u8>)], dat: &[(String, Vec<u8>)]) -> Vec<C
                 let color = if hot > 0 { e.get(44 + n).copied().unwrap_or(0) } else { e[28] };
                 out.push(mk(hot, e[16], be32(&e, 20).unwrap_or(0), be32(&e, 24).unwrap_or(u32::MAX), color, comment));
             }
+        }
+        let old: Vec<Cue> = parse_cues(&[], dat).into_iter().filter(|c| c.active_loop).collect();
+        for c in out.iter_mut().filter(|c| c.end.is_some()) {
+            c.active_loop = old.iter().any(|o| (o.slot, o.start, o.end) == (c.slot, c.start, c.end));
         }
         return out;
     }
@@ -955,6 +960,20 @@ mod tests {
         let mut moved = cues.clone();
         moved[1].start = 2.6;
         assert_ne!(local_cue_fingerprint(&moved), local_cue_fingerprint(&cues));
+    }
+
+    /// The list with names doesn't say which loops are active; the old one in the DAT file does.
+    #[test]
+    fn active_loops_are_read_back() {
+        let cue = |kind, slot, start: f64, active_loop| Cue { id: 0, track_id: 0, kind, slot, start, end: Some(start + 1.5), color: 1, comment: "Loop".into(), active_loop };
+        let cues = [cue(CueKind::Hot, 0, 1.0004, true), cue(CueKind::Hot, 1, 1.0004, false), cue(CueKind::Memory, -1, 1.0004, false), cue(CueKind::Memory, -1, 7.25, true)];
+        let f = build("/a.mp3", &[], &Waveform::default(), &cues, 0, 44100);
+        let (ext, dat) = (section_list(&f.ext), section_list(&f.dat));
+        let active = |c: Vec<Cue>| c.iter().map(|c| c.active_loop).collect::<Vec<_>>();
+        assert_eq!(active(parse_cues(&ext, &dat)), [true, false, false, true]);
+        assert_eq!(active(parse_cues(&[], &dat)), [true, false, false, true]);
+        // Without the DAT file it isn't known.
+        assert_eq!(active(parse_cues(&ext, &[])), [false; 4]);
     }
 
     #[test]

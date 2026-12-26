@@ -136,7 +136,7 @@ fn b3_synchronisation_updates_recopies_and_removes() {
     // A cue edited on a player (the device's analysis files rewritten with another cue).
     let dev1 = &first.tracks[&id_of(&first, &p1).unwrap()];
     let base = root.join(dev1.analyze_path.trim_start_matches('/')).with_extension("");
-    let player_cue = Cue { id: 0, track_id: 0, kind: CueKind::Hot, slot: 5, start: 3.21, end: None, color: 0, comment: "From player".into(), active_loop: false };
+    let player_cue = Cue { id: 0, track_id: 0, kind: CueKind::Hot, slot: 5, start: 3.21, end: Some(5.5), color: 0, comment: "From player".into(), active_loop: true };
     let f = super::anlz::build(&dev1.file_path, &[], &Waveform::default(), &[player_cue], 0, 44100);
     std::fs::write(base.with_extension("DAT"), &f.dat).unwrap();
     std::fs::write(base.with_extension("EXT"), &f.ext).unwrap();
@@ -161,13 +161,13 @@ fn b3_synchronisation_updates_recopies_and_removes() {
     assert_eq!(d1.file_path, dev1.file_path);
     assert_eq!(std::fs::read(root.join(d1.file_path.trim_start_matches('/'))).unwrap(), bytes);
     assert_eq!(d1.file_size as usize, bytes.len());
-    // Without "including cue points" the player's cue is still on the device …
+    // Without "including cue points" the player's cue, an active loop, is still on the device …
     let cues = |lib: &DeviceLibrary, id: u32| {
         let b = root.join(lib.tracks[&id].analyze_path.trim_start_matches('/')).with_extension("");
         super::anlz::parse_cues(&super::anlz::read_section_list(&b.with_extension("EXT")), &super::anlz::read_section_list(&b.with_extension("DAT")))
     };
     let c = cues(&lib, d1.id);
-    assert_eq!((c.len(), c[0].slot, c[0].comment.as_str()), (1, 5, "From player"));
+    assert_eq!((c.len(), c[0].slot, c[0].comment.as_str(), c[0].end, c[0].active_loop), (1, 5, "From player", Some(5.5), true));
     // … and with it the library's cues are written again.
     export(ExportRequest { recopy_changed: true, ..request(&root, &keep, vec![playlist(1, "Keep", vec![2, 1])]) });
     let c = cues(&read_device(&root).unwrap(), d1.id);

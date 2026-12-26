@@ -394,6 +394,7 @@ static void test_analysis(void)
 	if (back.count == 4) {
 		CHECK(back.list[0].slot == 0 && back.list[0].start_us == 2000999 && back.list[0].color == 64 && text_equal(back.list[0].comment, TEXT("In")));
 		CHECK(back.list[1].slot == 7 && back.list[1].start_us == 1000250 && back.list[1].end_us == 3000250);
+		CHECK(back.list[1].active_loop && !back.list[0].active_loop && !back.list[3].active_loop);
 		CHECK(back.list[2].slot == CUE_MEMORY && back.list[2].start_us == 0);
 		CHECK(back.list[3].start_us == 9000001 && back.list[3].color == 3 && text_equal(back.list[3].comment, TEXT("Break 𝄞")));
 	}

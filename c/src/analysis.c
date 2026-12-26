@@ -684,6 +684,27 @@ static bool read_lists(struct analysis_cues *cues, struct analysis_bytes file, c
 	return found;
 }
 
+// The list with names does not say which loops are active; the old one does.
+static void find_active(struct analysis_cues *cues, struct analysis_bytes dat)
+{
+	const size_t count = cues->count;
+
+	// The old list goes behind the other one for a moment.
+	read_lists(cues, dat, "PCOB", read_cue);
+	for (size_t k = count; k < cues->count; k++) {
+		const struct analysis_cue *old = &cues->list[k];
+
+		for (size_t i = 0; i < count && old->active_loop && old->end_us; i++) {
+			struct analysis_cue *c = &cues->list[i];
+
+			// The old list has whole milliseconds.
+			if (c->slot == old->slot && c->start_us / 1000 == old->start_us / 1000 && c->end_us / 1000 == old->end_us / 1000)
+				c->active_loop = true;
+		}
+	}
+	cues->count = count;
+}
+
 enum anlz_status analysis_read_cues(struct analysis_cues *cues, struct analysis_bytes ext, struct analysis_bytes dat)
 {
 	// Room for all there can be, so that nothing moves: a character of 2 bytes takes at most
@@ -691,7 +712,9 @@ enum anlz_status analysis_read_cues(struct analysis_cues *cues, struct analysis_
 	cues->list = calloc(ext.len / CUE_EXT_LEN + dat.len / CUE_LEN + 1, sizeof(*cues->list));
 	if (!cues->list || !buf_reserve(&cues->comments, ext.len / 2 * 3 + 1))
 		return ANLZ_ERR_MEMORY;
-	if (!read_lists(cues, ext, "PCO2", read_cue_ext))
+	if (read_lists(cues, ext, "PCO2", read_cue_ext))
+		find_active(cues, dat);
+	else
 		read_lists(cues, dat, "PCOB", read_cue);
 	return ANLZ_OK;
 }
