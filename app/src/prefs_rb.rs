@@ -240,9 +240,6 @@ pub struct RbPrefs {
     pub dvs_lead_in: bool,
     pub dvs_hardware: u8,
     // ---- Advanced > Database
-    /// `MusicAppLoadingType`: 1 Framework (Software), 0 iTunes Library XML. Stored (the
-    /// iTunes source tries the chosen file, then the usual places, then the Music app).
-    pub itunes_framework: bool,
     /// `bridgeConvertiTunesGrouping`, `OverwriteSyncList`. Stored.
     pub itunes_grouping_to_label: bool,
     pub itunes_overwrite_sync: bool,
@@ -377,7 +374,6 @@ impl Default for RbPrefs {
             dvs_fixed_bpm_scale: false,
             dvs_lead_in: false,
             dvs_hardware: 0,
-            itunes_framework: true,
             itunes_grouping_to_label: false,
             itunes_overwrite_sync: true,
             xml_beatgrid: 1,

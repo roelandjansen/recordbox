@@ -1606,7 +1606,7 @@ pub fn viewport_end(ctx: &egui::Context) {
 pub fn raw_input(app: &mut App, raw: &mut egui::RawInput) {
     if motion::extras() {
         // egui treats a trackpad step of 8 pt or more as a wheel notch and spreads it over
-        // 0.1 s, which smears fast swipes and lags them behind the fingers; macOS already
+        // 0.1 s, which smears fast swipes and lags them behind the fingers; the system already
         // gives trackpad scrolling its momentum. Split such steps so each is passed on as it is.
         let mut i = 0;
         while i < raw.events.len() {
@@ -1689,7 +1689,7 @@ pub fn prefs_item(app: &mut App, ui: &mut Ui) {
             }
         }
         it.no_hint();
-        let note = if motion::system_reduce_motion() { "macOS asks for reduced motion: Full is shown as Reduced." } else { "Reduced keeps fades and drops movement (also chosen by macOS Reduce motion)." };
+        let note = if motion::system_reduce_motion() { "The desktop asks for reduced motion: Full is shown as Reduced." } else { "Reduced keeps fades and drops movement (also chosen when the desktop has animations off)." };
         it.text(52.0, 136.0, 556.0, 18.0, note, 14.0, crate::ui_kit::Just::Left);
     });
     if let Some(l) = pick {

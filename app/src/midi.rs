@@ -1,5 +1,5 @@
 //! MIDI controllers in PERFORMANCE mode: the functions recordbox can be told to do by a
-//! controller (the registry), the MIDI ports (CoreMIDI through `midir`), the worker of each
+//! controller (the registry), the MIDI ports (ALSA through `midir`), the worker of each
 //! port, LED feedback, and what a mapped message does to the decks, the mixer, the FX units,
 //! the sampler and the browser. After rekordbox 7.2.19 (`checks/re-7.2.19/controllers-midi.md`).
 //!
@@ -1078,7 +1078,7 @@ pub enum UiEvent {
 }
 
 // A rehearsal with output disabled can still inspect the final bytes after
-// queueing and blinking. A monitor never opens a CoreMIDI destination.
+// queueing and blinking. A monitor never opens a ALSA destination.
 type LedMonitor = Arc<dyn Fn([u8; 3]) + Send + Sync>;
 enum LedOutput {
     Port(midir::MidiOutputConnection),
@@ -1122,7 +1122,7 @@ pub struct Device {
     in_conn: Mutex<Option<midir::MidiInputConnection<()>>>,
     pub received: AtomicU64,
     pub sent: AtomicU64,
-    /// CoreMIDI's unique id of the input port (empty for devices made without a port): a
+    /// the system's unique id of the input port (empty for devices made without a port): a
     /// port that comes back under the same name with another id (a helper program
     /// restarted between two scans) is a new connection.
     pub port_id: String,
@@ -1290,11 +1290,11 @@ pub fn hot_cue_led(color: u8, slot: i32, is_loop: bool, set: u8) -> u8 {
 /// to the device. Afterwards each message goes through MIDI Learn's filter
 /// (`LearnFilter`): the code Learn would write is checked against an empty mapping (it binds
 /// to a learnable command) and looked up, read-only, in the user mapping rekordbox keeps for
-/// the port (`~/Library/Application Support/Pioneer/rekordbox6/MidiMappings/<port>.midi.csv`),
+/// the port (`~/.local/share/Pioneer/rekordbox6/MidiMappings/<port>.midi.csv`),
 /// to name the function rekordbox would run.
 pub fn probe(port: &str, secs: f64) {
     let say = |s: String| eprintln!("midiprobe: {s}");
-    let Ok(mut input) = midir::MidiInput::new("recordbox-probe") else { return say("CoreMIDI client could not be made".into()) };
+    let Ok(mut input) = midir::MidiInput::new("recordbox-probe") else { return say("ALSA client could not be made".into()) };
     input.ignore(midir::Ignore::None);
     let names: Vec<String> = input.ports().iter().filter_map(|p| input.port_name(p).ok()).collect();
     say(format!("input ports: {names:?}"));
@@ -1317,7 +1317,7 @@ pub fn probe(port: &str, secs: f64) {
     }
     say(format!("{} messages in {secs:.1} s", msgs.len()));
     // rekordbox's own mapping for the port (read only).
-    let rb_user = std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Library/Application Support/Pioneer/rekordbox6/MidiMappings").join(format!("{port}.midi.csv")));
+    let rb_user = dirs::data_dir().map(|d| d.join("Pioneer/rekordbox6/MidiMappings").join(format!("{port}.midi.csv")));
     let rb_map = rb_user.as_ref().and_then(|f| std::fs::read(f).ok()).and_then(|b| MidiMap::load(port, None, Some(&b)).ok());
     say(format!("rekordbox's user mapping for the port: {}", match (&rb_user, &rb_map) { (Some(f), Some(m)) => format!("{} ({} output rows)", f.display(), m.outputs.len()), _ => "none".into() }));
     let factory = crate::midi_csv::factory_file(&crate::midi_csv::factory_dir(), port);
@@ -1426,7 +1426,7 @@ pub fn cli(args: &[String]) -> bool {
 }
 
 /// The mapping rekordbox keeps for a port the user set up there
-/// (`~/Library/Application Support/Pioneer/rekordbox6/MidiMappings/<port>.midi.csv`). Only
+/// (`~/.local/share/Pioneer/rekordbox6/MidiMappings/<port>.midi.csv`). Only
 /// ever read. (Not in unit tests, which must not depend on this computer's rekordbox.)
 pub fn rekordbox_user_file(port: &str) -> Option<PathBuf> {
     if cfg!(test) && std::env::var_os("PREPDECK_MIDI_RB_USER").is_none() && std::env::var_os("PREPDECK_MIDI_RB_DIR").is_none() {
@@ -1435,7 +1435,7 @@ pub fn rekordbox_user_file(port: &str) -> Option<PathBuf> {
     let dir = match std::env::var_os("PREPDECK_MIDI_RB_DIR") {
         // (A stand-in folder for tests and scripted runs.)
         Some(d) => PathBuf::from(d),
-        None => PathBuf::from(std::env::var_os("HOME")?).join("Library/Application Support/Pioneer/rekordbox6/MidiMappings"),
+        None => dirs::data_dir()?.join("Pioneer/rekordbox6/MidiMappings"),
     };
     let f = dir.join(format!("{port}.midi.csv"));
     f.is_file().then_some(f)
@@ -1522,7 +1522,7 @@ pub struct Hub {
     pub born: Instant,
     /// Where rekordbox's user mappings are read from, when not rekordbox's own folder (tests).
     pub rb_dir: Mutex<Option<PathBuf>>,
-    /// When set, only the ports with these CoreMIDI unique ids are opened, inputs and outputs
+    /// When set, only the ports with these ALSA unique ids are opened, inputs and outputs
     /// (the rehearsal's virtual ports, whose names are those of real ports on the machine).
     pub only_ids: Mutex<Option<Vec<String>>>,
     /// Ports taken as the device of another name (the rehearsal's stand-in ports: a port
@@ -1664,7 +1664,7 @@ impl Hub {
         let only = self.only.lock().clone();
         let only_ids = self.only_ids.lock().clone();
         // One list of (port, name, id), made in one pass: a port whose name cannot be read
-        // (CoreMIDI can list a port that is half removed while a device goes) is left out
+        // (ALSA can list a port that is half removed while a device goes) is left out
         // without shifting the others.
         let ports: Vec<(midir::MidiInputPort, String, String)> = input
             .ports()
@@ -2528,7 +2528,7 @@ pub fn jog_scratch(hub: &Hub, n: usize, out: JogOut) {
 pub struct MidiState {
     pub hub: Option<Arc<Hub>>,
     rx: Option<crossbeam_channel::Receiver<UiEvent>>,
-    /// The CoreMIDI client made on the main thread, kept so that port changes are noticed.
+    /// The ALSA client made on the main thread, kept so that port changes are noticed.
     _keeper: Option<midir::MidiInput>,
     pub win: crate::ui_midi::Win,
     /// Device names, as the MIDI setting window lists them.
@@ -2593,7 +2593,7 @@ fn start(app: &mut App) {
     if crate::midi_rig::on() {
         crate::midi_rig::bind(&hub);
     }
-    // The first client is made here, on the main thread, whose run loop delivers CoreMIDI's
+    // The first client is made here, on the main thread, whose run loop delivers ALSA's
     // notices of devices coming and going.
     app.midi._keeper = midir::MidiInput::new("recordbox").ok();
     let h = hub.clone();
@@ -2601,11 +2601,11 @@ fn start(app: &mut App) {
         h.scan();
         std::thread::sleep(Duration::from_millis(1000));
     });
-    // While the window draws no frames (hidden, minimised: macOS sends it no redraws), the
+    // While the window draws no frames (hidden, minimised), the
     // lights that follow the engine are kept going from here, every 50 ms.
     let w = Arc::downgrade(&hub);
     if crate::midi_log::on() {
-        crate::midi_log::note(&format!("MIDI started; mappings: recordbox's {}, rekordbox's {} (read only); outputs {}", crate::db::data_dir().join("MidiMappings").display(), rekordbox_user_file("x").map(|f| f.parent().map(|p| p.display().to_string()).unwrap_or_default()).unwrap_or_else(|| "~/Library/Application Support/Pioneer/rekordbox6/MidiMappings".into()), if std::env::var("PREPDECK_MIDI_NO_OUT").map(|v| v == "1").unwrap_or(false) { "closed (PREPDECK_MIDI_NO_OUT=1)" } else { "open" }));
+        crate::midi_log::note(&format!("MIDI started; mappings: recordbox's {}, rekordbox's {} (read only); outputs {}", crate::db::data_dir().join("MidiMappings").display(), rekordbox_user_file("x").map(|f| f.parent().map(|p| p.display().to_string()).unwrap_or_default()).unwrap_or_else(|| "~/.local/share/Pioneer/rekordbox6/MidiMappings".into()), if std::env::var("PREPDECK_MIDI_NO_OUT").map(|v| v == "1").unwrap_or(false) { "closed (PREPDECK_MIDI_NO_OUT=1)" } else { "open" }));
     }
     let _ = std::thread::Builder::new().name("midi-leds".into()).spawn(move || {
         let mut tick = 0u64;
@@ -4850,7 +4850,6 @@ mod tests {
         assert!(!echo_led(Act::Sync) && act_has_led(Act::Stub(Stub::Reverse)));
     }
 
-
     // ------------------------------------------------------------------ the third pass
 
     /// `cargo test --release third_pass -- --nocapture`: every input row of rekordbox's
@@ -5063,7 +5062,7 @@ mod tests {
         }
     }
 
-    /// End to end over CoreMIDI: a virtual controller (a source that sends, a destination
+    /// End to end over ALSA: a virtual controller (a source that sends, a destination
     /// that receives the LEDs) is found by name, its user mapping is loaded, notes and CCs
     /// change the decks and the mixer in the engine without any interface frame, and the
     /// LED messages come back out.
@@ -5094,7 +5093,7 @@ mod tests {
 
         // The virtual controller: its source (what it sends) and its destination (its LEDs).
         let Some(mut ctl_out) = midir::MidiOutput::new("test-controller").ok().and_then(|o| o.create_virtual(&name).ok()) else {
-            eprintln!("a_virtual_controller...: skipped, CoreMIDI virtual ports are not available here");
+            eprintln!("a_virtual_controller...: skipped, ALSA virtual ports are not available here");
             return;
         };
         let leds: Arc<Mutex<Vec<Vec<u8>>>> = Arc::new(Mutex::new(vec![]));

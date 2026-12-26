@@ -656,7 +656,7 @@ pub fn tree_key(app: &mut App, key: egui::Key) -> bool {
 }
 
 /// The Preferences > Keyboard page is waiting for the key of a command.
-fn prefs_waits_for_key(ctx: &egui::Context) -> bool {
+pub fn prefs_waits_for_key(ctx: &egui::Context) -> bool {
     ctx.data(|d| d.get_temp::<Option<u16>>(egui::Id::new("prefs_key_wait"))).flatten().is_some()
 }
 
@@ -1353,7 +1353,7 @@ pub fn edit_keys(app: &App, ctx: &egui::Context) -> Vec<crate::ui_edit::Cmd> {
             match sc {
                 Some(sc) => Some((sc, None, r.id)),
                 // (A key egui has no name for, such as "*": matched by its text.)
-                None if last.chars().count() == 1 => Some((Shortcut { key: egui::Key::Space, ctrl: false, alt: false, shift: false, cmd: false }, Some(last), r.id)),
+                None if last.chars().count() == 1 => Some((Shortcut { key: egui::Key::Space, ctrl: false, alt: false, shift: false }, Some(last), r.id)),
                 None => None,
             }
         })

@@ -5,20 +5,9 @@
 //! at 44.1 kHz, sources drums/bass/other/vocals, 343,980-frame segments with 25 % overlap and
 //! a triangular transition (power 1), no shifts. Research tracing/comparison code is removed.
 //!
-//! There are two implementations of the same network. `Graph::forward` is the reference,
-//! written with Candle's own operations; it runs on any device and is what the CPU uses. On
-//! Metal, `separate` uses the fused kernels in `metal_fast.rs` instead (about 7× faster on
-//! an M5 Pro; outputs agree with the reference to better than 100 dB, which the test
-//! `metal_kernels_match_reference_graph` guards) and overlaps the transforms on the CPU
-//! with the network on the GPU.
-//!
 //! `separate_with` runs one or more networks over a track in any segment order (the caller
 //! picks the next one) and reports frames as soon as every segment covering them is in, so
 //! the player can use the stems while they are made; the overlap-add is exact in any order.
-
-#[cfg(target_os = "macos")]
-#[path = "metal_fast.rs"]
-mod metal_fast;
 
 use candle_core::{DType, Device, Module, Result, Tensor};
 use rustfft::{num_complex::Complex, FftPlanner};
@@ -245,38 +234,17 @@ fn read_th(path: &Path) -> Result<Vec<(String, Tensor)>> {
 pub struct Graph {
     /// The checkpoint's tensors by name: the reference graph (any device).
     weights: HashMap<String, Tensor>,
-    /// Weights prepared for the fused Metal kernels; when present, `separate` uses them and
-    /// `weights` is empty.
-    #[cfg(target_os = "macos")]
-    fast: Option<metal_fast::Fast>,
 }
 
 impl Graph {
     /// Load weights from a converted `.safetensors` file or an original Demucs `.th` checkpoint.
-    /// On a Metal device the fused kernels are used; elsewhere the reference graph.
     pub fn load(path: &Path, device: &Device) -> Result<Self> {
-        Self::load_as(path, device, device.is_metal())
-    }
-
-    /// As `load`, but always the reference graph built from Candle's own operations (for
-    /// comparing the two on a real checkpoint).
-    #[allow(dead_code)]
-    pub fn load_reference(path: &Path, device: &Device) -> Result<Self> {
-        Self::load_as(path, device, false)
-    }
-
-    fn load_as(path: &Path, device: &Device, fast: bool) -> Result<Self> {
-        // Uploading weights encodes GPU work too.
-        let _gpu = GPU.lock();
-        // The fused kernels' weights are prepared on the CPU and uploaded once ready
-        // (`metal_fast::Fast::new`); the reference graph wants them on its device.
-        let on = if fast { Device::Cpu } else { device.clone() };
         let raw: HashMap<String, Tensor> = match path.extension().and_then(|e| e.to_str()) {
-            Some("safetensors") => candle_core::safetensors::load(path, &on)?,
+            Some("safetensors") => candle_core::safetensors::load(path, device)?,
             _ => {
                 let mut m = HashMap::new();
                 for (name, t) in read_th(path)? {
-                    m.insert(name, t.to_device(&on)?);
+                    m.insert(name, t.to_device(device)?);
                 }
                 m
             }
@@ -286,25 +254,7 @@ impl Graph {
         if weights.len() != 533 {
             candle_core::bail!("expected an HTDemucs checkpoint with 533 tensors, found {}", weights.len())
         }
-        #[cfg(target_os = "macos")]
-        if fast {
-            return Ok(Self { fast: Some(metal_fast::Fast::new(&weights, device)?), weights: HashMap::new() });
-        }
-        Self::from_weights(weights, fast)
-    }
-
-    fn from_weights(weights: HashMap<String, Tensor>, fast: bool) -> Result<Self> {
-        #[cfg(target_os = "macos")]
-        if fast {
-            let dev = weights.values().next().map(|t| t.device().clone()).unwrap_or(Device::Cpu);
-            return Ok(Self { fast: Some(metal_fast::Fast::new(&weights, &dev)?), weights: HashMap::new() });
-        }
-        let _ = fast;
-        Ok(Self {
-            weights,
-            #[cfg(target_os = "macos")]
-            fast: None,
-        })
+        Ok(Self { weights })
     }
 
     fn w(&self, name: &str) -> Result<Tensor> {
@@ -558,45 +508,8 @@ fn segment_at(audio: &[f32], len: usize, offset: usize) -> Vec<f32> {
     input
 }
 
-/// Profiling of the Metal path (see `metal_fast::profile_begin`); no effect elsewhere.
-#[cfg(test)]
-pub(crate) fn profile_begin(ops: bool) {
-    #[cfg(target_os = "macos")]
-    metal_fast::profile_begin(ops);
-}
-
-#[cfg(test)]
-pub(crate) fn profile_take() -> Vec<(String, f64, usize)> {
-    #[cfg(target_os = "macos")]
-    return metal_fast::profile_take();
-    #[cfg(not(target_os = "macos"))]
-    Vec::new()
-}
-
-/// Time of one empty profiling mark (a GPU round trip with nothing to do).
-#[cfg(test)]
-pub(crate) fn profile_mark_cost(device: &Device) -> f64 {
-    #[cfg(target_os = "macos")]
-    if let Ok(t) = Tensor::zeros(16, DType::F32, device) {
-        metal_fast::profile_begin(false);
-        for _ in 0..200 {
-            metal_fast::mark(&t, || "empty".into());
-        }
-        let rows = metal_fast::profile_take();
-        return rows.first().map(|r| r.1 / r.2 as f64).unwrap_or(0.0);
-    }
-    let _ = device;
-    0.0
-}
-
-/// Free the GPU memory kept for intermediates between segments (call when a job ends).
-pub fn release_scratch() {
-    #[cfg(target_os = "macos")]
-    metal_fast::release_buffers();
-}
-
-/// Serialises GPU work between separation jobs (full stems, vocal detection, key analysis).
-static GPU: std::sync::Mutex<()> = std::sync::Mutex::new(());
+/// One separation job (full stems, vocal detection, key analysis) uses the processor at a time.
+static RUNNING: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 /// Run a model over a whole track the way upstream `apply_model` does (segment 343,980,
 /// overlapping segments with triangular weights, chunks padded from the surrounding audio).
@@ -763,13 +676,6 @@ pub fn separate_with(parts: &[Part], device: &Device, audio: &[f32], len: usize,
         sink
     };
     let plan = Plan::new(len, overlap);
-    #[cfg(target_os = "macos")]
-    {
-        let fast: Option<Vec<(&metal_fast::Fast, Option<usize>)>> = parts.iter().map(|p| p.graph.fast.as_ref().map(|f| (f, p.source))).collect();
-        if let Some(fast) = fast {
-            return separate_fast(&fast, device, audio, len, &plan, sink, progress);
-        }
-    }
     let segment = TRAINING_FRAMES;
     let planes: usize = parts.iter().map(|p| 2 * p.sources().len()).sum();
     let mut asm = Assembly::new(&plan, sink.out, planes, len, parts.len(), sink.ready);
@@ -785,7 +691,7 @@ pub fn separate_with(parts: &[Part], device: &Device, audio: &[f32], len: usize,
         let mut base = 0;
         for part in parts {
             let y = {
-                let _gpu = GPU.lock();
+                let _running = RUNNING.lock();
                 part.graph.forward(&x)?.to_device(&Device::Cpu)?.flatten_all()?.to_vec1::<f32>()?
             };
             let sources = part.sources();
@@ -810,188 +716,6 @@ pub fn separate_with(parts: &[Part], device: &Device, audio: &[f32], len: usize,
     Ok(())
 }
 
-/// Mean and (unbiased) standard deviation, accumulated in f64.
-fn mean_std(x: &[f32]) -> (f32, f32) {
-    let n = x.len() as f64;
-    let mean = x.iter().map(|v| *v as f64).sum::<f64>() / n;
-    let var = x.iter().map(|v| (*v as f64 - mean).powi(2)).sum::<f64>() / (n - 1.0).max(1.0);
-    (mean as f32, var.sqrt() as f32)
-}
-
-/// One segment ready for the GPU (its normalised spectrogram and waveform are in an input
-/// slot) with the statistics they were normalised with.
-#[cfg(target_os = "macos")]
-struct Prepared {
-    k: usize,
-    slot: usize,
-    /// (mean, std) of the spectrogram and of the waveform.
-    stats: [(f32, f32); 2],
-}
-
-/// One network's two outputs for one segment, still normalised and still in GPU memory
-/// (finished: the GPU thread waited for them).
-#[cfg(target_os = "macos")]
-struct Raw {
-    k: usize,
-    part: usize,
-    spec: Tensor,
-    wave: Tensor,
-    stats: [(f32, f32); 2],
-}
-
-/// The Metal path: three stages run side by side so the GPU never waits for the CPU. A
-/// thread prepares segments (normalisation and the forward transform) straight into GPU-
-/// visible input buffers, this thread runs the networks, and a third does the inverse
-/// transform and the overlap-add reading the results where the GPU left them.
-#[cfg(target_os = "macos")]
-fn separate_fast(parts: &[(&metal_fast::Fast, Option<usize>)], device: &Device, audio: &[f32], len: usize, plan: &Plan, sink: &Sink, progress: &mut dyn FnMut(usize, usize) -> bool) -> Result<()> {
-    let segment = TRAINING_FRAMES;
-    let freq = NFFT / 2;
-    let frames = Stft::frames(segment);
-    let plane = freq * frames;
-    let n_seg = plan.spans.len();
-    let srcs: Vec<usize> = parts.iter().map(|p| if p.1.is_some() { 1 } else { 4 }).collect();
-    let bases: Vec<usize> = srcs.iter().scan(0, |acc, n| {
-        let b = *acc;
-        *acc += 2 * n;
-        Some(b)
-    }).collect();
-    let planes: usize = srcs.iter().map(|n| 2 * n).sum();
-    let stft = Stft::new();
-    let envelope = stft.envelope(frames);
-    // Three input slots: one being filled, one waiting, one on the GPU.
-    const SLOTS: usize = 3;
-    let slots = metal_fast::Slots::new(device, SLOTS, 4 * plane, 2 * segment)?;
-    let mut asm = Assembly::new(plan, sink.out, planes, len, parts.len(), sink.ready);
-    let (stft, envelope, slots, bases) = (&stft, &envelope, &slots, &bases);
-    let next = sink.next;
-
-    std::thread::scope(|scope| -> Result<()> {
-        let (tx_free, rx_free) = std::sync::mpsc::sync_channel::<usize>(SLOTS);
-        for i in 0..SLOTS {
-            let _ = tx_free.send(i);
-        }
-        // One prepared segment waiting is enough to keep the GPU busy, and a short queue
-        // lets a new playhead position take effect sooner.
-        let (tx_in, rx_in) = std::sync::mpsc::sync_channel::<Prepared>(1);
-        // One segment's results waiting (each holds its network's whole output buffer).
-        let (tx_out, rx_out) = std::sync::mpsc::sync_channel::<Raw>(parts.len());
-        scope.spawn(move || {
-            let mut taken = vec![false; n_seg];
-            while let Some(k) = pick(next, &taken) {
-                taken[k] = true;
-                let Ok(slot) = rx_free.recv() else { return };
-                let offset = plan.spans[k].0;
-                let input = segment_at(audio, len, offset);
-                // SAFETY: the slot came from the free list, so neither the GPU nor another
-                // thread uses it until it is sent on.
-                let (spec, wave) = unsafe { slots.fill(slot) };
-                std::thread::scope(|s| {
-                    for (ch, planes) in spec.chunks_mut(2 * plane).enumerate() {
-                        let x = &input[ch * segment..(ch + 1) * segment];
-                        s.spawn(move || {
-                            let (re, im) = planes.split_at_mut(plane);
-                            stft.forward(x, re, im);
-                        });
-                    }
-                });
-                let stats = [mean_std(spec), mean_std(&input)];
-                wave.copy_from_slice(&input);
-                for (v, (mean, std)) in [(&mut *spec, stats[0]), (&mut *wave, stats[1])] {
-                    let scale = 1.0 / (std + 1e-5);
-                    v.iter_mut().for_each(|x| *x = (*x - mean) * scale);
-                }
-                if tx_in.send(Prepared { k, slot, stats }).is_err() {
-                    return;
-                }
-            }
-        });
-        let asm = &mut asm;
-        let post = scope.spawn(move || -> Result<()> {
-            for raw in rx_out {
-                let (offset, end) = plan.spans[raw.k];
-                let chunk_len = end - offset;
-                let crop = (segment - chunk_len) / 2;
-                let base = bases[raw.part];
-                let n = srcs_of(&raw);
-                metal_fast::with_view(&raw.spec, |spec| {
-                    metal_fast::with_view(&raw.wave, |time_all| {
-                        let asm = &*asm;
-                        std::thread::scope(|s| {
-                            for q in 0..2 * n {
-                                // SAFETY: each plane goes to one thread; they are joined
-                                // before `part_done`.
-                                let dst = unsafe { asm.plane(base + q) };
-                                let (stats, weight) = (raw.stats, &plan.weight);
-                                s.spawn(move || {
-                                    let (re, im) = spec[q * 2 * plane..(q + 1) * 2 * plane].split_at(plane);
-                                    let mut wave = vec![0f32; segment];
-                                    stft.inverse(re, im, frames, stats[0].1, stats[0].0, envelope, &mut wave);
-                                    let time = &time_all[q * segment..(q + 1) * segment];
-                                    let (mean, std) = stats[1];
-                                    let dst = &mut dst[offset..offset + chunk_len];
-                                    for i in 0..chunk_len {
-                                        dst[i] += weight[i] * (wave[crop + i] + time[crop + i] * std + mean);
-                                    }
-                                });
-                            }
-                        });
-                    })
-                })??;
-                asm.part_done(raw.k);
-            }
-            Ok(())
-        });
-        let mut run = || -> Result<()> {
-            for (count, p) in rx_in.iter().enumerate() {
-                let outs = {
-                    let _gpu = GPU.lock();
-                    let (x, xt) = slots.tensors(p.slot, (4, freq, frames), (2, 1, segment))?;
-                    let mut outs = Vec::with_capacity(parts.len());
-                    for (i, (fast, source)) in parts.iter().enumerate() {
-                        let (mut y, mut yt) = fast.forward(&x, &xt)?;
-                        if let Some(s) = source {
-                            y = y.narrow(0, s * 4, 4)?;
-                            yt = yt.narrow(0, s * 2, 2)?;
-                        }
-                        outs.push((i, y, yt));
-                    }
-                    device.synchronize()?;
-                    metal_fast::mark(&xt, || "wait for the GPU".into());
-                    outs
-                };
-                // The GPU is done with the slot.
-                let _ = tx_free.send(p.slot);
-                for (part, spec, wave) in outs {
-                    if tx_out.send(Raw { k: p.k, part, spec, wave, stats: p.stats }).is_err() {
-                        candle_core::bail!("stem post-processing stopped")
-                    }
-                }
-                if !progress(count + 1, n_seg) {
-                    candle_core::bail!("stopped")
-                }
-            }
-            Ok(())
-        };
-        let r = run();
-        // Closing the channels lets the other two stages finish.
-        drop(rx_in);
-        drop(tx_out);
-        drop(tx_free);
-        match post.join() {
-            Ok(Ok(())) => r,
-            Ok(Err(e)) => r.and(Err(e)),
-            Err(_) => candle_core::bail!("stem post-processing failed"),
-        }
-    })
-}
-
-/// Sources in one raw result (one or all four).
-#[cfg(target_os = "macos")]
-fn srcs_of(raw: &Raw) -> usize {
-    raw.wave.dim(0).unwrap_or(2) / 2
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1005,8 +729,8 @@ mod tests {
         }
     }
 
-    /// A network with HTDemucs's exact tensor names and shapes and random values, so the two
-    /// implementations can be compared without a downloaded checkpoint.
+    /// A network with HTDemucs's exact tensor names and shapes and random values, so that it
+    /// can be run without a downloaded checkpoint.
     fn random_weights(device: &Device) -> HashMap<String, Tensor> {
         let mut rng = Lcg(7);
         let mut w = HashMap::new();
@@ -1149,38 +873,21 @@ mod tests {
         assert_eq!(seg[0], (offset - crop) as f32);
     }
 
-    /// The fused Metal kernels against the reference graph built from Candle's operations,
-    /// on the same (random) weights: outputs must agree far below audibility. Skipped where
-    /// there is no Metal device.
+    /// The network runs with every tensor in place (random values), one source alone is the
+    /// same signal as that source of the full result.
     #[test]
-    fn metal_kernels_match_reference_graph() {
-        let Ok(device) = Device::new_metal(0) else { return };
-        let weights = random_weights(&device);
-        let reference = Graph::from_weights(weights.clone(), false).unwrap();
-        let fast = Graph::from_weights(weights, true).unwrap();
-        // One full segment and a short, padded one.
-        let len = TRAINING_FRAMES + SAMPLE_RATE as usize;
+    fn one_source_alone_equals_that_of_the_full_result() {
+        let device = Device::Cpu;
+        let graph = Graph { weights: random_weights(&device) };
+        let len = SAMPLE_RATE as usize;
         let audio = signal(len);
         let opts = Options::default();
-        let a = separate(&reference, &device, &audio, len, &opts, &mut |_, _| true).unwrap();
-        let b = separate(&fast, &device, &audio, len, &opts, &mut |_, _| true).unwrap();
-        assert_eq!(a.len(), 8 * len);
-        for s in 0..4 {
-            let snr = snr_db(&a[s * 2 * len..(s + 1) * 2 * len], &b[s * 2 * len..(s + 1) * 2 * len]);
-            eprintln!("{}: fused kernels vs reference {snr:.1} dB", SOURCES[s]);
-            assert!(snr > 60.0, "{}: fused kernels differ from the reference ({snr:.1} dB)", SOURCES[s]);
-        }
-        // One source alone is the same signal as that source of the full result.
-        let one = separate(&fast, &device, &audio, len, &Options { source: Some(3), ..opts }, &mut |_, _| true).unwrap();
-        assert!(snr_db(&b[6 * len..], &one) > 100.0);
-        // Returning false from the progress callback stops the job.
-        let mut calls = 0;
-        let stopped = separate(&fast, &device, &audio, len, &opts, &mut |_, _| {
-            calls += 1;
-            false
-        });
-        assert!(stopped.is_err_and(|e| e.to_string().contains("stopped")) && calls == 1);
-        release_scratch();
+        // (Candle splits each network over the cores itself, so the two runs follow each other.)
+        let all = separate(&graph, &device, &audio, len, &opts, &mut |_, _| true).unwrap();
+        assert_eq!(all.len(), 8 * len);
+        assert!(all.iter().all(|v| v.is_finite()) && all.iter().any(|v| v.abs() > 1e-6));
+        let one = separate(&graph, &device, &audio, len, &Options { source: Some(3), ..opts }, &mut |_, _| true).unwrap();
+        assert!(snr_db(&all[6 * len..], &one) > 100.0);
     }
 }
 
@@ -1188,13 +895,13 @@ mod tests {
 mod load_bench {
     use super::*;
 
-    /// Where loading a checkpoint goes: reading the .th, converting, uploading, preparing the
-    /// fused kernels' weights. PREPDECK_STEM_TH = path to a .th file.
+    /// Where loading a checkpoint goes: reading the .th and converting it.
+    /// PREPDECK_STEM_TH = path to a .th file.
     #[test]
     #[ignore]
     fn load_breakdown() {
         let Ok(path) = std::env::var("PREPDECK_STEM_TH") else { return };
-        let device = Device::new_metal(0).unwrap();
+        let device = Device::Cpu;
         for pass in 0..2 {
             let t = std::time::Instant::now();
             let t_index = 0.0;
@@ -1215,7 +922,7 @@ mod load_bench {
             let up: HashMap<String, Tensor> = cpu.iter().map(|(k, v)| (k.clone(), v.to_device(&device).unwrap().to_dtype(DType::F32).unwrap())).collect();
             device.synchronize().unwrap();
             let t_up = t.elapsed().as_secs_f64();
-            let g = Graph::from_weights(up, true).unwrap();
+            let g = Graph { weights: up };
             device.synchronize().unwrap();
             let t_prep = t.elapsed().as_secs_f64();
             drop(g);

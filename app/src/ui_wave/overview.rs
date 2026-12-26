@@ -5,9 +5,6 @@ use crate::theme::*;
 use crate::ui_kit::Bars;
 use eframe::egui::{Color32, ColorImage, Painter};
 
-#[cfg(target_os = "macos")]
-mod retina;
-
 fn treble(v: u8) -> f32 {
     (0.5 - 0.5 * ((v as i8 as f64 / 128.) * 3.14159265).cos()) as f32 * 128.
 }
@@ -168,14 +165,6 @@ fn paint(p: &Painter, src: Source<'_>, x0: f32, width: f32, base: f32, height: f
     if !p.clip_rect().intersects(rect) {
         return;
     }
-    #[cfg(target_os = "macos")]
-    let size = {
-        let scale = p.ctx().pixels_per_point();
-        let pixels = (rect.max.to_vec2() * scale).round() - (rect.min.to_vec2() * scale).round();
-        let dims = [pixels.x as usize, pixels.y as usize];
-        dims.hash(&mut hash);
-        dims
-    };
     let key = hash.finish();
     let texture = CACHE.with(|cell| {
         let mut cache = cell.borrow_mut();
@@ -186,12 +175,6 @@ fn paint(p: &Painter, src: Source<'_>, x0: f32, width: f32, base: f32, height: f
             Source::Bands(src) => band_image(src),
             Source::Colour(src, mode) => colour_image(src, mode),
         };
-        #[cfg(target_os = "macos")]
-        let (image, options) = match retina::scaled(&image, size) {
-            Some(scaled) => (scaled, TextureOptions::NEAREST),
-            None => (image, TextureOptions::LINEAR),
-        };
-        #[cfg(not(target_os = "macos"))]
         let options = TextureOptions::LINEAR;
         let texture = p.ctx().load_texture("overview", image, options);
         if cache.len() >= 8 {
@@ -248,17 +231,6 @@ fn colour_level(col: &[u8; 6]) -> i8 {
 }
 
 pub(super) fn colour_image(src: &[[u8; 6]], mode: u8) -> ColorImage {
-    #[cfg(target_os = "macos")]
-    {
-        let peak = src.iter().map(colour_level).max().unwrap_or(1).max(1) as f32;
-        if let Some(img) = retina::colour_strip(src, mode, peak) {
-            return img;
-        }
-    }
-    quick_colour_image(src, mode)
-}
-
-pub(super) fn quick_colour_image(src: &[[u8; 6]], mode: u8) -> ColorImage {
     let width = src.len();
     let mut img = ColorImage::new([width, 25], Color32::TRANSPARENT);
     let peak = src.iter().map(colour_level).max().unwrap_or(1).max(1) as f32;
@@ -287,65 +259,6 @@ pub(super) fn quick_colour_image(src: &[[u8; 6]], mode: u8) -> ColorImage {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[cfg(target_os = "macos")]
-    #[test]
-    #[ignore = "needs generated whole-track images"]
-    fn compare_overview_images() {
-        const DIMS: [[usize; 2]; 4] = [[2254, 58], [1127, 29], [1272, 28], [640, 28]];
-        let scaled_len: usize = DIMS.iter().map(|[w, h]| w * h).sum();
-        let row_len = 4 + 1200 * 6 + (1200 * 25 + scaled_len) * 4;
-        let path = std::env::var("PREPDECK_STRIP_ORACLE").unwrap();
-        let data = std::fs::read(path).unwrap();
-        assert_eq!(data.len(), 45 * row_len);
-        let mut counts = [0; 3];
-        let mut differences = [0; 3];
-        let mut scaled_counts = [0; 4];
-        let mut scaled_errors = [0; 4];
-        let mut elapsed = [std::time::Duration::ZERO; 3];
-        for row in data.chunks_exact(row_len) {
-            let mode = u32::from_le_bytes(row[..4].try_into().unwrap()) as usize;
-            let (raw, rest) = row[4..].split_at(1200 * 6);
-            let (expected, mut sizes) = rest.split_at(1200 * 25 * 4);
-            let columns = raw.as_chunks::<6>().0;
-            let start = std::time::Instant::now();
-            let image = if mode == 2 {
-                let bands: Vec<_> = columns.iter().map(|v| [v[3], v[4], v[5]]).collect();
-                band_image(&bands)
-            } else {
-                colour_image(columns, mode as u8)
-            };
-            elapsed[mode] += start.elapsed();
-            assert_eq!(image.size, [1200, 25]);
-            counts[mode] += image.pixels.len();
-            differences[mode] += image
-                .pixels
-                .iter()
-                .zip(expected.chunks_exact(4))
-                .filter(|(a, b)| a.to_array() != *b)
-                .count();
-            for (i, [w, h]) in DIMS.into_iter().enumerate() {
-                let (bgra, rest) = sizes.split_at(w * h * 4);
-                sizes = rest;
-                let output = retina::scaled(&image, [w, h]).unwrap();
-                assert_eq!(output.size, [w, h]);
-                assert_eq!(output.pixels.len(), w * h);
-                for (actual, &[b, g, r, a]) in output.pixels.iter().zip(bgra.as_chunks::<4>().0) {
-                    let tint = |v| ((v as f32 * a as f32) / 255.).round() as u8;
-                    let reference = [tint(r), tint(g), tint(b), a];
-                    scaled_counts[i] += 1_usize;
-                    scaled_errors[i] += usize::from(actual.to_array() != reference);
-                }
-            }
-            assert!(sizes.is_empty());
-        }
-        eprintln!("Blue, RGB, 3Band {counts:?} pixels, {differences:?} differences in {elapsed:?}");
-        eprintln!("Scaled images {scaled_counts:?} pixels, {scaled_errors:?} differences");
-        assert_eq!(counts, [450_000; 3]);
-        assert_eq!(differences, [0; 3]);
-        assert_eq!(scaled_counts, DIMS.map(|[w, h]| w * h * 45));
-        assert_eq!(scaled_errors, [0; 4]);
-    }
 
     #[test]
     fn partial_edges_blend_over_transparency_and_other_bands() {

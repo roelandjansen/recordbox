@@ -447,8 +447,8 @@ fn thread_cpu() -> f64 {
         fn clock_gettime(id: u32, t: *mut Ts) -> i32;
     }
     let mut t = Ts { s: 0, n: 0 };
-    // CLOCK_THREAD_CPUTIME_ID = 16 on macOS
-    unsafe { clock_gettime(16, &mut t) };
+    // CLOCK_THREAD_CPUTIME_ID
+    unsafe { clock_gettime(3, &mut t) };
     t.s as f64 + t.n as f64 * 1e-9
 }
 

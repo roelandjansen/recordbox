@@ -113,7 +113,7 @@ pub fn default_dir() -> PathBuf {
 /// rekordbox's folders are never written to.
 fn forbidden(p: &Path) -> bool {
     let Some(home) = dirs::home_dir() else { return false };
-    p.starts_with(home.join("Music").join("rekordbox")) || p.starts_with(home.join("Library").join("Pioneer"))
+    p.starts_with(home.join("Music").join("rekordbox")) || dirs::data_dir().is_some_and(|d| p.starts_with(d.join("Pioneer")))
 }
 
 /// The folder recordings are saved in.
@@ -1263,8 +1263,8 @@ pub fn list(app: &mut App, ui: &mut Ui, dir: &str) {
                     remove = Some(f.clone());
                     ui.close_menu();
                 }
-                if ui.button("Show in Finder").clicked() {
-                    let _ = std::process::Command::new("/usr/bin/open").arg("-R").arg(f).spawn();
+                if ui.button("Show in Folder").clicked() {
+                    crate::desktop::show_in_folder(f);
                     ui.close_menu();
                 }
             });
@@ -1571,7 +1571,7 @@ impl App {
             ("REC (Pressing the REC button: starts at once)", rec_btn, rec_btn),
             ("wait 9", c, c),
             ("wait 10", c, c),
-            ("KEY:Cmd+Enter|Start/Pause REC (stops)", c, c),
+            ("KEY:Ctrl+Enter|Start/Pause REC (stops)", c, c),
             ("wait 11", c, c),
             ("CHECK:second", c, c),
             ("PREFS2:optimize level on (the level window runs)", c, c),
@@ -1609,7 +1609,7 @@ impl App {
         if let Some(rest) = name.strip_prefix("KEY:") {
             let combo = rest.split('|').next().unwrap_or("");
             if let Some(sc) = Shortcut::parse(combo) {
-                let modifiers = egui::Modifiers { alt: sc.alt, ctrl: sc.ctrl, shift: sc.shift, mac_cmd: sc.cmd, command: sc.cmd };
+                let modifiers = egui::Modifiers { alt: sc.alt, ctrl: sc.ctrl, shift: sc.shift, mac_cmd: false, command: sc.ctrl };
                 let key = |pressed: bool| egui::Event::Key { key: sc.key, physical_key: None, pressed, repeat: false, modifiers };
                 match f {
                     3 => {
@@ -1878,7 +1878,7 @@ mod tests {
         assert!(default_dir().ends_with("Recordings"));
         p.dir = home.join("Music/rekordbox/Recording").to_string_lossy().to_string();
         assert_eq!(rec_dir(&p), default_dir(), "rekordbox's own recording folder is refused");
-        p.dir = home.join("Library/Pioneer/rekordbox").to_string_lossy().to_string();
+        p.dir = dirs::data_dir().unwrap().join("Pioneer/rekordbox").to_string_lossy().to_string();
         assert_eq!(rec_dir(&p), default_dir());
         p.dir = "/tmp/my recordings".into();
         assert_eq!(rec_dir(&p), PathBuf::from("/tmp/my recordings"));

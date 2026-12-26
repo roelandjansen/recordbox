@@ -284,7 +284,7 @@ mod tests {
             Some((o, i))
         };
         let (Some(mut pa), Some(mut pb)) = (mk(a), mk(b)) else {
-            eprintln!("UNIVERSAL two devices: no CoreMIDI virtual ports here; skipped");
+            eprintln!("UNIVERSAL two devices: no ALSA virtual ports here; skipped");
             return;
         };
         let decks: [Arc<Mutex<PlayState>>; 4] = std::array::from_fn(|_| Arc::new(Mutex::new(PlayState::default())));

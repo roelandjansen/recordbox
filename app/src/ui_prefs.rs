@@ -285,12 +285,6 @@ fn toggle_if(app: &mut App, ui: &mut Ui, wired: bool, pick: fn(&mut Prefs) -> &m
     }
 }
 
-/// A shortcut as the window shows it. The app's font has no ⌃ or ⌥ glyph, so those two are
-/// spelled out.
-fn key_text(sc: &Shortcut) -> String {
-    sc.label().replace('⌃', "Ctrl ").replace('⌥', "Opt ").replace('⇧', "Shift ")
-}
-
 fn path_row(ui: &mut Ui, value: &Option<String>, empty: &str) {
     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width().min(500.0), 22.0), egui::Sense::hover());
     ui.painter().rect_filled(r, 3.0, BG);
@@ -738,7 +732,7 @@ fn apply_audio(app: &mut App) {
 /// Audio devices and what the one in use offers. Both questions can block, so they are asked
 /// in the background (once per run, or again after Refresh).
 struct AudioInfo {
-    /// None while waiting, Some(None) if macOS gave no answer.
+    /// None while waiting, Some(None) if the system gave no answer.
     state: Option<Option<Vec<String>>>,
     devices: Vec<String>,
     caps: Option<crate::prefs_ext::AudioCaps>,
@@ -820,12 +814,6 @@ fn page_audio(app: &mut App, ui: &mut Ui, tab: usize) {
                     ui.label(RichText::new("No audio device").color(DIM));
                 }
             });
-            ui.add_space(4.0);
-            // rekordbox opens the device driver's own settings here; on a Mac those are in
-            // Audio MIDI Setup.
-            if ui.add(btn("Driver").exact(vec2(148.0, 22.0)).font_size(11.5)).on_hover_text("Open Audio MIDI Setup, where macOS keeps the settings of audio devices.").clicked() {
-                let _ = std::process::Command::new("/usr/bin/open").args(["-a", "Audio MIDI Setup"]).spawn();
-            }
         });
         if let Some(p) = pick {
             // Another device has its own rates, buffers and channels: start from its defaults.
@@ -848,7 +836,7 @@ fn page_audio(app: &mut App, ui: &mut Ui, tab: usize) {
         let dev = caps.as_ref().map(|c| c.name.clone()).unwrap_or_default();
         let (status, warn) = match (&state, &current) {
             (None, _) => ("Looking for audio devices…".to_string(), false),
-            (Some(None), _) => ("macOS did not answer with the list of audio devices; the system's default output is used.".to_string(), true),
+            (Some(None), _) => ("The system did not answer with the list of audio devices; the system's default output is used.".to_string(), true),
             (Some(Some(_)), Some(d)) if !devices.contains(d) => (format!("\"{d}\" is not connected; the system's default output is used."), true),
             _ => (format!("Running at {} Hz{}.", app.player.device_rate, if dev.is_empty() { String::new() } else { format!(" on {dev}") }), false),
         };
@@ -1104,7 +1092,7 @@ fn page_analysis(app: &mut App, ui: &mut Ui, tab: usize) {
         });
         kit::checkbox(ui, &mut app.prefs.analyze_key, "KEY");
         kit::checkbox(ui, &mut app.prefs.phrase_analysis, "Phrase").on_hover_text("Phrases (Intro, Up, Down, Chorus, Outro) are shown under the overview and written to USB exports. rekordbox's own phrases are used for tracks it analysed.");
-        kit::checkbox(ui, &mut app.prefs.vocal_analysis, "Vocal").on_hover_text("Vocal positions, detected when tracks are analysed, the way rekordbox does it (its own detection network, read from the installed rekordbox; about a second per track). rekordbox's stored results are used for tracks it analysed. Without rekordbox installed, the stem separation model is used once it is downloaded (about a minute per track on this Mac's GPU, for loaded tracks).");
+        kit::checkbox(ui, &mut app.prefs.vocal_analysis, "Vocal").on_hover_text("Vocal positions, detected when tracks are analysed, the way rekordbox does it (its own detection network, read from the installed rekordbox; about a second per track). rekordbox's stored results are used for tracks it analysed. Without rekordbox installed, the stem separation model is used once it is downloaded (it runs on the CPU, for loaded tracks).");
         separator(ui);
         sub(ui, "Auto Analysis");
         toggle(ui, &mut app.prefs.auto_analysis, "Enable");
@@ -1430,7 +1418,7 @@ pub(crate) fn page_dj_system(app: &mut App, ui: &mut Ui, tab: usize) {
 // ------------------------------------------------------------------ Keyboard
 
 /// Shortcuts the menus and text fields keep for themselves.
-const RESERVED: [&str; 9] = ["Cmd+N", "Cmd+E", "Cmd+I", "Cmd+Z", "Shift+Cmd+Z", "Cmd+A", "Cmd+F", "Cmd+Q", "Cmd+H"];
+const RESERVED: [&str; 9] = ["Ctrl+N", "Ctrl+E", "Ctrl+I", "Ctrl+Z", "Ctrl+Shift+Z", "Ctrl+A", "Ctrl+F", "Ctrl+Q", "Ctrl+H"];
 
 fn page_keyboard(app: &mut App, ui: &mut Ui, _tab: usize) {
     let mode = prefs_mode(app);
@@ -1524,7 +1512,7 @@ fn shortcuts_window(app: &mut App, ctx: &Context) {
                         }
                         ui.label(RichText::new(label).size(12.5));
                         match app.prefs.shortcut_for(id) {
-                            Some(k) => ui.label(RichText::new(key_text(&k)).size(12.5).color(WHITE)),
+                            Some(k) => ui.label(RichText::new(k.label()).size(12.5).color(WHITE)),
                             None => ui.label(RichText::new("—").size(12.5).color(OFF)),
                         };
                         ui.end_row();
@@ -1534,7 +1522,7 @@ fn shortcuts_window(app: &mut App, ctx: &Context) {
             ui.add_space(4.0);
             ui.label(RichText::new("Menus").font(bold(14.0)).color(WHITE));
             egui::Grid::new("menu_keys").num_columns(2).striped(true).spacing(vec2(24.0, 3.0)).min_col_width(250.0).show(ui, |ui| {
-                for (n, k) in [("Create New Playlist", "⌘N"), ("Export to USB Device", "⌘E"), ("Property", "⌘I"), ("Search in the collection", "⌘F"), ("Select All", "⌘A"), ("Undo / Redo", "⌘Z / ⇧⌘Z")] {
+                for (n, k) in [("Create New Playlist", "Ctrl+N"), ("Export to USB Device", "Ctrl+E"), ("Property", "Ctrl+I"), ("Search in the collection", "Ctrl+F"), ("Select All", "Ctrl+A"), ("Undo / Redo", "Ctrl+Z / Ctrl+Shift+Z")] {
                     ui.label(RichText::new(n).size(12.5));
                     ui.label(RichText::new(k).size(12.5).color(WHITE));
                     ui.end_row();

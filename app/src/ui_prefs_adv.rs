@@ -38,22 +38,14 @@ fn database(app: &mut App, ui: &mut Ui, mode: Mode) {
     let export = mode == Mode::Export;
     let mut dirty = false;
     let mut pick_itunes = false;
-    item(ui, if export { "DetailiTunes1" } else { "DetailiTunes2" }, if export { 296.0 } else { 232.0 }, |it| {
+    item(ui, if export { "DetailiTunes1" } else { "DetailiTunes2" }, if export { 244.0 } else { 180.0 }, |it| {
         it.title("iTunes");
         it.sub(52.0, 56.0, "iTunes Library File");
         let p = &mut app.prefs;
-        it.hint("Framework (Software): the Music app's library is read directly. iTunes Library XML: the file chosen below.");
-        if it.radio(84.0, 90.0, p.rb.itunes_framework, "Framework (Software)") {
-            p.rb.itunes_framework = true;
-        }
-        if it.radio(84.0, 116.0, !p.rb.itunes_framework, "iTunes Library XML") {
-            p.rb.itunes_framework = false;
-        }
-        it.no_hint();
-        it.en = !p.rb.itunes_framework;
+        it.hint("The library file iTunes or the Music app writes (iTunes Library.xml).");
         let shown = p.itunes_xml.clone().unwrap_or_else(|| NO_FILE.to_string());
         let mut clear = false;
-        it.combo(84.0, 142.0, 414.0, &shown, |ui| {
+        it.combo(84.0, 90.0, 414.0, &shown, |ui| {
             if ui.selectable_label(p.itunes_xml.is_none(), NO_FILE).clicked() {
                 clear = true;
             }
@@ -62,14 +54,14 @@ fn database(app: &mut App, ui: &mut Ui, mode: Mode) {
             p.itunes_xml = None;
             dirty = true;
         }
-        pick_itunes = it.button(508.0, 142.0, 100.0, 22.0, "Browse").clicked();
+        pick_itunes = it.button(508.0, 90.0, 100.0, 22.0, "Browse").clicked();
         it.en = true;
-        it.sep(180.0);
+        it.sep(128.0);
         stored(it, "");
-        it.pill(84.0, 196.0, &mut p.rb.itunes_grouping_to_label, "Convert iTunes \"Grouping\" to rekordbox \"Label\"");
+        it.pill(84.0, 144.0, &mut p.rb.itunes_grouping_to_label, "Convert iTunes \"Grouping\" to rekordbox \"Label\"");
         if export {
-            it.sep(228.0);
-            it.pill_h(84.0, 244.0, 38.0, &mut p.rb.itunes_overwrite_sync, "Overwrite and update iTunes track information \nwhen synchronized with SYNC MANAGER");
+            it.sep(176.0);
+            it.pill_h(84.0, 192.0, 38.0, &mut p.rb.itunes_overwrite_sync, "Overwrite and update iTunes track information \nwhen synchronized with SYNC MANAGER");
         }
     });
     if pick_itunes {
@@ -293,7 +285,7 @@ fn others(app: &mut App, ui: &mut Ui, mode: Mode) {
             let o = it.painter().1;
             let r = egui::Rect::from_min_size(egui::pos2(o.x + 88.0, o.y + 90.0), egui::vec2(520.0, 22.0));
             it.ui.painter().rect_filled(r, 3.0, crate::theme::gy(0x000000));
-            let host = std::process::Command::new("/usr/sbin/scutil").args(["--get", "ComputerName"]).output().ok().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).filter(|s| !s.is_empty());
+            let host = crate::desktop::computer_name();
             let hint_id = egui::Id::new("prefs_host");
             let host = it.ui.ctx().data_mut(|d| d.get_temp_mut_or_insert_with(hint_id, || host.unwrap_or_else(|| "This computer".into())).clone());
             it.ui.put(r.shrink2(egui::vec2(4.0, 1.0)), egui::TextEdit::singleline(&mut app.prefs.rb.export_name).frame(false).font(crate::ui_kit::pref_bold(16.0)).text_color(WHITE.c()).hint_text(host)).on_hover_text(format!("The name this computer has for players and devices. {STORED}"));
@@ -417,7 +409,7 @@ fn own(app: &mut App, ui: &mut Ui, dirty: &mut bool) {
         it.hint("Your music files are only read. Edits (tags, cues, grids) are kept in this private library.");
         it.field(52.0, 142.0, 446.0, &crate::db::data_dir().display().to_string());
         if it.button(508.0, 142.0, 100.0, 22.0, "Show").clicked() {
-            let _ = std::process::Command::new("/usr/bin/open").arg(crate::db::data_dir()).spawn();
+            crate::desktop::open(crate::db::data_dir());
         }
     });
     if let Some(a) = act {
@@ -689,7 +681,7 @@ fn stem_model_card(app: &mut App, ui: &mut Ui) {
     let mut lines: Vec<String> = vec![];
     match &app.stem.hw {
         Some(hw) => {
-            lines.push(format!("This computer: {}{} cores, {:.0} GB memory, {}.", if hw.cpu.is_empty() { String::new() } else { format!("{}, ", hw.cpu) }, hw.cores, hw.ram_gb, if hw.gpu { "GPU (Metal) available" } else { "no usable GPU, separation runs on the CPU" }));
+            lines.push(format!("This computer: {}{} cores, {:.0} GB memory, {}.", if hw.cpu.is_empty() { String::new() } else { format!("{}, ", hw.cpu) }, hw.cores, hw.ram_gb, if hw.gpu { "GPU available" } else { "no usable GPU, separation runs on the CPU" }));
             lines.push(format!("Recommended model: {}", crate::stems::choose(hw).name));
         }
         None => lines.push("Checking this computer…".to_string()),

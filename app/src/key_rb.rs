@@ -49,7 +49,7 @@ fn dot2(x: &[f32], c: &[f32], s: &[f32]) -> (f32, f32) {
     let mut as_ = [0f32; 16];
     let chunks = n / 16;
     #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
-    // SAFETY: NEON is part of arm64 on Apple silicon. chunks only covers
+    // SAFETY: compiled only where NEON is a target feature. chunks only covers
     // whole 16-float blocks shared by all inputs. Unaligned loads are OK.
     unsafe {
         use std::arch::aarch64::*;

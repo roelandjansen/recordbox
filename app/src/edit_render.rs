@@ -2,7 +2,7 @@
 //! played offline through the same `Voice` that plays it live (loop off, from beat 0) and
 //! written as WAV, AIFF, FLAC or M4A. WAV and AIFF are written here; FLAC by the small encoder
 //! below (fixed predictors with Rice coding, lossless, checked against the decoder in the
-//! tests); M4A by macOS's own AAC encoder through `afconvert`, since there is no AAC encoder
+//! tests); M4A by ffmpeg, when it is installed, since there is no AAC encoder
 //! in Rust in the tree. All files are 16-bit stereo (rekordbox's bit depth was not traced).
 
 use crate::audio::Decoded;
@@ -441,7 +441,7 @@ pub fn flac_bytes_n(pcm: &[i32], ch: u16, bits: u16, rate: u32, level: u8) -> Ve
 // ---------------------------------------------------------------------------- files
 
 fn io_message(e: &std::io::Error) -> String {
-    // ENOSPC = 28 on macOS and Linux.
+    // ENOSPC = 28.
     if e.raw_os_error() == Some(28) {
         MSG_NO_SPACE.into()
     } else if e.kind() == std::io::ErrorKind::NotFound {
@@ -459,19 +459,34 @@ fn write_file(path: &Path, bytes: &[u8]) -> Result<(), String> {
     })
 }
 
-/// AAC in an .m4a file with the system's encoder.
+/// Whether the program that writes AAC is installed.
+pub fn aac_encoder() -> bool {
+    std::env::var_os("PATH").is_some_and(|p| std::env::split_paths(&p).any(|d| d.join("ffmpeg").is_file()))
+}
+
+/// AAC in an .m4a file with ffmpeg's encoder.
 fn write_m4a(path: &Path, pcm: &[i16], rate: u32, bps: u32) -> Result<(), String> {
     write_m4a_n(path, &widen(pcm), 2, 16, rate, bps)
 }
 
 fn write_m4a_n(path: &Path, pcm: &[i32], ch: u16, bits: u16, rate: u32, bps: u32) -> Result<(), String> {
-    let tool = Path::new("/usr/bin/afconvert");
-    if !tool.exists() {
-        return Err("M4A cannot be written here: macOS's audio converter (afconvert) was not found.".into());
+    if !aac_encoder() {
+        return Err("M4A cannot be written here: ffmpeg was not found (package ffmpeg).".into());
     }
     let tmp = path.with_extension(format!("render{}.wav", std::process::id()));
     write_file(&tmp, &wav_bytes_n(pcm, ch, bits, rate))?;
-    let run = std::process::Command::new(tool).args(["-f", "m4af", "-d", "aac", "-b", &bps.to_string()]).arg(&tmp).arg(path).output();
+    // (`file:` keeps names with a colon or a leading dash from being read as something else.)
+    let named = |p: &Path| {
+        let mut s = std::ffi::OsString::from("file:");
+        s.push(p);
+        s
+    };
+    let run = std::process::Command::new("ffmpeg")
+        .args(["-nostdin", "-v", "error", "-y", "-i"])
+        .arg(named(&tmp))
+        .args(["-map_metadata", "-1", "-c:a", "aac", "-b:a", &bps.to_string(), "-f", "ipod"])
+        .arg(named(path))
+        .output();
     let _ = std::fs::remove_file(&tmp);
     match run {
         Ok(o) if o.status.success() && path.is_file() => Ok(()),
@@ -747,8 +762,8 @@ mod tests {
     }
 
     #[test]
-    fn m4a_is_written_by_the_system_encoder_when_it_is_there() {
-        if !Path::new("/usr/bin/afconvert").exists() {
+    fn m4a_is_written_when_ffmpeg_is_there() {
+        if !aac_encoder() {
             return;
         }
         let dir = std::env::temp_dir().join(format!("recordbox_m4a_{}", std::process::id()));

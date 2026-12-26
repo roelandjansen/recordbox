@@ -441,7 +441,7 @@ fn player_panel(app: &mut App, ui: &mut Ui, r: Rect) {
     drop_target(app, ui, r);
 }
 
-/// A track dragged from the browser, or a file from the Finder, dropped on the player loads.
+/// A track dragged from the browser, or a file from the file manager, dropped on the player loads.
 fn drop_target(app: &mut App, ui: &mut Ui, r: Rect) {
     let over = ui.ctx().pointer_latest_pos().map(|pp| r.contains(pp)).unwrap_or(false);
     if let Some(ids) = app.drag.clone() {

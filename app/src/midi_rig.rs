@@ -2,7 +2,7 @@
 //! `PREPDECK_BENCH=<frames>` to keep the window up): a dress rehearsal of the owner's DDJ-S1
 //! rig before a real controller is plugged in.
 //!
-//! The three virtual port pairs have rbxtest- names. Only the new CoreMIDI ids are
+//! The three virtual port pairs have rbxtest- names. Only the new ALSA ids are
 //! selected, and the hub aliases them to the rig's mapping names. With
 //! PREPDECK_MIDI_NO_OUT=1 the test observes queued LED bytes in memory instead
 //! of transmitting to a MIDI destination. The real controller stays closed.
@@ -96,7 +96,7 @@ fn make_port(idx: usize, name: &str, got: Got, t0: Instant) -> Option<VPort> {
     Some(VPort { name: name.into(), src: Arc::new(Mutex::new(Some(src))), dst: Some(dst), src_id: src_id?, dst_id: dst_id? })
 }
 
-/// Start with no allowed ports if CoreMIDI starts before the first scripted frame.
+/// Start with no allowed ports if ALSA starts before the first scripted frame.
 pub fn bind(hub: &crate::midi::Hub) {
     match RIG.lock().as_ref() {
         Some(r) => bind_ports(hub, r),

@@ -2,7 +2,7 @@
 //! not the complete waveforms. A newly analysed track has a fresh Arc
 //! even when the filename, duration and row ID have stayed the same.
 
-use super::overview::{band_image, quick_colour_image};
+use super::overview::{band_image, colour_image};
 use crate::db::Db;
 use crate::model::{WaveOverview, Waveform};
 use crate::theme::*;
@@ -28,13 +28,13 @@ struct Cached {
 #[derive(Clone, Copy, PartialEq)]
 struct PreviewSize {
     points: [usize; 2],
-    retina: bool,
+    two_x: bool,
 }
 
 impl PreviewSize {
     fn bitmap(self, full: ColorImage) -> ColorImage {
         let row = resize(full, self.points);
-        if self.retina {
+        if self.two_x {
             double_pixels(row)
         } else {
             row
@@ -42,7 +42,7 @@ impl PreviewSize {
     }
 
     fn options(self) -> TextureOptions {
-        if self.retina {
+        if self.two_x {
             TextureOptions::NEAREST
         } else {
             TextureOptions::LINEAR
@@ -54,55 +54,6 @@ impl PreviewSize {
 // scroll by several frames. Show the quick version immediately and refine
 // each texture once. A weak handle cannot update a reused row or keep an
 // evicted texture alive.
-#[cfg(target_os = "macos")]
-mod gradients {
-    use super::*;
-    use std::sync::{mpsc, OnceLock, Weak};
-
-    pub(super) struct Job {
-        pub texture: Weak<TextureHandle>,
-        pub columns: Vec<[u8; 6]>,
-        pub mode: u8,
-        pub size: PreviewSize,
-        pub ctx: egui::Context,
-    }
-
-    impl Job {
-        fn render(self) {
-            if self.texture.strong_count() == 0 {
-                return;
-            }
-            let full = crate::ui_wave::overview::colour_image(&self.columns, self.mode);
-            let preview = self.size.bitmap(full);
-            if let Some(texture) = self.texture.upgrade() {
-                texture.as_ref().clone().set(preview, self.size.options());
-                self.ctx
-                    .request_repaint_after(std::time::Duration::from_millis(16));
-            }
-        }
-
-        pub(super) fn enqueue(self) {
-            static QUEUE: OnceLock<Option<mpsc::Sender<Job>>> = OnceLock::new();
-            let queue = QUEUE.get_or_init(|| {
-                let (tx, rx) = mpsc::channel::<Job>();
-                std::thread::Builder::new()
-                    .name("waveform previews".into())
-                    .spawn(move || {
-                        for job in rx {
-                            job.render();
-                        }
-                    })
-                    .ok()?;
-                Some(tx)
-            });
-            if let Some(tx) = queue {
-                // Only entries still in the bounded cache need rendering.
-                // The worker skips stale requests after a long scroll.
-                let _ = tx.send(self);
-            }
-        }
-    }
-}
 
 pub(crate) fn draw(p: &Painter, rect: Rect, db: &Db, id: i64, data: &Arc<[u8]>, mode: u8) {
     thread_local! {
@@ -111,7 +62,7 @@ pub(crate) fn draw(p: &Painter, rect: Rect, db: &Db, id: i64, data: &Arc<[u8]>, 
     let n = rect.width() as usize;
     let size = PreviewSize {
         points: [n, rect.height() as usize],
-        retina: p.ctx().pixels_per_point() == 2.,
+        two_x: p.ctx().pixels_per_point() == 2.,
     };
     if size.points.contains(&0) {
         return;
@@ -126,24 +77,13 @@ pub(crate) fn draw(p: &Painter, rect: Rect, db: &Db, id: i64, data: &Arc<[u8]>, 
             let image = if let Some(src) = db.wave_overview(id, mode >= 2) {
                 let image = match &src {
                     WaveOverview::Bands(columns) => band_image(columns),
-                    WaveOverview::Colour(columns) => quick_colour_image(columns, mode),
+                    WaveOverview::Colour(columns) => colour_image(columns, mode),
                 };
                 let texture = Arc::new(p.ctx().load_texture(
                     "preview",
                     size.bitmap(image),
                     size.options(),
                 ));
-                #[cfg(target_os = "macos")]
-                if let WaveOverview::Colour(columns) = src {
-                    gradients::Job {
-                        texture: Arc::downgrade(&texture),
-                        columns,
-                        mode,
-                        size,
-                        ctx: p.ctx().clone(),
-                    }
-                    .enqueue();
-                }
                 Image::Measured(texture)
             } else {
                 Image::Legacy(legacy(data, n, rect.height(), mode))
@@ -181,7 +121,7 @@ pub(crate) fn draw(p: &Painter, rect: Rect, db: &Db, id: i64, data: &Arc<[u8]>, 
 }
 
 // PreviewComponent rescales its image to the row in whole points before
-// the Retina backing scale. Integrate the source footprint in both axes
+// the pixel scale. Integrate the source footprint in both axes
 // so a short peak is retained even if it falls between screen pixels.
 fn resize(src: ColorImage, [w, h]: [usize; 2]) -> ColorImage {
     let [width, height] = src.size;
@@ -334,7 +274,7 @@ mod tests {
     }
 
     #[test]
-    fn retina_preserves_the_border_and_interpolates_encoded_edges() {
+    fn two_x_preserves_the_border_and_interpolates_encoded_edges() {
         let mut src = ColorImage::new([2, 2], Color32::TRANSPARENT);
         src.pixels[0] = Color32::WHITE;
         let img = double_pixels(src);

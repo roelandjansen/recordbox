@@ -140,9 +140,6 @@ pub struct EditState {
     pub map: crate::ui_edit_view::Map,
     /// Commands from the menu bar and the keys, run at the start of the next frame.
     pub queue: Vec<Cmd>,
-    pub(crate) menu: Option<MenuItems>,
-    /// Last state pushed to the menu items.
-    menu_shown: Vec<bool>,
     /// Tracks made by a render (their `edit_of_<id>` link), read once and kept current.
     pub edited: Option<std::collections::HashSet<i64>>,
     /// None when all local attributes are selected.
@@ -152,7 +149,7 @@ pub struct EditState {
 
 impl Default for EditState {
     fn default() -> Self {
-        EditState { project: None, loading: None, zoom: ZOOM_DEFAULT, view_start: 0.0, gesture: Gesture::None, modal: None, palette_delete: false, renaming: None, zoom_ctrl_open: true, job: None, quit_ok: false, map: Default::default(), queue: vec![], menu: None, menu_shown: vec![], edited: None, attr_filter: None, attr_popup: false }
+        EditState { project: None, loading: None, zoom: ZOOM_DEFAULT, view_start: 0.0, gesture: Gesture::None, modal: None, palette_delete: false, renaming: None, zoom_ctrl_open: true, job: None, quit_ok: false, map: Default::default(), queue: vec![], edited: None, attr_filter: None, attr_popup: false }
     }
 }
 
@@ -571,7 +568,6 @@ pub fn frame(app: &mut App, ctx: &egui::Context) -> bool {
     app.edit.map.rects.clear();
     poll_loading(app);
     poll_render(app);
-    sync_menu(app);
     if !is_edit(app) {
         return false;
     }
@@ -603,9 +599,8 @@ pub fn frame(app: &mut App, ctx: &egui::Context) -> bool {
 }
 
 /// EDIT mode's keys: those of the mapping chosen in Preferences > Keyboard (rekordbox's
-/// "Edit Mode (Preset)" unless a mapping of one's own is chosen; keycmd.rs). The command key
-/// with C, X and V also reaches the app through the menu bar's Cut / Copy / Paste items
-/// (`menu_command`).
+/// "Edit Mode (Preset)" unless a mapping of one's own is chosen; keycmd.rs). Ctrl with C, X and
+/// V arrives as copy, cut and paste events.
 fn keys(app: &mut App, ctx: &egui::Context) {
     let mut out = crate::keycmd::edit_keys(app, ctx);
     ctx.input(|i| {
@@ -645,7 +640,7 @@ pub fn menu_command(app: &mut App, id: &str) -> bool {
         // The Edit menu's own items act on text while a field has the keyboard.
         "edit_cut" if !typing => Cmd::Edit(EditCmd::Cut),
         "edit_copy" if !typing => Cmd::Edit(EditCmd::Copy),
-        // rekordbox's quirk: Cmd+V inserts, Cmd+P pastes over.
+        // rekordbox's quirk: Ctrl+V inserts, Ctrl+P pastes over.
         "edit_paste" if !typing => Cmd::Edit(EditCmd::Insert),
         "undo" if !typing => Cmd::Edit(EditCmd::Undo),
         "redo" if !typing => Cmd::Edit(EditCmd::Redo),
@@ -1170,124 +1165,17 @@ pub fn import_render(app: &mut App, path: &Path, dlg: &RenderDlg, show: bool) ->
 
 // ---------------------------------------------------------------------------- menu bar
 
-/// The editor's items in the native menu bar (File and Edit), added to what `menus.rs` built.
-pub(crate) struct MenuItems {
-    items: Vec<(&'static str, muda::MenuItem, Option<muda::accelerator::Accelerator>)>,
-    recent: muda::Submenu,
-    recent_shown: Vec<String>,
-    accel_on: bool,
-}
-
-pub fn attach_menu(app: &mut App) {
-    use muda::accelerator::{Accelerator, Code, Modifiers};
-    use muda::{MenuItem, MenuItemKind, Submenu};
-    let Some(menu) = &app.menu else { return };
-    let cmd = Modifiers::META;
-    let defs: [(&'static str, &str, Option<Accelerator>, u8); 8] = [
-        ("ed_open", "Open project", None, 0),
-        ("ed_save", "Save", Some(Accelerator::new(cmd, Code::KeyS)), 0),
-        ("ed_save_as", "Save as", None, 0),
-        ("ed_render", "Render audio files", Some(Accelerator::new(cmd, Code::KeyR)), 0),
-        ("ed_clone", "Clone", Some(Accelerator::new(cmd, Code::KeyD)), 1),
-        ("ed_paste", "Paste over", Some(Accelerator::new(cmd, Code::KeyP)), 1),
-        ("ed_delete", "Delete", None, 1),
-        ("ed_clear", "Clear", Some(Accelerator::new(cmd, Code::Backspace)), 1),
-    ];
-    let recent = Submenu::with_id("ed_recent", "Open a recently edited project", true);
-    let mut items = vec![];
-    let subs: Vec<Submenu> = menu.items().into_iter().filter_map(|k| if let MenuItemKind::Submenu(s) = k { Some(s) } else { None }).collect();
-    // The items are put into File and Edit by `refill_menu`, each time the menu bar is laid
-    // out for a mode (menus.rs): rekordbox shows them in EDIT mode only.
-    for (id, label, acc, _) in defs.iter() {
-        // (Accelerators are switched on only in EDIT mode: see `sync_menu`.)
-        items.push((*id, MenuItem::with_id(*id, *label, false, None), *acc));
-    }
-    // Quit goes through the save prompt: the system's own Quit item cannot be asked to wait.
-    if let Some(app_menu) = subs.first() {
-        if let Some(MenuItemKind::Predefined(q)) = app_menu.items().into_iter().last() {
-            let _ = app_menu.remove(&q);
-            let _ = app_menu.append(&MenuItem::with_id("ed_quit", "Quit recordbox", true, Some(Accelerator::new(cmd, Code::KeyQ))));
+/// Whether an editor item of the menu bar can be chosen now (menus.rs).
+pub fn menu_enabled(app: &App, id: &str) -> bool {
+    is_edit(app)
+        && match id {
+            "ed_open" => true,
+            "ed_save" | "ed_save_as" | "ed_render" => app.edit.project.is_some(),
+            "ed_clone" => can(app, &Cmd::Edit(EditCmd::Clone)),
+            "ed_paste" => can(app, &Cmd::Edit(EditCmd::Paste)),
+            "ed_delete" => can(app, &Cmd::Edit(EditCmd::Delete)),
+            _ => can(app, &Cmd::Edit(EditCmd::Clear)),
         }
-    }
-    app.edit.menu = Some(MenuItems { items, recent, recent_shown: vec![String::from("\u{0}")], accel_on: false });
-}
-
-/// Put EDIT mode's items into the File and Edit menus after the menu bar was laid out for a
-/// mode. rekordbox's File menu in EDIT starts with Open a recently edited project, Open
-/// project, Save, Save as and Render audio files; its Edit menu has Clone, Paste (over),
-/// Delete and Clear beside the clipboard commands.
-pub fn refill_menu(app: &App, edit_mode: bool) {
-    use muda::{MenuItemKind, PredefinedMenuItem, Submenu};
-    if !edit_mode {
-        return;
-    }
-    let (Some(menu), Some(m)) = (&app.menu, &app.edit.menu) else { return };
-    let subs: Vec<Submenu> = menu.items().into_iter().filter_map(|k| if let MenuItemKind::Submenu(s) = k { Some(s) } else { None }).collect();
-    let item = |id: &str| m.items.iter().find(|i| i.0 == id).map(|i| &i.1);
-    if let Some(file) = subs.iter().find(|s| s.text() == "File") {
-        let _ = file.prepend(&PredefinedMenuItem::separator());
-        for id in ["ed_render", "ed_save_as", "ed_save", "ed_open"] {
-            if let Some(i) = item(id) {
-                let _ = file.prepend(i);
-            }
-        }
-        let _ = file.prepend(&m.recent);
-    }
-    if let Some(edit) = subs.iter().find(|s| s.text() == "Edit") {
-        let _ = edit.append(&PredefinedMenuItem::separator());
-        for id in ["ed_clone", "ed_paste", "ed_delete", "ed_clear"] {
-            if let Some(i) = item(id) {
-                let _ = edit.append(i);
-            }
-        }
-    }
-}
-
-fn sync_menu(app: &mut App) {
-    if app.edit.menu.is_none() {
-        return;
-    }
-    let edit = is_edit(app);
-    let want: Vec<bool> = ["ed_open", "ed_save", "ed_save_as", "ed_render", "ed_clone", "ed_paste", "ed_delete", "ed_clear"]
-        .iter()
-        .map(|id| {
-            edit && match *id {
-                "ed_open" => true,
-                "ed_save" | "ed_save_as" | "ed_render" => app.edit.project.is_some(),
-                "ed_clone" => can(app, &Cmd::Edit(EditCmd::Clone)),
-                "ed_paste" => can(app, &Cmd::Edit(EditCmd::Paste)),
-                "ed_delete" => can(app, &Cmd::Edit(EditCmd::Delete)),
-                _ => can(app, &Cmd::Edit(EditCmd::Clear)),
-            }
-        })
-        .collect();
-    let recent = app.prefs.edit.recent.clone();
-    let m = app.edit.menu.as_mut().unwrap();
-    if app.edit.menu_shown != want {
-        for ((_, it, _), on) in m.items.iter().zip(&want) {
-            it.set_enabled(*on);
-        }
-        app.edit.menu_shown = want;
-    }
-    if m.accel_on != edit {
-        for (_, it, acc) in &m.items {
-            let _ = it.set_accelerator(if edit { *acc } else { None });
-        }
-        m.accel_on = edit;
-    }
-    if m.recent_shown != recent {
-        for k in m.recent.items() {
-            if let muda::MenuItemKind::MenuItem(i) = k {
-                let _ = m.recent.remove(&i);
-            }
-        }
-        for (i, f) in recent.iter().enumerate() {
-            let name = Path::new(f).file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-            let _ = m.recent.append(&muda::MenuItem::with_id(format!("ed_recent_{i}"), name, true, None));
-        }
-        m.recent.set_enabled(!recent.is_empty());
-        m.recent_shown = recent;
-    }
 }
 
 #[cfg(test)]

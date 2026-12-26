@@ -159,16 +159,15 @@ pub fn action_of(id: u16, name: &str) -> Option<&'static str> {
 }
 
 /// rekordbox's key text ("shift + command + cursor left") in recordbox's stored form
-/// ("Shift+Cmd+ArrowLeft"); None for a key recordbox cannot take.
+/// ("Ctrl+Shift+ArrowLeft"); None for a key recordbox cannot take.
 pub fn juce_to_stored(text: &str) -> Option<String> {
-    let mut sc = Shortcut { key: egui::Key::Space, ctrl: false, alt: false, shift: false, cmd: false };
+    let mut sc = Shortcut { key: egui::Key::Space, ctrl: false, alt: false, shift: false };
     let mut key = None;
     for part in text.split(" + ") {
         match part.trim() {
-            "ctrl" => sc.ctrl = true,
+            "ctrl" | "command" => sc.ctrl = true,
             "option" | "alt" => sc.alt = true,
             "shift" => sc.shift = true,
-            "command" => sc.cmd = true,
             k => key = Some(k.to_string()),
         }
     }
@@ -199,11 +198,17 @@ pub fn juce_to_stored(text: &str) -> Option<String> {
     Some(sc.name())
 }
 
+/// rekordbox's key text with the names the keys have here.
+fn shown_key(text: &str) -> String {
+    let rest = text.replace("option + ", "alt + ").replace("command + ", "");
+    if text.contains("command + ") { format!("ctrl + {rest}") } else { rest }
+}
+
 /// The reverse: a stored shortcut as rekordbox writes it.
 pub fn stored_to_juce(stored: &str) -> String {
     let Some(sc) = Shortcut::parse(stored) else { return String::new() };
     let mut parts = vec![];
-    for (on, n) in [(sc.ctrl, "ctrl"), (sc.shift, "shift"), (sc.alt, "option"), (sc.cmd, "command")] {
+    for (on, n) in [(sc.shift, "shift"), (sc.alt, "option"), (sc.ctrl, "command")] {
         if on {
             parts.push(n.to_string());
         }
@@ -438,7 +443,7 @@ pub fn page(app: &mut App, ui: &mut Ui, mode: Mode) {
         }));
         if let Some(sc) = got {
             if let Some(row) = rows.iter().find(|r| r.id == id) {
-                let plain = !(sc.ctrl || sc.alt || sc.shift || sc.cmd);
+                let plain = !(sc.ctrl || sc.alt || sc.shift);
                 if sc.key == egui::Key::Escape {
                 } else if plain && matches!(sc.key, egui::Key::Delete | egui::Key::Backspace) {
                     assign(&mut app.prefs, mode, &cur, row, "");
@@ -518,7 +523,7 @@ pub fn page(app: &mut App, ui: &mut Ui, mode: Mode) {
                 }
                 let acts = crate::keycmd::acts(row.id, mode);
                 crate::prefs_font::draw(ui, egui::Rect::from_min_max(egui::pos2(r.min.x + 40.0, r.min.y), egui::pos2(r.max.x - 190.0, r.max.y)), &row.name, 15.0, false, if acts { WHITE.c() } else { DIM2.c() }, crate::ui_kit::Just::Left);
-                let key = if waiting == Some(row.id) { "Press a key…".to_string() } else { key_of(&app.prefs, mode, &cur, row) };
+                let key = if waiting == Some(row.id) { "Press a key…".to_string() } else { shown_key(&key_of(&app.prefs, mode, &cur, row)) };
                 let br = egui::Rect::from_min_size(egui::pos2(r.max.x - 186.0, r.min.y + 2.0), egui::vec2(170.0, 20.0));
                 let resp = ui.interact(br, ui.id().with(("keybtn", row.id)), if preset { egui::Sense::hover() } else { egui::Sense::click() });
                 ui.painter().rect_filled(br, 3.0, if waiting == Some(row.id) { crate::ui_kit::PBLUE } else { crate::ui_feel::hl_if(&resp, !preset, gy(0x323232), gy(0x3C3C3C)) });
@@ -693,11 +698,12 @@ mod tests {
 
     #[test]
     fn key_text_converts_both_ways() {
-        for (juce, stored) in [("spacebar", "Space"), ("shift + command + F", "Shift+Cmd+F"), ("command + cursor left", "Cmd+ArrowLeft"), ("ctrl + shift + F", "Ctrl+Shift+F"), ("option + 1", "Alt+1"), ("F10", "F10"), ("command + ,", "Cmd+Comma"), ("/", "Slash"), (";", "Semicolon"), ("return", "Enter")] {
+        assert_eq!([shown_key("shift + command + F"), shown_key("option + 1"), shown_key("F10")], ["ctrl + shift + F", "alt + 1", "F10"]);
+        for (juce, stored) in [("spacebar", "Space"), ("shift + command + F", "Ctrl+Shift+F"), ("command + cursor left", "Ctrl+ArrowLeft"), ("ctrl + shift + F", "Ctrl+Shift+F"), ("option + 1", "Alt+1"), ("F10", "F10"), ("command + ,", "Ctrl+Comma"), ("/", "Slash"), (";", "Semicolon"), ("return", "Enter")] {
             assert_eq!(juce_to_stored(juce).and_then(|s| Shortcut::parse(&s)), Shortcut::parse(stored), "{juce}");
             assert_eq!(juce_to_stored(&stored_to_juce(stored)).and_then(|s| Shortcut::parse(&s)), Shortcut::parse(stored), "{stored} -> {}", stored_to_juce(stored));
         }
-        assert_eq!(stored_to_juce("Shift+Cmd+F"), "shift + command + F");
+        assert_eq!(stored_to_juce("Ctrl+Shift+F"), "shift + command + F");
         assert_eq!(juce_to_stored("option + ¥").and_then(|s| Shortcut::parse(&s)), Shortcut::parse("Alt+Backslash"));
         assert_eq!(juce_to_stored(""), None);
         // Every key of the presets is one recordbox can take, or the command has no action.

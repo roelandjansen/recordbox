@@ -116,7 +116,6 @@ impl DeckAnalysis {
             let ext = std::path::Path::new(path).extension()?.to_str()?.to_ascii_lowercase();
             let different = match ext.as_str() {
                 "mp3" => crate::analysis::rb_reader::use_rb_mp3(),
-                "m4a" | "mp4" | "m4b" => crate::analysis::rb_reader::use_rb_aac(path),
                 _ => false,
             };
             let read = different.then(|| decode_for_analysis(path).ok()).flatten()
@@ -246,16 +245,6 @@ fn decode_pcm(path: &str, analysis: bool) -> Result<(Decoded, bool)> {
             } else if frames > 0 {
                 return Ok((Decoded { sr: rate, samples: pcm.iter().map(|v| *v as f32 / 32768.0).collect(), raw_frames: frames, damaged: 0, truncated }, is_mp3));
             }
-        }
-    }
-    // AAC in MP4: decoded by AudioToolbox as rekordbox does (analysis/rb_reader.rs).
-    #[cfg(target_os = "macos")]
-    if track.codec_params.codec == symphonia::core::codecs::CODEC_TYPE_AAC && crate::analysis::rb_reader::use_rb_aac(path) {
-        use crate::analysis::rb_reader::apple_aac;
-        let decode = if analysis { apple_aac::analyse } else { apple_aac::decode };
-        if let Some((pcm, rate)) = decode(path, declared_frames.zip(time_base)) {
-            let frames = pcm.len() / 2;
-            return Ok((Decoded { sr: rate, samples: pcm.iter().map(|v| *v as f32 / 32768.0).collect(), raw_frames: frames, damaged: 0, truncated: false }, is_mp3));
         }
     }
     let mut sbuf: Option<SampleBuffer<f32>> = None;
@@ -553,8 +542,8 @@ impl Player {
         }
     }
 
-    /// Names of the output devices this Mac offers. Listing devices can block indefinitely on
-    /// some systems (seen with a CoreAudio device on the development Mac), so it runs on its
+    /// Names of the output devices this computer offers. Listing devices can block indefinitely on
+    /// some systems, so it runs on its
     /// own thread and gives up after `timeout`: None then.
     pub fn output_devices_within(timeout: std::time::Duration) -> Option<Vec<String>> {
         let (tx, rx) = crossbeam_channel::bounded(1);

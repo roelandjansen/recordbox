@@ -398,7 +398,7 @@ const SKINS: &str = "/Applications/rekordbox 7/rekordbox.app/Contents/Resources/
 
 /// An image of the installed rekordbox's skin folder (read at run time, never copied), as a
 /// texture; `None` when rekordbox is not installed or the file cannot be drawn. SVGs are
-/// rendered at four times their size so that they stay sharp on a Retina screen.
+/// rendered at four times their size so that they stay sharp on a high-density screen.
 pub(crate) fn skin(ctx: &egui::Context, name: &str) -> Option<egui::TextureHandle> {
     SKIN.with(|s| {
         if let Some(t) = s.borrow().get(name) {

@@ -1148,7 +1148,7 @@ pub fn prefs_rows(app: &mut App, ui: &mut Ui) {
 
 // ---------------------------------------------------------------------- scripted check
 
-/// A controller made inside the app for the scripted check and the screenshots: a CoreMIDI
+/// A controller made inside the app for the scripted check and the screenshots: a ALSA
 /// source that sends what the script asks and a destination that collects its LEDs.
 struct TestCtl {
     out: midir::MidiOutputConnection,
@@ -1245,7 +1245,7 @@ impl App {
         }
         if frame == 2 {
             if !test_ctl_start() {
-                eprintln!("miditest: CoreMIDI virtual ports are not available");
+                eprintln!("miditest: ALSA virtual ports are not available");
             }
             if !shot.is_empty() {
                 // A mapping to show: a few learned rows in the throwaway data folder.

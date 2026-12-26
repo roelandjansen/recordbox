@@ -718,9 +718,9 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
         crate::ui_browser_ext::set_right_panel(app, if info { 0 } else { 4 });
         ui.close_menu();
     }
-    if ui.button("Show in Finder").clicked() {
+    if ui.button("Show in Folder").clicked() {
         if let Some(t) = app.track(sel[0]) {
-            let _ = std::process::Command::new("/usr/bin/open").arg("-R").arg(&t.path).spawn();
+            crate::desktop::show_in_folder(&t.path);
         }
         ui.close_menu();
     }
@@ -1439,13 +1439,10 @@ pub fn source_tree(app: &mut App, ui: &mut Ui, kind: u8) {
             ui.label(RichText::new(e).size(11.0).color(CAUTION_TX));
             ui.add_space(4.0);
         }
-        // Load on its own when there is a file to read; asking the Music app waits for a click.
+        // Load on its own when there is a file to read.
         if kind == SRC_ITUNES {
             let has_file = crate::itunes::itunes_xml_candidates(app.prefs.itunes_xml.as_deref()).iter().any(|p| p.is_file());
             if has_file && app.ext.sources[k].error.is_none() {
-                app.source_reload(kind);
-            }
-            if ui.button(RichText::new("Load iTunes").size(11.5)).on_hover_text("Reads the Music app's library and playlists. Nothing in the Music library is changed.").clicked() {
                 app.source_reload(kind);
             }
             if ui.button(RichText::new("iTunes Library File…").size(11.5)).clicked() {
@@ -1626,8 +1623,8 @@ pub fn source_list(app: &mut App, ui: &mut Ui, kind: u8, node: &str) {
                     app.source_import_tracks(kind, &idx);
                     ui.close_menu();
                 }
-                if ui.button("Show in Finder").clicked() {
-                    let _ = std::process::Command::new("/usr/bin/open").arg("-R").arg(&t.path).spawn();
+                if ui.button("Show in Folder").clicked() {
+                    crate::desktop::show_in_folder(&t.path);
                     ui.close_menu();
                 }
             });

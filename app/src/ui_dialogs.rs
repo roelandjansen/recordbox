@@ -671,7 +671,7 @@ fn confirm_windows(app: &mut App, ctx: &Context) {
             ui.label(RichText::new(format!("Version {}", env!("CARGO_PKG_VERSION"))).size(11.0).color(DIM));
             ui.add_space(6.0);
             kit::message(ui, "Library management, track analysis, set preparation and USB export for CDJ/XDJ players.");
-            kit::message_note(ui, "Everything stays on this Mac. Your music files and any existing rekordbox library are never modified.");
+            kit::message_note(ui, "Everything stays on this computer. Your music files and any existing rekordbox library are never modified.");
         });
         app.dialogs.about = open;
     }

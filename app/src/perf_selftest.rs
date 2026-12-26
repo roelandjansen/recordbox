@@ -169,18 +169,18 @@ impl App {
                 // Keys of rekordbox's Performance preset, the deck pads (deck 1 is in SAMPLER
                 // mode, deck 2 in SEQ. CALL), MASTER, a typed BPM, a slot colour, loop capture,
                 // Sequence Load and a slot dragged to another slot.
-                st("KEY:Cmd+Y|Playback Sequence (stops the sequence that plays)", p(900.0, py - 20.0)),
+                st("KEY:Ctrl+Y|Playback Sequence (stops the sequence that plays)", p(900.0, py - 20.0)),
                 st("SMP Q (off, so that pads start at once)", p(510.5, py + 104.0)),
                 st("KEY:X|held: slot 1 (gate) plays while the key is down", p(900.0, py - 20.0)),
-                st("KEY:Cmd+Y|Playback Sequence (starts)", p(900.0, py - 20.0)),
-                st("KEY:Cmd+K|Next Sequence (waits for the bar)", p(900.0, py - 20.0)),
-                st("KEY:Cmd+Y|Playback Sequence (stop: the pattern stays 1)", p(900.0, py - 20.0)),
+                st("KEY:Ctrl+Y|Playback Sequence (starts)", p(900.0, py - 20.0)),
+                st("KEY:Ctrl+K|Next Sequence (waits for the bar)", p(900.0, py - 20.0)),
+                st("KEY:Ctrl+Y|Playback Sequence (stop: the pattern stays 1)", p(900.0, py - 20.0)),
                 st("DECKPAD slot 2 on deck 1 (SAMPLER pad mode; a loop)", p(128.0, ly + 38.7)),
                 st("KEY:Shift+C|Pause slot 2", p(900.0, py - 20.0)),
                 st("SEQ REC (armed)", p(sx + 10.0, sy + 15.0)),
                 st("KEY:X|held: with REC armed the key starts the pattern and is recorded", p(900.0, py - 20.0)),
                 st("SEQ REC off", p(sx + 10.0, sy + 15.0)),
-                st("KEY:Cmd+Y|Playback Sequence (stop)", p(900.0, py - 20.0)),
+                st("KEY:Ctrl+Y|Playback Sequence (stop)", p(900.0, py - 20.0)),
                 st("SEQCALL pattern 1 on deck 2 (starts it)", p(812.0 + 297.0 + 60.0, ly + 16.0)),
                 st("CALL:seqload|Sequence Load (Deck2)", p(900.0, py - 20.0)),
                 st("CALL:seqload-check|a moment later: deck 2 plays the sequence", p(900.0, py - 20.0)),
@@ -191,7 +191,7 @@ impl App {
                 st("wait 18", p(sx + 300.0, sy - 40.0)),
                 st("wait 19", p(sx + 300.0, sy - 40.0)),
                 st("wait 20: pattern 3 plays", p(sx + 300.0, sy - 40.0)),
-                st("KEY:Cmd+Y|Playback Sequence (stop)", p(900.0, py - 20.0)),
+                st("KEY:Ctrl+Y|Playback Sequence (stop)", p(900.0, py - 20.0)),
                 st("SMP MASTER (the sampler is the sync master)", p(649.0, py + 103.0)),
                 st("DBL sampler BPM (opens the field)", p(756.0, py + 78.0)),
                 st("TYPE:128.5|typed BPM", p(756.0, py + 78.0)),
@@ -202,7 +202,7 @@ impl App {
                 st("wait 21: the capture is read", p(sx + 300.0, sy - 40.0)),
                 ("DRAG slot 1 to slot 3", pos2(60.0, py + 18.0), pos2(4.0 + 2.0 * 179.0 + 90.0, py + 26.0)),
                 st("BEAT SYNC deck 1 (the sampler is MASTER: the deck takes its 128.5 BPM)", p(700.0 - 79.0 + 22.0, my + 18.5)),
-                st("DROP:|a file from Finder let go over slot 5", p(90.0, py + 70.0)),
+                st("DROP:|a file from the file manager let go over slot 5", p(90.0, py + 70.0)),
                 ("DRAG deck 1's title to slot 6", pos2(110.0, my + 15.0), pos2(183.0 + 90.0, py + 70.0)),
                 st("wait 22: the files are read", p(sx + 300.0, sy - 40.0)),
             ]
@@ -259,7 +259,7 @@ impl App {
         if let Some(rest) = name.strip_prefix("KEY:") {
             let combo = rest.split('|').next().unwrap_or("");
             if let Some(sc) = Shortcut::parse(combo) {
-                let modifiers = egui::Modifiers { alt: sc.alt, ctrl: sc.ctrl, shift: sc.shift, mac_cmd: sc.cmd, command: sc.cmd };
+                let modifiers = egui::Modifiers { alt: sc.alt, ctrl: sc.ctrl, shift: sc.shift, mac_cmd: false, command: sc.ctrl };
                 let key = |pressed: bool| egui::Event::Key { key: sc.key, physical_key: None, pressed, repeat: false, modifiers };
                 match f {
                     3 => {
@@ -295,7 +295,7 @@ impl App {
             }
             return;
         }
-        // A file dropped from Finder: the drop comes without a pointer position; the pointer's
+        // A file dropped from the file manager: the drop comes without a pointer position; the pointer's
         // next move (two frames later) says where it was let go.
         if name.starts_with("DROP:") {
             match f {

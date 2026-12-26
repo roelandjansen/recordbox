@@ -1274,10 +1274,8 @@ impl App {
         let ctx = self.ctx.clone();
         if kind == SRC_ITUNES {
             let chosen = self.prefs.itunes_xml.clone();
-            // Screenshot runs never talk to the Music app.
-            let ask = self.screenshot.is_none();
             std::thread::spawn(move || {
-                let _ = tx.send(crate::itunes::load_itunes(chosen.as_deref(), ask));
+                let _ = tx.send(crate::itunes::load_itunes(chosen.as_deref()));
                 ctx.request_repaint();
             });
         } else {

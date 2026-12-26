@@ -64,7 +64,7 @@ pub fn default_dir() -> PathBuf {
 /// rekordbox's folders are never written to.
 fn forbidden(p: &Path) -> bool {
     let Some(home) = dirs::home_dir() else { return false };
-    p.starts_with(home.join("Music").join("rekordbox")) || p.starts_with(home.join("Library").join("Pioneer")) || p.starts_with(crate::stems::stems_dir())
+    p.starts_with(home.join("Music").join("rekordbox")) || dirs::data_dir().is_some_and(|d| p.starts_with(d.join("Pioneer"))) || p.starts_with(crate::stems::stems_dir())
 }
 
 pub fn export_dir(p: &StemExportPrefs) -> PathBuf {
@@ -1538,7 +1538,7 @@ mod tests {
         let frames = sr as usize * 4;
         let click = 70_000usize;
         for (setting, name) in [(5u8, "MP3"), (4, "M4A")] {
-            if setting == 4 && !Path::new("/usr/bin/afconvert").exists() {
+            if setting == 4 && !crate::edit_render::aac_encoder() {
                 continue;
             }
             for loud_start in [false, true] {

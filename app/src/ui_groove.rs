@@ -69,7 +69,7 @@ fn texture(app: &mut App, name: &'static str) -> Option<egui::TextureHandle> {
     }
     let tex = ICONS.iter().find(|i| i.0 == name).and_then(|(_, file, _, _)| {
         let bytes = std::fs::read(std::path::Path::new(SKINS).join(file)).ok()?;
-        // Four pixels per point: sharp on a Retina screen at any of the sizes used.
+        // Four pixels per point: sharp on a high-density screen at any of the sizes used.
         let img = egui_extras::image::load_svg_bytes_with_size(&bytes, Some(egui::SizeHint::Scale(4.0.into()))).ok()?;
         Some(app.ctx.load_texture(format!("gc_{name}"), img, egui::TextureOptions::LINEAR))
     });
@@ -231,7 +231,7 @@ pub fn toggle_panel(app: &mut App) {
 }
 
 /// All decks' panels (each in the last 52 pt of its deck's rectangle), the capture area on
-/// the waveforms, drops from Finder and the preset windows. Called once per frame after the
+/// the waveforms, drops from the file manager and the preset windows. Called once per frame after the
 /// decks are drawn.
 pub fn row(app: &mut App, ui: &mut Ui, decks: &[Rect]) {
     if !app.groove_visible() {
@@ -627,7 +627,7 @@ fn dialogs(app: &mut App, ctx: &egui::Context) {
     }
 }
 
-/// A file dropped from Finder onto a slot loads there. The files are left where they are for
+/// A file dropped from the file manager onto a slot loads there. The files are left where they are for
 /// the sampler panel and the browser (which take them into the collection, as rekordbox
 /// registers a dropped file before it loads it); the window is told the pointer's place only
 /// with its next move, so they wait for that.
@@ -947,7 +947,7 @@ fn shot_events(app: &mut App, frame: u32, raw: &mut egui::RawInput) {
         ('w', "wait (the factory kit is unpacked and read)", Pos2::ZERO, Pos2::ZERO),
         ('w', "wait", Pos2::ZERO, Pos2::ZERO),
         ('x', "CALL load: the deck's own track from the collection into slot A4 (what a drag from the browser does)", Pos2::ZERO, Pos2::ZERO),
-        ('f', "DROP: a file from Finder on slot A3", slot_c(app, 2), Pos2::ZERO),
+        ('f', "DROP: a file from the file manager on slot A3", slot_c(app, 2), Pos2::ZERO),
         ('w', "wait (the files are read)", Pos2::ZERO, Pos2::ZERO),
         ('c', "slot A1: Play", play(app, 0), Pos2::ZERO),
         ('w', "wait (A1 plays on the deck's beat; SINGLE mutes the deck's DRUMS)", Pos2::ZERO, Pos2::ZERO),

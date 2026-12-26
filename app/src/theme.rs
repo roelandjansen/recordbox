@@ -302,75 +302,40 @@ pub fn rb_bold(size: f32) -> egui::FontId {
 }
 
 pub fn apply(ctx: &egui::Context) {
+    use egui::FontFamily::Name;
     let mut fonts = egui::FontDefinitions::default();
-    for (name, path, idx) in [
-        ("sf", "/System/Library/Fonts/SFNS.ttf", 0u32),
-        ("helv", "/System/Library/Fonts/HelveticaNeue.ttc", 0),
-        ("hiragino", "/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc", 0),
-    ] {
-        if let Ok(b) = std::fs::read(path) {
-            let mut fd = egui::FontData::from_owned(b);
-            fd.index = idx;
-            fonts.font_data.insert(name.to_owned(), std::sync::Arc::new(fd));
-            let fam = fonts.families.entry(egui::FontFamily::Proportional).or_default();
-            if name == "hiragino" {
-                fam.push(name.to_owned());
-            } else if name == "helv" {
-                fam.insert(0, name.to_owned());
-            }
-        }
-    }
-    // Bold face (Helvetica Neue Bold, face 1 of the system collection) for titles and caps labels.
-    if let Ok(b) = std::fs::read("/System/Library/Fonts/HelveticaNeue.ttc") {
-        let mut fd = egui::FontData::from_owned(b);
-        fd.index = 1;
-        fonts.font_data.insert("helv-bold".to_owned(), std::sync::Arc::new(fd));
-        let mut fam = vec!["helv-bold".to_owned()];
-        fam.extend(fonts.families.get(&egui::FontFamily::Proportional).cloned().unwrap_or_default());
-        fonts.families.insert(egui::FontFamily::Name("bold".into()), fam);
-    } else {
-        let fam = fonts.families.get(&egui::FontFamily::Proportional).cloned().unwrap_or_default();
-        fonts.families.insert(egui::FontFamily::Name("bold".into()), fam);
-    }
-    // Inter (SIL Open Font License, assets/fonts): the face of the Preferences window and the
-    // dialogs, as in the original. Families "inter" and "inter-bold" (see ui_kit.rs).
+    let data = |f: crate::desktop::Face| {
+        let mut fd = egui::FontData::from_owned(f.bytes);
+        fd.index = f.index;
+        std::sync::Arc::new(fd)
+    };
+    // Inter (SIL Open Font License, assets/fonts) is always there. Arial, the face of
+    // rekordbox's own windows, or a free font of the same widths comes before it when one is
+    // installed (families "arial" and "arial-bold", see desktop.rs).
     for (name, bytes) in [("inter", &include_bytes!("../assets/fonts/Inter-Regular.ttf")[..]), ("inter-bold", &include_bytes!("../assets/fonts/Inter-Bold.ttf")[..])] {
         fonts.font_data.insert(name.to_owned(), std::sync::Arc::new(egui::FontData::from_static(bytes)));
-        let mut fam = vec![name.to_owned()];
-        fam.extend(fonts.families.get(&egui::FontFamily::Proportional).cloned().unwrap_or_default());
-        fonts.families.insert(egui::FontFamily::Name(name.into()), fam);
+    }
+    for (name, bold) in [("arial", false), ("arial-bold", true)] {
+        if let Some(f) = crate::desktop::arial(bold) {
+            fonts.font_data.insert(name.to_owned(), data(f));
+        }
+    }
+    let mut base = fonts.families.get(&egui::FontFamily::Proportional).cloned().unwrap_or_default();
+    if let Some(f) = crate::desktop::japanese() {
+        fonts.font_data.insert("japanese".to_owned(), data(f));
+        base.push("japanese".to_owned());
+    }
+    let list = |faces: &[&str]| -> Vec<String> { faces.iter().filter(|f| fonts.font_data.contains_key(**f)).map(|f| f.to_string()).chain(base.iter().cloned()).collect() };
+    let (regular, bold, inter, inter_bold) = (list(&["arial", "inter"]), list(&["arial-bold", "inter-bold"]), list(&["inter"]), list(&["inter-bold"]));
+    fonts.families.insert(egui::FontFamily::Proportional, regular.clone());
+    // "bold": titles; "rb" and "rb-bold": the browser; "caps": labels of the header and the
+    // player (EXPORT, CUE, MEMORY, …); "arial": the Performance decks (ui_perf_layouts.rs);
+    // "inter" and "inter-bold": the dialogs (see ui_kit.rs).
+    for (name, faces) in [("bold", &bold), ("rb", &regular), ("rb-bold", &bold), ("caps", &bold), ("arial", &regular), ("inter", &inter), ("inter-bold", &inter_bold)] {
+        fonts.families.insert(Name(name.into()), faces.clone());
     }
     // The face of rekordbox's Preferences window (families "pref" and "pref-bold", see prefs_font.rs).
     crate::prefs_font::install(&mut fonts);
-    // The browser's face: Helvetica regular and bold (faces 0 and 1 of the system collection),
-    // falling back to the proportional list.
-    for (fam, face, idx) in [("rb", "rb-regular", 0u32), ("rb-bold", "rb-boldface", 1)] {
-        let mut list = vec![];
-        if let Ok(b) = std::fs::read("/System/Library/Fonts/Helvetica.ttc") {
-            let mut fd = egui::FontData::from_owned(b);
-            fd.index = idx;
-            fonts.font_data.insert(face.to_owned(), std::sync::Arc::new(fd));
-            list.push(face.to_owned());
-        }
-        let base = if idx == 1 { egui::FontFamily::Name("bold".into()) } else { egui::FontFamily::Proportional };
-        list.extend(fonts.families.get(&base).cloned().unwrap_or_default());
-        fonts.families.insert(egui::FontFamily::Name(fam.into()), list);
-    }
-    // Caps labels of the header and the player (EXPORT, CUE, MEMORY, …): Arial Bold, the face of
-    // rekordbox's own button artwork. Falls back to the bold family when it is not installed.
-    let mut caps_fam = fonts.families.get(&egui::FontFamily::Name("bold".into())).cloned().unwrap_or_default();
-    if let Ok(b) = std::fs::read("/System/Library/Fonts/Supplemental/Arial Bold.ttf") {
-        fonts.font_data.insert("arial-bold".to_owned(), std::sync::Arc::new(egui::FontData::from_owned(b)));
-        caps_fam.insert(0, "arial-bold".to_owned());
-    }
-    fonts.families.insert(egui::FontFamily::Name("caps".into()), caps_fam);
-    // Arial regular: the face of rekordbox's Performance decks (ui_perf_layouts.rs).
-    let mut arial_fam = fonts.families.get(&egui::FontFamily::Proportional).cloned().unwrap_or_default();
-    if let Ok(b) = std::fs::read("/System/Library/Fonts/Supplemental/Arial.ttf") {
-        fonts.font_data.insert("arial-regular".to_owned(), std::sync::Arc::new(egui::FontData::from_owned(b)));
-        arial_fam.insert(0, "arial-regular".to_owned());
-    }
-    fonts.families.insert(egui::FontFamily::Name("arial".into()), arial_fam);
     ctx.set_fonts(fonts);
     let mut style = (*ctx.style()).clone();
     use egui::{FontFamily::Proportional, FontId, TextStyle};

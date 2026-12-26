@@ -129,14 +129,15 @@ pub fn reason(name: &str) -> Option<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::midi::InClass;
 
     fn files() -> Vec<std::path::PathBuf> {
         let dir = crate::midi_csv::factory_dir();
         let mut v: Vec<std::path::PathBuf> = std::fs::read_dir(&dir).map(|r| r.flatten().map(|e| e.path()).filter(|p| p.to_string_lossy().ends_with(".midi.csv")).collect()).unwrap_or_default();
         v.sort();
         // The user's two mappings in rekordbox's folder (read only), when they are there.
-        if let Some(home) = std::env::var_os("HOME") {
-            let u = Path::new(&home).join("Library/Application Support/Pioneer/rekordbox6/MidiMappings");
+        if let Some(data) = dirs::data_dir() {
+            let u = data.join("Pioneer/rekordbox6/MidiMappings");
             for p in ["PIONEER DDJ-S1.midi.csv", "DDJ-S1 Jog Helper.midi.csv"] {
                 if u.join(p).is_file() {
                     v.push(u.join(p));

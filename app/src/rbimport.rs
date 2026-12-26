@@ -15,11 +15,6 @@ const MASTER_DB_KEY: &str = "402fd482c38817c35ffa8ffb8c7d93143b749e7d315df7a8173
 
 /// Where rekordbox keeps its library on this machine, if it is installed.
 pub fn library_dir() -> Option<PathBuf> {
-    #[cfg(target_os = "macos")]
-    let d = dirs::home_dir()?.join("Library/Pioneer/rekordbox");
-    #[cfg(target_os = "windows")]
-    let d = dirs::data_dir()?.join("Pioneer/rekordbox");
-    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     let d = dirs::data_dir()?.join("Pioneer/rekordbox");
     d.join("master.db").is_file().then_some(d)
 }
@@ -134,7 +129,6 @@ mod schema_tests {
         assert!(e.contains("djmdCue.InMsec") && e.contains("djmdKey") && !e.contains("djmdPlaylist"), "{e}");
     }
 }
-
 
 use crate::importer::{XmlNode, XmlTrack};
 use crate::model::*;

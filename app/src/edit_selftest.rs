@@ -36,13 +36,13 @@ const STEPS: &[&str] = &[
     "CLICK:undo|UNDO",
     "CLICK:undo|UNDO",
     "CLICK:redo|REDO",
-    "KEY:Cmd+Z|undo by key",
-    "KEY:Cmd+Y|redo by key",
-    "KEY:Cmd+D|clone by key",
-    "KEY:Cmd+C|copy by key",
-    "KEY:Cmd+X|cut by key",
-    "KEY:Cmd+V|insert by key",
-    "KEY:Cmd+P|paste by key",
+    "KEY:Ctrl+Z|undo by key",
+    "KEY:Ctrl+Y|redo by key",
+    "KEY:Ctrl+D|clone by key",
+    "KEY:Ctrl+C|copy by key",
+    "KEY:Ctrl+X|cut by key",
+    "KEY:Ctrl+V|insert by key",
+    "KEY:Ctrl+P|paste by key",
     "KEY:Backspace|delete by key",
     "KEY:Slash|half by key (needs a range: refused on a point)",
     "KEY:W|zoom in",
@@ -76,7 +76,7 @@ const STEPS: &[&str] = &[
     "CLICK:whole|click in the middle of the whole waveform",
     "CLICK:save|Save Project (first save: the render tip)",
     "CLICK:dlg_ok|OK on the tip (the project is saved)",
-    "KEY:Cmd+D|an edit after saving (modified again)",
+    "KEY:Ctrl+D|an edit after saving (modified again)",
     "CLICK:new|Create new project (asks to save)",
     "CLICK:dlg_no|No (closed without saving)",
     "CALL:reopen|open the saved project from the recent list",
@@ -186,12 +186,12 @@ impl App {
         }
         if kind == "KEY" && (f == 3 || f == 5) {
             let name = args[0];
-            let (cmd, key) = match name.strip_prefix("Cmd+") {
+            let (cmd, key) = match name.strip_prefix("Ctrl+") {
                 Some(k) => (true, k),
                 None => (false, name),
             };
             if let Some(key) = egui::Key::from_name(key) {
-                let m = if cmd { egui::Modifiers { command: true, mac_cmd: true, ..Default::default() } } else { Default::default() };
+                let m = if cmd { egui::Modifiers { ctrl: true, command: true, ..Default::default() } } else { Default::default() };
                 raw.modifiers = m;
                 raw.events.push(egui::Event::Key { key, physical_key: None, pressed: f == 3, repeat: false, modifiers: m });
             }

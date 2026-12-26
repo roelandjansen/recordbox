@@ -1,76 +1,81 @@
-# Recordbox
+# recordbox
 
-An unofficial, open-source macOS app for getting ready for a DJ set: organise your music library, analyse tracks, set cues and build playlists, then export them to a USB drive for Pioneer CDJ/XDJ players.
+A DJ library and set preparation program for Linux: organise a music collection, analyse tracks,
+set cues and build playlists, then export them to a USB drive that Pioneer CDJ/XDJ players read.
 
-> **Not affiliated with AlphaTheta or Pioneer DJ.** rekordbox is a trademark of AlphaTheta Corporation. This is an independent project that uses rekordbox's preparation workflow as the reference for how things should behave.
+It is a Linux-only port of [recordbox by Adam Sardo](https://github.com/adamsardo/recordbox),
+which was written in Rust for macOS. The program is being moved to C step by step. rekordbox
+itself exists for Windows and macOS, so those systems are out of scope here.
+
+> **Not affiliated with AlphaTheta or Pioneer DJ.** rekordbox is a trademark of AlphaTheta
+> Corporation. This is an independent project that uses rekordbox's workflow as its reference.
 
 ## Status
 
-**A first version is ready to try**
+| Directory | Contents |
+|---|---|
+| `app/` | the program, in Rust |
+| `c/` | the USB drive's file formats in C, not used by the program yet; see [c/README.md](c/README.md) |
 
-So far: 235 source files, 180,691 lines of Rust.
+Work in progress: keep a backup of anything that matters, and check an exported drive before a set.
 
-This is being built in the open. An AI coding agent (Claude Code, run through Craft Anything) is writing the code, and this repo syncs from its build folder about every 15 minutes, so you're watching it come together in real time. Expect gaps and the occasional broken build until a first release. Star or watch the repo to follow along.
+## What it does
 
-## What it's aiming for
-
-- **Library:** import, browse, search and organise your tracks
+- **Library:** import, browse, search and organise tracks; iTunes and rekordbox xml import
 - **Analysis:** tempo, beat grid, key and waveforms
-- **Preparation:** cues, loops, playlists and the rest of the pre-set workflow
-- **USB export:** drives that CDJ/XDJ players can read, the same way rekordbox does
+- **Preparation:** cues, loops, playlists
+- **USB export:** drives for CDJ/XDJ players, including eject
+- **PERFORMANCE and EDIT modes:** mixing, effects, MIDI controllers and an editor
 
-## Scope
+By design the program does not modify an existing rekordbox library or the original audio files.
 
-The first version is deliberately limited to preparation: everything you do *before* the set. Performance features such as live mixing, effects, lighting and video aren't part of it.
+Some features read files of an installed rekordbox (samples, skins, analysis models). Those files
+do not exist on Linux, so these features are off or use the program's own replacement.
 
-Once the first version has landed, extended features can be added if enough people ask for them. For example:
+## Building
 
-- streaming service support
-- connecting CDJs and Pioneer DJ controllers
-
-If there's something you'd use, [open an issue](https://github.com/adamsardo/recordbox/issues) or give an existing one a 👍 so it's easy to see what people want most.
-
-## Privacy and safety
-
-- Runs entirely on your Mac. No account, no cloud.
-- Design rule: it never modifies your existing rekordbox library or your original audio files.
-
-## Running it
-
-You need [Rust](https://rustup.rs). Then:
+[Rust](https://rustup.rs), a C and C++ compiler, `pkg-config` and the development files of ALSA
+and OpenSSL are needed. On Ubuntu these are the packages `build-essential`, `pkg-config`,
+`libasound2-dev` and `libssl-dev`.
 
 ```bash
-git clone https://github.com/adamsardo/recordbox
-cd recordbox/app
+cd app
 cargo run --release
 ```
 
-This is a work in progress: it may not build at every moment while the agent is mid-change.
+Used at run time when present:
 
-## The brief
+| Program | For |
+|---|---|
+| `udisksctl` (udisks2) | ejecting USB drives |
+| `xdg-open` (xdg-utils) | opening folders, links and the manual |
+| `fc-match` (fontconfig) | finding the system fonts |
+| `ffmpeg` | AAC (`.m4a`) export |
+| an XDG desktop portal | the file dialogs |
 
-This is the request the agent is building from, word for word:
+Build output is removed with:
 
-> build a high-fidelity, fully functional recreation of rekordbox 7, focused specifically on its export mode, music library management, track analysis and complete dj preparation workflow.
->
-> i want the experience of using rekordbox to organise my music, analyse tracks and prepare for dj sets, without the additional features i don't use.
->
-> this must be a genuinely working application, not a visual prototype or collection of mock interfaces.
->
-> use rekordbox's existing behaviour as the reference when deciding how preparation features should work.
->
-> the application should run locally on macos, keep my music and preparation data private, and never modify or corrupt my existing rekordbox library or original audio files.
->
-> Exporting playlists to a USB drive must produce a drive that Pioneer CDJ/XDJ players can read, the same way rekordbox does.
->
-> the goal is to replace rekordbox for everything i do before a dj set.
->
-> The full app bundle is at /Applications/rekordbox 7/rekordbox.app; use its Contents/Resources folder (skins, layouts, text) as the reference for how screens look and are labelled.
+```bash
+cargo clean
+```
 
-## Feedback
+## Keyboard
 
-Ideas and bug reports are welcome in [Issues](https://github.com/adamsardo/recordbox/issues). The code changes quickly while the agent is working, so please open an issue rather than a pull request for now.
+rekordbox's shortcuts are kept, with Ctrl in place of the Mac's command key and Alt in place of
+option. The keys are listed beside the menu items and in Preferences > Keyboard.
+
+## Tests
+
+```bash
+cd app
+cargo test
+```
+
+```bash
+make -C c test
+```
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). The original program is by Adam Sardo. Third-party parts are listed in
+[app/THIRD-PARTY-NOTICES.md](app/THIRD-PARTY-NOTICES.md).

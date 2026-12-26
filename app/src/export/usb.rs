@@ -275,7 +275,7 @@ pub fn unused_files(root: &Path, lib: &DeviceLibrary) -> Vec<(PathBuf, u64)> {
         return vec![];
     }
     // Compared after Unicode normalisation and case folding: FAT/exFAT names are
-    // case-insensitive and macOS may hand back decomposed accents, so a name spelled
+    // case-insensitive and HFS+ may hand back decomposed accents, so a name spelled
     // differently in the database is still recognised as used.
     fn norm(p: &Path) -> String {
         use unicode_normalization::UnicodeNormalization;
@@ -759,7 +759,7 @@ pub enum Progress {
 
 #[derive(Default)]
 pub struct ExportRequest {
-    /// The drive's filesystem as macOS names it ("msdos" = FAT32, "exfat", "hfs", "apfs";
+    /// The drive's filesystem as drives.rs names it ("msdos" = FAT32, "exfat", "hfs", "apfs";
     /// "folder" or empty for a folder used as a device): decides how names are spelled
     /// (decomposed on HFS+) and whether FAT32's limits apply.
     pub fs: String,

@@ -237,9 +237,9 @@ fn menus(app: &mut App, ui: &mut Ui) {
             app.toast(format!("{} missing file(s) in the collection", missing.len()));
             app.selected = missing.into_iter().collect();
         }
-        if ui.button("Show library folder in Finder").clicked() {
+        if ui.button("Show library folder").clicked() {
             ui.close_menu();
-            let _ = std::process::Command::new("/usr/bin/open").arg(crate::db::data_dir()).spawn();
+            crate::desktop::open(crate::db::data_dir());
         }
         if ui.button("Backup Library…").clicked() {
             ui.close_menu();
@@ -1247,8 +1247,8 @@ fn devices_tree(app: &mut App, ui: &mut Ui) {
                 app.check_player_cue_edits(&r2, true);
                 ui.close_menu();
             }
-            if ui.button("Show in Finder").clicked() {
-                let _ = std::process::Command::new("/usr/bin/open").arg(&r2).spawn();
+            if ui.button("Show in Folder").clicked() {
+                crate::desktop::open(&r2);
                 ui.close_menu();
             }
             if fs != "folder" && ui.button("Disconnect USB Device").clicked() {
@@ -1316,12 +1316,8 @@ fn explorer_tree(app: &mut App, ui: &mut Ui) {
     if let Some(h) = dirs::home_dir() {
         roots.push((h.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "Home".into()), h));
     }
-    if let Ok(rd) = std::fs::read_dir("/Volumes") {
-        let mut v: Vec<_> = rd.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect();
-        v.sort();
-        for p in v {
-            roots.push((p.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default(), p));
-        }
+    for path in crate::drives::mounted_folders() {
+        roots.push((path.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default(), path));
     }
     egui::ScrollArea::vertical().id_salt("explorer_tree").auto_shrink([false, false]).show(ui, |ui| {
         for (name, path) in roots {
@@ -1453,8 +1449,8 @@ fn explorer_list(app: &mut App, ui: &mut Ui, dir: &str) {
                     app.import_paths(vec![f.clone()], None);
                     ui.close_menu();
                 }
-                if ui.button("Show in Finder").clicked() {
-                    let _ = std::process::Command::new("/usr/bin/open").arg("-R").arg(f).spawn();
+                if ui.button("Show in Folder").clicked() {
+                    crate::desktop::show_in_folder(f);
                     ui.close_menu();
                 }
             });
@@ -1553,7 +1549,7 @@ fn device_list(app: &mut App, ui: &mut Ui, root: &str, node: Option<u32>, histor
                 app.device_ui.sel.clear();
                 app.device_ui.anchor = None;
             }
-            // Click selects; ⌘ adds or removes one; ⇧ extends from the last clicked row.
+            // Click selects; Ctrl adds or removes one; Shift extends from the last clicked row.
             if row.clicked() || (row.secondary_clicked() && !app.device_ui.sel.contains(&t.id)) {
                 let m = ui.input(|i| i.modifiers);
                 if m.shift && app.device_ui.anchor.is_some() && !row.secondary_clicked() {
@@ -2167,7 +2163,7 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
     // removes from the Tag List or history shown, and Cut / Copy / Paste move tracks between
     // playlists.
     if !ui.ctx().wants_keyboard_input() && app.ext.sub_focus == app.ext.in_sub {
-        // Select All (Edit menu / Cmd+A) selects every track of the list shown.
+        // Select All (Edit menu / Ctrl+A) selects every track of the list shown.
         if ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::A)) {
             app.select_all();
         }
@@ -2219,7 +2215,7 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
             }
         }
     }
-    // Files dropped from Finder
+    // Files dropped from the file manager
     let dropped: Vec<std::path::PathBuf> = if app.ext.in_sub { vec![] } else { ui.ctx().input(|i| i.raw.dropped_files.iter().filter_map(|f| f.path.clone()).collect()) };
     if !dropped.is_empty() {
         app.import_paths(dropped, app.is_manual_playlist());

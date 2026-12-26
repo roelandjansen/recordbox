@@ -100,96 +100,13 @@ fn natural(mut a: &[u8], mut b: &[u8]) -> Ordering {
     a.len().cmp(&b.len())
 }
 
-#[cfg(target_os = "macos")]
-mod locale {
-    use std::ffi::{c_char, c_void};
-    // System ICU, as used by macOS for Unicode collation. Open once for this
-    // sort and own the returned object on the calling thread.
-    #[link(name = "icucore")]
-    extern "C" {
-        fn ucol_open(locale: *const c_char, status: *mut i32) -> *mut c_void;
-        fn ucol_close(c: *mut c_void);
-        fn ucol_getSortKey(
-            c: *const c_void,
-            text: *const u16,
-            len: i32,
-            out: *mut u8,
-            cap: i32,
-        ) -> i32;
-    }
-    pub struct Collator(*mut c_void);
-    impl Collator {
-        pub fn new() -> Self {
-            let mut status = 0;
-            // SAFETY: the empty C string requests root collation. The process default
-            // can be POSIX, which changes punctuation and case order. Negative codes are warnings.
-            let ptr = unsafe { ucol_open(c"".as_ptr(), &mut status) };
-            Self(if status <= 0 {
-                ptr
-            } else {
-                std::ptr::null_mut()
-            })
-        }
-        pub fn key(&self, s: &str) -> Vec<u8> {
-            if self.0.is_null() {
-                return super::fallback(s);
-            }
-            let utf16: Vec<_> = s.encode_utf16().collect();
-            let Ok(len) = i32::try_from(utf16.len()) else {
-                return super::fallback(s);
-            };
-            let mut out = vec![0; 48];
-            loop {
-                // SAFETY: both buffers have the indicated lengths and the
-                // collator lives through the call. ICU returns bytes needed.
-                let n = unsafe {
-                    ucol_getSortKey(
-                        self.0,
-                        utf16.as_ptr(),
-                        len,
-                        out.as_mut_ptr(),
-                        out.len() as i32,
-                    )
-                };
-                if n <= 0 {
-                    return super::fallback(s);
-                }
-                let fits = n as usize <= out.len();
-                out.resize(n as usize, 0);
-                if fits {
-                    return out;
-                }
-            }
-        }
-    }
-    impl Drop for Collator {
-        fn drop(&mut self) {
-            if !self.0.is_null() {
-                // SAFETY: this is the sole owner of a successful ucol_open.
-                unsafe { ucol_close(self.0) };
-            }
-        }
-    }
-}
-fn fallback(s: &str) -> Vec<u8> {
+/// Sort key of a text: case and accents folded.
+fn collation(s: &str) -> Vec<u8> {
     crate::smart::fold(s).into_bytes()
-}
-#[cfg(not(target_os = "macos"))]
-mod locale {
-    pub struct Collator;
-    impl Collator {
-        pub fn new() -> Self {
-            Self
-        }
-        pub fn key(&self, s: &str) -> Vec<u8> {
-            super::fallback(s)
-        }
-    }
 }
 
 pub(super) struct Column {
     base: i32,
-    locale: locale::Collator,
 }
 
 pub(super) struct Label {
@@ -203,7 +120,6 @@ impl Column {
     pub(super) fn new(source: &str) -> Self {
         Self {
             base: recognised(source),
-            locale: locale::Collator::new(),
         }
     }
     pub(super) fn prepare(&self, text: String) -> Label {
@@ -211,7 +127,7 @@ impl Column {
         Label {
             rank: priority(self.base, &text),
             numeric,
-            collation: self.locale.key(&text),
+            collation: collation(&text),
             text,
         }
     }

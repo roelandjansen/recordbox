@@ -191,7 +191,7 @@ fn path_icon(p: &egui::Painter, c: egui::Pos2) {
 }
 
 /// A list of tracks in the manager's look. `pick_one`: a click chooses one row (the
-/// representative); else rows are selected with click, Cmd-click and Shift-click.
+/// representative); else rows are selected with click, Ctrl-click and Shift-click.
 fn track_table(app: &mut App, ui: &mut egui::Ui, table: Rect, ids: &[i64], salt: &str, pick_one: Option<&mut Option<i64>>) {
     let p = ui.painter().clone();
     p.rect_filled(table, 0.0, BG);
@@ -572,7 +572,7 @@ pub fn shot_events(app: &mut App, frame: u32, raw: &mut egui::RawInput) {
         }
     };
     let none = egui::Modifiers::default();
-    let cmdm = egui::Modifiers { command: true, mac_cmd: true, ..Default::default() };
+    let cmdm = egui::Modifiers { ctrl: true, command: true, ..Default::default() };
     static BEFORE: std::sync::Mutex<Option<(i64, Vec<i64>, Vec<(i64, Vec<i64>)>)>> = std::sync::Mutex::new(None);
     let name = match step {
         0 => {
@@ -651,7 +651,7 @@ pub fn shot_events(app: &mut App, frame: u32, raw: &mut egui::RawInput) {
             if let Some((_, b)) = pair(app) {
                 click(raw, rect_of(&format!("dupes_table_row_{b}")), cmdm);
             }
-            "Cmd-click the second row of that group"
+            "Ctrl-click the second row of that group"
         }
         9 => {
             if f == 0 {

@@ -12,7 +12,7 @@
 //! rekordbox's own detector (`key.rs`) stays the default; with Enhanced on both run and both
 //! keys are kept (`key_nn_app.rs`), so switching back needs no new analysis.
 //!
-//! The forward pass is written out here (im2col and Accelerate's sgemm, batch norm folded into
+//! The forward pass is written out here (im2col and a plain matrix product, batch norm folded into
 //! the convolutions). Long tracks are processed in chunks of 2,048 frames with 64 frames of
 //! overlap on each side, more than the network's reach (38 frames), so the result is the same
 //! as one pass over the whole track.

@@ -85,24 +85,13 @@ impl Geom {
     }
 }
 
-/// Arial at `size` pt (the face of rekordbox's pad labels). The face is added to the fonts the
-/// first time it is asked for and is there from the next frame on; until then, and where it
-/// is not installed, the interface's own face stands in.
+/// Arial at `size` pt, the face of rekordbox's pad labels (registered in theme.rs; the
+/// interface's own face where the theme is not applied, as in tests).
 fn arial(ui: &Ui, size: f32) -> FontId {
     // (JUCE gives a font's height; Arial's point size is 0.87 of it.)
     let size = size * 0.87;
-    static ASKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     let fam = egui::FontFamily::Name("arial".into());
-    if ui.ctx().fonts(|f| f.families().contains(&fam)) {
-        return FontId::new(size, fam);
-    }
-    if !ASKED.swap(true, std::sync::atomic::Ordering::Relaxed) {
-        if let Ok(b) = std::fs::read("/System/Library/Fonts/Supplemental/Arial.ttf") {
-            use egui::epaint::text::{FontInsert, FontPriority, InsertFontFamily};
-            ui.ctx().add_font(FontInsert::new("arial-regular", egui::FontData::from_owned(b), vec![InsertFontFamily { family: fam, priority: FontPriority::Highest }]));
-        }
-    }
-    FontId::proportional(size)
+    if ui.ctx().fonts(|f| f.families().contains(&fam)) { FontId::new(size, fam) } else { FontId::proportional(size) }
 }
 
 /// How a pad looks: rekordbox's `CustomTextButton` with a fill, a text colour and an outline

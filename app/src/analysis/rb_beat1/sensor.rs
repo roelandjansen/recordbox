@@ -51,28 +51,8 @@ pub(super) fn tol(x: f32) -> f32 {
     ((x as f64) * 0.04).min(20.0) as f32
 }
 
-#[repr(C)]
-struct SinCos {
-    sin: f64,
-    cos: f64,
-}
-
-#[cfg(target_os = "macos")]
-extern "C" {
-    fn __sincos_stret(x: f64) -> SinCos;
-}
-
-/// The original calls Apple's `__sincos_stret`; use the same routine where it exists.
 fn sincos(x: f64) -> (f64, f64) {
-    #[cfg(target_os = "macos")]
-    {
-        let r = unsafe { __sincos_stret(x) };
-        (r.sin, r.cos)
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        (x.sin(), x.cos())
-    }
+    (x.sin(), x.cos())
 }
 
 /// One second-order section (`balib::IirFilter`, 88 bytes): b0 b1 b2, a1 a2 and the state.

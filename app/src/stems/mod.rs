@@ -23,45 +23,27 @@ pub struct Hardware {
     pub cpu: String,
     pub cores: usize,
     pub ram_gb: f64,
-    pub apple_silicon: bool,
-    /// A Metal GPU Candle can use.
+    /// A GPU Candle can use. The app is built for the CPU only, so there is none for now.
     pub gpu: bool,
 }
 
-fn sysctl(name: &str) -> Option<String> {
-    let o = std::process::Command::new("/usr/sbin/sysctl").arg("-n").arg(name).output().ok()?;
-    o.status.success().then(|| String::from_utf8_lossy(&o.stdout).trim().to_string())
+/// The value of the first line "name : value" of a /proc file.
+fn proc_field(file: &str, name: &str) -> Option<String> {
+    let text = std::fs::read_to_string(file).ok()?;
+    text.lines().filter_map(|l| l.split_once(':')).find(|(k, _)| k.trim() == name).map(|(_, v)| v.trim().to_string())
 }
 
 pub fn assess() -> Hardware {
     let cores = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1);
-    let (cpu, ram_gb) = if cfg!(target_os = "macos") {
-        (sysctl("machdep.cpu.brand_string").unwrap_or_default(), sysctl("hw.memsize").and_then(|s| s.parse::<f64>().ok()).unwrap_or(0.0) / 1e9)
-    } else {
-        let mem = std::fs::read_to_string("/proc/meminfo").ok().and_then(|s| s.lines().find(|l| l.starts_with("MemTotal")).and_then(|l| l.split_whitespace().nth(1)?.parse::<f64>().ok())).unwrap_or(0.0);
-        (String::new(), mem / 1e6)
-    };
-    let apple_silicon = cfg!(all(target_os = "macos", target_arch = "aarch64"));
-    let gpu = device().is_metal();
-    Hardware { cpu, cores, ram_gb, apple_silicon, gpu }
+    let cpu = proc_field("/proc/cpuinfo", "model name").unwrap_or_default();
+    // "16318436 kB"
+    let kib = proc_field("/proc/meminfo", "MemTotal").and_then(|v| v.split_whitespace().next()?.parse::<f64>().ok()).unwrap_or(0.0);
+    Hardware { cpu, cores, ram_gb: kib * 1024.0 / 1e9, gpu: !device().is_cpu() }
 }
 
-fn metal_device() -> Option<Device> {
-    #[cfg(target_os = "macos")]
-    {
-        Device::new_metal(0).ok()
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        None
-    }
-}
-
-/// The device a model runs on: the Metal GPU when there is one, otherwise the CPU. Made
-/// once and kept, so loaded models and compiled GPU kernels stay usable between tracks.
+/// The device a model runs on.
 pub fn device() -> Device {
-    static DEVICE: std::sync::OnceLock<Device> = std::sync::OnceLock::new();
-    DEVICE.get_or_init(|| metal_device().unwrap_or(Device::Cpu)).clone()
+    Device::Cpu
 }
 
 /// Share of each model segment that overlaps the next. Upstream's default; see
@@ -71,7 +53,7 @@ pub const OVERLAP: f64 = 0.25;
 /// segments; against known stems the separation quality is the same within 0.1 dB.
 pub const ANALYSIS_OVERLAP: f64 = 0.1;
 
-/// Loaded models stay in memory (about 170 MB each on the GPU) so that a second track, vocal
+/// Loaded models stay in memory (about 170 MB each) so that a second track, vocal
 /// detection or key analysis does not read and upload the checkpoint again.
 static LOADED: std::sync::Mutex<Vec<(String, std::sync::Arc<htdemucs::Graph>)>> = std::sync::Mutex::new(Vec::new());
 
@@ -100,7 +82,7 @@ fn graph(file: &str) -> Result<std::sync::Arc<htdemucs::Graph>> {
     Ok(loaded.last().unwrap().1.clone())
 }
 
-/// 0: not started, 1: compiling the GPU kernels and loading the model, 2: done.
+/// 0: not started, 1: loading the model, 2: done.
 static ENGINE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 
 /// Whether the separation engine is being prepared (`warm_up` running): the first separation
@@ -111,9 +93,7 @@ pub fn warming() -> bool {
 }
 
 /// Prepare model `m` for the first separation: load it and push one segment of silence
-/// through it, so every GPU kernel it uses is compiled (the system keeps the compiled kernels
-/// between runs, but not after they change, and compiling them all takes seconds) and the
-/// weights are resident. Run on a background thread at start, as rekordbox loads its engine
+/// through it, so the weights are resident. Run on a background thread at start, as rekordbox loads its engine
 /// when STEMS is enabled. Returns the seconds it took.
 pub fn warm_up(m: &ModelSpec) -> Result<f64> {
     let t = std::time::Instant::now();
@@ -127,9 +107,8 @@ pub fn warm_up(m: &ModelSpec) -> Result<f64> {
         let len = htdemucs::SAMPLE_RATE as usize;
         let silence = vec![0f32; 2 * len];
         let y = htdemucs::separate(&g, &device, &silence, len, &htdemucs::Options { overlap: OVERLAP, source: None }, &mut |_, _| true).map_err(|e| anyhow!("{e}"));
-        htdemucs::release_scratch();
         y?;
-        // The other networks of a fine-tuned set share the kernels; load them too.
+        // The other networks of a fine-tuned set.
         for f in &m.files[1..] {
             graph(f)?;
         }
@@ -644,7 +623,6 @@ fn run_live(m: &ModelSpec, planar: &[f32], len: usize, live: &Live, progress: &m
     let sink = htdemucs::Sink { out, ready: &ready, next: Some(&next) };
     let mut cb = |done: usize, total: usize| progress(done as f32 / total as f32);
     let r = htdemucs::separate_with(&parts, &device, planar, len, OVERLAP, &sink, &mut cb).map_err(|e| anyhow!("{e}"));
-    htdemucs::release_scratch();
     r?;
     live.complete.store(true, std::sync::atomic::Ordering::Release);
     Ok(())
@@ -666,7 +644,6 @@ pub fn separate_one(source: usize, samples: &[f32], sr: u32, progress: &mut dyn 
     let g = graph(file)?;
     let mut cb = |done: usize, total: usize| progress(done as f32 / total as f32);
     let y = htdemucs::separate(&g, &device, &planar, len, &htdemucs::Options { overlap: ANALYSIS_OVERLAP, source: Some(source) }, &mut cb).map_err(|e| anyhow!("{e}"));
-    htdemucs::release_scratch();
     let y = y?;
     Ok(y[..len].iter().zip(&y[len..]).map(|(a, b)| 0.5 * (a + b)).collect())
 }
@@ -909,8 +886,8 @@ mod tests {
 
     #[test]
     fn chooses_best_model_for_hardware() {
-        let big = Hardware { cpu: String::new(), cores: 10, ram_gb: 32.0, apple_silicon: true, gpu: true };
-        let small = Hardware { cpu: String::new(), cores: 4, ram_gb: 8.0, apple_silicon: false, gpu: false };
+        let big = Hardware { cpu: String::new(), cores: 10, ram_gb: 32.0, gpu: true };
+        let small = Hardware { cpu: String::new(), cores: 4, ram_gb: 8.0, gpu: false };
         let no_gpu = Hardware { gpu: false, ..big.clone() };
         // The single model is recommended everywhere; the fine-tuned set is an option where
         // it can run.
@@ -1070,7 +1047,7 @@ mod tests {
             println!("{} is not downloaded", m.id);
             return;
         }
-        // Resident passes after the first; the best is reported (other work shares the GPU).
+        // Resident passes after the first; the best is reported (other work shares the processor).
         let passes: usize = std::env::var("PREPDECK_STEM_PASSES").ok().and_then(|v| v.parse().ok()).unwrap_or(2).max(1);
         let t = std::time::Instant::now();
         let dec = crate::audio::decode_file(&audio).unwrap();
@@ -1081,7 +1058,7 @@ mod tests {
         for pass in 0..=passes {
             let t = std::time::Instant::now();
             // The longest wait between two finished segments, and after which one (a stall
-            // shows as one long gap; a GPU shared with other work as many longer ones).
+            // shows as one long gap; a processor shared with other work as many longer ones).
             let (mut last, mut gap, mut at, mut seg) = (0.0f64, 0.0f64, 0usize, 0usize);
             let st = separate(m, &dec.samples, dec.sr, &mut |_| {
                 let now = t.elapsed().as_secs_f64();
@@ -1124,7 +1101,6 @@ mod tests {
             assert!(!v.is_empty());
         }
         println!("vocal stem only, best {best_v:6.2} s");
-        println!("peak memory footprint {:.2} GB", bench::peak_footprint() as f64 / 1e9);
     }
 
     /// Test an existing checkpoint against 20 seconds of read-only audio.

@@ -1,4 +1,4 @@
-//! The app's own private library database (SQLite in ~/Library/Application Support/Recordbox).
+//! The app's own private library database (SQLite in ~/.local/share/Recordbox).
 //! It never opens or writes rekordbox's library, and never writes to audio files.
 
 pub(crate) mod grid;

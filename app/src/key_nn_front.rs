@@ -198,12 +198,6 @@ fn halving_filter() -> Vec<f64> {
     h
 }
 
-#[cfg(all(test, target_os = "macos"))]
-#[link(name = "Accelerate", kind = "framework")]
-extern "C" {
-    fn vDSP_desamp(a: *const f32, df: isize, f: *const f32, c: *mut f32, n: usize, p: usize);
-}
-
 /// Half the rate: zero-padded linear-phase low-pass, every second sample, times sqrt(2)
 /// (librosa's `scale=True`), ceil(len / 2) samples. The direct form, kept as the reference for
 /// `halve_fft`, which the app uses.
@@ -213,12 +207,6 @@ fn halve(x: &[f32], taps: &[f32]) -> Vec<f32> {
     let mut padded = vec![0f32; HALF_TAPS + x.len() + HALF_TAPS + 2];
     padded[HALF_TAPS..HALF_TAPS + x.len()].copy_from_slice(x);
     let mut out = vec![0f32; out_len];
-    #[cfg(target_os = "macos")]
-    unsafe {
-        // C[n] = sum_p A[2n + p] F[p] (the filter is symmetric, so this is the convolution).
-        vDSP_desamp(padded.as_ptr(), 2, taps.as_ptr(), out.as_mut_ptr(), out_len, taps.len());
-    }
-    #[cfg(not(target_os = "macos"))]
     for (n, o) in out.iter_mut().enumerate() {
         *o = padded[2 * n..2 * n + taps.len()].iter().zip(taps).map(|(a, b)| a * b).sum();
     }

@@ -13,7 +13,7 @@
 //! headings, bold), 16 (labels, dropdown values), 14 (slider end labels) and 0.85 x the row
 //! height for the captions of switches, radio buttons and check boxes (16.15 in a 19 pt row).
 //!
-//! Arial is read from the system's font folder, where every macOS has it; nothing is bundled.
+//! Arial, or a free font of the same widths (Liberation Sans, Arimo), is used where installed.
 //! Without it the bundled Inter stands in, at the size that gives the same height.
 
 use eframe::egui;
@@ -22,24 +22,18 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 static ARIAL: AtomicBool = AtomicBool::new(false);
 
-/// Registers the families "pref" and "pref-bold" (called once from `theme::apply`).
+/// Registers the families "pref" and "pref-bold" (called from `theme::apply`, which has
+/// registered the fonts).
 pub fn install(fonts: &mut egui::FontDefinitions) {
     let mut ok = true;
-    for (fam, face, path, fallback) in [
-        ("pref", "arial", "/System/Library/Fonts/Supplemental/Arial.ttf", "inter"),
-        ("pref-bold", "arial-bold", "/System/Library/Fonts/Supplemental/Arial Bold.ttf", "inter-bold"),
-    ] {
+    for (fam, face, fallback) in [("pref", "arial", "inter"), ("pref-bold", "arial-bold", "inter-bold")] {
         let mut list = vec![];
         if fonts.font_data.contains_key(face) {
-            list.push(face.to_owned());
-        } else if let Ok(b) = std::fs::read(path) {
-            fonts.font_data.insert(face.to_owned(), std::sync::Arc::new(egui::FontData::from_owned(b)));
             list.push(face.to_owned());
         } else {
             ok = false;
         }
         list.extend(fonts.families.get(&egui::FontFamily::Name(fallback.into())).cloned().unwrap_or_default());
-        list.extend(fonts.families.get(&egui::FontFamily::Proportional).cloned().unwrap_or_default());
         fonts.families.insert(egui::FontFamily::Name(fam.into()), list);
     }
     ARIAL.store(ok, Ordering::Relaxed);

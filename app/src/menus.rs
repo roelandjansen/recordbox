@@ -1,54 +1,33 @@
-//! Native macOS menu bar, laid out as rekordbox 7.2.19 builds it for the current mode
+//! The menu bar at the top of the window, with the menus rekordbox 7.2.19 has in the current mode
 //! (`MainComponent::getMenuBarNames` 0x1009643d8 and `getMenuForIndex` 0x100964638; notes in
 //! `checks/re-7.2.19/shell-menus-traffic.md`): File / View / Track / Playlist / Help in EXPORT
 //! and PERFORMANCE, File / Edit / View / Help in EDIT. recordbox's own commands, which rekordbox
-//! has no item for, come after a separator at the end of the menu they belong to; the macOS app
-//! menu and an Edit menu (Undo, Redo and the clipboard commands) are recordbox's too.
-//! Items are enabled and ticked from the app's state every frame (`sync`), and their
-//! accelerators follow Preferences > Keyboard.
+//! has no item for, come after a separator at the end of the menu they belong to; an Edit menu
+//! (Undo, Redo and the clipboard commands) outside EDIT mode is recordbox's too.
+//! Items are enabled and ticked from the app's state each time a menu is drawn, and they show
+//! the keys of Preferences > Keyboard.
 
 use crate::app::*;
 use crate::model::*;
-use muda::accelerator::{Accelerator, Code, Modifiers};
-use muda::{CheckMenuItem, IsMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
-use std::cell::RefCell;
-use std::collections::HashMap;
+use eframe::egui;
+use egui::Ui;
 
-enum Entry {
-    Plain(MenuItem),
-    Check(CheckMenuItem),
-}
-
-#[derive(Default)]
-struct Handles {
-    items: HashMap<&'static str, Entry>,
-    subs: HashMap<&'static str, Submenu>,
-    /// The macOS app menu (always first).
-    app_menu: Option<Submenu>,
-    /// What each item was last set to: (enabled, ticked).
-    shown: HashMap<&'static str, (bool, bool)>,
-    /// What each submenu was last set to.
-    subs_shown: HashMap<&'static str, bool>,
-    /// The keymap the accelerators were last built from.
-    keys: String,
-    /// The mode the menus were last laid out for (`MODE_NONE` before the first time).
-    mode: u8,
-    /// Signatures of what the filled-in submenus were last built from.
-    playlists_sig: u64,
-    devices_sig: u64,
-    /// Text of "Remove from Collection" / "Remove from Playlist".
-    remove_label: &'static str,
-}
-
-const MODE_NONE: u8 = 255;
-
-thread_local! {
-    static HANDLES: RefCell<Handles> = RefCell::new(Handles { mode: MODE_NONE, ..Handles::default() });
-}
+/// Height of the menu bar.
+pub const BAR_H: f32 = 22.0;
 
 /// Every menu command: (id, label, ticked item). The order here is not the menu order. Some
 /// commands are in no menu (they are reached from Preferences > Keyboard or a context menu).
-pub const COMMANDS: [(&str, &str, bool); 94] = [
+pub const COMMANDS: [(&str, &str, bool); 103] = [
+    ("ed_quit", "Quit recordbox", false),
+    // The editor's, in EDIT mode only.
+    ("ed_open", "Open project", false),
+    ("ed_save", "Save", false),
+    ("ed_save_as", "Save as", false),
+    ("ed_render", "Render audio files", false),
+    ("ed_clone", "Clone", false),
+    ("ed_paste", "Paste over", false),
+    ("ed_delete", "Delete", false),
+    ("ed_clear", "Clear", false),
     ("edit_cut", "Cut", false),
     ("edit_copy", "Copy", false),
     ("edit_paste", "Paste", false),
@@ -73,7 +52,7 @@ pub const COMMANDS: [(&str, &str, bool); 94] = [
     ("sync_rekordbox", "Sync rekordbox Library Now", false),
     ("import_xml", "Import Collection from rekordbox xml…", false),
     ("relocate_missing", "Relocate Missing Files…", false),
-    ("library_folder", "Show Library Folder in Finder", false),
+    ("library_folder", "Show Library Folder", false),
     ("undo", "Undo", false),
     ("redo", "Redo", false),
     ("fullscreen", "Full screen", true),
@@ -118,7 +97,7 @@ pub const COMMANDS: [(&str, &str, bool); 94] = [
     ("reload_tags", "Reload Tag", false),
     ("relocate", "Relocate", false),
     ("auto_relocate", "Auto Relocate", false),
-    ("show_finder", "Show in Finder", false),
+    ("show_finder", "Show in Folder", false),
     ("remove_collection", "Remove from Collection", false),
     ("property", "Property", false),
     ("load", "Load to Player", false),
@@ -156,7 +135,8 @@ use It::{Sep, Sub, C};
 
 /// Submenus: (key, title). "add_to_playlist", "export_track" and "export_playlist" are filled
 /// in from the playlist tree and the connected devices (`fill_playlists`, `fill_devices`).
-const SUBMENUS: [(&str, &str); 17] = [
+const SUBMENUS: [(&str, &str); 18] = [
+    ("ed_recent", "Open a recently edited project"),
     ("file", "File"),
     ("import", "Import"),
     ("additional", "Additional contents"),
@@ -203,7 +183,14 @@ fn layout(mode: u8) -> Vec<(&'static str, Vec<It>)> {
     }
     file.extend([Sep, C("missing"), C("dupes"), Sep, Sub("library"), Sep, C("export_xml")]);
     // recordbox's own.
-    file.extend([Sep, C("sync_rekordbox"), C("import_xml"), C("relocate_missing"), C("library_folder")]);
+    file.extend([Sep, C("sync_rekordbox"), C("import_xml"), C("relocate_missing"), C("library_folder"), Sep, C("prefs"), C("ed_quit")]);
+    let mut edit = vec![C("undo"), C("redo"), Sep, C("edit_cut"), C("edit_copy"), C("edit_paste"), C("edit_select_all")];
+    // rekordbox's File menu in EDIT starts with the project commands; its Edit menu has Clone,
+    // Paste (over), Delete and Clear beside the clipboard commands.
+    if mode == 2 {
+        file.splice(0..0, [Sub("ed_recent"), C("ed_open"), C("ed_save"), C("ed_save_as"), C("ed_render"), Sep]);
+        edit.extend([Sep, C("ed_clone"), C("ed_paste"), C("ed_delete"), C("ed_clear")]);
+    }
 
     let mut view = vec![C("fullscreen"), Sep, Sub("appearance"), Sep];
     match mode {
@@ -260,7 +247,7 @@ fn layout(mode: u8) -> Vec<(&'static str, Vec<It>)> {
         ("sample_pack", vec![C("pack_sample_dl"), C("pack_sample_import")]),
         ("gc_pack", vec![C("pack_gc_dl"), C("pack_gc_import")]),
         ("library", vec![C("backup"), C("restore"), C("device_backup_mgmt"), C("import_v5")]),
-        ("edit", vec![C("undo"), C("redo"), Sep, C("edit_cut"), C("edit_copy"), C("edit_paste"), C("edit_select_all")]),
+        ("edit", edit),
         ("view", view),
         ("appearance", vec![C("appearance_dark"), C("appearance_light")]),
         ("track", track),
@@ -272,151 +259,161 @@ fn layout(mode: u8) -> Vec<(&'static str, Vec<It>)> {
     ]
 }
 
-fn it<'a>(h: &'a Handles, id: &str) -> &'a dyn IsMenuItem {
-    match h.items.get(id).unwrap_or_else(|| panic!("menu item {id}")) {
-        Entry::Plain(i) => i,
-        Entry::Check(i) => i,
-    }
-}
-
-/// Accelerators that are not part of Preferences > Keyboard.
-fn fixed_accelerator(id: &str) -> Option<Accelerator> {
-    let cmd = Modifiers::META;
-    let (m, c) = match id {
-        "new_playlist" => (cmd, Code::KeyN),
-        "export_device" => (cmd, Code::KeyE),
-        // rekordbox: Information Window is Cmd+I, Show in Finder Cmd+R.
-        "info_window" => (cmd, Code::KeyI),
-        "show_finder" => (cmd, Code::KeyR),
-        // Edit commands carry their own shortcuts and are passed on to the focused text field
-        // or the track list (the system's predefined items never reach the egui view).
-        "edit_cut" => (cmd, Code::KeyX),
-        "edit_copy" => (cmd, Code::KeyC),
-        "edit_paste" => (cmd, Code::KeyV),
-        "edit_select_all" => (cmd, Code::KeyA),
+/// Keys of menu items that are not part of Preferences > Keyboard. (Copy, Cut, Paste, Select
+/// All, Undo and Redo are only named here: text fields, the track list and the editor take
+/// those keys themselves.)
+fn fixed_key(id: &str) -> Option<&'static str> {
+    Some(match id {
+        "new_playlist" => "Ctrl+N",
+        "export_device" => "Ctrl+E",
+        "info_window" => "Ctrl+I",
+        "show_finder" => "Ctrl+R",
+        "undo" => "Ctrl+Z",
+        "redo" => "Ctrl+Shift+Z",
+        "edit_cut" => "Ctrl+X",
+        "edit_copy" => "Ctrl+C",
+        "edit_paste" => "Ctrl+V",
+        "edit_select_all" => "Ctrl+A",
+        "ed_save" => "Ctrl+S",
+        "ed_render" => "Ctrl+R",
+        "ed_clone" => "Ctrl+D",
+        "ed_paste" => "Ctrl+P",
+        "ed_clear" => "Ctrl+Backspace",
+        "ed_quit" => "Ctrl+Q",
         _ => return None,
+    })
+}
+
+/// The fixed keys the menu bar answers to itself.
+const OWN_KEYS: [&str; 5] = ["new_playlist", "export_device", "info_window", "show_finder", "ed_quit"];
+
+/// The key shown beside an item.
+fn key_label(app: &App, id: &str) -> Option<String> {
+    let action = crate::prefs_ext::MENU_ACTIONS.iter().find(|(_, item)| *item == id).map(|(a, _)| *a);
+    match action {
+        Some(a) => app.prefs.shortcut_for(a).map(|s| s.label()),
+        None => fixed_key(id).map(str::to_string),
+    }
+}
+
+/// The menu bar's own keys: a press runs the item when the menus of this mode have it and it
+/// is enabled. Called after the mapping's keys, which take the presses they answer to.
+pub fn keys(app: &mut App, ctx: &egui::Context) {
+    let presses: Vec<(egui::Key, egui::Modifiers)> = ctx.input(|i| i.events.iter().filter_map(|e| if let egui::Event::Key { key, pressed: true, repeat: false, modifiers, .. } = e { Some((*key, *modifiers)) } else { None }).collect());
+    if presses.is_empty() || crate::keycmd::prefs_waits_for_key(ctx) {
+        return;
+    }
+    let lay = layout(menu_mode(app));
+    for id in OWN_KEYS {
+        let Some(sc) = fixed_key(id).and_then(Shortcut::parse) else { continue };
+        if presses.iter().any(|(k, m)| *k == sc.key && sc.mods_match(m, false)) && lay.iter().any(|(_, items)| items.iter().any(|i| matches!(i, C(x) if *x == id))) && state(app).get(id).is_some_and(|s| s.0) {
+            handle(app, id);
+        }
+    }
+}
+
+/// Draw the menu bar and run what is chosen from it.
+pub fn bar(app: &mut App, ui: &mut Ui) {
+    let mode = menu_mode(app);
+    let lay = layout(mode);
+    let mut chosen: Option<String> = None;
+    // The height is the bar's; the first title starts where the header's text does.
+    egui::menu::bar(ui, |ui| {
+        ui.spacing_mut().item_spacing.x = 2.0;
+        ui.spacing_mut().button_padding.x = 7.0;
+        ui.add_space(9.0);
+        for key in top_level(mode) {
+            ui.menu_button(title(key), |ui| {
+                let st = state(app);
+                menu(app, ui, key, &lay, &st, &mut chosen);
+            });
+        }
+    });
+    if let Some(id) = chosen {
+        handle(app, &id);
+        app.ctx.request_repaint();
+    }
+}
+
+fn title(key: &str) -> &'static str {
+    SUBMENUS.iter().chain(std::iter::once(&HELP)).find(|s| s.0 == key).map(|s| s.1).unwrap_or("")
+}
+
+type States = std::collections::HashMap<&'static str, (bool, bool)>;
+
+/// The items of one menu or submenu.
+fn menu(app: &App, ui: &mut Ui, key: &str, lay: &[(&'static str, Vec<It>)], st: &States, chosen: &mut Option<String>) {
+    let mut pick = |ui: &mut Ui, id: String| {
+        *chosen = Some(id);
+        ui.close_menu();
     };
-    Some(Accelerator::new(m, c))
-}
-
-/// Menu choices travel through this channel; see `wake_on_menu`.
-fn menu_channel() -> &'static (crossbeam_channel::Sender<MenuEvent>, crossbeam_channel::Receiver<MenuEvent>) {
-    static CH: std::sync::OnceLock<(crossbeam_channel::Sender<MenuEvent>, crossbeam_channel::Receiver<MenuEvent>)> = std::sync::OnceLock::new();
-    CH.get_or_init(crossbeam_channel::unbounded)
-}
-
-/// A menu choice must be acted on at once: the window only redraws on input, so without a
-/// wake-up a command chosen from the menu bar would wait for the next mouse move.
-pub fn wake_on_menu(ctx: &eframe::egui::Context) {
-    let ctx = ctx.clone();
-    MenuEvent::set_event_handler(Some(move |ev: MenuEvent| {
-        let _ = menu_channel().0.send(ev);
-        ctx.request_repaint();
-    }));
-}
-
-fn clear(sub: &Submenu) {
-    while sub.remove_at(0).is_some() {}
-}
-
-/// Lay the menus out for a mode: the top-level menus and what each one holds.
-fn fill(menu: &Menu, h: &Handles, mode: u8) {
-    while menu.items().len() > 1 {
-        if menu.remove_at(1).is_none() {
-            break;
+    // The menus filled in from the library, the devices and the editor's recent projects.
+    match key {
+        "add_to_playlist" => return playlists(app, ui, 0, 0, &mut pick),
+        "export_track" | "export_playlist" => {
+            let prefix = if key == "export_track" { "exptrk" } else { "exppl" };
+            for (i, d) in app.devices.iter().enumerate() {
+                if ui.button(d.name.as_str()).clicked() {
+                    pick(ui, format!("{prefix}:{i}"));
+                }
+            }
+            return;
+        }
+        "ed_recent" => {
+            for (i, f) in app.prefs.edit.recent.iter().enumerate() {
+                let name = std::path::Path::new(f).file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+                if ui.button(name).clicked() {
+                    pick(ui, format!("ed_recent_{i}"));
+                }
+            }
+            return;
+        }
+        _ => {}
+    }
+    ui.set_min_width(200.0);
+    let subs = sub_state(app);
+    let Some((_, items)) = lay.iter().find(|l| l.0 == key) else { return };
+    for i in items {
+        match *i {
+            Sep => {
+                ui.separator();
+            }
+            Sub(k) => {
+                let on = subs.iter().find(|s| s.0 == k).is_none_or(|s| s.1);
+                ui.add_enabled_ui(on, |ui| ui.menu_button(title(k), |ui| menu(app, ui, k, lay, st, chosen)));
+            }
+            C(id) => {
+                let (enabled, ticked) = st.get(id).copied().unwrap_or((true, false));
+                let mut label = COMMANDS.iter().find(|c| c.0 == id).map(|c| c.1).unwrap_or(id);
+                // "Remove from Collection" in the collection, "Remove from Playlist" in a playlist.
+                if id == "remove_collection" && app.is_manual_playlist().is_some() {
+                    label = "Remove from Playlist";
+                }
+                let text = if ticked { format!("✔ {label}") } else { label.to_string() };
+                let mut b = egui::Button::new(text).wrap_mode(egui::TextWrapMode::Extend);
+                if let Some(k) = key_label(app, id) {
+                    b = b.shortcut_text(k);
+                }
+                if ui.add_enabled(enabled, b).clicked() {
+                    *chosen = Some(id.to_string());
+                    ui.close_menu();
+                }
+            }
         }
     }
-    for (key, items) in layout(mode) {
-        let Some(sub) = h.subs.get(key) else { continue };
-        clear(sub);
-        for i in items {
-            let _ = match i {
-                C(id) => sub.append(it(h, id)),
-                Sep => sub.append(&PredefinedMenuItem::separator()),
-                Sub(k) => match h.subs.get(k) {
-                    Some(s) => sub.append(s),
-                    None => Ok(()),
-                },
-            };
-        }
-    }
-    for key in top_level(mode) {
-        if let Some(s) = h.subs.get(key) {
-            let _ = menu.append(s);
-        }
-    }
-}
-
-pub fn build() -> Option<Menu> {
-    let mut h = Handles { mode: MODE_NONE, remove_label: "Remove from Collection", ..Handles::default() };
-    for (id, label, check) in COMMANDS {
-        let e = if check { Entry::Check(CheckMenuItem::with_id(id, label, true, false, fixed_accelerator(id))) } else { Entry::Plain(MenuItem::with_id(id, label, true, fixed_accelerator(id))) };
-        h.items.insert(id, e);
-    }
-    for (key, title) in SUBMENUS.iter().chain(std::iter::once(&HELP)) {
-        h.subs.insert(key, Submenu::new(title, true));
-    }
-    let sep = PredefinedMenuItem::separator;
-    let menu = Menu::new();
-    let app_menu = Submenu::new("recordbox", true);
-    app_menu
-        .append_items(&[it(&h, "about"), &sep(), it(&h, "prefs"), &sep(), &PredefinedMenuItem::hide(None), &PredefinedMenuItem::hide_others(None), &PredefinedMenuItem::show_all(None), &sep(), &PredefinedMenuItem::quit(None)])
-        .ok()?;
-    menu.append(&app_menu).ok()?;
-    fill(&menu, &h, 0);
-    h.mode = 0;
-    h.app_menu = Some(app_menu);
-    #[cfg(target_os = "macos")]
-    menu.init_for_nsapp();
-    HANDLES.with(|x| *x.borrow_mut() = h);
-    Some(menu)
 }
 
 /// "Add To Playlist": the playlist tree with its folders (intelligent playlists left out).
-fn fill_playlists(h: &Handles, app: &App) {
-    fn level(sub: &Submenu, app: &App, parent: i64, depth: usize) {
-        if depth > 32 {
-            return;
-        }
-        for n in app.nodes.iter().filter(|n| n.parent == parent && n.kind != NodeKind::Smart) {
-            if n.kind == NodeKind::Folder {
-                let s = Submenu::new(&n.name, true);
-                level(&s, app, n.id, depth + 1);
-                let _ = sub.append(&s);
-            } else {
-                let _ = sub.append(&MenuItem::with_id(format!("addpl:{}", n.id), &n.name, true, None));
-            }
-        }
+fn playlists(app: &App, ui: &mut Ui, parent: i64, depth: usize, pick: &mut dyn FnMut(&mut Ui, String)) {
+    if depth > 32 {
+        return;
     }
-    if let Some(sub) = h.subs.get("add_to_playlist") {
-        clear(sub);
-        level(sub, app, 0, 0);
-    }
-}
-
-/// "Export Track" and "Export Playlist": one item per connected device.
-fn fill_devices(h: &Handles, app: &App) {
-    for (key, prefix) in [("export_track", "exptrk"), ("export_playlist", "exppl")] {
-        if let Some(sub) = h.subs.get(key) {
-            clear(sub);
-            for (i, d) in app.devices.iter().enumerate() {
-                let _ = sub.append(&MenuItem::with_id(format!("{prefix}:{i}"), &d.name, true, None));
-            }
+    for n in app.nodes.iter().filter(|n| n.parent == parent && n.kind != NodeKind::Smart) {
+        if n.kind == NodeKind::Folder {
+            ui.menu_button(n.name.as_str(), |ui| playlists(app, ui, n.id, depth + 1, pick));
+        } else if ui.button(n.name.as_str()).clicked() {
+            pick(ui, format!("addpl:{}", n.id));
         }
-    }
-}
-
-fn sig<T: std::hash::Hash>(v: &T) -> u64 {
-    use std::hash::Hasher;
-    let mut s = std::collections::hash_map::DefaultHasher::new();
-    v.hash(&mut s);
-    s.finish() | 1
-}
-
-pub fn poll(app: &mut App) {
-    while let Ok(ev) = menu_channel().1.try_recv() {
-        let id: &str = ev.id().as_ref();
-        handle(app, id);
     }
 }
 
@@ -432,12 +429,6 @@ fn current_node(app: &App) -> Option<&PlaylistNode> {
     }
 }
 
-/// Whether the menu bar holds this keyboard action's shortcut as an accelerator (then the
-/// key loop leaves it alone).
-pub fn owns_shortcut(app: &App, action: &str) -> bool {
-    app.menu.is_some() && crate::prefs_ext::MENU_ACTIONS.iter().any(|(a, _)| *a == action) && app.prefs.shortcut_for(action).map(|s| crate::prefs_ext::accelerator(&s).is_some()).unwrap_or(false)
-}
-
 /// The list shows collection tracks gathered by something other than a playlist (a history,
 /// the Tag List, related tracks ...), which "Copy to Playlists category" can turn into one.
 fn copyable_list(app: &App) -> bool {
@@ -445,7 +436,7 @@ fn copyable_list(app: &App) -> bool {
 }
 
 /// (enabled, ticked) of every command for the app's present state.
-pub fn state(app: &App) -> HashMap<&'static str, (bool, bool)> {
+pub fn state(app: &App) -> States {
     let sel = selected(app);
     let has_sel = !sel.is_empty();
     let one = sel.len() == 1;
@@ -459,9 +450,11 @@ pub fn state(app: &App) -> HashMap<&'static str, (bool, bool)> {
     let panel = crate::ui_browser_ext::right_panel(app);
     let perf = app.performance();
     let device_sel = matches!(app.view, View::Device { .. }) && !app.device_ui.sel.is_empty();
-    let mut m = HashMap::new();
+    let mut m = States::new();
     for (id, _, _) in COMMANDS {
         let v = match id {
+            "ed_quit" => (true, false),
+            _ if id.starts_with("ed_") => (crate::ui_edit::menu_enabled(app, id), false),
             "backup" | "restore" => (!busy, false),
             "relocate_missing" | "auto_relocate" => (any_missing, false),
             "dupes" => (app.tracks.len() > 1 && !app.dupes.open && app.dupes.prompt == 0, false),
@@ -526,97 +519,11 @@ pub fn state(app: &App) -> HashMap<&'static str, (bool, bool)> {
 }
 
 /// Whether a submenu can be opened in the app's present state.
-fn sub_state(app: &App) -> [(&'static str, bool); 4] {
+fn sub_state(app: &App) -> [(&'static str, bool); 5] {
     let has_sel = app.list.iter().any(|t| app.selected.contains(t));
     let node = current_node(app).map(|n| n.kind != NodeKind::Folder).unwrap_or(false);
     let playlists = app.nodes.iter().any(|n| n.kind == NodeKind::Playlist);
-    [("analysis_lock", has_sel), ("add_to_playlist", has_sel && playlists), ("export_track", has_sel && !app.devices.is_empty()), ("export_playlist", node && !app.devices.is_empty())]
-}
-
-/// Bring the menu bar in line with the app: enabled, ticks and accelerators. Cheap when
-/// nothing changed.
-pub fn sync(app: &App) {
-    if app.menu.is_none() {
-        return;
-    }
-    let want = state(app);
-    let keys = format!("{:?}", app.prefs.keymap);
-    HANDLES.with(|h| {
-        let mut h = h.borrow_mut();
-        let h = &mut *h;
-        // The menus of the mode (rekordbox rebuilds its menu bar when the mode changes).
-        let mode = menu_mode(app);
-        if h.mode != mode {
-            if let Some(menu) = &app.menu {
-                fill(menu, h, mode);
-            }
-            crate::ui_edit::refill_menu(app, mode == 2);
-            h.mode = mode;
-        }
-        let ps = sig(&app.nodes.iter().map(|n| (n.id, n.parent, n.name.clone(), n.kind == NodeKind::Folder, n.kind == NodeKind::Smart)).collect::<Vec<_>>());
-        if h.playlists_sig != ps {
-            fill_playlists(h, app);
-            h.playlists_sig = ps;
-        }
-        let ds = sig(&app.devices.iter().map(|d| (d.root.clone(), d.name.clone())).collect::<Vec<_>>());
-        if h.devices_sig != ds {
-            fill_devices(h, app);
-            h.devices_sig = ds;
-        }
-        for (key, en) in sub_state(app) {
-            if h.subs_shown.get(key) != Some(&en) {
-                if let Some(s) = h.subs.get(key) {
-                    s.set_enabled(en);
-                }
-                h.subs_shown.insert(key, en);
-            }
-        }
-        // "Remove from Collection" in the collection, "Remove from Playlist" in a playlist.
-        let label = if app.is_manual_playlist().is_some() { "Remove from Playlist" } else { "Remove from Collection" };
-        if h.remove_label != label {
-            if let Some(Entry::Plain(i)) = h.items.get("remove_collection") {
-                i.set_text(label);
-            }
-            h.remove_label = label;
-        }
-        for (id, (en, on)) in &want {
-            if h.shown.get(id) == Some(&(*en, *on)) {
-                continue;
-            }
-            match h.items.get(id) {
-                Some(Entry::Plain(i)) => i.set_enabled(*en),
-                Some(Entry::Check(i)) => {
-                    i.set_enabled(*en);
-                    i.set_checked(*on);
-                }
-                None => {}
-            }
-            h.shown.insert(*id, (*en, *on));
-        }
-        // A click on a ticked item flips its tick natively; put back what the state says.
-        for (id, e) in &h.items {
-            if let (Entry::Check(i), Some((_, on))) = (e, want.get(id)) {
-                if i.is_checked() != *on {
-                    i.set_checked(*on);
-                }
-            }
-        }
-        if h.keys != keys || h.keys.is_empty() {
-            for (action, item) in crate::prefs_ext::MENU_ACTIONS {
-                let acc = app.prefs.shortcut_for(action).and_then(|s| crate::prefs_ext::accelerator(&s));
-                match h.items.get(item) {
-                    Some(Entry::Plain(i)) => {
-                        let _ = i.set_accelerator(acc);
-                    }
-                    Some(Entry::Check(i)) => {
-                        let _ = i.set_accelerator(acc);
-                    }
-                    None => {}
-                }
-            }
-            h.keys = if keys.is_empty() { " ".into() } else { keys };
-        }
-    });
+    [("analysis_lock", has_sel), ("add_to_playlist", has_sel && playlists), ("export_track", has_sel && !app.devices.is_empty()), ("export_playlist", node && !app.devices.is_empty()), ("ed_recent", !app.prefs.edit.recent.is_empty())]
 }
 
 const AUDIO_EXT: [&str; 9] = ["mp3", "m4a", "aac", "wav", "aif", "aiff", "flac", "alac", "mp4"];
@@ -822,7 +729,7 @@ pub fn handle(app: &mut App, id: &str) {
             }
         }
         "library_folder" => {
-            let _ = std::process::Command::new("/usr/bin/open").arg(crate::db::data_dir()).spawn();
+            crate::desktop::open(crate::db::data_dir());
         }
         "fullscreen" => app.dialogs.ext.toggle_fullscreen = true,
         "appearance_dark" => app.prefs.rb.color_theme = 1,
@@ -902,7 +809,7 @@ pub fn handle(app: &mut App, id: &str) {
         "reload_tags" => app.reload_tags_from_files(&sel),
         "show_finder" => {
             if let Some(t) = sel.first().and_then(|t| app.track(*t)) {
-                let _ = std::process::Command::new("/usr/bin/open").arg("-R").arg(&t.path).spawn();
+                crate::desktop::show_in_folder(&t.path);
             }
         }
         "remove_collection" => {
@@ -1049,7 +956,7 @@ mod tests {
             }
         }
         // The menu's own fixed accelerators do not collide with default keyboard shortcuts.
-        for fixed in ["Cmd+N", "Cmd+E", "Cmd+I", "Cmd+R"] {
+        for fixed in ["Ctrl+N", "Ctrl+E", "Ctrl+I", "Ctrl+R"] {
             assert!(!crate::prefs_ext::ACTIONS.iter().any(|a| a.2 == fixed), "{fixed}");
         }
     }

@@ -15,14 +15,14 @@ const CHAPTERS: [(&str, &str, &str); 15] = [
 <ul>
 <li><b>Your music files are only read.</b> Tags, cues, grids and everything else you edit are kept in recordbox's own library, never written into the audio files.</li>
 <li><b>rekordbox is never changed.</b> If rekordbox is installed, recordbox copies its library and reads the copy (Preferences &gt; Advanced &gt; Others).</li>
-<li>The library lives in one folder: <i>File &gt; Show Library Folder in Finder</i>.</li>
+<li>The library lives in one folder: <i>File &gt; Show Library Folder</i>.</li>
 </ul>
 <h3>The window</h3>
 <p>Top: the player (waveforms, transport, cues, grid). Below: the browser with the Tree View on the left (Collection, Playlists, Related Tracks, Explorer, Devices, Histories) and the track list on the right. <i>View</i> switches between <b>1 Player</b>, <b>2 Players</b>, <b>Simple Player</b> and <b>Full Browser</b>.</p>
 "#),
     ("import", "Importing music", r#"
 <ul>
-<li><i>File &gt; Import &gt; Import Track</i> adds files; <i>Import Folder</i> adds a folder and everything inside it. You can also drag files or folders from Finder onto the track list or a playlist.</li>
+<li><i>File &gt; Import &gt; Import Track</i> adds files; <i>Import Folder</i> adds a folder and everything inside it. You can also drag files or folders from the file manager onto the track list or a playlist.</li>
 <li><i>File &gt; Import &gt; Import Playlist</i> reads an M3U/M3U8 playlist and creates a playlist with its tracks.</li>
 <li><i>File &gt; Import Collection from rekordbox xml…</i> reads a collection exported from rekordbox (tracks, cues, grids, playlists).</li>
 <li><i>File &gt; Sync rekordbox Library Now</i> refreshes the copy of your rekordbox library.</li>
@@ -46,7 +46,7 @@ const CHAPTERS: [(&str, &str, &str); 15] = [
 <li>Click a column header to sort; right-click it to choose columns; drag the edges to resize. Playlists and the Collection keep separate column sets.</li>
 <li>The search field filters the list (the magnifier menu chooses which field is searched). <i>View &gt; Filter</i> opens the Track Filter: BPM range, key, rating, colour and My Tags.</li>
 <li>The <b>column browser</b> (Genre / Artist / Album) and the <b>Sub-Browser Window</b> (a second list under the main one) are switched in <i>View</i> and Preferences &gt; View &gt; recordbox.</li>
-<li>Right-click a track for its menu: load, analyse, add to playlist, colour, rating, My Tag, Property, Show in Finder, Remove from Collection.</li>
+<li>Right-click a track for its menu: load, analyse, add to playlist, colour, rating, My Tag, Property, Show in Folder, Remove from Collection.</li>
 <li><i>Track &gt; Property</i> edits a track's information. <i>Track &gt; Reload Tag</i> reads the tags from the file again.</li>
 <li>Removed tracks can be brought back for 30 days: <i>Track &gt; Restore Removed Tracks…</i></li>
 <li>The <b>Preview</b> column plays from where you click; it shows hot cue markers when Preferences &gt; View &gt; Layout &gt; Display Cue Markers on Preview is on.</li>
@@ -88,7 +88,7 @@ const CHAPTERS: [(&str, &str, &str); 15] = [
 <p><b>Memory</b> stores the current cue point (or the active loop) as a memory cue. Call Next / Previous Memory Cue step through them; Memory Cue 1–10 call one directly; Delete Memory Cue removes the one at the cue point. The memory list in the side panel shows them with their comments and colours.</p>
 <h3>Loops</h3>
 <p><b>Loop In</b> then <b>Loop Out</b> sets a manual loop. The beat-loop buttons set an auto loop of that length. <b>Exit/Reloop</b> leaves the loop or returns to the last one. Halve / Double change its length. While a loop plays, Loop In or Loop Out switch to adjusting that edge with the arrow keys. A memory loop can be marked <b>Active Loop</b> so players start looping there by themselves.</p>
-<p>Undo and Redo (Edit menu, ⌘Z / ⇧⌘Z) cover cue, loop and grid edits.</p>
+<p>Undo and Redo (Edit menu, Ctrl+Z / Ctrl+Shift+Z) cover cue, loop and grid edits.</p>
 "#),
     ("grid", "Beat grid", r#"
 <p>Open the GRID panel in the player to correct a grid:</p>
@@ -134,7 +134,7 @@ const CHAPTERS: [(&str, &str, &str); 15] = [
 <p><i>File &gt; Library &gt; Restore Library</i> opens a backup file, checks it, and asks before replacing the present library. Before anything is replaced, the present library is copied into the <code>backups</code> folder of the library folder, so a restore can itself be undone. The app keeps running: the restored library is shown as soon as it is in place. Music files in the backup are put back only where the file is missing; a file that exists is never written over.</p>
 "#),
     ("prefs", "Preferences", r#"
-<p>Open with ⌘, (or recordbox &gt; Preferences…). The field above the categories searches all settings by name. <b>Reset to defaults</b> asks first, and keeps your keyboard shortcuts and column layout.</p>
+<p>Open with Ctrl+Comma (or recordbox &gt; Preferences…). The field above the categories searches all settings by name. <b>Reset to defaults</b> asks first, and keeps your keyboard shortcuts and column layout.</p>
 <ul>
 <li><b>View</b> — <i>Display Type</i>: tooltips, list font size and line space, key format (Classic / Alphanumeric). Full / Half Waveform, Beat Count Display. <i>Layout</i>: which sources the Media Browser shows, the playlist palette, cue markers on previews, the playlist search filter, All Tracks and track counts in the playlist tree, phrases and vocal positions on the full waveform. <i>Color</i>: waveform colour. <i>recordbox</i>: time mode, quantize resolution, the other source tiles, My Tag window, column browser, sub-browser.</li>
 <li><b>Audio</b> — <i>Configuration</i>: output device, sample rate, buffer size, metronome click sound and volume, preview volume. <i>Input/Output</i>: output channels.</li>
@@ -160,7 +160,7 @@ pub fn html(prefs: &Prefs) -> String {
     let mut s = String::with_capacity(64_000);
     s.push_str("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>recordbox Manual</title><style>");
     s.push_str(":root{--bg:#141414;--fg:#e6e6e6;--dim:#a0a0a0;--card:#1e1e1e;--line:#333;--blue:#3d7be6}@media(prefers-color-scheme:light){:root{--bg:#fafafa;--fg:#1a1a1a;--dim:#555;--card:#fff;--line:#ddd;--blue:#1f5fd0}}");
-    s.push_str("body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 -apple-system,BlinkMacSystemFont,'Helvetica Neue',sans-serif}main{max-width:820px;margin:0 auto;padding:24px 16px 80px}h1{font-size:28px;margin:8px 0 4px}h2{font-size:21px;margin:40px 0 8px;padding-top:12px;border-top:1px solid var(--line)}h3{font-size:16px;margin:20px 0 4px}a{color:var(--blue)}nav{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:12px 18px;columns:2}nav a{display:block;text-decoration:none;padding:2px 0}code,kbd{font:13px ui-monospace,Menlo,monospace;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:1px 5px}table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line)}th{color:var(--dim);font-weight:600}.dim{color:var(--dim)}li{margin:3px 0}@media(max-width:600px){nav{columns:1}}");
+    s.push_str("body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 system-ui,sans-serif}main{max-width:820px;margin:0 auto;padding:24px 16px 80px}h1{font-size:28px;margin:8px 0 4px}h2{font-size:21px;margin:40px 0 8px;padding-top:12px;border-top:1px solid var(--line)}h3{font-size:16px;margin:20px 0 4px}a{color:var(--blue)}nav{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:12px 18px;columns:2}nav a{display:block;text-decoration:none;padding:2px 0}code,kbd{font:13px ui-monospace,Menlo,monospace;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:1px 5px}table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line)}th{color:var(--dim);font-weight:600}.dim{color:var(--dim)}li{margin:3px 0}@media(max-width:600px){nav{columns:1}}");
     // The logo heads the page (it follows the text colour, light or dark), with the mark as the
     // page icon.
     s.push_str(&format!("</style><link rel=\"icon\" href=\"data:image/svg+xml;utf8,{}\"></head><body><main>", crate::brand::MARK_SVG.replace('"', "'").replace('#', "%23").replace('\n', "")));
@@ -173,7 +173,7 @@ pub fn html(prefs: &Prefs) -> String {
     for (a, t, body) in CHAPTERS {
         s.push_str(&format!("<h2 id=\"{a}\">{}</h2>{body}", esc(t)));
     }
-    s.push_str("<h2 id=\"keys\">Keyboard shortcuts</h2><p>Change them in Preferences &gt; Keyboard. Fixed menu shortcuts: ⌘N Create New Playlist, ⌘E Export to USB Device, ⌘I Property, ⌘F search, ⌘A select all, ⌘Z / ⇧⌘Z Undo / Redo.</p>");
+    s.push_str("<h2 id=\"keys\">Keyboard shortcuts</h2><p>Change them in Preferences &gt; Keyboard. Fixed menu shortcuts: Ctrl+N Create New Playlist, Ctrl+E Export to USB Device, Ctrl+I Property, Ctrl+F search, Ctrl+A select all, Ctrl+Z / Ctrl+Shift+Z Undo / Redo.</p>");
     for cat in crate::prefs_ext::ACTION_CATEGORIES {
         s.push_str(&format!("<h3>{}</h3><table><tr><th style=\"width:65%\">Action</th><th>Shortcut</th></tr>", esc(cat)));
         for (id, label, _, c) in crate::prefs_ext::ACTIONS {
@@ -195,7 +195,7 @@ pub fn open(prefs: &Prefs) -> std::io::Result<std::path::PathBuf> {
     std::fs::create_dir_all(&dir)?;
     let p = dir.join("index.html");
     std::fs::write(&p, html(prefs))?;
-    std::process::Command::new("/usr/bin/open").arg(&p).spawn()?;
+    crate::desktop::open(&p);
     Ok(p)
 }
 

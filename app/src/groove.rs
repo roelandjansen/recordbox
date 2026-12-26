@@ -1036,7 +1036,7 @@ pub struct GrooveUi {
     /// The name window of the presets: (preset to rename or None for a new one, deck, text).
     pub name_dialog: Option<(Option<i64>, usize, String)>,
     pub confirm_delete: Option<i64>,
-    /// Files dropped from Finder, waiting for the pointer's place.
+    /// Files dropped from the file manager, waiting for the pointer's place.
     pub dropped: Option<(Vec<std::path::PathBuf>, f64)>,
     /// Where each deck's slots were last drawn (for drops, and for the scripted run).
     pub slot_rects: [[egui::Rect; ROWS]; DECKS],
@@ -1185,7 +1185,7 @@ impl App {
         true
     }
 
-    /// Load an audio file that need not be in the collection (dropped from Finder, a factory
+    /// Load an audio file that need not be in the collection (dropped from the file manager, a factory
     /// sample, a preset's file). One that is in the collection brings its title and tempo.
     pub fn groove_load_file(&mut self, deck: usize, idx: usize, path: String, name: String, bpm: f32, first_beat: f32) -> bool {
         if self.groove_locked(deck, idx, false) {

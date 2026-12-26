@@ -404,28 +404,8 @@ fn cell_step(c: &Lstm, inp: &[f32], k: usize, gates: &mut [f32], cs: &mut [f32],
 // Matrix product: C[m×n] = A[m×k] · B[k×n] + beta·C (row-major)
 // ------------------------------------------------------------------------------------------
 
-#[cfg(target_os = "macos")]
-#[link(name = "Accelerate", kind = "framework")]
-extern "C" {
-    fn cblas_sgemm(order: i32, ta: i32, tb: i32, m: i32, n: i32, k: i32, alpha: f32, a: *const f32, lda: i32, b: *const f32, ldb: i32, beta: f32, c: *mut f32, ldc: i32);
-}
-
 pub fn sgemm(m: usize, n: usize, k: usize, a: &[f32], b: &[f32], c: &mut [f32], beta: f32) {
     assert!(a.len() >= m * k && b.len() >= k * n && c.len() >= m * n);
-    if m == 0 {
-        return;
-    }
-    #[cfg(target_os = "macos")]
-    unsafe {
-        // 101 = row major, 111 = no transpose.
-        cblas_sgemm(101, 111, 111, m as i32, n as i32, k as i32, 1.0, a.as_ptr(), k as i32, b.as_ptr(), n as i32, beta, c.as_mut_ptr(), n as i32);
-    }
-    #[cfg(not(target_os = "macos"))]
-    sgemm_plain(m, n, k, a, b, c, beta);
-}
-
-#[allow(dead_code)]
-fn sgemm_plain(m: usize, n: usize, k: usize, a: &[f32], b: &[f32], c: &mut [f32], beta: f32) {
     for i in 0..m {
         let cr = &mut c[i * n..(i + 1) * n];
         for v in cr.iter_mut() {

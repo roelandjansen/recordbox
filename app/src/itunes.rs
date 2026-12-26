@@ -1,5 +1,5 @@
-//! Read-only library sources shown in the tree: the Music app's (iTunes) library, read from an
-//! iTunes Library XML file or asked from the Music app, and a rekordbox xml file. Nothing here
+//! Read-only library sources shown in the tree: an iTunes library, read from an
+//! iTunes Library XML file, and a rekordbox xml file. Nothing here
 //! ever writes to either.
 
 use std::collections::HashMap;
@@ -351,117 +351,6 @@ pub fn parse_itunes_xml(text: &str) -> anyhow::Result<SourceLib> {
     Ok(lib)
 }
 
-/// JavaScript for Automation that lists the Music app's file tracks and user playlists as
-/// JSON. It only reads properties.
-pub const MUSIC_JXA: &str = r#"
-function run() {
-  const m = Application('Music');
-  const lib = m.libraryPlaylists[0];
-  const ts = lib.fileTracks;
-  const ids = ts.persistentID();
-  const names = ts.name(), artists = ts.artist(), albums = ts.album(), genres = ts.genre();
-  const durs = ts.duration(), bpms = ts.bpm(), years = ts.year(), ratings = ts.rating();
-  const comps = ts.composer(), groups = ts.grouping(), comments = ts.comment();
-  const locs = ts.location();
-  const tracks = [];
-  for (let i = 0; i < ids.length; i++) {
-    tracks.push({id: ids[i], name: names[i], artist: artists[i], album: albums[i], genre: genres[i], duration: durs[i], bpm: bpms[i], year: years[i], rating: ratings[i], composer: comps[i], grouping: groups[i], comment: comments[i], location: locs[i] ? locs[i].toString() : ''});
-  }
-  const playlists = [];
-  const ups = m.userPlaylists;
-  const pn = ups.name(), pid = ups.persistentID();
-  for (let i = 0; i < pn.length; i++) {
-    let kind = '';
-    try { kind = String(ups[i].specialKind()); } catch (e) {}
-    if (kind && kind !== 'none') continue;
-    let parent = '';
-    try { parent = ups[i].parent().persistentID(); } catch (e) {}
-    let t = [];
-    try { t = ups[i].fileTracks.persistentID(); } catch (e) {}
-    playlists.push({name: pn[i], id: pid[i], parent: parent, tracks: t});
-  }
-  const fps = m.folderPlaylists;
-  const fn = fps.name(), fid = fps.persistentID();
-  for (let i = 0; i < fn.length; i++) {
-    let parent = '';
-    try { parent = fps[i].parent().persistentID(); } catch (e) {}
-    playlists.push({name: fn[i], id: fid[i], parent: parent, folder: true, tracks: []});
-  }
-  return JSON.stringify({tracks: tracks, playlists: playlists});
-}
-"#;
-
-/// The library described by the JSON `MUSIC_JXA` prints.
-pub fn parse_music_json(text: &str) -> anyhow::Result<SourceLib> {
-    let v: serde_json::Value = serde_json::from_str(text.trim())?;
-    let s = |o: &serde_json::Value, k: &str| o.get(k).and_then(|x| x.as_str()).unwrap_or("").to_string();
-    let f = |o: &serde_json::Value, k: &str| o.get(k).and_then(|x| x.as_f64()).unwrap_or(0.0);
-    let mut lib = SourceLib::default();
-    let mut by_id: HashMap<String, usize> = HashMap::new();
-    for t in v.get("tracks").and_then(|t| t.as_array()).ok_or_else(|| anyhow::anyhow!("no tracks in the answer"))? {
-        let path = location_path(&s(t, "location"));
-        if path.is_empty() {
-            continue;
-        }
-        by_id.insert(s(t, "id"), lib.tracks.len());
-        lib.tracks.push(SrcTrack { title: s(t, "name"), artist: s(t, "artist"), album: s(t, "album"), genre: s(t, "genre"), composer: s(t, "composer"), grouping: s(t, "grouping"), comment: s(t, "comment"), bpm: f(t, "bpm"), duration: f(t, "duration"), year: f(t, "year") as i32, rating: (f(t, "rating") / 20.0).clamp(0.0, 5.0) as u8, path });
-    }
-    let pls: Vec<&serde_json::Value> = v.get("playlists").and_then(|p| p.as_array()).map(|a| a.iter().collect()).unwrap_or_default();
-    let ids: std::collections::HashSet<String> = pls.iter().map(|p| s(p, "id")).collect();
-    fn build(parent: &str, top: bool, pls: &[&serde_json::Value], ids: &std::collections::HashSet<String>, by_id: &HashMap<String, usize>, depth: usize) -> Vec<SrcNode> {
-        if depth > 32 {
-            return vec![];
-        }
-        let s = |o: &serde_json::Value, k: &str| o.get(k).and_then(|x| x.as_str()).unwrap_or("").to_string();
-        pls.iter()
-            .filter(|p| {
-                let par = s(p, "parent");
-                if top { par.is_empty() || !ids.contains(&par) } else { par == parent }
-            })
-            .map(|p| {
-                let folder = p.get("folder").and_then(|x| x.as_bool()).unwrap_or(false);
-                let tracks = p.get("tracks").and_then(|t| t.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().and_then(|x| by_id.get(x).copied())).collect()).unwrap_or_default();
-                SrcNode { name: s(p, "name"), folder, children: if folder { build(&s(p, "id"), false, pls, ids, by_id, depth + 1) } else { vec![] }, tracks: if folder { vec![] } else { tracks } }
-            })
-            .collect()
-    }
-    lib.nodes = build("", true, &pls, &ids, &by_id, 0);
-    Ok(lib)
-}
-
-/// Ask the Music app for its library (read-only), giving up after `timeout`.
-pub fn ask_music_app(timeout: std::time::Duration) -> anyhow::Result<SourceLib> {
-    use std::io::Read;
-    let mut child = std::process::Command::new("/usr/bin/osascript").args(["-l", "JavaScript", "-e", MUSIC_JXA]).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped()).spawn()?;
-    let mut out = child.stdout.take().ok_or_else(|| anyhow::anyhow!("no output"))?;
-    let (tx, rx) = crossbeam_channel::bounded(1);
-    std::thread::spawn(move || {
-        let mut s = String::new();
-        let _ = out.read_to_string(&mut s);
-        let _ = tx.send(s);
-    });
-    match rx.recv_timeout(timeout) {
-        Ok(text) => {
-            let status = child.wait()?;
-            if !status.success() {
-                let mut err = String::new();
-                if let Some(mut e) = child.stderr.take() {
-                    let _ = e.read_to_string(&mut err);
-                }
-                anyhow::bail!("the Music app did not answer ({})", err.trim());
-            }
-            let mut lib = parse_music_json(&text)?;
-            lib.origin = "Music app".into();
-            Ok(lib)
-        }
-        Err(_) => {
-            let _ = child.kill();
-            let _ = child.wait();
-            anyhow::bail!("the Music app did not answer in time")
-        }
-    }
-}
-
 /// Where an iTunes Library XML may be: the chosen file first, then the usual places.
 pub fn itunes_xml_candidates(chosen: Option<&str>) -> Vec<std::path::PathBuf> {
     let mut v: Vec<std::path::PathBuf> = chosen.filter(|c| !c.trim().is_empty()).map(std::path::PathBuf::from).into_iter().collect();
@@ -473,8 +362,8 @@ pub fn itunes_xml_candidates(chosen: Option<&str>) -> Vec<std::path::PathBuf> {
     v
 }
 
-/// Load the iTunes library: the first XML file that exists, else (when allowed) the Music app.
-pub fn load_itunes(chosen: Option<&str>, ask_app: bool) -> Result<SourceLib, String> {
+/// Load the iTunes library from the first XML file that exists.
+pub fn load_itunes(chosen: Option<&str>) -> Result<SourceLib, String> {
     for p in itunes_xml_candidates(chosen) {
         if p.is_file() {
             let text = std::fs::read_to_string(&p).map_err(|e| format!("Could not read {}: {e}", p.display()))?;
@@ -483,10 +372,7 @@ pub fn load_itunes(chosen: Option<&str>, ask_app: bool) -> Result<SourceLib, Str
             return Ok(lib);
         }
     }
-    if !ask_app {
-        return Err("iTunes library not found. Please ensure you have correctly installed iTunes on your computer.".into());
-    }
-    ask_music_app(std::time::Duration::from_secs(90)).map_err(|e| format!("iTunes library not found. ({e})"))
+    Err("iTunes library not found. Choose its iTunes Library XML file first.".into())
 }
 
 /// A rekordbox xml file as a browsable source (All Tracks and its playlists).
@@ -634,17 +520,5 @@ mod tests {
         assert!(parse_itunes_xml("<html></html>").is_err());
         assert!(parse_itunes_xml("<plist><dict><key>Tracks</key><dict>").is_err());
         assert!(parse_itunes_xml("<plist version=\"1.0\"><dict><key>X</key><integer>1</integer></dict></plist>").is_err());
-    }
-
-    #[test]
-    fn reads_music_app_answer() {
-        let json = r#"{"tracks":[{"id":"T1","name":"One","artist":"Ann","album":"","genre":"House","duration":200.5,"bpm":124,"year":2020,"rating":60,"composer":"","grouping":"","comment":"","location":"/Users/x/Music/one.mp3"},{"id":"T2","name":"No file","location":""}],
-            "playlists":[{"name":"Inner","id":"P1","parent":"F1","tracks":["T1","T2"]},{"name":"Folder","id":"F1","parent":"","folder":true,"tracks":[]},{"name":"Orphan","id":"P2","parent":"GONE","tracks":[]}]}"#;
-        let lib = parse_music_json(json).unwrap();
-        assert_eq!(lib.tracks.len(), 1);
-        assert_eq!((lib.tracks[0].title.as_str(), lib.tracks[0].rating, lib.tracks[0].duration), ("One", 3, 200.5));
-        assert_eq!(lib.nodes.iter().map(|n| n.name.as_str()).collect::<Vec<_>>(), ["Folder", "Orphan"]);
-        assert_eq!(lib.nodes[0].children[0].tracks, [0]);
-        assert!(parse_music_json("not json").is_err());
     }
 }

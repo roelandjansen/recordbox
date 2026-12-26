@@ -436,8 +436,8 @@ pub fn list(app: &mut App, ui: &mut Ui, id: i64) {
                     remove = true;
                     ui.close_menu();
                 }
-                if ui.button("Show in Finder").clicked() {
-                    let _ = std::process::Command::new("/usr/bin/open").arg("-R").arg(&s.path).spawn();
+                if ui.button("Show in Folder").clicked() {
+                    crate::desktop::show_in_folder(&s.path);
                     ui.close_menu();
                 }
             });

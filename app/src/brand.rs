@@ -9,7 +9,7 @@ pub const LOGO_SVG: &str = include_str!("../assets/brand/recordbox-logo.svg");
 /// The app icon (a record split along its middle on a rounded tile), small-size drawing:
 /// the mark of the logo, the manual's page icon.
 pub const MARK_SVG: &str = include_str!("../assets/brand/recordbox-icon.svg");
-/// The app icon as pictures, for the window and the Dock: the regular one and the one for
+/// The app icon as pictures, for the window: the regular one and the one for
 /// the system's dark appearance.
 const ICON_PNG: &[u8] = include_bytes!("../assets/brand/recordbox-icon-512.png");
 const ICON_DARK_PNG: &[u8] = include_bytes!("../assets/brand/recordbox-icon-dark-512.png");
@@ -41,17 +41,12 @@ pub fn paint_logo(ui: &Ui, rect: Rect, c: Color32) {
     logo_image(c, rect.height()).paint_at(ui, r);
 }
 
-/// The app icon as RGBA pixels, for the window and Dock icon. `dark`: the variant for the
+/// The app icon as RGBA pixels, for the window icon. `dark`: the variant for the
 /// system's dark appearance.
 pub fn app_icon(dark: bool) -> Option<egui::IconData> {
     let img = image::load_from_memory(if dark { ICON_DARK_PNG } else { ICON_PNG }).ok()?.to_rgba8();
     let (width, height) = (img.width(), img.height());
     Some(egui::IconData { rgba: img.into_raw(), width, height })
-}
-
-/// The system is in its dark appearance (macOS: the global AppleInterfaceStyle setting).
-pub fn system_dark() -> bool {
-    std::process::Command::new("/usr/bin/defaults").args(["read", "-g", "AppleInterfaceStyle"]).output().map(|o| String::from_utf8_lossy(&o.stdout).trim() == "Dark").unwrap_or(false)
 }
 
 #[cfg(test)]

@@ -40,8 +40,6 @@ struct Stats {
     intervals: Vec<f32>,
     /// Per interval: the previous frame's CPU time (eframe's, without the swap).
     cpu: Vec<f32>,
-    /// Per frame: the display refresh it started in and how far into it (s), the period.
-    refresh: Vec<(u64, f64, f64)>,
     /// Per frame while a deck plays: (drawn position step, real position step) in seconds.
     steps: Vec<(f64, f64)>,
     last_pos: Option<(f64, f64)>,
@@ -123,9 +121,6 @@ pub fn frame_start(app: &mut App, ctx: &egui::Context) {
             if inside {
                 st.intervals.push(now.duration_since(l).as_secs_f32() * 1000.0);
                 st.cpu.push(motion::last_cpu_ms());
-                if let Some(r) = motion::frame_refresh() {
-                    st.refresh.push(r);
-                }
             }
         }
         st.last = Some(now);
@@ -218,23 +213,6 @@ fn report_stats(app: &App) {
         // The intervals in order (first 40), to see the rhythm.
         let seq: Vec<String> = st.intervals.iter().take(40).map(|x| format!("{x:.1}")).collect();
         eprintln!("bench: interval sequence {}", seq.join(" "));
-    }
-    // Presented frames, estimated from the display link: frame i started in refresh t_i, phase
-    // p_i into it, and took c_i of CPU (eframe's, reported with the next frame); it is shown at
-    // the first refresh after it is done: t_i + 1 + floor((p_i + c_i) / period). Steps between
-    // shown frames: 1 = a new picture every refresh; 0 = two frames for one refresh (one never
-    // seen); 2+ = a refresh showed the old picture again.
-    if st.refresh.len() > 10 && st.cpu.len() >= st.refresh.len() {
-        let shown: Vec<u64> = st.refresh.iter().enumerate().filter_map(|(i, (t, p, per))| {
-            let c = *st.cpu.get(i + 1)? as f64 / 1000.0;
-            (*per > 0.0).then(|| t + 1 + ((p + c) / per).floor() as u64)
-        }).collect();
-        let mut h = [0usize; 4];
-        for w in shown.windows(2) {
-            h[(w[1].saturating_sub(w[0]) as usize).min(3)] += 1;
-        }
-        let per = st.refresh[0].2 * 1000.0;
-        eprintln!("bench: presented (estimated from the display link, period {per:.2} ms): steps between shown frames: 0 refreshes {} | 1 refresh {} | 2 refreshes {} | 3+ {}", h[0], h[1], h[2], h[3]);
     }
     if st.steps.len() > 10 {
         let stat = |f: &dyn Fn(&(f64, f64)) -> f64| {
@@ -380,7 +358,6 @@ fn scenario_state(app: &mut App, s: &str, frame: u32) {
             st.window = Some((T0, T0 + span(s)));
             st.intervals.clear();
             st.cpu.clear();
-            st.refresh.clear();
             st.steps.clear();
         }
     }

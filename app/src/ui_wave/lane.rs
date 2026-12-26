@@ -113,7 +113,7 @@ impl Detail<'_> {
                 let x = lane.zero + tile as f64 * width;
                 let data = z.tile(tile, target, style);
                 for (i, col) in data.iter().enumerate() {
-                    // Metal draws each line from the column centre to
+                    // rekordbox draws each line from the column centre to
                     // 1.5 pitches beyond it. Adjacent columns overlap.
                     let centre = x + (i as f64 + 0.5) * pitch;
                     let left = centre.max(start);

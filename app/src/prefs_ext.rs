@@ -200,10 +200,10 @@ pub const ACTIONS: [(&str, &str, &str, &str); 145] = [
     ("smp_bpm_down", "Decrease Sampler BPM", "", "Sampler"),
     ("smp_bpm_down_large", "Decrease Sampler BPM (large)", "", "Sampler"),
     ("seq_rec", "REC Sequence", "", "Sampler"),
-    ("seq_play", "Playback Sequence", "Cmd+Y", "Sampler"),
+    ("seq_play", "Playback Sequence", "Ctrl+Y", "Sampler"),
     ("seq_save", "Save Sequence", "", "Sampler"),
-    ("seq_prev", "Previous Sequence", "Cmd+J", "Sampler"),
-    ("seq_next", "Next Sequence", "Cmd+K", "Sampler"),
+    ("seq_prev", "Previous Sequence", "Ctrl+J", "Sampler"),
+    ("seq_next", "Next Sequence", "Ctrl+K", "Sampler"),
     ("seq_delete", "Delete Sequence", "", "Sampler"),
     ("seq_mute", "Sequence Mute mode", "", "Sampler"),
     ("seq_erase", "Sequence Erase mode", "", "Sampler"),
@@ -215,7 +215,7 @@ pub const ACTIONS: [(&str, &str, &str, &str); 145] = [
     ("padmode_seqcall", "Pad mode - Sequence Call", "", "Sampler"),
     // Recording (PERFORMANCE mode): rekordbox's `RecControlPanel` commands; Start/Pause REC
     // has the key of its "Performance 1" preset.
-    ("rec_toggle", "Start/Pause REC", "Cmd+Enter", "Recordings"),
+    ("rec_toggle", "Start/Pause REC", "Ctrl+Enter", "Recordings"),
     ("rec_level_up", "Increase REC level", "", "Recordings"),
     ("rec_level_down", "Decrease REC level", "", "Recordings"),
     ("rec_start", "Start REC", "", "Recordings"),
@@ -226,13 +226,13 @@ pub const ACTIONS: [(&str, &str, &str, &str); 145] = [
     ("remove", "Remove from Playlist", "Delete", "Browse"),
     ("focus", "Change Focus", "Tab", "Browse"),
     ("filter", "Display/Hide Track Filter", "Alt+F", "Browse"),
-    ("import_file", "Import file", "Cmd+O", "Others"),
-    ("import_dir", "Import directory", "Shift+Cmd+O", "Others"),
-    ("fullscreen", "Fullscreen mode", "Ctrl+Cmd+F", "Others"),
+    ("import_file", "Import file", "Ctrl+O", "Others"),
+    ("import_dir", "Import directory", "Ctrl+Shift+O", "Others"),
+    ("fullscreen", "Fullscreen mode", "F11", "Others"),
     ("backup", "Backup Library", "", "Others"),
     ("restore", "Restore Library", "", "Others"),
     ("export_playlists_info", "Export Playlists information", "", "Others"),
-    ("prefs", "Preferences", "Cmd+Comma", "Others"),
+    ("prefs", "Preferences", "Ctrl+Comma", "Others"),
     ("about", "About...", "", "Others"),
 ];
 
@@ -243,8 +243,7 @@ pub const ACTION_CATEGORIES: [&str; 9] = ["Player", "Hot Cue", "Memory Cue", "Lo
 /// key repeats or held modifiers.
 pub const HELD_ACTIONS: [&str; 19] = ["search_back", "search_fwd", "play", "cue", "memory", "hot1", "hot2", "hot3", "hot4", "hot5", "hot6", "hot7", "hot8", "jump_back", "jump_fwd", "list_up", "list_down", "load", "remove"];
 
-/// Actions that also have a menu item: with a ⌘ or ⌃ shortcut the menu bar receives the keys
-/// (as its accelerator); otherwise the key loop does.
+/// Actions that also have a menu item, which shows their key.
 pub const MENU_ACTIONS: [(&str, &str); 4] = [("import_file", "import_track"), ("import_dir", "import_folder"), ("fullscreen", "fullscreen"), ("prefs", "prefs")];
 
 /// What a one-shot keyboard action does.
@@ -701,42 +700,6 @@ pub fn audio_caps_within(device: Option<String>, timeout: std::time::Duration) -
     rx.recv_timeout(timeout).ok().flatten()
 }
 
-// ------------------------------------------------------------------ menu helpers
-
-/// The menu-bar accelerator for a shortcut (None: the key loop handles it).
-pub fn accelerator(sc: &Shortcut) -> Option<muda::accelerator::Accelerator> {
-    use muda::accelerator::{Accelerator, Code, Modifiers};
-    if !(sc.cmd || sc.ctrl) {
-        return None;
-    }
-    let name = sc.key.name();
-    let code_name = match name {
-        n if n.len() == 1 && n.as_bytes()[0].is_ascii_alphabetic() => format!("Key{}", n.to_ascii_uppercase()),
-        n if n.len() == 1 && n.as_bytes()[0].is_ascii_digit() => format!("Digit{n}"),
-        "Left" | "Right" | "Up" | "Down" => format!("Arrow{name}"),
-        "Equals" => "Equal".into(),
-        "OpenBracket" => "BracketLeft".into(),
-        "CloseBracket" => "BracketRight".into(),
-        "Backtick" => "Backquote".into(),
-        n => n.to_string(),
-    };
-    let code: Code = code_name.parse().ok()?;
-    let mut m = Modifiers::empty();
-    if sc.cmd {
-        m |= Modifiers::META;
-    }
-    if sc.ctrl {
-        m |= Modifiers::CONTROL;
-    }
-    if sc.alt {
-        m |= Modifiers::ALT;
-    }
-    if sc.shift {
-        m |= Modifiers::SHIFT;
-    }
-    Some(Accelerator::new(m, code))
-}
-
 /// Window state added with the menu and Preferences work (a field of `Dialogs`).
 #[derive(Default)]
 pub struct DialogsExt {
@@ -822,19 +785,6 @@ mod tests {
         assert_eq!(Act::parse("mem_delete"), Some(Act::MemDeleteCurrent));
         assert_eq!(Act::parse("clear_hot9"), None);
         assert_eq!(Act::parse("nonsense"), None);
-    }
-
-    #[test]
-    fn menu_accelerators() {
-        for (a, _) in MENU_ACTIONS {
-            let def = ACTIONS.iter().find(|x| x.0 == a).unwrap().2;
-            assert!(accelerator(&Shortcut::parse(def).unwrap()).is_some(), "{a}: {def}");
-        }
-        // Plain keys never become menu accelerators (they would take typing away from text fields).
-        assert!(accelerator(&Shortcut::parse("F").unwrap()).is_none());
-        assert!(accelerator(&Shortcut::parse("Shift+Cmd+O").unwrap()).is_some());
-        assert!(accelerator(&Shortcut::parse("Cmd+1").unwrap()).is_some());
-        assert!(accelerator(&Shortcut::parse("Cmd+ArrowUp").unwrap()).is_some());
     }
 
     #[test]

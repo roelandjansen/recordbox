@@ -16,6 +16,7 @@ mod db;
 mod cue_tools;
 mod deck;
 mod demo;
+mod desktop;
 mod drives;
 mod dupes;
 mod device_ext;
@@ -182,8 +183,7 @@ impl eframe::App for Gui {
         if self.app.screenshot.is_some() && scripted_pointer() {
             raw.events.retain(|e| !matches!(e, egui::Event::PointerMoved(_) | egui::Event::PointerButton { .. } | egui::Event::PointerGone | egui::Event::MouseWheel { .. }));
         }
-        // Edit menu commands (and their shortcuts, which the menu bar takes before the view sees
-        // the keys) become the input events egui's text fields and the track list act on.
+        // Edit menu commands become the input events egui's text fields and the track list act on.
         for c in std::mem::take(&mut self.app.edit_cmds) {
             match c {
                 0 => raw.events.push(egui::Event::Cut),
@@ -194,7 +194,7 @@ impl eframe::App for Gui {
                     }
                 }
                 _ => {
-                    let m = egui::Modifiers { command: true, mac_cmd: true, ..Default::default() };
+                    let m = egui::Modifiers { ctrl: true, command: true, ..Default::default() };
                     raw.events.push(egui::Event::Key { key: egui::Key::A, physical_key: None, pressed: true, repeat: false, modifiers: m });
                     raw.events.push(egui::Event::Key { key: egui::Key::A, physical_key: None, pressed: false, repeat: false, modifiers: m });
                 }
@@ -371,7 +371,6 @@ impl eframe::App for Gui {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         motion::frame_cpu(_frame.info().cpu_usage);
         prefs_bridge::frame_limit(&mut self.app, ctx);
-        motion::pace_frame(ctx, self.app.screenshot.is_some());
         let bench_t0 = std::time::Instant::now();
         let app = &mut self.app;
         ui_feel::begin_frame(app, ctx);
@@ -403,8 +402,6 @@ impl eframe::App for Gui {
         step!(app.poll_relocate());
         step!(app.poll_rec());
         step!(backup::poll(app));
-        step!(menus::poll(app));
-        step!(menus::sync(app));
         shortcuts(app, ctx);
         // Dark / Light appearance (Preferences > View > Color, View menu); EDIT is always Dark.
         theme::sync(ctx, app.prefs.rb.color_theme == 2 && !ui_edit::is_edit(app));
@@ -422,6 +419,9 @@ impl eframe::App for Gui {
         }
         app.dialogs.ext.fullscreen = fs;
 
+        egui::TopBottomPanel::top("menubar").exact_height(menus::BAR_H).show_separator_line(false).frame(egui::Frame::default().fill(theme::HEADER.c())).show(ctx, |ui| {
+            step!(menus::bar(app, ui));
+        });
         egui::TopBottomPanel::top("header").exact_height(28.0).show_separator_line(false).frame(egui::Frame::default().fill(theme::HEADER.c())).show(ctx, |ui| {
             step!(ui_browser::header_bar(app, ui));
         });
@@ -579,6 +579,7 @@ fn recordbox_actions() -> Vec<&'static str> {
 
 fn shortcuts(app: &mut App, ctx: &egui::Context) {
     keycmd::frame(app, ctx);
+    menus::keys(app, ctx);
     if ui_edit::frame(app, ctx) { return; }
     // Previews never outlive what holds them: losing the window's focus ends them (key-up
     // events are not delivered then), and a hot-cue preview ends once neither a hot-cue key nor
@@ -669,11 +670,10 @@ fn shortcuts(app: &mut App, ctx: &egui::Context) {
             app.hot_cue_up();
         }
     }
-    // One-shot actions (prefs_ext.rs). A shortcut the menu bar holds as an accelerator is
-    // the menu's to answer.
+    // One-shot actions (prefs_ext.rs).
     let mut acts = vec![];
     for (id, _, _, _) in app::ACTIONS {
-        if prefs_ext::HELD_ACTIONS.contains(&id) || menus::owns_shortcut(app, id) {
+        if prefs_ext::HELD_ACTIONS.contains(&id) {
             continue;
         }
         if let Some(act) = prefs_ext::Act::parse(id) {
@@ -760,7 +760,6 @@ fn shortcuts(app: &mut App, ctx: &egui::Context) {
     }
 }
 
-
 fn main() -> eframe::Result<()> {
     let args: Vec<String> = std::env::args().collect();
     if midi::cli(&args) {
@@ -768,9 +767,9 @@ fn main() -> eframe::Result<()> {
     }
     let screenshot = args.iter().position(|a| a == "--screenshot").and_then(|i| args.get(i + 1).cloned());
     let shot_mode = screenshot.is_some();
-    let mut viewport = egui::ViewportBuilder::default().with_title("recordbox").with_inner_size([1512.0, 921.0]).with_min_inner_size([1100.0, 700.0]);
-    // The recordbox mark as the window and Dock icon.
-    if let Some(icon) = brand::app_icon(brand::system_dark()) {
+    let mut viewport = egui::ViewportBuilder::default().with_title("recordbox").with_inner_size([1512.0, 921.0 + menus::BAR_H]).with_min_inner_size([1100.0, 700.0 + menus::BAR_H]);
+    // The recordbox mark as the window icon.
+    if let Some(icon) = brand::app_icon(desktop::dark()) {
         viewport = viewport.with_icon(std::sync::Arc::new(icon));
     }
     if shot_mode {
@@ -780,21 +779,10 @@ fn main() -> eframe::Result<()> {
         if std::env::var("PREPDECK_SHOT_FULL").is_ok() {
             viewport = viewport.with_decorations(false);
         }
-        #[cfg(target_os = "windows")]
-        {
-            viewport = viewport.with_window_level(egui::WindowLevel::AlwaysOnBottom);
-        }
     }
     let mut options = eframe::NativeOptions { viewport, ..Default::default() };
-    // (macOS: frames are paced by the display, not by the swap: motion.rs `pace_frame`.)
-    options.vsync = motion::swap_waits();
     if shot_mode {
         options.event_loop_builder = Some(Box::new(|b| {
-            #[cfg(target_os = "macos")]
-            {
-                use winit::platform::macos::EventLoopBuilderExtMacOS;
-                b.with_activate_ignoring_other_apps(false);
-            }
             let _ = b;
         }));
         options.run_and_return = false;

@@ -91,7 +91,6 @@ fn run(r: &Run, samples: &[f32], sr: u32) -> (Vec<f32>, usize) {
             let (planar, len) = planar_44k(samples, sr);
             let g = graph(CATALOG[1].files[0]).unwrap();
             let y = htdemucs::separate(&g, &device(), &planar, len, &htdemucs::Options { overlap: ANALYSIS_OVERLAP, source: Some(*s) }, &mut |_, _| true).unwrap();
-            htdemucs::release_scratch();
             (y[..len].iter().zip(&y[len..]).map(|(a, b)| 0.5 * (a + b)).collect(), 1)
         }
     }
@@ -156,75 +155,6 @@ fn stems_match_reference() {
     }
 }
 
-/// Peak physical memory footprint of this process so far (bytes), from the kernel's own
-/// ledger (`proc_pid_rusage`, as Activity Monitor and `time -l` report it).
-#[cfg(target_os = "macos")]
-pub(super) fn peak_footprint() -> u64 {
-    extern "C" {
-        fn proc_pid_rusage(pid: i32, flavor: i32, buffer: *mut u64) -> i32;
-    }
-    // rusage_info_v4 as 64-bit words: [0..2) uuid, ... [30] ri_lifetime_max_phys_footprint.
-    let mut info = [0u64; 64];
-    // SAFETY: the buffer is larger than rusage_info_v4 (flavor 4) and outlives the call.
-    let ok = unsafe { proc_pid_rusage(std::process::id() as i32, 4, info.as_mut_ptr()) } == 0;
-    if ok {
-        info[30]
-    } else {
-        0
-    }
-}
-
-#[cfg(not(target_os = "macos"))]
-pub(super) fn peak_footprint() -> u64 {
-    0
-}
-
-fn print_profile(title: &str, rows: &[(String, f64, usize)], segments: usize, mark_cost: f64) {
-    let total: f64 = rows.iter().map(|r| r.1 - r.2 as f64 * mark_cost).sum();
-    println!("\n{title}: {:.1} ms per segment over {segments} segments (mark cost {:.3} ms subtracted)", total / segments as f64 * 1e3, mark_cost * 1e3);
-    let mut sorted: Vec<&(String, f64, usize)> = rows.iter().collect();
-    if std::env::var("PREPDECK_PROFILE_ORDER").is_err() {
-        sorted.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
-    }
-    for (label, secs, n) in sorted {
-        let t = secs - *n as f64 * mark_cost;
-        println!("  {:>8.2} ms/seg {:>5.1} %  {:>5} calls  {label}", t / segments as f64 * 1e3, 100.0 * t / total, n);
-    }
-}
-
-/// Where the GPU time of the Metal path goes: per stage of the network over the whole track,
-/// then per operation over the first excerpt. HTDemucs (or PREPDECK_STEM_MODEL).
-#[test]
-#[ignore]
-fn profile_network() {
-    let ins = inputs();
-    let Some(whole) = ins.iter().find(|i| i.0 == "whole") else { return };
-    let m = std::env::var("PREPDECK_STEM_MODEL").ok().and_then(|id| spec(&id)).unwrap_or(&CATALOG[1]);
-    let g = graph(m.files[0]).unwrap();
-    let dev = device();
-    let opts = htdemucs::Options { overlap: OVERLAP, source: None };
-    let (planar, len) = planar_44k(&whole.1, whole.2);
-    // Warm up (pipelines, pool).
-    htdemucs::separate(&g, &dev, &planar[..], len, &opts, &mut |_, _| true).unwrap();
-    let cost = htdemucs::profile_mark_cost(&dev);
-    let segments = |len: usize| (0..len).step_by(((1.0 - OVERLAP) * htdemucs::TRAINING_FRAMES as f64) as usize).count();
-    htdemucs::profile_begin(false);
-    let t = Instant::now();
-    htdemucs::separate(&g, &dev, &planar, len, &opts, &mut |_, _| true).unwrap();
-    let wall = t.elapsed().as_secs_f64();
-    let rows = htdemucs::profile_take();
-    println!("whole track with a mark after every stage: {wall:.2} s");
-    print_profile("stages", &rows, segments(len), cost);
-    if let Some(ex) = ins.iter().find(|i| i.0 == "ex1") {
-        let (planar, len) = planar_44k(&ex.1, ex.2);
-        htdemucs::profile_begin(true);
-        htdemucs::separate(&g, &dev, &planar, len, &opts, &mut |_, _| true).unwrap();
-        let rows = htdemucs::profile_take();
-        print_profile("operations", &rows, segments(len), cost);
-    }
-    htdemucs::release_scratch();
-}
-
 /// Time until the parts under the playhead can be played, from the start of the separation
 /// (audio already decoded), with the playhead at the start and in the middle of the track,
 /// first with the model to load and then with it loaded; and the model load alone.
@@ -239,7 +169,7 @@ fn bench_first_chunk() {
         println!("{} is not downloaded", m.id);
         return;
     }
-    // Warm the GPU kernels once so the model load is what the first row measures.
+    // Run once so the model load is what the first row measures.
     separate_one(3, &whole.1[..2 * 44100 * 10], whole.2, &mut |_| true).unwrap();
     unload_models();
     let t = Instant::now();
@@ -273,9 +203,8 @@ fn bench_first_chunk() {
 }
 
 /// From nothing to the first separated segment, as the app's first separation after a start
-/// sees it: GPU, model load (and the kernels it compiles), one segment; then the same again
-/// with everything ready. With PREPDECK_STEM_COLD=1 every Metal source of this module is new
-/// to the system's shader cache (as after a build that changed them, or on a new machine).
+/// sees it: model load, one segment; then the same again
+/// with everything ready.
 /// Run it in a fresh process: `cargo test --release bench_cold_start -- --ignored --nocapture`.
 #[test]
 #[ignore]
@@ -287,7 +216,6 @@ fn bench_cold_start() {
     }
     let t = Instant::now();
     let dev = device();
-    println!("CS GPU device            {:6.2} s", t.elapsed().as_secs_f64());
     let t1 = Instant::now();
     let g = graph(m.files[0]).unwrap();
     println!("CS model load            {:6.2} s", t1.elapsed().as_secs_f64());
@@ -299,6 +227,5 @@ fn bench_cold_start() {
         htdemucs::separate(&g, &dev, &audio, len, &opts, &mut |_, _| true).unwrap();
         println!("CS {label:<20} {:6.2} s", t2.elapsed().as_secs_f64());
     }
-    htdemucs::release_scratch();
-    println!("CS total to the first segment {:6.2} s (cold sources: {})", t.elapsed().as_secs_f64(), std::env::var("PREPDECK_STEM_COLD").unwrap_or_default());
+    println!("CS total to the first segment {:6.2} s", t.elapsed().as_secs_f64());
 }

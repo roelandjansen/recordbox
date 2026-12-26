@@ -582,11 +582,11 @@ mod tests {
         assert_eq!(SmpAct::parse("seq_next"), Some(SmpAct::SeqStep(1)));
         assert!(SmpAct::parse("smp_bpm_up").unwrap().repeats() && !SmpAct::parse("seq_play").unwrap().repeats());
         // rekordbox's Performance preset: X C V B play slots 1 to 4, M , . / slots 9 to 12,
-        // with Shift they stop; Cmd+Y / J / K play, previous and next sequence.
+        // with Shift they stop; Ctrl+Y / J / K play, previous and next sequence.
         let def = |id: &str| crate::prefs_ext::ACTIONS.iter().find(|a| a.0 == id).map(|a| a.2).unwrap();
         assert_eq!([def("smp_play1"), def("smp_play4"), def("smp_play9"), def("smp_play12")], ["X", "B", "M", "Slash"]);
         assert_eq!([def("smp_pause2"), def("smp_pause10")], ["Shift+C", "Shift+Comma"]);
-        assert_eq!([def("seq_play"), def("seq_prev"), def("seq_next"), def("seq_rec"), def("smp_play5")], ["Cmd+Y", "Cmd+J", "Cmd+K", "", ""]);
+        assert_eq!([def("seq_play"), def("seq_prev"), def("seq_next"), def("seq_rec"), def("smp_play5")], ["Ctrl+Y", "Ctrl+J", "Ctrl+K", "", ""]);
         for a in crate::prefs_ext::ACTIONS.iter().filter(|a| is_sampler_action(a.0)) {
             assert!(SmpAct::parse(a.0).is_some(), "{}", a.0);
             assert_eq!(a.3, "Sampler");

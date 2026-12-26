@@ -336,7 +336,7 @@ pub struct Prefs {
     /// Library (see library_ext.rs). Auto Relocate Search Folders: missing files are looked
     /// for under these.
     pub relocate_folders: Vec<String>,
-    /// iTunes Library File chosen by the user (None: the usual places, else the Music app).
+    /// iTunes Library File chosen by the user (None: the usual places).
     pub itunes_xml: Option<String>,
     /// The rekordbox xml file browsed under "rekordbox xml" in the tree.
     pub rekordbox_xml_path: Option<String>,
@@ -417,28 +417,26 @@ pub struct Prefs {
 /// The table lives in prefs_ext.rs.
 pub use crate::prefs_ext::ACTIONS;
 
-/// A key with modifiers, stored as "Ctrl+Alt+Shift+Cmd+Key" (any subset, in that order).
+/// A key with modifiers, stored as "Ctrl+Alt+Shift+Key" (any subset, in that order; rekordbox's command key is Ctrl here).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Shortcut {
     pub key: egui::Key,
     pub ctrl: bool,
     pub alt: bool,
     pub shift: bool,
-    pub cmd: bool,
 }
 
 impl Shortcut {
     pub fn parse(s: &str) -> Option<Shortcut> {
-        let mut sc = Shortcut { key: egui::Key::Space, ctrl: false, alt: false, shift: false, cmd: false };
+        let mut sc = Shortcut { key: egui::Key::Space, ctrl: false, alt: false, shift: false };
         let mut parts: Vec<&str> = s.split('+').collect();
         // "Shift++" style is not used: the key name is always the last part.
         let key = parts.pop()?;
         for m in parts {
             match m {
-                "Ctrl" => sc.ctrl = true,
+                "Ctrl" | "Cmd" => sc.ctrl = true,
                 "Alt" => sc.alt = true,
                 "Shift" => sc.shift = true,
-                "Cmd" => sc.cmd = true,
                 _ => return None,
             }
         }
@@ -446,12 +444,12 @@ impl Shortcut {
         Some(sc)
     }
     pub fn from_event(key: egui::Key, m: &egui::Modifiers) -> Shortcut {
-        Shortcut { key, ctrl: m.ctrl && !m.mac_cmd, alt: m.alt, shift: m.shift, cmd: m.mac_cmd || (m.command && !m.ctrl) }
+        Shortcut { key, ctrl: m.ctrl || m.command, alt: m.alt, shift: m.shift }
     }
     /// Stored form.
     pub fn name(&self) -> String {
         let mut s = String::new();
-        for (on, n) in [(self.ctrl, "Ctrl+"), (self.alt, "Alt+"), (self.shift, "Shift+"), (self.cmd, "Cmd+")] {
+        for (on, n) in [(self.ctrl, "Ctrl+"), (self.alt, "Alt+"), (self.shift, "Shift+")] {
             if on {
                 s.push_str(n);
             }
@@ -459,22 +457,19 @@ impl Shortcut {
         s.push_str(self.key.name());
         s
     }
-    /// As shown in menus on macOS: ⌃⌥⇧⌘ then the key.
+    /// As shown in menus and settings.
     pub fn label(&self) -> String {
-        let mut s = String::new();
-        for (on, n) in [(self.ctrl, "⌃"), (self.alt, "⌥"), (self.shift, "⇧"), (self.cmd, "⌘")] {
-            if on {
-                s.push_str(n);
-            }
-        }
-        s.push_str(self.key.name());
-        s
+        // "Ctrl+," rather than "Ctrl+Comma".
+        let symbol = self.key.symbol_or_name();
+        let mods = self.name();
+        let mods = mods.strip_suffix(self.key.name()).unwrap_or(&mods);
+        format!("{mods}{}", if symbol.is_ascii() { symbol } else { self.key.name() })
     }
     /// The held modifiers are exactly this shortcut's. `free_shift`: Shift may be added
     /// (beat jumps use it for a one-beat jump).
     pub fn mods_match(&self, m: &egui::Modifiers, free_shift: bool) -> bool {
         let o = Shortcut::from_event(self.key, m);
-        o.ctrl == self.ctrl && o.alt == self.alt && o.cmd == self.cmd && (o.shift == self.shift || (free_shift && !self.shift))
+        o.ctrl == self.ctrl && o.alt == self.alt && (o.shift == self.shift || (free_shift && !self.shift))
     }
 }
 
@@ -711,9 +706,12 @@ mod keymap_tests {
         // Modifiers.
         p.keymap.insert("memory".into(), "Alt+Shift+M".into());
         let sc = p.shortcut_for("memory").unwrap();
-        assert_eq!((sc.key, sc.alt, sc.shift, sc.ctrl, sc.cmd), (eframe::egui::Key::M, true, true, false, false));
+        assert_eq!((sc.key, sc.alt, sc.shift, sc.ctrl), (eframe::egui::Key::M, true, true, false));
         assert_eq!(sc.name(), "Alt+Shift+M");
-        assert_eq!(sc.label(), "⌥⇧M");
+        assert_eq!(sc.label(), "Alt+Shift+M");
+        // rekordbox's command key and Ctrl are one key here.
+        let ctrl = eframe::egui::Modifiers { ctrl: true, command: true, ..Default::default() };
+        assert!(super::Shortcut::parse("Cmd+M").unwrap().mods_match(&ctrl, false) && super::Shortcut::parse("Ctrl+M").unwrap().mods_match(&ctrl, false));
         let m = eframe::egui::Modifiers { alt: true, shift: true, ..Default::default() };
         assert!(sc.mods_match(&m, false));
         assert!(!sc.mods_match(&eframe::egui::Modifiers::NONE, false));
@@ -1282,8 +1280,6 @@ pub struct App {
     /// The track list's vertical scroll position set by dragging its scroll bar (applied on the
     /// next frame).
     pub list_scroll_to: Option<f32>,
-    /// Native menu bar (kept alive for the app's lifetime).
-    pub menu: Option<muda::Menu>,
     /// Edit menu commands waiting to be handed to egui as input events on the next frame:
     /// 0 cut, 1 copy, 2 paste, 3 select all.
     pub edit_cmds: Vec<u8>,
@@ -1412,7 +1408,6 @@ impl App {
             screenshot: screenshot.map(|s| (s, 0)),
             scroll_to_selected: false,
             list_scroll_to: None,
-            menu: None,
             edit_cmds: vec![],
             ext: Default::default(),
             midi: Default::default(),
@@ -1420,9 +1415,6 @@ impl App {
             stemx: Default::default(),
             keynn: Default::default(),
         };
-        app.menu = crate::menus::build();
-        crate::ui_edit::attach_menu(&mut app);
-        crate::menus::wake_on_menu(&app.ctx);
         app.reload_all();
         app.reload_library_ext();
         if let Some(e) = app.player.error.clone() {

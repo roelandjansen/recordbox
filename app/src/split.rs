@@ -83,9 +83,9 @@ pub fn frame(app: &mut App, ctx: &egui::Context) -> bool {
     }
     let main_size = ctx.input(|i| i.viewport().inner_rect.map(|r| r.size()));
     if !app.split.open {
-        // (In full screen the size goes back once full screen is left: macOS ignores it before.)
+        // (In full screen the size goes back once full screen is left.)
         if let Some(size) = if fullscreen { None } else { app.split.restore.take() } {
-            ctx.send_viewport_cmd(egui::ViewportCommand::MinInnerSize(egui::vec2(1100.0, 700.0)));
+            ctx.send_viewport_cmd(egui::ViewportCommand::MinInnerSize(egui::vec2(1100.0, 700.0 + crate::menus::BAR_H)));
             ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(size));
         }
         if run {
@@ -104,7 +104,7 @@ pub fn frame(app: &mut App, ctx: &egui::Context) -> bool {
             ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(size.x, dh)));
         }
     }
-    let was = app.split.restore.unwrap_or(egui::vec2(1512.0, 921.0));
+    let was = app.split.restore.unwrap_or(egui::vec2(1512.0, 921.0 + crate::menus::BAR_H));
     let builder = egui::ViewportBuilder::default().with_title("recordbox").with_inner_size([was.x, (was.y - dh).max(300.0)]).with_min_inner_size([900.0, 240.0]);
     let mut close = false;
     let mut browser_rect = None;
@@ -127,7 +127,7 @@ pub fn frame(app: &mut App, ctx: &egui::Context) -> bool {
         app.split.open = false;
         app.split.applied = false;
         if let Some(size) = app.split.restore.take() {
-            ctx.send_viewport_cmd(egui::ViewportCommand::MinInnerSize(egui::vec2(1100.0, 700.0)));
+            ctx.send_viewport_cmd(egui::ViewportCommand::MinInnerSize(egui::vec2(1100.0, 700.0 + crate::menus::BAR_H)));
             ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(size));
         }
         return false;

@@ -167,7 +167,7 @@ pub struct SamplerUi {
     bpm_edit: Option<String>,
     /// The pattern whose name is being typed.
     name_edit: Option<(usize, String)>,
-    /// Files dropped from Finder, waiting for the pointer's place (the window gets no
+    /// Files dropped from the file manager, waiting for the pointer's place (the window gets no
     /// pointer positions while a file is dragged over it), and when they came.
     dropped: Option<(Vec<std::path::PathBuf>, f64)>,
     /// Was the master deck playing last frame (BPM SYNC starts and stops the sequencer with it).
@@ -253,7 +253,7 @@ impl App {
         self.sampler_apply_track_type(idx, id);
     }
 
-    /// Load an audio file that need not be in the collection (a file dropped from Finder, a
+    /// Load an audio file that need not be in the collection (a file dropped from the file manager, a
     /// captured loop). `bpm`: its tempo when known (0: it plays at its own speed).
     pub fn sampler_load_file(&mut self, idx: usize, path: String, name: String, bpm: f32) {
         if self.sampler_locked(idx) {
@@ -529,7 +529,7 @@ pub fn panel(app: &mut App, ui: &mut Ui, r: Rect) {
     let pads_on = app.sampler_pads();
     let now = ui.input(|i| i.time);
 
-    // Files dropped from Finder. The window is told no pointer position while a file is
+    // Files dropped from the file manager. The window is told no pointer position while a file is
     // dragged over it, so the files wait for the pointer's next move (it comes at once when
     // the mouse is let go): on a slot the first audio file loads there, anywhere else the
     // files are imported as the browser does it.
