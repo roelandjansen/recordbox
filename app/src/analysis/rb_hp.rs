@@ -994,7 +994,7 @@ mod reference_benchmark {
                         wall.lock().unwrap().push(w1.elapsed().as_secs_f64());
                         if let (Some(o), Some(base)) = (out.as_ref().ok(), pairs.get(p)) {
                             let secs = crate::export::anlz::read_sections(std::path::Path::new(&format!("{base}.DAT")));
-                            let want = secs.get("PQTZ").map(|s| crate::export::anlz::pqtz_entries(s)).unwrap_or_default();
+                            let want = secs.get("PQTZ").map(|s| crate::export::old_anlz::pqtz_entries(s)).unwrap_or_default();
                             if !want.is_empty() {
                                 let dur = dec.duration();
                                 let mine = pqtz_of(&o.grid, dur);
@@ -1109,7 +1109,7 @@ mod std_dump {
             if pairs.is_some() {
                 let base = l.split('\t').nth(1).unwrap_or("");
                 let secs = crate::export::anlz::read_sections(std::path::Path::new(&format!("{base}.DAT")));
-                if let Some(e) = secs.get("PQTZ").map(|s| crate::export::anlz::pqtz_entries(s)).and_then(|v| v.first().copied()) {
+                if let Some(e) = secs.get("PQTZ").map(|s| crate::export::old_anlz::pqtz_entries(s)).and_then(|v| v.first().copied()) {
                     eprintln!("RB {k} {} {} {} {p}", e.1, e.2, e.0);
                 }
             }

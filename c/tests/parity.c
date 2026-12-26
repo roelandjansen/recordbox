@@ -11,6 +11,7 @@
 #include "../src/analysis.h"
 #include "../src/drive.h"
 #include "../src/file.h"
+#include "../src/grid.h"
 #include "../src/library.h"
 #include "../src/pdb.h"
 #include "../src/rewrite.h"
@@ -476,6 +477,102 @@ static void names(const struct buf *f)
 	}
 }
 
+static uint32_t random_state;
+
+static size_t next_random(size_t n)
+{
+	random_state = random_state * 1664525 + 1013904223;
+	return (random_state >> 8) % n;
+}
+
+// The files that are damaged do not count, as when tracks are imported.
+static struct analysis_bytes whole(struct analysis_bytes file)
+{
+	size_t at;
+
+	return anlz_check(file.data, file.len, &at) == ANLZ_OK ? file : (struct analysis_bytes){ 0 };
+}
+
+static void print_code(struct analysis_bytes ext, struct analysis_bytes dat)
+{
+	struct analysis_cues cues = { 0 };
+	char code[CUES_CODE] = "error";
+
+	if (analysis_read_cues(&cues, ext, dat) == ANLZ_OK)
+		analysis_cues_code(code, &cues);
+	printf(" %s", code);
+	analysis_free_cues(&cues);
+}
+
+// What the app reads from a track's analysis files, for the files and for damaged copies.
+static int reads(struct buf *dat, const char *path)
+{
+	struct place {
+		size_t file;
+		size_t at;
+		size_t len;
+	} places[32];
+	struct buf ext = { 0 };
+	struct buf *files[] = { dat, &ext };
+	struct analysis_cue made[CUES];
+	size_t count = 0;
+
+	if (!read_beside(path, '.', "EXT", &ext))
+		return 1;
+	for (size_t i = 0; i < 2; i++) {
+		struct anlz_section s;
+		size_t at = 0;
+
+		while (count < 32 && anlz_next(files[i]->data, files[i]->len, &at, &s)) {
+			if (strcmp(s.tag, "PQTZ") == 0 || strcmp(s.tag, "PQT2") == 0 || strcmp(s.tag, "PCOB") == 0 || strcmp(s.tag, "PCO2") == 0)
+				places[count++] = (struct place){ i, (size_t)(s.data - files[i]->data), s.len };
+		}
+	}
+
+	random_state = 1;
+	for (int round = 0; round < 3000; round++) {
+		uint8_t *byte = NULL;
+		uint8_t before = 0;
+
+		if (round > 0) {
+			const struct place *p = &places[next_random(count)];
+			const size_t n = next_random(2) == 0 || p->len < 80 ? p->len : 80;
+			byte = files[p->file]->data + p->at + next_random(n);
+			const uint8_t values[] = { 0, 1, 0xff, (uint8_t)next_random(256) };
+			before = *byte;
+			*byte = values[next_random(4)];
+		}
+
+		const struct analysis_bytes d = { dat->data, dat->len };
+		const struct analysis_bytes e = { ext.data, ext.len };
+		struct grid grid = { 0 };
+		if (grid_read(&grid, e, d) != ANLZ_OK) {
+			printf("no grid");
+		} else {
+			uint64_t sum = 0;
+			for (size_t i = 0; i < grid.count; i++)
+				sum = (sum * 31 + grid.beats[i].us) * 31 + (uint64_t)(grid.beats[i].bpm * 100 + 0.5) * 8 + grid.beats[i].beat;
+			printf("%zu %u %llx", grid.count, grid.bar_start, (unsigned long long)sum);
+		}
+		grid_free(&grid);
+		print_code(whole(e), whole(d));
+		print_code((struct analysis_bytes){ 0 }, whole(d));
+		printf("\n");
+		if (byte)
+			*byte = before;
+	}
+
+	static const size_t counts[] = { 0, 1, 8, CUES };
+	make_cues(made);
+	for (size_t i = 0; i < sizeof(counts) / sizeof(*counts); i++) {
+		char code[CUES_CODE] = "error";
+		analysis_cues_code_written(code, made, counts[i]);
+		printf("%s\n", code);
+	}
+	buf_free(&ext);
+	return 0;
+}
+
 int main(int argc, char **argv)
 {
 	struct buf f = { 0 };
@@ -493,6 +590,8 @@ int main(int argc, char **argv)
 		encode(&f);
 	else if (strcmp(argv[1], "names") == 0)
 		names(&f);
+	else if (strcmp(argv[1], "reads") == 0)
+		status = reads(&f, argv[2]);
 	else if (strcmp(argv[1], "settings") == 0)
 		status = settings(&f, argv[2]);
 	else if (strcmp(argv[1], "rewrite") == 0 && argc == 4)

@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "bytes.h"
+#include "grid.h"
 
 #define NO_END 0xffffffff
 #define NO_LINK 0xffff
@@ -398,28 +399,6 @@ static void write_seek_index(struct writer *w, struct buf *out)
 	anlz_section_write(out, "PVBR", (const uint8_t[]){ 0, 0, 0, 0 }, 4, body, sizeof(body));
 }
 
-#define GRID_EXT_HEADER 56
-#define GRID_EXT_BAR 48
-
-// rekordbox's PQT2 can be used when it is about the same beats, or holds nothing but the start
-// of bar 1.
-static bool grid_ext_fits(const struct anlz_section *s, const struct buf *made, size_t beats)
-{
-	static const uint8_t zeros[24];
-
-	if (s->len < GRID_EXT_HEADER || s->header_len != GRID_EXT_HEADER)
-		return false;
-	if (s->len == GRID_EXT_HEADER && memcmp(s->data + 24, zeros, sizeof(zeros)) == 0)
-		return true;
-	if (s->len != GRID_EXT_HEADER + 2 * beats || made->failed || memcmp(s->data, made->data, GRID_EXT_BAR) != 0)
-		return false;
-	for (size_t i = 0; i < beats; i++) {
-		if (get_be16(s->data + GRID_EXT_HEADER + 2 * i) > 999)
-			return false;
-	}
-	return true;
-}
-
 // PQTZ in the .DAT file, and PQT2 in the .EXT file, which must agree.
 static void write_grid(struct writer *w, struct buf *dat, struct buf *ext)
 {
@@ -452,7 +431,7 @@ static void write_grid(struct writer *w, struct buf *dat, struct buf *ext)
 		buf_add(dat, s.data, s.len);
 
 	anlz_beats_ext_write(&made, beats, rest, count);
-	if (find_grid(w, "PQT2", &s) && grid_ext_fits(&s, &made, count)) {
+	if (find_grid(w, "PQT2", &s) && grid_ext_kind(&s, &made, count) != GRID_EXT_OTHER) {
 		made.len = 0;
 		buf_add(&made, s.data, s.len);
 	} else if (count == 0) {
@@ -810,5 +789,25 @@ bool analysis_cues_code(char code[CUES_CODE], const struct analysis_cues *cues)
 	snprintf(code, CUES_CODE, "%016llx", (unsigned long long)hash);
 	free(lines);
 	buf_free(&all);
+	return ok;
+}
+
+bool analysis_cues_code_written(char code[CUES_CODE], const struct analysis_cue *list, size_t count)
+{
+	const struct analysis a = { .cues = list, .cue_count = count };
+	struct cue_order hot = { 0 };
+	struct cue_order memory = { 0 };
+	struct analysis_cues back = { 0 };
+	struct buf ext = { 0 };
+
+	anlz_begin(&ext);
+	bool ok = order_cues(&hot, &a, true) && order_cues(&memory, &a, false) &&
+		  write_cues_ext(&ext, &a, &hot) == ANLZ_OK && write_cues_ext(&ext, &a, &memory) == ANLZ_OK && anlz_finish(&ext) == ANLZ_OK &&
+		  analysis_read_cues(&back, (struct analysis_bytes){ ext.data, ext.len }, (struct analysis_bytes){ 0 }) == ANLZ_OK && analysis_cues_code(code, &back);
+
+	analysis_free_cues(&back);
+	buf_free(&ext);
+	free(hot.list);
+	free(memory.list);
 	return ok;
 }

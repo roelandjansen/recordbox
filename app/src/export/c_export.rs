@@ -5,6 +5,7 @@
 //! for it, one track at a time.
 
 use super::anlz;
+use super::c_anlz::{cues_for_drive, us};
 use super::c_api::{self as c, bytes, given, same_path, settings, Texts, NO_BYTES, NO_TEXT};
 use super::names::decompose;
 use super::usb::{is_3ex, row_key_name, row_tempo, ExportNode, ExportReport, ExportRequest, ExportTrack, Progress};
@@ -17,10 +18,6 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
 use std::ptr::null;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
-
-fn us(t: f64) -> u64 {
-    (t.max(0.0) * 1e6).round() as u64
-}
 
 fn full_length(t: &Track) -> f64 {
     if t.raw_samples > 0 && t.sample_rate > 0 {
@@ -132,15 +129,7 @@ impl Job<'_> {
         let l = &mut *self.loaded;
 
         l.beats = beats_of(et);
-        for cue in &et.cues {
-            let slot = match cue.kind {
-                CueKind::Hot if (0..8).contains(&cue.slot) => cue.slot,
-                CueKind::Memory => c::CUE_MEMORY,
-                _ => continue,
-            };
-            let end_us = if cue.is_loop() { us(cue.end.unwrap_or(0.0)) } else { 0 };
-            l.cues.push(c::Cue { slot, start_us: us(cue.start), end_us, color: cue.color, active_loop: cue.active_loop, comment: l.texts.add(&cue.comment) });
-        }
+        l.cues = cues_for_drive(&et.cues, &mut l.texts);
 
         // rekordbox's own analysis; the user's own phrases (PHRASE EDIT) go before those in it.
         if let Some(base) = &et.rb_anlz {

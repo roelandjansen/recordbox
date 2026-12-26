@@ -138,7 +138,7 @@ fn b3_synchronisation_updates_recopies_and_removes() {
     let dev1 = &first.tracks[&id_of(&first, &p1).unwrap()];
     let base = root.join(dev1.analyze_path.trim_start_matches('/')).with_extension("");
     let player_cue = Cue { id: 0, track_id: 0, kind: CueKind::Hot, slot: 5, start: 3.21, end: Some(5.5), color: 0, comment: "From player".into(), active_loop: true };
-    let f = super::anlz::build(&dev1.file_path, &[], &Waveform::default(), &[player_cue], 0, 44100);
+    let f = super::old_anlz::build(&dev1.file_path, &[], &Waveform::default(), &[player_cue], 0, 44100);
     std::fs::write(base.with_extension("DAT"), &f.dat).unwrap();
     std::fs::write(base.with_extension("EXT"), &f.ext).unwrap();
     // The library changes: a new title, and the local file of track 1 is replaced by a longer one.
@@ -165,7 +165,7 @@ fn b3_synchronisation_updates_recopies_and_removes() {
     // Without "including cue points" the player's cue, an active loop, is still on the device …
     let cues = |lib: &DeviceLibrary, id: u32| {
         let b = root.join(lib.tracks[&id].analyze_path.trim_start_matches('/')).with_extension("");
-        super::anlz::parse_cues(&super::anlz::read_section_list(&b.with_extension("EXT")), &super::anlz::read_section_list(&b.with_extension("DAT")))
+        super::old_anlz::parse_cues(&super::anlz::read_section_list(&b.with_extension("EXT")), &super::anlz::read_section_list(&b.with_extension("DAT")))
     };
     let c = cues(&lib, d1.id);
     assert_eq!((c.len(), c[0].slot, c[0].comment.as_str(), c[0].end, c[0].active_loop), (1, 5, "From player", Some(5.5), true));
@@ -286,7 +286,7 @@ fn b9_rekordbox_3ex_files_are_recognised_and_passed_through() {
     let mut tracks = demo_tracks(&src_dir(), 1);
     // rekordbox's set for this track: our own files stand in for DAT/EXT/2EX.
     let rb = scratch("threeex_rb");
-    let own = super::anlz::build("/x.wav", &tracks[&1].grid.as_ref().unwrap().beats(30.0), tracks[&1].wave.as_ref().unwrap(), &[], 0, 44100);
+    let own = super::old_anlz::build("/x.wav", &tracks[&1].grid.as_ref().unwrap().beats(30.0), tracks[&1].wave.as_ref().unwrap(), &[], 0, 44100);
     std::fs::write(rb.join("ANLZ0000.DAT"), &own.dat).unwrap();
     std::fs::write(rb.join("ANLZ0000.EXT"), &own.ext).unwrap();
     std::fs::write(rb.join("ANLZ0000.2EX"), &own.ex2).unwrap();

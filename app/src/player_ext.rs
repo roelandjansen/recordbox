@@ -1643,8 +1643,8 @@ mod tests {
         let beats = grid(128);
         let mut st = Structure { mood: 1, phrases: vec![Phrase { beat: 1, kind: INTRO }, Phrase { beat: 33, kind: UP }, Phrase { beat: 65, kind: CHORUS }], end_beat: 128, rb: None };
         assert!(cut(&mut st, 49) && set_kind(&mut st, 49, DOWN));
-        let ov = crate::export::anlz::Overrides { sections: Default::default(), grid_same: false, bar_origin: None, pssi: Some(pssi(&st)), device: Default::default(), pvdi: None };
-        let files = crate::export::anlz::build_with("/Contents/a.mp3", &beats, &Waveform::default(), &[], 0, 44100, Some(&ov));
+        let ov = crate::export::old_anlz::Overrides { sections: Default::default(), grid_same: false, bar_origin: None, pssi: Some(pssi(&st)), device: Default::default(), pvdi: None };
+        let files = crate::export::old_anlz::build_with("/Contents/a.mp3", &beats, &Waveform::default(), &[], 0, 44100, Some(&ov));
         let ext = crate::export::anlz::section_list(&files.ext);
         let sec = ext.iter().find(|(t, _)| t == "PSSI").map(|(_, b)| b.clone()).expect("PSSI written");
         assert!(is_masked(&sec));

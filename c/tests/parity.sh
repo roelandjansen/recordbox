@@ -94,6 +94,22 @@ make_names() {
 }
 
 #
+# Splits what the analysis command writes, three files one after the other, into a .DAT and a .EXT file
+#
+
+split_analysis() {
+	local L_FROM="$1"
+	local L_BASE="$2"
+	local L_DAT
+	local L_EXT
+
+	L_DAT="$(od -An -tu4 --endian=big -j 8 -N 4 -- "${L_FROM}" | tr -d ' ')"
+	L_EXT="$(od -An -tu4 --endian=big -j "$((L_DAT + 8))" -N 4 -- "${L_FROM}" | tr -d ' ')"
+	head -c "${L_DAT}" -- "${L_FROM}" > "${L_BASE}.DAT"
+	tail -c "+$((L_DAT + 1))" -- "${L_FROM}" | head -c "${L_EXT}" > "${L_BASE}.EXT" || true	# head stops tail early
+}
+
+#
 # Whether two drives are the same, apart from the journal and the backups
 #
 
@@ -175,10 +191,17 @@ while IFS= read -r -d '' G_FILE; do
 done < <(find "${C_DATA}" -name exportExt.pdb -print0)
 
 while IFS= read -r -d '' G_FILE; do
+	compare reads "${G_FILE}"
 	for G_MODE in own 'new cues' 'old cues' drive library moved read; do
 		compare analysis "${G_FILE}" "${G_MODE}"
 	done
 done < <(find "${C_DATA}" -name 'ANLZ0000.DAT' -print0)
+
+# The files above have no cues; one that was made has them, and a start of bar 1.
+G_FILE="$(find "${C_DATA}" -name 'ANLZ0000.DAT' -print -quit)"
+"${C_RUSTREF}" analysis "${G_FILE}" "${G_TMP}/made" own
+split_analysis "${G_TMP}/made" "${G_TMP}/MADE"
+compare reads "${G_TMP}/MADE.DAT"
 
 while IFS= read -r -d '' G_FILE; do
 	compare decode "${G_FILE}"

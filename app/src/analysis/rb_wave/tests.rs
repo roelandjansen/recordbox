@@ -1,5 +1,5 @@
 use super::*;
-use crate::{export::anlz, model::Waveform};
+use crate::{export::old_anlz as anlz, model::Waveform};
 
 fn decoded(samples: Vec<f32>, sr: u32) -> Decoded {
     Decoded {

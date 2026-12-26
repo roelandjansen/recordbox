@@ -4,7 +4,7 @@
 use crate::old_drive::{backup_device_db, copy_durable, drop_nodes, read_device, recover_device, remove_tracks, write_device_journaled, Created, read_cue_record, write_cue_record};
 use crate::usb::*;
 use crate::model::*;
-use crate::anlz;
+use crate::old_anlz as anlz;
 use anyhow::{anyhow, Result};
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};

@@ -7,6 +7,7 @@
 #include "contents.h"
 #include "edits.h"
 #include "export.h"
+#include "grid.h"
 #include "import.h"
 #include "unused.h"
 
@@ -43,6 +44,8 @@ const size_t recordbox_layout[] = {
 	SIZE(cue_edits), AT(cue_edits, count), AT(cue_edits, contents),
 	SIZE(record), AT(record, value),
 	SIZE(import_report), AT(import_report, reused), AT(import_report, missing), AT(import_report, error),
+	SIZE(grid), AT(grid, count), AT(grid, bar_start),
+	SIZE(anlz_section), AT(anlz_section, data), AT(anlz_section, len), AT(anlz_section, header_len),
 	SIZE(analysis_beat), AT(analysis_beat, bpm), AT(analysis_beat, beat),
 	SIZE(analysis_cue), AT(analysis_cue, start_us), AT(analysis_cue, end_us), AT(analysis_cue, color), AT(analysis_cue, active_loop), AT(analysis_cue, comment),
 	SIZE(analysis_wave), AT(analysis_wave, small), AT(analysis_wave, rgb), AT(analysis_wave, bands), AT(analysis_wave, blue_detail), AT(analysis_wave, blue_count),

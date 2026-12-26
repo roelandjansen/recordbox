@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 fn grid(base: &Path, bpm100: f64) -> BeatGrid {
     let sections = crate::anlz::read_sections(&base.with_extension("DAT"));
-    let listed: Vec<(f64, f64, u8)> = crate::anlz::pqtz_entries(&sections["PQTZ"]).iter().map(|e| (e.2 as f64 / 1e3, e.1 as f64 / 100.0, e.0 as u8)).collect();
+    let listed: Vec<(f64, f64, u8)> = crate::old_anlz::pqtz_entries(&sections["PQTZ"]).iter().map(|e| (e.2 as f64 / 1e3, e.1 as f64 / 100.0, e.0 as u8)).collect();
     let first = listed[0];
     let mut g = BeatGrid { anchors: vec![GridAnchor { time: first.0, bpm: bpm100 / 100.0, beat: first.2 }], listed, listed_for: 0, bar_origin: None };
     g.listed_for = g.anchors_key();

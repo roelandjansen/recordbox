@@ -2,10 +2,11 @@
 //! an interrupted change, removes playlists, tracks and histories, reads and writes its settings, and
 //! finds unused files and cues that were changed on a player.
 
+use super::c_anlz::{cue, items};
 use super::c_api::{self as c, given, text, Texts};
 use super::device_library::*;
 use super::settings::UsbSettings;
-use crate::model::{Cue, CueKind};
+use crate::model::Cue;
 use anyhow::{anyhow, Result};
 use std::collections::{BTreeMap, HashMap};
 use std::ffi::{c_char, CStr, CString};
@@ -21,14 +22,6 @@ fn c_path(root: &Path) -> Result<CString> {
 fn error_text(error: &[c_char]) -> String {
     // SAFETY: the library ends its messages with a NUL.
     unsafe { CStr::from_ptr(error.as_ptr()) }.to_string_lossy().into_owned()
-}
-
-/// SAFETY: `list` must have `len` items, or be NULL with none.
-unsafe fn items<'a, T>(list: *const T, len: usize) -> &'a [T] {
-    if len == 0 {
-        return &[];
-    }
-    std::slice::from_raw_parts(list, len)
 }
 
 /// SAFETY: as for [`given`].
@@ -292,21 +285,6 @@ pub struct PlayerCueEdit {
     pub exported: String,
     /// Fingerprint of the cues now on the drive.
     pub now: String,
-}
-
-/// SAFETY: the cue must be one the library gives.
-unsafe fn cue(from: &c::Cue) -> Cue {
-    Cue {
-        id: 0,
-        track_id: 0,
-        kind: if from.slot == c::CUE_MEMORY { CueKind::Memory } else { CueKind::Hot },
-        slot: from.slot,
-        start: from.start_us as f64 / 1e6,
-        end: (from.end_us > from.start_us).then(|| from.end_us as f64 / 1e6),
-        color: from.color,
-        comment: string(from.comment),
-        active_loop: from.active_loop,
-    }
 }
 
 /// Tracks on the drive whose cues changed since Recordbox exported them.

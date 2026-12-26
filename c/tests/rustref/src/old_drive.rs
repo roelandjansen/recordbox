@@ -4,7 +4,7 @@
 
 use super::device_library::*;
 pub(crate) use super::files::*;
-use super::anlz;
+use super::old_anlz as anlz;
 use super::names::{anlz_base, path_key};
 use super::old_library::*;
 use super::usb::{has_onelibrary, pdb_path, ANLZ_EXTS};
