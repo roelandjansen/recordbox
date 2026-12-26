@@ -55,11 +55,16 @@ mod c_api;
 #[path = "../../../../app/src/export/c_drive.rs"]
 mod c_drive;
 
+#[path = "../../../../app/src/export/c_notes.rs"]
+mod c_notes;
+
 #[path = "../../../../app/src/export/c_export.rs"]
 mod c_export;
 
 #[allow(dead_code)]
 mod old_export;
+
+mod old_notes;
 
 mod phrase {
     pub use crate::list::stand_ins::phrase_analysis::*;
@@ -281,6 +286,39 @@ fn reads(dat: &std::path::Path) {
     }
 }
 
+/// Reads and writes each line of a file as the notes on a drive, and thousands of changed ones.
+fn notes(text: &str) {
+    let mut r = 1u32;
+    let mut next = |n: usize| {
+        r = r.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        (r >> 8) as usize % n
+    };
+    for line in text.lines() {
+        for round in 0..3000 {
+            let mut b = line.as_bytes().to_vec();
+            for _ in 0..if round > 0 { 1 + next(2) } else { 0 } {
+                let at = next(b.len());
+                match next(3) {
+                    0 => b[at] = NOTE_BYTES[next(NOTE_BYTES.len())],
+                    1 => b.insert(at, NOTE_BYTES[next(NOTE_BYTES.len())]),
+                    _ => drop(b.remove(at)),
+                }
+            }
+            let note = std::str::from_utf8(&b).unwrap_or("");
+            println!("{}", serde_json::to_string_pretty(&old_notes::props(note)).unwrap());
+            match old_notes::sync(note) {
+                None => println!("no sync"),
+                Some(s) => println!("{}", serde_json::to_string_pretty(&s).unwrap()),
+            }
+            let mut links: Vec<(i64, u32)> = old_notes::links(note).into_iter().collect();
+            links.sort();
+            links.iter().for_each(|l| println!("{} {}", l.0, l.1));
+        }
+    }
+}
+
+const NOTE_BYTES: &[u8] = b"{}[]\",:\\/ \n\x01\xc3u0123-.eEtfnlx";
+
 /// The settings files, as tests/parity.c makes them.
 fn settings(path: &std::path::Path) -> Vec<u8> {
     use export::settings::UsbSettings;
@@ -487,6 +525,7 @@ fn main() {
             std::fs::write(&args[3], tags(main, bytes, &args[4])).unwrap();
         }
         "analysis" => std::fs::write(&args[3], analysis(std::path::Path::new(&args[2]), &args[4])).unwrap(),
+        "notes" => notes(&std::fs::read_to_string(&args[2]).unwrap()),
         "reads" => reads(std::path::Path::new(&args[2])),
         // Reads all rows the way the app reads a drive.
         "read" => {

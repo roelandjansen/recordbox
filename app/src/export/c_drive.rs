@@ -14,7 +14,7 @@ use std::mem::MaybeUninit;
 use std::path::{Path, PathBuf};
 use std::ptr::null;
 
-fn c_path(root: &Path) -> Result<CString> {
+pub(super) fn c_path(root: &Path) -> Result<CString> {
     use std::os::unix::ffi::OsStrExt;
     Ok(CString::new(root.as_os_str().as_bytes())?)
 }

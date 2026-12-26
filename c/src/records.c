@@ -4,6 +4,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "json.h"
+
 void records_free(struct records *r)
 {
 	free(r->list);
@@ -76,148 +78,41 @@ void records_remove(struct records *r, size_t index)
 // Reading
 // ---------------------------------------------------------------------------------------
 
-struct input {
-	const uint8_t *at;
-	const uint8_t *end;
+struct reading {
+	struct records *r;
+	struct library *lib;
+	enum record_kind kind;
 };
 
-static void skip_space(struct input *in)
+static bool read_record(void *context, struct text name, struct json *in)
 {
-	while (in->at < in->end && (*in->at == ' ' || *in->at == '\t' || *in->at == '\n' || *in->at == '\r'))
-		in->at++;
-}
-
-// Skips one character, and the white space around it.
-static bool take(struct input *in, char c)
-{
-	skip_space(in);
-	if (in->at == in->end || *in->at != (uint8_t)c)
-		return false;
-	in->at++;
-	skip_space(in);
-	return true;
-}
-
-static bool read_hex4(struct input *in, uint32_t *out)
-{
-	*out = 0;
-	if (in->end - in->at < 4)
-		return false;
-	for (int i = 0; i < 4; i++) {
-		const uint8_t c = *in->at++;
-
-		if (c >= '0' && c <= '9')
-			*out = *out * 16 + (uint32_t)(c - '0');
-		else if ((c | 0x20) >= 'a' && (c | 0x20) <= 'f')
-			*out = *out * 16 + (uint32_t)((c | 0x20) - 'a' + 10);
-		else
-			return false;
-	}
-	return true;
-}
-
-// The part of an escape behind the backslash.
-static bool read_escape(struct input *in, struct buf *out)
-{
-	static const char names[] = "\"\\/bfnrt";
-	static const char values[] = "\"\\/\b\f\n\r\t";
-	uint32_t c;
-	uint32_t low;
-
-	if (in->at == in->end)
-		return false;
-	if (*in->at != 'u') {
-		const char *name = *in->at ? strchr(names, *in->at) : NULL;
-
-		if (!name)
-			return false;
-		buf_add_u8(out, (uint8_t)values[name - names]);
-		in->at++;
-		return true;
-	}
-	in->at++;
-	if (!read_hex4(in, &c))
-		return false;
-	if (c >= 0xd800 && c < 0xdc00) {
-		if (in->end - in->at < 6 || in->at[0] != '\\' || in->at[1] != 'u')
-			return false;
-		in->at += 2;
-		if (!read_hex4(in, &low) || low < 0xdc00 || low > 0xdfff)
-			return false;
-		c = 0x10000 + ((c - 0xd800) << 10) + (low - 0xdc00);
-	} else if (c >= 0xdc00 && c < 0xe000) {
-		return false;
-	}
-	buf_add_codepoint(out, c);
-	return true;
-}
-
-static bool read_text(struct input *in, struct library *lib, struct text *out)
-{
+	const struct reading *to = context;
 	struct buf b = { 0 };
+	int64_t n = 0;
 	bool ok;
 
-	skip_space(in);
-	ok = in->at < in->end && *in->at == '"';
-	if (ok)
-		in->at++;
-	while (ok && in->at < in->end && *in->at != '"') {
-		uint32_t cp;
-		size_t bad;
-		size_t n = utf8_decode(in->at, (size_t)(in->end - in->at), &cp, &bad);
+	if (to->kind == RECORD_TEXTS) {
+		ok = json_text(in, &b);
+	} else {
+		char s[24];
 
-		ok = n && cp >= 0x20;
-		if (ok && cp == '\\') {
-			in->at++;
-			ok = read_escape(in, &b);
-		} else if (ok) {
-			buf_add(&b, in->at, n);
-			in->at += n;
-		}
-	}
-	ok = ok && in->at < in->end;
-	if (ok) {
-		in->at++;
-		*out = library_text(lib, b.data, b.len);
+		ok = json_whole(in, 0, UINT32_MAX, &n);
+		buf_add(&b, s, (size_t)snprintf(s, sizeof(s), "%lld", (long long)n));
 	}
 	if (b.failed)
-		lib->failed = true;
+		to->lib->failed = true;
+	else if (ok)
+		records_set(to->r, to->lib, library_text(to->lib, name.s, name.len), library_text(to->lib, b.data, b.len));
 	buf_free(&b);
 	return ok;
 }
 
-static bool read_number(struct input *in, struct library *lib, struct text *out)
-{
-	const uint8_t *from = in->at;
-	uint64_t n = 0;
-
-	while (in->at < in->end && *in->at >= '0' && *in->at <= '9' && n <= UINT32_MAX)
-		n = n * 10 + (uint64_t)(*in->at++ - '0');
-
-	const size_t len = (size_t)(in->at - from);
-	*out = library_text(lib, from, len);
-	return len && n <= UINT32_MAX && (len == 1 || *from != '0');
-}
-
 void records_read(struct records *r, struct library *lib, enum record_kind kind, const uint8_t *data, size_t len)
 {
-	struct input in = { data, data + len };
-	bool ok = len && take(&in, '{');
-	bool more = ok && !take(&in, '}');
+	struct json in = { data, data + len };
+	struct reading to = { r, lib, kind };
 
-	while (more) {
-		struct text key = { 0 };
-		struct text value = { 0 };
-
-		ok = read_text(&in, lib, &key) && take(&in, ':') && (kind == RECORD_TEXTS ? read_text(&in, lib, &value) : read_number(&in, lib, &value));
-		if (ok)
-			records_set(r, lib, key, value);
-		more = ok && take(&in, ',');
-		if (ok && !more)
-			ok = take(&in, '}');
-	}
-	skip_space(&in);
-	if (!ok || in.at != in.end)
+	if (!len || !json_object(&in, read_record, &to) || !json_end(&in))
 		r->count = 0;
 }
 
@@ -234,38 +129,15 @@ void records_load(struct records *r, struct library *lib, const struct drive *d,
 // Writing, as the app does it
 // ---------------------------------------------------------------------------------------
 
-static void write_text(struct buf *out, struct text t)
-{
-	static const char from[] = "\"\\\b\f\n\r\t";
-	static const char to[] = "\"\\bfnrt";
-
-	buf_add_u8(out, '"');
-	for (size_t i = 0; i < t.len; i++) {
-		const char *special = t.s[i] ? strchr(from, t.s[i]) : NULL;
-		char code[8];
-
-		if (special) {
-			buf_add_u8(out, '\\');
-			buf_add_u8(out, (uint8_t)to[special - from]);
-		} else if ((uint8_t)t.s[i] < 0x20) {
-			snprintf(code, sizeof(code), "\\u%04x", (unsigned)(uint8_t)t.s[i]);
-			buf_add(out, code, 6);
-		} else {
-			buf_add_u8(out, (uint8_t)t.s[i]);
-		}
-	}
-	buf_add_u8(out, '"');
-}
-
 void records_write(struct buf *out, const struct records *r, enum record_kind kind)
 {
 	buf_add_u8(out, '{');
 	for (size_t i = 0; i < r->count; i++) {
 		buf_add(out, i ? ",\n  " : "\n  ", i ? 4 : 3);
-		write_text(out, r->list[i].key);
+		json_write_text(out, r->list[i].key);
 		buf_add(out, ": ", 2);
 		if (kind == RECORD_TEXTS)
-			write_text(out, r->list[i].value);
+			json_write_text(out, r->list[i].value);
 		else
 			buf_add(out, r->list[i].value.s, r->list[i].value.len);
 	}

@@ -40,3 +40,6 @@ void contents_settings(struct settings *s, bool found[SETTINGS_FILES], const cha
 // Deletes the settings of players and mixers; the display settings of the drive (DEVSETTING.DAT)
 // stay. Returns how many files there were.
 size_t contents_delete_settings(const char *root);
+
+// Whether there is one that contents_delete_settings() would delete.
+bool contents_has_settings(const char *root);

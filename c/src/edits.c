@@ -133,7 +133,7 @@ bool edits_taken(const char *root, const struct record *taken, size_t count)
 			records_set(&codes, &lib, taken[i].key, taken[i].value);
 		records_write(&out, &codes, RECORD_TEXTS);
 		// It keeps its time: the other tracks have not been looked at since.
-		ok = !lib.failed && drive_note(&d, TEXT(RECORDS_CUES), &out);
+		ok = !lib.failed && drive_note(&d, TEXT(RECORDS_CUES), &out, true);
 	}
 	buf_free(&out);
 	records_free(&codes);

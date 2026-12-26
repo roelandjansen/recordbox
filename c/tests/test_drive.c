@@ -27,6 +27,7 @@
 #include "../src/export.h"
 #include "../src/file.h"
 #include "../src/import.h"
+#include "../src/notes.h"
 #include "../src/records.h"
 #include "../src/settings.h"
 #include "../src/unused.h"
@@ -739,6 +740,71 @@ static void test_notes(void)
 	check_notes("{\"1\": -1}", RECORD_NUMBERS, 0, NULL, NULL);
 }
 
+static void check_sync(const char *json, bool good, size_t count, int64_t last, const char *library)
+{
+	struct sync_note n;
+
+	CHECK(notes_sync_read(&n, (const uint8_t *)json, strlen(json)) == good);
+	if (good) {
+		CHECK(n.playlist_count == count && (!count || n.playlists[count - 1] == last));
+		CHECK(text_equal(n.library, (struct text){ library, strlen(library) }));
+	}
+	notes_free_sync(&n);
+}
+
+// What the app keeps about the drive itself.
+static void test_drive_notes(void)
+{
+	static const char *const bad[] = {
+		"", "[]", "{\"all\":1}", "{\"all\":null}", "{\"all\":true,\"all\":true}", "{\"playlists\":[1,]}", "{\"playlists\":[1.0]}", "{\"playlists\":[01]}",
+		"{\"playlists\":[9223372036854775808]}", "{\"playlists\":[-9223372036854775809]}", "{\"playlists\":[-0]}", "{\"library\":\"\\ud800\"}", "{\"x\":[1,{]}",
+		"{\"x\":1e}", "{\"x\":.5}", "{\"x\":tru}", "{\"x\":{\"a\"}}", "{} {}", "{\"playlists\":[1}", "{\"cues\":truefalse}",
+	};
+	const int64_t lists[] = { 7, -1, INT64_MIN, INT64_MAX };
+	const struct sync_note note = { .playlists = lists, .playlist_count = 4, .automatic = true, .library = TEXT("a \"b\"\né𝄞\x01") };
+	struct sync_note back;
+	struct buf b = { 0 };
+	uint8_t color;
+	size_t count;
+
+	for (size_t i = 0; i < sizeof(bad) / sizeof(*bad); i++)
+		check_sync(bad[i], false, 0, 0, "");
+	check_sync(" { } ", true, 0, 0, "");
+	check_sync("{\"x\":\"\\ud834\",\"library\":\"b\"}", true, 0, 0, "b");
+	check_sync("{\"playlists\":[ 1 , -9223372036854775808 ],\"x\":[-1.5e+3,{\"a\":[null,true,\"\\u00e9\"]},[],{}],\"x\":0,\"library\":\"\\u00e9\"}", true, 2, INT64_MIN, "é");
+	for (int i = 0; i < 100000; i++)
+		buf_add(&b, i ? "[" : "{\"x\":", i ? 1 : 5);
+	CHECK(!notes_sync_read(&back, b.data, b.len));
+	notes_free_sync(&back);
+	buf_free(&b);
+
+	CHECK(notes_background_read(&color, (const uint8_t *)"{\"bg_color\":255,\"y\":{}}", 23) && color == 255);
+	CHECK(!notes_background_read(&color, (const uint8_t *)"{\"bg_color\":256}", 16) && color == 0);
+
+	// On a drive without any notes, and with older ones.
+	copy_tree(before, work);
+	CHECK(notes_background(work) == 0 && !notes_sync(&back, work));
+	notes_free_sync(&back);
+	for (int i = 0; i < 2; i++) {
+		CHECK(notes_set_background(work, 5) && notes_background(work) == 5);
+		CHECK(notes_set_sync(work, &note) && notes_sync(&back, work));
+		CHECK(!back.all && back.automatic && !back.cues && back.playlist_count == 4 && memcmp(back.playlists, lists, sizeof(lists)) == 0 && text_equal(back.library, note.library));
+		notes_free_sync(&back);
+		CHECK(has(work, ".Recordbox/props.json", "{\n  \"bg_color\": 5\n}"));
+		put(work, ".Recordbox/props.json", "{\"bg_color\": 3, \"x\": 1}");
+		CHECK(notes_background(work) == 3);
+	}
+	CHECK(!notes_set_background("/nowhere/at/all", 1) && notes_background("/nowhere/at/all") == 0);
+
+	put(work, ".Recordbox/nodes.json", "{\"12\": 4294967295, \"-3\": 1, \"x\": 5, \"9223372036854775807\": 2}");
+	struct node_link *links = notes_links(work, &count);
+	CHECK(links && count == 3);
+	for (size_t i = 0; links && i < count; i++)
+		CHECK((links[i].id == 12 && links[i].node == UINT32_MAX) || (links[i].id == -3 && links[i].node == 1) || (links[i].id == INT64_MAX && links[i].node == 2));
+	free(links);
+	remove_tree(work);
+}
+
 //
 // Other changes
 //
@@ -1088,8 +1154,10 @@ static void test_player_settings(void)
 	buf_free(&file);
 
 	contents_settings(&s, found, work);
+	CHECK(contents_has_settings(work));
 	CHECK(found[SETTINGS_MY] && !found[SETTINGS_MY2] && found[SETTINGS_DEVICE] && !found[SETTINGS_MIXER] && memcmp(&s, &mine, sizeof(s)) == 0);
 	CHECK(contents_delete_settings(work) == 2 && !has(work, "PIONEER/MYSETTING.DAT", "damaged"));
+	CHECK(!contents_has_settings(work));
 	contents_settings(&s, found, work);
 	CHECK(!found[SETTINGS_MY] && found[SETTINGS_DEVICE]);
 	remove_tree(work);
@@ -1193,6 +1261,7 @@ int main(int argc, char **argv)
 		test_old_folder();
 		test_changes();
 		test_notes();
+		test_drive_notes();
 		test_unused();
 		test_edits();
 		test_player_settings();

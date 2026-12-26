@@ -390,6 +390,22 @@ pub struct AnlzSection {
     pub header_len: usize,
 }
 
+#[repr(C)]
+pub struct SyncNote {
+    pub all: bool,
+    pub playlists: *const i64,
+    pub playlist_count: usize,
+    pub cues: bool,
+    pub automatic: bool,
+    pub library: Text,
+}
+
+#[repr(C)]
+pub struct NodeLink {
+    pub id: i64,
+    pub node: u32,
+}
+
 extern "C" {
     pub fn anlz_strerror(status: c_int) -> *const c_char;
     pub fn anlz_check(data: *const u8, len: usize, at: *mut usize) -> c_int;
@@ -411,6 +427,15 @@ extern "C" {
     pub fn drive_space(path: *const c_char, total: *mut u64, available: *mut u64) -> bool;
     pub fn contents_settings(settings: *mut Settings, found: *mut bool, root: *const c_char);
     pub fn contents_delete_settings(root: *const c_char) -> usize;
+    pub fn contents_has_settings(root: *const c_char) -> bool;
+    pub fn notes_background(root: *const c_char) -> u8;
+    pub fn notes_set_background(root: *const c_char, color: u8) -> bool;
+    pub fn notes_sync(note: *mut SyncNote, root: *const c_char) -> bool;
+    pub fn notes_set_sync(root: *const c_char, note: *const SyncNote) -> bool;
+    pub fn notes_free_sync(note: *mut SyncNote);
+    pub fn notes_links(root: *const c_char, count: *mut usize) -> *mut NodeLink;
+    // Of the C runtime, for the list above.
+    pub fn free(list: *mut c_void);
     pub fn unused_find(files: *mut UnusedFiles, root: *const c_char, rule: *const PathRule) -> bool;
     pub fn unused_delete(files: *mut UnusedFiles, root: *const c_char, rule: *const PathRule, paths: *const Text, count: usize) -> bool;
     pub fn unused_free(files: *mut UnusedFiles);
@@ -550,6 +575,8 @@ mod tests {
             CueEdits: count contents;
             Record: value;
             ImportReport: reused missing error;
+            SyncNote: playlists playlist_count cues automatic library;
+            NodeLink: node;
             Grid: count bar_start;
             AnlzSection: data len header_len;
             Beat: bpm beat;

@@ -4,6 +4,7 @@
 use super::anlz;
 pub use super::device_library::*;
 pub use super::c_drive::*;
+pub use super::c_notes::read_node_record;
 pub(crate) use super::files::*;
 pub use super::names::*;
 use crate::model::*;
@@ -309,16 +310,6 @@ pub fn run_export(mut req: ExportRequest, progress: &dyn Fn(Progress), cancel: &
         msg.push_str(&format!(". {} track(s) were not exported: {}", skipped.len(), short_list(&skipped, 5)));
     }
     Ok(msg)
-}
-
-fn node_record_path(root: &Path) -> PathBuf {
-    root.join(".Recordbox").join("nodes.json")
-}
-
-/// Which device node each library playlist/folder became (library ID -> device node ID).
-pub fn read_node_record(root: &Path) -> HashMap<i64, u32> {
-    let m: HashMap<String, u32> = std::fs::read_to_string(node_record_path(root)).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
-    m.into_iter().filter_map(|(k, v)| k.parse::<i64>().ok().map(|k| (k, v))).collect()
 }
 
 /// Extensions of a track's analysis files (.3EX is rekordbox 7's, carried over when present).

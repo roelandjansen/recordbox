@@ -1013,7 +1013,7 @@ bool drive_remove(const struct drive *d, struct text path)
 	return true;
 }
 
-bool drive_note(const struct drive *d, struct text path, const struct buf *data)
+bool drive_note(const struct drive *d, struct text path, const struct buf *data, bool keep_time)
 {
 	struct path p;
 	struct path dir;
@@ -1024,7 +1024,7 @@ bool drive_note(const struct drive *d, struct text path, const struct buf *data)
 		return false;
 	dir = parent_of(&p);
 
-	const bool old = lstat(p.s, &st) == 0;
+	const bool old = keep_time && lstat(p.s, &st) == 0;
 	if ((strlen(dir.s) > strlen(d->root) && !make_dirs(d->root, &dir)) || !write_new(partial.s, data))
 		return false;
 	if (old)

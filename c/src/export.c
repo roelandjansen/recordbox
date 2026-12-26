@@ -11,10 +11,10 @@
 
 #include "bytes.h"
 #include "change.h"
+#include "notes.h"
 #include "records.h"
 
 #define PICTURES "/.Recordbox/artwork.json"
-#define NODES "/.Recordbox/nodes.json"
 
 #define STOPPED "the export was stopped"
 
@@ -29,11 +29,6 @@
 #define FAT32_FOLDER_MAX 65536
 
 // The library's own playlist and the one it became on the drive.
-struct node_link {
-	int64_t id;
-	uint32_t node;
-};
-
 struct place {
 	int64_t id;
 	size_t index;
@@ -230,28 +225,9 @@ static struct analysis_bytes bytes_of(const struct buf *b)
 // Beginning
 // ---------------------------------------------------------------------------------------
 
-static bool read_id(struct text t, int64_t *id)
-{
-	const bool minus = t.len && t.s[0] == '-';
-	uint64_t n = 0;
-
-	if (t.len == minus || t.len > 19u + minus)
-		return false;
-	for (size_t i = minus; i < t.len; i++) {
-		if (t.s[i] < '0' || t.s[i] > '9')
-			return false;
-		n = n * 10 + (uint64_t)(t.s[i] - '0');
-	}
-	if (n > INT64_MAX)
-		return false;
-	*id = minus ? -(int64_t)n : (int64_t)n;
-	return true;
-}
-
 static bool read_drive(struct job *j)
 {
 	struct records sources = { 0 };
-	struct records nodes = { 0 };
 
 	if (!drive_read(&j->drive, &j->lib))
 		return good(j);
@@ -262,8 +238,7 @@ static bool read_drive(struct job *j)
 	records_load(&sources, &j->lib, &j->drive, TEXT(RECORDS_SOURCES), RECORD_TEXTS);
 	records_load(&j->cues, &j->lib, &j->drive, TEXT(RECORDS_CUES), RECORD_TEXTS);
 	records_load(&j->pictures, &j->lib, &j->drive, TEXT(PICTURES), RECORD_TEXTS);
-	records_load(&nodes, &j->lib, &j->drive, TEXT(NODES), RECORD_NUMBERS);
-	j->links = calloc(nodes.count + j->req->node_count + 1, sizeof(*j->links));
+	j->links = notes_load_links(&j->drive, &j->lib, j->req->node_count, &j->link_count);
 	if (!j->sources || !j->taken || !j->links)
 		j->lib.failed = true;
 	for (size_t i = 0; i < j->lib.track_count && !j->lib.failed; i++) {
@@ -272,14 +247,7 @@ static bool read_drive(struct job *j)
 		if (source)
 			j->sources[i] = *source;
 	}
-	for (size_t i = 0; i < nodes.count && !j->lib.failed; i++) {
-		struct node_link link = { 0, digits(nodes.list[i].value, 0, nodes.list[i].value.len) };
-
-		if (read_id(nodes.list[i].key, &link.id))
-			j->links[j->link_count++] = link;
-	}
 	records_free(&sources);
-	records_free(&nodes);
 	return good(j);
 }
 
@@ -996,7 +964,7 @@ static bool write_links(struct job *j)
 		records_set(&r, &j->lib, library_text(&j->lib, id, strlen(id)), library_text(&j->lib, node, strlen(node)));
 	}
 
-	bool ok = write_notes(j, TEXT(NODES), &r, RECORD_NUMBERS);
+	bool ok = write_notes(j, TEXT(NOTES_LINKS), &r, RECORD_NUMBERS);
 	records_free(&r);
 	return ok;
 }

@@ -1,7 +1,8 @@
 //! The export as the app did it in Rust before it used the C library: the reference for
 //! tests/parity_export.sh. Nothing else uses it, so it stays as it is.
 
-use crate::old_drive::{backup_device_db, copy_durable, drop_nodes, read_device, recover_device, remove_tracks, write_device_journaled, Created, read_cue_record, write_cue_record};
+use crate::old_drive::{sync_dir, write_atomic, backup_device_db, copy_durable, drop_nodes, read_device, recover_device, remove_tracks, write_device_journaled, Created, read_cue_record, write_cue_record};
+use crate::old_notes::read_node_record;
 use crate::usb::*;
 use crate::model::*;
 use crate::old_anlz as anlz;

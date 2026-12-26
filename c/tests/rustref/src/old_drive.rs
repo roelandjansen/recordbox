@@ -591,3 +591,46 @@ pub fn write_cue_record(root: &Path, record: &HashMap<String, String>) -> Result
     std::fs::create_dir_all(root.join(".Recordbox"))?;
     write_atomic(&cue_record_path(root), &serde_json::to_vec_pretty(&record.iter().collect::<std::collections::BTreeMap<_, _>>())?)
 }
+
+// ------------------------------------------------------------------------------------------
+// Files that are written so that a crash or a pulled drive leaves the old one or the new one
+// ------------------------------------------------------------------------------------------
+
+pub(crate) fn journal_dir(root: &Path) -> PathBuf {
+    root.join(".Recordbox").join("journal")
+}
+
+pub(crate) fn sync_dir(dir: &Path) {
+    if let Ok(f) = std::fs::File::open(dir) {
+        let _ = f.sync_all();
+    }
+}
+
+/// Write via a temporary file that is flushed to the device before it replaces `path`.
+pub(crate) fn write_atomic(path: &Path, data: &[u8]) -> Result<()> {
+    write_tmp(path, data)?;
+    publish_tmp(path)
+}
+
+pub(crate) fn tmp_for(path: &Path) -> PathBuf {
+    path.with_file_name(format!("{}.tmp_write", path.file_name().unwrap_or_default().to_string_lossy()))
+}
+
+pub(crate) fn write_tmp(path: &Path, data: &[u8]) -> Result<()> {
+    use std::io::Write;
+    // A new file: one left from before may be a link to somewhere else.
+    let tmp = tmp_for(path);
+    let _ = std::fs::remove_file(&tmp);
+    let mut f = std::fs::File::create_new(&tmp)?;
+    f.write_all(data)?;
+    f.sync_all()?;
+    Ok(())
+}
+
+pub(crate) fn publish_tmp(path: &Path) -> Result<()> {
+    std::fs::rename(tmp_for(path), path)?;
+    if let Some(p) = path.parent() {
+        sync_dir(p);
+    }
+    Ok(())
+}
