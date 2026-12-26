@@ -1,4 +1,4 @@
-// Generated from rekordcrate src/setting.rs (MIT): option labels are the names rekordbox
+// Generated from rekordcrate src/setting.rs (MPL-2.0): option labels are the names rekordbox
 // shows in Preferences > DJ System > My Settings; values are the stored bytes (high bit = set).
 use super::settings::{Field, SettingFile};
 
@@ -34,7 +34,7 @@ pub const MY_SETTINGS: &[Field] = &[
     Field { file: SettingFile::My2, offset: 12, name: "Beat Jump Beat Value", options: &[("1/2 BEAT", 0x80), ("1 BEAT", 0x81), ("2 BEAT", 0x82), ("4 BEAT", 0x83), ("8 BEAT", 0x84), ("16 BEAT", 0x85), ("32 BEAT", 0x86), ("64 BEAT", 0x87)] },
 ];
 
-/// DJM mixer settings (DJMMYSETTING.DAT), from rekordcrate src/setting.rs (MIT): payload
+/// DJM mixer settings (DJMMYSETTING.DAT), from rekordcrate src/setting.rs (MPL-2.0): payload
 /// offsets 12..=24, in file order.
 pub const DJM_SETTINGS: &[Field] = &[
     Field { file: SettingFile::Djm, offset: 12, name: "CH Fader Curve", options: &[("STEEP TOP", 0x80), ("LINEAR", 0x81), ("STEEP BOTTOM", 0x82)] },

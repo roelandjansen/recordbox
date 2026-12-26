@@ -79,5 +79,9 @@ make -C c test
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). The original program is by Adam Sardo. Third-party parts are listed in
+GNU General Public License, version 3: see [LICENSE](LICENSE).
+
+The original program is by Adam Sardo and was released under the MIT licence. This version, the C
+library included, builds on it; his copyright and licence notice is in [LICENSE-MIT](LICENSE-MIT)
+and has to stay with every copy. Third-party parts are listed in
 [app/THIRD-PARTY-NOTICES.md](app/THIRD-PARTY-NOTICES.md).

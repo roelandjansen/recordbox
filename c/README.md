@@ -83,3 +83,8 @@ make parity REKORDCRATE=/path/to/rekordcrate
   versions of the app; it reports an error when a waveform is missing.
 - Artwork: pictures have to be made smaller first, which needs an image library
 - A complete export: choosing which files are new or changed, and putting the parts above together
+
+## Licence
+
+GNU General Public License, version 3: see [LICENSE](../LICENSE). Most of this code is a port of
+Adam Sardo's Rust code, whose MIT notice is in [LICENSE-MIT](../LICENSE-MIT).
