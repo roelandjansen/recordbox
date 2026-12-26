@@ -2,10 +2,10 @@
 
 Reads, checks and writes the files a Pioneer CDJ/XDJ player uses on a USB drive. The Rust app reads
 and changes drives with it: `app/build.rs` builds the library, `app/src/export/c_export.rs` calls it
-for an export, `c_anlz.rs` to read the cues and beats in analysis files, and `c_drive.rs` for all
-else: reading a drive, removing playlists, tracks and histories, its settings, unused files, cues
-that were changed on a player, copying tracks to the computer, and recovering a change that was cut
-short.
+for an export, `c_anlz.rs` to read the cues and beats in analysis files, `c_notes.rs` for its own
+notes about a drive, and `c_drive.rs` for all else: reading a drive, removing playlists, tracks and
+histories, its settings, unused files, cues that were changed on a player, copying tracks to the
+computer, and recovering a change that was cut short.
 
 | File | Contents |
 |---|---|
@@ -22,6 +22,7 @@ short.
 | `src/edits.[ch]` | cues that were changed on a player since the export |
 | `src/import.[ch]` | copying tracks and their analysis files from a drive to the computer |
 | `src/export.[ch]`, `src/records.[ch]` | a complete export: which tracks are new, changed or gone, playlists, My Tags, pictures, and the app's own notes on a drive |
+| `src/notes.[ch]`, `src/json.[ch]` | the app's notes about a drive: its colour, what it is kept in sync with, and which playlists it has |
 | `src/buf.[ch]`, `src/text.[ch]`, `src/bytes.h` | byte buffer, UTF-8/UTF-16 text, byte order |
 | `src/rbtool.c` | command-line tool |
 | `src/export_list.[ch]` | the list of `rbtool export` |
@@ -114,7 +115,7 @@ make parity REKORDCRATE=/path/to/rekordcrate
   limits, and after 120 exports. The same goes
   for My Tags, the analysis files, the settings and the names of files. It also lets each program
   recover a drive the other one left at every step of a change. Beats and cues are also read from
-  thousands of damaged copies of the analysis files. Last, it does the same series of
+  thousands of damaged copies of the analysis files, and the notes from damaged ones. Last, it does the same series of
   exports with `rbtool`, with the app, and with the export the app had in Rust before
   (`old_export.rs`), and compares the complete drives after each. It also takes the same playlists,
   tracks and histories off a drive with the app and with its earlier code, and looks for unused

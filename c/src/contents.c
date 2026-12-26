@@ -103,3 +103,21 @@ size_t contents_delete_settings(const char *root)
 	buf_free(&path);
 	return count;
 }
+
+bool contents_has_settings(const char *root)
+{
+	struct drive d;
+	struct buf path = { 0 };
+	bool found = false;
+	uint64_t size;
+
+	const bool open = drive_open(&d, root);
+
+	for (size_t i = 0; open && !found && i < 2 * SETTINGS_FILES; i++) {
+		const enum settings_file file = (enum settings_file)(i % SETTINGS_FILES);
+
+		found = file != SETTINGS_DEVICE && settings_path(&path, i / SETTINGS_FILES, file) && drive_size(&d, (struct text){ (const char *)path.data, path.len }, &size);
+	}
+	buf_free(&path);
+	return found;
+}

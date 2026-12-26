@@ -9,6 +9,7 @@
 #include "export.h"
 #include "grid.h"
 #include "import.h"
+#include "notes.h"
 #include "unused.h"
 
 #define SIZE(type) sizeof(struct type)
@@ -44,6 +45,8 @@ const size_t recordbox_layout[] = {
 	SIZE(cue_edits), AT(cue_edits, count), AT(cue_edits, contents),
 	SIZE(record), AT(record, value),
 	SIZE(import_report), AT(import_report, reused), AT(import_report, missing), AT(import_report, error),
+	SIZE(sync_note), AT(sync_note, playlists), AT(sync_note, playlist_count), AT(sync_note, cues), AT(sync_note, automatic), AT(sync_note, library),
+	SIZE(node_link), AT(node_link, node),
 	SIZE(grid), AT(grid, count), AT(grid, bar_start),
 	SIZE(anlz_section), AT(anlz_section, data), AT(anlz_section, len), AT(anlz_section, header_len),
 	SIZE(analysis_beat), AT(analysis_beat, bpm), AT(analysis_beat, beat),

@@ -2,6 +2,7 @@
 //! cues, beat grid, analysis files, artwork, My Tags) and the players' My Settings files.
 
 use super::anlz;
+pub use super::c_notes::{has_my_settings, read_props, read_sync, write_props, write_sync, DeviceProps, SyncConfig};
 use super::settings::UsbSettings;
 use super::usb::{self, DeviceLibrary};
 use crate::model::*;
@@ -126,10 +127,6 @@ pub fn import_track(root: &Path, lib: &DeviceLibrary, id: u32, music_dir: &Path,
     Ok(ImportedTrack { dev_id: id, track: t, cues, grid, anlz_base, tags, reused_file })
 }
 
-/// The files "Delete My Settings" removes (the players' and mixers' settings; DEVSETTING.DAT
-/// holds the device's display settings and stays).
-pub const MY_SETTING_FILES: [&str; 3] = ["MYSETTING.DAT", "MYSETTING2.DAT", "DJMMYSETTING.DAT"];
-
 /// "Import My Settings": the drive's settings files laid over `current`. Only files that are
 /// present and valid are taken; returns the result and the names of the files read (empty
 /// when the drive has none: "My Settings file is not available.").
@@ -137,60 +134,4 @@ pub fn read_my_settings(root: &Path, current: &UsbSettings) -> (UsbSettings, Vec
     let (settings, found) = usb::drive_settings(root, current);
     let names = settings.files().into_iter().zip(found).filter(|f| f.1).map(|((name, _), _)| name).collect();
     (settings, names)
-}
-
-/// Whether the drive has any of the My Settings files.
-pub fn has_my_settings(root: &Path) -> bool {
-    ["PIONEER", ".PIONEER"].iter().any(|d| MY_SETTING_FILES.iter().any(|f| root.join(d).join(f).is_file()))
-}
-
-/// Recordbox's own per-device properties (`/.Recordbox/props.json`).
-#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
-#[serde(default)]
-pub struct DeviceProps {
-    /// Background Color: 0 Default Color, 1–8 Pink … Purple. The standard device library
-    /// (export.pdb, DEVSETTING.DAT) has no field for it; rekordbox keeps it in OneLibrary's
-    /// `property.backGroundColorType`, which Recordbox does not write. Kept here so the
-    /// choice travels with the drive and colours its row in Recordbox.
-    pub bg_color: u8,
-}
-
-pub fn read_props(root: &Path) -> DeviceProps {
-    std::fs::read_to_string(root.join(".Recordbox").join("props.json")).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
-}
-
-pub fn write_props(root: &Path, p: &DeviceProps) -> Result<()> {
-    std::fs::create_dir_all(root.join(".Recordbox"))?;
-    usb::write_atomic(&root.join(".Recordbox").join("props.json"), &serde_json::to_vec_pretty(p)?)
-}
-
-/// Which library playlists a device is kept in sync with (`/.Recordbox/sync.json`).
-#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
-#[serde(default)]
-pub struct SyncConfig {
-    /// "All playlists" (true) or "Selected playlists".
-    pub all: bool,
-    /// Library IDs of the ticked playlists and folders.
-    pub playlists: Vec<i64>,
-    /// "Automatic synchronization": offered each time the device is connected.
-    pub auto: bool,
-    /// "including cue points": tracks already on the device get the library's cues again.
-    pub cues: bool,
-    /// The library (computer) this device is synchronised with.
-    pub library: String,
-}
-
-impl Default for SyncConfig {
-    fn default() -> Self {
-        SyncConfig { all: false, playlists: vec![], auto: false, cues: true, library: String::new() }
-    }
-}
-
-pub fn read_sync(root: &Path) -> Option<SyncConfig> {
-    serde_json::from_str(&std::fs::read_to_string(root.join(".Recordbox").join("sync.json")).ok()?).ok()
-}
-
-pub fn write_sync(root: &Path, c: &SyncConfig) -> Result<()> {
-    std::fs::create_dir_all(root.join(".Recordbox"))?;
-    usb::write_atomic(&root.join(".Recordbox").join("sync.json"), &serde_json::to_vec_pretty(c)?)
 }

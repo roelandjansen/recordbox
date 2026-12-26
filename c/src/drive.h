@@ -110,9 +110,9 @@ enum drive_recovery drive_recover(const char *root);
 // Deletes a file, and the folders that are then empty.
 bool drive_remove(const struct drive *d, struct text path);
 
-// Writes one of the app's own notes: the old one stays until the new one is complete. A note that
-// was there keeps its time of change.
-bool drive_note(const struct drive *d, struct text path, const struct buf *data);
+// Writes one of the app's own notes: the old one stays until the new one is complete, and the new one
+// can have its time of change.
+bool drive_note(const struct drive *d, struct text path, const struct buf *data, bool keep_time);
 
 //
 // Names for new files. Texts must be in Unicode's composed form (NFC).

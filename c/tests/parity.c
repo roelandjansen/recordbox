@@ -13,6 +13,7 @@
 #include "../src/file.h"
 #include "../src/grid.h"
 #include "../src/library.h"
+#include "../src/notes.h"
 #include "../src/pdb.h"
 #include "../src/rewrite.h"
 #include "../src/settings.h"
@@ -573,6 +574,86 @@ static int reads(struct buf *dat, const char *path)
 	return 0;
 }
 
+static int by_id(const void *a, const void *b)
+{
+	const struct node_link *x = a;
+	const struct node_link *y = b;
+
+	return (x->id > y->id) - (x->id < y->id);
+}
+
+static void print_note(const uint8_t *data, size_t len)
+{
+	struct buf out = { 0 };
+	struct sync_note sync;
+	uint8_t color;
+
+	notes_background_read(&color, data, len);
+	notes_background_write(&out, color);
+	buf_add_u8(&out, '\n');
+	if (notes_sync_read(&sync, data, len))
+		notes_sync_write(&out, &sync);
+	else
+		buf_add(&out, "no sync", 7);
+	notes_free_sync(&sync);
+	fwrite(out.data, 1, out.len, stdout);
+	printf("\n");
+	buf_free(&out);
+
+	struct records r = { 0 };
+	struct library lib = { 0 };
+	size_t count;
+
+	records_read(&r, &lib, RECORD_NUMBERS, data, len);
+	struct node_link *links = notes_read_links(&r, 0, &count);
+	if (links)
+		qsort(links, count, sizeof(*links), by_id);
+	for (size_t i = 0; links && i < count; i++)
+		printf("%lld %u\n", (long long)links[i].id, (unsigned)links[i].node);
+	free(links);
+	records_free(&r);
+	library_free(&lib);
+}
+
+// Reads and writes each line of the file as the notes on a drive, and thousands of changed ones.
+static void notes(const struct buf *f)
+{
+	static const char bytes[] = "{}[]\",:\\/ \n\x01\xc3u0123-.eEtfnlx";
+	const size_t choices = sizeof(bytes) - 1;
+	uint8_t line[1024];
+
+	random_state = 1;
+	for (size_t at = 0; at < f->len;) {
+		const uint8_t *from = f->data + at;
+		const uint8_t *end = memchr(from, '\n', f->len - at);
+		const size_t len = (size_t)((end ? end : f->data + f->len) - from);
+
+		at += len + 1;
+		for (int round = 0; round < 3000 && len + 2 <= sizeof(line); round++) {
+			size_t n = len;
+
+			memcpy(line, from, len);
+			for (size_t i = round ? 1 + next_random(2) : 0; i > 0; i--) {
+				const size_t p = next_random(n);
+
+				switch (next_random(3)) {
+				case 0:
+					line[p] = (uint8_t)bytes[next_random(choices)];
+					break;
+				case 1:
+					memmove(line + p + 1, line + p, n++ - p);
+					line[p] = (uint8_t)bytes[next_random(choices)];
+					break;
+				default:
+					memmove(line + p, line + p + 1, --n - p);
+				}
+			}
+			// The app takes only files that are UTF-8 as a whole, which the library sees by itself.
+			print_note(line, n);
+		}
+	}
+}
+
 int main(int argc, char **argv)
 {
 	struct buf f = { 0 };
@@ -592,6 +673,8 @@ int main(int argc, char **argv)
 		names(&f);
 	else if (strcmp(argv[1], "reads") == 0)
 		status = reads(&f, argv[2]);
+	else if (strcmp(argv[1], "notes") == 0)
+		notes(&f);
 	else if (strcmp(argv[1], "settings") == 0)
 		status = settings(&f, argv[2]);
 	else if (strcmp(argv[1], "rewrite") == 0 && argc == 4)

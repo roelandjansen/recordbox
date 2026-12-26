@@ -4,6 +4,7 @@ pub(crate) mod beat_grid;
 mod c_api;
 mod c_drive;
 mod c_export;
+mod c_notes;
 pub mod device_import;
 pub mod device_library;
 pub mod hotcue_bank;

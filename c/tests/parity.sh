@@ -110,6 +110,16 @@ split_analysis() {
 }
 
 #
+# Writes notes of the app about a drive, one on each line
+#
+
+make_notes() {
+	printf '%s\n' '{ "bg_color": 5 }' '{"bg_color":255,"new":[1,-2.5e+3,{"a":[null,true,"\u00e9"]},{},[]]}'
+	printf '%s\n' '{"all":false,"playlists":[12,-3,9223372036854775807,-9223372036854775808],"auto":true,"cues":false,"library":"a \"b\" \ud834\udd1e é\n"}'
+	printf '%s\n' '{"all":true}' '{"12":4294967295,"-3":1,"345":20}' '{}'
+}
+
+#
 # Whether two drives are the same, apart from the journal and the backups
 #
 
@@ -216,6 +226,9 @@ done < <(find "${C_DATA}" -name '*SETTING*.DAT' -print0)
 
 make_names > "${G_TMP}/names"
 compare names "${G_TMP}/names"
+
+make_notes > "${G_TMP}/notes"
+compare notes "${G_TMP}/notes"
 
 recover_each "changed by C, recovered by the app" "${C_RUSTREF}" "${C_DRIVE}"
 recover_each "changed by the app, recovered by C" "${C_PARITY}" "${C_RUSTREF}"
