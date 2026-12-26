@@ -192,6 +192,9 @@ void library_free(struct library *lib);
 // Copies a text into the library.
 struct text library_text(struct library *lib, const void *s, size_t len);
 
+// Two texts next to each other, with a NUL behind them that does not count.
+struct text library_join(struct library *lib, struct text a, struct text b);
+
 // A zeroed list of ids.
 uint32_t *library_ids(struct library *lib, size_t count);
 
@@ -209,6 +212,9 @@ struct lib_track *library_find_track(const struct library *lib, uint32_t id);
 // Changing a library
 //
 
+// Sorts ids and leaves each once. Returns how many there are.
+size_t library_sort_ids(uint32_t *ids, size_t count);
+
 // Removes playlists and folders with everything in them. Returns the ids of the tracks that
 // were in them, sorted, each once.
 uint32_t *library_remove_nodes(struct library *lib, const uint32_t *ids, size_t count, size_t *track_count);
@@ -219,6 +225,9 @@ size_t library_unused_tracks(struct library *lib, uint32_t *ids, size_t count);
 // Removes tracks, also from the playlists and histories. The ids must be sorted. Returns how
 // many tracks there were.
 size_t library_remove_tracks(struct library *lib, const uint32_t *ids, size_t count);
+
+// Returns how many histories there were.
+size_t library_remove_histories(struct library *lib, const uint32_t *ids, size_t count);
 
 //
 // Files

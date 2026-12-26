@@ -1,8 +1,10 @@
-// Sizes of the structs that the app hands to export_run(), and the places of their fields. The
-// test in app/src/export/c_export.rs compares them with its own.
+// Sizes of the structs that the app shares with the library, and the places of their fields. The
+// test in app/src/export/c_api.rs compares them with its own.
 
 #include <stddef.h>
 
+#include "change.h"
+#include "contents.h"
 #include "export.h"
 
 #define SIZE(type) sizeof(struct type)
@@ -19,6 +21,18 @@ const size_t recordbox_layout[] = {
 	AT(lib_track, play_count), AT(lib_track, rating), AT(lib_track, autoload), AT(lib_track, tags), AT(lib_track, tag_count),
 	AT(lib_track, from_drive), AT(lib_track, drive_head), AT(lib_track, drive_texts),
 	SIZE(lib_browse), AT(lib_browse, category_count), AT(lib_browse, sorts), AT(lib_browse, sort_count),
+	SIZE(lib_node), AT(lib_node, parent), AT(lib_node, seq), AT(lib_node, folder), AT(lib_node, name), AT(lib_node, entries), AT(lib_node, entry_count),
+	SIZE(lib_history), AT(lib_history, name), AT(lib_history, entries), AT(lib_history, entry_count),
+	SIZE(lib_tag), AT(lib_tag, parent), AT(lib_tag, pos), AT(lib_tag, category), AT(lib_tag, name),
+	SIZE(library), AT(library, track_count), AT(library, nodes), AT(library, node_count), AT(library, histories), AT(library, history_count), AT(library, tags), AT(library, tag_count),
+	AT(library, device_name), AT(library, has_color_names), AT(library, color_names), AT(library, has_browse), AT(library, browse), AT(library, pages),
+	AT(library, tag_pages), AT(library, blocks), AT(library, failed),
+	SIZE(drive_contents), AT(drive_contents, sources), AT(drive_contents, error),
+	SIZE(path_rule), AT(path_rule, context),
+	SIZE(change_request), AT(change_request, nodes), AT(change_request, node_count), AT(change_request, remove_unused), AT(change_request, tracks), AT(change_request, track_count),
+	AT(change_request, histories), AT(change_request, history_count), AT(change_request, settings), AT(change_request, browse), AT(change_request, device_name),
+	AT(change_request, color_names), AT(change_request, paths),
+	SIZE(change_report), AT(change_report, removed_tracks), AT(change_report, problem), AT(change_report, error),
 	SIZE(analysis_beat), AT(analysis_beat, bpm), AT(analysis_beat, beat),
 	SIZE(analysis_cue), AT(analysis_cue, start_us), AT(analysis_cue, end_us), AT(analysis_cue, color), AT(analysis_cue, active_loop), AT(analysis_cue, comment),
 	SIZE(analysis_wave), AT(analysis_wave, small), AT(analysis_wave, rgb), AT(analysis_wave, bands), AT(analysis_wave, blue_detail), AT(analysis_wave, blue_count),

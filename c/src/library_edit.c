@@ -15,7 +15,7 @@ static bool has_id(const uint32_t *ids, size_t count, uint32_t id)
 	return count && bsearch(&id, ids, count, sizeof(*ids), by_value);
 }
 
-static size_t sort_ids(uint32_t *ids, size_t count)
+size_t library_sort_ids(uint32_t *ids, size_t count)
 {
 	size_t n = 0;
 
@@ -81,7 +81,7 @@ uint32_t *library_remove_nodes(struct library *lib, const uint32_t *ids, size_t 
 	}
 	for (size_t i = 0; i < count; i++)
 		doomed[i] = ids[i];
-	doomed_count = sort_ids(doomed, doomed_count);
+	doomed_count = library_sort_ids(doomed, doomed_count);
 
 	// What is in a folder that goes, goes too: until nothing is added any more.
 	for (size_t before = SIZE_MAX; before != doomed_count;) {
@@ -94,7 +94,7 @@ uint32_t *library_remove_nodes(struct library *lib, const uint32_t *ids, size_t 
 			if (has_id(doomed, before, node->parent) && !has_id(doomed, before, node->id) && n < count + lib->node_count)
 				doomed[n++] = node->id;
 		}
-		doomed_count = sort_ids(doomed, n);
+		doomed_count = library_sort_ids(doomed, n);
 	}
 
 	for (size_t i = 0; i < lib->node_count; i++) {
@@ -120,7 +120,7 @@ uint32_t *library_remove_nodes(struct library *lib, const uint32_t *ids, size_t 
 		return NULL;
 	lib->node_count = kept;
 	close_gaps(lib);
-	*track_count = sort_ids(tracks, n);
+	*track_count = library_sort_ids(tracks, n);
 	return tracks;
 }
 
@@ -142,7 +142,7 @@ size_t library_unused_tracks(struct library *lib, uint32_t *ids, size_t count)
 		for (size_t k = 0; k < lib->nodes[i].entry_count; k++)
 			used[entries++] = lib->nodes[i].entries[k];
 	}
-	entries = sort_ids(used, entries);
+	entries = library_sort_ids(used, entries);
 	for (size_t i = 0; i < count; i++) {
 		if (!has_id(used, entries, ids[i]))
 			ids[n++] = ids[i];
@@ -179,5 +179,22 @@ size_t library_remove_tracks(struct library *lib, const uint32_t *ids, size_t co
 		lib->nodes[i].entry_count = remove_ids(lib->nodes[i].entries, lib->nodes[i].entry_count, ids, count);
 	for (size_t i = 0; i < lib->history_count; i++)
 		lib->histories[i].entry_count = remove_ids(lib->histories[i].entries, lib->histories[i].entry_count, ids, count);
+	return before - kept;
+}
+
+size_t library_remove_histories(struct library *lib, const uint32_t *ids, size_t count)
+{
+	const size_t before = lib->history_count;
+	size_t kept = 0;
+
+	for (size_t i = 0; i < before; i++) {
+		bool gone = false;
+
+		for (size_t k = 0; k < count && !gone; k++)
+			gone = lib->histories[i].id == ids[k];
+		if (!gone)
+			lib->histories[kept++] = lib->histories[i];
+	}
+	lib->history_count = kept;
 	return before - kept;
 }

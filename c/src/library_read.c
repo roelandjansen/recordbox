@@ -508,6 +508,57 @@ static void read_device_name(struct reader *r)
 	}
 }
 
+struct choice {
+	uint16_t place;
+	uint16_t column;
+};
+
+static int by_choice(const void *a, const void *b)
+{
+	const struct choice *x = a;
+	const struct choice *y = b;
+
+	if (x->place != y->place)
+		return x->place < y->place ? -1 : 1;
+	return (x->column > y->column) - (x->column < y->column);
+}
+
+// The columns of a menu that are shown, in order.
+static const uint16_t *read_menu(struct reader *r, uint32_t type, size_t *count)
+{
+	struct choice *list = row_array(r, type, sizeof(*list));
+	struct pdb_iter it;
+	size_t n = 0;
+
+	pdb_rows(&it, &r->db, type);
+	while (next(r, &it)) {
+		if (it.len < 8)
+			continue;
+		if (type == PDB_MENU && it.row[5] != 1)
+			list[n++] = (struct choice){ field16(&it, 6), field16(&it, 0) };
+		else if (type == PDB_SORTS && it.row[4] != 1)
+			list[n++] = (struct choice){ it.row[5], field16(&it, 0) };
+	}
+	if (n)
+		qsort(list, n, sizeof(*list), by_choice);
+
+	uint16_t *columns = (uint16_t *)(void *)library_ids(r->lib, n);
+	for (size_t i = 0; columns && i < n; i++)
+		columns[i] = list[i].column;
+	free(list);
+	*count = columns ? n : 0;
+	return columns;
+}
+
+static void read_browse(struct reader *r)
+{
+	struct lib_browse *b = &r->lib->browse;
+
+	b->categories = read_menu(r, PDB_MENU, &b->category_count);
+	b->sorts = read_menu(r, PDB_SORTS, &b->sort_count);
+	r->lib->has_browse = b->category_count || b->sort_count;
+}
+
 static void read_pages(struct reader *r)
 {
 	static const uint32_t kept[] = LIBRARY_KEPT_TABLES;
@@ -535,6 +586,7 @@ enum pdb_status library_read(struct library *lib, const uint8_t *data, size_t le
 	read_playlists(&r);
 	read_histories(&r);
 	read_colors(&r);
+	read_browse(&r);
 	read_device_name(&r);
 	read_pages(&r);
 

@@ -565,6 +565,17 @@ static bool undo(const char *root, const struct entry *list, size_t count)
 	return ok;
 }
 
+// Before the app got its name, its folder on a drive was called .PrepDeck.
+static void rename_old_folder(const char *root)
+{
+	struct path from;
+	struct path to;
+	struct stat st;
+
+	if (make_path(&from, "%s/.PrepDeck", root) && make_path(&to, "%s/.Recordbox", root) && !exists(to.s) && lstat(from.s, &st) == 0 && S_ISDIR(st.st_mode))
+		(void)rename(from.s, to.s);
+}
+
 enum drive_recovery drive_recover(const char *root)
 {
 	struct path log;
@@ -572,6 +583,7 @@ enum drive_recovery drive_recover(const char *root)
 	size_t count = 0;
 	bool publishing = false;
 
+	rename_old_folder(root);
 	if (!make_path(&log, "%s/" JOURNAL_LOG, root))
 		return DRIVE_FAILED;
 	if (!exists(log.s) || !inside(root, &log))
@@ -617,15 +629,12 @@ static bool set_root(struct drive *d, const char *root)
 	return S_ISDIR(st.st_mode) || fail(d, "%s", d->root);
 }
 
-// Before the app got its name, its folder on a drive was called .PrepDeck.
-static void rename_old_folder(const char *root)
+bool drive_open(struct drive *d, const char *root)
 {
-	struct path from;
-	struct path to;
-	struct stat st;
-
-	if (make_path(&from, "%s/.PrepDeck", root) && make_path(&to, "%s/.Recordbox", root) && !exists(to.s) && lstat(from.s, &st) == 0 && S_ISDIR(st.st_mode))
-		(void)rename(from.s, to.s);
+	if (!set_root(d, root))
+		return false;
+	rename_old_folder(d->root);
+	return true;
 }
 
 bool drive_begin(struct drive *d, const char *root)
@@ -633,9 +642,8 @@ bool drive_begin(struct drive *d, const char *root)
 	struct path log;
 	struct path dir;
 
-	if (!set_root(d, root))
+	if (!drive_open(d, root))
 		return false;
-	rename_old_folder(d->root);
 	if (drive_recover(d->root) == DRIVE_FAILED)
 		return fail(d, "an earlier change of the drive could not be undone or finished");
 

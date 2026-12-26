@@ -18,6 +18,8 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include "../src/change.h"
+#include "../src/contents.h"
 #include "../src/drive.h"
 #include "../src/export.h"
 #include "../src/file.h"
@@ -732,6 +734,160 @@ static void test_notes(void)
 	check_notes("{\"1\": -1}", RECORD_NUMBERS, 0, NULL, NULL);
 }
 
+//
+// Other changes
+//
+
+static bool change(struct change_report *r, const struct change_request *request)
+{
+	bool ok = change_run(r, request);
+
+	CHECK(ok == (r->error[0] == '\0') && ok == (r->problem == CHANGE_NONE));
+	return ok;
+}
+
+// A drive with two exported tracks in a playlist in a folder, two other tracks and a history.
+static void make_full_drive(const char *path)
+{
+	static const uint16_t categories[] = { 4, 2, 11 };
+	static const uint16_t sorts[] = { 5 };
+	const struct lib_browse browse = { categories, 3, sorts, 1 };
+	const struct text name = TEXT("Stick");
+	struct example e;
+	struct export_report r;
+	struct drive d;
+	struct library lib = { 0 };
+
+	copy_tree(before, path);
+	make_example(&e);
+	e.request.root = path;
+	e.request.browse = &browse;
+	e.request.device_name = &name;
+	CHECK(export_example(&e, &r));
+	export_free(&r);
+
+	CHECK(drive_begin(&d, path) && drive_read(&d, &lib));
+	for (uint32_t id = 1; id <= 2; id++) {
+		struct lib_history *h = library_add_history(&lib);
+
+		h->id = id;
+		h->name = TEXT("HISTORY");
+		h->entries = library_ids(&lib, lib.track_count);
+		h->entry_count = lib.track_count;
+		for (size_t i = 0; i < lib.track_count; i++)
+			h->entries[i] = lib.tracks[i].id;
+	}
+	CHECK(drive_commit(&d, &lib, TEXT("2024-12-31")));
+	drive_end(&d);
+	library_free(&lib);
+}
+
+// The folder of the app had another name before: a journal in it counts.
+static void test_old_folder(void)
+{
+	char old[400];
+	char new[400];
+
+	copy_tree(before, work);
+	put(work, ".Recordbox/journal/journal.log", "B\nC\tnew.txt\n");
+	put(work, "new.txt", "half");
+	snprintf(old, sizeof(old), "%s/.PrepDeck", work);
+	snprintf(new, sizeof(new), "%s/.Recordbox", work);
+	CHECK(rename(new, old) == 0);
+	CHECK(drive_recover(work) == DRIVE_UNDONE);
+	CHECK(has(work, "new.txt", NULL) && has(work, ".PrepDeck", NULL) && same_tree(work, before));
+	remove_tree(work);
+}
+
+static void test_changes(void)
+{
+	static const uint32_t histories[] = { 2, 9 };
+	struct settings settings;
+	struct drive_contents c;
+	struct change_report r;
+	char full[400];
+	char done[400];
+	uint32_t folder = 0;
+	uint32_t track = 0;
+	unsigned undone = 0;
+
+	snprintf(full, sizeof(full), "%s/full", base);
+	snprintf(done, sizeof(done), "%s/changed", base);
+	make_full_drive(full);
+	CHECK(contents_read(&c, full));
+	CHECK(c.lib.track_count == 4 && c.lib.node_count == 2 && c.lib.history_count == 2);
+	for (size_t i = 0; i < c.lib.node_count; i++)
+		folder = c.lib.nodes[i].folder ? c.lib.nodes[i].id : folder;
+	for (size_t i = 0; i < c.lib.track_count; i++) {
+		if (!c.sources[i].len)
+			track = c.lib.tracks[i].id;
+		else
+			CHECK(text_equal(c.sources[i], (struct text){ song[0], strlen(song[0]) }) || text_equal(c.sources[i], (struct text){ song[1], strlen(song[1]) }));
+	}
+	contents_free(&c);
+
+	// The folder with its playlist and their tracks, a track, a history and the settings.
+	settings_init(&settings);
+	settings.values[SETTINGS_DEVICE][20] ^= 1;
+	const struct change_request request = {
+		.root = work, .nodes = &folder, .node_count = 1, .remove_unused = true, .tracks = &track, .track_count = 1,
+		.histories = histories, .history_count = 1, .settings = &settings,
+	};
+	copy_tree(full, work);
+	CHECK(change(&r, &request) && r.removed_lists == 2 && r.removed_tracks == 3);
+	CHECK(contents_read(&c, work));
+	CHECK(c.lib.track_count == 1 && c.lib.node_count == 0 && c.lib.history_count == 1 && c.lib.histories[0].id == 1 && c.lib.histories[0].entry_count == 1);
+	CHECK(text_equal(c.lib.device_name, TEXT("Stick")));
+	CHECK(c.lib.has_browse && c.lib.browse.categories[0] == 4 && c.lib.browse.categories[1] == 2 && c.lib.browse.sort_count == 3);
+	contents_free(&c);
+	CHECK(!has(work, "Contents/New/UnknownAlbum/a.mp3", "music a") && has(work, "PIONEER/Artwork/00001/a1.jpg", NULL));
+	copy_tree(work, done);
+	remove_tree(work);
+
+	for (unsigned at = 1; ; at++) {
+		copy_tree(full, work);
+		stop_at = at;
+		step = 0;
+		const bool ok = change(&r, &request);
+		stop_at = 0;
+		if (ok)
+			CHECK(same_tree(work, done));
+		else if (same_tree(work, full))
+			undone++;
+		else
+			CHECK(drive_recover(work) == DRIVE_FINISHED && same_tree(work, done));
+		remove_tree(work);
+		if (ok && at > step)
+			break;
+	}
+	CHECK(undone > 20);
+	remove_tree(done);
+
+	// A history that is not there, and what is not there but does no harm.
+	const uint32_t none = 99;
+	copy_tree(full, work);
+	CHECK(!change(&r, &(struct change_request){ .root = work, .tracks = &track, .track_count = 1, .histories = histories, .history_count = 2 }));
+	CHECK(r.problem == CHANGE_NO_HISTORY && r.removed_tracks == 0 && same_tree(work, full));
+	CHECK(change(&r, &(struct change_request){ .root = work, .tracks = &none, .track_count = 1, .nodes = &none, .node_count = 1 }) && r.removed_tracks == 0 && r.removed_lists == 0);
+
+	// The newer database can still use the files.
+	put(work, "PIONEER/rekordbox/exportLibrary.db", "other");
+	CHECK(change(&r, &(struct change_request){ .root = work, .nodes = &folder, .node_count = 1, .remove_unused = true }) && r.removed_tracks == 2);
+	CHECK(has(work, "Contents/New/UnknownAlbum/a.mp3", "music a"));
+
+	// A damaged database.
+	put(work, "PIONEER/rekordbox/export.pdb", "damaged");
+	CHECK(!change(&r, &(struct change_request){ .root = work }) && r.problem == CHANGE_UNREADABLE);
+	CHECK(has(work, "PIONEER/rekordbox/export.pdb", "damaged") && has(work, ".Recordbox/journal/journal.log", NULL));
+	CHECK(!contents_read(&c, work) && strstr(c.error, "export.pdb"));
+	contents_free(&c);
+	CHECK(!change(&r, &(struct change_request){ .root = "/nonexistent" }) && r.problem == CHANGE_FAILED && strstr(r.error, "/nonexistent"));
+	CHECK(!contents_read(&c, "/nonexistent") && strstr(c.error, "/nonexistent"));
+	contents_free(&c);
+	remove_tree(work);
+	remove_tree(full);
+}
+
 int main(int argc, char **argv)
 {
 	if (argc == 3 && strcmp(argv[1], "make") == 0)
@@ -782,6 +938,8 @@ int main(int argc, char **argv)
 		test_export_failures();
 		test_export_refusals();
 		test_foreign_database();
+		test_old_folder();
+		test_changes();
 		test_notes();
 	}
 	remove_tree(base);

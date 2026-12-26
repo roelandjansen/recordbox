@@ -350,7 +350,7 @@ mod tests {
         for p in [fixtures::DEMO_DB, fixtures::MANY_DB, fixtures::OTHER_DB] {
             let Some(bytes) = fixtures::read(p) else { return };
             let db = crate::export::pdb::Database::parse(bytes).unwrap();
-            for t in crate::export::usb::KEPT_TABLES {
+            for t in crate::export::old_library::KEPT_TABLES {
                 assert!(db.data_pages(t).is_empty(), "{p}: table {t} has rows; its layout can now be studied");
             }
         }

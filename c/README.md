@@ -1,8 +1,9 @@
 # C format library
 
-Reads, checks and writes the files a Pioneer CDJ/XDJ player uses on a USB drive. The Rust app does
-its USB export with it: `app/build.rs` builds the library, and `app/src/export/c_export.rs` calls
-`export_run()`. The app still reads drives, and removes and renames what is on them, with its own code.
+Reads, checks and writes the files a Pioneer CDJ/XDJ player uses on a USB drive. The Rust app reads
+and changes drives with it: `app/build.rs` builds the library, `app/src/export/c_export.rs` calls it
+for an export, and `c_drive.rs` for reading a drive, removing playlists, tracks and histories,
+writing its settings, and recovering a change that was cut short.
 
 | File | Contents |
 |---|---|
@@ -12,6 +13,8 @@ its USB export with it: `app/build.rs` builds the library, and `app/src/export/c
 | `src/analysis.[ch]` | the three analysis files of a track, made from its beats, cues, waveforms and phrases; reading cues |
 | `src/settings.[ch]` | the player settings on a drive: `MYSETTING.DAT` and the other three |
 | `src/drive.[ch]` | changing a drive: copying music, writing files and databases, undoing or finishing a change that was cut short |
+| `src/contents.[ch]` | what is on a drive, to be shown |
+| `src/change.[ch]` | removing playlists, tracks and histories from a drive, and writing its name, colours, menus and player settings |
 | `src/export.[ch]`, `src/records.[ch]` | a complete export: which tracks are new, changed or gone, playlists, My Tags, pictures, and the app's own notes on a drive |
 | `src/buf.[ch]`, `src/text.[ch]`, `src/bytes.h` | byte buffer, UTF-8/UTF-16 text, byte order |
 | `src/rbtool.c` | command-line tool |
@@ -78,8 +81,9 @@ drive_end(&d);          /* without a commit, puts everything back */
 
 Every step is written to a journal on the drive first (`/.Recordbox/journal`). If the program
 stops or the drive is pulled out, the next `drive_begin()` or `drive_recover()` undoes the change,
-or finishes it when the new databases were already complete. The app keeps the same journal, so
-each can recover what the other one left.
+or finishes it when the new databases were already complete.
+
+`change_run()` does all of this for removing something, and `export_run()` for an export.
 
 ## Tests
 
@@ -97,17 +101,19 @@ make parity REKORDCRATE=/path/to/rekordcrate
 
 - `test-files` rebuilds every file and feeds damaged copies to the readers, with the address and
   undefined-behaviour sanitizers on.
-- `parity` runs the app's own code (`pdb.rs`, `device_library.rs`, `anlz.rs`) and the C code on
+- `parity` runs the app's Rust code from before it used the C library (`old_library.rs`, `pdb.rs` and
+  others in `tests/rustref/src`) and the C code on
   the same files and compares rows, strings and complete databases byte for byte: rewritten, and
   built from the library that was read, also with every track as a new one, with texts at the
   limits, and after 120 exports. The same goes
   for My Tags, the analysis files, the settings and the names of files. It also lets each program
   recover a drive the other one left at every step of a change. Last, it does the same series of
   exports with `rbtool`, with the app, and with the export the app had in Rust before
-  (`tests/rustref/src/old_export.rs`), and compares the complete drives after each. It needs cargo.
+  (`old_export.rs`), and compares the complete drives after each. It also takes the same playlists,
+  tracks and histories off a drive with the app and with its earlier code. It needs cargo.
 
 The app's own tests (`cargo test` in `app/`) also stop its export at every step, and check that the
-structs in `c_export.rs` are those of the header files (`tests/layout.c`).
+structs in `c_api.rs` are those of the header files (`tests/layout.c`).
 
 ## Not done yet
 

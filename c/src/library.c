@@ -69,6 +69,20 @@ struct text library_text(struct library *lib, const void *s, size_t len)
 	return (struct text){ p, len };
 }
 
+struct text library_join(struct library *lib, struct text a, struct text b)
+{
+	char *p = b.len < SIZE_MAX - a.len ? take(lib, a.len + b.len + 1) : NULL;
+
+	if (!p)
+		return (struct text){ "", 0 };
+	if (a.len)
+		memcpy(p, a.s, a.len);
+	if (b.len)
+		memcpy(p + a.len, b.s, b.len);
+	p[a.len + b.len] = 0;
+	return (struct text){ p, a.len + b.len };
+}
+
 uint32_t *library_ids(struct library *lib, size_t count)
 {
 	uint32_t *ids;

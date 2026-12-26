@@ -14,8 +14,7 @@
 // drive_begin(), any number of changes, drive_commit(), and drive_end() in any case. Without a
 // successful commit, drive_end() puts everything back. A change that was cut short, by a crash
 // or because the drive was pulled out, is undone or finished by drive_recover(): a journal in
-// /.Recordbox/journal says what was done. The Rust app keeps the same journal, so each can
-// recover what the other one left.
+// /.Recordbox/journal says what was done.
 //
 // Paths on the drive start at its top: "/Contents/Artist/Album/Track.mp3".
 //
@@ -47,6 +46,9 @@ enum drive_recovery {
 //
 // Reading
 //
+
+// Without a change: for this section only.
+bool drive_open(struct drive *d, const char *root);
 
 // Reads both databases into an empty library, which must be freed in any case. A drive without
 // a database gives an empty library.

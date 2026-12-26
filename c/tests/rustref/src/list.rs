@@ -140,7 +140,7 @@ pub fn pictures(dir: &Path) {
         for (name, size) in [("small", 80), ("large", 240)] {
             img.resize_to_fill(size, size, Triangle).to_rgb8().save(dir.join(format!("p{n}_{name}.jpg"))).unwrap();
         }
-        std::fs::write(dir.join(format!("p{n}.key")), crate::usb::hex(crate::journal::sha256_file(&path).unwrap())).unwrap();
+        std::fs::write(dir.join(format!("p{n}.key")), crate::files::hex(crate::files::sha256_file(&path).unwrap())).unwrap();
     }
 }
 

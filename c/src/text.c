@@ -143,3 +143,22 @@ struct text text_trim(struct text t)
 	}
 	return to ? (struct text){ t.s + from, to - from } : (struct text){ 0 };
 }
+
+bool text_starts_with(struct text t, struct text start)
+{
+	return t.len >= start.len && memcmp(t.s, start.s, start.len) == 0;
+}
+
+bool text_ends_with(struct text t, struct text end)
+{
+	return t.len >= end.len && memcmp(t.s + t.len - end.len, end.s, end.len) == 0;
+}
+
+struct text text_extension(struct text name)
+{
+	for (size_t i = name.len; i-- > 1;) {
+		if (name.s[i] == '.')
+			return (struct text){ name.s + i + 1, name.len - i - 1 };
+	}
+	return (struct text){ 0 };
+}

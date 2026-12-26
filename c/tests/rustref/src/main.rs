@@ -1,8 +1,14 @@
-//! The app's own code for the files of a drive, run on a file: the reference for tests/parity.c.
+//! The app's code for the files of a drive, most of it from before it used the C library, run on a file:
+//! the reference for tests/parity.c. And what the app does now, for the comparisons of whole drives.
 
 #[allow(dead_code)]
-#[path = "../../../../app/src/export/pdb.rs"]
 mod pdb;
+
+#[allow(dead_code)]
+mod old_library;
+
+#[allow(dead_code)]
+mod old_drive;
 
 #[allow(dead_code)]
 #[path = "../../../../app/src/export/device_library.rs"]
@@ -13,8 +19,8 @@ mod device_library;
 mod anlz;
 
 #[allow(dead_code)]
-#[path = "../../../../app/src/export/journal.rs"]
-mod journal;
+#[path = "../../../../app/src/export/files.rs"]
+mod files;
 
 #[allow(dead_code)]
 #[path = "../../../../app/src/export/names.rs"]
@@ -34,7 +40,14 @@ mod phrase_mask;
 #[path = "../../../../app/src/export/usb.rs"]
 mod usb;
 
-// What the app does now: the C library, by way of the app's c_export.rs.
+// What the app does now: the C library, by way of these three files.
+#[path = "../../../../app/src/export/c_api.rs"]
+mod c_api;
+
+#[allow(dead_code)]
+#[path = "../../../../app/src/export/c_drive.rs"]
+mod c_drive;
+
 #[path = "../../../../app/src/export/c_export.rs"]
 mod c_export;
 
@@ -72,7 +85,8 @@ mod prefs_bridge {
 
 use anlz::{build_with, parse_cues, pqtz_entries, read_sections, read_valid_section_list, section_list, Overrides};
 use model::{Beat, Cue, CueKind, MeasuredWave, Waveform};
-use device_library::{build_export_ext, build_export_pdb, parse_pdb, read_ext_tags, DeviceLibrary, UsbBrowse};
+use device_library::{DeviceLibrary, UsbBrowse};
+use old_library::{build_export_ext, build_export_pdb, parse_pdb, read_ext_tags};
 use pdb::{Database, TableSpec};
 
 /// The changes tests/parity.c makes to a library, by the same names.
@@ -221,7 +235,7 @@ fn settings(path: &std::path::Path) -> Vec<u8> {
 /// Changes a drive that tests/test_drive.c made, and stops, as if the program had died, before
 /// step `at`, when there are that many.
 fn change_drive(root: &std::path::Path, at: usize) {
-    use journal::*;
+    use old_drive::*;
     let db = root.join("PIONEER/rekordbox");
     let old = std::fs::read(db.join("export.pdb")).unwrap();
     let mut j = Created::begin(root).unwrap();
@@ -288,12 +302,36 @@ fn main() {
             let text = std::fs::read_to_string(&args[3]).unwrap();
             std::process::exit(!list::export(std::path::Path::new(&args[2]), &text, args[1] == "export-app") as i32);
         }
+        // Takes something off a drive, by ids: "list", "list-only", "tracks" or "history".
+        "remove" | "remove-app" => {
+            let root = std::path::Path::new(&args[2]);
+            let ids: Vec<u32> = args[4..].iter().map(|a| a.parse().unwrap()).collect();
+            let app = args[1] == "remove-app";
+            let done = match (args[3].as_str(), app) {
+                ("list" | "list-only", true) => c_drive::remove_node(root, ids[0], args[3] == "list").map(|_| 0),
+                ("list" | "list-only", false) => old_drive::remove_node(root, ids[0], args[3] == "list").map(|_| 0),
+                ("tracks", true) => c_drive::delete_tracks(root, &ids),
+                ("tracks", false) => old_drive::delete_tracks(root, &ids),
+                ("history", true) => c_drive::delete_history(root, ids[0]).map(|_| 0),
+                ("history", false) => old_drive::delete_history(root, ids[0]).map(|_| 0),
+                (other, _) => panic!("unknown removal {other}"),
+            };
+            println!("{done:?}");
+            return;
+        }
+        // Reads a drive both ways.
+        "read-drive" => {
+            let root = std::path::Path::new(&args[2]);
+            let [app, old] = [c_drive::read_device(root), old_drive::read_device(root)].map(|lib| serde_json::to_value(lib.unwrap()).unwrap());
+            println!("{} tracks, {} playlists", old["tracks"].as_object().unwrap().len(), old["nodes"].as_array().unwrap().len());
+            std::process::exit((app != old) as i32);
+        }
         "pictures" => {
             list::pictures(std::path::Path::new(&args[2]));
             return;
         }
         "recover" => {
-            journal::recover_device(std::path::Path::new(&args[2]));
+            old_drive::recover_device(std::path::Path::new(&args[2]));
             return;
         }
         "change" => {

@@ -5,6 +5,8 @@
 //! (flags 0x64) followed by data pages (flags 0x24) whose rows are addressed by row groups of
 //! 16 offsets stored backwards from the end of the page.
 
+use super::names::clip_chars;
+
 pub const PAGE: usize = 4096;
 const HEAP_START: usize = 0x28;
 const GROUP_BYTES: usize = 36;
@@ -20,14 +22,6 @@ pub const MAX_ROW_BYTES: usize = (PAGE - HEAP_START - 6) & !3;
 
 /// Data pages an index page can list.
 const MAX_INDEX_ENTRIES: usize = 0x3ec;
-
-/// `s` cut to at most `max` characters (never inside a character).
-pub fn clip_chars(s: &str, max: usize) -> &str {
-    match s.char_indices().nth(max) {
-        Some((i, _)) => &s[..i],
-        None => s,
-    }
-}
 
 /// Encode a string the way DeviceSQL stores it. Text beyond [`MAX_STRING_CHARS`] is cut, so
 /// the 16-bit length of the long forms can never wrap.

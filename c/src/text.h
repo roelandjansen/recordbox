@@ -35,3 +35,10 @@ uint32_t text_hash(struct text t);
 
 // Without white space at the start and the end.
 struct text text_trim(struct text t);
+
+bool text_starts_with(struct text t, struct text start);
+bool text_ends_with(struct text t, struct text end);
+
+// What is behind the last dot of a file name. A dot at the start does not begin an extension; `s`
+// is NULL when there is none.
+struct text text_extension(struct text name);
