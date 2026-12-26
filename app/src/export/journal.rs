@@ -1,0 +1,341 @@
+//! The journal that keeps a drive whole when an export is stopped, fails or is cut short, and
+//! the ways files get onto a drive.
+
+use super::device_library::{parse_pdb, try_build_export_ext, try_build_export_pdb, DeviceLibrary};
+use anyhow::{anyhow, Result};
+use std::path::{Path, PathBuf};
+
+/// Drives written before the rename keep Recordbox's own data in `/.PrepDeck`: it moves to
+/// `/.Recordbox` (journal, backups, sidecar and cue record included) the first time the drive
+/// is read or written.
+pub fn migrate_app_dir(root: &Path) {
+    let (old, new) = (root.join(".PrepDeck"), root.join(".Recordbox"));
+    if !new.exists() && old.is_dir() {
+        let _ = std::fs::rename(&old, &new);
+        sync_dir(root);
+    }
+}
+
+/// Files this export created. Unless the export commits, they are removed again, so a
+/// stopped or failed export leaves the drive as it was.
+/// Export journal on the drive (`/.Recordbox/journal/journal.log`): every file this export
+/// creates ("C" lines) and, before an existing file is overwritten, a durable copy of its old
+/// bytes ("R" lines). "P" is written once both new databases are fully on the drive. An
+/// export that fails is undone from it at once; one cut short by a crash, power loss or the
+/// drive being pulled is undone (before "P") or finished (after "P") by [`recover_device`]
+/// the next time the drive is seen.
+pub(crate) struct Created {
+    root: PathBuf,
+    dir: PathBuf,
+    log: Option<std::fs::File>,
+    files: Vec<PathBuf>,
+    /// Existing files this export overwrote, with the journal copy of their previous bytes.
+    replaced: Vec<(PathBuf, PathBuf)>,
+    publishing: bool,
+    committed: bool,
+    /// Files to delete after publication ("D" lines).
+    doomed: Vec<PathBuf>,
+}
+
+/// Delete a file and then any folders it leaves empty (never the drive's top-level ones).
+pub(crate) fn remove_file_and_empty_dirs(root: &Path, f: &Path) {
+    if !f.starts_with(root) || std::fs::remove_file(f).is_err() {
+        return;
+    }
+    let keep = [root.to_path_buf(), root.join("Contents"), root.join("PIONEER"), root.join(".PIONEER"), root.join("PIONEER").join("USBANLZ"), root.join("PIONEER").join("Artwork"), root.join(".Recordbox")];
+    let mut dir = f.parent().map(Path::to_path_buf);
+    while let Some(d) = dir {
+        if keep.contains(&d) || !d.starts_with(root) || std::fs::remove_dir(&d).is_err() {
+            break;
+        }
+        dir = d.parent().map(Path::to_path_buf);
+    }
+}
+
+pub(crate) fn journal_dir(root: &Path) -> PathBuf {
+    root.join(".Recordbox").join("journal")
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Fault injection: fail at this journal step (1-based); with `CRASH`, skip the in-process
+    /// rollback as if the program had died there.
+    pub(crate) static FAIL_AT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    pub(crate) static STEP: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    pub(crate) static CRASH: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+pub(crate) fn fault_point() -> Result<()> {
+    #[cfg(test)]
+    {
+        let n = STEP.with(|s| {
+            s.set(s.get() + 1);
+            s.get()
+        });
+        if FAIL_AT.with(|f| f.get()) == n {
+            return Err(anyhow!("injected fault at step {n}"));
+        }
+    }
+    Ok(())
+}
+
+impl Created {
+    pub(crate) fn begin(root: &Path) -> Result<Created> {
+        let dir = journal_dir(root);
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir)?;
+        let log = std::fs::File::create(dir.join("journal.log"))?;
+        let mut c = Created { root: root.to_path_buf(), dir, log: Some(log), files: vec![], replaced: vec![], publishing: false, committed: false, doomed: vec![] };
+        c.line("B", true)?;
+        Ok(c)
+    }
+    fn rel(&self, p: &Path) -> String {
+        p.strip_prefix(&self.root).unwrap_or(p).to_string_lossy().to_string()
+    }
+    fn line(&mut self, l: &str, sync: bool) -> Result<()> {
+        use std::io::Write;
+        fault_point()?;
+        if let Some(f) = self.log.as_mut() {
+            writeln!(f, "{l}")?;
+            if sync {
+                f.sync_all()?;
+            }
+        }
+        fault_point()
+    }
+    /// A new file this export is about to write.
+    pub(crate) fn note_created(&mut self, p: &Path) -> Result<()> {
+        self.files.push(p.to_path_buf());
+        let l = format!("C\t{}", self.rel(p));
+        // Durable before the file exists, so a crash can't leave an unlisted file.
+        self.line(&l, true)
+    }
+    /// About to write `p`: keep a durable copy of what is there now, or note it as new.
+    pub(crate) fn will_replace(&mut self, p: &Path) -> Result<()> {
+        if !p.is_file() {
+            return self.note_created(p);
+        }
+        let backup = self.dir.join(format!("r{}", self.replaced.len()));
+        std::fs::copy(p, &backup)?;
+        std::fs::File::options().write(true).open(&backup)?.sync_all()?;
+        let l = format!("R\t{}\t{}", self.rel(p), backup.file_name().unwrap_or_default().to_string_lossy());
+        self.line(&l, true)?;
+        self.replaced.push((p.to_path_buf(), backup));
+        Ok(())
+    }
+    /// A file to delete once the new databases are published (a removed track's audio,
+    /// analysis and artwork). Listed durably first, so the deletion is finished after a crash.
+    pub(crate) fn will_delete(&mut self, p: &Path) -> Result<()> {
+        let l = format!("D\t{}", self.rel(p));
+        self.doomed.push(p.to_path_buf());
+        self.line(&l, true)
+    }
+    /// Both new databases are on the drive: from here on the export is finished, not undone.
+    pub(crate) fn publishing(&mut self) -> Result<()> {
+        self.line("P", true)?;
+        self.publishing = true;
+        Ok(())
+    }
+    pub(crate) fn finish(&mut self) {
+        for f in std::mem::take(&mut self.doomed) {
+            remove_file_and_empty_dirs(&self.root, &f);
+        }
+        self.committed = true;
+        self.log = None;
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+impl Drop for Created {
+    fn drop(&mut self) {
+        #[cfg(test)]
+        if CRASH.with(|c| c.get()) {
+            return;
+        }
+        if self.committed {
+            return;
+        }
+        self.log = None;
+        let _ = recover_device(&self.root);
+    }
+}
+
+/// Finish or undo an export that did not complete, from the drive's journal. Returns what was
+/// done, or None when there was nothing to recover.
+pub fn recover_device(root: &Path) -> Option<String> {
+    migrate_app_dir(root);
+    let dir = journal_dir(root);
+    let text = std::fs::read_to_string(dir.join("journal.log")).ok()?;
+    let lines: Vec<Vec<&str>> = text.lines().map(|l| l.split('\t').collect()).collect();
+    let rb = root.join("PIONEER").join("rekordbox");
+    let msg = if lines.iter().any(|l| l[0] == "P") {
+        for f in ["export.pdb", "exportExt.pdb"] {
+            if tmp_for(&rb.join(f)).exists() {
+                let _ = publish_tmp(&rb.join(f));
+            }
+        }
+        // Deletions the change had listed (files of removed tracks) are carried out.
+        for l in &lines {
+            if let ["D", path] = l.as_slice() {
+                remove_file_and_empty_dirs(root, &root.join(path));
+            }
+        }
+        "An export to this device that was interrupted has been completed."
+    } else {
+        for l in lines.iter().rev() {
+            match l.as_slice() {
+                ["R", path, backup] => {
+                    if let Ok(b) = std::fs::read(dir.join(backup)) {
+                        let _ = write_atomic(&root.join(path), &b);
+                    }
+                }
+                ["C", path] => {
+                    let p = root.join(path);
+                    let _ = std::fs::remove_file(&p);
+                    // Folders this export created and left empty go too (never the top ones).
+                    let mut dir = p.parent().map(Path::to_path_buf);
+                    while let Some(d) = dir {
+                        if d == root || d == root.join("Contents") || d == root.join("PIONEER") || d == root.join(".Recordbox") || !d.starts_with(root) || std::fs::remove_dir(&d).is_err() {
+                            break;
+                        }
+                        dir = d.parent().map(Path::to_path_buf);
+                    }
+                }
+                _ => {}
+            }
+            // Half-written replacements of any listed file.
+            if let Some(path) = l.get(1) {
+                let _ = std::fs::remove_file(tmp_for(&root.join(path)));
+            }
+        }
+        for f in ["export.pdb", "exportExt.pdb"] {
+            let _ = std::fs::remove_file(tmp_for(&rb.join(f)));
+        }
+        "An export to this device that was interrupted has been undone; the device is as it was before."
+    };
+    let _ = std::fs::remove_dir_all(&dir);
+    Some(msg.to_string())
+}
+
+pub(crate) fn sha256_file(p: &Path) -> Result<[u8; 32]> {
+    use sha2::{Digest, Sha256};
+    use std::io::Read;
+    let mut f = std::fs::File::open(p)?;
+    let mut h = Sha256::new();
+    let mut buf = vec![0u8; 1 << 20];
+    loop {
+        let n = f.read(&mut buf)?;
+        if n == 0 {
+            break;
+        }
+        h.update(&buf[..n]);
+    }
+    Ok(h.finalize().into())
+}
+
+/// Copy the drive's current databases to /.Recordbox/backup before they are replaced,
+/// keeping the five most recent copies.
+pub(crate) fn backup_device_db(root: &Path) {
+    let src = root.join("PIONEER").join("rekordbox");
+    if !src.join("export.pdb").exists() {
+        return;
+    }
+    let dir = root.join(".Recordbox").join("backup");
+    if std::fs::create_dir_all(&dir).is_err() {
+        return;
+    }
+    let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S").to_string();
+    for f in ["export.pdb", "exportExt.pdb"] {
+        if src.join(f).exists() {
+            let _ = std::fs::copy(src.join(f), dir.join(format!("{stamp}-{f}")));
+        }
+    }
+    if let Ok(rd) = std::fs::read_dir(&dir) {
+        let mut stamps: Vec<String> = rd.flatten().filter_map(|e| e.file_name().to_string_lossy().split('-').take(2).collect::<Vec<_>>().join("-").into()).collect();
+        stamps.sort();
+        stamps.dedup();
+        while stamps.len() > 5 {
+            let old = stamps.remove(0);
+            for f in ["export.pdb", "exportExt.pdb"] {
+                let _ = std::fs::remove_file(dir.join(format!("{old}-{f}")));
+            }
+        }
+    }
+}
+
+pub(crate) fn sync_dir(dir: &Path) {
+    if let Ok(f) = std::fs::File::open(dir) {
+        let _ = f.sync_all();
+    }
+}
+
+/// Copy a media file to the drive via a temporary name, flush it to the device and check
+/// that the full length arrived before giving it its final name.
+pub(crate) fn copy_durable(src: &Path, dest: &Path, created: &mut Created) -> Result<()> {
+    let tmp = dest.with_file_name(format!("{}.part", dest.file_name().unwrap_or_default().to_string_lossy()));
+    created.note_created(&tmp)?;
+    let n = std::fs::copy(src, &tmp)?;
+    std::fs::File::options().write(true).open(&tmp)?.sync_all()?;
+    let want = std::fs::metadata(src)?.len();
+    if n != want || std::fs::metadata(&tmp)?.len() != want {
+        return Err(anyhow!("copy of {} is incomplete ({n} of {want} bytes)", src.display()));
+    }
+    // Byte-for-byte check of what reached the drive.
+    if sha256_file(src)? != sha256_file(&tmp)? {
+        return Err(anyhow!("copy of {} does not match the original; the drive may be failing", src.display()));
+    }
+    // An existing file (a changed track copied again) is kept in the journal until the export
+    // commits; a new one is listed so an undone export removes it.
+    created.will_replace(dest)?;
+    std::fs::rename(&tmp, dest)?;
+    if let Some(p) = dest.parent() {
+        sync_dir(p);
+    }
+    Ok(())
+}
+
+/// Write via a temporary file that is flushed to the device before it replaces `path`.
+pub(crate) fn write_atomic(path: &Path, data: &[u8]) -> Result<()> {
+    write_tmp(path, data)?;
+    publish_tmp(path)
+}
+
+pub(crate) fn tmp_for(path: &Path) -> PathBuf {
+    path.with_file_name(format!("{}.tmp_write", path.file_name().unwrap_or_default().to_string_lossy()))
+}
+
+pub(crate) fn write_tmp(path: &Path, data: &[u8]) -> Result<()> {
+    use std::io::Write;
+    let mut f = std::fs::File::create(tmp_for(path))?;
+    f.write_all(data)?;
+    f.sync_all()?;
+    Ok(())
+}
+
+pub(crate) fn publish_tmp(path: &Path) -> Result<()> {
+    std::fs::rename(tmp_for(path), path)?;
+    if let Some(p) = path.parent() {
+        sync_dir(p);
+    }
+    Ok(())
+}
+
+/// Write both databases under the export's journal: fully written and flushed, then "P",
+/// then the two renames.
+pub(crate) fn write_device_journaled(root: &Path, lib: &DeviceLibrary, created: &mut Created) -> Result<()> {
+    let dir = root.join("PIONEER").join("rekordbox");
+    std::fs::create_dir_all(&dir)?;
+    let main = try_build_export_pdb(lib)?;
+    let check = parse_pdb(main.clone())?;
+    if check.tracks.len() != lib.tracks.len() {
+        return Err(anyhow!("internal check failed: wrote {} tracks, read back {}", lib.tracks.len(), check.tracks.len()));
+    }
+    let ext = try_build_export_ext(lib)?;
+    write_tmp(&dir.join("export.pdb"), &main)?;
+    write_tmp(&dir.join("exportExt.pdb"), &ext)?;
+    created.publishing()?;
+    publish_tmp(&dir.join("export.pdb"))?;
+    fault_point()?;
+    publish_tmp(&dir.join("exportExt.pdb"))?;
+    fault_point()
+}

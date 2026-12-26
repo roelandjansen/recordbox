@@ -3,6 +3,8 @@ pub(crate) mod beat_grid;
 pub mod device_import;
 pub mod device_library;
 pub mod hotcue_bank;
+pub mod journal;
+pub mod names;
 pub mod pdb;
 pub mod settings;
 pub mod settings_fields;
