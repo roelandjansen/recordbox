@@ -48,6 +48,10 @@ egui_extras = { version = "0.31.1", default-features = false, features = ["svg"]
 # statically: the app's source is public, so it can be rebuilt against a changed LAME).
 mp3lame-encoder = "0.3"
 
+[build-dependencies]
+# The C library in c/ (see build.rs).
+cc = "1"
+
 [dev-dependencies]
 # Process CPU and peak memory in the offline analysis benchmarks.
 libc = "0.2"

@@ -18,6 +18,9 @@ struct text {
 
 bool text_equal(struct text a, struct text b);
 
+// The same but for upper and lower case, in the Latin, Greek and Cyrillic alphabets.
+bool text_same_letters(struct text a, struct text b);
+
 // Empty, or nothing but white space.
 bool text_blank(struct text t);
 

@@ -28,6 +28,13 @@ struct drive {
 	unsigned saved;			// old files kept in the journal
 	bool failed;
 	char error[DRIVE_PATH + 256];	// what went wrong first
+
+	//
+	// Changes how the path of a new file is spelled, on drives where names have another form than
+	// NFC, as HFS+. Optional; to be set after drive_begin().
+	//
+	void (*spell)(void *context, struct buf *path);
+	void *spell_context;
 };
 
 enum drive_recovery {
@@ -91,7 +98,10 @@ void drive_media_folder(struct buf *out, struct text artist, struct text album);
 // when `n` is not 0.
 void drive_media_name(struct buf *out, struct text name, unsigned n);
 
-// The two together, for a name that is still free on the drive: what was named before must have
+// Appends both, spelled as the drive has them.
+void drive_media_path(const struct drive *d, struct buf *out, struct text artist, struct text album, struct text name, unsigned n);
+
+// The same, for a name that is still free on the drive: what was named before must have
 // been written. The same goes for the analysis files below.
 bool drive_new_media_path(struct drive *d, struct buf *out, struct text artist, struct text album, struct text name);
 

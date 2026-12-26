@@ -34,6 +34,13 @@ mod phrase_mask;
 #[path = "../../../../app/src/export/usb.rs"]
 mod usb;
 
+// What the app does now: the C library, by way of the app's c_export.rs.
+#[path = "../../../../app/src/export/c_export.rs"]
+mod c_export;
+
+#[allow(dead_code)]
+mod old_export;
+
 mod phrase {
     pub use crate::list::stand_ins::phrase_analysis::*;
     pub use crate::phrase_mask::*;
@@ -277,9 +284,9 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     // These work on a drive, not on a file.
     match args[1].as_str() {
-        "export" => {
+        "export" | "export-app" => {
             let text = std::fs::read_to_string(&args[3]).unwrap();
-            std::process::exit(!list::export(std::path::Path::new(&args[2]), &text) as i32);
+            std::process::exit(!list::export(std::path::Path::new(&args[2]), &text, args[1] == "export-app") as i32);
         }
         "pictures" => {
             list::pictures(std::path::Path::new(&args[2]));

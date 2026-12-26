@@ -1027,6 +1027,21 @@ void drive_media_name(struct buf *out, struct text name, unsigned n)
 	buf_add(out, extension.s, extension.len);
 }
 
+void drive_media_path(const struct drive *d, struct buf *out, struct text artist, struct text album, struct text name, unsigned n)
+{
+	struct buf path = { 0 };
+
+	drive_media_folder(&path, artist, album);
+	buf_add_u8(&path, '/');
+	drive_media_name(&path, name, n);
+	if (d->spell && !path.failed)
+		d->spell(d->spell_context, &path);
+	buf_add(out, path.data, path.len);
+	if (path.failed)
+		out->failed = true;
+	buf_free(&path);
+}
+
 bool drive_new_media_path(struct drive *d, struct buf *out, struct text artist, struct text album, struct text name)
 {
 	const size_t from = out->len;
@@ -1037,9 +1052,7 @@ bool drive_new_media_path(struct drive *d, struct buf *out, struct text artist, 
 		struct path p;
 
 		out->len = from;
-		drive_media_folder(out, artist, album);
-		buf_add_u8(out, '/');
-		drive_media_name(out, name, n);
+		drive_media_path(d, out, artist, album, name, n);
 		errno = ENOMEM;
 		if (out->failed || !make_path(&p, "%s%.*s", d->root, (int)(out->len - from), (const char *)out->data + from))
 			return fail(d, "%.*s", (int)(name.len < 1000 ? name.len : 1000), name.s);

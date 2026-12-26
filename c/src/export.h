@@ -17,8 +17,9 @@
 // Which file of the computer a track on the drive came from is noted in /.Recordbox, as the app
 // does. A track that rekordbox put there is recognised by its name, folder and size.
 //
-// All texts are UTF-8 in the composed form (NFC), and stay in use until export_run() returns.
-// Drives with FAT32 and exFAT are supported.
+// All texts are UTF-8 in the composed form (NFC), except for `file`, and stay in use until
+// export_run() returns.
+// Drives with FAT32 and exFAT are supported, and with HFS+ when `spell` gives its form of names.
 //
 
 struct export_tag {
@@ -42,6 +43,7 @@ struct export_picture {
 struct export_track {
 	int64_t id;			// in the library of the computer; each one once
 	const char *file;		// the audio file on the computer
+	struct text name;		// its name on the drive, when that is not the same
 
 	//
 	// Names, texts and numbers. These are not used, but found out: id, file_size, file_type,
@@ -105,10 +107,27 @@ struct export_request {
 	bool remove_unused;		// and their tracks, when these are in no other playlist
 
 	//
-	// Called before every track, with `total` at the end. false stops the export.
+	// Optional: what is large can be given when it is needed. `load` is called once for a track that
+	// goes to the drive, and fills in its `analysis`, `embedding` and `picture.key`; `load_picture`
+	// when the drive does not have the picture with this key, and fills in `small` and `large`. The
+	// bytes must stay until the next call. `index` is the place in `tracks`. false stops the export;
+	// a picture can be left empty.
+	//
+	bool (*load)(void *context, size_t index, struct export_track *track);
+	bool (*load_picture)(void *context, size_t index, struct export_picture *picture);
+
+	//
+	// Optional, for drives with other forms of names than NFC: see struct drive, and whether two paths
+	// are the same file (default: when their letters are, but for upper and lower case).
+	//
+	void (*spell)(void *context, struct buf *path);
+	bool (*same_path)(void *context, struct text a, struct text b);
+
+	//
+	// Optional. Called before every track, by id, with `total` at the end. false stops the export.
 	//
 	bool (*progress)(void *context, size_t done, size_t total);
-	void *context;
+	void *context;			// for all of these
 };
 
 enum export_skip {

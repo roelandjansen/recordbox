@@ -1,7 +1,8 @@
 # C format library
 
-Reads, checks and writes the files a Pioneer CDJ/XDJ player uses on a USB drive. The Rust app
-does not use it; it is a separate first step towards C, checked against the app's own code.
+Reads, checks and writes the files a Pioneer CDJ/XDJ player uses on a USB drive. The Rust app does
+its USB export with it: `app/build.rs` builds the library, and `app/src/export/c_export.rs` calls
+`export_run()`. The app still reads drives, and removes and renames what is on them, with its own code.
 
 | File | Contents |
 |---|---|
@@ -101,8 +102,12 @@ make parity REKORDCRATE=/path/to/rekordcrate
   built from the library that was read, also with every track as a new one, with texts at the
   limits, and after 120 exports. The same goes
   for My Tags, the analysis files, the settings and the names of files. It also lets each program
-  recover a drive the other one left at every step of a change, and does the same series of exports
-  with both (the app's `usb.rs`), comparing the complete drives after each. It needs cargo.
+  recover a drive the other one left at every step of a change. Last, it does the same series of
+  exports with `rbtool`, with the app, and with the export the app had in Rust before
+  (`tests/rustref/src/old_export.rs`), and compares the complete drives after each. It needs cargo.
+
+The app's own tests (`cargo test` in `app/`) also stop its export at every step, and check that the
+structs in `c_export.rs` are those of the header files (`tests/layout.c`).
 
 ## Not done yet
 
@@ -111,7 +116,8 @@ make parity REKORDCRATE=/path/to/rekordcrate
   versions of the app; it reports an error when a waveform is missing.
 - Making pictures smaller, which needs an image library: an export takes them in the two sizes a
   drive has
-- Drives with HFS+, which spell names in another way
+- The spelling of names on HFS+: the app does that for the library (`spell` in `export.h`); `rbtool`
+  cannot use such drives
 
 ## Licence
 

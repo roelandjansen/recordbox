@@ -849,6 +849,50 @@ pub fn build_with(usb_path: &str, beats: &[Beat], wave: &Waveform, cues: &[Cue],
     AnlzFiles { dat: file(dat), ext: file(ext), ex2: file(ex2) }
 }
 
+/// A file of rekordbox's own analysis as it goes to a drive: whole sections only, and vocal levels
+/// scrambled as rekordbox does. Empty when it is no analysis file.
+pub fn for_device(path: &std::path::Path, without_phrases: bool) -> Vec<u8> {
+    let mut list = read_section_list(path);
+    if without_phrases {
+        list.retain(|(tag, _)| tag != "PSSI");
+    }
+    if list.is_empty() {
+        return vec![];
+    }
+    for (_, s) in list.iter_mut().filter(|(tag, _)| tag == "PVDI") {
+        scramble_pvdi(s);
+    }
+    file(list.into_iter().map(|(_, s)| s).collect())
+}
+
+/// The bodies of the waveform sections made from Recordbox's own analysis, by tag, for the ones
+/// that are `wanted`.
+pub fn own_waves(wave: &Waveform, raw_samples: u64, sample_rate: u32, wanted: &dyn Fn(&str) -> bool) -> std::collections::HashMap<&'static str, Vec<u8>> {
+    let frames = if wave.measured.is_some() { vec![] } else { padded_frames(wave, raw_samples, sample_rate) };
+    let make = |tag: &str| match wave.measured.as_deref() {
+        Some(w) => measured_section(w, tag),
+        None => Some(match tag {
+            "PWAV" => pwav(wave),
+            "PWV2" => pwv2(wave),
+            "PWV3" => pwv3(&frames),
+            "PWV4" => pwv4(wave),
+            "PWV5" => pwv5(&frames),
+            "PWV6" => pwv6(wave),
+            "PWV7" => pwv7(&frames),
+            _ => pwvc(),
+        }),
+    };
+    ["PWAV", "PWV2", "PWV3", "PWV4", "PWV5", "PWV6", "PWV7", "PWVC"]
+        .into_iter()
+        .filter(|tag| wanted(tag))
+        .filter_map(|tag| {
+            let s = make(tag)?;
+            let header = u32::from_be_bytes([s[4], s[5], s[6], s[7]]) as usize;
+            Some((tag, s[header..].to_vec()))
+        })
+        .collect()
+}
+
 /// Folder for a track's analysis files, from its media path on the drive (hash recovered from
 /// the original; reproduces real exports, see MECHANICS.md).
 pub fn anlz_folder(usb_path: &str) -> String {

@@ -21,12 +21,17 @@ pub(crate) fn sanitize_fs(s: &str, decomposed: bool) -> String {
     let s: String = s.nfc().collect();
     let out = sanitize_nfc(&s);
     if decomposed {
-        // HFS+ uses Apple's variant of NFD, which leaves U+2000–2FFF, U+F900–FAFF and
-        // U+2F800–2FAFF composed.
-        out.chars().flat_map(|c| if matches!(c as u32, 0x2000..=0x2fff | 0xf900..=0xfaff | 0x2f800..=0x2faff) { vec![c] } else { c.to_string().nfd().collect() }).collect()
+        decompose(&out)
     } else {
         out
     }
+}
+
+/// The spelling of HFS+: Apple's variant of NFD, which leaves U+2000–2FFF, U+F900–FAFF and
+/// U+2F800–2FAFF composed.
+pub(crate) fn decompose(s: &str) -> String {
+    use unicode_normalization::UnicodeNormalization;
+    s.chars().flat_map(|c| if matches!(c as u32, 0x2000..=0x2fff | 0xf900..=0xfaff | 0x2f800..=0x2faff) { vec![c] } else { c.to_string().nfd().collect() }).collect()
 }
 
 pub(crate) fn sanitize_nfc(s: &str) -> String {

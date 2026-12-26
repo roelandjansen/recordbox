@@ -3515,6 +3515,7 @@ dependencies = [
  "arboard",
  "candle-core",
  "candle-nn",
+ "cc",
  "chrono",
  "cpal",
  "crossbeam-channel",

@@ -2,7 +2,7 @@
 //! rest of the app are stand-ins: every track of a list has its analysis already.
 
 use crate::model::*;
-use crate::usb::{run_export, ExportNode, ExportRequest, ExportTrack};
+use crate::usb::{ExportNode, ExportRequest, ExportTrack};
 use std::path::{Path, PathBuf};
 
 fn grid(base: &Path, bpm100: f64) -> BeatGrid {
@@ -117,7 +117,9 @@ pub fn read_list(root: &Path, text: &str) -> ExportRequest {
     req
 }
 
-pub fn export(root: &Path, text: &str) -> bool {
+/// Runs the old export in Rust, or the app's present one.
+pub fn export(root: &Path, text: &str, app: bool) -> bool {
+    let run_export = if app { crate::usb::run_export } else { crate::old_export::run_export };
     match run_export(read_list(root, text), &|_| {}, &std::sync::atomic::AtomicBool::new(false)) {
         Ok(m) => println!("{m}"),
         Err(e) => {

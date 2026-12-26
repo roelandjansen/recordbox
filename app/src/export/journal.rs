@@ -79,6 +79,19 @@ pub(crate) fn fault_point() -> Result<()> {
     Ok(())
 }
 
+/// The same for the C library: true lets the step fail. After a crash nothing more is done, so
+/// then all later steps fail as well.
+#[cfg(debug_assertions)]
+pub(crate) fn c_fault_point() -> bool {
+    #[cfg(test)]
+    {
+        let crashed = CRASH.with(|c| c.get()) && (1..=STEP.with(|s| s.get())).contains(&FAIL_AT.with(|f| f.get()));
+        crashed || fault_point().is_err()
+    }
+    #[cfg(not(test))]
+    false
+}
+
 impl Created {
     pub(crate) fn begin(root: &Path) -> Result<Created> {
         let dir = journal_dir(root);

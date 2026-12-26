@@ -538,8 +538,23 @@ fn a8_track_row_values() {
     assert!((12_950..=13_050).contains(&t), "average of one minute at 120 and one at 140 is 130, got {t}");
     assert_eq!(row_tempo(Some(&BeatGrid::constant(0.0, 128.0, 1)), 200.0, 0.0), 12_800);
     assert_eq!(row_tempo(None, 200.0, 99.5), 9_950);
-    for (given, want) in [("2024-04-17", "2024-04-17"), ("2024/4/7", "2024-04-07"), ("2024-04-17T10:22:01Z", "2024-04-17"), ("20240417", "2024-04-17"), ("2024", ""), ("", ""), ("next year", ""), ("2024-13-40", ""), ("日付２０２４", "")] {
-        assert_eq!(normalize_date(given), want, "{given:?}");
+    // Dates as the export writes them: a full date or nothing.
+    let dates = [("2024-04-17", "2024-04-17"), ("2024/4/7", "2024-04-07"), ("2024-04-17T10:22:01Z", "2024-04-17"), ("20240417", "2024-04-17"), ("2024", ""), ("", ""), ("next year", ""), ("2024-13-40", ""), ("日付２０２４", "")];
+    let one = demo_tracks(&src_dir(), 1).remove(&1).unwrap();
+    let mut tracks = HashMap::new();
+    for (i, (given, _)) in dates.iter().enumerate() {
+        let mut et = one.clone();
+        et.track.id = i as i64 + 1;
+        et.track.title = given.to_string();
+        et.track.release_date = given.to_string();
+        tracks.insert(et.track.id, et);
+    }
+    let root = scratch("dates");
+    export(request(&root, &tracks, vec![]));
+    let lib = read_device(&root).unwrap();
+    assert_eq!(lib.tracks.len(), dates.len());
+    for (t, (given, want)) in lib.tracks.values().zip(dates) {
+        assert_eq!(t.release_date, want, "{given:?}");
     }
     let mut tr = Track { key: 4, ..Default::default() };
     let classic = key_name(4, false);
@@ -557,8 +572,9 @@ fn a8_track_row_values() {
         for k in ["Emin", "Dm", "7m", "2d"] {
             assert!(keys.contains(k), "{k}");
         }
-        assert!(lib.tracks.values().all(|t| t.release_date.is_empty() || normalize_date(&t.release_date) == t.release_date));
-        assert!(lib.tracks.values().all(|t| normalize_date(&t.date_added) == t.date_added));
+        let full = |d: &str| d.len() == 10 && d.bytes().enumerate().all(|(i, c)| if i == 4 || i == 7 { c == b'-' } else { c.is_ascii_digit() });
+        assert!(lib.tracks.values().all(|t| t.release_date.is_empty() || full(&t.release_date)));
+        assert!(lib.tracks.values().all(|t| full(&t.date_added)));
         // Newest fixtures: slot 3 is "1" in all but one row, slot 6 is "ON" in every row.
         assert!(lib.tracks.values().filter(|t| t.raw_strings[3] == "1").count() >= lib.tracks.len() - 1);
         assert!(lib.tracks.values().all(|t| t.raw_strings[6] == "ON"));
@@ -638,21 +654,6 @@ fn a10_same_named_sibling_playlists_stay_distinct() {
 
 #[test]
 fn a11_fat32_limits_apply_to_fat32_only() {
-    let root = scratch("fat");
-    let mut seen = HashMap::new();
-    let ok = "/Contents/Artist/Album/track.wav";
-    assert_eq!(fat32_reason(&root, ok, 1_000, &mut seen), None);
-    assert!(fat32_reason(&root, ok, 5_000_000_000, &mut seen).unwrap().contains("4 GB"));
-    let long = format!("/Contents/{}/{}/{}.wav", "a".repeat(120), "b".repeat(120), "c".repeat(40));
-    assert!(fat32_reason(&root, &long, 1_000, &mut seen).unwrap().contains("255 characters"));
-    // A folder that already uses all its directory entries.
-    let dir = root.join("Contents/Full/Album");
-    seen.insert(dir, FAT_DIR_MAX_ENTRIES - 2);
-    assert!(fat32_reason(&root, "/Contents/Full/Album/one more track.wav", 1_000, &mut seen).unwrap().contains("full"));
-    // Each accepted file is counted (name of 9 characters: one short + one long entry).
-    let mut seen = HashMap::new();
-    assert_eq!(fat32_reason(&root, ok, 1_000, &mut seen), None);
-    assert_eq!(seen.values().next(), Some(&(2 + 2)));
     // The export names the reason per track on FAT32, and exports the same track elsewhere.
     let mut tracks = demo_tracks(&src_dir(), 1);
     tracks.get_mut(&1).unwrap().track.artist = "Full".into();
@@ -660,9 +661,24 @@ fn a11_fat32_limits_apply_to_fat32_only() {
     let fat = scratch("fat_drive");
     let dir = fat.join("Contents/Full/Album");
     std::fs::create_dir_all(&dir).unwrap();
-    // 5,042 files with 255-character names use 21 entries each: more than 65,536 with one more.
-    // Creating that many files would be slow; the limit itself is covered above, so here only
-    // the wiring is checked with the size rule through a sparse 4 GB + 1 file.
+    // A folder has 65,536 places, two of them for itself. A name of 255 characters takes 21 and one of
+    // 156 takes 13, which leaves one: every file needs at least two.
+    for n in 0..3_120 {
+        std::fs::File::create(dir.join(format!("{n:0>255}"))).unwrap();
+    }
+    std::fs::File::create(dir.join("x".repeat(156))).unwrap();
+    let nodes = || vec![playlist(1, "Set", vec![1])];
+    let msg = export(ExportRequest { fs: "msdos".into(), ..request(&fat, &tracks, nodes()) });
+    assert!(msg.contains("its folder on the drive is full"), "{msg}");
+    assert!(read_device(&fat).unwrap().tracks.is_empty());
+    // One name less leaves room.
+    for n in 0..2 {
+        std::fs::remove_file(dir.join(format!("{n:0>255}"))).unwrap();
+    }
+    let msg = export(ExportRequest { fs: "msdos".into(), ..request(&fat, &tracks, nodes()) });
+    assert!(!msg.contains("not exported"), "{msg}");
+    std::fs::remove_dir_all(&fat).unwrap();
+    let fat = scratch("fat_size");
     let big = src_dir().join("a11-big.wav");
     let f = std::fs::File::create(&big).unwrap();
     f.set_len(u32::MAX as u64 + 1).unwrap();
@@ -710,10 +726,7 @@ fn a12_long_my_tag_names_are_cut_to_fit_their_row() {
 
 #[test]
 fn a13_identical_artwork_is_shared_and_folders_roll_over() {
-    assert_eq!(artwork_rel(1), "/PIONEER/Artwork/00001/a1.jpg");
-    assert_eq!(artwork_rel(19), "/PIONEER/Artwork/00001/a19.jpg");
-    assert_eq!(artwork_rel(20), "/PIONEER/Artwork/00002/a20.jpg");
-    assert_eq!(artwork_rel(2210), "/PIONEER/Artwork/00111/a2210.jpg");
+    let artwork_rel = |n: u32| format!("/PIONEER/Artwork/{:05}/a{n}.jpg", n / 20 + 1);
     // Every artwork path of the real 2,178-picture export follows the rule.
     if let Some(bytes) = num_rows_pdb() {
         let db = Database::parse(bytes).unwrap();

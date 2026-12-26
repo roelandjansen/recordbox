@@ -19,6 +19,8 @@
 #define NODES "/.Recordbox/nodes.json"
 #define ONELIBRARY "/PIONEER/rekordbox/exportLibrary.db"
 
+#define STOPPED "the export was stopped"
+
 #define MAX_NODES 1000
 #define MAX_LABEL 63
 #define MAX_KEY 31
@@ -83,9 +85,9 @@ const char *export_skip_text(enum export_skip reason)
 	case EXPORT_FILE_SIZE:
 		return "larger than 4 GB, too big for a FAT32 drive";
 	case EXPORT_PATH_LENGTH:
-		return "path longer than 255 characters, too long for a FAT32 drive";
+		return "path longer than 255 characters, too long for players reading a FAT32 drive";
 	case EXPORT_FOLDER_FULL:
-		return "its folder on the drive is full";
+		return "its folder on the drive is full (a FAT32 folder holds 65,536 entries)";
 	case EXPORT_NO_WAVEFORM:
 		return "no waveforms; it has to be analysed first";
 	}
@@ -160,22 +162,6 @@ static bool ends_with(struct text t, struct text end)
 	return t.len >= end.len && memcmp(t.s + t.len - end.len, end.s, end.len) == 0;
 }
 
-static char lower(char c)
-{
-	return c >= 'A' && c <= 'Z' ? (char)(c | 0x20) : c;
-}
-
-static bool same_letters(struct text a, struct text b)
-{
-	if (a.len != b.len)
-		return false;
-	for (size_t i = 0; i < a.len; i++) {
-		if (lower(a.s[i]) != lower(b.s[i]))
-			return false;
-	}
-	return true;
-}
-
 static struct text extension(struct text file)
 {
 	const struct text name = text_file_name(file);
@@ -187,9 +173,15 @@ static struct text extension(struct text file)
 	return (struct text){ 0 };
 }
 
+// The name of a track's file, for the drive.
+static struct text name_of(const struct export_track *t)
+{
+	return t->name.len ? t->name : text_file_name(text_of(t->file));
+}
+
 static struct text title_of(const struct export_track *t)
 {
-	struct text name = text_file_name(text_of(t->file));
+	struct text name = name_of(t);
 	const struct text ext = extension(name);
 
 	if (!text_blank(t->info.title))
@@ -211,7 +203,7 @@ static uint16_t file_type(struct text ext)
 	};
 
 	for (size_t i = 0; i < sizeof(types) / sizeof(*types); i++) {
-		if (same_letters(ext, types[i].ext))
+		if (text_same_letters(ext, types[i].ext))
 			return types[i].type;
 	}
 	return 0;
@@ -462,22 +454,21 @@ static void set_tags(struct job *j, struct lib_track *row, const struct export_t
 
 #define NOT_FOUND SIZE_MAX
 
+static bool same_path(const struct job *j, struct text a, struct text b)
+{
+	return j->req->same_path ? j->req->same_path(j->req->context, a, b) : text_same_letters(a, b);
+}
+
 // Whether rekordbox would have given this file the path of a row, with a number or without.
 static bool same_name(struct job *j, const struct export_track *t, struct text path)
 {
 	struct buf b = { 0 };
 	bool same = false;
 
-	drive_media_folder(&b, t->info.artist, t->info.album);
-	buf_add_u8(&b, '/');
-
-	const size_t folder = b.len;
-	if (!b.failed && path.len > folder && same_letters((struct text){ path.s, folder }, buf_text(&b))) {
-		for (unsigned n = 0; n < 100 && !same; n++) {
-			b.len = folder;
-			drive_media_name(&b, text_file_name(text_of(t->file)), n);
-			same = !b.failed && same_letters(path, buf_text(&b));
-		}
+	for (unsigned n = 0; n < 100 && !same && !b.failed; n++) {
+		b.len = 0;
+		drive_media_path(&j->drive, &b, t->info.artist, t->info.album, name_of(t), n);
+		same = !b.failed && same_path(j, path, buf_text(&b));
 	}
 	if (b.failed)
 		j->lib.failed = true;
@@ -503,11 +494,11 @@ static size_t find_foreign(struct job *j, const struct export_track *t, uint64_t
 			continue;
 		any = i;
 		count++;
-		if (!same_letters(text_trim(row->title), title))
+		if (!text_same_letters(text_trim(row->title), title))
 			continue;
 		if (by_title == NOT_FOUND)
 			by_title = i;
-		if (both == NOT_FOUND && same_letters(text_trim(row->artist), artist))
+		if (both == NOT_FOUND && text_same_letters(text_trim(row->artist), artist))
 			both = i;
 	}
 	if (both != NOT_FOUND)
@@ -647,26 +638,29 @@ static bool is_shared(const struct job *j, struct text picture, uint32_t id)
 
 // One file for each picture: the tracks of an album share it. `path` is the track's present
 // one, and is replaced.
-static bool set_picture(struct job *j, const struct export_picture *p, uint32_t id, struct text *path)
+static bool set_picture(struct job *j, size_t index, const struct export_picture *from, uint32_t id, struct text *path)
 {
-	const struct text *known = p->key.len ? records_find(&j->pictures, p->key) : NULL;
+	struct export_picture p = *from;
+	const struct text *known = p.key.len ? records_find(&j->pictures, p.key) : NULL;
 
 	if (known && drive_look(&j->drive, *known) == DRIVE_PRESENT) {
 		*path = *known;
 		return true;
 	}
-	if (!p->small.len || !p->large.len)
+	if (p.key.len && j->req->load_picture && !j->req->load_picture(j->req->context, index, &p))
+		return fail(j, STOPPED);
+	if (!p.small.len || !p.large.len)
 		return true;
 	if (!starts_with(*path, TEXT(PICTURE_FOLDER)) || drive_look(&j->drive, *path) == DRIVE_BAD_PATH || is_shared(j, *path, id))
 		*path = new_picture_path(j);
-	if (!write_bytes(j, *path, p->small) || !write_bytes(j, large_picture(j, *path), p->large))
+	if (!write_bytes(j, *path, p.small) || !write_bytes(j, large_picture(j, *path), p.large))
 		return false;
 	for (size_t i = j->pictures.count; i-- > 0;) {
 		if (text_equal(j->pictures.list[i].value, *path))
 			records_remove(&j->pictures, i);
 	}
-	if (p->key.len)
-		records_set(&j->pictures, &j->lib, p->key, *path);
+	if (p.key.len)
+		records_set(&j->pictures, &j->lib, library_text(&j->lib, p.key.s, p.key.len), *path);
 	return true;
 }
 
@@ -785,7 +779,7 @@ static void count_export(struct job *j, struct text *count)
 	*count = library_text(&j->lib, s, (size_t)len);
 }
 
-static bool set_row(struct job *j, const struct export_track *t, size_t at, uint32_t id, struct text path, struct text base)
+static bool set_row(struct job *j, size_t index, const struct export_track *t, size_t at, uint32_t id, struct text path, struct text base)
 {
 	const struct lib_track old = j->lib.tracks[at];
 	const struct text full = joined(j, text_of(j->drive.root), path);
@@ -815,7 +809,7 @@ static bool set_row(struct job *j, const struct export_track *t, size_t at, uint
 	if (row.from_drive)
 		count_export(j, &row.drive_texts[2]);
 	set_tags(j, &row, t);
-	if (!good(j) || !set_picture(j, &t->picture, id, &row.artwork_path))
+	if (!good(j) || !set_picture(j, index, &t->picture, id, &row.artwork_path))
 		return good(j);
 	if (stat(full.s, &st) != 0)
 		return fail(j, "a file that was copied is gone");
@@ -862,7 +856,7 @@ static bool add_track(struct job *j, size_t index)
 	if (present == DRIVE_BAD_PATH) {
 		struct buf b = { 0 };
 
-		if (!drive_new_media_path(&j->drive, &b, t->info.artist, t->info.album, file)) {
+		if (!drive_new_media_path(&j->drive, &b, t->info.artist, t->info.album, name_of(t))) {
 			buf_free(&b);
 			return good(j);
 		}
@@ -874,9 +868,13 @@ static bool add_track(struct job *j, size_t index)
 			return skip(j, t, limit);
 	}
 
+	struct export_track loaded = *t;
+	if (j->req->load && !j->req->load(j->req->context, index, &loaded))
+		return fail(j, STOPPED);
+
 	// Before the copy, which takes longer and is of no use without it.
 	struct buf files[ANALYSIS_FILES] = { { 0 } };
-	const enum anlz_status status = make_analysis(j, files, t, path, base);
+	const enum anlz_status status = make_analysis(j, files, &loaded, path, base);
 	bool ok = status == ANLZ_OK && good(j);
 	if (ok && (present != DRIVE_PRESENT || (j->req->copy_changed && changed(j, &st, path)))) {
 		ok = drive_copy(&j->drive, t->file, joined(j, path, TEXT("")).s);
@@ -884,7 +882,7 @@ static bool add_track(struct job *j, size_t index)
 	} else {
 		j->report->updated += ok;
 	}
-	ok = ok && write_analysis(j, files, t, path, &base);
+	ok = ok && write_analysis(j, files, &loaded, path, &base);
 	for (size_t i = 0; i < ANALYSIS_FILES; i++)
 		buf_free(&files[i]);
 	if (status == ANLZ_ERR_WAVE)
@@ -911,7 +909,7 @@ static bool add_track(struct job *j, size_t index)
 	j->taken[at] = true;
 	j->sources[at] = file;
 	j->ids[index] = id;
-	return set_row(j, t, at, id, path, base);
+	return set_row(j, index, &loaded, at, id, path, base);
 }
 
 // ---------------------------------------------------------------------------------------
@@ -1047,7 +1045,7 @@ static bool set_nodes(struct job *j)
 static bool file_in_use(const struct job *j, struct text path)
 {
 	for (size_t i = 0; i < j->lib.track_count; i++) {
-		if (same_letters(j->lib.tracks[i].file_path, path))
+		if (same_path(j, j->lib.tracks[i].file_path, path))
 			return true;
 	}
 	return false;
@@ -1233,7 +1231,7 @@ static bool go_on(struct job *j, size_t done)
 {
 	const struct export_request *r = j->req;
 
-	return !r->progress || r->progress(r->context, done, r->track_count) || fail(j, "the export was stopped");
+	return !r->progress || r->progress(r->context, done, r->track_count) || fail(j, STOPPED);
 }
 
 static bool sort_tracks(struct job *j)
@@ -1263,7 +1261,11 @@ static bool run(struct job *j)
 
 	if (!sort_tracks(j))
 		return false;
-	if (!drive_begin(&j->drive, r->root) || !read_drive(j) || !enough_space(j))
+	if (!drive_begin(&j->drive, r->root))
+		return good(j) && false;
+	j->drive.spell = r->spell;
+	j->drive.spell_context = r->context;
+	if (!read_drive(j) || !enough_space(j))
 		return good(j) && false;
 	j->report->onelibrary = drive_look(&j->drive, TEXT(ONELIBRARY)) == DRIVE_PRESENT;
 	set_categories(j);

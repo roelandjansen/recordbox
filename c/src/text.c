@@ -9,6 +9,44 @@ bool text_equal(struct text a, struct text b)
 	return a.len == b.len && (a.len == 0 || memcmp(a.s, b.s, a.len) == 0);
 }
 
+// The small letter of a capital, for letters whose two forms have the same length in UTF-8.
+static uint32_t small_letter(uint32_t c)
+{
+	if ((c >= 'A' && c <= 'Z') || (c >= 0xc0 && c <= 0xde && c != 0xd7))
+		return c + 0x20;
+	if (c == 0x178)
+		return 0xff;
+	// Pairs of a capital and its small letter; the capital has the even number, or the odd one.
+	if ((c >= 0x100 && c <= 0x137 && c != 0x130 && c != 0x131) || (c >= 0x14a && c <= 0x177) || (c >= 0x218 && c <= 0x21b) ||
+	    (c >= 0x460 && c <= 0x481) || (c >= 0x48a && c <= 0x4bf) || (c >= 0x4d0 && c <= 0x52f) || (c >= 0x1e00 && c <= 0x1e95) || (c >= 0x1ea0 && c <= 0x1eff))
+		return c | 1;
+	if ((c >= 0x139 && c <= 0x148) || (c >= 0x179 && c <= 0x17e))
+		return c + (c & 1);
+	if ((c >= 0x391 && c <= 0x3ab && c != 0x3a2) || (c >= 0x410 && c <= 0x42f))
+		return c + 0x20;
+	if (c >= 0x400 && c <= 0x40f)
+		return c + 0x50;
+	return c;
+}
+
+bool text_same_letters(struct text a, struct text b)
+{
+	if (a.len != b.len)
+		return false;
+	for (size_t at = 0; at < a.len;) {
+		uint32_t x;
+		uint32_t y;
+		size_t bad;
+		const size_t n = utf8_decode((const uint8_t *)a.s + at, a.len - at, &x, &bad);
+		const size_t m = utf8_decode((const uint8_t *)b.s + at, b.len - at, &y, &bad);
+
+		if (n != m || (n ? small_letter(x) != small_letter(y) : a.s[at] != b.s[at]))
+			return false;
+		at += n ? n : 1;
+	}
+	return true;
+}
+
 // Unicode's White_Space property.
 static bool is_space(uint32_t c)
 {

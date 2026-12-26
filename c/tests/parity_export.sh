@@ -2,8 +2,8 @@
 set -euo pipefail
 
 #
-# Lets the C code and the app's own code do the same exports, one after the other on the same
-# drive, and compares the whole drives after each.
+# Lets rbtool, the app and the export the app had in Rust do the same exports, one after the other
+# on the same drive, and compares the whole drives after each.
 # usage: tests/parity_export.sh RBTOOL_BINARY RUSTREF_BINARY REKORDCRATE_DATA_DIR
 #
 
@@ -72,7 +72,7 @@ picture() {
 }
 
 #
-# Does one export with both programs and compares the drives
+# Does one export in the three ways and compares the drives
 # usage: compare NAME; the list is ${G_TMP}/list
 #
 
@@ -82,13 +82,21 @@ compare() {
 
 	"${C_RBTOOL}" export "${G_TMP}/c" "${G_TMP}/list" > "${G_TMP}/c.out" 2>&1 || L_OK=0
 	"${C_RUSTREF}" export "${G_TMP}/rust" "${G_TMP}/list" > "${G_TMP}/rust.out" 2>&1 || L_OK=0
+	# Memory that is given back is overwritten, so that using it later shows.
+	MALLOC_PERTURB_=165 "${C_RUSTREF}" export-app "${G_TMP}/app" "${G_TMP}/list" > "${G_TMP}/app.out" 2>&1 || L_OK=0
 	if ! diff -r -q -x backup -- "${G_TMP}/c" "${G_TMP}/rust"; then
+		L_OK=0
+	fi
+	if ! diff -r -q -x backup -- "${G_TMP}/app" "${G_TMP}/rust"; then
+		L_OK=0
+	fi
+	if ! cmp -s -- "${G_TMP}/app.out" "${G_TMP}/rust.out"; then
 		L_OK=0
 	fi
 	G_COUNT=$((G_COUNT + 1))
 	if [[ "${L_OK}" -eq 0 ]]; then
 		printf 'DIFFERENT: %s\n' "${L_NAME}"
-		cat -- "${G_TMP}/c.out" "${G_TMP}/rust.out"
+		cat -- "${G_TMP}/c.out" "${G_TMP}/rust.out" "${G_TMP}/app.out"
 		G_FAILED=$((G_FAILED + 1))
 	fi
 }
@@ -106,14 +114,15 @@ said() {
 }
 
 #
-# Begins with two copies of a drive
+# Begins with three copies of a drive
 #
 
 start() {
-	rm -rf -- "${G_TMP}/c" "${G_TMP}/rust"
+	rm -rf -- "${G_TMP}/c" "${G_TMP}/rust" "${G_TMP}/app"
 	cp -r -- "$1" "${G_TMP}/c"
 	cp -r -- "$1" "${G_TMP}/rust"
-	chmod -R u+w -- "${G_TMP}/c" "${G_TMP}/rust"
+	cp -r -- "$1" "${G_TMP}/app"
+	chmod -R u+w -- "${G_TMP}/c" "${G_TMP}/rust" "${G_TMP}/app"
 }
 
 mkdir -- "${C_SRC}" "${C_SRC}/other" "${G_TMP}/empty"
@@ -178,7 +187,7 @@ said "0 tracks copied, 5 updated"
 #
 
 printf 'longer music than before\n' > "${C_SRC}/one.mp3"
-rm -f -- "${C_SRC}/two.mp3" "${G_TMP}/c/Contents/Björk/…/Ünï 𝄞 a_b.mp3" "${G_TMP}/rust/Contents/Björk/…/Ünï 𝄞 a_b.mp3"
+rm -f -- "${C_SRC}/two.mp3" "${G_TMP}/c/Contents/Björk/…/Ünï 𝄞 a_b.mp3" "${G_TMP}/rust/Contents/Björk/…/Ünï 𝄞 a_b.mp3" "${G_TMP}/app/Contents/Björk/…/Ünï 𝄞 a_b.mp3"
 {
 	line copy-changed
 	line device-name "  My stick "
@@ -247,7 +256,7 @@ G_NUMBER=0
 for G_SIZE in 6899624 5124342; do
 	G_NUMBER=$((G_NUMBER + 1))
 	truncate -s "${G_SIZE}" -- "${C_SRC}/Demo Track ${G_NUMBER}.mp3"
-	for G_DRIVE in c rust; do
+	for G_DRIVE in c rust app; do
 		mkdir -p -- "${G_TMP}/${G_DRIVE}/Contents/Loopmasters/UnknownAlbum"
 		cp -- "${C_SRC}/Demo Track ${G_NUMBER}.mp3" "${G_TMP}/${G_DRIVE}/Contents/Loopmasters/UnknownAlbum/"
 	done

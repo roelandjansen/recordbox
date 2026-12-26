@@ -15,7 +15,7 @@ itself exists for Windows and macOS, so those systems are out of scope here.
 | Directory | Contents |
 |---|---|
 | `app/` | the program, in Rust |
-| `c/` | the USB drive's file formats in C, not used by the program yet; see [c/README.md](c/README.md) |
+| `c/` | the USB export and the USB drive's file formats, in C; the program uses it. See [c/README.md](c/README.md) |
 
 Work in progress: keep a backup of anything that matters, and check an exported drive before a set.
 
@@ -43,7 +43,8 @@ cd app
 cargo run --release
 ```
 
-`cargo` builds the program only. The C library is not part of it yet and has its own `make` in `c/`.
+`cargo` builds the C code in `c/` as well and puts it into the program; it needs nothing else for
+that than the C compiler. The `make` in `c/` is for the command-line tool and the tests of the C code.
 
 Used at run time when present:
 

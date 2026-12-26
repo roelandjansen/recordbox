@@ -185,7 +185,8 @@ fn interrupted_export_recovers_to_before_or_after() {
             assert_eq!(snapshot(&d), after);
             break;
         }
-        assert!(recover_device(&d).is_some(), "step {n}: no journal to recover from");
+        // At the first step the journal is still empty, and is taken away at once.
+        assert!(recover_device(&d).is_some() || n == 1, "step {n}: no journal to recover from");
         let snap = snapshot(&d);
         if snap == before {
             undone += 1;
