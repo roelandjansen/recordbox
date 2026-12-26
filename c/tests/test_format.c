@@ -156,7 +156,11 @@ static void test_limits(void)
 	for (size_t i = 0; i <= PDB_MAX_INDEX_ENTRIES; i++)
 		rows[i] = (struct pdb_bytes){ big, PDB_MAX_ROW };
 	t.row_count = PDB_MAX_INDEX_ENTRIES + 1;
-	CHECK(pdb_write(&out, &t, 1, 0, 0) == PDB_ERR_TOO_LARGE);
+	CHECK(pdb_write(&out, &t, 1, 0, 0) == PDB_OK);
+	CHECK(pdb_open(&db, out.data, out.len) == PDB_OK && pdb_check(&db, &page) == PDB_OK);
+	CHECK(pdb_u16(out.data, out.len, 4096 + 0x38) == PDB_MAX_INDEX_ENTRIES);
+	CHECK(pdb_u32(out.data, out.len, 2 * 4096 - 20) == 0);
+	buf_free(&out);
 	t.row_count = PDB_MAX_INDEX_ENTRIES;
 	CHECK(pdb_write(&out, &t, 1, 0, 0) == PDB_OK);
 	CHECK(pdb_open(&db, out.data, out.len) == PDB_OK && pdb_check(&db, &page) == PDB_OK);

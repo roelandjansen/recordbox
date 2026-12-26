@@ -749,3 +749,78 @@ fn a13_identical_artwork_is_shared_and_folders_roll_over() {
     assert_eq!(files_under(&root, "PIONEER/Artwork").len(), 4);
     assert_eq!(read_device(&root).unwrap().tracks.values().map(|t| t.artwork_path.clone()).collect::<Vec<_>>(), art);
 }
+
+// ------------------------------------------------------------------------------------------
+// Large and damaged databases
+// ------------------------------------------------------------------------------------------
+
+/// More track pages than an index page can list: the list stops, the tables stay whole.
+#[test]
+fn a_track_table_may_outgrow_its_index_page() {
+    for n in [1004usize, 1005, 1010, 1500] {
+        // One row to a page; the row's first bytes are its number.
+        let rows: Vec<Vec<u8>> = (0..n as u32).map(|i| { let mut r = vec![9u8; pdb::MAX_ROW_BYTES]; r[..4].copy_from_slice(&i.to_le_bytes()); r }).collect();
+        let bytes = pdb::write_database(&[pdb::TableSpec { page_type: 0, rows, index_entries: true, ..Default::default() }], 5, 3).unwrap();
+        let index = &bytes[pdb::PAGE..2 * pdb::PAGE];
+        assert_eq!((pdb::rd_u16(index, 0x26), pdb::rd_u16(index, 0x38)), (n.min(1004) as u16, n.min(1004) as u16));
+        assert!(index[pdb::PAGE - 20..].iter().all(|b| *b == 0), "{n}: the end of the index page is zero");
+        let db = Database::parse(bytes).unwrap();
+        let back: Vec<u32> = db.rows(0).into_iter().map(|(h, o)| pdb::rd_u32(db.row_bytes(h, o), 0)).collect();
+        assert_eq!(back, (0..n as u32).collect::<Vec<_>>());
+    }
+}
+
+/// A collection of 20,000 tracks goes through the export's own writer and reader.
+#[test]
+fn twenty_thousand_tracks_are_written_and_read_back() {
+    let mut lib = DeviceLibrary::default();
+    for id in 1..=20_000u32 {
+        let t = DevTrack { id, title: format!("Track number {id}"), comment: "x".repeat(200), file_path: format!("/Contents/Artist/Album/Track number {id}.mp3"), ..Default::default() };
+        lib.tracks.insert(id, t);
+    }
+    let bytes = build_export_pdb(&lib);
+    assert!(bytes.len() > 1100 * pdb::PAGE);
+    let back = parse_pdb(bytes).unwrap();
+    assert_eq!(back.tracks.len(), 20_000);
+    assert!(back.tracks.iter().all(|(id, t)| t.title == format!("Track number {id}")));
+}
+
+/// Damage is an error or changes some text; it never panics or hangs.
+#[test]
+fn damaged_databases_are_reported() {
+    let mut lib = DeviceLibrary::default();
+    for id in 1..=60u32 {
+        lib.tracks.insert(id, DevTrack { id, title: format!("Track {id}"), artist: format!("Artist {id}"), album: "Album".into(), tags: vec!["Mood\u{1}Warm".into()], ..Default::default() });
+    }
+    let good = build_export_pdb(&lib);
+    let db = Database::parse(good.clone()).unwrap();
+    let (_, _, first, last) = *db.tables.iter().find(|t| t.0 == 0).unwrap();
+    let damaged = |at: usize, b: &[u8]| { let mut d = good.clone(); d[at..at + b.len()].copy_from_slice(b); parse_pdb(d).err().map(|e| e.to_string()).unwrap_or_default() };
+    let page = last as usize * pdb::PAGE;
+    assert!(damaged(page + 24, &[0xff; 3]).contains("is damaged"));
+    assert!(damaged(page + pdb::PAGE - 6, &[0xff; 2]).contains("is damaged"));
+    assert!(damaged(first as usize * pdb::PAGE + 12, &first.to_le_bytes()).contains("do not reach"));
+    assert!(damaged(first as usize * pdb::PAGE + 12, &[0xff; 4]).contains("outside the file"));
+    assert!(damaged(page + 8, &[77]).contains("does not belong"));
+    assert!(parse_pdb(good[..good.len() / 2].to_vec()).is_err());
+
+    // The same with random bytes, half of them in the parts that hold numbers.
+    let mut files = vec![good];
+    files.extend(demo_pdb());
+    let mut x = 0x2545_f491u32;
+    let mut rnd = move |n: usize| { x ^= x << 13; x ^= x >> 17; x ^= x << 5; x as usize % n };
+    let mut errors = 0;
+    for file in &files {
+        for _ in 0..1500 {
+            let mut d = file.clone();
+            for _ in 0..1 + rnd(8) {
+                let p = rnd(d.len() / pdb::PAGE) * pdb::PAGE;
+                let at = match rnd(4) { 0 => rnd(0x28), 1 => pdb::PAGE - 1 - rnd(72), _ => rnd(pdb::PAGE) };
+                d[p + at] = rnd(256) as u8;
+            }
+            errors += parse_pdb(d.clone()).is_err() as usize;
+            let _ = read_ext_tags(d, &mut DeviceLibrary::default());
+        }
+    }
+    assert!(errors > 0);
+}

@@ -478,8 +478,12 @@ static size_t count_row_pages(const struct pdb_table *t)
 static void write_index_page(uint8_t *pg, const struct pdb_table *t, uint32_t page, size_t data_pages)
 {
 	uint8_t *ix = pg + INDEX_START;
-	uint16_t entries = t->index_entries ? (uint16_t)data_pages : 0;
+	uint16_t entries = 0;
 	size_t at = INDEX_ENTRIES;
+
+	// The list may be incomplete: rekordbox leaves out every page without deleted rows.
+	if (t->index_entries)
+		entries = (uint16_t)(data_pages < PDB_MAX_INDEX_ENTRIES ? data_pages : PDB_MAX_INDEX_ENTRIES);
 
 	// The next page is the first data page, or the empty page when there is none.
 	put_le32(pg + 4, page);
@@ -551,8 +555,6 @@ enum pdb_status pdb_write(struct buf *out, const struct pdb_table *tables, size_
 				return PDB_ERR_ROW_SIZE;
 		}
 		data_pages[t] = count_row_pages(&tables[t]) + tables[t].raw_page_count;
-		if (tables[t].index_entries && data_pages[t] > PDB_MAX_INDEX_ENTRIES)
-			return PDB_ERR_TOO_LARGE;
 		pages += data_pages[t] + 2;
 	}
 	// An index entry has 29 bits for the page number.

@@ -49,12 +49,6 @@ make parity REKORDCRATE=/path/to/rekordcrate
 - `parity` runs the app's `pdb.rs` and the C code on the same files and compares rows, strings
   and complete rewritten databases byte for byte. It needs cargo.
 
-## Different from pdb.rs on purpose
-
-- A damaged page or a chain that runs in a circle is an error, not a crash or a cut-off list.
-- A row is at most 4048 bytes. `pdb.rs` allows 4050, which does not leave room for its offset.
-- A track table of more than 1004 data pages is refused: its index page has no room for more.
-
 ## Not done yet
 
 - Building the track, playlist and other rows from a library

@@ -14,8 +14,12 @@ const GROUP_BYTES: usize = 36;
 /// longer string has been seen in a rekordbox-made export, so everything is cut there.
 pub const MAX_STRING_CHARS: usize = 255;
 
-/// Largest row a page can hold (heap minus one row group).
-pub const MAX_ROW_BYTES: usize = PAGE - HEAP_START - 6;
+/// Largest row a page can hold: the heap without one row group (6 bytes), and rows are padded to
+/// 4 bytes.
+pub const MAX_ROW_BYTES: usize = (PAGE - HEAP_START - 6) & !3;
+
+/// Data pages an index page can list.
+const MAX_INDEX_ENTRIES: usize = 0x3ec;
 
 /// `s` cut to at most `max` characters (never inside a character).
 pub fn clip_chars(s: &str, max: usize) -> &str {
@@ -190,7 +194,9 @@ pub fn fits_narrow(fixed_len: usize, strings: &[Vec<u8>]) -> bool {
 pub struct TableSpec {
     pub page_type: u32,
     pub rows: Vec<Vec<u8>>,
-    /// Write index entries pointing at the data pages (rekordbox does this for tracks).
+    /// Write index entries pointing at the data pages, as many as the index page holds. In
+    /// rekordbox's exports the index lists only the pages with deleted rows (num_rows: 271 of 546
+    /// track pages), so a page need not be in it; the page links lead to all of them.
     pub index_entries: bool,
     /// Patch "index_shift" (bytes 2..4) to 0x20 * row index within the page.
     pub index_shift: bool,
@@ -299,7 +305,7 @@ pub fn write_database(tables: &[TableSpec], header_unknown: u32, sequence: u32) 
         put_u32(pg, 16, 1);
         pg[27] = 0x64;
         let ix = 0x20;
-        let entries: Vec<u32> = if t.index_entries { p.data.iter().map(|d| d << 3).collect() } else { vec![] };
+        let entries: Vec<u32> = if t.index_entries { p.data.iter().take(MAX_INDEX_ENTRIES).map(|d| d << 3).collect() } else { vec![] };
         put_u16(pg, ix, 0x1fff);
         put_u16(pg, ix + 2, 0x1fff);
         put_u16(pg, ix + 4, 0x03ec);
@@ -380,6 +386,20 @@ pub fn write_database(tables: &[TableSpec], header_unknown: u32, sequence: u32) 
         }
     }
     Ok(out)
+}
+
+/// Row offsets of a data page, deleted rows included.
+fn row_count(pg: &[u8]) -> usize {
+    get_u16(pg, 24) as usize & 0x1fff
+}
+
+/// Offset in the heap and presence of the first `n` rows of a page that has room for them
+/// (`groups_bytes`).
+fn row_offsets(pg: &[u8], n: usize) -> impl Iterator<Item = (usize, bool)> + '_ {
+    (0..n).map(|i| {
+        let (gbase, k) = (pg.len() - i / 16 * GROUP_BYTES, i % 16);
+        (get_u16(pg, gbase - 6 - 2 * k) as usize, get_u16(pg, gbase - 4) & (1 << k) != 0)
+    })
 }
 
 /// Rows of one data page with their extents: (offset in heap, length, present). A row runs to
@@ -518,6 +538,9 @@ pub struct Database {
 }
 
 impl Database {
+    /// Opens a database and checks what the readers rely on: every table's pages can be
+    /// followed to its last one, and every page's row offsets lie inside it. A damaged file is
+    /// an error, since its readable part must not pass for the whole library.
     pub fn parse(bytes: Vec<u8>) -> anyhow::Result<Database> {
         if bytes.len() < 28 {
             anyhow::bail!("file too small");
@@ -530,99 +553,77 @@ impl Database {
         if n > 64 || 28 + n * 16 > bytes.len() {
             anyhow::bail!("bad table count");
         }
-        let tables = (0..n)
+        let tables: Vec<(u32, u32, u32, u32)> = (0..n)
             .map(|i| {
                 let at = 28 + i * 16;
                 (get_u32(&bytes, at), get_u32(&bytes, at + 4), get_u32(&bytes, at + 8), get_u32(&bytes, at + 12))
             })
             .collect();
-        Ok(Database { bytes, page_size, tables })
+        let db = Database { bytes, page_size, tables };
+        for t in &db.tables {
+            db.check_table(t.0, t.2, t.3)?;
+        }
+        Ok(db)
+    }
+
+    /// Page `index`, when the file has it.
+    fn page(&self, index: u32) -> Option<&[u8]> {
+        let base = (index as usize).checked_mul(self.page_size)?;
+        self.bytes.get(base..base.checked_add(self.page_size)?)
+    }
+
+    fn check_table(&self, page_type: u32, first: u32, last: u32) -> anyhow::Result<()> {
+        let mut at = first;
+        // A chain longer than the file runs in a circle.
+        for _ in 0..self.bytes.len() / self.page_size {
+            let Some(pg) = self.page(at) else { anyhow::bail!("table {page_type} continues outside the file (page {at})") };
+            if get_u32(pg, 8) != page_type {
+                anyhow::bail!("page {at} does not belong to table {page_type}");
+            }
+            if pg[27] & 0x40 == 0 {
+                let n = row_count(pg);
+                let end = HEAP_START + groups_bytes(n);
+                if end > self.page_size || row_offsets(pg, n).any(|(off, present)| present && off >= self.page_size - end) {
+                    anyhow::bail!("page {at} of table {page_type} is damaged");
+                }
+            }
+            if at == last {
+                return Ok(());
+            }
+            at = get_u32(pg, 12);
+        }
+        anyhow::bail!("the pages of table {page_type} do not reach its last one")
+    }
+
+    /// The data pages of a table in chain order: page number and contents.
+    fn chain(&self, page_type: u32) -> impl Iterator<Item = (usize, &[u8])> {
+        let ends = self.tables.iter().find(|t| t.0 == page_type).map(|t| (t.2, t.3));
+        let mut at = ends.map(|e| e.0);
+        std::iter::from_fn(move || {
+            let index = at?;
+            let pg = self.page(index)?;
+            at = (Some(index) != ends.map(|e| e.1)).then(|| get_u32(pg, 12));
+            Some((index as usize, pg))
+        })
+        .filter(|(_, pg)| pg[27] & 0x40 == 0)
     }
 
     /// Present rows of a table, in page/row order. Returns (page heap slice, row offset) pairs.
     pub fn rows(&self, page_type: u32) -> Vec<(usize, usize)> {
-        let mut out = vec![];
-        let Some(&(_, _, first, last)) = self.tables.iter().find(|t| t.0 == page_type) else {
-            return out;
-        };
-        let ps = self.page_size;
-        let mut page = first;
-        let mut guard = 0;
-        loop {
-            guard += 1;
-            if guard > 100_000 {
-                break;
-            }
-            let base = page as usize * ps;
-            if base + ps > self.bytes.len() {
-                break;
-            }
-            let pg = &self.bytes[base..base + ps];
-            let flags = pg[27];
-            let ptype = get_u32(pg, 8);
-            if ptype == page_type && flags & 0x40 == 0 {
-                let packed = pg[24] as u32 | (pg[25] as u32) << 8 | (pg[26] as u32) << 16;
-                let nrows = (packed & 0x1fff) as usize;
-                for g in 0..(nrows + 15) / 16 {
-                    let gbase = ps - g * GROUP_BYTES;
-                    if gbase < 6 {
-                        break;
-                    }
-                    let flags = get_u16(pg, gbase - 4);
-                    for i in 0..16 {
-                        if g * 16 + i >= nrows {
-                            break;
-                        }
-                        if flags & (1 << i) != 0 {
-                            let off = get_u16(pg, gbase - 6 - 2 * i) as usize;
-                            out.push((base + HEAP_START, off));
-                        }
-                    }
-                }
-            }
-            if page == last {
-                break;
-            }
-            let next = get_u32(pg, 12);
-            if next == page || next as usize * ps >= self.bytes.len() {
-                break;
-            }
-            page = next;
-        }
-        out
+        self.chain(page_type)
+            .flat_map(|(index, pg)| {
+                let heap = index * self.page_size + HEAP_START;
+                row_offsets(pg, row_count(pg)).filter(|r| r.1).map(move |r| (heap, r.0))
+            })
+            .collect()
     }
 
     /// The data pages of a table that hold row offsets, in chain order, as whole pages.
     pub fn data_pages(&self, page_type: u32) -> Vec<Vec<u8>> {
-        let mut out = vec![];
-        let Some(&(_, _, first, last)) = self.tables.iter().find(|t| t.0 == page_type) else {
-            return out;
-        };
-        let ps = self.page_size;
-        if ps != PAGE {
-            return out;
+        if self.page_size != PAGE {
+            return vec![];
         }
-        let mut page = first;
-        for _ in 0..100_000 {
-            let base = page as usize * ps;
-            if base + ps > self.bytes.len() {
-                break;
-            }
-            let pg = &self.bytes[base..base + ps];
-            let packed = pg[24] as u32 | (pg[25] as u32) << 8 | (pg[26] as u32) << 16;
-            if get_u32(pg, 8) == page_type && pg[27] & 0x40 == 0 && packed & 0x1fff != 0 {
-                out.push(pg.to_vec());
-            }
-            if page == last {
-                break;
-            }
-            let next = get_u32(pg, 12);
-            if next == page || next as usize * ps >= self.bytes.len() {
-                break;
-            }
-            page = next;
-        }
-        out
+        self.chain(page_type).filter(|(_, pg)| row_count(pg) != 0).map(|(_, pg)| pg.to_vec()).collect()
     }
 
     pub fn row_bytes(&self, heap: usize, off: usize) -> &[u8] {

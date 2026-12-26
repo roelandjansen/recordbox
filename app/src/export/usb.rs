@@ -378,7 +378,7 @@ pub fn read_device(root: &Path) -> Result<DeviceLibrary> {
     }
     let ext = root.join("PIONEER").join("rekordbox").join("exportExt.pdb");
     if let Ok(b) = std::fs::read(ext) {
-        let _ = read_ext_tags(b, &mut lib);
+        read_ext_tags(b, &mut lib).map_err(|e| anyhow!("exportExt.pdb: {e}"))?;
     }
     Ok(lib)
 }
@@ -541,7 +541,7 @@ fn dstr_len(data: &[u8], pos: usize) -> usize {
     }
 }
 
-fn read_ext_tags(bytes: Vec<u8>, lib: &mut DeviceLibrary) -> Result<()> {
+pub(super) fn read_ext_tags(bytes: Vec<u8>, lib: &mut DeviceLibrary) -> Result<()> {
     let db = Database::parse(bytes)?;
     for t in KEPT_EXT_TABLES {
         let pages = db.data_pages(t);
