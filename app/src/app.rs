@@ -4385,11 +4385,22 @@ impl App {
     /// found, and include edits dismissed before). Returns whether the review dialog opened.
     pub fn check_player_cue_edits(&mut self, root: &str, asked: bool) -> bool {
         let Some(dev) = self.devices.iter().find(|d| d.root == root) else { return false };
-        let Some(lib) = dev.lib.clone() else { return false };
+        if dev.lib.is_none() {
+            return false;
+        }
         let device = dev.name.clone();
         let dismissed: HashSet<String> = self.db.setting("dismissed_player_edits").and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
         let mut items = vec![];
-        for edit in crate::export::usb::player_cue_edits(std::path::Path::new(root), &lib) {
+        let edits = match crate::export::usb::player_cue_edits(std::path::Path::new(root)) {
+            Ok(edits) => edits,
+            Err(e) => {
+                if asked {
+                    self.toast_err(format!("Could not read the cues on {device}: {e}"));
+                }
+                return false;
+            }
+        };
+        for edit in edits {
             if !asked && dismissed.contains(&format!("{}\u{1f}{}", edit.file_path, edit.now)) {
                 continue;
             }
@@ -4415,15 +4426,16 @@ impl App {
     /// Replace the chosen tracks' cues with the ones on the drive.
     pub fn apply_player_edits(&mut self, pe: &PlayerEdits) {
         let root = std::path::Path::new(&pe.root);
-        let mut record = crate::export::usb::read_cue_record(root);
+        let mut taken = vec![];
         let mut n = 0;
         for it in pe.items.iter().filter(|i| i.pick) {
             if self.db.replace_cues(it.track, &it.edit.cues).is_ok() {
-                record.insert(it.edit.file_path.clone(), it.edit.now.clone());
+                taken.push(&it.edit);
                 n += 1;
             }
         }
-        let _ = crate::export::usb::write_cue_record(root, &record);
+        // Without the note the edits are found again, but then their cues are those of the collection.
+        let _ = crate::export::usb::player_edits_taken(root, &taken);
         self.dismiss_player_edits(pe, false);
         self.cue_counts = self.db.tracks_with_cues().unwrap_or_default();
         self.hot_positions = self.db.hot_positions().unwrap_or_default();

@@ -5,6 +5,7 @@
 
 #include "drive.h"
 #include "library.h"
+#include "settings.h"
 #include "text.h"
 
 //
@@ -28,3 +29,14 @@ struct drive_contents {
 // database has an empty library. The contents must be freed in any case.
 bool contents_read(struct drive_contents *c, const char *root);
 void contents_free(struct drive_contents *c);
+
+//
+// The player settings
+//
+
+// Takes the settings files on a drive that are complete; the others stay as they are in `s`.
+void contents_settings(struct settings *s, bool found[SETTINGS_FILES], const char *root);
+
+// Deletes the settings of players and mixers; the display settings of the drive (DEVSETTING.DAT)
+// stay. Returns how many files there were.
+size_t contents_delete_settings(const char *root);

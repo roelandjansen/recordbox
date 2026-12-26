@@ -2,8 +2,9 @@
 
 Reads, checks and writes the files a Pioneer CDJ/XDJ player uses on a USB drive. The Rust app reads
 and changes drives with it: `app/build.rs` builds the library, `app/src/export/c_export.rs` calls it
-for an export, and `c_drive.rs` for reading a drive, removing playlists, tracks and histories,
-writing its settings, and recovering a change that was cut short.
+for an export, and `c_drive.rs` for all else: reading a drive, removing playlists, tracks and
+histories, its settings, unused files, cues that were changed on a player, copying tracks to the
+computer, and recovering a change that was cut short.
 
 | File | Contents |
 |---|---|
@@ -13,8 +14,11 @@ writing its settings, and recovering a change that was cut short.
 | `src/analysis.[ch]` | the three analysis files of a track, made from its beats, cues, waveforms and phrases; reading cues |
 | `src/settings.[ch]` | the player settings on a drive: `MYSETTING.DAT` and the other three |
 | `src/drive.[ch]` | changing a drive: copying music, writing files and databases, undoing or finishing a change that was cut short |
-| `src/contents.[ch]` | what is on a drive, to be shown |
+| `src/contents.[ch]` | what is on a drive, to be shown; the player settings on it |
 | `src/change.[ch]` | removing playlists, tracks and histories from a drive, and writing its name, colours, menus and player settings |
+| `src/unused.[ch]` | files on a drive that no track uses, and deleting them |
+| `src/edits.[ch]` | cues that were changed on a player since the export |
+| `src/import.[ch]` | copying tracks and their analysis files from a drive to the computer |
 | `src/export.[ch]`, `src/records.[ch]` | a complete export: which tracks are new, changed or gone, playlists, My Tags, pictures, and the app's own notes on a drive |
 | `src/buf.[ch]`, `src/text.[ch]`, `src/bytes.h` | byte buffer, UTF-8/UTF-16 text, byte order |
 | `src/rbtool.c` | command-line tool |
@@ -110,7 +114,8 @@ make parity REKORDCRATE=/path/to/rekordcrate
   recover a drive the other one left at every step of a change. Last, it does the same series of
   exports with `rbtool`, with the app, and with the export the app had in Rust before
   (`old_export.rs`), and compares the complete drives after each. It also takes the same playlists,
-  tracks and histories off a drive with the app and with its earlier code. It needs cargo.
+  tracks and histories off a drive with the app and with its earlier code, and looks for unused
+  files and changed cues with both. It needs cargo.
 
 The app's own tests (`cargo test` in `app/`) also stop its export at every step, and check that the
 structs in `c_api.rs` are those of the header files (`tests/layout.c`).

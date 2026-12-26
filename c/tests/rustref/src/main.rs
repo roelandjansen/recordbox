@@ -326,6 +326,16 @@ fn main() {
             println!("{} tracks, {} playlists", old["tracks"].as_object().unwrap().len(), old["nodes"].as_array().unwrap().len());
             std::process::exit((app != old) as i32);
         }
+        // Looks for unused files and changed cues both ways.
+        "look" => {
+            let root = std::path::Path::new(&args[2]);
+            let lib = old_drive::read_device(root).unwrap();
+            let edits = |list: Vec<c_drive::PlayerCueEdit>| list.into_iter().map(|e| (e.file_path, e.source, e.title, e.artist, e.exported, e.now, e.cues.len())).collect::<Vec<_>>();
+            let app = (c_drive::unused_files(root).unwrap(), edits(c_drive::player_cue_edits(root).unwrap()));
+            let old = (old_drive::unused_files(root, &lib), edits(old_drive::player_cue_edits(root, &lib)));
+            println!("{} unused, {} edited", old.0.len(), old.1.len());
+            std::process::exit((app != old) as i32);
+        }
         "pictures" => {
             list::pictures(std::path::Path::new(&args[2]));
             return;

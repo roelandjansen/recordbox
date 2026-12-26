@@ -11,6 +11,7 @@
 #include <string.h>
 #include <strings.h>
 #include <sys/stat.h>
+#include <sys/statvfs.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -918,6 +919,56 @@ bool drive_load(const struct drive *d, struct text path, struct buf *out)
 	return text_path(&p, d, path) && read_plain(p.s, out);
 }
 
+bool drive_size(const struct drive *d, struct text path, uint64_t *size)
+{
+	struct path p;
+	struct stat st;
+
+	if (!text_path(&p, d, path) || lstat(p.s, &st) != 0 || !S_ISREG(st.st_mode))
+		return false;
+	*size = (uint64_t)st.st_size;
+	return true;
+}
+
+bool drive_modified(const struct drive *d, struct text path, int64_t *ns)
+{
+	struct path p;
+	struct stat st;
+
+	if (!text_path(&p, d, path) || lstat(p.s, &st) != 0)
+		return false;
+	*ns = (int64_t)st.st_mtim.tv_sec * 1000000000 + st.st_mtim.tv_nsec;
+	return true;
+}
+
+bool drive_fetch(struct drive *d, struct text path, const char *to)
+{
+	struct path from;
+	struct path partial;
+	struct path file;
+	struct stat st;
+
+	errno = 0;
+	if (d->failed)
+		return false;
+	// A link could lead away from the drive.
+	if (!text_path(&from, d, path) || lstat(from.s, &st) != 0 || !S_ISREG(st.st_mode))
+		return fail(d, "%.*s is not on the drive", (int)(path.len < 1000 ? path.len : 1000), path.s);
+	if (!strchr(to, '/') || !make_path(&file, "%s", to) || !make_path(&partial, "%s" PARTIAL_COPY, to))
+		return fail(d, "%s", to);
+	if (!copy_new(from.s, partial.s)) {
+		fail(d, "%s could not be copied", from.s);
+	} else if (!same_files(from.s, partial.s)) {
+		errno = 0;
+		fail(d, "the copy of %s is not the same as the original; the drive may be failing", from.s);
+	} else if (!publish(&partial, &file)) {
+		fail(d, "%s", to);
+	}
+	if (d->failed)
+		(void)unlink(partial.s);
+	return !d->failed;
+}
+
 bool drive_read(struct drive *d, struct library *lib)
 {
 	if (d->failed)
@@ -945,6 +996,50 @@ bool drive_read(struct drive *d, struct library *lib)
 		if (status != PDB_OK)
 			return fail(d, "%s: %s", p.s, pdb_strerror(status));
 	}
+	return true;
+}
+
+// ---------------------------------------------------------------------------------------
+// Steps that need no journal
+// ---------------------------------------------------------------------------------------
+
+bool drive_remove(const struct drive *d, struct text path)
+{
+	struct path p;
+
+	if (!text_path(&p, d, path) || unlink(p.s) != 0)
+		return false;
+	remove_empty_dirs(d->root, &p, false);
+	return true;
+}
+
+bool drive_note(const struct drive *d, struct text path, const struct buf *data)
+{
+	struct path p;
+	struct path dir;
+	struct path partial;
+	struct stat st;
+
+	if (data->failed || !text_path(&p, d, path) || !make_path(&partial, "%s" PARTIAL, p.s))
+		return false;
+	dir = parent_of(&p);
+
+	const bool old = lstat(p.s, &st) == 0;
+	if ((strlen(dir.s) > strlen(d->root) && !make_dirs(d->root, &dir)) || !write_new(partial.s, data))
+		return false;
+	if (old)
+		(void)utimensat(AT_FDCWD, partial.s, (struct timespec[]){ st.st_atim, st.st_mtim }, 0);
+	return publish(&partial, &p);
+}
+
+bool drive_space(const char *path, uint64_t *total, uint64_t *available)
+{
+	struct statvfs v;
+
+	if (statvfs(path, &v) != 0)
+		return false;
+	*total = (uint64_t)v.f_blocks * v.f_frsize;
+	*available = (uint64_t)v.f_bavail * v.f_frsize;
 	return true;
 }
 

@@ -14,10 +14,12 @@
 // settings. All of a request happens, or nothing.
 //
 
-// Whether two paths are the same file. Without a function they are when their letters are, but
+// Whether two paths are the same file. Without functions they are when their letters are, but
 // for upper and lower case.
 struct path_rule {
 	bool (*same)(void *context, struct text a, struct text b);
+	// Appends a form of a path that is equal for two paths of the same file.
+	void (*fold)(void *context, struct text path, struct buf *out);
 	void *context;
 };
 

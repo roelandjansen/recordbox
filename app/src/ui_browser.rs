@@ -1226,17 +1226,16 @@ fn devices_tree(app: &mut App, ui: &mut Ui) {
             }
             crate::device_ext::device_row_menu(app, ui, &r2);
             if ui.button("Clean Up Unused Files…").on_hover_text("Music, analysis and artwork files on the device that no track in its library uses.").clicked() {
-                let dev = app.devices.iter().find(|d| d.root == r2).map(|d| (d.name.clone(), d.lib.clone()));
+                let dev = app.devices.iter().find(|d| d.root == r2).map(|d| (d.name.clone(), d.lib.is_some()));
                 match dev {
                     Some((name, _)) if crate::export::usb::has_onelibrary(std::path::Path::new(&r2)) => {
                         app.toast_err(format!("{name} also has rekordbox's OneLibrary database, which recordbox can't read yet, so it can't tell which files are unused."));
                     }
-                    Some((name, Some(lib))) => {
-                        let files = crate::export::usb::unused_files(std::path::Path::new(&r2), &lib);
-                        if files.is_empty() {
-                            app.toast(format!("{name} has no unused files."));
-                        } else {
-                            app.dialogs.device_cleanup = Some((r2.clone(), name, files));
+                    Some((name, true)) => {
+                        match crate::export::usb::unused_files(std::path::Path::new(&r2)) {
+                            Ok(files) if files.is_empty() => app.toast(format!("{name} has no unused files.")),
+                            Ok(files) => app.dialogs.device_cleanup = Some((r2.clone(), name, files)),
+                            Err(e) => app.toast_err(format!("Could not look for unused files on {name}: {e}")),
                         }
                     }
                     _ => app.toast_err("This device has no library to compare with."),

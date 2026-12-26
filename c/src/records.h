@@ -17,6 +17,9 @@
 // Which file of the computer a track is a copy of, by its path on the drive.
 #define RECORDS_SOURCES "/.Recordbox/device.json"
 
+// The code of the cues that were exported last, by the path of the track.
+#define RECORDS_CUES "/.Recordbox/cues.json"
+
 struct record {
 	struct text key;
 	struct text value;

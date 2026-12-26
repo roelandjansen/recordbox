@@ -175,7 +175,7 @@ fn b3_synchronisation_updates_recopies_and_removes() {
     assert_eq!((c.len(), c[0].slot, c[0].comment.as_str()), (1, 0, "Intro"));
     // Nothing is left in the journal, and no file is unused.
     assert!(!root.join(".Recordbox/journal").exists());
-    assert!(unused_files(&root, &read_device(&root).unwrap()).is_empty());
+    assert!(unused_files(&root).unwrap().is_empty());
     // The selection is kept on the drive.
     let cfg = SyncConfig { all: false, playlists: vec![1], auto: true, cues: false, library: "abc".into() };
     write_sync(&root, &cfg).unwrap();
@@ -298,7 +298,7 @@ fn b9_rekordbox_3ex_files_are_recognised_and_passed_through() {
     let on_drive = root.join(t.analyze_path.trim_start_matches('/')).with_extension("3EX");
     assert_eq!(std::fs::read(&on_drive).unwrap(), bytes, "passed through unchanged");
     // It belongs to the track: not "unused", and deleted with it.
-    assert!(unused_files(&root, &lib).is_empty());
+    assert!(unused_files(&root).unwrap().is_empty());
     delete_tracks(&root, &[t.id]).unwrap();
     assert!(!on_drive.exists());
     // A track Recordbox analysed itself gets no .3EX (its content can't be derived).

@@ -2,6 +2,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "records.h"
 
@@ -48,4 +49,57 @@ void contents_free(struct drive_contents *c)
 	library_free(&c->lib);
 	free(c->sources);
 	c->sources = NULL;
+}
+
+// ---------------------------------------------------------------------------------------
+// Player settings
+// ---------------------------------------------------------------------------------------
+
+static const struct text settings_folders[] = { { "/PIONEER/", 9 }, { "/.PIONEER/", 10 } };
+
+static bool settings_path(struct buf *out, size_t folder, enum settings_file file)
+{
+	const char *name = settings_file_name(file);
+
+	out->len = 0;
+	buf_add(out, settings_folders[folder].s, settings_folders[folder].len);
+	buf_add(out, name, strlen(name));
+	return !out->failed;
+}
+
+void contents_settings(struct settings *s, bool found[SETTINGS_FILES], const char *root)
+{
+	struct drive d;
+	struct buf path = { 0 };
+
+	memset(found, 0, SETTINGS_FILES * sizeof(*found));
+	const bool open = drive_open(&d, root);
+
+	for (size_t i = 0; open && i < 2 * SETTINGS_FILES; i++) {
+		const enum settings_file file = (enum settings_file)(i % SETTINGS_FILES);
+		struct buf data = { 0 };
+
+		if (!found[file] && settings_path(&path, i / SETTINGS_FILES, file) && drive_load(&d, (struct text){ (const char *)path.data, path.len }, &data))
+			found[file] = settings_read(s, file, data.data, data.len);
+		buf_free(&data);
+	}
+	buf_free(&path);
+}
+
+size_t contents_delete_settings(const char *root)
+{
+	struct drive d;
+	struct buf path = { 0 };
+	size_t count = 0;
+
+	const bool open = drive_open(&d, root);
+
+	for (size_t i = 0; open && i < 2 * SETTINGS_FILES; i++) {
+		const enum settings_file file = (enum settings_file)(i % SETTINGS_FILES);
+
+		if (file != SETTINGS_DEVICE && settings_path(&path, i / SETTINGS_FILES, file) && drive_remove(&d, (struct text){ (const char *)path.data, path.len }))
+			count++;
+	}
+	buf_free(&path);
+	return count;
 }

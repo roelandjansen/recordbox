@@ -4,7 +4,7 @@ set -euo pipefail
 #
 # Lets rbtool, the app and the export the app had in Rust do the same exports, one after the other
 # on the same drive, and compares the whole drives after each. The app and its earlier code also take
-# the same things off a drive.
+# the same things off a drive, and look for unused files and changed cues on it.
 # usage: tests/parity_export.sh RBTOOL_BINARY RUSTREF_BINARY REKORDCRATE_DATA_DIR
 #
 
@@ -22,7 +22,7 @@ readonly C_ANLZ2="${C_DEMO}/PIONEER/USBANLZ/P053/0001D21F/ANLZ0000"
 G_TMP="$(mktemp -d)"
 trap 'rm -rf -- "${G_TMP}"' EXIT
 G_COUNT=0
-G_REMOVED=0
+G_STEPS=0
 G_ANLZ="${C_ANLZ1}"
 G_FAILED=0
 readonly C_SRC="${G_TMP}/src"
@@ -134,7 +134,7 @@ remove() {
 	if ! cmp -s -- "${G_TMP}/app.out" "${G_TMP}/rust.out"; then
 		L_OK=0
 	fi
-	G_REMOVED=$((G_REMOVED + 1))
+	G_STEPS=$((G_STEPS + 1))
 	if [[ "${L_OK}" -eq 0 ]]; then
 		printf 'DIFFERENT: %s\n' "${L_NAME}"
 		cat -- "${G_TMP}/c.out" "${G_TMP}/rust.out" "${G_TMP}/app.out"
@@ -149,6 +149,22 @@ remove() {
 keep() {
 	rm -rf -- "${G_TMP}/kept"
 	cp -r -- "${G_TMP}/app" "${G_TMP}/kept"
+}
+
+#
+# Looks for unused files and changed cues on the drive, with the code the app had and with what it does now
+#
+
+look() {
+	local L_NAME="$1"
+	local L_EXPECTED="$2"
+
+	G_STEPS=$((G_STEPS + 1))
+	if ! "${C_RUSTREF}" look "${G_TMP}/app" > "${G_TMP}/app.out" || [[ "$(cat -- "${G_TMP}/app.out")" != "${L_EXPECTED}" ]]; then
+		printf 'DIFFERENT: %s\n' "${L_NAME}"
+		cat -- "${G_TMP}/app.out"
+		G_FAILED=$((G_FAILED + 1))
+	fi
 }
 
 #
@@ -238,6 +254,8 @@ rm -f -- "${C_SRC}/two.mp3" "${G_TMP}/c/Contents/Björk/…/Ünï 𝄞 a_b.mp3" 
 	track 4 "${C_SRC}/Ünï 𝄞 a:b.mp3" "Back" "Björk" "…"
 	picture 1
 	track 5 "${C_SRC}/other/one.mp3" "Other" "dj/a" "First."
+	line cue memory 1000 0 2 "Start"
+	line cue A 2000 4000 5 "é𝄞"
 	picture 3
 	G_ANLZ="${C_ANLZ2}"
 	track 9 "${C_SRC}/three.mp3" "Three" "DJ/A" "First."
@@ -264,6 +282,30 @@ done
 start "${G_TMP}/kept"
 remove "several tracks" tracks 5 1 99 3
 remove "the last tracks" tracks 2 4 6 7
+
+#
+# Files without a track, and cues that a player changed: the analysis of another track stands in
+#
+
+start "${G_TMP}/kept"
+look "after an export" "0 unused, 0 edited"
+mkdir -p -- "${G_TMP}/app/Contents/Old/Album"
+cp -- "${C_SRC}/one.mp3" "${G_TMP}/app/Contents/Old/Album/ä.mp3"
+cp -- "${C_SRC}/one.mp3" "${G_TMP}/app/Contents/Old/._one.mp3"
+printf 'x' > "${G_TMP}/app/PIONEER/Artwork/old.jpg"
+touch -d '1 minute ago' -- "${G_TMP}/app/.Recordbox/cues.json"
+for G_FILE in "${G_TMP}"/app/PIONEER/USBANLZ/*/*/ANLZ0000.EXT; do
+	if [[ -n "$("${C_RBTOOL}" cues "${G_FILE}")" ]]; then
+		cp -- "${G_FILE}" "${G_TMP}/cued.EXT"
+		cp -- "${G_FILE%.EXT}.DAT" "${G_TMP}/cued.DAT"
+	fi
+done
+for G_EXT in DAT EXT; do
+	for G_FILE in "${G_TMP}"/app/PIONEER/USBANLZ/*/*/ANLZ0000."${G_EXT}"; do
+		cp -- "${G_TMP}/cued.${G_EXT}" "${G_FILE}"
+	done
+done
+look "after a player" "2 unused, 5 edited"
 start "${G_TMP}/kept"
 
 #
@@ -337,7 +379,7 @@ remove "a track of a large drive" tracks 1 2 3 1000
 remove "a playlist of a large drive" list 1
 remove "a history of a large drive" history 1
 
-printf '%d exports and %d removals, %d different\n' "${G_COUNT}" "${G_REMOVED}" "${G_FAILED}"
+printf '%d exports and %d other steps, %d different\n' "${G_COUNT}" "${G_STEPS}" "${G_FAILED}"
 if [[ "${G_FAILED}" -ne 0 ]]; then
 	exit 1
 fi

@@ -288,7 +288,7 @@ fn a3_deleting_a_playlist_with_its_tracks_cleans_up_everything_and_respects_onel
     assert_eq!(files_under(&root, "Contents").len(), 1);
     assert_eq!(files_under(&root, "PIONEER/USBANLZ").len(), 3);
     assert_eq!(files_under(&root, "PIONEER/Artwork").len(), 2);
-    assert!(unused_files(&root, &after).is_empty(), "{:?}", unused_files(&root, &after));
+    assert!(unused_files(&root).unwrap().is_empty(), "{:?}", unused_files(&root).unwrap());
     assert!(!root.join(".Recordbox/journal").exists());
     // Removing the last track takes the artwork with it.
     assert_eq!(delete_tracks(&root, &[kept_id]).unwrap(), 1);

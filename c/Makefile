@@ -4,7 +4,7 @@ WARN = -Wall -Wextra -Wpedantic -Wconversion -Wshadow
 SAN = -fsanitize=address,undefined -fno-sanitize-recover=all
 B = build
 
-LIB_SRC = src/buf.c src/text.c src/pdb.c src/library.c src/library_read.c src/library_write.c src/library_tags.c src/library_edit.c src/rows.c src/anlz.c src/analysis.c src/settings.c src/drive.c src/records.c src/contents.c src/change.c src/export.c
+LIB_SRC = src/buf.c src/text.c src/pdb.c src/library.c src/library_read.c src/library_write.c src/library_tags.c src/library_edit.c src/rows.c src/anlz.c src/analysis.c src/settings.c src/drive.c src/records.c src/contents.c src/change.c src/unused.c src/edits.c src/import.c src/export.c
 APP_SRC = src/file.c src/rewrite.c src/export_list.c
 HDR = $(wildcard src/*.h)
 LIB_OBJ = $(LIB_SRC:src/%.c=$(B)/%.o)
