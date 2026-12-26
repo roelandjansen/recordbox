@@ -135,3 +135,7 @@ enum anlz_status analysis_folder(struct buf *out, struct text path);
 #define CUES_CODE 17
 
 bool analysis_cues_code(char code[CUES_CODE], const struct analysis_cues *cues);
+
+// The code that cues of the computer get once they are on a drive, where hot cues without a colour
+// have one, and there are no more than eight.
+bool analysis_cues_code_written(char code[CUES_CODE], const struct analysis_cue *list, size_t count);

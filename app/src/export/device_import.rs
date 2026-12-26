@@ -85,9 +85,10 @@ pub fn import_track(root: &Path, lib: &DeviceLibrary, id: u32, music_dir: &Path,
     let mut anlz_base = None;
     if let Some(base) = usb::anlz_base(&dt.analyze_path) {
         let b = root.join(base.trim_start_matches('/'));
-        let (ext, dat) = (anlz::read_valid_section_list(&b.with_extension("EXT")), anlz::read_valid_section_list(&b.with_extension("DAT")));
-        cues = anlz::parse_cues(&ext, &dat);
-        grid = super::beat_grid::from_sections(&dat, &ext);
+        // A damaged file does not count.
+        let [ext, dat] = ["EXT", "DAT"].map(|e| std::fs::read(b.with_extension(e)).ok().filter(|f| anlz::validate(f).is_ok()).unwrap_or_default());
+        cues = anlz::read_cues(&ext, &dat);
+        grid = anlz::read_grid(&ext, &dat);
         if !dat.is_empty() {
             let mut h: u64 = 0xcbf2_9ce4_8422_2325;
             for byte in dest.to_string_lossy().bytes() {

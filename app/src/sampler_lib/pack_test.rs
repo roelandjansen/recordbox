@@ -165,7 +165,7 @@ fn reference_grid_follows_the_right_sample_into_the_collection() {
             beat: (index % 4) as u8 + 1,
         })
         .collect::<Vec<_>>();
-    let files = crate::export::anlz::build(
+    let files = crate::export::old_anlz::build(
         "/Contents/fake.wav",
         &beats,
         &Waveform::default(),

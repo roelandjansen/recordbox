@@ -1596,13 +1596,18 @@ impl App {
                         if let Ok(lib) = crate::export::usb::read_device(&root) {
                             if let Some(t) = lib.tracks.values().next() {
                                 let base = root.join(t.analyze_path.trim_start_matches('/')).with_extension("");
-                                let mut cues = crate::export::anlz::parse_cues(&crate::export::anlz::read_section_list(&base.with_extension("EXT")), &crate::export::anlz::read_section_list(&base.with_extension("DAT")));
-                                if let Some(c) = cues.iter_mut().find(|c| c.kind == CueKind::Hot) {
-                                    c.start += 2.0;
+                                // Moves the hot cues by two seconds, as a player would.
+                                for (e, tag, at) in [("DAT", b"PCPT", 32), ("EXT", b"PCPT", 32), ("EXT", b"PCP2", 20)] {
+                                    let mut f = std::fs::read(base.with_extension(e)).unwrap_or_default();
+                                    for i in 0..f.len().saturating_sub(at + 4) {
+                                        if f[i..i + 4] == *tag && f[i + 12..i + 16] != [0; 4] {
+                                            let time: &mut [u8] = &mut f[i + at..i + at + 4];
+                                            let moved = u32::from_be_bytes([time[0], time[1], time[2], time[3]]).saturating_add(2000);
+                                            time.copy_from_slice(&moved.to_be_bytes());
+                                        }
+                                    }
+                                    let _ = std::fs::write(base.with_extension(e), &f);
                                 }
-                                let f = crate::export::anlz::build(&t.file_path, &[], &Waveform::default(), &cues, 0, 44100);
-                                let _ = std::fs::write(base.with_extension("DAT"), &f.dat);
-                                let _ = std::fs::write(base.with_extension("EXT"), &f.ext);
                                 if let Ok(file) = std::fs::File::options().write(true).open(root.join(".Recordbox/cues.json")) {
                                     let _ = file.set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(60));
                                 }

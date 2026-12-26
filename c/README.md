@@ -2,9 +2,10 @@
 
 Reads, checks and writes the files a Pioneer CDJ/XDJ player uses on a USB drive. The Rust app reads
 and changes drives with it: `app/build.rs` builds the library, `app/src/export/c_export.rs` calls it
-for an export, and `c_drive.rs` for all else: reading a drive, removing playlists, tracks and
-histories, its settings, unused files, cues that were changed on a player, copying tracks to the
-computer, and recovering a change that was cut short.
+for an export, `c_anlz.rs` to read the cues and beats in analysis files, and `c_drive.rs` for all
+else: reading a drive, removing playlists, tracks and histories, its settings, unused files, cues
+that were changed on a player, copying tracks to the computer, and recovering a change that was cut
+short.
 
 | File | Contents |
 |---|---|
@@ -12,6 +13,7 @@ computer, and recovering a change that was cut short.
 | `src/library*.[ch]`, `src/rows.[ch]` | tracks, playlists, histories and My Tags, read from the databases and written to them |
 | `src/anlz.[ch]` | analysis files: `ANLZ0000.DAT`, `.EXT`, `.2EX` (sections, path, beat grid) |
 | `src/analysis.[ch]` | the three analysis files of a track, made from its beats, cues, waveforms and phrases; reading cues |
+| `src/grid.[ch]` | the beat grid of a track, read from its analysis files |
 | `src/settings.[ch]` | the player settings on a drive: `MYSETTING.DAT` and the other three |
 | `src/drive.[ch]` | changing a drive: copying music, writing files and databases, undoing or finishing a change that was cut short |
 | `src/contents.[ch]` | what is on a drive, to be shown; the player settings on it |
@@ -105,13 +107,14 @@ make parity REKORDCRATE=/path/to/rekordcrate
 
 - `test-files` rebuilds every file and feeds damaged copies to the readers, with the address and
   undefined-behaviour sanitizers on.
-- `parity` runs the app's Rust code from before it used the C library (`old_library.rs`, `pdb.rs` and
+- `parity` runs the app's Rust code from before it used the C library (`old_library.rs`, `old_anlz.rs` and
   others in `tests/rustref/src`) and the C code on
   the same files and compares rows, strings and complete databases byte for byte: rewritten, and
   built from the library that was read, also with every track as a new one, with texts at the
   limits, and after 120 exports. The same goes
   for My Tags, the analysis files, the settings and the names of files. It also lets each program
-  recover a drive the other one left at every step of a change. Last, it does the same series of
+  recover a drive the other one left at every step of a change. Beats and cues are also read from
+  thousands of damaged copies of the analysis files. Last, it does the same series of
   exports with `rbtool`, with the app, and with the export the app had in Rust before
   (`old_export.rs`), and compares the complete drives after each. It also takes the same playlists,
   tracks and histories off a drive with the app and with its earlier code, and looks for unused

@@ -373,7 +373,33 @@ pub struct ImportReport {
 pub const DRIVE_UNDONE: c_int = 1;
 pub const DRIVE_FINISHED: c_int = 2;
 
+#[repr(C)]
+pub struct Grid {
+    pub beats: *mut Beat,
+    pub count: usize,
+    pub bar_start: u32,
+}
+
+pub const ANLZ_OK: c_int = 0;
+
+#[repr(C)]
+pub struct AnlzSection {
+    pub tag: [c_char; 5],
+    pub data: *const u8,
+    pub len: usize,
+    pub header_len: usize,
+}
+
 extern "C" {
+    pub fn anlz_strerror(status: c_int) -> *const c_char;
+    pub fn anlz_check(data: *const u8, len: usize, at: *mut usize) -> c_int;
+    pub fn anlz_next(data: *const u8, len: usize, at: *mut usize, section: *mut AnlzSection) -> bool;
+    pub fn analysis_read_cues(cues: *mut Cues, ext: Bytes, dat: Bytes) -> c_int;
+    pub fn analysis_free_cues(cues: *mut Cues);
+    pub fn analysis_cues_code_written(code: *mut c_char, list: *const Cue, count: usize) -> bool;
+    pub fn grid_read(grid: *mut Grid, ext: Bytes, dat: Bytes) -> c_int;
+    pub fn grid_load(grid: *mut Grid, dat_path: *const c_char) -> c_int;
+    pub fn grid_free(grid: *mut Grid);
     pub fn export_run(report: *mut Report, request: *const Request) -> bool;
     pub fn export_free(report: *mut Report);
     pub fn export_skip_text(reason: c_int) -> *const c_char;
@@ -524,6 +550,8 @@ mod tests {
             CueEdits: count contents;
             Record: value;
             ImportReport: reused missing error;
+            Grid: count bar_start;
+            AnlzSection: data len header_len;
             Beat: bpm beat;
             Cue: start_us end_us color active_loop comment;
             Wave: small rgb bands blue_detail blue_count rgb_detail bands_detail detail_count gain;

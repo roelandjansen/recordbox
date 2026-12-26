@@ -2,7 +2,7 @@
 //! byte-level against real rekordbox exports where one exists. Drives are folders under
 //! target/export_test.
 
-use super::{anlz, fixtures};
+use super::{fixtures, old_anlz as anlz};
 use super::old_drive::{self, change_device};
 use super::old_library::*;
 use super::pdb::{self, Database};

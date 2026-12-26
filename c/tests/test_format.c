@@ -3,14 +3,17 @@
 // With files as arguments: rebuilds each one, then feeds damaged copies to every reader.
 //
 
+#define _DEFAULT_SOURCE
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "../src/analysis.h"
 #include "../src/anlz.h"
 #include "../src/bytes.h"
 #include "../src/file.h"
+#include "../src/grid.h"
 #include "../src/library.h"
 #include "../src/pdb.h"
 #include "../src/rewrite.h"
@@ -442,10 +445,106 @@ static void test_analysis(void)
 	CHECK(phrases[18] == 0 && phrases[19] == 2 && phrases[23] == 0);
 }
 
+static void write_file(const char *path, const struct buf *data)
+{
+	unlink(path);
+	CHECK(file_write_new(path, data));
+}
+
+static void test_grid(void)
+{
+	static const uint8_t wave_data[WAVE_COLUMNS * 6];
+	const struct analysis_wave wave = {
+		.blue = wave_data, .small = wave_data, .rgb = wave_data, .bands = wave_data,
+		.blue_detail = wave_data, .blue_count = 150, .rgb_detail = wave_data, .bands_detail = wave_data, .detail_count = 150,
+	};
+	const struct analysis_beat beats[] = { { 4005, 120, 2 }, { 504471, 120, 3 }, { 1004111, 123.4, 1 }, { 1490123, 123.4, 2 } };
+	const struct analysis_cue cues[] = { { .slot = 0, .start_us = 1000250 }, { .slot = 9, .start_us = 5 }, { .slot = CUE_MEMORY, .start_us = 7000, .color = 2 } };
+	const struct analysis a = { .path = TEXT("/Contents/a.mp3"), .beats = beats, .beat_count = 4, .bar_start = 3, .wave = &wave, .cues = cues, .cue_count = 3 };
+	struct buf out[ANALYSIS_FILES] = { { 0 } };
+	struct grid g = { 0 };
+	char dir[] = "/tmp/test_format.XXXXXX";
+	char dat[64];
+	char ext[64];
+
+	CHECK(analysis_write(out, &a) == ANLZ_OK);
+	const struct analysis_bytes d = bytes_of(&out[ANALYSIS_DAT]);
+	const struct analysis_bytes e = bytes_of(&out[ANALYSIS_EXT]);
+	CHECK(grid_read(&g, e, d) == ANLZ_OK && g.count == 4 && g.bar_start == 3);
+	for (size_t i = 0; i < g.count; i++)
+		CHECK(g.beats[i].us == beats[i].us && g.beats[i].beat == beats[i].beat && g.beats[i].bpm > beats[i].bpm - 1e-9 && g.beats[i].bpm < beats[i].bpm + 1e-9);
+	grid_free(&g);
+	CHECK(grid_read(&g, (struct analysis_bytes){ 0 }, d) == ANLZ_OK && g.count == 4 && g.bar_start == 0 && g.beats[1].us == 504000);
+	grid_free(&g);
+
+	// From files, which gives the same.
+	CHECK(mkdtemp(dir));
+	snprintf(dat, sizeof(dat), "%s/A.DAT", dir);
+	snprintf(ext, sizeof(ext), "%s/A.EXT", dir);
+	CHECK(grid_load(&g, dat) == ANLZ_ERR_BEATS);
+	grid_free(&g);
+	write_file(dat, &out[ANALYSIS_DAT]);
+	CHECK(grid_load(&g, dat) == ANLZ_OK && g.count == 4 && g.beats[1].us == 504000);
+	grid_free(&g);
+	write_file(ext, &out[ANALYSIS_EXT]);
+	CHECK(grid_load(&g, dat) == ANLZ_OK && g.count == 4 && g.beats[1].us == 504471 && g.bar_start == 3);
+	grid_free(&g);
+
+	// A section about other beats is not used: header, last beat, count, sum, and a part above 999.
+	struct anlz_section s;
+	size_t at = 0;
+	while (anlz_next(e.data, e.len, &at, &s) && strcmp(s.tag, "PQT2") != 0)
+		;
+	const size_t pqt2 = (size_t)(s.data - e.data);
+	static const size_t places[] = { 30, 39, 40, 46, 56 };
+	for (size_t i = 0; i < sizeof(places) / sizeof(*places); i++) {
+		out[ANALYSIS_EXT].data[pqt2 + places[i]] ^= 0x80;
+		CHECK(grid_read(&g, e, d) == ANLZ_OK && g.beats[1].us == 504000 && g.bar_start == 0);
+		grid_free(&g);
+		out[ANALYSIS_EXT].data[pqt2 + places[i]] ^= 0x80;
+	}
+	put_be32(out[ANALYSIS_EXT].data + pqt2 + 48, 5);
+	CHECK(grid_read(&g, e, d) == ANLZ_OK && g.beats[1].us == 504471 && g.bar_start == 0);
+	grid_free(&g);
+
+	// The same time twice is for the end only.
+	at = 0;
+	while (anlz_next(d.data, d.len, &at, &s) && strcmp(s.tag, "PQTZ") != 0)
+		;
+	uint8_t *entries = out[ANALYSIS_DAT].data + (s.data - d.data) + 24;
+	memcpy(entries + 3 * 8 + 4, entries + 2 * 8 + 4, 4);
+	CHECK(grid_read(&g, e, d) == ANLZ_OK && g.count == 4 && g.beats[2].us == g.beats[3].us);
+	grid_free(&g);
+	memcpy(entries + 8 + 4, entries + 4, 4);
+	CHECK(grid_read(&g, e, d) == ANLZ_ERR_BEATS);
+	grid_free(&g);
+	entries[1] = 5;
+	CHECK(grid_read(&g, e, d) == ANLZ_ERR_BEATS);
+	grid_free(&g);
+
+	// The code of cues, before and after they were written.
+	char one[CUES_CODE];
+	char two[CUES_CODE] = "";
+	struct analysis_cues back = { 0 };
+	CHECK(analysis_cues_code_written(one, cues, 3) && analysis_read_cues(&back, e, d) == ANLZ_OK && analysis_cues_code(two, &back) && strcmp(one, two) == 0);
+	analysis_free_cues(&back);
+	CHECK(analysis_cues_code_written(two, cues, 1) && strcmp(one, two) != 0);
+
+	for (size_t i = 0; i < ANALYSIS_FILES; i++)
+		buf_free(&out[i]);
+	unlink(dat);
+	unlink(ext);
+	rmdir(dir);
+}
+
 // Uses one file in every place an analysis can come from.
 static void use_analysis(const uint8_t *data, size_t len)
 {
 	const struct analysis_bytes file = { data, len };
+	struct grid grid = { 0 };
+
+	(void)grid_read(&grid, file, file);
+	grid_free(&grid);
 	const struct analysis_beat beat = { 1000, 128, 1 };
 	struct analysis_cues cues = { 0 };
 
@@ -634,6 +733,7 @@ int main(int argc, char **argv)
 		test_library();
 		test_tags();
 		test_analysis();
+		test_grid();
 		test_large_library();
 		for (int i = 1; i < argc; i++)
 			test_file(argv[i]);

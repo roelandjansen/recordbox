@@ -1,107 +1,7 @@
 //! One grid reader for a rekordbox library sync and a Device Library import.
 use super::anlz;
+pub use super::c_anlz::load_grid as read;
 use crate::model::BeatGrid;
-use std::io::{BufReader, Read};
-use std::path::Path;
-
-/// At library sync we need two small sections, often on opposite sides of a
-/// long waveform. Skip past the waveform without allocating or reading it.
-fn section(path: &Path, tag: &[u8; 4]) -> Option<Vec<u8>> {
-    let file = std::fs::File::open(path).ok()?;
-    let len = file.metadata().ok()?.len();
-    let mut reader = BufReader::new(file);
-    let mut header = [0; 12];
-    reader.read_exact(&mut header).ok()?;
-    let sizes = |h: &[u8; 12]| {
-        (
-            u32::from_be_bytes(h[4..8].try_into().unwrap()),
-            u32::from_be_bytes(h[8..12].try_into().unwrap()),
-        )
-    };
-    let (start, total) = sizes(&header);
-    if &header[0..4] != b"PMAI" || start != 28 || u64::from(total) != len || total < start {
-        return None;
-    }
-    reader.seek_relative(i64::from(start - 12)).ok()?;
-    let mut left = total - start;
-    while left >= 12 {
-        reader.read_exact(&mut header).ok()?;
-        let (head, size) = sizes(&header);
-        if head < 12 || head > size || size > left {
-            return None;
-        }
-        if &header[0..4] == tag {
-            // Even a full day at 400 BPM needs less than 5 MiB of PQTZ.
-            if size > 8 * 1024 * 1024 {
-                return None;
-            }
-            let mut section = vec![0; size as usize];
-            section[..12].copy_from_slice(&header);
-            reader.read_exact(&mut section[12..]).ok()?;
-            return Some(section);
-        }
-        reader.seek_relative(i64::from(size - 12)).ok()?;
-        left -= size;
-    }
-    None
-}
-
-pub fn read(dat: &Path) -> Option<BeatGrid> {
-    let grid = section(dat, b"PQTZ")?;
-    let parts = section(&dat.with_extension("EXT"), b"PQT2");
-    decode(&grid, parts.as_deref())
-}
-
-/// The device importer already has both validated files for the cues.
-pub(crate) fn from_sections(
-    dat: &[(String, Vec<u8>)],
-    ext: &[(String, Vec<u8>)],
-) -> Option<BeatGrid> {
-    let grid = dat.iter().find(|(tag, _)| tag == "PQTZ")?;
-    let parts = ext.iter().find(|(tag, _)| tag == "PQT2");
-    decode(&grid.1, parts.map(|(_, bytes)| bytes.as_slice()))
-}
-
-fn decode(grid: &[u8], parts: Option<&[u8]>) -> Option<BeatGrid> {
-    let entries = anlz::pqtz_entries(grid);
-    if entries.is_empty() {
-        return None;
-    }
-    // Never splice another analysis pass's fractions into this grid.
-    let full = parts.filter(|s| anlz::pqt2_matches(&entries, s));
-    let fractions = full.map(anlz::pqt2_fractions).unwrap_or_default();
-    // A manual edit may clear the extended beat list while retaining
-    // the selected bar origin in a 56-byte PQT2 header.
-    let offset_only = parts.filter(|s| anlz::offset_only(s));
-    let origin = full.or(offset_only).and_then(|s| {
-        let offset = u32::from_be_bytes(s[48..52].try_into().ok()?);
-        (offset as usize)
-            .checked_sub(1)
-            .filter(|&i| i < entries.len())
-    });
-    // A grid shift or doubling near the end can clamp several beats to
-    // the final time. Do not drop the entire import on that terminal plateau.
-    let end_ms = entries.last()?.2;
-    let end_us = u64::from(end_ms) * 1000 + u64::from(fractions.last().copied().unwrap_or(0));
-    let mut listed = Vec::with_capacity(entries.len());
-    for (i, (beat, tempo, ms)) in entries.into_iter().enumerate() {
-        if !(1..=4).contains(&beat) || tempo == 0 {
-            return None;
-        }
-        let us = u64::from(ms) * 1000 + u64::from(fractions.get(i).copied().unwrap_or(0));
-        let time = us as f64 / 1e6;
-        let bpm = f64::from(tempo) / 100.0;
-        if let Some((last, _, _)) = listed.last() {
-            if *last > time || (*last == time && us != end_us) {
-                return None;
-            }
-        }
-        listed.push((time, bpm, beat as u8));
-    }
-    let mut g = BeatGrid::from_timed_beats(listed);
-    g.bar_origin = origin;
-    Some(g)
-}
 
 /// Before precise imports, the library held only whole-millisecond tempo
 /// anchors. Only upgrade a previously synced track that still matches that
@@ -148,9 +48,22 @@ pub(crate) fn should_sync(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use super::super::old_anlz;
     use crate::model::{Beat, GridAnchor, Waveform};
 
-    fn files() -> anlz::AnlzFiles {
+    type Sections = [(String, Vec<u8>)];
+
+    /// The grid of files with only these sections.
+    fn from_sections(dat: &Sections, ext: &Sections) -> Option<BeatGrid> {
+        let [dat, ext] = [dat, ext].map(|list| anlz::file(list.iter().map(|s| s.1.clone()).collect()));
+        anlz::read_grid(&ext, &dat)
+    }
+
+    fn decode(grid: &[u8]) -> Option<BeatGrid> {
+        from_sections(&[("PQTZ".to_string(), grid.to_vec())], &[])
+    }
+
+    fn files() -> old_anlz::AnlzFiles {
         let beats = [
             (0.004005, 2, 120.),
             (0.504471, 3, 120.),
@@ -166,7 +79,7 @@ mod tests {
             bpm,
         })
         .collect::<Vec<_>>();
-        anlz::build(
+        old_anlz::build(
             "/Contents/test.wav",
             &beats,
             &Waveform::default(),
@@ -244,13 +157,13 @@ mod tests {
         let dat = anlz::section_list(&files.dat);
         let mut raw = dat.iter().find(|(tag, _)| tag == "PQTZ").unwrap().1.clone();
         raw.copy_within(44..48, 52);
-        let g = decode(&raw, None).unwrap();
+        let g = decode(&raw).unwrap();
         assert_eq!(g.listed.len(), 4);
         assert_eq!(g.listed[2].0, g.listed[3].0);
         let json = crate::db::grid::encode(&g).unwrap();
         assert_eq!(crate::db::grid::decode(&json).unwrap().listed, g.listed);
         raw.copy_within(28..32, 36);
-        assert!(decode(&raw, None).is_none());
+        assert!(decode(&raw).is_none());
     }
 
     #[test]
@@ -269,7 +182,7 @@ mod tests {
     fn an_offset_only_header_retains_the_bar_origin_without_inventing_fractions() {
         let files = files();
         let dat = anlz::section_list(&files.dat);
-        let mut header = anlz::pqt2(&[], &[]);
+        let mut header = old_anlz::pqt2(&[], &[]);
         header[48..52].copy_from_slice(&3u32.to_be_bytes());
         let mut ext = vec![("PQT2".to_string(), header)];
         let g = from_sections(&dat, &ext).unwrap();

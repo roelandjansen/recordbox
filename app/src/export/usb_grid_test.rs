@@ -1,7 +1,7 @@
 //! From an analysed grid through a library save and reload and a Device Library export.
 //! Only the generated WAV is copied. The oracle tracks are decoded read-only.
 
-use super::{anlz, usb::*};
+use super::{old_anlz as anlz, usb::*};
 use crate::analysis::rb_hp;
 use crate::model::{BeatGrid, Waveform};
 use std::sync::atomic::AtomicBool;

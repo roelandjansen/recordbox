@@ -426,6 +426,7 @@ mod tests {
     }
 
     use super::*;
+    use super::super::old_anlz as anlz;
     use super::super::old_drive::{cue_record_path, read_cue_record};
     use super::super::old_library::*;
     use super::super::pdb;

@@ -19,6 +19,13 @@ mod device_library;
 mod anlz;
 
 #[allow(dead_code)]
+#[path = "../../../../app/src/export/c_anlz.rs"]
+mod c_anlz;
+
+#[allow(dead_code)]
+mod old_anlz;
+
+#[allow(dead_code)]
 #[path = "../../../../app/src/export/files.rs"]
 mod files;
 
@@ -83,7 +90,7 @@ mod prefs_bridge {
     pub static SHOW_ORIGINAL_KEY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
 }
 
-use anlz::{build_with, parse_cues, pqtz_entries, read_sections, read_valid_section_list, section_list, Overrides};
+use old_anlz::{build_with, parse_cues, pqtz_entries, read_sections, read_valid_section_list, section_list, Overrides};
 use model::{Beat, Cue, CueKind, MeasuredWave, Waveform};
 use device_library::{DeviceLibrary, UsbBrowse};
 use old_library::{build_export_ext, build_export_pdb, parse_pdb, read_ext_tags};
@@ -144,13 +151,11 @@ fn tags(main: Vec<u8>, mut bytes: Vec<u8>, mode: &str) -> Vec<u8> {
     bytes
 }
 
-/// A track's three analysis files, one after the other, made from `dat` and the files beside it
-/// in the way `mode` says. Beats, cues and waveforms are the ones tests/parity.c makes.
-fn analysis(dat: &std::path::Path, mode: &str) -> Vec<u8> {
-    let mut beats: Vec<Beat> = (0..400u64)
-        .map(|i| Beat { time: (120_123 + i * 468_750 + i % 5 * 7) as f64 / 1e6, bpm: 128.0 + (i / 100) as f64 * 0.333, beat: (i % 4 + 1) as u8, index: i as usize })
-        .collect();
-    let mut cues: Vec<Cue> = (0..60u64)
+const CUES: usize = 60;
+
+/// Cues with everything they can have.
+fn made_cues() -> Vec<Cue> {
+    (0..CUES as u64)
         .map(|i| {
             let slot = if i % 2 == 0 { -1 } else { (i % 10) as i32 };
             let start = 1_000_000 + i * 7919 % 200 * 468_750 + i * 13;
@@ -166,7 +171,16 @@ fn analysis(dat: &std::path::Path, mode: &str) -> Vec<u8> {
                 active_loop: i % 6 == 0,
             }
         })
+        .collect()
+}
+
+/// A track's three analysis files, one after the other, made from `dat` and the files beside it
+/// in the way `mode` says. Beats, cues and waveforms are the ones tests/parity.c makes.
+fn analysis(dat: &std::path::Path, mode: &str) -> Vec<u8> {
+    let mut beats: Vec<Beat> = (0..400u64)
+        .map(|i| Beat { time: (120_123 + i * 468_750 + i % 5 * 7) as f64 / 1e6, bpm: 128.0 + (i / 100) as f64 * 0.333, beat: (i % 4 + 1) as u8, index: i as usize })
         .collect();
+    let mut cues = made_cues();
     let bytes = |n: usize| (0..n).map(|i| (i * 7 + i / 251) as u8).collect::<Vec<u8>>();
     let wave = Waveform {
         frames: vec![],
@@ -213,6 +227,58 @@ fn analysis(dat: &std::path::Path, mode: &str) -> Vec<u8> {
         f = build_with(path, &beats, &wave, &cues, 12_345_678, 44_100, Some(&ov));
     }
     [f.dat, f.ext, f.ex2].concat()
+}
+
+/// What the app reads from a track's analysis files, for the files and for damaged copies.
+fn reads(dat: &std::path::Path) {
+    let files = [std::fs::read(dat).unwrap(), std::fs::read(dat.with_extension("EXT")).unwrap()];
+    // Where the sections with beats and cues are: file, start, length.
+    let mut places = vec![];
+    for (i, f) in files.iter().enumerate() {
+        let mut at = 28;
+        for (tag, s) in section_list(f) {
+            if ["PQTZ", "PQT2", "PCOB", "PCO2"].contains(&tag.as_str()) {
+                places.push((i, at, s.len()));
+            }
+            at += s.len();
+        }
+    }
+    let mut r = 1u32;
+    let mut next = |n: usize| {
+        r = r.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        (r >> 8) as usize % n
+    };
+    for round in 0..3000 {
+        let mut f = files.clone();
+        if round > 0 {
+            let (i, at, len) = places[next(places.len())];
+            let n = if next(2) == 0 { len } else { len.min(80) };
+            let to = at + next(n);
+            let values = [0, 1, 0xff, next(256) as u8];
+            f[i][to] = values[next(4)];
+        }
+        let list = |b: &[u8]| if old_anlz::validate(b).is_ok() { section_list(b) } else { vec![] };
+        match old_anlz::from_sections(&list(&f[0]), &list(&f[1])) {
+            None => print!("no grid"),
+            Some(g) => {
+                let sum = g.listed.iter().fold(0u64, |a, b| a.wrapping_mul(31).wrapping_add((b.0 * 1e6).round() as u64).wrapping_mul(31).wrapping_add((b.1 * 100.0).round() as u64 * 8 + b.2 as u64));
+                print!("{} {} {sum:x}", g.listed.len(), g.bar_origin.map_or(0, |i| i + 1));
+            }
+        }
+        // The C library stops at a section with a header that is too long, where the old code goes on.
+        let code = |ext: &[u8], dat: &[u8]| {
+            let mut cues = parse_cues(&list(ext), &list(dat));
+            // A loop that ends before it starts is a point to the C library.
+            cues.iter_mut().filter(|c| !c.is_loop()).for_each(|c| c.end = None);
+            // It has a largest number for hot cues; the old code went on below zero.
+            cues.iter_mut().filter(|c| c.kind == CueKind::Hot && c.slot < 0).for_each(|c| c.slot = i32::MAX);
+            old_anlz::cue_fingerprint(&cues)
+        };
+        println!(" {} {}", code(&f[1], &f[0]), code(&[], &f[0]));
+    }
+    for n in [0, 1, 8, CUES] {
+        println!("{}", old_anlz::local_cue_fingerprint(&made_cues()[..n]));
+    }
 }
 
 /// The settings files, as tests/parity.c makes them.
@@ -384,7 +450,7 @@ fn main() {
                 let n = (at % 3 * 7) as u32;
                 let file = names::file_candidate(&names::sanitize(&part(name.file_stem())), &part(name.extension()), (n > 0).then_some(n));
                 let path = format!("{}/{file}", names::media_dir(p[0], p[1]));
-                println!("{path} {} {}", anlz::anlz_folder(&path), path.len());
+                println!("{path} {} {}", old_anlz::anlz_folder(&path), path.len());
             }
         }
         "rewrite" => {
@@ -421,6 +487,7 @@ fn main() {
             std::fs::write(&args[3], tags(main, bytes, &args[4])).unwrap();
         }
         "analysis" => std::fs::write(&args[3], analysis(std::path::Path::new(&args[2]), &args[4])).unwrap(),
+        "reads" => reads(std::path::Path::new(&args[2])),
         // Reads all rows the way the app reads a drive.
         "read" => {
             let db = Database::parse(bytes).unwrap();

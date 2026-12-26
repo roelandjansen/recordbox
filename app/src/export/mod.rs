@@ -1,4 +1,5 @@
 pub mod anlz;
+mod c_anlz;
 pub(crate) mod beat_grid;
 mod c_api;
 mod c_drive;
@@ -42,3 +43,7 @@ mod old_library;
 #[allow(dead_code)]
 #[path = "../../../c/tests/rustref/src/pdb.rs"]
 mod pdb;
+#[cfg(test)]
+#[allow(dead_code)]
+#[path = "../../../c/tests/rustref/src/old_anlz.rs"]
+pub(crate) mod old_anlz;

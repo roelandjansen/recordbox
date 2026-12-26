@@ -2,7 +2,7 @@
 //! Only take audio named in the manifest. Never overwrite an existing sample
 //! or follow a link inside a kit, even when some of the kit is missing.
 use super::Pack;
-use crate::export::{anlz, beat_grid};
+use crate::export::anlz;
 use anyhow::{ensure, Context, Result};
 use std::fs::{self, File};
 use std::io::{self, BufReader, Read};
@@ -98,8 +98,7 @@ fn metadata(zip: &mut Archive, name: &str) -> Result<Vec<u8>> {
 fn grid(zip: &mut Archive, id: i64) -> Option<String> {
     // importSamplerPackBeatInfo uses the TRACK id, not its index in the list.
     let dat = metadata(zip, &format!("Anlz/{id:05}.DAT")).ok()?;
-    anlz::validate(&dat).ok()?;
-    let grid = beat_grid::from_sections(&anlz::section_list(&dat), &[])?;
+    let grid = anlz::read_grid(&[], &dat)?;
     crate::db::grid::encode(&grid).ok()
 }
 

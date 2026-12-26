@@ -188,7 +188,7 @@ mod tests {
                         let beats = r.grid.as_ref().map(|g| g.beats(r.duration)).unwrap_or_default();
                         let name = std::path::Path::new(audio).file_name().unwrap().to_string_lossy().to_string();
                         let beats = r.grid.as_ref().map(|g| g.beats(r.raw_samples as f64 / r.sample_rate.max(1) as f64)).unwrap_or_default();
-                        let files = super::super::anlz::build(&format!("/Contents/A/B/{name}"), &beats, &r.wave, &[], r.raw_samples, r.sample_rate);
+                        let files = super::super::old_anlz::build(&format!("/Contents/A/B/{name}"), &beats, &r.wave, &[], r.raw_samples, r.sample_rate);
                         let read = |e: &str| std::fs::read(format!("{base}.{e}")).unwrap_or_default();
                         let mine = vec![("DAT", files.dat), ("EXT", files.ext), ("2EX", files.ex2)];
                         let theirs = vec![("DAT", read("DAT")), ("EXT", read("EXT")), ("2EX", read("2EX"))];
