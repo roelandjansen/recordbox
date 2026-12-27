@@ -273,9 +273,9 @@ pub fn paint_text(ui: &Ui, pos: egui::Pos2, align: Align2, s: &str, font: FontId
     r
 }
 
-fn label_galley(ui: &Ui, s: &str, size: f32, color: Color32, _tracking: f32) -> std::sync::Arc<egui::Galley> {
-    // Captions are Font(0.85 x row height): 16.15 in the usual 19 pt row (`size` 14).
-    crate::prefs_font::galley(ui, s, CTL * size / 14.0, false, color)
+fn caption_size(ui: &Ui, s: &str) -> Vec2 {
+    // Captions are Font(0.85 x row height): 16.15 in the usual 19 pt row.
+    crate::prefs_font::size(ui, s, CTL, false)
 }
 
 /// A colour at JUCE's `setOpacity` for a control that is switched off (0.3 for switches,
@@ -318,9 +318,8 @@ pub fn paint_check_at(p: &egui::Painter, min: egui::Pos2, t: f32, on: bool, enab
 /// Switch with its label, inside a row. Returns true when it was switched.
 pub fn toggle_raw(ui: &mut Ui, on: &mut bool, label: &str) -> bool {
     let en = ui.is_enabled();
-    let g = label_galley(ui, label, 14.0, faded(WHITE.c(), en, 0.3), -0.21);
-    let gh = caption_h(&g);
-    let (r, resp) = ui.allocate_exact_size(vec2(37.0 + g.size().x, gh.max(16.0)), Sense::click());
+    let size = caption_size(ui, label);
+    let (r, resp) = ui.allocate_exact_size(vec2(37.0 + size.x, size.y.max(16.0)), Sense::click());
     if crate::motion::on() {
         // (The new state, so the knob starts sliding on the click's own frame.)
         let to = *on != resp.clicked();
@@ -331,7 +330,7 @@ pub fn toggle_raw(ui: &mut Ui, on: &mut bool, label: &str) -> bool {
     if en {
         crate::ui_prefs_item::kit_control("switch", label, r);
     }
-    ui.painter().galley(pos2(r.min.x + 37.0, r.center().y - gh / 2.0), g, WHITE.c());
+    crate::c_text::draw_at(ui.painter(), pos2(r.min.x + 37.0, r.center().y - size.y / 2.0), label, CTL, false, faded(WHITE.c(), en, 0.3));
     if resp.clicked() {
         *on = !*on;
     }
@@ -353,17 +352,11 @@ pub fn toggle_off(ui: &mut Ui, label: &str, why: &str) -> bool {
 }
 
 pub fn toggle_off_raw(ui: &mut Ui, label: &str, why: &str) -> bool {
-    let g = label_galley(ui, label, 14.0, WHITE.c(), -0.21);
-    let gh = caption_h(&g);
-    let (r, resp) = ui.allocate_exact_size(vec2(37.0 + g.size().x, gh.max(16.0)), Sense::click());
+    let size = caption_size(ui, label);
+    let (r, resp) = ui.allocate_exact_size(vec2(37.0 + size.x, size.y.max(16.0)), Sense::click());
     paint_pill(ui.painter(), pos2(r.min.x, r.center().y - CTL / 2.0), ROW_H, false, true, false);
-    ui.painter().galley(pos2(r.min.x + 37.0, r.center().y - gh / 2.0), g, WHITE.c());
+    crate::c_text::draw_at(ui.painter(), pos2(r.min.x + 37.0, r.center().y - size.y / 2.0), label, CTL, false, WHITE.c());
     resp.on_hover_text(why).clicked()
-}
-
-/// Height of a caption laid out by `label_galley` (its lines are 16.15 pt apart).
-fn caption_h(g: &egui::Galley) -> f32 {
-    crate::prefs_font::height(g, CTL)
 }
 
 /// Continuous slider (Audio page): 516 pt track 62 pt from the card's left, 5 x 20 pt handle.
@@ -397,15 +390,14 @@ pub fn paint_slider_t(p: &egui::Painter, track: Rect, x: f32, enabled: bool, hot
 /// 16 pt radio button with its label 21 pt from its left edge. True when clicked.
 pub fn radio_raw(ui: &mut Ui, on: bool, label: &str) -> Response {
     let en = ui.is_enabled();
-    let g = label_galley(ui, label, 14.0, faded(WHITE.c(), en, 0.5), -0.05);
-    let gh = caption_h(&g);
-    let (r, resp) = ui.allocate_exact_size(vec2(21.0 + g.size().x, gh.max(16.0)), Sense::click());
+    let size = caption_size(ui, label);
+    let (r, resp) = ui.allocate_exact_size(vec2(21.0 + size.x, size.y.max(16.0)), Sense::click());
     let to = if crate::motion::on() { on || (en && resp.clicked()) } else { on };
     paint_radio_t(ui.painter(), pos2(r.min.x, r.center().y - CTL / 2.0), ROW_H, crate::ui_feel::on_amt(resp.id, to), en);
     if en {
         crate::ui_prefs_item::kit_control("radio", label, r);
     }
-    ui.painter().galley(pos2(r.min.x + 21.0, r.center().y - gh / 2.0), g, WHITE.c());
+    crate::c_text::draw_at(ui.painter(), pos2(r.min.x + 21.0, r.center().y - size.y / 2.0), label, CTL, false, faded(WHITE.c(), en, 0.5));
     resp
 }
 
@@ -426,10 +418,9 @@ pub fn paint_checkbox(p: &egui::Painter, r: Rect, on: bool, enabled: bool) {
 /// 16.5 pt square checkbox with its label 21 pt from its left edge.
 pub fn checkbox_raw(ui: &mut Ui, on: &mut bool, label: &str) -> Response {
     let en = ui.is_enabled();
-    let g = label_galley(ui, label, 14.0, faded(WHITE.c(), en, 0.5), 0.1);
-    let gh = caption_h(&g);
-    let w = if label.is_empty() { CTL } else { 21.0 + g.size().x };
-    let (r, mut resp) = ui.allocate_exact_size(vec2(w, gh.max(16.0)), Sense::click());
+    let size = caption_size(ui, label);
+    let w = if label.is_empty() { CTL } else { 21.0 + size.x };
+    let (r, mut resp) = ui.allocate_exact_size(vec2(w, size.y.max(16.0)), Sense::click());
     if resp.clicked() {
         *on = !*on;
         resp.mark_changed();
@@ -438,7 +429,7 @@ pub fn checkbox_raw(ui: &mut Ui, on: &mut bool, label: &str) -> Response {
     if en {
         crate::ui_prefs_item::kit_control("check", label, r);
     }
-    ui.painter().galley(pos2(r.min.x + 21.0, r.center().y - gh / 2.0), g, WHITE.c());
+    crate::c_text::draw_at(ui.painter(), pos2(r.min.x + 21.0, r.center().y - size.y / 2.0), label, CTL, false, faded(WHITE.c(), en, 0.5));
     resp
 }
 

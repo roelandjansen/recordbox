@@ -1,0 +1,152 @@
+// Texts: sizes, broken input, a full picture. The app's tests compare the letters with egui's.
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "../ui/font.h"
+#include "../ui/label.h"
+
+static int failures;
+
+#define CHECK(ok) check((ok), #ok, __LINE__)
+
+static void check(bool ok, const char *what, int line)
+{
+	if (!ok) {
+		printf("line %d: %s\n", line, what);
+		failures++;
+	}
+}
+
+static uint8_t *read_file(const char *path)
+{
+	FILE *f = fopen(path, "rb");
+	uint8_t *data = NULL;
+	long size;
+
+	if (!f)
+		return NULL;
+	if (fseek(f, 0, SEEK_END) == 0 && (size = ftell(f)) > 0 && fseek(f, 0, SEEK_SET) == 0) {
+		data = malloc((size_t)size);
+		if (data && fread(data, 1, (size_t)size, f) != (size_t)size) {
+			free(data);
+			data = NULL;
+		}
+	}
+	fclose(f);
+	return data;
+}
+
+static float width(struct text *t, int family, const char *s)
+{
+	return label_extent(t, 2, &(struct label_style){ .family = family, .height = 16 }, s, strlen(s)).x;
+}
+
+static size_t letters(struct text *t, int family, float height, const char *s, size_t length)
+{
+	const struct label_style style = { .family = family, .height = height, .color = color_rgb(0xffffff) };
+	struct mesh m = { 0 };
+	const struct paint p = { &m, 1.5f };
+	size_t count;
+
+	label_draw_at(t, &p, &style, (struct point){ 3, 4 }, s, length);
+	count = m.vertex_count / 4;
+	CHECK(!m.failed && m.vertex_count % 4 == 0 && m.index_count == 6 * count);
+	for (size_t i = 0; i < m.vertex_count; i++) {
+		CHECK(m.vertices[i].u >= 0 && m.vertices[i].u <= 1 && m.vertices[i].v >= 0 && m.vertices[i].v <= 1);
+	}
+	mesh_free(&m);
+	return count;
+}
+
+static void test_sizes(struct text *t, int f)
+{
+	const struct label_style style = { .family = f, .height = 16 };
+	const struct point three = label_extent(t, 2, &style, "a\nbcd\n", 6);
+	struct mesh m = { 0 };
+	const struct paint p = { &m, 2 };
+	const struct rect box = { 100, 50, 300, 90 };
+
+	CHECK(width(t, f, "") == 0 && width(t, f, "a") > 4 && width(t, f, "aa") > width(t, f, "a"));
+	CHECK(three.y == 48 && three.x == width(t, f, "bcd"));
+	CHECK(width(t, f, "a\xe2\x80\x8b\r") == width(t, f, "a"));
+	CHECK(width(t, f, "\t") == 4 * width(t, f, " "));
+
+	const struct rect left = label_draw(t, &p, &style, box, LABEL_LEFT, "text", 4);
+	const struct rect right = label_draw(t, &p, &style, box, LABEL_RIGHT, "text", 4);
+	const struct rect center = label_draw(t, &p, &style, box, LABEL_CENTER, "text", 4);
+
+	CHECK(left.x0 == 100 && left.y0 == 62 && left.y1 == 78);
+	CHECK(right.x1 == 300 && right.x0 > left.x1);
+	CHECK(center.x0 - box.x0 > 80 && center.x0 - box.x0 - (box.x1 - center.x1) < 0.01f);
+	mesh_free(&m);
+}
+
+static void test_broken(struct text *t, int f)
+{
+	static const char *const broken[] = { "\xff", "\xc3", "\xe2\x82", "\xf0\x9f\x8e", "\x80\x80", "a\xc3" "b", "\xf4\x90\x80\x80", "\xf8" "a" };
+
+	for (size_t i = 0; i < sizeof(broken) / sizeof(broken[0]); i++) {
+		// In a block of exactly its size, so that reading on is noticed.
+		const size_t n = strlen(broken[i]);
+		char *copy = malloc(n);
+
+		if (copy) {
+			memcpy(copy, broken[i], n);
+			CHECK(letters(t, f, 16, copy, n) > 0);
+		}
+		free(copy);
+	}
+	CHECK(letters(t, -1, 16, "a", 1) == 0 && letters(t, 99, 16, "a", 1) == 0);
+	CHECK(letters(t, f, 0, "a", 1) == 0 && letters(t, f, -5, "a", 1) == 0);
+	CHECK(letters(t, f, 100000, "a", 1) == 0);
+}
+
+static void test_picture(struct text *t, int f)
+{
+	struct text_picture p;
+	bool restarted = false;
+
+	text_shown(t);
+	CHECK(text_picture(t).width == 0);
+	letters(t, f, 17, "q", 1);
+	p = text_picture(t);
+	CHECK(p.width > 0 && p.height > 0 && !p.restarted);
+	text_shown(t);
+	letters(t, f, 17, "q", 1);
+	CHECK(text_picture(t).width == 0);
+	// Many sizes, until it is full and starts again.
+	for (float h = 10; h < 200; h++) {
+		letters(t, f, h, "ABCDEFGHIJKLMNOPQRSTUVWXYZ", 26);
+		restarted = restarted || text_picture(t).restarted;
+		p = text_picture(t);
+		CHECK(p.x >= 0 && p.y >= 0 && p.x + p.width <= TEXT_PICTURE && p.y + p.height <= TEXT_PICTURE);
+	}
+	CHECK(restarted);
+	CHECK(letters(t, f, 17, "after", 5) == 5);
+}
+
+int main(int argc, char **argv)
+{
+	static const uint8_t none[64];
+	uint8_t *data = argc > 1 ? read_file(argv[1]) : NULL;
+	struct text *t = text_new();
+	int f;
+
+	if (!data || !t) {
+		printf("usage: test_text FONT\n");
+		return 2;
+	}
+	CHECK(!font_open(none, 0) && !font_open((const uint8_t *)"no font at all, only some words", 0));
+	CHECK(text_add_family(t, &(struct text_face){ .data = none, .scale = 1 }, 1) < 0 && text_add_family(t, NULL, 0) < 0);
+	f = text_add_family(t, (struct text_face[]){ { .data = none, .scale = 1 }, { .data = data, .scale = 1 } }, 2);
+	CHECK(f >= 0);
+	test_sizes(t, f);
+	test_broken(t, f);
+	test_picture(t, f);
+	text_free(t);
+	free(data);
+	printf("%s\n", failures ? "FAILED" : "text: all ok");
+	return failures ? 1 : 0;
+}

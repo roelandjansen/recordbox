@@ -4,7 +4,7 @@
 use eframe::egui::{self, epaint, Pos2, Rect};
 
 #[repr(C)]
-struct RawMesh {
+pub(crate) struct RawMesh {
     vertices: *mut epaint::Vertex,
     indices: *mut u32,
     vertex_count: usize,
@@ -18,7 +18,7 @@ struct RawMesh {
 const _: () = assert!(size_of::<epaint::Vertex>() == 20 && std::mem::offset_of!(epaint::Vertex, uv) == 8 && std::mem::offset_of!(epaint::Vertex, color) == 16);
 
 #[repr(C)]
-struct Paint {
+pub(crate) struct Paint {
     mesh: *mut RawMesh,
     scale: f32,
 }
@@ -32,18 +32,18 @@ struct Look {
 
 #[repr(C)]
 #[derive(Clone, Copy)]
-struct Point {
-    x: f32,
-    y: f32,
+pub(crate) struct Point {
+    pub x: f32,
+    pub y: f32,
 }
 
 #[repr(C)]
 #[derive(Clone, Copy)]
-struct Area {
-    x0: f32,
-    y0: f32,
-    x1: f32,
-    y1: f32,
+pub(crate) struct Area {
+    pub x0: f32,
+    pub y0: f32,
+    pub x1: f32,
+    pub y1: f32,
 }
 
 extern "C" {
@@ -70,14 +70,14 @@ fn point(p: Pos2) -> Point {
     Point { x: p.x, y: p.y }
 }
 
-fn area(r: Rect) -> Area {
+pub(crate) fn area(r: Rect) -> Area {
     Area { x0: r.min.x, y0: r.min.y, x1: r.max.x, y1: r.max.y }
 }
 
 /// What `draw` makes, for a screen of `scale` pixels per point.
-fn mesh(scale: f32, enabled: bool, draw: impl FnOnce(*const Look)) -> egui::Mesh {
+pub(crate) fn with_mesh<R>(scale: f32, draw: impl FnOnce(Paint) -> R) -> (egui::Mesh, R) {
     let mut raw = RawMesh { vertices: std::ptr::null_mut(), indices: std::ptr::null_mut(), vertex_count: 0, index_count: 0, vertex_room: 0, index_room: 0, failed: false };
-    draw(&Look { paint: Paint { mesh: &mut raw, scale }, light: light(), enabled });
+    let r = draw(Paint { mesh: &mut raw, scale });
     let mut m = egui::Mesh::default();
     // SAFETY: the lists have these lengths, or are not there at all.
     unsafe {
@@ -87,11 +87,11 @@ fn mesh(scale: f32, enabled: bool, draw: impl FnOnce(*const Look)) -> egui::Mesh
         }
         mesh_free(&mut raw);
     }
-    m
+    (m, r)
 }
 
 fn add(p: &egui::Painter, enabled: bool, draw: impl FnOnce(*const Look)) {
-    p.add(egui::Shape::mesh(mesh(p.ctx().pixels_per_point(), enabled, draw)));
+    p.add(egui::Shape::mesh(with_mesh(p.ctx().pixels_per_point(), |paint| draw(&Look { paint, light: light(), enabled })).0));
 }
 
 // SAFETY, for all of these: the look and its mesh live until the function returns, and any numbers will do.

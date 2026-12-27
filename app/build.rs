@@ -32,7 +32,7 @@ fn main() {
         windows(&c, makefile.lines().find_map(|l| l.strip_prefix("UI_SRC = ")).expect("no UI_SRC in c/Makefile"));
     }
 
-    for path in ["Makefile", "src", "tests/layout.c", "ui"] {
+    for path in ["Makefile", "src", "tests/layout.c", "ui", "third_party"] {
         println!("cargo:rerun-if-changed={}", c.join(path).display());
     }
 }

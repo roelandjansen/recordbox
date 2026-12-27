@@ -19,14 +19,19 @@ static bool make_room(void **list, size_t *room, size_t need, size_t size)
 	return true;
 }
 
-uint32_t mesh_vertex(struct mesh *m, float x, float y, struct color c)
+uint32_t mesh_picture_vertex(struct mesh *m, float x, float y, float u, float v, struct color c)
 {
 	if (m->failed || !make_room((void **)&m->vertices, &m->vertex_room, m->vertex_count + 1, sizeof(*m->vertices))) {
 		m->failed = true;
 		return 0;
 	}
-	m->vertices[m->vertex_count] = (struct vertex){ .x = x, .y = y, .color = c };
+	m->vertices[m->vertex_count] = (struct vertex){ x, y, u, v, c };
 	return (uint32_t)m->vertex_count++;
+}
+
+uint32_t mesh_vertex(struct mesh *m, float x, float y, struct color c)
+{
+	return mesh_picture_vertex(m, x, y, 0, 0, c);
 }
 
 void mesh_triangle(struct mesh *m, uint32_t a, uint32_t b, uint32_t c)

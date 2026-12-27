@@ -35,8 +35,10 @@ struct mesh {
 	bool failed;			// there was no memory for all of it
 };
 
-// Returns the number of the vertex.
+// Both return the number of the vertex.
 uint32_t mesh_vertex(struct mesh *m, float x, float y, struct color c);
+// One that shows a place of a picture, in this color.
+uint32_t mesh_picture_vertex(struct mesh *m, float x, float y, float u, float v, struct color c);
 void mesh_triangle(struct mesh *m, uint32_t a, uint32_t b, uint32_t c);
 
 // Empties it, but keeps its memory.

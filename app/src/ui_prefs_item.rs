@@ -227,11 +227,11 @@ impl Item<'_> {
         let c = if self.en { WHITE.c() } else { WHITE.gamma_multiply(opacity) };
         let lines = s.lines().count().max(1) as f32;
         let t = 0.85 * h / lines;
-        let g = pf::galley(self.ui, s, t, false, c);
-        let r = self.rect(x, y, cap_x + g.size().x, h);
+        let size = pf::size(self.ui, s, t, false);
+        let r = self.rect(x, y, cap_x + size.x, h);
         let id = self.id();
         let resp = self.ui.interact(r, id, if self.en { Sense::click() } else { Sense::hover() });
-        self.ui.painter().galley(pos2(r.min.x + cap_x, r.min.y), g, c);
+        crate::c_text::draw_at(self.ui.painter(), pos2(r.min.x + cap_x, r.min.y), s, t, false, c);
         self.note(kind, s, r);
         let clicked = self.en && resp.clicked();
         let resp = self.hover(resp);
@@ -409,8 +409,7 @@ impl Item<'_> {
         let r = self.rect(x, y, w, 22.0);
         self.ui.painter().rect_filled(r, 3.0, gy(0x000000));
         let c = if self.en { WHITE.c() } else { gy(0x878787) };
-        let g = pf::galley(self.ui, s, 16.0, true, c);
-        self.ui.painter().with_clip_rect(r.shrink2(vec2(4.0, 0.0))).galley(pos2(r.min.x + 6.0, r.center().y - 8.0), g, c);
+        crate::c_text::draw_at(&self.ui.painter().with_clip_rect(r.shrink2(vec2(4.0, 0.0))), pos2(r.min.x + 6.0, r.center().y - 8.0), s, 16.0, true, c);
         let id = self.id();
         let resp = self.ui.interact(r, id, Sense::hover());
         self.hover(resp)
