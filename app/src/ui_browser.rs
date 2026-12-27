@@ -670,7 +670,7 @@ pub enum TreeIcon {
 /// One tree row, measured in reference 04 (pt from the row's left edge, 37 pt from the window's):
 /// rows 15 pt high, 20 pt of indentation per level; a root row has its triangle at 15 and its
 /// text at 28; a row with a glyph has it centred at 31 and its text at 43, a folder's triangle
-/// 23.5 pt left of its glyph; counts end 30.5 pt from the right; selection #314B67.
+/// 23.5 pt left of its glyph; counts end 30.5 pt from the right (`count_place`); selection #314B67.
 pub(crate) fn tree_row(ui: &mut Ui, depth: usize, text: &str, count: Option<usize>, selected: bool, icon: TreeIcon, pitch: f32) -> egui::Response {
     use crate::icons_src as src;
     let (rr, resp) = ui.allocate_exact_size(vec2(ui.available_width(), pitch), Sense::click_and_drag());
@@ -706,13 +706,26 @@ pub(crate) fn tree_row(ui: &mut Ui, depth: usize, text: &str, count: Option<usiz
         TreeIcon::Device => src::tree_device(p, ic, col.c(), bg),
         TreeIcon::CuePlaylist => src::tree_cue_list(p, ic, col.c()),
     }
-    let right = if icon == TreeIcon::CuePlaylist { rr.max.x - 114.0 } else if count.is_some() { rr.max.x - 62.0 } else { rr.max.x - 4.0 };
-    let clip = p.with_clip_rect(Rect::from_min_max(pos2(tx, rr.min.y), pos2(right.max(tx + 20.0), rr.max.y)));
-    clip.text(pos2(tx, cy), Align2::LEFT_CENTER, text, rb(TREE_FONT), if icon == TreeIcon::Lock && !selected { DIM.c() } else { WHITE.c() });
+    let name = p.layout_no_wrap(text.to_string(), rb(TREE_FONT), if icon == TreeIcon::Lock && !selected { DIM.c() } else { WHITE.c() });
+    let count = count.map(|c| p.layout_no_wrap(c.to_string(), rb(TREE_FONT), WHITE.c()));
+    let (end, count_x) = match &count {
+        Some(c) => count_place(tx + name.size().x, c.size().x, rr.max.x),
+        None => (rr.max.x - if icon == TreeIcon::CuePlaylist { 114.0 } else { 4.0 }, 0.0),
+    };
+    let clip = p.with_clip_rect(Rect::from_min_max(pos2(tx, rr.min.y), pos2(end.max(tx + 20.0), rr.max.y)));
+    clip.galley(pos2(tx, cy - name.size().y / 2.0), name, WHITE.c());
     if let Some(c) = count {
-        p.text(pos2(rr.max.x - 30.5, cy), Align2::RIGHT_CENTER, c.to_string(), rb(TREE_FONT), WHITE.c());
+        p.galley(pos2(count_x, cy - c.size().y / 2.0), c, WHITE.c());
     }
     resp
+}
+
+/// Where the name of a tree row must end, and the left edge of its count. The count ends 30.5 pt from the
+/// row's `right` edge; it moves further right, up to 6 pt from the edge, when the name needs the room.
+fn count_place(name_end: f32, count_width: f32, right: f32) -> (f32, f32) {
+    const GAP: f32 = 6.0;
+    let x = (name_end + GAP).clamp(right - 30.5 - count_width, right - 6.0 - count_width);
+    (x - GAP, x)
 }
 
 /// Text size of tree rows.
@@ -2307,4 +2320,19 @@ pub(crate) fn draw_cell(app: &mut App, ui: &mut Ui, c: Col, t: &Track, r: Rect, 
 
 pub fn track_menu_items(app: &mut App, ui: &mut Ui, sel: &[i64]) {
     crate::ui_library_ext::track_menu(app, ui, sel);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::count_place;
+
+    #[test]
+    fn a_count_makes_room_for_the_name() {
+        // A row that ends at 200, a count of 6 pt wide.
+        assert_eq!(count_place(100.0, 6.0, 200.0), (157.5, 163.5));
+        assert_eq!(count_place(157.5, 6.0, 200.0), (157.5, 163.5));
+        // The name goes on for longer: the count moves, but stays in the row.
+        assert_eq!(count_place(170.0, 6.0, 200.0), (170.0, 176.0));
+        assert_eq!(count_place(400.0, 6.0, 200.0), (182.0, 188.0));
+    }
 }
