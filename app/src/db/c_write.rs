@@ -1,4 +1,4 @@
-//! Changing the library through the C library (`c/src/database_write.h`), on the connection of `Db`.
+//! Making and changing the library through the C library (`c/src/database_open.h`, `database_write.h`), on the connection of `Db`.
 //! Every change is made completely or not at all.
 
 use super::c_database::{DbCue, DbRemoved, DbTrack, Numbers, Value};
@@ -10,9 +10,13 @@ use anyhow::{anyhow, Result};
 use rusqlite::ffi::sqlite3;
 use std::ffi::c_int;
 use std::mem::zeroed;
+use std::os::unix::ffi::OsStrExt;
+use std::path::Path;
 use std::ptr::null;
 
 extern "C" {
+    fn db_make_ready(db: *mut sqlite3, path: Text, error: *mut Buf) -> bool;
+    fn db_make_sampler(db: *mut sqlite3, error: *mut Buf) -> bool;
     fn db_add_track(db: *mut sqlite3, t: *const DbTrack, id: *mut i64, error: *mut Buf) -> bool;
     fn db_change_track(db: *mut sqlite3, t: *const DbTrack, error: *mut Buf) -> bool;
     fn db_change_track_id(db: *mut sqlite3, id: i64, new_id: i64, error: *mut Buf) -> bool;
@@ -103,22 +107,38 @@ fn c_cue(c: &Cue) -> DbCue {
     }
 }
 
-// SAFETY of the calls below: the connection is open, and what is pointed to is there during the call. The
-// C library keeps nothing.
-impl Db {
-    fn write(&self, change: impl FnOnce(*mut sqlite3, *mut Buf) -> bool) -> Result<()> {
-        // SAFETY: a buffer of zeros is an empty one; the text is copied before it is freed.
-        unsafe {
-            let mut error: Buf = zeroed();
-            let done = change(self.handle(), &mut error);
-            let why = if error.len > 0 { String::from_utf8_lossy(std::slice::from_raw_parts(error.data, error.len)).into_owned() } else { String::new() };
-            buf_free(&mut error);
-            if done {
-                Ok(())
-            } else {
-                Err(anyhow!("the library could not be changed: {why}"))
-            }
+/// Calls the C library; gives its text when it fails.
+///
+/// SAFETY of the calls in this file: the connection is open, and what is pointed to is there during the
+/// call. The C library keeps nothing.
+fn call(conn: &rusqlite::Connection, change: impl FnOnce(*mut sqlite3, *mut Buf) -> bool) -> Result<(), String> {
+    // SAFETY: a buffer of zeros is an empty one; the text is copied before it is freed.
+    unsafe {
+        let mut error: Buf = zeroed();
+        let done = change(conn.handle(), &mut error);
+        let why = if error.len > 0 { String::from_utf8_lossy(std::slice::from_raw_parts(error.data, error.len)).into_owned() } else { String::new() };
+        buf_free(&mut error);
+        if done {
+            Ok(())
+        } else {
+            Err(why)
         }
+    }
+}
+
+/// Makes the tables of the sampler, those that are not there.
+pub(crate) fn make_sampler(conn: &rusqlite::Connection) -> rusqlite::Result<()> {
+    call(conn, |db, e| unsafe { db_make_sampler(db, e) }).map_err(|why| rusqlite::Error::SqliteFailure(rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_ERROR), Some(why)))
+}
+
+impl Db {
+    /// Makes the tables of a new library, or upgrades an older one after a copy was made of it.
+    pub(super) fn make_ready(&self, path: &Path) -> Result<()> {
+        call(&self.conn, |db, e| unsafe { db_make_ready(db, blob(path.as_os_str().as_bytes()), e) }).map_err(|why| anyhow!(why))
+    }
+
+    fn write(&self, change: impl FnOnce(*mut sqlite3, *mut Buf) -> bool) -> Result<()> {
+        call(&self.conn, change).map_err(|why| anyhow!("the library could not be changed: {why}"))
     }
 
     /// A change that gives a number: an id, or a count.

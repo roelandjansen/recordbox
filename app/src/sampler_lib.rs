@@ -169,23 +169,7 @@ pub fn loop_bpm(secs: f64, detected: f64) -> f64 {
 
 // ---------------------------------------------------------------- the database
 
-pub fn ensure(conn: &Connection) -> rusqlite::Result<()> {
-    conn.execute_batch(
-        "CREATE TABLE IF NOT EXISTS sampler_lists(id INTEGER PRIMARY KEY, seq INTEGER NOT NULL, name TEXT NOT NULL,
-            attribute INTEGER NOT NULL, parent_id INTEGER NOT NULL);
-         CREATE TABLE IF NOT EXISTS sampler_samples(id INTEGER PRIMARY KEY, path TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
-            mode INTEGER NOT NULL DEFAULT 0, bpm100 INTEGER NOT NULL DEFAULT 0, duration REAL NOT NULL DEFAULT 0,
-            track_id INTEGER NOT NULL DEFAULT 0);
-         CREATE TABLE IF NOT EXISTS sampler_list_tracks(id INTEGER PRIMARY KEY, sampler_id INTEGER NOT NULL,
-            content_id INTEGER NOT NULL, track_no INTEGER NOT NULL);
-         CREATE INDEX IF NOT EXISTS slt_list ON sampler_list_tracks(sampler_id, track_no);
-         CREATE TABLE IF NOT EXISTS sampler_pack_grids(
-            sample_id INTEGER PRIMARY KEY REFERENCES sampler_samples(id) ON DELETE CASCADE,
-            bytes INTEGER NOT NULL, modified_ns INTEGER NOT NULL, json TEXT NOT NULL);
-         CREATE TABLE IF NOT EXISTS sampler_pack_roots(
-            dir TEXT PRIMARY KEY, list_id INTEGER NOT NULL REFERENCES sampler_lists(id) ON DELETE CASCADE);",
-    )
-}
+use crate::db::c_write::make_sampler as ensure;
 
 pub fn lists(conn: &Connection) -> rusqlite::Result<Vec<SamplerList>> {
     let mut st = conn.prepare("SELECT id, seq, name, attribute, parent_id FROM sampler_lists ORDER BY parent_id, seq, id")?;
