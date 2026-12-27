@@ -49,7 +49,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ## MusicalKeyCNN
 
-The optional Enhanced key detector uses a Rust adaptation of
+The optional Enhanced key detector uses an adaptation in C of
 [MusicalKeyCNN by Alexander Sommer](https://github.com/a1ex90/MusicalKeyCNN/tree/61d8fc170f262410f66a12057adffc5aceea0b2c).
 Choosing Enhanced downloads its checkpoint on first use.
 

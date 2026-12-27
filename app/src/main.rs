@@ -13,6 +13,7 @@ mod cfx;
 mod cfx_space;
 mod browser_ext;
 mod db;
+mod c_key;
 mod cue_tools;
 mod deck;
 mod demo;
@@ -58,7 +59,10 @@ mod keytest_selftest;
 mod key;
 mod key_nn;
 mod key_nn_app;
-mod key_nn_front;
+#[cfg(test)]
+mod key_nn_old;
+#[cfg(test)]
+mod key_nn_old_front;
 mod library_ext;
 mod menus;
 mod midi;

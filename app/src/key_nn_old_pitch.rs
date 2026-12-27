@@ -1,7 +1,8 @@
 //! Optional pitch check for Enhanced key analysis. Compute one wider
 //! spectrum, use the same classifier at each semitone, then undo the
 //! transpositions before averaging its probabilities. No new weights.
-use super::{front, pick, Ensemble, NnKey, N_KEYS};
+use super::{pick, Ensemble, NnKey, N_KEYS};
+use crate::key_nn_old_front as front;
 use crate::model::{key_from_pitch, key_to_pitch};
 
 fn transpose(key: usize, shift: i32) -> usize {
@@ -15,7 +16,7 @@ fn accumulate(total: &mut [f64; N_KEYS], observed: &[f64; N_KEYS], shift: i32) {
     }
 }
 
-pub(super) fn detect(net: &Ensemble, mono: Vec<f32>) -> Option<NnKey> {
+pub fn detect(net: &Ensemble, mono: Vec<f32>) -> Option<NnKey> {
     let (spectrum, frames) = front::pitch_spectrogram(mono)?;
     if frames < 8 {
         return None;
