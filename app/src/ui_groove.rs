@@ -27,6 +27,7 @@
 //! Not traced: the slot waveform's colours (rekordbox draws the track's own waveform image
 //! in the chosen waveform colour), the small rotary knob's look, the level meter's scale.
 
+use crate::c_menu::Items;
 use crate::app::*;
 use crate::c_text::Texts;
 use crate::groove::{self, DECKS, ROWS, SLOTS};
@@ -512,17 +513,18 @@ fn slot(app: &mut App, ui: &mut Ui, r: Rect, deck: usize, idx: usize, st: groove
 fn preset_menu(app: &mut App, ui: &mut Ui, r: Rect, deck: usize, load: bool) {
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(r).id_salt(("gcpreset", load)));
     let presets: Vec<(i64, String)> = app.gc.set.presets.iter().map(|p| (p.id, p.name.clone())).collect();
-    let out = egui::menu::menu_custom_button(&mut child, egui::Button::new("").frame(false).min_size(r.size()), |ui| {
+    let resp = child.add(egui::Button::new("").frame(false).min_size(r.size()));
+    crate::c_menu::under(&child, &resp, |ui| {
         ui.set_min_width(180.0);
         if load {
-            ui.menu_button("Factory presets", |ui| {
-                if ui.button(groove::FACTORY_KIT).clicked() {
+            ui.menu("Factory presets", |ui| {
+                if ui.item(groove::FACTORY_KIT).clicked() {
                     app.groove_load_factory(&[deck]);
                     ui.close_menu();
                 }
                 for k in groove::DOWNLOAD_KITS {
                     let id = groove::kits::downloaded_id(&app.db.conn, k);
-                    if ui.add_enabled(id.is_some(), egui::Button::new(k))
+                    if ui.item_if(id.is_some(), k)
                         .on_disabled_hover_text("Import a local GROOVE CIRCUIT FACTORY SAMPLES PACK from File > Additional contents.")
                         .clicked()
                     {
@@ -537,33 +539,33 @@ fn preset_menu(app: &mut App, ui: &mut Ui, r: Rect, deck: usize, load: bool) {
                     }
                 }
             });
-            ui.menu_button("User presets", |ui| {
+            ui.menu("User presets", |ui| {
                 if presets.is_empty() {
-                    ui.add_enabled(false, egui::Button::new("(none)"));
+                    ui.item_if(false, "(none)");
                 }
                 for (id, name) in &presets {
-                    if ui.button(name).clicked() {
+                    if ui.item(name).clicked() {
                         app.groove_preset_load(deck, *id);
                         ui.close_menu();
                     }
                 }
             });
         } else {
-            if ui.add_enabled(presets.len() < groove::MAX_USER_PRESETS, egui::Button::new("Save as New Preset")).clicked() {
+            if ui.item_if(presets.len() < groove::MAX_USER_PRESETS, "Save as New Preset").clicked() {
                 app.gc.name_dialog = Some((None, deck, "Untitled Preset".into()));
                 ui.close_menu();
             }
             for (id, name) in &presets {
-                ui.menu_button(name, |ui| {
-                    if ui.button("Overwrite").clicked() {
+                ui.menu(name, |ui| {
+                    if ui.item("Overwrite").clicked() {
                         app.groove_preset_overwrite(deck, *id);
                         ui.close_menu();
                     }
-                    if ui.button("Rename").clicked() {
+                    if ui.item("Rename").clicked() {
                         app.gc.name_dialog = Some((Some(*id), deck, name.clone()));
                         ui.close_menu();
                     }
-                    if ui.button("Delete").clicked() {
+                    if ui.item("Delete").clicked() {
                         app.gc.confirm_delete = Some(*id);
                         ui.close_menu();
                     }
@@ -572,7 +574,7 @@ fn preset_menu(app: &mut App, ui: &mut Ui, r: Rect, deck: usize, load: bool) {
         }
     });
     if app.prefs.tooltips {
-        out.response.on_hover_text(if load { "Load Drum Preset:\nLoads an Drum Preset on the BANK A and B DRUM SWAP SLOT." } else { "Save Drum Preset:\nSaves BANK A and B DRUM SWAP SLOT audio as an Drum Preset." });
+        resp.on_hover_text(if load { "Load Drum Preset:\nLoads an Drum Preset on the BANK A and B DRUM SWAP SLOT." } else { "Save Drum Preset:\nSaves BANK A and B DRUM SWAP SLOT audio as an Drum Preset." });
     }
 }
 

@@ -7,6 +7,7 @@
 //! Items are enabled and ticked from the app's state each time a menu is drawn, and they show
 //! the keys of Preferences > Keyboard.
 
+use crate::c_menu::Items;
 use crate::app::*;
 use crate::model::*;
 use eframe::egui;
@@ -318,12 +319,12 @@ pub fn bar(app: &mut App, ui: &mut Ui) {
     let lay = layout(mode);
     let mut chosen: Option<String> = None;
     // The height is the bar's; the first title starts where the header's text does.
-    egui::menu::bar(ui, |ui| {
+    crate::c_menu::bar(ui, |ui| {
         ui.spacing_mut().item_spacing.x = 2.0;
         ui.spacing_mut().button_padding.x = 7.0;
         ui.add_space(9.0);
         for key in top_level(mode) {
-            ui.menu_button(title(key), |ui| {
+            crate::c_menu::title(ui, title(key), |ui| {
                 let st = state(app);
                 menu(app, ui, key, &lay, &st, &mut chosen);
             });
@@ -353,7 +354,7 @@ fn menu(app: &App, ui: &mut Ui, key: &str, lay: &[(&'static str, Vec<It>)], st: 
         "export_track" | "export_playlist" => {
             let prefix = if key == "export_track" { "exptrk" } else { "exppl" };
             for (i, d) in app.devices.iter().enumerate() {
-                if ui.button(d.name.as_str()).clicked() {
+                if ui.item(d.name.as_str()).clicked() {
                     pick(ui, format!("{prefix}:{i}"));
                 }
             }
@@ -362,7 +363,7 @@ fn menu(app: &App, ui: &mut Ui, key: &str, lay: &[(&'static str, Vec<It>)], st: 
         "ed_recent" => {
             for (i, f) in app.prefs.edit.recent.iter().enumerate() {
                 let name = std::path::Path::new(f).file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-                if ui.button(name).clicked() {
+                if ui.item(name).clicked() {
                     pick(ui, format!("ed_recent_{i}"));
                 }
             }
@@ -380,7 +381,7 @@ fn menu(app: &App, ui: &mut Ui, key: &str, lay: &[(&'static str, Vec<It>)], st: 
             }
             Sub(k) => {
                 let on = subs.iter().find(|s| s.0 == k).is_none_or(|s| s.1);
-                ui.add_enabled_ui(on, |ui| ui.menu_button(title(k), |ui| menu(app, ui, k, lay, st, chosen)));
+                ui.add_enabled_ui(on, |ui| ui.menu(title(k), |ui| menu(app, ui, k, lay, st, chosen)));
             }
             C(id) => {
                 let (enabled, ticked) = st.get(id).copied().unwrap_or((true, false));
@@ -390,11 +391,7 @@ fn menu(app: &App, ui: &mut Ui, key: &str, lay: &[(&'static str, Vec<It>)], st: 
                     label = "Remove from Playlist";
                 }
                 let text = if ticked { format!("✔ {label}") } else { label.to_string() };
-                let mut b = egui::Button::new(text).wrap_mode(egui::TextWrapMode::Extend);
-                if let Some(k) = key_label(app, id) {
-                    b = b.shortcut_text(k);
-                }
-                if ui.add_enabled(enabled, b).clicked() {
+                if ui.item_key(enabled, text, key_label(app, id).unwrap_or_default()).clicked() {
                     *chosen = Some(id.to_string());
                     ui.close_menu();
                 }
@@ -410,8 +407,8 @@ fn playlists(app: &App, ui: &mut Ui, parent: i64, depth: usize, pick: &mut dyn F
     }
     for n in app.nodes.iter().filter(|n| n.parent == parent && n.kind != NodeKind::Smart) {
         if n.kind == NodeKind::Folder {
-            ui.menu_button(n.name.as_str(), |ui| playlists(app, ui, n.id, depth + 1, pick));
-        } else if ui.button(n.name.as_str()).clicked() {
+            ui.menu(n.name.as_str(), |ui| playlists(app, ui, n.id, depth + 1, pick));
+        } else if ui.item(n.name.as_str()).clicked() {
             pick(ui, format!("addpl:{}", n.id));
         }
     }

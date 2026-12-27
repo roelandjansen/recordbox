@@ -8,6 +8,7 @@
 //! panel is 344 x 38 pt, the Export one 438 x 44) and measurements of
 //! `rekordbox-reference/performance/09-recording.jpg` and `preferences/11`.
 
+use crate::c_menu::{Items, RightMenu};
 use crate::app::*;
 use crate::c_text::Texts;
 use crate::recorder::{self as rec, CueHead, CueTrack, Recorded, TagInfo};
@@ -1238,16 +1239,16 @@ pub fn list(app: &mut App, ui: &mut Ui, dir: &str) {
                     }
                 }
             }
-            resp.context_menu(|ui| {
-                if ids[i].is_none() && ui.button("Import To Collection").clicked() {
+            resp.right_menu(|ui| {
+                if ids[i].is_none() && ui.item("Import To Collection").clicked() {
                     app.import_paths(vec![f.clone()], None);
                     ui.close_menu();
                 }
-                if ui.button("Remove Recording File").clicked() {
+                if ui.item("Remove Recording File").clicked() {
                     remove = Some(f.clone());
                     ui.close_menu();
                 }
-                if ui.button("Show in Folder").clicked() {
+                if ui.item("Show in Folder").clicked() {
                     crate::desktop::show_in_folder(f);
                     ui.close_menu();
                 }

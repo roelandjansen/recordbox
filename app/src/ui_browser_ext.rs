@@ -3,6 +3,7 @@
 //! CUE Analysis Playlist's [Start] button, the "+" of a selected playlist and the sub-browser
 //! (beside or under the browser). The logic is in browser_ext.rs.
 
+use crate::c_menu::{Items, RightMenu};
 use crate::app::*;
 use crate::c_text::Texts;
 use crate::browser_ext::*;
@@ -133,16 +134,16 @@ pub fn mytag_panel(app: &mut App, ui: &mut Ui, r: Rect) {
                 app.dialogs.rename_tag = Some((c.id, c.name.clone()));
             }
             let cc = c.clone();
-            hresp.context_menu(|ui| {
-                if ui.button("Create a new My Tag.").clicked() {
+            hresp.right_menu(|ui| {
+                if ui.item("Create a new My Tag.").clicked() {
                     app.dialogs.new_tag = Some((cc.id, String::new()));
                     ui.close_menu();
                 }
-                if ui.button("Rename").clicked() {
+                if ui.item("Rename").clicked() {
                     app.dialogs.rename_tag = Some((cc.id, cc.name.clone()));
                     ui.close_menu();
                 }
-                if ui.button("Delete").clicked() {
+                if ui.item("Delete").clicked() {
                     let _ = app.db.delete_mytag(cc.id);
                     app.reload_tags();
                     ui.close_menu();
@@ -215,19 +216,19 @@ pub fn mytag_panel(app: &mut App, ui: &mut Ui, r: Rect) {
                     app.dialogs.rename_tag = Some((tg.id, tg.name.clone()));
                 }
                 let t2 = tg.clone();
-                resp.context_menu(|ui| {
-                    if ui.button(if app.filter_tags.contains(&t2.id) { "Stop filtering the list by this tag" } else { "Filter the list by this tag" }).clicked() {
+                resp.right_menu(|ui| {
+                    if ui.item(if app.filter_tags.contains(&t2.id) { "Stop filtering the list by this tag" } else { "Filter the list by this tag" }).clicked() {
                         if !app.filter_tags.insert(t2.id) {
                             app.filter_tags.remove(&t2.id);
                         }
                         app.list_dirty = true;
                         ui.close_menu();
                     }
-                    if ui.button("Rename").clicked() {
+                    if ui.item("Rename").clicked() {
                         app.dialogs.rename_tag = Some((t2.id, t2.name.clone()));
                         ui.close_menu();
                     }
-                    if ui.button("Delete").clicked() {
+                    if ui.item("Delete").clicked() {
                         let _ = app.db.delete_mytag(t2.id);
                         app.reload_tags();
                         ui.close_menu();
@@ -251,19 +252,19 @@ pub fn mytag_panel(app: &mut App, ui: &mut Ui, r: Rect) {
             }
         }
     });
-    bg_resp.context_menu(|ui| panel_menu(app, ui));
+    bg_resp.right_menu(|ui| panel_menu(app, ui));
 }
 
 /// Menu of the My Tag window itself.
 fn panel_menu(app: &mut App, ui: &mut Ui) {
-    if ui.button("Create a new column").clicked() {
+    if ui.item("Create a new column").clicked() {
         let id = app.db.add_mytag(0, "Untitled Column").unwrap_or(0);
         app.reload_tags();
         app.dialogs.rename_tag = Some((id, "Untitled Column".into()));
         ui.close_menu();
     }
     let sel: Vec<i64> = app.list.iter().copied().filter(|t| app.selected.contains(t)).collect();
-    if ui.add_enabled(!sel.is_empty(), egui::Button::new("Add \"My Tag\" to the \"Comments\"")).clicked() {
+    if ui.item_if(!sel.is_empty(), "Add \"My Tag\" to the \"Comments\"").clicked() {
         for id in &sel {
             let tags = app.tag_text(*id);
             if tags.is_empty() {
@@ -279,7 +280,7 @@ fn panel_menu(app: &mut App, ui: &mut Ui) {
         }
         ui.close_menu();
     }
-    if ui.add_enabled(!app.filter_tags.is_empty(), egui::Button::new("Show all tracks (clear the My Tag filter)")).clicked() {
+    if ui.item_if(!app.filter_tags.is_empty(), "Show all tracks (clear the My Tag filter)").clicked() {
         app.filter_tags.clear();
         app.list_dirty = true;
         ui.close_menu();
@@ -555,7 +556,7 @@ pub fn related_window(app: &mut App, ui: &mut Ui, r: Rect, which: usize) {
                 app.drag = Some(vec![id]);
                 app.sub_drag = true;
             }
-            resp.context_menu(|ui| {
+            resp.right_menu(|ui| {
                 app.ext.panel_sel[which] = Some(id);
                 crate::ui_browser::track_menu_items(app, ui, &[id]);
             });
@@ -771,16 +772,16 @@ pub fn column_view(app: &mut App, ui: &mut Ui, drop: &mut Vec<(Rect, i64)>) {
                         }
                     }
                     let nn = n.clone();
-                    resp.context_menu(|ui| crate::ui_library_ext::node_menu(app, ui, &nn));
+                    resp.right_menu(|ui| crate::ui_library_ext::node_menu(app, ui, &nn));
                 }
                 // The rest of the column: a menu for creating at this level.
                 let rest = ui.available_rect_before_wrap();
                 if rest.height() > 4.0 {
                     let bresp = ui.interact(rest, ui.id().with("cv_blank"), Sense::click());
                     let into = *parent;
-                    bresp.context_menu(|ui| {
+                    bresp.right_menu(|ui| {
                         for (label, kind) in [("Create New Playlist", NodeKind::Playlist), ("Create New Intelligent Playlist", NodeKind::Smart), ("Create New Folder", NodeKind::Folder)] {
-                            if ui.button(label).clicked() {
+                            if ui.item(label).clicked() {
                                 app.create_node(into, kind);
                                 ui.close_menu();
                             }

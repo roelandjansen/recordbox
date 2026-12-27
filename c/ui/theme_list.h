@@ -80,6 +80,8 @@ COLOR(SCROLL, 0x323232, 0xc8c8c8)
 COLOR(THUMB, 0x282828, 0x969696)
 // An item of a menu or list under the mouse.
 COLOR(HOVER, 0x3a3a3a, 0xffffff)
+// An item of a menu whose own menu is open beside it.
+COLOR(MENU_OPEN, 0x2d2d2d, 0xdcdcdc)
 // The outline of windows.
 COLOR(WIN_EDGE, 0x3a3a3a, 0xbebebe)
 // Lines between parts of a card, and its scroll bar.

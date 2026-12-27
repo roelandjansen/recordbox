@@ -3,6 +3,7 @@
 //! dropping tracks or playlists on a device. Everything that writes to a drive goes through
 //! the journaled writer in export/usb.rs.
 
+use crate::c_menu::Items;
 use crate::app::*;
 use crate::export::device_import::{self, DeviceProps, ImportedTrack, SyncConfig};
 use crate::export::usb::{self, ExportNode};
@@ -667,12 +668,12 @@ impl App {
 
 /// Context menu of device tracks (the selection in the device list).
 pub fn device_track_menu(app: &mut App, ui: &mut Ui, root: &str, ids: &[u32]) {
-    if ui.button("Import To Collection").on_hover_text("Copy the music files from the device into your collection, with their cues, beat grids, My Tags and artwork.").clicked() {
+    if ui.item("Import To Collection").on_hover_text("Copy the music files from the device into your collection, with their cues, beat grids, My Tags and artwork.").clicked() {
         app.import_from_device(root, ids, vec![]);
         ui.close_menu();
     }
     ui.separator();
-    if ui.button(if ids.len() == 1 { "Delete Track" } else { "Delete Tracks" }).on_hover_text("Remove from the device: its playlists, play histories and files.").clicked() {
+    if ui.item(if ids.len() == 1 { "Delete Track" } else { "Delete Tracks" }).on_hover_text("Remove from the device: its playlists, play histories and files.").clicked() {
         app.device_ui.confirm_delete = Some((root.to_string(), ids.to_vec()));
         ui.close_menu();
     }
@@ -681,21 +682,21 @@ pub fn device_track_menu(app: &mut App, ui: &mut Ui, root: &str, ids: &[u32]) {
 /// Context menu of a device playlist or folder.
 pub fn device_node_menu(app: &mut App, ui: &mut Ui, root: &str, node: &usb::DevNode) {
     let lib = app.devices.iter().find(|d| d.root == root).and_then(|d| d.lib.clone());
-    if ui.button("Import To Collection").on_hover_text("Copy this list's tracks from the device into your collection.").clicked() {
+    if ui.item("Import To Collection").on_hover_text("Copy this list's tracks from the device into your collection.").clicked() {
         if let Some(lib) = &lib {
             let (_, tracks) = App::device_lists(lib, node.id);
             app.import_from_device(root, &tracks, vec![]);
         }
         ui.close_menu();
     }
-    if ui.button("Import as a playlist").on_hover_text("Copy the tracks into your collection and create this playlist (a folder with its playlists) there.").clicked() {
+    if ui.item("Import as a playlist").on_hover_text("Copy the tracks into your collection and create this playlist (a folder with its playlists) there.").clicked() {
         if let Some(lib) = &lib {
             let (lists, tracks) = App::device_lists(lib, node.id);
             app.import_from_device(root, &tracks, lists);
         }
         ui.close_menu();
     }
-    if !node.folder && ui.button("Export as a playlist").on_hover_text("Save this device playlist as an .m3u8 file that points at the files on the device.").clicked() {
+    if !node.folder && ui.item("Export as a playlist").on_hover_text("Save this device playlist as an .m3u8 file that points at the files on the device.").clicked() {
         ui.close_menu();
         if let Some(lib) = &lib {
             if let Some(path) = rfd::FileDialog::new().set_file_name(format!("{}.m3u8", node.name)).add_filter("M3U8 playlist", &["m3u8"]).save_file() {
@@ -708,7 +709,7 @@ pub fn device_node_menu(app: &mut App, ui: &mut Ui, root: &str, node: &usb::DevN
         }
     }
     ui.separator();
-    if ui.button(if node.folder { "Delete Folder" } else { "Delete Playlist" }).clicked() {
+    if ui.item(if node.folder { "Delete Folder" } else { "Delete Playlist" }).clicked() {
         app.dialogs.device_remove = Some((root.to_string(), node.id, node.name.clone()));
         ui.close_menu();
     }
@@ -731,26 +732,26 @@ fn device_entry(root: &str, t: &usb::DevTrack) -> crate::playlist_files::Entry {
 
 /// Items of a device row's context menu that belong to this file (the rest is in ui_browser).
 pub fn device_row_menu(app: &mut App, ui: &mut Ui, root: &str) {
-    if ui.button("Sync Manager").on_hover_text("Synchronize playlists with a device").clicked() {
+    if ui.item("Sync Manager").on_hover_text("Synchronize playlists with a device").clicked() {
         open_sync_manager(app, root);
         ui.close_menu();
     }
-    if ui.button("Update Collection").on_hover_text("Export again every track on this device that came from your collection, so the device has your latest cues, grids and track details.").clicked() {
+    if ui.item("Update Collection").on_hover_text("Export again every track on this device that came from your collection, so the device has your latest cues, grids and track details.").clicked() {
         app.update_device_collection(root);
         ui.close_menu();
     }
     ui.separator();
     let has = device_import::has_my_settings(Path::new(root));
-    if ui.add_enabled(has, egui::Button::new("Import My Settings")).on_disabled_hover_text("My Settings file is not available.").clicked() {
+    if ui.item_if(has, "Import My Settings").on_disabled_hover_text("My Settings file is not available.").clicked() {
         app.import_my_settings(root);
         ui.close_menu();
     }
-    if ui.add_enabled(has, egui::Button::new("Delete My Settings")).on_disabled_hover_text("My Settings file is not available.").clicked() {
+    if ui.item_if(has, "Delete My Settings").on_disabled_hover_text("My Settings file is not available.").clicked() {
         app.device_ui.confirm_delete_settings = Some(root.to_string());
         ui.close_menu();
     }
     ui.separator();
-    if ui.button("Property").clicked() {
+    if ui.item("Property").clicked() {
         app.open_device_property(root);
         ui.close_menu();
     }

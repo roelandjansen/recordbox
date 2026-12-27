@@ -58,6 +58,9 @@ extern "C" {
     fn text_draw(t: *mut RawText, p: *const Paint, style: *const TextStyle, at: Point, s: *const u8, length: usize);
     fn text_picture(t: *const RawText) -> Picture;
     fn text_shown(t: *mut RawText);
+    fn menu_item_size(t: *mut RawText, scale: f32, item: *const RawItem, room: f32) -> Point;
+    fn menu_item_face(p: *const Paint, item: *const RawItem, r: Area, hovered: f32, pressed: f32, light: bool);
+    fn menu_item_text(t: *mut RawText, p: *const Paint, item: *const RawItem, r: Area, room: f32, light: bool) -> Area;
     fn label_extent(t: *mut RawText, scale: f32, style: *const Style, s: *const u8, length: usize) -> Point;
     fn label_draw_at(t: *mut RawText, p: *const Paint, style: *const Style, at: Point, s: *const u8, length: usize);
     fn label_draw(t: *mut RawText, p: *const Paint, style: *const Style, r: Area, place: u32, s: *const u8, length: usize) -> Area;
@@ -301,6 +304,75 @@ pub fn draw(p: &egui::Painter, r: Rect, s: &str, h: f32, bold: bool, color: Colo
     let r = Rect::from_min_max(egui::pos2(a.x0, a.y0), egui::pos2(a.x1, a.y1));
     crate::contrast::note(p, r, color, s);
     r
+}
+
+// ---------------------------------------------------------------- items of menus
+
+#[repr(C)]
+struct RawItem {
+    label: *const u8,
+    label_length: usize,
+    key: *const u8,
+    key_length: usize,
+    family: i32,
+    color: Color32,
+    pad: Point,
+    gap: f32,
+    min_height: f32,
+    arrow: bool,
+    open: bool,
+    selected: bool,
+}
+
+/// An item of a menu, see struct menu_item in c/ui/menu.h.
+#[derive(Default)]
+pub struct Item {
+    pub label: String,
+    pub key: String,
+    pub color: Color32,
+    pub pad: Vec2,
+    pub gap: f32,
+    pub min_height: f32,
+    pub arrow: bool,
+    pub open: bool,
+    pub selected: bool,
+}
+
+impl Item {
+    fn raw(&self, t: &Text) -> RawItem {
+        RawItem {
+            label: self.label.as_ptr(),
+            label_length: self.label.len(),
+            key: self.key.as_ptr(),
+            key_length: self.key.len(),
+            family: t.family(&FontFamily::Proportional),
+            color: self.color,
+            pad: Point { x: self.pad.x, y: self.pad.y },
+            gap: self.gap,
+            min_height: self.min_height,
+            arrow: self.arrow,
+            open: self.open,
+            selected: self.selected,
+        }
+    }
+
+    /// `room` is how wide it may be; 0: any width.
+    pub fn size(&self, ctx: &egui::Context, room: f32) -> Vec2 {
+        let scale = ctx.pixels_per_point();
+        let s = with(ctx, |t| unsafe { menu_item_size(t.raw, scale, &self.raw(t), room) });
+        egui::vec2(s.x, s.y)
+    }
+
+    pub fn draw(&self, p: &egui::Painter, r: Rect, room: f32, hovered: f32, pressed: f32) {
+        let light = crate::theme::is_light();
+        let face = with(p.ctx(), |t| with_mesh(p.ctx().pixels_per_point(), |paint| unsafe { menu_item_face(&paint, &self.raw(t), area(r), hovered, pressed, light) }).0);
+        if !face.is_empty() {
+            p.add(egui::Shape::mesh(face));
+        }
+        let a = paint(p, |t, paint| unsafe { menu_item_text(t.raw, paint, &self.raw(t), area(r), room, light) });
+        let color = if self.color == Color32::TRANSPARENT { crate::theme::TEXT.c() } else { self.color };
+        crate::contrast::note(p, Rect::from_min_max(egui::pos2(a.x0, a.y0), egui::pos2(a.x1, a.y1)), color, &self.label);
+    }
 }
 
 #[cfg(test)]

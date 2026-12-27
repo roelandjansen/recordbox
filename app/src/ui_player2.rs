@@ -4,6 +4,7 @@
 
 pub(crate) mod grid_repeat;
 
+use crate::c_menu::Items;
 use crate::app::*;
 use crate::c_text::Texts;
 use crate::model::*;
@@ -22,37 +23,37 @@ pub const SIMPLE_HEIGHT: f32 = 59.0;
 pub fn wave_menu(app: &mut App, ui: &mut Ui, t: f64) {
     ui.set_min_width(250.0);
     let has_loop = app.defined_loop().is_some();
-    if ui.button("Set Cue(In) Point").clicked() {
+    if ui.item("Set Cue(In) Point").clicked() {
         app.set_cue_at(t);
         ui.close_menu();
     }
-    if ui.button("Set Out Point").clicked() {
+    if ui.item("Set Out Point").clicked() {
         app.set_out_at(t);
         ui.close_menu();
     }
     ui.separator();
     for slot in 0..4 {
-        if ui.button(format!("Set Hot Cue {}", (b'A' + slot as u8) as char)).clicked() {
+        if ui.item(format!("Set Hot Cue {}", (b'A' + slot as u8) as char)).clicked() {
             app.set_hot_cue_at(slot, t);
             ui.close_menu();
         }
     }
     for slot in 0..4 {
-        if ui.add_enabled(has_loop, egui::Button::new(format!("Set Hot Loop {}", (b'A' + slot as u8) as char))).clicked() {
+        if ui.item_if(has_loop, format!("Set Hot Loop {}", (b'A' + slot as u8) as char)).clicked() {
             app.set_hot_loop(slot);
             ui.close_menu();
         }
     }
-    if ui.add_enabled(has_loop, egui::Button::new("Set Memory Loop")).clicked() {
+    if ui.item_if(has_loop, "Set Memory Loop").clicked() {
         app.set_memory_loop();
         ui.close_menu();
     }
-    if ui.add_enabled(has_loop, egui::Button::new("Export Loop As Wav")).clicked() {
+    if ui.item_if(has_loop, "Export Loop As Wav").clicked() {
         ui.close_menu();
         app.export_loop_wav();
     }
     ui.separator();
-    ui.menu_button("Beat Count Display", |ui| {
+    ui.menu("Beat Count Display", |ui| {
         if beat_count_items(app, ui) {
             ui.close_menu();
         }
@@ -63,7 +64,7 @@ pub fn wave_menu(app: &mut App, ui: &mut Ui, t: f64) {
         app.save_prefs();
         ui.close_menu();
     }
-    ui.menu_button("Change waveform color", |ui| {
+    ui.menu("Change waveform color", |ui| {
         if wave_color_items(app, ui) {
             ui.close_menu();
         }

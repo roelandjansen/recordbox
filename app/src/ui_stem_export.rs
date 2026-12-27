@@ -3,6 +3,7 @@
 //! shown at the first export, the progress line in the footer and the group on Preferences >
 //! Extensions > STEMS. Everything is drawn with the kits the surrounding screens use.
 
+use crate::c_menu::Items;
 use crate::app::*;
 use crate::c_text::Texts;
 use crate::stem_export::{self as sx, Part};
@@ -118,16 +119,16 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
     if !app.prefs.show_stems {
         return;
     }
-    ui.menu_button("Export Stems", |ui| {
+    ui.menu("Export Stems", |ui| {
         for (part, label) in [(Part::Vocals, "Vocals"), (Part::Instrumental, "Instrumental")] {
-            if ui.button(label).clicked() {
+            if ui.item(label).clicked() {
                 ui.close_menu();
                 sx::request(app, sel, part, false);
             }
         }
         if sx::busy(app) {
             ui.separator();
-            if ui.button("Stop Exporting Stems").clicked() {
+            if ui.item("Stop Exporting Stems").clicked() {
                 ui.close_menu();
                 sx::stop(app);
             }

@@ -18,6 +18,7 @@
 //!   (0x30000A4) or #323232 when off (0x30000A5), a lit pad's outline #1473EB (0x30000A7).
 //!   Pad labels are Arial 12 (14 in PAD Display).
 
+use crate::c_menu::{Items, RightMenu};
 use crate::app::*;
 use crate::c_text::Texts;
 use crate::model::*;
@@ -478,7 +479,7 @@ fn hot_cue_view(app: &mut App, ui: &mut Ui, g: Geom, n: u8, pad_layout: bool, pi
         }
         if !pick {
             if let Some(c) = cue {
-                resp.context_menu(|ui| crate::ui_player::hot_cue_menu(app, ui, &c));
+                resp.right_menu(|ui| crate::ui_player::hot_cue_menu(app, ui, &c));
             }
         }
     }
@@ -782,8 +783,8 @@ fn slicer_view(app: &mut App, ui: &mut Ui, g: Geom, n: u8, pad_layout: bool) {
             app.slicer_pad(i as u8, true);
             ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(("slpad_held", n)), i as u8));
         }
-        resp.context_menu(|ui| {
-            if ui.add_enabled(active, egui::Button::new(format!("Slicer Capture (Bank{})", app.prefs.sampler.slicer_bank.clamp(1, 4)))).on_disabled_hover_text(MSG_CAPTURE).clicked() {
+        resp.right_menu(|ui| {
+            if ui.item_if(active, format!("Slicer Capture (Bank{})", app.prefs.sampler.slicer_bank.clamp(1, 4))).on_disabled_hover_text(MSG_CAPTURE).clicked() {
                 app.slicer_capture();
                 ui.close_menu();
             }
@@ -1241,10 +1242,10 @@ fn pad_editor(app: &mut App, ui: &mut Ui) {
                 egui::popup::popup_below_widget(ui, egui::Id::new(("pepadpop", k)), &resp, egui::PopupCloseBehavior::CloseOnClickOutside, |ui| {
                     ui.set_min_width(170.0);
                     for (f, fname, values) in &functions {
-                        ui.menu_button(*fname, |ui| {
+                        ui.menu(*fname, |ui| {
                             egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
                                 for v in values {
-                                    if ui.selectable_label(it.function == *f && it.value == *v, v).clicked() {
+                                    if ui.item_on(it.function == *f && it.value == *v, v).clicked() {
                                         app.user_set_item(u, k, Some((f, v)));
                                         ui.close_menu();
                                     }
@@ -1253,7 +1254,7 @@ fn pad_editor(app: &mut App, ui: &mut Ui) {
                         });
                     }
                     ui.separator();
-                    if ui.button("Reset").clicked() {
+                    if ui.item("Reset").clicked() {
                         app.user_set_item(u, k, None);
                         ui.close_menu();
                     }

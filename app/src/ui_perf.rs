@@ -7,6 +7,7 @@
 //! platter panel, button and font sizes). Positions below are in points from the top-left of
 //! the player area (just under the 28 pt top bar).
 
+use crate::c_menu::RightMenu;
 use crate::app::*;
 use crate::c_text::Texts;
 use crate::model::*;
@@ -462,7 +463,7 @@ pub(crate) fn pads(app: &mut App, ui: &mut Ui, r: Rect, n: u8, c4: bool) {
             if press_fired(ui, &resp) {
                 app.sampler_seq_call(i, shift);
             }
-            resp.context_menu(|ui| {
+            resp.right_menu(|ui| {
                 let mut name = app.prefs.sampler.seq.name(i);
                 ui.label("Name");
                 if ui.add(egui::TextEdit::singleline(&mut name).char_limit(32).desired_width(140.0)).changed() {
@@ -521,7 +522,7 @@ pub(crate) fn pads(app: &mut App, ui: &mut Ui, r: Rect, n: u8, c4: bool) {
                 app.hot_cue_up();
             }
             if let Some(c) = cue {
-                resp.context_menu(|ui| crate::ui_player::hot_cue_menu(app, ui, &c));
+                resp.right_menu(|ui| crate::ui_player::hot_cue_menu(app, ui, &c));
             }
         }
     }

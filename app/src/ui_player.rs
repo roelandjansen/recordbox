@@ -3,6 +3,7 @@
 //! grid editing and the MEMORY / HOT CUE / INFO side panel.
 
 use eframe::egui;
+use crate::c_menu::{Items, RightMenu};
 use crate::app::*;
 use crate::c_text::Texts;
 use crate::model::*;
@@ -746,9 +747,9 @@ pub(crate) fn draw_detail_at(app: &mut App, ui: &mut Ui, r: Rect, pos: f64, cx_o
         if click_mode && resp.clicked() {
             app.play_pause();
         }
-        if !click_mode || alt || resp.context_menu_opened() {
+        if !click_mode || alt || resp.right_menu_open() {
             let t = app.deck.x.menu_time.unwrap_or(pos);
-            resp.context_menu(|ui| crate::ui_player2::wave_menu(app, ui, t));
+            resp.right_menu(|ui| crate::ui_player2::wave_menu(app, ui, t));
         }
     }
     if app.deck.audio.is_some() {
@@ -910,7 +911,7 @@ fn control_strip(app: &mut App, ui: &mut Ui, s: Rect, main: Rect) {
             let letter = (b'A' + slot as u8) as char;
             let resp = tip(resp, app, &format!("Set/Play Hot Cue(Loop) {letter}"));
             if let Some(c) = cue {
-                resp.context_menu(|ui| hot_cue_menu(app, ui, &c));
+                resp.right_menu(|ui| hot_cue_menu(app, ui, &c));
                 // Clear: a small cross in the pad's corner while the pointer is over the pad.
                 let xr = Rect::from_center_size(pos2(r.max.x - 4.5, r.min.y + 4.5), vec2(10.0, 10.0));
                 let xresp = ui.interact(xr, ui.id().with(("padclr", slot)), Sense::click());
@@ -1157,12 +1158,12 @@ pub(crate) fn hot_cue_menu(app: &mut App, ui: &mut Ui, c: &Cue) {
             }
         }
     });
-    if ui.button("Add comments").clicked() {
+    if ui.item("Add comments").clicked() {
         app.deck.panel_tab = 1;
         app.deck.editing_comment = Some(c.id);
         ui.close_menu();
     }
-    if ui.button("Delete").clicked() {
+    if ui.item("Delete").clicked() {
         app.delete_cue(c.id);
         ui.close_menu();
     }
@@ -1260,12 +1261,12 @@ pub(crate) fn side_panel(app: &mut App, ui: &mut Ui, r: Rect, g: &PanelGeom) {
                 if resp.double_clicked() {
                     app.deck.editing_comment = Some(c.id);
                 }
-                resp.context_menu(|ui| {
-                    if ui.button("Call Memory Cue(Loop)").clicked() {
+                resp.right_menu(|ui| {
+                    if ui.item("Call Memory Cue(Loop)").clicked() {
                         app.call_memory(&c);
                         ui.close_menu();
                     }
-                    if ui.button("Add comments to the memory cue (loop)").clicked() {
+                    if ui.item("Add comments to the memory cue (loop)").clicked() {
                         app.deck.editing_comment = Some(c.id);
                         ui.close_menu();
                     }
@@ -1275,9 +1276,9 @@ pub(crate) fn side_panel(app: &mut App, ui: &mut Ui, r: Rect, g: &PanelGeom) {
                         app.update_cue(n);
                         ui.close_menu();
                     }
-                    ui.menu_button("Color", |ui| {
+                    ui.menu("Color", |ui| {
                         for i in 0..9u8 {
-                            if ui.selectable_label(c.color == i, egui::RichText::new(format!("■ {}", app.prefs.color_name(i))).color(if i == 0 { DIM.c() } else { label_color(i) })).clicked() {
+                            if ui.item_colored(c.color == i, format!("■ {}", app.prefs.color_name(i)), if i == 0 { DIM.c() } else { label_color(i) }).clicked() {
                                 let mut n = c.clone();
                                 n.color = i;
                                 app.update_cue(n);
@@ -1285,7 +1286,7 @@ pub(crate) fn side_panel(app: &mut App, ui: &mut Ui, r: Rect, g: &PanelGeom) {
                             }
                         }
                     });
-                    if ui.button("Delete Memory Cue(Loop)").clicked() {
+                    if ui.item("Delete Memory Cue(Loop)").clicked() {
                         app.delete_cue(c.id);
                         ui.close_menu();
                     }
@@ -1341,7 +1342,7 @@ pub(crate) fn side_panel(app: &mut App, ui: &mut Ui, r: Rect, g: &PanelGeom) {
                             app.deck.editing_comment = Some(c.id);
                         }
                         let cc = c.clone();
-                        resp.context_menu(|ui| hot_cue_menu(app, ui, &cc));
+                        resp.right_menu(|ui| hot_cue_menu(app, ui, &cc));
                     }
                     None => {
                         // An empty slot shows only its letter, in grey.

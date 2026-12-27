@@ -13,6 +13,7 @@
 //!   (`BrowsePopupMenuManager::addSamplerMenu` 0x1001147e4).
 //! The list's columns and the rows' glyphs are recordbox's own.
 
+use crate::c_menu::{Items, RightMenu};
 use crate::app::*;
 use crate::c_text::Texts;
 use crate::sampler_lib::*;
@@ -138,12 +139,12 @@ pub fn tree(app: &mut App, ui: &mut Ui, _drop: &mut Vec<(Rect, i64)>) {
         if root.clicked() {
             app.mixx.lib.root_closed = open;
         }
-        root.context_menu(|ui| {
-            if ui.button("Create New Sampler List").clicked() {
+        root.right_menu(|ui| {
+            if ui.item("Create New Sampler List").clicked() {
                 app.smplib_create(0);
                 ui.close_menu();
             }
-            if ui.button("Import Sampler Plus Pack").clicked() {
+            if ui.item("Import Sampler Plus Pack").clicked() {
                 ui.close_menu();
                 import_pack_dialog(app);
             }
@@ -158,8 +159,8 @@ pub fn tree(app: &mut App, ui: &mut Ui, _drop: &mut Vec<(Rect, i64)>) {
             if r.clicked() {
                 app.set_view(View::Sampler(id));
             }
-            r.context_menu(|ui| {
-                if ui.button("Load the top 16 tracks into the current sampler bank").clicked() {
+            r.right_menu(|ui| {
+                if ui.item("Load the top 16 tracks into the current sampler bank").clicked() {
                     app.smplib_load_top16(id);
                     ui.close_menu();
                 }
@@ -224,21 +225,21 @@ fn list_rows(app: &mut App, ui: &mut Ui, parent: i64, depth: usize, map: &mut Ve
                 app.smplib_add(l.id, samples, false);
             }
         }
-        r.context_menu(|ui| {
-            if ui.button("Load the top 16 tracks into the current sampler bank").clicked() {
+        r.right_menu(|ui| {
+            if ui.item("Load the top 16 tracks into the current sampler bank").clicked() {
                 app.smplib_load_top16(l.id);
                 ui.close_menu();
             }
             ui.separator();
-            if ui.button("Create New Sampler List").clicked() {
+            if ui.item("Create New Sampler List").clicked() {
                 app.smplib_create(if folder { l.id } else { l.parent });
                 ui.close_menu();
             }
-            if ui.button("Rename").clicked() {
+            if ui.item("Rename").clicked() {
                 app.mixx.lib.rename = Some((l.id, l.name.clone()));
                 ui.close_menu();
             }
-            if ui.button("Delete Sampler List").clicked() {
+            if ui.item("Delete Sampler List").clicked() {
                 app.mixx.lib.ask_delete = Some(l.id);
                 ui.close_menu();
             }
@@ -413,31 +414,31 @@ pub fn list(app: &mut App, ui: &mut Ui, id: i64) {
                     None => app.toast_err("Invalid operation. Load the sample to a vacant slot."),
                 }
             }
-            resp.context_menu(|ui| {
-                ui.menu_button("Load to Sampler Slot", |ui| {
+            resp.right_menu(|ui| {
+                ui.menu("Load to Sampler Slot", |ui| {
                     let bank = app.prefs.sampler.bank.min(3) as usize;
                     for k in 0..app.sampler_pads() {
-                        if ui.button(format!("{}", k + 1)).clicked() {
+                        if ui.item(format!("{}", k + 1)).clicked() {
                             load = Some((ri, bank * 16 + k));
                             ui.close_menu();
                         }
                     }
                 });
                 if s.id > 0 {
-                    ui.menu_button("Track Type", |ui| {
+                    ui.menu("Track Type", |ui| {
                         for (m, name) in [(MODE_ONESHOT, "Oneshot Sample"), (MODE_LOOP, "Loop Sample"), (MODE_NORMAL, "Normal Track")] {
-                            if ui.selectable_label(s.mode == m, name).clicked() {
+                            if ui.item_on(s.mode == m, name).clicked() {
                                 set_type = Some(m);
                                 ui.close_menu();
                             }
                         }
                     });
                 }
-                if is_list && ui.button("Remove from Sampler List").clicked() {
+                if is_list && ui.item("Remove from Sampler List").clicked() {
                     remove = true;
                     ui.close_menu();
                 }
-                if ui.button("Show in Folder").clicked() {
+                if ui.item("Show in Folder").clicked() {
                     crate::desktop::show_in_folder(&s.path);
                     ui.close_menu();
                 }
@@ -472,18 +473,18 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
     if !app.performance() || sel.is_empty() {
         return;
     }
-    ui.menu_button("Add To Sampler List", |ui| {
+    ui.menu("Add To Sampler List", |ui| {
         app.smplib_ready();
         let lists: Vec<SamplerList> = app.mixx.lib.lists.iter().filter(|l| l.attribute == ATTR_LIST).cloned().collect();
         for l in lists {
-            if ui.button(&l.name).clicked() {
+            if ui.item(&l.name).clicked() {
                 let samples = app.smplib_samples_for_tracks(sel);
                 app.smplib_add(l.id, samples, false);
                 ui.close_menu();
             }
         }
         ui.separator();
-        if ui.button("Create New Sampler List").clicked() {
+        if ui.item("Create New Sampler List").clicked() {
             let id = app.smplib_create(0);
             app.mixx.lib.rename = None;
             let samples = app.smplib_samples_for_tracks(sel);

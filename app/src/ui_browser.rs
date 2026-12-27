@@ -1,6 +1,7 @@
 //! Header bar, browser (sidebar tree, track list, My Tag panel, devices) and footer.
 
 use eframe::egui;
+use crate::c_menu::{Items, RightMenu};
 use crate::app::*;
 use crate::c_text::Texts;
 use crate::model::*;
@@ -776,7 +777,7 @@ pub(crate) fn tree_pane(app: &mut App, ui: &mut Ui, drop: &mut Vec<(Rect, i64)>)
                 if all.clicked() {
                     app.set_view(View::Collection);
                 }
-                all.context_menu(|ui| crate::ui_library_ext::collection_menu(app, ui));
+                all.right_menu(|ui| crate::ui_library_ext::collection_menu(app, ui));
                 for (fi, f) in ["Date Added", "Genre", "Artist", "Album"].iter().enumerate() {
                     let key = egui::Id::new(("cat_open", fi));
                     let open = ui.ctx().data(|d| d.get_temp::<bool>(key)).unwrap_or(false);
@@ -867,20 +868,20 @@ pub(crate) fn tree_pane(app: &mut App, ui: &mut Ui, drop: &mut Vec<(Rect, i64)>)
                     if all.clicked() {
                         app.set_view(View::Collection);
                     }
-                    all.context_menu(|ui| crate::ui_library_ext::collection_menu(app, ui));
+                    all.right_menu(|ui| crate::ui_library_ext::collection_menu(app, ui));
                 }
                 crate::ui_library_ext::tree_top_rows(app, ui, drop);
                 let root = tree_row(ui, 0, "Playlists", None, false, TreeIcon::Open, 15.0);
-                root.context_menu(|ui| {
-                    if ui.button("Create New Playlist").clicked() {
+                root.right_menu(|ui| {
+                    if ui.item("Create New Playlist").clicked() {
                         app.create_node(0, NodeKind::Playlist);
                         ui.close_menu();
                     }
-                    if ui.button("Create New Intelligent Playlist").clicked() {
+                    if ui.item("Create New Intelligent Playlist").clicked() {
                         app.create_node(0, NodeKind::Smart);
                         ui.close_menu();
                     }
-                    if ui.button("Create New Folder").clicked() {
+                    if ui.item("Create New Folder").clicked() {
                         app.create_node(0, NodeKind::Folder);
                         ui.close_menu();
                     }
@@ -1005,7 +1006,7 @@ fn node_rows(app: &mut App, ui: &mut Ui, parent: i64, depth: usize, drop: &mut V
             }
         }
         let nn = n.clone();
-        resp.context_menu(|ui| crate::ui_library_ext::node_menu(app, ui, &nn));
+        resp.right_menu(|ui| crate::ui_library_ext::node_menu(app, ui, &nn));
         if n.kind == NodeKind::Folder && open {
             node_rows(app, ui, n.id, depth + 1, drop);
         }
@@ -1023,8 +1024,8 @@ fn devices_tree(app: &mut App, ui: &mut Ui) {
     }
     // Reference 05 shows only the "Devices" row; Recordbox's extras live in its context menu.
     let dr = if app.prefs.tooltips && app.devices.is_empty() { dr.on_hover_text("Connect a USB drive or SD card (FAT32, exFAT or HFS+). Right-click for more.") } else { dr };
-    dr.context_menu(|ui| {
-        if ui.button("Add a folder as a device…").on_hover_text("Export into any folder, for example to prepare a drive image or test an export.").clicked() {
+    dr.right_menu(|ui| {
+        if ui.item("Add a folder as a device…").on_hover_text("Export into any folder, for example to prepare a drive image or test an export.").clicked() {
             ui.close_menu();
             if let Some(d) = rfd::FileDialog::new().pick_folder() {
                 let s = d.to_string_lossy().to_string();
@@ -1035,7 +1036,7 @@ fn devices_tree(app: &mut App, ui: &mut Ui) {
                 app.scan_devices();
             }
         }
-        if ui.button("Export to device…").clicked() {
+        if ui.item("Export to device…").clicked() {
             ui.close_menu();
             open_export(app, vec![], vec![]);
         }
@@ -1096,19 +1097,19 @@ fn devices_tree(app: &mut App, ui: &mut Ui) {
             }
         }
         let r2 = root.clone();
-        resp.context_menu(|ui| {
-            if ui.button("Export to this device…").clicked() {
+        resp.right_menu(|ui| {
+            if ui.item("Export to this device…").clicked() {
                 app.dialogs.export_root = Some(r2.clone());
                 open_export(app, vec![], vec![]);
                 app.dialogs.export_root = Some(r2.clone());
                 ui.close_menu();
             }
-            if ui.button("Update Playlists on This Device").on_hover_text("Export again the playlists that are both on this device and in your library (same folder and name), so the device has your latest edits.").clicked() {
+            if ui.item("Update Playlists on This Device").on_hover_text("Export again the playlists that are both on this device and in your library (same folder and name), so the device has your latest edits.").clicked() {
                 app.update_device_playlists(&r2);
                 ui.close_menu();
             }
             crate::device_ext::device_row_menu(app, ui, &r2);
-            if ui.button("Clean Up Unused Files…").on_hover_text("Music, analysis and artwork files on the device that no track in its library uses.").clicked() {
+            if ui.item("Clean Up Unused Files…").on_hover_text("Music, analysis and artwork files on the device that no track in its library uses.").clicked() {
                 let dev = app.devices.iter().find(|d| d.root == r2).map(|d| (d.name.clone(), d.lib.is_some()));
                 match dev {
                     Some((name, _)) if crate::export::usb::has_onelibrary(std::path::Path::new(&r2)) => {
@@ -1125,15 +1126,15 @@ fn devices_tree(app: &mut App, ui: &mut Ui) {
                 }
                 ui.close_menu();
             }
-            if ui.button("Import Cue Changes from Players…").on_hover_text("Hot cues and memory cues set or moved on a DJ player since the last export from recordbox.").clicked() {
+            if ui.item("Import Cue Changes from Players…").on_hover_text("Hot cues and memory cues set or moved on a DJ player since the last export from recordbox.").clicked() {
                 app.check_player_cue_edits(&r2, true);
                 ui.close_menu();
             }
-            if ui.button("Show in Folder").clicked() {
+            if ui.item("Show in Folder").clicked() {
                 crate::desktop::open(&r2);
                 ui.close_menu();
             }
-            if fs != "folder" && ui.button("Disconnect USB Device").clicked() {
+            if fs != "folder" && ui.item("Disconnect USB Device").clicked() {
                 if app.export_job.is_some() {
                     app.toast_err("Wait for the export to finish before disconnecting the device.");
                 } else {
@@ -1148,7 +1149,7 @@ fn devices_tree(app: &mut App, ui: &mut Ui) {
                 }
                 ui.close_menu();
             }
-            if fs == "folder" && ui.button("Remove USB Device").on_hover_text("Take this folder off the device list. Nothing in the folder is deleted.").clicked() {
+            if fs == "folder" && ui.item("Remove USB Device").on_hover_text("Take this folder off the device list. Nothing in the folder is deleted.").clicked() {
                 app.prefs.devices_extra.retain(|d| d != &r2);
                 app.save_prefs();
                 app.scan_devices();
@@ -1171,7 +1172,7 @@ fn devices_tree(app: &mut App, ui: &mut Ui) {
                     if resp.clicked() {
                         app.set_view(View::Device { root: root.to_string(), node: Some(n.id) });
                     }
-                    resp.context_menu(|ui| crate::device_ext::device_node_menu(app, ui, root, n));
+                    resp.right_menu(|ui| crate::device_ext::device_node_menu(app, ui, root, n));
                     if n.folder {
                         rows(app, ui, root, nodes, n.id, depth + 1);
                     }
@@ -1326,12 +1327,12 @@ fn explorer_list(app: &mut App, ui: &mut Ui, dir: &str) {
                     }
                 }
             }
-            resp.context_menu(|ui| {
-                if in_col.is_none() && ui.button("Import to Collection").clicked() {
+            resp.right_menu(|ui| {
+                if in_col.is_none() && ui.item("Import to Collection").clicked() {
                     app.import_paths(vec![f.clone()], None);
                     ui.close_menu();
                 }
-                if ui.button("Show in Folder").clicked() {
+                if ui.item("Show in Folder").clicked() {
                     crate::desktop::show_in_folder(f);
                     ui.close_menu();
                 }
@@ -1452,7 +1453,7 @@ fn device_list(app: &mut App, ui: &mut Ui, root: &str, node: Option<u32>, histor
             let _sel_dark = crate::theme::dark_scope(selected);
             ui.painter().rect_filled(rr, 0.0, crate::ui_feel::sel_col(egui::Id::new(("feel_dsel", t.id)), selected, crate::ui_feel::outside(if i % 2 == 0 { BG1 } else { BG2 }), ROW_SEL.c()));
             let r3 = root.to_string();
-            row.context_menu(|ui| {
+            row.right_menu(|ui| {
                 let ids: Vec<u32> = app.device_ui.sel.iter().copied().collect();
                 crate::device_ext::device_track_menu(app, ui, &r3, &ids);
             });
@@ -1743,7 +1744,7 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
             if *c == Col::Status {
                 ui.painter().rect_filled(Rect::from_min_max(pos2(cr.min.x + 29.0, cr.min.y), pos2(cr.min.x + 30.0, cr.max.y)), 0.0, BG);
                 ui.painter().rect_filled(Rect::from_min_max(pos2(cr.max.x - 1.0, cr.min.y), cr.max), 0.0, BG);
-                resp.context_menu(|ui| crate::ui_library_ext::header_menu(app, ui, Col::Status));
+                resp.right_menu(|ui| crate::ui_library_ext::header_menu(app, ui, Col::Status));
                 if crate::ui_edit::attributes_available(app) {
                     let cell = Rect::from_min_size(cr.min, vec2(30.0, cr.height()));
                     crate::ui_edit::attribute_header(app, ui, &resp, cell);
@@ -1770,7 +1771,7 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
                 app.save_prefs();
             }
             let c2 = *c;
-            resp.context_menu(|ui| {
+            resp.right_menu(|ui| {
                 crate::ui_library_ext::header_menu(app, ui, c2);
             });
             // resize handle
@@ -2004,7 +2005,7 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
                 // "Display the menu when long-pressing a track for 1 second."
                 // (`CustomTableListBox::RowComp::mouseDown` 0x101a2a764 starts a 1000 ms timer.)
                 crate::app_hooks::long_press_menu(app, ui, &resp, id, i);
-                resp.context_menu(|ui| {
+                resp.right_menu(|ui| {
                     let sel: Vec<i64> = app.list.iter().copied().filter(|t| app.selected.contains(t)).collect();
                     track_menu_items(app, ui, &sel);
                 });
