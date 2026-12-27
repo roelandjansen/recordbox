@@ -7,8 +7,10 @@ B = build
 LIB_SRC = src/buf.c src/text.c src/pdb.c src/library.c src/library_read.c src/library_write.c src/library_tags.c src/library_edit.c src/rows.c src/anlz.c src/analysis.c src/grid.c src/settings.c src/drive.c src/json.c src/records.c src/notes.c src/contents.c src/change.c src/unused.c src/edits.c src/import.c src/export.c src/tags.c src/tags_id3.c src/tags_mpeg.c src/tags_vorbis.c src/tags_mp4.c src/tags_iff.c src/unpack.c src/fft.c src/key_spectrum.c src/key_model.c src/key.c src/loudness.c src/waveform.c src/beats.c src/beats_follow.c
 # The library on the computer. Needs sqlite3.h, and SQLite when a program uses it.
 DB_SRC = src/database.c src/database_open.c src/database_write.c
+# The windows of the app. Need SDL 3.
+UI_SRC = ui/places.c ui/window.c ui/input.c ui/keys.c ui/draw.c
 APP_SRC = src/file.c src/rewrite.c src/export_list.c
-HDR = $(wildcard src/*.h)
+HDR = $(wildcard src/*.h) $(wildcard ui/*.h)
 LIB_OBJ = $(LIB_SRC:src/%.c=$(B)/%.o)
 DB_OBJ = $(DB_SRC:src/%.c=$(B)/%.o)
 APP_OBJ = $(APP_SRC:src/%.c=$(B)/%.o)
@@ -67,7 +69,11 @@ $(B)/test_key $(B)/test_loudness $(B)/test_waveform $(B)/test_beats: $(B)/%: tes
 	@mkdir -p $(B)
 	$(CC) -std=c11 $(WARN) $(SAN) -O2 -g $(filter-out %.h,$^) -lm -o $@
 
-test: $(B)/test_format $(B)/test_drive $(B)/test_tags $(B)/test_database $(B)/test_database_write $(B)/test_database_open $(B)/test_key $(B)/test_loudness $(B)/test_waveform $(B)/test_beats
+$(B)/test_places: tests/test_places.c ui/places.c $(HDR)
+	@mkdir -p $(B)
+	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -o $@
+
+test: $(B)/test_format $(B)/test_drive $(B)/test_tags $(B)/test_database $(B)/test_database_write $(B)/test_database_open $(B)/test_key $(B)/test_loudness $(B)/test_waveform $(B)/test_beats $(B)/test_places
 	$(B)/test_format
 	$(B)/test_drive
 	$(B)/test_tags
@@ -75,6 +81,7 @@ test: $(B)/test_format $(B)/test_drive $(B)/test_tags $(B)/test_database $(B)/te
 	$(B)/test_loudness
 	$(B)/test_waveform
 	$(B)/test_beats
+	$(B)/test_places
 	$(B)/test_database
 	$(B)/test_database_open
 	$(B)/test_database_write

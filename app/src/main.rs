@@ -169,10 +169,16 @@ mod ui_player2;
 mod xmlexport;
 mod vocal_rb;
 mod wave_drag;
+#[cfg(feature = "sdl")]
+mod windows;
 mod vocal_rb_mp3;
 mod vocal_rb_net;
 
 use app::App;
+
+/// Size of the main window, and the smallest one, in points.
+const WINDOW: [f32; 2] = [1512.0, 921.0 + menus::BAR_H];
+const WINDOW_MIN: [f32; 2] = [1100.0, 700.0 + menus::BAR_H];
 
 struct Gui {
     app: App,
@@ -182,10 +188,10 @@ fn scripted_pointer() -> bool {
     std::env::var_os("PREPDECK_SHOT_CLICK").is_some() || std::env::var_os("PREPDECK_SHOT_WAVEDRAG").is_some()
 }
 
-impl eframe::App for Gui {
+impl Gui {
     /// PREPDECK_SHOT_DRAG (with --screenshot): drag hot cue A 100 px to the right with real
     /// pointer events, to check marker dragging end to end; the result goes to stderr.
-    fn raw_input_hook(&mut self, _ctx: &egui::Context, raw: &mut egui::RawInput) {
+    fn raw_input(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
         // A background screenshot window can receive a real mouse move
         // between the script's press and release. Only replay the script
         // in this window. Input to the normal app is unaffected.
@@ -198,7 +204,7 @@ impl eframe::App for Gui {
                 0 => raw.events.push(egui::Event::Cut),
                 1 => raw.events.push(egui::Event::Copy),
                 2 => {
-                    if let Some(t) = arboard::Clipboard::new().ok().and_then(|mut cb| cb.get_text().ok()) {
+                    if let Some(t) = clipboard_text() {
                         raw.events.push(egui::Event::Paste(t));
                     }
                 }
@@ -321,8 +327,8 @@ impl eframe::App for Gui {
                         self.app.anchor_id = Some(t);
                     }
                     }
-                    eprintln!("delkey: focused widget {:?}", _ctx.memory(|m| m.focused()));
-                    eprintln!("delkey: before: view {:?}, {} tracks, {} selected, typing {}", self.app.view, self.app.list.len(), self.app.selected.len(), _ctx.wants_keyboard_input());
+                    eprintln!("delkey: focused widget {:?}", ctx.memory(|m| m.focused()));
+                    eprintln!("delkey: before: view {:?}, {} tracks, {} selected, typing {}", self.app.view, self.app.list.len(), self.app.selected.len(), ctx.wants_keyboard_input());
                 }
                 86 => raw.events.push(egui::Event::Key { key: egui::Key::Backspace, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() }),
                 87 => raw.events.push(egui::Event::Key { key: egui::Key::Backspace, physical_key: None, pressed: false, repeat: false, modifiers: Default::default() }),
@@ -377,8 +383,9 @@ impl eframe::App for Gui {
         }
     }
 
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        motion::frame_cpu(_frame.info().cpu_usage);
+    /// One picture. `cpu` is how long the one before it took.
+    fn update(&mut self, ctx: &egui::Context, cpu: Option<f32>) {
+        motion::frame_cpu(cpu);
         prefs_bridge::frame_limit(&mut self.app, ctx);
         let bench_t0 = std::time::Instant::now();
         let app = &mut self.app;
@@ -570,11 +577,36 @@ impl eframe::App for Gui {
         }
     }
 
-    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+    fn on_exit(&mut self) {
         prefs_bridge::on_exit(&mut self.app);
         self.app.save_prefs();
         let _ = self.app.db.conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
     }
+}
+
+/// The same with eframe's window.
+struct Framed(Gui);
+
+impl eframe::App for Framed {
+    fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        self.0.raw_input(ctx, raw);
+    }
+
+    fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        self.0.update(ctx, frame.info().cpu_usage);
+    }
+
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        self.0.on_exit();
+    }
+}
+
+fn clipboard_text() -> Option<String> {
+    #[cfg(feature = "sdl")]
+    if windows::running() {
+        return windows::paste();
+    }
+    arboard::Clipboard::new().ok()?.get_text().ok()
 }
 
 fn bench_on() -> bool {
@@ -776,7 +808,17 @@ fn main() -> eframe::Result<()> {
     }
     let screenshot = args.iter().position(|a| a == "--screenshot").and_then(|i| args.get(i + 1).cloned());
     let shot_mode = screenshot.is_some();
-    let mut viewport = egui::ViewportBuilder::default().with_title("recordbox").with_inner_size([1512.0, 921.0 + menus::BAR_H]).with_min_inner_size([1100.0, 700.0 + menus::BAR_H]);
+    // SDL's windows, but for PREPDECK_WINDOW=winit, to compare the two.
+    #[cfg(feature = "sdl")]
+    if std::env::var("PREPDECK_WINDOW").map_or(true, |v| v != "winit") {
+        let run = windows::run(shot_mode, |ctx| Gui { app: App::new(ctx, screenshot.clone()) });
+        if let Err(e) = run {
+            eprintln!("recordbox: no window: {e}");
+            std::process::exit(1);
+        }
+        return Ok(());
+    }
+    let mut viewport = egui::ViewportBuilder::default().with_title("recordbox").with_inner_size(WINDOW).with_min_inner_size(WINDOW_MIN);
     // The recordbox mark as the window icon.
     if let Some(icon) = brand::app_icon(desktop::dark()) {
         viewport = viewport.with_icon(std::sync::Arc::new(icon));
@@ -798,10 +840,10 @@ fn main() -> eframe::Result<()> {
     }
     let t0 = std::time::Instant::now();
     eframe::run_native("recordbox", options, Box::new(move |cc| {
-        let app = App::new(cc, screenshot);
+        let app = App::new(&cc.egui_ctx, screenshot);
         if bench_on() {
             eprintln!("bench: ready to draw {:.0} ms after launch", t0.elapsed().as_secs_f32() * 1000.0);
         }
-        Ok(Box::new(Gui { app }))
+        Ok(Box::new(Framed(Gui { app })))
     }))
 }

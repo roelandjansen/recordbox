@@ -1296,10 +1296,10 @@ pub struct App {
 }
 
 impl App {
-    pub fn new(cc: &eframe::CreationContext, screenshot: Option<String>) -> App {
-        crate::theme::apply(&cc.egui_ctx);
+    pub fn new(egui_ctx: &egui::Context, screenshot: Option<String>) -> App {
+        crate::theme::apply(egui_ctx);
         // SVG images (the recordbox logo).
-        egui_extras::install_image_loaders(&cc.egui_ctx);
+        egui_extras::install_image_loaders(egui_ctx);
         let db_path = crate::db::data_dir().join("library.db");
         let db = Db::open(&db_path).expect("open library database");
         // Removed tracks stay restorable for 30 days.
@@ -1328,7 +1328,7 @@ impl App {
         }
         crate::prefs_ext::set_stream_opts(&prefs);
         let audio_device = prefs.audio_device.clone();
-        let pool = AnalysisPool::new(cc.egui_ctx.clone());
+        let pool = AnalysisPool::new(egui_ctx.clone());
         let mut app = App {
             db,
             prefs,
@@ -1404,7 +1404,7 @@ impl App {
             toasts: vec![],
             drag: None,
             textures: HashMap::new(),
-            ctx: cc.egui_ctx.clone(),
+            ctx: egui_ctx.clone(),
             screenshot: screenshot.map(|s| (s, 0)),
             scroll_to_selected: false,
             list_scroll_to: None,
@@ -1553,7 +1553,7 @@ impl App {
                             Some((it.next()??, it.next().flatten().unwrap_or(0)))
                         }).unwrap_or((1, 0));
                         app.dialogs.prefs_tab = t as u8;
-                        cc.egui_ctx.data_mut(|d| d.insert_temp(egui::Id::new(format!("prefs_subtab_{t}")), st));
+                        egui_ctx.data_mut(|d| d.insert_temp(egui::Id::new(format!("prefs_subtab_{t}")), st));
                     }
                     "mytag" => app.prefs.show_mytag = true,
                     "shortcuts" => app.dialogs.ext.shortcuts_open = true,
