@@ -20,6 +20,3 @@ struct color color_fade(struct color c, float t);
 
 // All four values times `t`: opacity as the eye sees it.
 struct color color_dim(struct color c, float t);
-
-// A grey of the dark appearance as 0xRRGGBB, or what stands for it in the light one.
-struct color color_gray(uint32_t rgb, bool light);
