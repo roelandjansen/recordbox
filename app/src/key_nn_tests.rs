@@ -2,6 +2,9 @@
 //! the equality check, the released Python code; each says what it reads.
 
 use super::*;
+use crate::c_key::steps;
+use crate::key_nn_old::{pick, pitch, softmax, Conv, Ensemble, Net, N_KEYS};
+use crate::key_nn_old_front as front;
 use std::io::{BufRead, BufReader};
 
 /// A network with fixed pseudo-random weights (no checkpoint needed).
@@ -86,14 +89,200 @@ fn softmax_and_pick() {
     assert!(k.conf > 0.4 && k.conf < 1.0);
 }
 
-/// The checkpoint for the ignored tests: PREPDECK_KEYNN_MODEL, else the models folder. A
-/// `.pt` file must be the pinned release; a `.safetensors` file is an ensemble of recordbox's.
-fn test_net() -> Ensemble {
-    let p = std::env::var("PREPDECK_KEYNN_MODEL").map(PathBuf::from).unwrap_or_else(|_| model_path());
-    if p.extension().and_then(|e| e.to_str()) != Some("safetensors") {
-        assert_eq!(sha_hex(&p).unwrap(), MODEL.sha256, "{} is not the pinned checkpoint", p.display());
+/// A file as torch.save() makes it from a network. The numbers of batch norm are such that it changes the weights.
+fn checkpoint(net: &Net) -> Vec<u8> {
+    fn string(p: &mut Vec<u8>, s: &str) {
+        p.push(b'X');
+        p.extend((s.len() as u32).to_le_bytes());
+        p.extend(s.as_bytes());
     }
-    Ensemble::load(&p).expect("checkpoint")
+    fn int(p: &mut Vec<u8>, n: usize) {
+        p.push(b'J');
+        p.extend((n as i32).to_le_bytes());
+    }
+    let mut p = b"\x80\x02ccollections\nOrderedDict\n)R(".to_vec();
+    let mut files: Vec<Vec<f32>> = Vec::new();
+    let mut add = |p: &mut Vec<u8>, name: &str, shape: &[usize], v: Vec<f32>| {
+        string(p, name);
+        p.extend(b"ctorch._utils\n_rebuild_tensor_v2\n((");
+        string(p, "storage");
+        p.extend(b"ctorch\nFloatStorage\n");
+        string(p, &files.len().to_string());
+        string(p, "cpu");
+        int(p, v.len());
+        p.extend(b"tQK\0(");
+        shape.iter().for_each(|n| int(p, *n));
+        p.extend(b"t(");
+        (0..shape.len()).for_each(|i| int(p, shape[i + 1..].iter().product()));
+        p.extend(b"t\x89ccollections\nOrderedDict\n)RtR");
+        files.push(v);
+    };
+    for (i, c) in net.convs.iter().enumerate() {
+        let name = |s: &str| format!("conv{}.{s}", i + 1);
+        add(&mut p, &name("conv.weight"), &[c.cout, c.cin, c.k, c.k], c.w.clone());
+        for (s, v) in [("bn.weight", 1.5), ("bn.bias", 0.05), ("bn.running_mean", -0.1), ("bn.running_var", 2.0)] {
+            add(&mut p, &name(s), &[c.cout], (0..c.cout).map(|o| v + c.b[o]).collect());
+        }
+    }
+    p.extend(b"u.");
+    let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    let stored = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+    zip.start_file("net/data.pkl", stored).unwrap();
+    zip.write_all(&p).unwrap();
+    for (i, v) in files.iter().enumerate() {
+        zip.start_file(format!("net/data/{i}"), stored).unwrap();
+        zip.write_all(&v.iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<_>>()).unwrap();
+    }
+    zip.finish().unwrap().into_inner()
+}
+
+/// Both versions from the same bytes.
+fn both(checkpoint: &[u8]) -> (Detector, Ensemble) {
+    let mut f = tempfile::Builder::new().suffix(".pt").tempfile().unwrap();
+    f.write_all(checkpoint).unwrap();
+    (Detector::new(checkpoint).unwrap(), Ensemble::load(f.path()).unwrap())
+}
+
+fn furthest<T: Copy + Into<f64>>(a: &[T], b: &[T]) -> f64 {
+    assert_eq!(a.len(), b.len());
+    a.iter().zip(b).map(|(a, b)| ((*a).into() - (*b).into()).abs()).fold(0.0, f64::max)
+}
+
+/// Notes with overtones and some noise, in two different channels.
+fn made_up_music(rate: u32, seconds: f64, seed: u64) -> Vec<f32> {
+    let mut x = seed;
+    let mut rnd = move || {
+        x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        (x >> 33) as f64 / (1u64 << 31) as f64
+    };
+    let notes: Vec<(f64, f64)> = (0..(seconds * 2.0) as usize + 1).map(|_| (55.0 * 2f64.powf((rnd() * 48.0).floor() / 12.0), rnd())).collect();
+    (0..(seconds * rate as f64) as usize)
+        .flat_map(|i| {
+            let t = i as f64 / rate as f64;
+            let (f, side) = notes[(t * 2.0) as usize];
+            let v: f64 = (1..6).map(|h| (std::f64::consts::TAU * f * h as f64 * t).sin() / h as f64).sum::<f64>() * 0.3;
+            [(v * side + (rnd() - 0.5) * 0.05) as f32, (v * (1.0 - side) + (rnd() - 0.5) * 0.05) as f32]
+        })
+        .collect()
+}
+
+/// Every step and the answer of the C library, compared with the old code. Returns the largest differences of the samples,
+/// the spectrum and the likelihoods.
+fn compare(c: &Detector, old: &Ensemble, samples: &[f32], channels: u32, rate: u32) -> (f64, f64, f64) {
+    let mono = front::mono_44k(samples, channels as usize, rate);
+    let d_mono = furthest(&steps::mono(samples, channels, rate), &mono);
+    let mut d_spec = 0.0;
+    let mut d_like = 0.0;
+    for wide in [false, true] {
+        let a = steps::spectrum(c, &mono, wide);
+        let b = if wide { front::pitch_spectrogram(&mono) } else { front::spectrogram(&mono) };
+        assert_eq!(a.is_some(), b.is_some());
+        let (Some((a, frames)), Some((b, old_frames))) = (a, b) else { continue };
+        assert_eq!(frames, old_frames);
+        d_spec = furthest(&a, &b).max(d_spec);
+        if !wide {
+            let (a, b) = (steps::likelihoods(c, &b, frames), old.probabilities(&b, frames));
+            assert_eq!(a.is_some(), b.is_some());
+            if let (Some(a), Some(b)) = (a, b) {
+                d_like = furthest(&a, &b);
+            }
+        }
+    }
+    let b = front::spectrogram(&mono).and_then(|(s, f)| old.probabilities(&s, f)).map(|p| pick(&p));
+    let checked = pitch::detect(old, mono);
+    for (a, b) in [(c.detect(samples, channels, rate, false), b), (c.detect(samples, channels, rate, true), checked)] {
+        assert_eq!(a.map(|a| (a.key, a.pitch.map(|p| p.0))), b.map(|b| (b.key, b.pitch.map(|p| p.0))));
+        if let (Some(a), Some(b)) = (a, b) {
+            d_like = d_like.max((a.conf - b.conf).abs() as f64).max((a.pitch.map_or(0.0, |p| p.1) - b.pitch.map_or(0.0, |p| p.1)).abs() as f64);
+        }
+    }
+    (d_mono, d_spec, d_like)
+}
+
+#[test]
+fn the_c_library_gives_the_answers_of_the_old_code() {
+    let (c, old) = both(&checkpoint(&toy_net()));
+    let mut most = (0f64, 0f64, 0f64);
+    for (channels, rate, seconds) in [
+        (2, 44100, 20.0), (1, 44100, 9.7), (2, 48000, 12.3), (2, 96000, 5.0), (1, 22050, 7.0), (2, 32000, 6.1), (2, 44099, 3.0), (3, 8000, 4.0), (2, 0, 3.0),
+        (2, 44100, 1.79), (2, 44100, 1.81), (1, 44100, 0.3), (1, 44100, 0.41), (1, 48000, 0.0), (1, 44100, 0.0),
+    ] {
+        let mut x = made_up_music(if rate == 0 { 44100 } else { rate }, seconds, 7 + rate as u64);
+        if channels == 1 {
+            x = x.chunks_exact(2).map(|v| v[0]).collect();
+        } else if channels == 3 {
+            x = x.chunks_exact(2).flat_map(|v| [v[0], v[1], v[0] * 0.3]).collect();
+        }
+        let d = compare(&c, &old, &x, channels, rate);
+        println!("{channels} channels, {rate} Hz, {seconds} s: {d:?}");
+        most = (most.0.max(d.0), most.1.max(d.1), most.2.max(d.2));
+    }
+    assert!(most.0 < 1e-6 && most.1 < 1e-5 && most.2 < 1e-6, "{most:?}");
+}
+
+#[test]
+fn a_long_track_is_the_same_as_in_the_old_code() {
+    let (c, old) = both(&checkpoint(&toy_net()));
+    for frames in [7usize, 8, 9, 100, 2047, 2048, 2049, 2112, 5001] {
+        let spec: Vec<f32> = (0..front::N_BINS * frames).map(|i| ((i * 7919 % 1000) as f32 / 1000.0).sin().abs()).collect();
+        let (a, b) = (steps::likelihoods(&c, &spec, frames), old.probabilities(&spec, frames));
+        assert_eq!(a.is_some(), frames >= 8);
+        if let (Some(a), Some(b)) = (a, b) {
+            assert!(furthest(&a, &b) < 1e-6, "{frames} frames: {}", furthest(&a, &b));
+        }
+    }
+}
+
+/// The same with the released checkpoint, PREPDECK_KEYNN_MODEL, on made-up music and the files of PREPDECK_KEYNN_LIST, and
+/// what each version takes.
+#[test]
+#[ignore]
+fn key_nn_c_and_old() {
+    let model = std::env::var("PREPDECK_KEYNN_MODEL").map(PathBuf::from).unwrap_or_else(|_| model_path());
+    assert!(verified(&model));
+    let (c, old) = both(&std::fs::read(model).unwrap());
+    let mut tracks: Vec<(String, Vec<f32>, u32)> = (0..8).map(|i| {
+        let rate = if i % 3 == 2 { 48000 } else { 44100 };
+        (format!("made up {i}"), made_up_music(rate, 10.0 + 40.0 * i as f64, i), rate)
+    }).collect();
+    if std::env::var("PREPDECK_KEYNN_LIST").is_ok() {
+        for (id, path) in read_list() {
+            let d = crate::audio::decode_file(&path).unwrap();
+            let (samples, channels, rate) = enhanced_samples(&path, &d);
+            let samples = if channels == 1 { samples.iter().flat_map(|v| [*v, *v]).collect() } else { samples.into_owned() };
+            tracks.push((id, samples, rate));
+        }
+    }
+    let time = |f: &mut dyn FnMut()| {
+        let t = std::time::Instant::now();
+        f();
+        t.elapsed().as_secs_f64()
+    };
+    for (name, x, rate) in &tracks {
+        let d = compare(&c, &old, x, 2, *rate);
+        let mut key = None;
+        let new = time(&mut || key = c.detect(x, 2, *rate, false));
+        let mono = front::mono_44k(x, 2, *rate);
+        let c_front = time(&mut || drop(steps::spectrum(&c, &mono, false)));
+        let old_front = time(&mut || drop(front::spectrogram(&mono)));
+        let was = time(&mut || assert!(front::spectrogram(front::mono_44k(x, 2, *rate)).and_then(|(s, f)| old.probabilities(&s, f)).is_some()));
+        println!("{name}: {:.0} s of audio, key {:?}, differences {:.1e} {:.1e} {:.1e}; C {new:.3} s ({c_front:.3} spectrum), old {was:.3} s ({old_front:.3} spectrum)",
+            x.len() as f64 / 2.0 / *rate as f64, key.map(|k| (k.key, k.conf)), d.0, d.1, d.2);
+        assert!(d.2 < 1e-4, "{name}");
+    }
+}
+
+/// The pinned checkpoint for the ignored tests: PREPDECK_KEYNN_MODEL, else the one in the models folder.
+fn test_net() -> Detector {
+    let p = std::env::var("PREPDECK_KEYNN_MODEL").map(PathBuf::from).unwrap_or_else(|_| model_path());
+    assert_eq!(sha_hex(&p).unwrap(), MODEL.sha256, "{} is not the pinned checkpoint", p.display());
+    Detector::new(&std::fs::read(p).unwrap()).expect("checkpoint")
+}
+
+/// One channel at 44.1 kHz of what the network sees.
+fn enhanced_mono(path: &str, dec: &crate::audio::Decoded) -> Vec<f32> {
+    let (samples, channels, rate) = enhanced_samples(path, dec);
+    steps::mono(&samples, channels, rate)
 }
 
 fn read_list() -> Vec<(String, String)> {
@@ -164,7 +353,7 @@ fn key_nn_equality() {
             !id.is_empty() && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-'),
             "invalid id"
         );
-        // The decode the Enhanced analysis uses (`detect_file`), or with
+        // The decode the Enhanced analysis uses (`enhanced_samples`), or with
         // PREPDECK_KEYNN_DECODE=analysis the rekordbox-compatible analysis decode.
         let analysis_decode = std::env::var("PREPDECK_KEYNN_DECODE").map(|v| v == "analysis").unwrap_or(false);
         let Ok(d) = crate::audio::decode_file(path) else {
@@ -190,8 +379,8 @@ fn key_nn_equality() {
                 f.write_all(&v.to_le_bytes()).unwrap();
             }
         }
-        let mono = front::mono_44k(&samples, ch, sr);
-        let Some((spec, frames)) = front::spectrogram(&mono) else {
+        let mono = steps::mono(&samples, ch, sr);
+        let Some((spec, frames)) = steps::spectrum(&net, &mono, false) else {
             let _ = std::fs::remove_file(&pcm);
             continue;
         };
@@ -201,7 +390,7 @@ fn key_nn_equality() {
                 f.write_all(&v.to_le_bytes()).unwrap();
             }
         }
-        let Some(pr) = net.probabilities(&spec, frames) else {
+        let Some(pr) = steps::likelihoods(&net, &spec, frames) else {
             eprintln!("{id}: too short for the network ({frames} frames, at least 8 needed); skipped");
             let _ = std::fs::remove_file(&pcm);
             continue;
@@ -354,7 +543,7 @@ fn key_nn_analyse_list() {
     println!("analysed {} files, {} without an Enhanced key", rows.len(), missing);
 }
 
-/// Cost of the added step (`key_nn::detect_file` after the analysis decode), one track at a
+/// Cost of the added step (`key_nn::detect_with_pitch` after the analysis decode), one track at a
 /// time over PREPDECK_KEYNN_LIST: wall and process CPU time, split into the MP3 re-decode, the
 /// front end and the network; and the rekordbox-compatible analysis of the same decode for
 /// scale. Peak memory: the largest growth of the peak resident size during the step.
@@ -385,10 +574,10 @@ fn key_nn_speed() {
         let w0 = std::time::Instant::now();
         let mono = enhanced_mono(path, &d);
         let w1 = std::time::Instant::now();
-        let spec = front::spectrogram(&mono);
+        let spec = steps::spectrum(net, &mono, false);
         drop(mono);
         let w2 = std::time::Instant::now();
-        let k = spec.and_then(|(s, f)| net.probabilities(&s, f)).map(|p| pick(&p));
+        let k = spec.and_then(|(s, f)| steps::likelihoods(net, &s, f)).map(|p| pick(&p));
         let w3 = std::time::Instant::now();
         let (c1, m1) = usage();
         assert!(k.is_some(), "{id}: no key");
@@ -500,8 +689,8 @@ fn key_nn_stability() {
                 let Ok(d) = crate::audio::decode_file(path) else { continue };
                 let mono = enhanced_mono(path, &d);
                 let key = |x: &[f32]| -> i32 {
-                    front::spectrogram(x)
-                        .and_then(|(s, f)| net.probabilities(&s, f))
+                    steps::spectrum(net, x, false)
+                        .and_then(|(s, f)| steps::likelihoods(net, &s, f))
                         .map(|p| pick(&p).key)
                         .unwrap_or(-1)
                 };

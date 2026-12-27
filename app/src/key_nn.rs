@@ -2,7 +2,7 @@
 //!
 //! A small convolutional network (Korzeniowski & Widmer 2018, "Genre-agnostic key
 //! classification with convolutional neural networks": nine convolutions, no dense layer,
-//! global average) reads the constant-Q spectrogram of the whole track (`key_nn_front.rs`) and
+//! global average) reads the constant-Q spectrogram of the whole track and
 //! gives a probability for each of the 24 keys. The weights are MusicalKeyCNN's released
 //! checkpoint (A. Sommer, MIT licence), downloaded on first use into the models folder and
 //! checked against its SHA-256; no weights are kept in the app. On 599 human-labelled dance
@@ -12,19 +12,16 @@
 //! rekordbox's own detector (`key.rs`) stays the default; with Enhanced on both run and both
 //! keys are kept (`key_nn_app.rs`), so switching back needs no new analysis.
 //!
-//! The forward pass is written out here (im2col and a plain matrix product, batch norm folded into
-//! the convolutions). Long tracks are processed in chunks of 2,048 frames with 64 frames of
-//! overlap on each side, more than the network's reach (38 frames), so the result is the same
-//! as one pass over the whole track.
+//! The network runs in the C library (c/src/key.h, `c_key.rs`), from the samples to the answer. Here are the
+//! download of the checkpoint, and the samples as the network should see them.
 
-use anyhow::{anyhow, bail, Context, Result};
+use anyhow::{bail, Context, Result};
+use std::borrow::Cow;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-use crate::key_nn_front as front;
-#[path = "key_pitch.rs"]
-mod pitch;
+use crate::c_key::Detector;
 
 /// One downloadable key model.
 pub struct KeyModel {
@@ -59,7 +56,7 @@ pub fn model_path() -> PathBuf {
 // The app only uses the pinned, verified checkpoint. Check the existing
 // file too, since a partial or corrupt copy can have the expected size.
 // Cache the parsed network, never a failed attempt or an unverified path.
-static NETWORK: OnceLock<Ensemble> = OnceLock::new();
+static NETWORK: OnceLock<Detector> = OnceLock::new();
 
 pub fn model_ready() -> bool {
     NETWORK.get().is_some() || verified(&model_path())
@@ -131,348 +128,8 @@ fn install_checkpoint(dest: &Path, mut reader: impl Read, progress: &mut dyn FnM
     Ok(())
 }
 
-// ------------------------------------------------------------------------------------------
-// The network
-// ------------------------------------------------------------------------------------------
-
-/// A convolution with its batch norm folded in, followed by ELU.
-struct Conv {
-    cin: usize,
-    cout: usize,
-    k: usize,
-    /// [cout][cin * k * k]
-    w: Vec<f32>,
-    b: Vec<f32>,
-}
-
-pub struct Net {
-    convs: Vec<Conv>,
-}
-
-const BN_EPS: f64 = 1e-5;
-pub const N_KEYS: usize = 24;
-
-impl Net {
-    /// From a PyTorch state dict (`torch.save(model.state_dict())`, MusicalKeyCNN's `KeyNet`).
-    pub fn load(path: &Path) -> Result<Net> {
-        Net::from_tensors(&read_state_dict(path)?, "")
-    }
-
-    /// From named tensors (`prefix` + MusicalKeyCNN's names, e.g. "m0.conv1.conv.weight").
-    fn from_tensors(tensors: &[(String, (Vec<usize>, Vec<f32>))], prefix: &str) -> Result<Net> {
-        let get = |name: &str| -> Result<&(Vec<usize>, Vec<f32>)> {
-            let full = format!("{prefix}{name}");
-            tensors
-                .iter()
-                .find(|(n, _)| *n == full)
-                .map(|(_, t)| t)
-                .ok_or_else(|| anyhow!("{full} missing from the checkpoint"))
-        };
-        let mut convs = Vec::new();
-        for i in 1..=9 {
-            let (ws, w) = get(&format!("conv{i}.conv.weight"))?;
-            let (_, g) = get(&format!("conv{i}.bn.weight"))?;
-            let (_, beta) = get(&format!("conv{i}.bn.bias"))?;
-            let (_, mean) = get(&format!("conv{i}.bn.running_mean"))?;
-            let (_, var) = get(&format!("conv{i}.bn.running_var"))?;
-            if ws.len() != 4 || ws[2] != ws[3] {
-                bail!("conv{i}: unexpected weight shape {ws:?}");
-            }
-            let (cout, cin, k) = (ws[0], ws[1], ws[2]);
-            let kk = cin * k * k;
-            let mut wf = vec![0f32; cout * kk];
-            let mut bf = vec![0f32; cout];
-            for o in 0..cout {
-                let s = g[o] as f64 / (var[o] as f64 + BN_EPS).sqrt();
-                for j in 0..kk {
-                    wf[o * kk + j] = (w[o * kk + j] as f64 * s) as f32;
-                }
-                bf[o] = (beta[o] as f64 - mean[o] as f64 * s) as f32;
-            }
-            convs.push(Conv { cin, cout, k, w: wf, b: bf });
-        }
-        let shape: Vec<(usize, usize, usize)> = convs.iter().map(|c| (c.cin, c.cout, c.k)).collect();
-        let nf = convs[0].cout;
-        let want = vec![
-            (1, nf, 5),
-            (nf, nf, 3),
-            (nf, 2 * nf, 3),
-            (2 * nf, 2 * nf, 3),
-            (2 * nf, 4 * nf, 3),
-            (4 * nf, 4 * nf, 3),
-            (4 * nf, 8 * nf, 3),
-            (8 * nf, 8 * nf, 3),
-            (8 * nf, N_KEYS, 1),
-        ];
-        if shape != want {
-            bail!("not a KeyNet checkpoint: {shape:?}");
-        }
-        Ok(Net { convs })
-    }
-
-    /// Mean logits over the final map's positions (before the softmax) of a bins x frames
-    /// spectrogram, and the number of frames used.
-    pub fn logits(&self, spec: &[f32], frames: usize) -> Option<[f64; N_KEYS]> {
-        let f8 = frames / 8;
-        if f8 == 0 {
-            return None;
-        }
-        const CHUNK: usize = 2048;
-        const HALO: usize = 64;
-        let mut sum = [0f64; N_KEYS];
-        let mut count = 0usize;
-        let mut s = 0usize;
-        let end8 = f8 * 8;
-        while s < end8 {
-            let e = (s + CHUNK).min(end8);
-            let a = s.saturating_sub(HALO);
-            let b = if e + HALO >= frames { frames } else { e + HALO };
-            let len = b - a;
-            // The chunk's input, bins x len.
-            let mut x = vec![0f32; front::N_BINS * len];
-            for r in 0..front::N_BINS {
-                x[r * len..(r + 1) * len].copy_from_slice(&spec[r * frames + a..r * frames + b]);
-            }
-            let (out, h, w) = self.forward(x, front::N_BINS, len);
-            // Final-map columns of this chunk: global a / 8 + j; keep [s / 8, e / 8).
-            for j in 0..w {
-                let g = a / 8 + j;
-                if g < s / 8 || g >= e / 8 {
-                    continue;
-                }
-                for c in 0..N_KEYS {
-                    for y in 0..h {
-                        sum[c] += out[(c * h + y) * w + j] as f64;
-                    }
-                }
-                count += h;
-            }
-            s = e;
-        }
-        if count == 0 {
-            return None;
-        }
-        let mut m = [0f64; N_KEYS];
-        for c in 0..N_KEYS {
-            m[c] = sum[c] / count as f64;
-        }
-        Some(m)
-    }
-
-    /// The network up to (not including) the global average: [24][h][w].
-    fn forward(&self, x: Vec<f32>, h: usize, w: usize) -> (Vec<f32>, usize, usize) {
-        let (mut x, mut h, mut w) = (x, h, w);
-        for (i, c) in self.convs.iter().enumerate() {
-            let pool = matches!(i, 1 | 3 | 5);
-            x = conv_elu(c, &x, h, w, pool);
-            if pool {
-                h /= 2;
-                w /= 2;
-            }
-        }
-        (x, h, w)
-    }
-}
-
-fn elu(v: f32) -> f32 {
-    if v > 0.0 {
-        v
-    } else {
-        v.exp_m1()
-    }
-}
-
-/// 'same' convolution (zero padding k / 2) as tiles of im2col . sgemm, plus bias and ELU.
-fn conv_elu(c: &Conv, x: &[f32], h: usize, w: usize, pool: bool) -> Vec<f32> {
-    let (k, p) = (c.k, c.k / 2);
-    let kk = c.cin * k * k;
-    let (oh, ow) = if pool { (h / 2, w / 2) } else { (h, w) };
-    let mut out = vec![0f32; c.cout * oh * ow];
-    // Time columns per tile: im2col of at most about 4 MB.
-    let wt = ((1usize << 20) / (kk * h).max(1)).clamp(1, w.max(1));
-    let mut cols = vec![0f32; kk * h * wt];
-    let mut res = vec![0f32; c.cout * h * wt];
-    // An odd tile width can split a 2x2 pool. Keep the first column of
-    // each split pair so GEMM sees precisely the original tile dimensions.
-    let mut edge = if pool && wt % 2 == 1 && wt < w {
-        vec![[0f32; 2]; c.cout * oh]
-    } else {
-        Vec::new()
-    };
-    let mut w0 = 0;
-    while w0 < w {
-        let n = wt.min(w - w0);
-        let ncol = h * n;
-        // For a fixed horizontal offset the vertical kernel rows are only
-        // shifted copies of the same tile. Pack the centre row once, then
-        // use contiguous copies for its neighbours, padding the edges.
-        for ci in 0..c.cin {
-            let plane = &x[ci * h * w..(ci + 1) * h * w];
-            for kx in 0..k {
-                let pad = p.saturating_sub(w0 + kx).min(n);
-                let start = (w0 + kx).saturating_sub(p).min(w);
-                let copied = (n - pad).min(w - start);
-                let center = ((ci * k + p) * k + kx) * ncol;
-                let dst = &mut cols[center..center + ncol];
-                let rows = dst.chunks_exact_mut(n).zip(plane.chunks_exact(w));
-                if copied == n {
-                    for (d, src) in rows {
-                        d.copy_from_slice(&src[start..start + n]);
-                    }
-                } else {
-                    for (d, src) in rows {
-                        d[..pad].fill(0.);
-                        d[pad..pad + copied].copy_from_slice(&src[start..start + copied]);
-                        d[pad + copied..].fill(0.);
-                    }
-                }
-                for dy in 1..=p {
-                    let skip = dy.min(h) * n;
-                    let top = center - dy * k * ncol;
-                    let bot = center + dy * k * ncol;
-                    cols[top..top + skip].fill(0.);
-                    cols.copy_within(center..center + ncol - skip, top + skip);
-                    cols.copy_within(center + skip..center + ncol, bot);
-                    cols[bot + ncol - skip..bot + ncol].fill(0.);
-                }
-            }
-        }
-        crate::vocal_rb_net::sgemm(
-            c.cout,
-            ncol,
-            kk,
-            &c.w,
-            &cols[..kk * ncol],
-            &mut res[..c.cout * ncol],
-            0.0,
-        );
-        if pool {
-            // Bias and ELU are monotone. Keep only each raw maximum,
-            // then apply both once, in the same order as before.
-            let skip = w0 % 2;
-            let end = (w0 + n) / 2;
-            let carry = (w0 + n) % 2 != 0 && w0 + n < w;
-            for o in 0..c.cout {
-                let b = c.b[o];
-                for y in 0..oh {
-                    let row = o * oh + y;
-                    let i = (o * h + 2 * y) * n;
-                    let (top, bottom) = res[i..i + 2 * n].split_at(n);
-                    let dest = &mut out[row * ow..(row + 1) * ow];
-                    if skip != 0 {
-                        let [upper, lower] = edge[row];
-                        dest[w0 / 2] = elu(upper.max(top[0]).max(lower).max(bottom[0]) + b);
-                    }
-                    let dest = &mut dest[w0 / 2 + skip..end];
-                    for ((v, upper), lower) in dest
-                        .iter_mut()
-                        .zip(top[skip..].chunks_exact(2))
-                        .zip(bottom[skip..].chunks_exact(2))
-                    {
-                        let m = upper[0].max(upper[1]).max(lower[0]).max(lower[1]);
-                        *v = elu(m + b);
-                    }
-                    if carry {
-                        edge[row] = [top[n - 1], bottom[n - 1]];
-                    }
-                }
-            }
-        } else {
-            for o in 0..c.cout {
-                let b = c.b[o];
-                for y in 0..h {
-                    let src = &res[(o * h + y) * n..(o * h + y) * n + n];
-                    let dst = &mut out[(o * h + y) * w + w0..(o * h + y) * w + w0 + n];
-                    for (d, s) in dst.iter_mut().zip(src) {
-                        *d = elu(*s + b);
-                    }
-                }
-            }
-        }
-        w0 += n;
-    }
-    out
-}
-
-/// Several networks whose probabilities are averaged (an ensemble; one member for the released
-/// checkpoint, where this is exactly its softmax).
-pub struct Ensemble {
-    pub members: Vec<Net>,
-}
-
-impl Ensemble {
-    /// A `.pt` state dict (one network) or a `.safetensors` file whose members are prefixed
-    /// "m0.", "m1.", ... (recordbox's own ensemble).
-    pub fn load(path: &Path) -> Result<Ensemble> {
-        // Multi-network checkpoints are for offline experiments only.
-        #[cfg(test)]
-        if path.extension().and_then(|e| e.to_str()) == Some("safetensors") {
-            let raw = candle_core::safetensors::load(path, &candle_core::Device::Cpu).map_err(|e| anyhow!("{e}"))?;
-            let mut tensors = Vec::new();
-            for (name, t) in raw {
-                let dims = t.dims().to_vec();
-                let v = t
-                    .to_dtype(candle_core::DType::F32)
-                    .and_then(|t| t.flatten_all())
-                    .and_then(|t| t.to_vec1::<f32>())
-                    .map_err(|e| anyhow!("{e}"))?;
-                tensors.push((name, (dims, v)));
-            }
-            let mut members = Vec::new();
-            while tensors.iter().any(|(n, _)| n.starts_with(&format!("m{}.", members.len()))) {
-                members.push(Net::from_tensors(&tensors, &format!("m{}.", members.len()))?);
-            }
-            if members.is_empty() {
-                bail!("no ensemble members in {}", path.display());
-            }
-            return Ok(Ensemble { members });
-        }
-        Ok(Ensemble {
-            members: vec![Net::load(path)?],
-        })
-    }
-
-    /// Mean of the members' probabilities for a bins x frames spectrogram.
-    pub fn probabilities(&self, spec: &[f32], frames: usize) -> Option<[f64; N_KEYS]> {
-        let mut acc = [0f64; N_KEYS];
-        for m in &self.members {
-            let p = softmax(&m.logits(spec, frames)?);
-            for i in 0..N_KEYS {
-                acc[i] += p[i] / self.members.len() as f64;
-            }
-        }
-        Some(acc)
-    }
-}
-
-/// The tensors of a PyTorch state dict (zip format), as (name, (shape, f32 values)).
-fn read_state_dict(path: &Path) -> Result<Vec<(String, (Vec<usize>, Vec<f32>))>> {
-    let infos = candle_core::pickle::read_pth_tensor_info(path, false, None).map_err(|e| anyhow!("{e}"))?;
-    let mut zip = zip::ZipArchive::new(std::io::BufReader::new(std::fs::File::open(path)?))?;
-    let mut out = Vec::new();
-    for info in infos {
-        if info.dtype != candle_core::DType::F32 {
-            continue; // num_batches_tracked (int64)
-        }
-        if !info.layout.is_contiguous() {
-            bail!("{}: not contiguous", info.name);
-        }
-        let mut reader = zip.by_name(&info.path)?;
-        let skip = info.layout.start_offset();
-        if skip > 0 {
-            std::io::copy(&mut reader.by_ref().take((skip * 4) as u64), &mut std::io::sink())?;
-        }
-        let n = info.layout.shape().elem_count();
-        let mut bytes = vec![0u8; n * 4];
-        reader.read_exact(&mut bytes)?;
-        let vals: Vec<f32> = bytes.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
-        out.push((info.name.clone(), (info.layout.dims().to_vec(), vals)));
-    }
-    Ok(out)
-}
-
 /// The downloaded network, loaded once (None when it is missing or unusable).
-pub fn net() -> Option<&'static Ensemble> {
+pub fn net() -> Option<&'static Detector> {
     if let Some(n) = NETWORK.get() {
         return Some(n);
     }
@@ -483,7 +140,7 @@ pub fn net() -> Option<&'static Ensemble> {
         if !verified(&path) {
             return None;
         }
-        match Ensemble::load(&path) {
+        match std::fs::read(&path).map_err(Into::into).and_then(|b| Detector::new(&b)) {
             Ok(n) => {
                 let _ = NETWORK.set(n);
             }
@@ -507,34 +164,6 @@ pub struct NnKey {
     /// Optional second opinion from 12 transpositions. Preserve the original
     /// estimate too, so changing the preference is reversible without a scan.
     pub pitch: Option<(i32, f32)>,
-}
-
-pub fn softmax(l: &[f64; N_KEYS]) -> [f64; N_KEYS] {
-    let m = l.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
-    let mut p = [0f64; N_KEYS];
-    let mut s = 0.0;
-    for i in 0..N_KEYS {
-        p[i] = (l[i] - m).exp();
-        s += p[i];
-    }
-    for v in &mut p {
-        *v /= s;
-    }
-    p
-}
-
-pub fn pick(p: &[f64; N_KEYS]) -> NnKey {
-    let mut best = 0;
-    for i in 1..N_KEYS {
-        if p[i] > p[best] {
-            best = i;
-        }
-    }
-    NnKey {
-        key: best as i32,
-        conf: p[best] as f32,
-        pitch: None,
-    }
 }
 
 fn is_mp3(path: &str) -> bool {
@@ -674,35 +303,27 @@ fn aligned_mono(path: &str, dec: &crate::audio::Decoded) -> Option<Vec<f32>> {
     Some(out)
 }
 
-/// Mono 44.1 kHz samples as the network should see the file at `path` (its analysis decode
-/// `dec`): for an MP3 on the released decoder's timeline (`aligned_mono`, else decoded again),
+/// The samples as the network should see the file at `path` (its analysis decode `dec`), interleaved, with their
+/// channels and rate: for an MP3 on the released decoder's timeline (`aligned_mono`, else decoded again),
 /// otherwise the analysis decode itself.
-pub fn enhanced_mono(path: &str, dec: &crate::audio::Decoded) -> Vec<f32> {
+fn enhanced_samples<'a>(path: &str, dec: &'a crate::audio::Decoded) -> (Cow<'a, [f32]>, u32, u32) {
     if is_mp3(path) {
         if let Some(m) = aligned_mono(path, dec) {
-            return front::mono_44k(&m, 1, dec.sr);
+            return (m.into(), 1, dec.sr);
         }
         if let Some((m, sr, _)) = decode_reference(path, None) {
-            return front::mono_44k(&m, 1, sr);
+            return (m.into(), 1, sr);
         }
     }
-    front::mono_44k(&dec.samples, 2, dec.sr)
+    ((&dec.samples[..]).into(), 2, dec.sr)
 }
 
-/// The Enhanced key for a file. Audio under 1.8 seconds leaves fewer than
-/// eight frames after trimming, so the compatible estimate stands.
-pub fn detect_file(path: &str, dec: &crate::audio::Decoded) -> Option<NnKey> {
-    detect_with_pitch(path, dec, false)
-}
-
+/// The Enhanced key for a file; with `check` also the one from 12 transpositions. Audio under 1.8 seconds
+/// leaves fewer than eight frames after trimming, so the compatible estimate stands.
 pub fn detect_with_pitch(path: &str, dec: &crate::audio::Decoded, check: bool) -> Option<NnKey> {
     let n = net()?;
-    let mono = enhanced_mono(path, dec);
-    if check {
-        return pitch::detect(n, mono);
-    }
-    let (spec, frames) = front::spectrogram(mono)?;
-    n.probabilities(&spec, frames).map(|p| pick(&p))
+    let (samples, channels, rate) = enhanced_samples(path, dec);
+    n.detect(&samples, channels, rate, check)
 }
 
 #[cfg(test)]

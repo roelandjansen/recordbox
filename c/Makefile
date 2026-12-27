@@ -4,7 +4,7 @@ WARN = -Wall -Wextra -Wpedantic -Wconversion -Wshadow
 SAN = -fsanitize=address,undefined -fno-sanitize-recover=all
 B = build
 
-LIB_SRC = src/buf.c src/text.c src/pdb.c src/library.c src/library_read.c src/library_write.c src/library_tags.c src/library_edit.c src/rows.c src/anlz.c src/analysis.c src/grid.c src/settings.c src/drive.c src/json.c src/records.c src/notes.c src/contents.c src/change.c src/unused.c src/edits.c src/import.c src/export.c src/tags.c src/tags_id3.c src/tags_mpeg.c src/tags_vorbis.c src/tags_mp4.c src/tags_iff.c src/unpack.c
+LIB_SRC = src/buf.c src/text.c src/pdb.c src/library.c src/library_read.c src/library_write.c src/library_tags.c src/library_edit.c src/rows.c src/anlz.c src/analysis.c src/grid.c src/settings.c src/drive.c src/json.c src/records.c src/notes.c src/contents.c src/change.c src/unused.c src/edits.c src/import.c src/export.c src/tags.c src/tags_id3.c src/tags_mpeg.c src/tags_vorbis.c src/tags_mp4.c src/tags_iff.c src/unpack.c src/fft.c src/key_spectrum.c src/key_model.c src/key.c
 # The library on the computer. Needs sqlite3.h, and SQLite when a program uses it.
 DB_SRC = src/database.c src/database_open.c src/database_write.c
 APP_SRC = src/file.c src/rewrite.c src/export_list.c
@@ -31,27 +31,27 @@ $(B)/libcrecordbox.a: $(LIB_OBJ)
 	$(AR) rcs $@ $^
 
 $(B)/rbtool: $(B)/rbtool.o $(APP_OBJ) $(B)/libcrecordbox.a
-	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ -lm -o $@
 
 $(B)/parity: tests/parity.c $(APP_OBJ) $(B)/libcrecordbox.a $(HDR)
-	$(CC) -std=c11 $(WARN) $(CFLAGS) $(LDFLAGS) $(filter-out %.h,$^) -o $@
+	$(CC) -std=c11 $(WARN) $(CFLAGS) $(LDFLAGS) $(filter-out %.h,$^) -lm -o $@
 
 $(B)/test_format: tests/test_format.c $(LIB_SRC) $(APP_SRC) $(HDR)
 	@mkdir -p $(B)
-	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -o $@
+	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -lm -o $@
 
 $(B)/test_drive: tests/test_drive.c src/file.c $(LIB_SRC) $(HDR)
 	@mkdir -p $(B)
-	$(CC) -std=c11 $(WARN) $(SAN) -DDRIVE_FAULTS -O1 -g $(filter-out %.h,$^) -o $@
+	$(CC) -std=c11 $(WARN) $(SAN) -DDRIVE_FAULTS -O1 -g $(filter-out %.h,$^) -lm -o $@
 
 # For the exports of tests/parity_export.sh.
 $(B)/rbtool_san: src/rbtool.c $(APP_SRC) $(LIB_SRC) $(HDR)
 	@mkdir -p $(B)
-	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -o $@
+	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -lm -o $@
 
 $(B)/test_tags: tests/test_tags.c $(LIB_SRC) $(HDR)
 	@mkdir -p $(B)
-	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -o $@
+	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -lm -o $@
 
 $(B)/libcrecordbox_db.a: $(DB_OBJ)
 	rm -f $@
@@ -63,10 +63,15 @@ $(B)/test_database $(B)/test_database_open $(B)/test_database_write: $(B)/%: tes
 	@mkdir -p $(B)
 	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -lsqlite3 -lm -o $@
 
-test: $(B)/test_format $(B)/test_drive $(B)/test_tags $(B)/test_database $(B)/test_database_write $(B)/test_database_open
+$(B)/test_key: tests/test_key.c $(LIB_SRC) $(HDR)
+	@mkdir -p $(B)
+	$(CC) -std=c11 $(WARN) $(SAN) -O2 -g $(filter-out %.h,$^) -lm -o $@
+
+test: $(B)/test_format $(B)/test_drive $(B)/test_tags $(B)/test_database $(B)/test_database_write $(B)/test_database_open $(B)/test_key
 	$(B)/test_format
 	$(B)/test_drive
 	$(B)/test_tags
+	$(B)/test_key
 	$(B)/test_database
 	$(B)/test_database_open
 	$(B)/test_database_write

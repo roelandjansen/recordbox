@@ -7,6 +7,7 @@ notes about a drive, and `c_drive.rs` for all else: reading a drive, removing pl
 histories, its settings, unused files, cues that were changed on a player, copying tracks to the
 computer, and recovering a change that was cut short. `c_tags.rs` reads the tags of music files, and
 `app/src/db/c_database.rs` the library on the computer, which `app/src/db/c_write.rs` makes and changes.
+`app/src/c_key.rs` finds the Enhanced key of a track with it.
 
 | File | Contents |
 |---|---|
@@ -28,13 +29,14 @@ computer, and recovering a change that was cut short. `c_tags.rs` reads the tags
 | `src/database.[ch]` | reading the library on the computer, a database of SQLite: tracks, cues, playlists, tags, histories. In a library of its own, `build/libcrecordbox_db.a` |
 | `src/database_write.[ch]` | changing that library, each change completely or not at all. In the same library |
 | `src/database_open.[ch]` | making a new library, and upgrading an older one after a copy was made. In the same library |
+| `src/key.[ch]`, `src/key_spectrum.[ch]`, `src/key_model.[ch]`, `src/fft.[ch]` | the Enhanced key of a track, from its samples: the spectrum, reading the network of [MusicalKeyCNN](https://github.com/a1ex90/MusicalKeyCNN) from a file of PyTorch, and running it |
 | `src/buf.[ch]`, `src/text.[ch]`, `src/bytes.h` | byte buffer, UTF-8/UTF-16 text, byte order |
 | `src/rbtool.c` | command-line tool |
 | `src/export_list.[ch]` | the list of `rbtool export` |
 
 ## Building
 
-C11 and libc only, but for `src/database*.c`: these need `sqlite3.h`, and SQLite when a program uses it. The app
+C11 and libc only (programs need `-lm`), but for `src/database*.c`: these need `sqlite3.h`, and SQLite when a program uses it. The app
 has its own copy of SQLite; `make database` and `make test` need the one of the system (`libsqlite3-dev`).
 
 ```bash
@@ -140,10 +142,12 @@ not use before.
 The app's own tests (`cargo test` in `app/`) also stop its export at every step, and check that the
 structs in `c_api.rs` are those of the header files (`tests/layout.c`).
 `app/src/db/old_open.rs`, `old_reads.rs` and `old_writes.rs` have the Rust code that made, read and changed the library before, and compare it with the C code.
+`app/src/key_nn_old*.rs` do the same for the Enhanced key: the samples are equal, the spectrum differs by about a
+millionth, and the keys are the same.
 
 ## Not done yet
 
-- Measuring waveforms, and finding beats, phrases and vocals: they have to be given. The C code
+- Measuring waveforms, and finding beats, phrases and vocals (and the standard key): they have to be given. The C code
   does not scramble vocal levels, and does not estimate waveforms for tracks analysed by old
   versions of the app; it reports an error when a waveform is missing.
 - Making pictures smaller, which needs an image library: an export takes them in the two sizes a

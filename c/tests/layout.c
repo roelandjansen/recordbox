@@ -10,6 +10,7 @@
 #include "export.h"
 #include "grid.h"
 #include "import.h"
+#include "key.h"
 #include "notes.h"
 #include "tags.h"
 #include "unused.h"
@@ -59,6 +60,7 @@ const size_t recordbox_layout[] = {
 	SIZE(node_link), AT(node_link, node),
 	SIZE(tags), AT(tags, found), AT(tags, year), AT(tags, track), AT(tags, disc), AT(tags, picture), AT(tags, has_picture), AT(tags, png), AT(tags, duration_ms),
 	AT(tags, sample_rate), AT(tags, bitrate), AT(tags, bit_depth),
+	SIZE(key_answer), AT(key_answer, sure), AT(key_answer, checked), AT(key_answer, checked_key), AT(key_answer, checked_sure),
 	SIZE(grid), AT(grid, count), AT(grid, bar_start),
 	SIZE(anlz_section), AT(anlz_section, data), AT(anlz_section, len), AT(anlz_section, header_len),
 	SIZE(analysis_beat), AT(analysis_beat, bpm), AT(analysis_beat, beat),
