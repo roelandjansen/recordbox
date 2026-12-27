@@ -49,6 +49,19 @@ if ! cmake --build "${G_WORK}/build" --parallel "$(nproc)" > "${G_WORK}/build.lo
 	tail -n 30 -- "${G_WORK}/build.log" >&2
 	exit 1
 fi
+# The app is a position-independent program, so all of SDL has to be that too. Better to find out here than there.
+if ! cc -shared -o "${G_WORK}/try.so" -Wl,--whole-archive "${G_WORK}/build/libSDL3.a" -Wl,--no-whole-archive \
+	> "${G_WORK}/link.log" 2>&1; then
+	head -n 5 -- "${G_WORK}/link.log" >&2
+	printf '%s\n' "it was built with:" >&2
+	grep -h 'C_FLAGS' -- "${G_WORK}/build/CMakeFiles/SDL3-static.dir/flags.make" >&2 || true	# only information
+	cc --version | sed -n '1p' >&2
+	cmake --version | sed -n '1p' >&2
+	printf '%s\n' "error: the app cannot use this SDL; c/sdl was left as it was" >&2
+	exit 1
+fi
 rm -rf -- "${G_TARGET}"
 cmake --install "${G_WORK}/build" > /dev/null
-printf '%s\n' "SDL ${C_VERSION} is in ${G_TARGET}"
+# app/build.rs compares it with this script, to notice an SDL that was built in an older way.
+cp -- "${BASH_SOURCE[0]}" "${G_TARGET}/built_by.sh"
+printf '%s\n' "SDL ${C_VERSION} is in ${G_TARGET}, and the app can link it"
