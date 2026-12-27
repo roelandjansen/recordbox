@@ -70,6 +70,7 @@ scrolling are the ones we would miss.
    only works out the picture: it gives triangles and textures, which SDL can draw (`SDL_RenderGeometryRaw`). The app stays
    complete, and nothing looks different.
 2. **Our controls in C:** drawing, text, theme and the set of controls, each compared with a picture of the Rust one.
+   Done: drawing, and how the controls of Preferences and the dialogs look (`c/ui/controls.h`). The app uses them, always, not only with SDL. A test compares about 15,000 drawings with what egui made, triangle by triangle. In the window, only the edges of round knobs are a little different: egui has ready pictures of small discs, C draws them. To do: text, the theme, and how controls react to mouse and keyboard, which egui still does.
 3. **Panel by panel,** in the same window. A panel in C gets a plain struct with what it shows, and gives back what the user did.
    Small ones first, the browser and the waveforms last.
 4. **When no panel uses egui,** it goes, with eframe and winit.

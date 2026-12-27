@@ -4,6 +4,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "mesh.h"
+
 //
 // The windows of the app, with SDL 3: opening them, mouse and keyboard, the clipboard, and drawing.
 // All is for the main thread, but for win_wake. Sizes and places are in pixels of the screen.
@@ -82,15 +84,6 @@ struct win_rect {
 	int32_t y;
 	int32_t w;
 	int32_t h;
-};
-
-// As egui's.
-struct win_vertex {
-	float x;			// in points
-	float y;
-	float u;			// 0 to 1
-	float v;
-	uint8_t color[4];		// red, green, blue, alpha; the colours are multiplied by the alpha
 };
 
 enum win_cursor {
@@ -182,7 +175,7 @@ void win_picture_free(uint64_t id);
 bool win_draw_begin(struct win *w);
 
 // `scale`: pixels per point of the vertices.
-bool win_draw_mesh(struct win *w, const struct win_rect *clip, uint64_t picture, const struct win_vertex *vertices, size_t vertex_count,
+bool win_draw_mesh(struct win *w, const struct win_rect *clip, uint64_t picture, const struct vertex *vertices, size_t vertex_count,
 	const uint32_t *indices, size_t index_count, float scale);
 
 // What was drawn, as red, green, blue, alpha. `rgba` has room for width times height pixels.

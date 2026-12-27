@@ -1,0 +1,202 @@
+//! How switches, radio buttons, check boxes, sliders and buttons look: triangles from the C library (c/ui/controls.h),
+//! which egui then draws with the rest. Amounts go from 0 to 1.
+
+use eframe::egui::{self, epaint, Pos2, Rect};
+
+#[repr(C)]
+struct RawMesh {
+    vertices: *mut epaint::Vertex,
+    indices: *mut u32,
+    vertex_count: usize,
+    index_count: usize,
+    vertex_room: usize,
+    index_room: usize,
+    failed: bool,
+}
+
+// struct vertex is egui's, which is marked repr(C).
+const _: () = assert!(size_of::<epaint::Vertex>() == 20 && std::mem::offset_of!(epaint::Vertex, uv) == 8 && std::mem::offset_of!(epaint::Vertex, color) == 16);
+
+#[repr(C)]
+struct Paint {
+    mesh: *mut RawMesh,
+    scale: f32,
+}
+
+#[repr(C)]
+struct Look {
+    paint: Paint,
+    light: bool,
+    enabled: bool,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct Point {
+    x: f32,
+    y: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct Area {
+    x0: f32,
+    y0: f32,
+    x1: f32,
+    y1: f32,
+}
+
+extern "C" {
+    fn mesh_free(m: *mut RawMesh);
+    fn control_switch(l: *const Look, at: Point, h: f32, on: f32, hovered: f32);
+    fn control_radio(l: *const Look, at: Point, h: f32, on: f32);
+    fn control_check(l: *const Look, at: Point, size: f32, on: f32);
+    fn control_slider(l: *const Look, track: Area, x: f32, hovered: f32);
+    fn control_button(l: *const Look, r: Area, hovered: f32, pressed: f32);
+    fn control_arrow(l: *const Look, r: Area, padding: f32, dimmed: bool);
+    fn control_hint(l: *const Look, r: Area);
+}
+
+fn light() -> bool {
+    // (The real one is for all tests at once.)
+    #[cfg(test)]
+    if crate::old_controls::LIGHT.get() {
+        return true;
+    }
+    crate::theme::is_light()
+}
+
+fn point(p: Pos2) -> Point {
+    Point { x: p.x, y: p.y }
+}
+
+fn area(r: Rect) -> Area {
+    Area { x0: r.min.x, y0: r.min.y, x1: r.max.x, y1: r.max.y }
+}
+
+/// What `draw` makes, for a screen of `scale` pixels per point.
+fn mesh(scale: f32, enabled: bool, draw: impl FnOnce(*const Look)) -> egui::Mesh {
+    let mut raw = RawMesh { vertices: std::ptr::null_mut(), indices: std::ptr::null_mut(), vertex_count: 0, index_count: 0, vertex_room: 0, index_room: 0, failed: false };
+    draw(&Look { paint: Paint { mesh: &mut raw, scale }, light: light(), enabled });
+    let mut m = egui::Mesh::default();
+    // SAFETY: the lists have these lengths, or are not there at all.
+    unsafe {
+        if !raw.failed && raw.vertex_count > 0 && raw.index_count > 0 {
+            m.vertices = std::slice::from_raw_parts(raw.vertices, raw.vertex_count).to_vec();
+            m.indices = std::slice::from_raw_parts(raw.indices, raw.index_count).to_vec();
+        }
+        mesh_free(&mut raw);
+    }
+    m
+}
+
+fn add(p: &egui::Painter, enabled: bool, draw: impl FnOnce(*const Look)) {
+    p.add(egui::Shape::mesh(mesh(p.ctx().pixels_per_point(), enabled, draw)));
+}
+
+// SAFETY, for all of these: the look and its mesh live until the function returns, and any numbers will do.
+
+/// `min` is the left top of a row `h` pt tall, as in `radio`.
+pub fn switch(p: &egui::Painter, min: Pos2, h: f32, on: f32, enabled: bool, hovered: f32) {
+    add(p, enabled, |l| unsafe { control_switch(l, point(min), h, on, hovered) });
+}
+
+pub fn radio(p: &egui::Painter, min: Pos2, h: f32, on: f32, enabled: bool) {
+    add(p, enabled, |l| unsafe { control_radio(l, point(min), h, on) });
+}
+
+pub fn check(p: &egui::Painter, min: Pos2, size: f32, on: f32, enabled: bool) {
+    add(p, enabled, |l| unsafe { control_check(l, point(min), size, on) });
+}
+
+/// `x` is the left of the handle.
+pub fn slider(p: &egui::Painter, track: Rect, x: f32, enabled: bool, hovered: f32) {
+    add(p, enabled, |l| unsafe { control_slider(l, area(track), x, hovered) });
+}
+
+pub fn button(p: &egui::Painter, r: Rect, hovered: f32, pressed: f32) {
+    add(p, true, |l| unsafe { control_button(l, area(r), hovered, pressed) });
+}
+
+/// `padding` is what the field goes on to the right of `r`.
+pub fn arrow(p: &egui::Painter, r: Rect, padding: f32, enabled: bool, dimmed: bool) {
+    add(p, enabled, |l| unsafe { control_arrow(l, area(r), padding, dimmed) });
+}
+
+pub fn hint(p: &egui::Painter, r: Rect) {
+    add(p, true, |l| unsafe { control_hint(l, area(r)) });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::old_controls as old;
+    use egui::{pos2, vec2};
+
+    /// The triangles of what `draw` paints. Without egui's ready pictures of small discs, which C does not have.
+    fn triangles(ctx: &egui::Context, scale: f32, draw: &dyn Fn(&egui::Painter)) -> (Vec<epaint::Vertex>, Vec<u32>) {
+        let input = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1000.0, 1000.0))),
+            viewports: std::iter::once((egui::ViewportId::ROOT, egui::ViewportInfo { native_pixels_per_point: Some(scale), ..Default::default() })).collect(),
+            ..Default::default()
+        };
+        let out = ctx.run(input, |c| draw(&c.debug_painter()));
+        assert_eq!(out.pixels_per_point, scale);
+        let mut all = egui::Mesh::default();
+        for p in ctx.tessellate(out.shapes, scale) {
+            let epaint::Primitive::Mesh(m) = p.primitive else { panic!() };
+            all.append(m);
+        }
+        (all.vertices, all.indices)
+    }
+
+    #[test]
+    fn same_triangles_as_egui() {
+        let ctx = egui::Context::default();
+        ctx.tessellation_options_mut(|o| o.prerasterized_discs = false);
+        let mut count = 0;
+        let mut same = |what: &str, scale: f32, new: &dyn Fn(&egui::Painter), before: &dyn Fn(&egui::Painter)| {
+            let (a, b) = (triangles(&ctx, scale, new), triangles(&ctx, scale, before));
+            assert!(!b.0.is_empty(), "{what}");
+            assert_eq!(a.0.len(), b.0.len(), "{what}, {scale}");
+            for (i, (x, y)) in a.0.iter().zip(&b.0).enumerate() {
+                // (epaint has the points of circles in tables of six decimals.)
+                let near = (x.pos - y.pos).length() < 1e-4 && x.uv == y.uv && x.color == y.color;
+                assert!(near, "{what}, {scale}, vertex {i}: {x:?} was {y:?}");
+            }
+            assert!(a.1 == b.1, "{what}, {scale}: other triangles");
+            count += 1;
+        };
+        let amounts = [0.0, 0.004, 0.3, 0.5, 0.77, 1.0];
+        for light in [false, true] {
+            old::LIGHT.set(light);
+            for scale in [1.0, 1.25, 1.5, 1.7, 2.0, 3.0] {
+                for (n, at) in [pos2(10.0, 20.0), pos2(33.37, 71.81), pos2(100.5, 300.25)].into_iter().enumerate() {
+                    for on in amounts {
+                        for enabled in [true, false] {
+                            let what = format!("light {light}, place {n}, on {on}, enabled {enabled}");
+                            for h in [19.0, 12.0, 9.5, 40.0] {
+                                same(&format!("radio {h} {what}"), scale, &|p| radio(p, at, h, on, enabled), &|p| old::paint_radio_t(p, at, h, on, enabled));
+                                same(&format!("check {h} {what}"), scale, &|p| check(p, at, h, on, enabled), &|p| old::paint_check_t(p, at, h, on, enabled));
+                                for hover in [0.0, 0.4, 1.0] {
+                                    same(&format!("switch {h} {hover} {what}"), scale, &|p| switch(p, at, h, on, enabled, hover), &|p| old::paint_pill_t(p, at, h, on, enabled, hover));
+                                }
+                            }
+                            for size in [vec2(516.0, 20.0), vec2(80.5, 11.0), vec2(40.0, 7.0)] {
+                                let r = Rect::from_min_size(at, size);
+                                let x = at.x + on * size.x;
+                                same(&format!("slider {size:?} {what}"), scale, &|p| slider(p, r, x, enabled, on), &|p| old::paint_slider_t(p, r, x, enabled, on));
+                                same(&format!("arrow {size:?} {what}"), scale, &|p| arrow(p, r, 6.5, enabled, n == 1), &|p| old::chevron(p, r, 6.5, old::arrow_color(enabled, n == 1)));
+                                for down in [0.0, 0.6, 1.0] {
+                                    same(&format!("button {size:?} {down} {what}"), scale, &|p| button(p, r, on, down), &|p| old::paint_button_t(p, r, on, down));
+                                }
+                            }
+                            same(&format!("hint {what}"), scale, &|p| hint(p, Rect::from_min_size(at, vec2(14.0, 11.6))), &|p| old::hint(p, Rect::from_min_size(at, vec2(14.0, 11.6))));
+                        }
+                    }
+                }
+            }
+        }
+        println!("{count} drawings, all the same");
+    }
+}

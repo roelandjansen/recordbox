@@ -184,7 +184,7 @@ bool win_draw_begin(struct win *w)
 	return w->drawable;
 }
 
-bool win_draw_mesh(struct win *w, const struct win_rect *clip, uint64_t picture, const struct win_vertex *vertices, size_t vertex_count,
+bool win_draw_mesh(struct win *w, const struct win_rect *clip, uint64_t picture, const struct vertex *vertices, size_t vertex_count,
 	const uint32_t *indices, size_t index_count, float scale)
 {
 	struct picture *p = find(picture);
@@ -199,11 +199,11 @@ bool win_draw_mesh(struct win *w, const struct win_rect *clip, uint64_t picture,
 	if (!texture)
 		return false;
 	for (size_t i = 0; i < vertex_count; i++) {
-		const struct win_vertex *v = &vertices[i];
+		const struct vertex *v = &vertices[i];
 
 		points[i] = (SDL_FPoint){ v->x * scale, v->y * scale };
-		colors[i] = (SDL_FColor){ (float)v->color[0] / 255.0f, (float)v->color[1] / 255.0f, (float)v->color[2] / 255.0f,
-			(float)v->color[3] / 255.0f };
+		colors[i] = (SDL_FColor){ (float)v->color.r / 255.0f, (float)v->color.g / 255.0f, (float)v->color.b / 255.0f,
+			(float)v->color.a / 255.0f };
 	}
 	SDL_SetRenderClipRect(w->renderer, &rect);
 	return SDL_RenderGeometryRaw(w->renderer, texture, &points->x, sizeof(*points), colors, sizeof(*colors), &vertices->u, sizeof(*vertices),

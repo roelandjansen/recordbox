@@ -14,6 +14,7 @@ mod cfx_space;
 mod browser_ext;
 mod db;
 mod c_beats;
+mod c_controls;
 mod c_key;
 mod c_loudness;
 mod c_waveform;
@@ -64,6 +65,8 @@ mod key_nn;
 mod key_nn_app;
 #[cfg(test)]
 mod key_nn_old;
+#[cfg(test)]
+mod old_controls;
 #[cfg(test)]
 mod key_nn_old_front;
 mod library_ext;
