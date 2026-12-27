@@ -387,7 +387,11 @@ impl Shared {
                     w.raw.hovered_files.push(Default::default());
                 }
             }
-            DROP_FILE => w.raw.dropped_files.push(egui::DroppedFile { path: Some(PathBuf::from(&*text)), ..Default::default() }),
+            DROP_FILE => {
+                // The sampler and Groove Circuit look which slot it is for.
+                events.push(Event::PointerMoved(pos));
+                w.raw.dropped_files.push(egui::DroppedFile { path: Some(PathBuf::from(&*text)), ..Default::default() });
+            }
             DROP_END => w.raw.hovered_files.clear(),
             CLOSE => w.close = true,
             _ => {}

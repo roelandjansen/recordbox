@@ -50,7 +50,8 @@ egui_extras = { version = "0.31.1", default-features = false, features = ["svg"]
 mp3lame-encoder = "0.3"
 
 [features]
-# The windows with SDL 3, see c/ui and src/windows.rs. On trial: without it, eframe opens them.
+default = ["sdl"]
+# The windows with SDL 3, see c/ui and src/windows.rs. Without it (--no-default-features) eframe opens them.
 sdl = []
 
 [build-dependencies]

@@ -112,6 +112,8 @@ static bool translate(const SDL_Event *s, struct win_event *e)
 		return true;
 	case SDL_EVENT_DROP_FILE:
 		e->kind = WIN_DROP_FILE;
+		e->x = s->drop.x * win_density(e->window);
+		e->y = s->drop.y * win_density(e->window);
 		e->text = s->drop.data ? s->drop.data : "";
 		return true;
 	case SDL_EVENT_DROP_COMPLETE:

@@ -34,9 +34,23 @@ do not exist on Linux, so these features are off or use the program's own replac
 
 ## Building
 
-[Rust](https://rustup.rs), a C and C++ compiler, `pkg-config` and the development files of ALSA
-and OpenSSL are needed. On Ubuntu these are the packages `build-essential`, `pkg-config`,
-`libasound2-dev` and `libssl-dev`.
+These are needed:
+
+- [Rust](https://rustup.rs), a C and C++ compiler, `pkg-config` and the development files of ALSA and OpenSSL. On Ubuntu:
+  `build-essential`, `pkg-config`, `libasound2-dev` and `libssl-dev`
+- [SDL](https://www.libsdl.org) 3.2 or later, for the windows. On Ubuntu 26.04: `libsdl3-dev`
+
+Ubuntu 24.04 and other systems without a package of SDL 3 need this once, before the first build. It fetches SDL and builds it into
+`c/sdl` in a few minutes; `cargo` says when it has to be done again:
+
+```bash
+c/ui/get_sdl.sh
+```
+
+The script needs `curl`, `cmake` and the packages `libx11-dev`, `libxext-dev`, `libxcursor-dev`, `libxi-dev`, `libxrandr-dev`,
+`libxfixes-dev`, `libxkbcommon-dev`, `libwayland-dev`, `libegl-dev` and `libdbus-1-dev`.
+
+Then:
 
 ```bash
 cd app
@@ -46,34 +60,24 @@ cargo run --release
 `cargo` builds the C code in `c/` as well and puts it into the program; it needs nothing else for
 that than the C compiler. The `make` in `c/` is for the command-line tool and the tests of the C code.
 
-### Trial: windows with SDL 3
+### Windows
 
-On trial, the program can open its windows with [SDL 3](https://www.libsdl.org) in place of eframe; the plan is in
-[docs/ui-toolkit.md](docs/ui-toolkit.md). It needs SDL 3.2 or later: on Ubuntu 26.04 the package `libsdl3-dev`. Ubuntu 24.04
-has no package of it. This fetches SDL and builds it into `c/sdl`; `cargo` says when it has to be done again. It needs `curl`, `cmake` and the packages
-`libx11-dev`, `libxext-dev`, `libxcursor-dev`, `libxi-dev`, `libxrandr-dev`, `libxfixes-dev`, `libxkbcommon-dev`,
-`libwayland-dev`, `libegl-dev` and `libdbus-1-dev`:
-
-```bash
-c/ui/get_sdl.sh
-```
-
-Then, in `app`:
-
-```bash
-cargo run --release --features sdl
-```
-
-The windows then come back at the place and size that they had, also on a Wayland desktop: the program uses X11 whenever
+The windows come back at the place and size that they had, also on a Wayland desktop: the program uses X11 whenever
 there is one, there that is XWayland, as only X11 lets a program place its windows. The places are in `windows.txt` in the library
-folder. Two settings of the environment, for comparing:
+folder. Two settings of the environment:
 
 | Setting | Does |
 |---|---|
-| `PREPDECK_WINDOW=winit` | the windows of eframe, in the same program |
+| `PREPDECK_WINDOW=winit` | the older windows, of eframe, for comparing |
 | `PREPDECK_WAYLAND=1` | Wayland itself; sizes are kept, places are not |
 
-Used at run time when present:
+This builds the program without SDL, with the older windows only:
+
+```bash
+cargo run --release --no-default-features
+```
+
+### Used at run time when present
 
 | Program | For |
 |---|---|

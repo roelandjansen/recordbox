@@ -2,8 +2,7 @@
 
 Date: 20261227
 
-**Advice: SDL 3 with SDL_ttf, and our own controls on top.** A first trial went well, see the end; no
-panel is rewritten yet.
+**Chosen: SDL 3, with our own controls on top.** Its windows are the standard ones since December 2026. No panel is rewritten yet.
 
 ## What the app needs
 
@@ -85,8 +84,8 @@ As with the library, each step can be merged on its own, and we can stop after a
 
 ## The trial
 
-Step 1 is made: `c/ui` and `app/src/windows.rs`, built with `--features sdl`. See the [README](../README.md) for how to try it.
-eframe's windows are still the standard ones, and `PREPDECK_WINDOW=winit` starts them in the same program.
+Step 1 is made: `c/ui` and `app/src/windows.rs`. These windows are the standard ones now, see the [README](../README.md).
+Those of eframe are still there for comparing: `PREPDECK_WINDOW=winit` starts them in the same program, and `--no-default-features` builds without SDL.
 
 What was seen, on displays without a graphics card:
 
@@ -95,6 +94,7 @@ What was seen, on displays without a graphics card:
 | Same picture | everything is at the same place. Only the edges of scaled pictures (icons, the overview waveform) differ a little in softness: eframe mixes them as light, SDL mixes the stored values |
 | Double size, for sharp screens | the same |
 | Keyboard, text, copy and paste, menus, double click, dragging, the mouse wheel | works |
+| Dropping files | works on the track list and on the slots of the sampler. With eframe a file for a slot landed in the track list, as it does not tell where it was dropped |
 | Preferences, Split Screen, full screen | works |
 | Places and sizes of the windows | kept without moving over several starts, also when maximized; on X11, and on GNOME's Wayland through XWayland |
 | Processor time, drawing included, as there is no graphics card | 44 s against 71 s with eframe, for about 1,020 pictures each |
@@ -104,7 +104,7 @@ Not tried yet:
 
 - a real graphics card, and how smooth the waveforms move there
 - KDE's Wayland, and XWayland on a screen with a scale: the desktop may then make the window a little blurred
-- dropping files, and input methods for Chinese, Japanese and the like
+- dropping files with a real file manager (a small test program did it as they do), and on Wayland itself; input methods for Chinese, Japanese and the like
 
 A press shorter than about 5 ms counts twice on X11, as SDL hears it from two devices. No hand is that fast, but `xdotool click` is; hold the button for 20 ms in scripts.
 
