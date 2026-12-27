@@ -68,6 +68,8 @@ static bool find(struct source *s, uint64_t at, uint64_t end, const char *id, st
 #define TYPE_GIF 12
 #define TYPE_JPEG 13
 #define TYPE_PNG 14
+#define TYPE_SIGNED 21
+#define TYPE_UNSIGNED 22
 #define TYPE_BMP 27
 
 static const struct {
@@ -158,6 +160,20 @@ static void give_number(struct tags *tags, enum tag_text kind, const struct valu
 	}
 }
 
+// A number of 1 to 4 bytes. 0 when it is something else, or below 0.
+static uint32_t whole_number(const struct value *v)
+{
+	uint32_t n = 0;
+
+	if ((v->type != TYPE_BINARY && v->type != TYPE_SIGNED && v->type != TYPE_UNSIGNED) || !v->data.len || v->data.len > 4)
+		return 0;
+	if (v->type == TYPE_SIGNED && v->data.data[0] & 0x80)
+		return 0;
+	for (size_t i = 0; i < v->data.len; i++)
+		n = n << 8 | v->data.data[i];
+	return n;
+}
+
 // One of the two names that an item called "----" has before its values.
 static bool read_name(struct source *s, uint64_t *at, uint64_t end, const char *id, struct buf *key)
 {
@@ -177,7 +193,7 @@ static bool read_name(struct source *s, uint64_t *at, uint64_t end, const char *
 	return !key->failed;
 }
 
-static void read_item(struct tags *tags, struct source *s, const struct atom *item, struct value *old_genre, bool *genre)
+static void read_item(struct tags *tags, struct source *s, const struct atom *item, struct value *old_genre, bool *genre, uint32_t *tempo)
 {
 	struct value v = { 0 };
 	struct buf key = { 0 };
@@ -199,6 +215,8 @@ static void read_item(struct tags *tags, struct source *s, const struct atom *it
 			give_number(tags, TAG_TRACK, &v);
 		} else if (is(item, "disk")) {
 			give_number(tags, TAG_DISC, &v);
+		} else if (is(item, "tmpo") && !*tempo) {
+			*tempo = whole_number(&v);
 		} else if (is(item, "gnre") && !old_genre->found) {
 			*old_genre = v;
 			memset(&v, 0, sizeof(v));
@@ -241,6 +259,7 @@ static void read_tags(struct tags *tags, struct source *s, const struct atom *ud
 	struct atom item;
 	struct value old_genre = { 0 };
 	bool genre = false;
+	uint32_t tempo = 0;
 	uint32_t word;
 
 	if (!find(s, udta->at, udta->end, "meta", &meta))
@@ -254,7 +273,14 @@ static void read_tags(struct tags *tags, struct source *s, const struct atom *ud
 		return;
 	for (uint64_t at = list.at; next_atom(s, at, list.end, &item); at = item.end) {
 		item.end = item_end(s, &item, list.end);
-		read_item(tags, s, &item, &old_genre, &genre);
+		read_item(tags, s, &item, &old_genre, &genre, &tempo);
+	}
+	// A tempo without decimals; an item with the exact one goes before it.
+	if (tempo && !tags->texts[TAG_BPM].len) {
+		char text[16];
+		const int n = snprintf(text, sizeof(text), "%u", (unsigned)tempo);
+
+		tags_set(tags, TAG_BPM, (struct text){ text, (size_t)n });
 	}
 	// A genre by its number in the list of ID3v1, from 1.
 	if (old_genre.found && !genre && old_genre.data.len >= 2 && old_genre.data.data[1]) {

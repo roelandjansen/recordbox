@@ -208,6 +208,7 @@ static void id3v24(struct buf *b)
 	FRAME(&f, 4, "TEXT", "\3Lyricist");
 	FRAME(&f, 4, "TIT1", "\3Group");
 	FRAME(&f, 4, "TIT3", "\3Mix");
+	FRAME(&f, 4, "TBPM", "\3" "127");
 	FRAME(&f, 4, "TKEY", "\3" "8A");
 	FRAME(&f, 4, "TDRC", "\3" "2024-05-31T12:30");
 	FRAME(&f, 4, "TRCK", "\3" "3/12");
@@ -248,6 +249,7 @@ static void id3v22(struct buf *b)
 	FRAME(&f, 2, "TCO", "\0((Brackets)");
 	FRAME(&f, 2, "TYE", "\0" "1999");
 	FRAME(&f, 2, "TRK", "\0" "4");
+	FRAME(&f, 2, "TBP", "\0" "98.5");
 	FRAME(&f, 2, "COM", "\0eng\0Comment");
 	FRAME(&f, 2, "PIC", "\0PNG\3\0PNG picture");
 	add_id3(b, 2, 0, &f);
@@ -995,6 +997,7 @@ static void mp4_alac(struct buf *b)
 	ITEM(&list, "\xa9nam", 1, "Title");
 	ITEM(&list, "\xa9gen", 1, "Own genre");
 	ITEM(&list, "gnre", 0, "\0\x12");
+	ITEM(&list, "tmpo", 21, "\0\x8c");
 	ITEM(&list, "covr", 13, "JPEG picture");
 	mp4_file(b, true, false, &list);
 }
@@ -1016,9 +1019,9 @@ struct made {
 };
 
 static const struct made files[] = {
-	{ "24.mp3", id3v24, "T\xc3\xaftle|Bj\xc3\xb6rk|Album|Rock|A comment|AA|Label|Remixer|Original|Composer|Lyricist|Group|Mix|2024-05-31T12:30||8A|2024|3|1|PNG picture+|2609 ms|44100 Hz|128 kbit/s|0", false },
+	{ "24.mp3", id3v24, "T\xc3\xaftle|Bj\xc3\xb6rk|Album|Rock|A comment|AA|Label|Remixer|Original|Composer|Lyricist|Group|Mix|2024-05-31T12:30|127|8A|2024|3|1|PNG picture+|2609 ms|44100 Hz|128 kbit/s|0", false },
 	{ "23.mp3", id3v23, "Title|Artist||Rock|Co|||||||||2019-12-24T23:59|||2019|5|0|JPEG picture|26122 ms|44100 Hz|128 kbit/s|0", false },
-	{ "22.mp3", id3v22, "Title 2.2|Art|Album|(Brackets)|Comment|||||||||1999|||1999|4|0|PNG picture+|13061 ms|44100 Hz|128 kbit/s|0", false },
+	{ "22.mp3", id3v22, "Title 2.2|Art|Album|(Brackets)|Comment|||||||||1999|98.5||1999|4|0|PNG picture+|13061 ms|44100 Hz|128 kbit/s|0", false },
 	{ "mixed.mp3", id3_mixed, "Title|Artist||||||||||||2003|||2003|0|0||261 ms|44100 Hz|128 kbit/s|0", false },
 	{ "two.mp3", id3_two, "Title of the second tag|Second artist|Album of the second tag||||||||||||||0|0|0||261 ms|44100 Hz|128 kbit/s|0", false },
 	{ "unsync24.mp3", id3_unsync, "T\xc3\xbf\xc3\xa0tle|Grouped|Album||||||||||||||0|0|0||261 ms|44100 Hz|128 kbit/s|0", true },
@@ -1050,7 +1053,7 @@ static const struct made files[] = {
 	{ "text.aiff", aiff, "Aiff title|Aiff artist|||Remarked||||||||||||0|0|0||500 ms|44100 Hz|1411 kbit/s|16", false },
 	{ "id3.aif", aiff_id3, "Title of ID3||||||||||||||||0|0|0||500 ms|44100 Hz|1411 kbit/s|16", false },
 	{ "aac.m4a", mp4, "Mp4 t\xc3\xaftle|Art|Album|Rock|Comment|AA|Label|Remixer||Composer||Group|Mix|2024-05-31T07:00:00Z|127.5|8A|2024|5|1|PNG picture+|2000 ms|48000 Hz|240 kbit/s|0", false },
-	{ "alac.m4a", mp4_alac, "Title|||Own genre|||||||||||||0|0|0|JPEG picture|2000 ms|96000 Hz|1411 kbit/s|24", false },
+	{ "alac.m4a", mp4_alac, "Title|||Own genre|||||||||||140||0|0|0|JPEG picture|2000 ms|96000 Hz|1411 kbit/s|24", false },
 	{ "text.mp3", nothing, NULL, false },
 	{ "text.flac", nothing, NULL, false },
 	{ "text.ogg", nothing, NULL, false },

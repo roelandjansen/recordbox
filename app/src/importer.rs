@@ -510,7 +510,7 @@ mod tests {
         let frames = [
             ("TIT2", "Title"), ("TPE1", "Artist"), ("TALB", "Album"), ("TCON", "House"), ("TPE2", "Album artist"), ("TPUB", "Label"),
             ("TPE4", "Remixer"), ("TOPE", "Original artist"), ("TCOM", "Composer"), ("TEXT", "Lyricist"), ("TIT1", "Grouping"),
-            ("TIT3", "Mix"), ("TDRC", "2024-05-31"), ("TKEY", " 8A "), ("TRCK", "3/12"), ("TPOS", "2"),
+            ("TIT3", "Mix"), ("TDRC", "2024-05-31"), ("TKEY", " 8A "), ("TBPM", "127.5"), ("TRCK", "3/12"), ("TPOS", "2"),
         ];
         let mut body = vec![];
         for (id, text) in frames {
@@ -532,7 +532,7 @@ mod tests {
             texts,
             ["Title", "Artist", "Album", "House", "Album artist", "Label", "Remixer", "Original artist", "Composer", "Lyricist", "Grouping", "Mix", "2024-05-31", "8A", "Comment"]
         );
-        assert_eq!((t.year, t.track_no, t.disc_no, t.key), (2024, 3, 2, parse_key("8A")));
+        assert_eq!((t.year, t.track_no, t.disc_no, t.key, t.bpm), (2024, 3, 2, parse_key("8A"), 127.5));
         assert_eq!((t.file_size, t.file_type.as_str()), (file.len() as u64, "mp3"));
 
         // What cannot be read has the name of its file.
