@@ -459,6 +459,7 @@ impl Engine {
     }
 
     /// rekordbox's status word (`AutoMixPlayer::getStatus` 0x100248e84).
+    #[cfg(test)]
     pub fn status(&self, d: usize) -> u32 {
         let p = &self.players[d];
         let base = match p.state {

@@ -627,9 +627,6 @@ impl ScoreSet {
         (rel.div_euclid(4) + 1 + i64::from(off > 0), rel.rem_euclid(4) + 1)
     }
 
-    pub fn is_bar_line(&self, k: i64) -> bool {
-        (k - self.bar_offset as i64).rem_euclid(4) == 0
-    }
 }
 
 // ---------------------------------------------------------------------------- selection

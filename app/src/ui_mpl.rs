@@ -49,7 +49,6 @@ const LANE_X: f32 = 100.0;
 /// rekordbox's blue of lit skin buttons (0, 125, 225).
 const LIT: Color32 = hex(0x007DE1);
 
-const TIP_PANEL: &str = "Show/Hide MIX POINT LINK panel";
 const TIP_IN: &str = "MIX IN selection mode:\nAfter the MIX IN deck is selected, the MIX POINT for the start of the mixing can be selected from the Hot Cues/Memory Cues.";
 const TIP_OUT: &str = "MIX OUT selection mode:\nAfter the MIX OUT deck is selected, the MIX POINT for the start of the mixing can be selected from the Hot Cues/Memory Cues.";
 const TIP_SILENT: &str = "SILENT on/off:\nWhen turned on, the tracks in the MIX IN deck are muted from the start of a track to the Silent end point.";
@@ -71,33 +70,6 @@ pub fn strip_height(app: &App) -> f32 {
     }
     let four = app.deck_count() == 4;
     STRIP_H + if four { 4.0 * 48.0 - 2.0 * 69.0 } else { 0.0 } - if app.prefs.mixx.mpl.show_time_scale { 0.0 } else { 24.0 }
-}
-
-/// How much taller the player area is while the strip is shown.
-pub fn extra_height(app: &App) -> f32 {
-    let h = strip_height(app);
-    if h > 0.0 {
-        h - if app.deck_count() == 4 { 198.0 } else { 143.0 }
-    } else {
-        0.0
-    }
-}
-
-/// The LINK button of the top bar (text centred 418.5 pt in, a 40 x 2 pt bar under it).
-pub fn link_button(app: &mut App, ui: &mut Ui, r: Rect) {
-    let p = ui.painter().clone();
-    let c = pos2(r.min.x + 418.5, r.min.y + 11.0);
-    let br = Rect::from_min_max(pos2(r.min.x + 396.0, r.min.y + 3.0), pos2(r.min.x + 441.0, r.max.y - 3.0));
-    let resp = ui.interact(br, ui.id().with("mpl_link_btn"), Sense::click());
-    let enabled = app.prefs.mixx.mpl.enable;
-    p.text(c + vec2(0.0, 0.75), Align2::CENTER_CENTER, "LINK", caps(12.6), if !enabled { OFF.c() } else { WHITE.c() });
-    p.rect_filled(Rect::from_min_max(pos2(r.min.x + 398.0, r.min.y + 20.0), pos2(r.min.x + 438.0, r.min.y + 22.0)), 0.0, if app.mixx.mpl.any_linked() { BLUE.c() } else { gy(0x282828) });
-    app.mixx.mpl.ui.rects.retain(|x| x.0 != "panel");
-    app.mixx.mpl.ui.rects.push(("panel".into(), br));
-    let resp = if app.prefs.tooltips { resp.on_hover_text(TIP_PANEL) } else { resp };
-    if resp.clicked() {
-        app.mpl_toggle_panel();
-    }
 }
 
 /// After the stacked waveforms are drawn: the ranges Automix fades over, on decks 1 and 2.

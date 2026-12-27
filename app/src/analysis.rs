@@ -134,6 +134,7 @@ fn saved_grid_key(dec: &Decoded, supplied: Option<(&BeatGrid, f64)>) -> i32 {
     crate::key::detect_key_stereo(&dec.samples, dec.sr, bpm, grid)
 }
 
+#[cfg(test)]
 pub fn analyze_decoded(orig: &Decoded, s: &AnalysisSettings) -> AnalysisResult {
     analyze_pcm(orig, s, false, None)
 }
@@ -173,6 +174,7 @@ fn analyze_pcm(orig: &Decoded, s: &AnalysisSettings, mp3: bool, saved: Option<Sa
 }
 
 /// Tempo and grid exactly as `analyze_decoded` makes them. `mono` = `dec.mono()`.
+#[cfg(test)]
 pub fn tempo_and_grid_for(dec: &Decoded, mono: &[f32], s: &AnalysisSettings) -> (f64, Option<BeatGrid>) {
     fresh_tempo(dec, mono, s).playback()
 }
@@ -269,6 +271,7 @@ pub fn tempo_and_grid(mono: &[f32], sr: f64, bpm_min: f64, bpm_max: f64) -> (f64
 
 /// Recompute a grid's BPM by tapping intervals etc. is UI work; this helper fits a constant
 /// tempo for "Analyze from current position" style edits.
+#[cfg(test)]
 pub fn shift_grid(g: &BeatGrid, seconds: f64) -> BeatGrid {
     let mut shifted = BeatGrid::with_listed(g.anchors.iter().map(|a| crate::model::GridAnchor { time: a.time + seconds, ..*a }).collect(), g.current_list().unwrap_or_default().iter().map(|&(t, b, n)| (t + seconds, b, n)).collect());
     shifted.bar_origin = g.bar_origin;
@@ -286,6 +289,7 @@ pub fn shift_grid(g: &BeatGrid, seconds: f64) -> BeatGrid {
 /// continuous EBU R128 measurement (K-weighting, 400 ms windows every 100 ms, absolute gate
 /// -70 LUFS, relative gate -10 LU, both inclusive). Negative infinity when there is too
 /// little audio.
+#[cfg(test)]
 pub fn loudness(dec: &Decoded) -> f64 {
     loudness_and_peak(dec).0
 }

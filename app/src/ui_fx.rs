@@ -598,6 +598,7 @@ fn mode_button(ui: &mut Ui, r: Rect, id: impl std::hash::Hash, dots: i32, lit: b
 
 /// The read-out of a single-mode knob (rekordbox: most are the position as 0..100; PITCH
 /// runs -100..+100 with a dead zone around 0; STAGE is the number of stages).
+#[cfg(test)]
 pub fn knob_text(label: &str, v: f32) -> String {
     match label {
         "PITCH" => {

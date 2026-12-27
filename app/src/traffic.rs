@@ -52,8 +52,6 @@ impl Default for TrafficPrefs {
     }
 }
 
-pub const RANGE_NAMES: [&str; 4] = ["Same Key", "Related Key 1", "Related Key 2", "Related Key 3"];
-pub const RANGE_HELP: &str = "The range of keys to be highlighted can be set with the Traffic Light feature.\nFor example, if the KEY of the loaded track is 2A(Alphanumeric), \ntracks with the following keys in the library are highlighted.\nSame Key:\n2A\nRelated Key 1:\n2A/2B\nRelated Key 2:\n2A/2B/1A/3A\nRelated Key 3:\n2A/2B/1A/3A/1B/3B";
 pub const TIP_ENABLE: &str = "Enable/disable Traffic Light feature.\nTraffic Light feature:\nWhen it is enabled, tracks in browser area that match the key of the loaded track are highlighted in green.";
 pub const TIP_TARGET: &str = "Select the target deck for Traffic Light feature.";
 

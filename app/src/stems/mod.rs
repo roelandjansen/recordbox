@@ -305,14 +305,6 @@ pub struct Stems {
     pub data: Vec<f32>,
 }
 
-impl Stems {
-    /// Interleaved stereo samples of one source (0 drums, 1 bass, 2 other, 3 vocals).
-    pub fn interleaved(&self, source: usize) -> Vec<f32> {
-        let (l, r) = (&self.data[(source * 2) * self.len..(source * 2 + 1) * self.len], &self.data[(source * 2 + 1) * self.len..(source * 2 + 2) * self.len]);
-        l.iter().zip(r).flat_map(|(a, b)| [*a, *b]).collect()
-    }
-}
-
 /// Linear resampling of interleaved stereo (used only when a file is not 44.1 kHz).
 fn resample_to_44k(samples: &[f32], sr: u32) -> Vec<f32> {
     if sr == htdemucs::SAMPLE_RATE {

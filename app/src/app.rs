@@ -2771,17 +2771,6 @@ impl App {
         self.stem.cancel.store(true, std::sync::atomic::Ordering::Relaxed);
     }
 
-    /// Mute or unmute one part (source index: 0 drums, 1 bass, 2 other, 3 vocals).
-    pub fn toggle_stem(&mut self, src: usize) {
-        let have = self.player.state.lock().stems.is_some();
-        if !have {
-            self.separate_loaded();
-            return;
-        }
-        let mut st = self.player.state.lock();
-        st.stem_on[src] = !st.stem_on[src];
-    }
-
     pub fn poll_stems(&mut self) {
         self.poll_live_stems();
         while let Ok(m) = self.stem.rx.try_recv() {
@@ -4934,6 +4923,7 @@ pub fn media_stamp(m: &std::fs::Metadata) -> (i64, i64) {
 /// Where a loop of `n` beats starting at `start` ends, walking the grid's own beats so the
 /// loop stays on the grid through a tempo change (AUD-006). Whole numbers of beats use
 /// [`grid_jump`]; a fraction is that part of the beat interval the loop starts in.
+#[cfg(test)]
 pub fn loop_end_on_grid(beats: &[Beat], start: f64, n: f64) -> Option<f64> {
     if n <= 0.0 {
         return None;

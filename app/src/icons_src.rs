@@ -341,14 +341,6 @@ pub fn tree_device(p: &Painter, c: Pos2, col: Color32, bg: Color32) {
     g.fill(p, 5.0, 1.0, 6.0, 3.0, bg);
 }
 
-/// Hot Cue Bank List (10 x 11): three pills.
-pub fn tree_bank(p: &Painter, c: Pos2, col: Color32) {
-    let g = G::at(c, 10.0, 11.0);
-    for y in [0.0, 4.0, 8.0] {
-        p.rect_filled(Rect::from_min_max(g.p(0.0, y), g.p(10.0, y + 3.0)), 1.5, col);
-    }
-}
-
 /// Padlock of a locked row (8 x 10).
 pub fn tree_lock(p: &Painter, c: Pos2, col: Color32, bg: Color32) {
     let g = G::at(c, 8.0, 10.0);
@@ -404,12 +396,8 @@ pub fn search_select(p: &Painter, r: Rect, col: Color32) {
 }
 
 /// The tile itself: 18 pt, 1.5 pt corners, a 1 pt grey border; the selected one is blue with
-/// a white border. Returns the fill the glyph's cut-outs should use.
-pub fn tile(p: &Painter, r: Rect, on: bool, hovered: bool, enabled: bool, panel: Color32) -> Color32 {
-    tile_t(p, r, on, hovered as u8 as f32, enabled, panel)
-}
-
-/// `tile` with how much it is hovered (0..1; the edge lightens by that much).
+/// a white border. `hovered` (0..1): how much the edge lightens. Returns the fill the glyph's
+/// cut-outs should use.
 pub fn tile_t(p: &Painter, r: Rect, on: bool, hovered: f32, enabled: bool, panel: Color32) -> Color32 {
     let blue = crate::theme::BLUE;
     if on {

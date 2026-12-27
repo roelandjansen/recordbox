@@ -138,6 +138,7 @@ impl Decimator {
 
     /// `filter_8th_ds::downsample`: filter the block, keep every factor-th sample (the last of
     /// each group).
+    #[cfg(test)]
     pub fn downsample(&mut self, x: &[f64], out: &mut Vec<f64>) -> bool {
         if self.factor < 2 {
             return false;
@@ -300,6 +301,7 @@ pub fn min_val(x: &[f64]) -> f64 {
     min_idx(x).0
 }
 
+#[allow(dead_code)] // part of the port, not used by it
 pub fn imax_idx(x: &[i32]) -> (i32, usize) {
     if x.is_empty() {
         return (0, 0);
@@ -313,6 +315,7 @@ pub fn imax_idx(x: &[i32]) -> (i32, usize) {
     (x[bi], bi)
 }
 
+#[allow(dead_code)] // part of the port, not used by it
 pub fn imin_idx(x: &[i32]) -> (i32, usize) {
     if x.is_empty() {
         return (0, 0);
@@ -328,6 +331,7 @@ pub fn imin_idx(x: &[i32]) -> (i32, usize) {
 
 /// C's `(int)x` for doubles in range (truncation toward zero; saturating outside like arm64).
 #[inline]
+#[allow(dead_code)] // part of the port, not used by it
 pub fn ti(x: f64) -> i32 {
     x as i32
 }
@@ -335,6 +339,7 @@ pub fn ti(x: f64) -> i32 {
 /// Element of a slice with the reference's 1-based indexing, 0.0 outside (the original reads
 /// whatever memory is there; these reads do not happen on real input).
 #[inline]
+#[allow(dead_code)] // part of the port, not used by it
 pub fn at1(x: &[f64], i: i64) -> f64 {
     if i >= 1 && (i as usize) <= x.len() {
         x[i as usize - 1]

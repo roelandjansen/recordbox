@@ -293,6 +293,7 @@ pub fn kind_name(kind: u16) -> &'static str {
 /// Suggested memory cues: the start of each phrase after the first, named after the phrase
 /// it starts in the structure's mood (provenance: phrase analysis). Times come from the grid's
 /// beats.
+#[cfg(test)]
 pub fn cue_proposals(s: &Structure, beats: &[Beat]) -> Vec<(f64, &'static str)> {
     s.phrases
         .iter()

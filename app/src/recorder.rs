@@ -51,9 +51,11 @@ impl Ring {
         let n = min.max(2).next_power_of_two();
         Ring { buf: (0..n).map(|_| UnsafeCell::new(0.0)).collect(), mask: n - 1, head: AtomicUsize::new(0), tail: AtomicUsize::new(0) }
     }
+    #[cfg(test)]
     pub fn capacity(&self) -> usize {
         self.buf.len()
     }
+    #[cfg(test)]
     pub fn len(&self) -> usize {
         self.head.load(Acquire).wrapping_sub(self.tail.load(Acquire))
     }
@@ -281,6 +283,7 @@ impl Engine {
     pub fn set_preroll(&self, on: bool) {
         self.preroll.store(on, Relaxed);
     }
+    #[cfg(test)]
     pub fn is_recording(&self) -> bool {
         self.recording.load(SeqCst)
     }
@@ -295,9 +298,6 @@ impl Engine {
     }
     pub fn elapsed_ms(&self) -> i64 {
         (self.elapsed() * 1000.0) as i64
-    }
-    pub fn device_rate(&self) -> u32 {
-        self.rate.load(Relaxed)
     }
 }
 

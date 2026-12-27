@@ -10,10 +10,12 @@ pub fn fs_decomposes(fs: &str) -> bool {
     fs == "hfs"
 }
 
+#[allow(dead_code)] // for the tests and c/tests/rustref
 pub(crate) fn sanitize(s: &str) -> String {
     sanitize_fs(s, false)
 }
 
+#[allow(dead_code)] // for the tests and c/tests/rustref
 pub(crate) fn sanitize_fs(s: &str, decomposed: bool) -> String {
     use unicode_normalization::UnicodeNormalization;
     // The inhibited-character and length rules are applied to the precomposed text, so a
@@ -34,6 +36,7 @@ pub(crate) fn decompose(s: &str) -> String {
     s.chars().flat_map(|c| if matches!(c as u32, 0x2000..=0x2fff | 0xf900..=0xfaff | 0x2f800..=0x2faff) { vec![c] } else { c.to_string().nfd().collect() }).collect()
 }
 
+#[allow(dead_code)] // for the tests and c/tests/rustref
 pub(crate) fn sanitize_nfc(s: &str) -> String {
     let mut out: String = s.chars().map(|c| if "/\\:?*\"<>|~".contains(c) || c.is_control() { '_' } else { c }).collect();
     out = out.trim().to_string();
@@ -44,6 +47,7 @@ pub(crate) fn sanitize_nfc(s: &str) -> String {
     out
 }
 
+#[allow(dead_code)] // for the tests and c/tests/rustref
 pub(crate) fn cap(s: &str, n: usize) -> String {
     let mut v: String = s.chars().take(n).collect();
     while v.ends_with('.') || v.ends_with(' ') {
@@ -60,12 +64,14 @@ pub fn clip_chars(s: &str, max: usize) -> &str {
     }
 }
 
+#[allow(dead_code)] // for the tests and c/tests/rustref
 pub fn media_dir(artist: &str, album: &str) -> String {
     media_dir_fs(artist, album, false)
 }
 
 /// The media folder with names spelled for the drive's filesystem. The 48-character limit is
 /// counted on the precomposed text.
+#[allow(dead_code)] // for the tests and c/tests/rustref
 pub fn media_dir_fs(artist: &str, album: &str, decomposed: bool) -> String {
     let mut a = cap(&sanitize(artist), 48);
     let mut b = cap(&sanitize(album), 48);
@@ -89,6 +95,7 @@ pub fn path_key(p: &str) -> String {
     p.nfc().collect::<String>().to_lowercase()
 }
 
+#[allow(dead_code)] // for the tests and c/tests/rustref
 pub(crate) fn file_candidate(stem: &str, ext: &str, suffix: Option<u32>) -> String {
     let tail = match suffix {
         Some(n) => format!("-{n}"),
@@ -104,6 +111,7 @@ pub(crate) fn file_candidate(stem: &str, ext: &str, suffix: Option<u32>) -> Stri
 /// "ANLZ" (any case), parse the rest of the stem as hex (non-hex characters ignored, 32-bit
 /// wrap), take the signed maximum (start -1) and add one, formatted with at least 4 digits.
 /// See rekordbox-rea reports/usb-export-paths.md.
+#[allow(dead_code)] // for the tests and c/tests/rustref
 pub(crate) fn parse_anlz_suffix(stem_after_anlz: &str) -> i32 {
     let mut v: u32 = 0;
     for c in stem_after_anlz.chars() {
@@ -114,6 +122,7 @@ pub(crate) fn parse_anlz_suffix(stem_after_anlz: &str) -> i32 {
     v as i32
 }
 
+#[allow(dead_code)] // for the tests and c/tests/rustref
 pub(crate) fn next_anlz_name(dir: &Path, reserved: Option<&i32>) -> String {
     let mut max: i32 = -1;
     if let Ok(rd) = std::fs::read_dir(dir) {

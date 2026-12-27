@@ -14,9 +14,11 @@ pub mod key_rb;
 mod key_rules;
 
 use crate::model::BeatGrid;
+#[cfg(test)]
 use rustfft::{num_complex::Complex, FftPlanner};
 
 #[derive(Clone, Copy, Debug)]
+#[cfg(test)]
 pub struct KeyParams {
     /// Estimate and correct global tuning (deviation from A=440).
     pub tuning: bool,
@@ -34,17 +36,21 @@ pub struct KeyParams {
 
 /// Harmonic/percussive separation before the pitch profile: keep energy that is steady in
 /// time (notes, chords) and suppress energy that is spread across frequency (drums).
+#[cfg(test)]
 fn hpss_enabled() -> bool {
     std::env::var("PREPDECK_KEY_HPSS").map(|v| v != "0").unwrap_or(HPSS_DEFAULT)
 }
+#[cfg(test)]
 const HPSS_DEFAULT: bool = false;
 
+#[cfg(test)]
 fn median(v: &mut [f32]) -> f32 {
     let mid = v.len() / 2;
     *v.select_nth_unstable_by(mid, |a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal)).1
 }
 
 /// Soft-mask each frame with H² / (H² + P²), H = median over ±k frames, P = median over ±k bins.
+#[cfg(test)]
 fn hpss(frames: &mut [Vec<f32>], k: usize) {
     let nf = frames.len();
     if nf == 0 {
@@ -75,9 +81,11 @@ fn hpss(frames: &mut [Vec<f32>], k: usize) {
     }
 }
 
+#[cfg(test)]
 pub const DEFAULT: KeyParams = KeyParams { tuning: false, peaks: true, bass_weight: 0.45, profile: 2, power: 1.0, minor_bias: 0.15 };
 
 /// (name, major, minor) templates, index 0 = tonic.
+#[cfg(test)]
 pub const PROFILES: [(&str, [f64; 12], [f64; 12]); 5] = [
     (
         "krumhansl",
@@ -107,12 +115,14 @@ pub const PROFILES: [(&str, [f64; 12], [f64; 12]); 5] = [
     ),
 ];
 
+#[cfg(test)]
 pub struct KeyFeatures {
     pub full: [f64; 12],
     pub bass: [f64; 12],
 }
 
 /// Pitch-class energy of a whole track.
+#[cfg(test)]
 pub fn features(mono: &[f32], sr: f64, p: &KeyParams) -> KeyFeatures {
     // Downsample to ~11 kHz.
     let factor = ((sr / 11025.0).round() as usize).max(1);
@@ -239,6 +249,7 @@ pub fn features(mono: &[f32], sr: f64, p: &KeyParams) -> KeyFeatures {
     KeyFeatures { full, bass }
 }
 
+#[cfg(test)]
 fn corr(x: &[f64; 12], prof: &[f64; 12], root: usize) -> f64 {
     let xm = x.iter().sum::<f64>() / 12.0;
     let ym = prof.iter().sum::<f64>() / 12.0;
@@ -254,6 +265,7 @@ fn corr(x: &[f64; 12], prof: &[f64; 12], root: usize) -> f64 {
 }
 
 /// Camelot-ordered key index (see model::key_from_pitch), or -1.
+#[cfg(test)]
 pub fn key_from_features(f: &KeyFeatures, p: &KeyParams) -> i32 {
     if f.full.iter().sum::<f64>() <= 0.0 {
         return -1;
@@ -317,6 +329,7 @@ fn to_base_rate(ch: Vec<f32>, sr: u32) -> (Vec<f32>, u32) {
 
 /// The traced analysis with its intermediate decisions. `left`/`right` at `sr` Hz; `bpm` and
 /// `grid` as analysed (no grid = one whole-track decision, without the vote over segments).
+#[cfg(test)]
 pub fn trace_key(left: Vec<f32>, right: Option<Vec<f32>>, sr: u32, bpm: f64, grid: Option<&BeatGrid>) -> key_rb::Trace {
     let frames = left.len();
     let duration = if sr > 0 { frames as f64 / sr as f64 } else { 0.0 };
@@ -419,6 +432,7 @@ pub fn detect_key_stereo(samples: &[f32], sr: u32, bpm: f64, grid: Option<&BeatG
 }
 
 /// Key of mono audio; tempo and beat grid are estimated here for the vote over segments.
+#[cfg(test)]
 pub fn detect_key(mono: &[f32], sr: f64) -> i32 {
     let (bpm, grid) = crate::analysis::tempo_and_grid(mono, sr, 70.0, 180.0);
     let k = from_traced(trace_key(mono.to_vec(), None, sr.round() as u32, bpm, grid.as_ref()).key);
@@ -430,6 +444,7 @@ pub fn detect_key(mono: &[f32], sr: f64) -> i32 {
 }
 
 /// The earlier detector: pitch-class profile matched against key templates.
+#[cfg(test)]
 pub fn legacy_detect_key(mono: &[f32], sr: f64) -> i32 {
     let f = features(mono, sr, &DEFAULT);
     key_from_features(&f, &DEFAULT)

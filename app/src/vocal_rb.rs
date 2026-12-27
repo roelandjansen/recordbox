@@ -887,12 +887,14 @@ pub fn backfill_poll(app: &mut crate::app::App) {
 
 /// Features of 16-bit interleaved stereo, in rekordbox's 2-second blocks (None for tracks
 /// rekordbox would not analyse).
+#[cfg(test)]
 pub fn features_s16(pcm: &[i16], sr: u32) -> Option<(usize, Vec<f64>)> {
     features_s16_timed(pcm, sr).map(|(f, _)| f)
 }
 
 /// The same, with the time spent per stage (filter + resampler, frames + FFT, mel,
 /// fluctogram, end: seconds).
+#[cfg(test)]
 pub fn features_s16_timed(pcm: &[i16], sr: u32) -> Option<((usize, Vec<f64>), [f64; 5])> {
     let pcm = &pcm[..2 * crate::analysis::analysed_frames(pcm.len() / 2)];
     let dur = (pcm.len() / 2) as f64 / sr as f64;

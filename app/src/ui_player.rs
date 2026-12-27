@@ -74,12 +74,7 @@ pub(crate) fn sx(main: Rect, x: f32) -> f32 {
 
 /// The round CUE button (rekordbox's 36-unit button drawn `dia` pt across; 40 in the 1 Player
 /// layout): a ring 1.5 units thick around a face of radius 15 units. `lit`: full-colour ring;
-/// `loaded`: raised face, white label.
-pub(crate) fn cue_button_face(p: &egui::Painter, c: Pos2, dia: f32, lit: bool, loaded: bool, hovered: bool) {
-    cue_button_face_t(p, c, dia, lit, loaded, hovered as u8 as f32, 0.0)
-}
-
-/// `cue_button_face` with hover and press as amounts (`ui_feel::hover`, `ui_feel::press`).
+/// `loaded`: raised face, white label. Hover and press are amounts (`ui_feel::hover`, `ui_feel::press`).
 pub(crate) fn cue_button_face_t(p: &egui::Painter, c: Pos2, dia: f32, lit: bool, loaded: bool, hovered: f32, pressed: f32) {
     let k = dia / 36.0;
     // Unlit: the ring at 40 % over the #1E1E1E column.
@@ -90,12 +85,7 @@ pub(crate) fn cue_button_face_t(p: &egui::Painter, c: Pos2, dia: f32, lit: bool,
 }
 
 /// The round PLAY button on the same grid: stopped, a 40 % green ring and a grey triangle;
-/// playing, the full ring, a raised face and white pause bars.
-pub(crate) fn play_button_face(p: &egui::Painter, c: Pos2, dia: f32, playing: bool, hovered: bool) {
-    play_button_face_t(p, c, dia, playing, hovered as u8 as f32, 0.0)
-}
-
-/// `play_button_face` with hover and press as amounts.
+/// playing, the full ring, a raised face and white pause bars. Hover and press are amounts.
 pub(crate) fn play_button_face_t(p: &egui::Painter, c: Pos2, dia: f32, playing: bool, hovered: f32, pressed: f32) {
     let k = dia / 36.0;
     crate::icons_player::ring(p, c, 17.25 * k, 1.5 * k, if playing { PLAY_GREEN } else { hex(0x246822) });

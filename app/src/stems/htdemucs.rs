@@ -17,6 +17,7 @@ use std::path::Path;
 pub const TRAINING_FRAMES: usize = 343980;
 pub const SAMPLE_RATE: u32 = 44100;
 /// Output order of every HTDemucs model.
+#[cfg(test)]
 pub const SOURCES: [&str; 4] = ["drums", "bass", "other", "vocals"];
 const NFFT: usize = 4096;
 const HOP: usize = 1024;

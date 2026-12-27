@@ -673,11 +673,6 @@ pub fn release_all(app: &mut App) {
     }
 }
 
-/// The commands that ran (for the scripted run), emptied.
-pub fn take_log() -> Vec<(u16, bool)> {
-    with_state(|s| std::mem::take(&mut s.log))
-}
-
 /// The hub `midi::apply` needs: the controllers' one, or one of the keyboard's own when no
 /// MIDI service runs (it shares the decks and has no devices).
 fn hub(app: &App) -> Arc<crate::midi::Hub> {
@@ -1393,6 +1388,7 @@ pub fn edit_keys(app: &App, ctx: &egui::Context) -> Vec<crate::ui_edit::Cmd> {
 // ------------------------------------------------------------------ the report's table
 
 /// Per category of a mode: (category, commands, acting, the ids that do not act).
+#[cfg(test)]
 pub fn coverage(mode: Mode) -> Vec<(String, usize, usize, Vec<u16>)> {
     let mut v: Vec<(String, usize, usize, Vec<u16>)> = vec![];
     for r in keys::commands(mode) {

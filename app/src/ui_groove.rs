@@ -695,6 +695,7 @@ fn capture_area(app: &mut App, ui: &mut Ui) {
 /// with the arrows at its top and bottom: the zoom buttons (drawn by the caller) and DRUM
 /// CAPTURE (one button per deck beside the deck's waveform, and the length button between).
 /// Returns true when it has drawn the column's page itself.
+#[allow(dead_code)] // not connected yet
 pub fn wave_column(app: &mut App, ui: &mut Ui, o: Pos2, waves_h: f32) -> bool {
     if !app.groove_visible() {
         return false;
@@ -752,73 +753,6 @@ pub fn capture_buttons(app: &mut App, ui: &mut Ui, o: Pos2, waves_h: f32) {
     }
     if tip(resp, app, "Change the DRUM CAPTURE length to 4, 8, 16, or 32 beats.").clicked() {
         app.groove_capture_length_next();
-    }
-}
-
-/// Preferences > Extensions > STEMS: "Enable the GROOVE CIRCUIT Function", DRUM SWAP, DRUM
-/// CAPTURE and Drum Loop Audio, as rekordbox orders and words them (`ExtensionEnableGrooveCircuit`
-/// 0x10153d824, `ExtensionDrumSwap` 0x1019ec18c, `ExtensionDrumCapture` 0x1007fe180,
-/// `ExtensionDrumLoopAudio` 0x10159e70c). All of it is greyed while STEMS is off.
-pub fn prefs_section(app: &mut App, ui: &mut Ui) {
-    let stems = app.prefs.show_stems;
-    let before = app.prefs.groove.clone();
-    ui.add_enabled_ui(stems, |ui| {
-        // The switch on the window's black, as "Enable the STEMS Function" above it.
-        let (band, _) = ui.allocate_exact_size(vec2(ui.available_width().min(kit::CARD_W), 39.0), Sense::hover());
-        let mut head = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_max(pos2(band.min.x + 20.0, band.min.y + 10.0), band.max)).layout(egui::Layout::left_to_right(egui::Align::Center)));
-        if !stems {
-            head.disable();
-        }
-        kit::toggle_raw(&mut head, &mut app.prefs.groove.enable, "Enable the GROOVE CIRCUIT Function");
-        kit::card(ui, "DRUM SWAP", |ui| {
-            kit::sub(ui, "Eject/Load Lock");
-            kit::indent(ui, 84.0);
-            if kit::radio(ui, app.prefs.groove.load_lock, "Lock") {
-                app.prefs.groove.load_lock = true;
-            }
-            if kit::radio(ui, !app.prefs.groove.load_lock, "Unlock") {
-                app.prefs.groove.load_lock = false;
-            }
-            kit::indent(ui, 52.0);
-            ui.add_space(10.0);
-            kit::toggle(ui, &mut app.prefs.groove.show_title, "Display track titles on DRUM SWAP SLOT");
-        });
-        kit::card(ui, "DRUM CAPTURE", |ui| {
-            if kit::radio(ui, app.prefs.groove.capture_stem != 2, "DRUMS Stem") {
-                app.prefs.groove.capture_stem = 1;
-            }
-            if kit::radio(ui, app.prefs.groove.capture_stem == 2, "Original track") {
-                app.prefs.groove.capture_stem = 2;
-            }
-            ui.add_space(6.0);
-            kit::sub(ui, "Location of Files");
-            let dir = crate::sampler_ext::capture_dir(&app.prefs.groove.capture_dir).to_string_lossy().to_string();
-            let n = dir.chars().count();
-            let shown = if n > 48 { format!("…{}", dir.chars().skip(n - 47).collect::<String>()) } else { dir.clone() };
-            kit::combo_row(ui, 22.0, |ui| {
-                kit::combo("gc_capdir", 410.0, shown, 14.0).show_ui(ui, |ui| {
-                    // (In rekordbox choosing an entry here writes the sampler's capture
-                    // folder, not this one: a slip that is not copied.)
-                    if ui.selectable_label(app.prefs.groove.capture_dir.is_empty(), crate::sampler_ext::capture_dir("").to_string_lossy()).clicked() {
-                        app.prefs.groove.capture_dir.clear();
-                    }
-                });
-                ui.add_space(10.0);
-                if ui.add(kit::btn("Browse").min_size(vec2(100.0, 22.0))).clicked() {
-                    if let Some(d) = rfd::FileDialog::new().set_title("Location of Files").pick_folder() {
-                        app.prefs.groove.capture_dir = d.to_string_lossy().to_string();
-                    }
-                }
-            });
-            kit::note(ui, "recordbox writes a captured drum loop as a 16-bit WAV file (rekordbox uses a file type of its own, .rbsc, for captures of the DRUMS Stem).");
-        });
-        kit::card(ui, "Drum Loop Audio", |ui| {
-            kit::toggle(ui, &mut app.prefs.groove.auto_import, "Automatically import audio files");
-            kit::note(ui, "The first time the GROOVE CIRCUIT panel is shown, rekordbox's factory drum loops are unpacked from the installed rekordbox into recordbox's data folder and loaded on the decks.");
-        });
-    });
-    if app.prefs.groove != before {
-        app.save_prefs();
     }
 }
 

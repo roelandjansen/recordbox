@@ -416,6 +416,7 @@ impl App {
     }
 
     /// Remove a play history from a device (tables 11/12), journaled.
+    #[allow(dead_code)] // not connected yet
     pub fn delete_device_history(&mut self, root: &str, id: u32) -> bool {
         if self.device_busy() {
             return false;

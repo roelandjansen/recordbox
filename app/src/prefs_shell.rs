@@ -105,11 +105,6 @@ pub fn confirm_window(app: &mut App, ctx: &egui::Context) {
     }
 }
 
-/// For the scripted checks: whether a question is waiting.
-pub fn pending() -> Option<u8> {
-    *PENDING.lock()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

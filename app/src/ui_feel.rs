@@ -9,7 +9,7 @@
 //! - Hover, press and release faces (`hl`, `face`, `hover`, `press`), switch / radio / check
 //!   transitions (`on_amt`).
 //! - Knobs and faders: Shift for fine adjustment (a tenth of the travel), the drawn value
-//!   gliding to a value set by a click or a double-click reset (`shown`), value read-outs that
+//!   gliding to a value set by a click or a double-click reset, value read-outs that
 //!   fade in while a control is moved (`readout`), grab cursors.
 //! - Lists: trackpad scrolling passed through 1:1 (egui smooths large trackpad steps as if they
 //!   were wheel notches; the system already gives momentum), smooth scrolling to the selected
@@ -247,15 +247,6 @@ pub fn state_amt(id: Id, on: bool) -> f32 {
     motion::toward(id.with("feel_st"), on as u8 as f32, motion::FEEDBACK, motion::HOVER_OUT, Kind::Fade)
 }
 
-/// A colour change between two states of a control (lit / unlit), eased.
-pub fn state_col(id: Id, on: bool, off_col: Color32, on_col: Color32) -> Color32 {
-    if !motion::on() {
-        return if on { on_col } else { off_col };
-    }
-    let t = motion::toward(id.with("feel_st"), on as u8 as f32, motion::FEEDBACK, motion::HOVER_OUT, Kind::Fade);
-    motion::mix(off_col, on_col, t)
-}
-
 /// The round CUE (`cue`) or PLAY face of the players, lit / loaded as before, with eased
 /// hover and a press that darkens the face on its own frame.
 pub fn round_face(p: &egui::Painter, c: Pos2, dia: f32, lit: bool, loaded: bool, resp: &Response, cue: bool) {
@@ -289,13 +280,6 @@ pub fn grab_cursor(resp: &Response) {
         resp.ctx.set_cursor_icon(CursorIcon::Grabbing);
     } else if resp.hovered() {
         resp.ctx.set_cursor_icon(CursorIcon::Grab);
-    }
-}
-
-/// A splitter or column edge (only where the call site did not set one already).
-pub fn resize_cursor(resp: &Response, horizontal: bool) {
-    if motion::extras() && (resp.hovered() || resp.dragged()) {
-        resp.ctx.set_cursor_icon(if horizontal { CursorIcon::ResizeHorizontal } else { CursorIcon::ResizeVertical });
     }
 }
 
@@ -333,14 +317,6 @@ pub fn fader_fine(ui: &Ui, resp: &Response, value: f32, travel: f32, along: f32)
     }
     let (v0, a0) = ui.data_mut(|d| *d.get_temp_mut_or_insert_with(key, || (value, along)));
     Some((v0 + (along - a0) / travel.max(1.0) * 0.1).clamp(0.0, 1.0))
-}
-
-/// The value a control is drawn at: `value` itself while it is dragged or set by MIDI (so
-/// the handle never lags the pointer), gliding to it when `jumped` (a click on the track, a
-/// double-click reset, a label click).
-pub fn shown(id: Id, value: f32, jumped: bool) -> f32 {
-    let jump = if jumped { 0.0 } else { f32::INFINITY };
-    motion::glide(id.with("feel_v"), value, jump, motion::GLIDE, Kind::Move)
 }
 
 /// The value a knob is drawn at: exact while dragged (and for small external steps such as

@@ -204,6 +204,7 @@ impl Default for MoreState {
 
 /// The level a velocity pad of deck `n` takes: the PADn_VelocitySampler+Velocity value sent
 /// in the last 100 ms, if any.
+#[allow(dead_code)] // not connected yet
 pub fn pad_level(app: &App, n: usize, pad: usize) -> Option<u8> {
     app.midi.more.level.get(n.min(3)).and_then(|l| l.get(pad.min(7)).copied().flatten()).filter(|(_, t)| t.elapsed() < Duration::from_millis(100)).map(|(v, _)| v)
 }

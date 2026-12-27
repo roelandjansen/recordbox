@@ -153,6 +153,7 @@ pub enum InClass {
 }
 
 /// The value class of an input row's type (None: output only).
+#[cfg(test)]
 pub fn in_class(k: Kind) -> Option<InClass> {
     Some(match k {
         Kind::Button | Kind::Toggle | Kind::Pad(_) | Kind::JogTouch => InClass::Press,
@@ -167,12 +168,15 @@ pub fn in_class(k: Kind) -> Option<InClass> {
 /// The device parameters (`Parameter` rows) recordbox uses: the output pacing and the jog
 /// indicator's update interval. (`JogRatency`: rekordbox's files call it "unused", and it is
 /// read but not used here either.)
+#[cfg(test)]
 pub const PARAMS: [&str; 3] = ["MidiOutInterval", "JogIndicatorInterval", "JogRatency"];
 
 /// Outputs that follow the engine and are sent by row name (`Hub::engine_outputs`).
+#[cfg(test)]
 pub const NAMED_OUTPUTS: [&str; 26] = ["JogPlayPauseIndicator", "JogPlayPauseIndicatorShort", "ChannelLevel", "LoadedIndicator", "GetLoopActive", "SlipStateForFlashing", "PlayingState", "EndWarningIndicator", "TriggerEndWarning", "OnAirIndicator", "ChannelLevel.1", "ChannelLevel.2", "ChannelLevel.3", "ChannelLevel.4", "ChannelLevel.5", "LoadedIndicatorDdjRz", "LoadedIndicatorDdjRzWithoutFlashing", "ReverseIndicator", "JogCurrentCueIndicator", "BeatIndicatorNumerator", "BeatIndicator1", "BeatIndicator2", "BeatIndicator4", "BeatIndicator8", "BeatIndicator16", "BeatIndicator32"];
 
 /// recordbox acts on an input row of this function and type.
+#[cfg(test)]
 pub fn input_acts(name: &str, kind: Kind) -> bool {
     let Some(c) = in_class(kind) else { return false };
     if c == InClass::Param {
@@ -182,6 +186,7 @@ pub fn input_acts(name: &str, kind: Kind) -> bool {
 }
 
 /// recordbox drives an output row of this function (a light, a meter, the jog ring).
+#[cfg(test)]
 pub fn output_source(name: &str) -> bool {
     NAMED_OUTPUTS.contains(&name) || registry().by_name(name).map(|f| act_has_led(f.act) || echo_led(f.act)).unwrap_or(false)
 }

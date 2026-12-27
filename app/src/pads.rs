@@ -152,6 +152,7 @@ pub const MSG_BEFORE_START: &str = "Invalid operation. Cannot set Cue points bef
 pub const MSG_EXTERNAL: &str = "Invalid operation. Use connected DJ mixer/controller in External Mixer mode.";
 pub const MSG_KEY_RESET: &str = "KEY RESET unavailable. The key depends on the Tempo Slider position.";
 pub const MSG_SLICER_ON: &str = "Invalid operation. Not available when Slicer is on.";
+#[allow(dead_code)] // not connected yet
 pub const MSG_SLICER_SLIP: &str = "Invalid operation. SLIP button is not available when Slicer is on.";
 pub const MSG_SLICER_SLOTS: &str = "Invalid operation. Empty 8 slots for Slicer Capture.";
 pub const MSG_CAPTURE: &str = "Invalid operation. Capture is available during Loop or Slicer performance.";

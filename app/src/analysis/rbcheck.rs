@@ -177,43 +177,6 @@ mod listprobe {
 
 #[cfg(test)]
 mod aacprobe {
-    /// Best lag (b = a shifted by lag) of two 16-bit stereo streams around their middle, and the
-    /// share of identical samples / largest difference at that lag.
-    pub(crate) fn align(a: &[i16], b: &[i16], max_lag: i64) -> (i64, usize, usize, i32) {
-        let (na, nb) = (a.len() as i64 / 2, b.len() as i64 / 2);
-        let mid = na / 3;
-        let win = 8192i64.min(na - mid);
-        let mut best = (i64::MAX, 0i64);
-        for lag in -max_lag..=max_lag {
-            let mut err = 0i64;
-            for k in 0..win {
-                let (x, y) = (mid + k, mid + k + lag);
-                if y < 0 || y >= nb {
-                    err = i64::MAX;
-                    break;
-                }
-                err += (a[2 * x as usize] as i64 - b[2 * y as usize] as i64).abs();
-            }
-            if err < best.0 {
-                best = (err, lag);
-            }
-        }
-        let lag = best.1;
-        let (mut same, mut n, mut maxd) = (0usize, 0usize, 0i32);
-        for x in 0..na {
-            let y = x + lag;
-            if y < 0 || y >= nb {
-                continue;
-            }
-            for c in 0..2 {
-                let (p, q) = (a[(2 * x) as usize + c], b[(2 * y) as usize + c]);
-                n += 1;
-                same += (p == q) as usize;
-                maxd = maxd.max((p as i32 - q as i32).abs());
-            }
-        }
-        (lag, same, n, maxd)
-    }
 }
 
 #[cfg(test)]

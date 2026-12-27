@@ -45,11 +45,6 @@ pub fn on() -> bool {
     log().is_some()
 }
 
-/// Where it is written, when it is.
-pub fn path() -> Option<PathBuf> {
-    log().map(|l| l.path.clone())
-}
-
 fn stamp() -> String {
     chrono::Local::now().format("%Y-%m-%d %H:%M:%S%.3f").to_string()
 }

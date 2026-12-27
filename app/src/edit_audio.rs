@@ -370,10 +370,6 @@ impl Engine {
         self.pal_of(id).map(|k| self.pals[k].playing).unwrap_or(false)
     }
 
-    pub fn any_pal_playing(&self) -> bool {
-        self.pals.iter().any(|v| v.playing)
-    }
-
     /// A player for a palette entry: its own, else a silent one, else the one started first.
     pub fn pal_slot(&mut self, id: u32) -> usize {
         let k = self.pal_of(id).or_else(|| (0..PAL_VOICES).find(|k| !self.pals[*k].playing && self.pals[*k].gate <= 0.0)).unwrap_or_else(|| (0..PAL_VOICES).min_by_key(|k| self.pal_started[*k]).unwrap_or(0));

@@ -182,6 +182,7 @@ pub struct PlayCredit {
 
 impl PlayCredit {
     /// A (new) load of `track`: its play time starts again.
+    #[cfg(test)]
     pub fn arm(&mut self, track: i64) {
         *self = PlayCredit { track: Some(track), secs: 0.0, done: false, need: self.need };
     }
@@ -807,13 +808,6 @@ impl App {
     }
 
     // ---------------------------------------------------------------- histories
-    /// A track was loaded to the player: its play time starts counting. After about a minute
-    /// of playing (`PLAY_CREDIT_SECS`) it is added to today's history and its DJ Play Count
-    /// goes up by one. (The player is also watched every frame, so calling this is optional;
-    /// it restarts the count when the same track is loaded again.)
-    pub fn history_record(&mut self, track: i64) {
-        self.ext.credit.arm(track);
-    }
 
     /// Add `track` to today's history ("HISTORY yyyy-mm-dd") now and count the play.
     pub fn history_add_now(&mut self, track: i64) {
@@ -1109,9 +1103,6 @@ impl App {
         let _ = self.db.set_playlist_tracks(pl, &cur);
         self.reload_playlists();
     }
-    pub fn can_paste(&self) -> bool {
-        !self.ext.clipboard.is_empty() && self.is_manual_playlist().is_some()
-    }
     pub fn select_all(&mut self) {
         if self.list_dirty {
             self.rebuild_list();
@@ -1206,13 +1197,6 @@ impl App {
         s.rx = Some(rx);
         s.error = None;
         s.sel.clear();
-    }
-    /// Reload iTunes Library
-    pub fn itunes_reload(&mut self) {
-        self.source_reload(SRC_ITUNES);
-    }
-    pub fn rekordbox_xml_reload(&mut self) {
-        self.source_reload(SRC_RBXML);
     }
 
     fn poll_sources(&mut self) {

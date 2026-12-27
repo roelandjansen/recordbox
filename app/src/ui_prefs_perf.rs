@@ -14,10 +14,6 @@ use egui::Ui;
 /// What recordbox does with a setting it only stores.
 pub const STORED: &str = "recordbox keeps this setting; nothing acts on it yet.";
 
-fn stored(it: &mut Item, what: &str) {
-    it.hint(format!("{what} {STORED}"));
-}
-
 /// A section heading on the window's black (rekordbox's 42 pt text items).
 pub fn heading(ui: &mut Ui, name: &'static str, s: &str) {
     item_bare(ui, name, 42.0, |it| it.title(s));
@@ -413,15 +409,6 @@ pub fn page_others(app: &mut App, ui: &mut Ui) {
     if changed {
         app.save_prefs();
     }
-}
-
-/// A tab another track of the rebuild provides (Recordings, MIX POINT LINK): until its page
-/// is merged in, the tab says so instead of showing a made-up page.
-pub fn page_pending(ui: &mut Ui, name: &'static str) {
-    item(ui, "Pending", 98.0, |it| {
-        it.title(name);
-        it.text(52.0, 56.0, 550.0, 18.0, "This page is not part of this build of recordbox yet.", 16.0, Just::Left);
-    });
 }
 
 // ------------------------------------------------------------------ DVS

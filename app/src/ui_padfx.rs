@@ -41,6 +41,7 @@ pub const NAMES: [&str; 41] = ["DELAY", "ECHO", "SPIRAL", "REVERB", "TRANS", "FI
 /// Controller pad colour code of each effect (rekordbox's defaults for its "PAD FX color").
 const COLOR_CODE: [u8; 41] = [5, 5, 22, 22, 9, 14, 14, 14, 56, 9, 9, 9, 5, 5, 5, 5, 56, 22, 14, 56, 22, 5, 56, 14, 14, 14, 56, 9, 9, 1, 1, 1, 5, 56, 22, 22, 5, 5, 5, 22, 22];
 
+#[cfg(test)]
 pub const SLIP_LOOP: u8 = 28;
 
 /// The key Preferences > View > PAD FX color stores an effect's colour under (its name there,

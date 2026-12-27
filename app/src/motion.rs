@@ -258,11 +258,6 @@ pub fn display_step() -> f64 {
     STORE.with(|s| s.borrow().disp_step)
 }
 
-/// The estimated refresh period (seconds).
-pub fn period() -> f64 {
-    STORE.with(|s| s.borrow().period)
-}
-
 /// End of a frame: the one place that asks for another frame while something moves.
 pub fn end_frame(ctx: &egui::Context) {
     let active = STORE.with(|s| s.borrow().active);
@@ -433,31 +428,6 @@ pub fn set(id: Id, v: f32) {
     })
 }
 
-/// A one-off pulse: 1 at once, back to 0 over `dur` seconds (a drop accepted, a reset).
-pub fn pulse(id: Id, dur: f32) {
-    STORE.with(|s| {
-        let mut s = s.borrow_mut();
-        let (now, lead, frame) = (s.now, s.lead, s.frame);
-        let d = scaled(dur, Kind::Fade);
-        s.map.insert(id, Anim { from: 1.0, to: 0.0, t0: now - lead as f64, dur: d, seen: frame });
-    })
-}
-
-/// The current value of a pulse (0 when none is running).
-pub fn pulse_value(id: Id) -> f32 {
-    STORE.with(|s| {
-        let mut s = s.borrow_mut();
-        let (now, frame) = (s.now, s.frame);
-        let Some(a) = s.map.get_mut(&id) else { return 0.0 };
-        a.seen = frame;
-        let (v, done) = sample(a, now);
-        if !done {
-            s.active += 1;
-        }
-        v
-    })
-}
-
 /// The frame's time (egui's input clock, seconds).
 pub fn now() -> f64 {
     STORE.with(|s| s.borrow().now)
@@ -466,11 +436,6 @@ pub fn now() -> f64 {
 /// One frame's worth of time for the first step of a change (see `step_clock`).
 pub fn frame_lead() -> f32 {
     STORE.with(|s| s.borrow().lead)
-}
-
-/// The previous frame's time.
-pub fn now_prev() -> f64 {
-    STORE.with(|s| s.borrow().prev)
 }
 
 /// Count something drawn this frame that is still moving outside the store (keeps frames

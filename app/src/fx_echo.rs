@@ -552,6 +552,7 @@ impl Bands3 {
     /// once made (or at a new rate), `set_cuts` every buffer, and per frame
     /// `let (fx, thru) = b.next([l, r])`: run the effect on `fx` and add `thru` to its output
     /// (the wet side), as `crate::fx::Slot` does for single DELAY / REV DELAY / MT DELAY.
+    #[allow(dead_code)] // not connected yet
     pub fn set_cuts(&mut self, low_cut: bool, hi_cut: bool) {
         self.set_gains([if hi_cut { 0.0 } else { 1.0 }, 1.0, if low_cut { 0.0 } else { 1.0 }]);
     }

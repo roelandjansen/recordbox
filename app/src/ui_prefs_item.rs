@@ -215,13 +215,6 @@ impl Item<'_> {
         self.tip_at(x, y, tip);
     }
 
-    /// The "?" hint of a switch at (bx, by) with caption `s`
-    /// (`ToolTipComponent::setLeftPositionByButton`: 55 pt after control and caption).
-    pub fn tip_by_button(&mut self, bx: f32, by: f32, s: &str, tip: &str) {
-        let w = s.lines().map(|l| pf::width(self.ui, l, CTL, false).round()).fold(0.0, f32::max);
-        self.tip_at(bx + CTL.floor() + w + 55.0, by - 1.0, tip);
-    }
-
     /// The "?" hint whose 20 pt button is at (x, y).
     pub fn tip_at(&mut self, x: f32, y: f32, tip: &str) {
         let r = self.rect(x + 3.0, y + 4.2, 14.0, 11.6);

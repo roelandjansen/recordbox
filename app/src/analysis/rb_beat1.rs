@@ -289,6 +289,7 @@ fn resample(x: &[f32], from: u32, to: u32) -> Vec<f32> {
 /// `convertToMicrosec` does. Files at rates other than 44.1 and 48 kHz are resampled first,
 /// as rekordbox does (see `analysis_rate`). `None` for a zero rate; `Some((0, None))` when no
 /// beats are found.
+#[cfg(test)]
 pub fn tempo_and_grid(samples: &[f32], sr: u32, dynamic: bool, bpm_min: f64, bpm_max: f64) -> Option<(f64, Option<BeatGrid>)> {
     tempo_for_analysis(samples, sr, dynamic, bpm_min, bpm_max).map(TempoAnalysis::playback)
 }
@@ -390,6 +391,7 @@ impl TempoAnalysis {
         Self { bpm, grid, key_beats: None }
     }
 
+    #[cfg(test)]
     pub fn playback(self) -> (f64, Option<BeatGrid>) {
         (self.bpm, self.grid)
     }

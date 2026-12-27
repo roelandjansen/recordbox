@@ -14,44 +14,6 @@ use egui::{pos2, vec2, Align2, Color32, FontId, Rect, RichText, Sense, Stroke, U
 use std::collections::HashSet;
 
 // ------------------------------------------------------------------------------------ icons
-pub fn icon_itunes(p: &egui::Painter, r: Rect, c: Color32) {
-    // A beamed pair of notes.
-    let m = r.center();
-    p.circle_filled(m + vec2(-3.2, 3.4), 2.1, c);
-    p.circle_filled(m + vec2(3.0, 2.4), 2.1, c);
-    let s = Stroke::new(1.3_f32, c);
-    p.line_segment([m + vec2(-1.4, 3.4), m + vec2(-1.4, -3.6)], s);
-    p.line_segment([m + vec2(4.8, 2.4), m + vec2(4.8, -4.6)], s);
-    p.line_segment([m + vec2(-1.4, -3.2), m + vec2(4.8, -4.2)], Stroke::new(2.2_f32, c));
-}
-
-pub fn icon_xml(p: &egui::Painter, r: Rect, c: Color32) {
-    // A sheet with a folded corner and angle brackets.
-    let b = Rect::from_center_size(r.center(), vec2(10.0, 12.0));
-    let s = Stroke::new(1.2_f32, c);
-    let pts = vec![b.left_top(), pos2(b.right() - 3.0, b.top()), pos2(b.right(), b.top() + 3.0), b.right_bottom(), b.left_bottom()];
-    p.add(egui::Shape::closed_line(pts, s));
-    let m = b.center() + vec2(0.0, 1.5);
-    p.add(egui::Shape::line(vec![m + vec2(-1.2, -2.2), m + vec2(-3.2, 0.0), m + vec2(-1.2, 2.2)], Stroke::new(1.0_f32, c)));
-    p.add(egui::Shape::line(vec![m + vec2(1.2, -2.2), m + vec2(3.2, 0.0), m + vec2(1.2, 2.2)], Stroke::new(1.0_f32, c)));
-}
-
-/// Matching: two overlapping rings (the original's `matching` glyph).
-pub fn icon_matching(p: &egui::Painter, r: Rect, c: Color32) {
-    let m = r.center();
-    p.circle_stroke(m + vec2(-2.4, 1.6), 3.9, Stroke::new(1.5_f32, c));
-    p.circle_stroke(m + vec2(2.4, -1.6), 3.9, Stroke::new(1.5_f32, c));
-}
-
-/// Playlist Palette: three bullet rows (the original's `playListPalette` glyph).
-pub fn icon_palette(p: &egui::Painter, r: Rect, c: Color32) {
-    let b = Rect::from_center_size(r.center(), vec2(10.0, 10.0));
-    for k in 0..3 {
-        let y = b.top() + k as f32 * 3.9;
-        p.rect_filled(Rect::from_min_size(pos2(b.left(), y), vec2(2.0, 2.2)), 0.0, c);
-        p.rect_filled(Rect::from_min_size(pos2(b.left() + 3.0, y), vec2(7.0, 2.2)), 0.0, c);
-    }
-}
 
 fn icon_tag_list(p: &egui::Painter, c: egui::Pos2, col: Color32) {
     // A list sheet with a tick over its corner (the original's tag list glyph, 13 pt).
@@ -84,13 +46,6 @@ fn ring(p: &egui::Painter, c: egui::Pos2, rad: f32, from: f32, sweep: f32, s: St
         c + vec2(a.cos(), a.sin()) * rad
     }).collect();
     p.add(egui::Shape::line(pts, s));
-}
-
-/// The "CUE" mark of tracks with hot cues or memory cues.
-fn icon_cue(p: &egui::Painter, left_center: egui::Pos2, col: Color32) {
-    let r = Rect::from_min_size(left_center + vec2(0.0, -4.5), vec2(16.5, 9.0));
-    p.rect_stroke(r, 1.0, Stroke::new(1.0_f32, col), egui::StrokeKind::Inside);
-    p.text(r.center() + vec2(0.0, 0.2), Align2::CENTER_CENTER, "CUE", bold(6.5), col);
 }
 
 /// The local Attribute and Status cells, in the same order as the header.
@@ -788,15 +743,6 @@ pub fn import_playlist_dialog(app: &mut App, parent: i64) {
         for f in files {
             app.import_playlist_file(&f, parent);
         }
-    }
-}
-
-/// "Save Playlist Info": choose the file (its extension picks the format).
-pub fn export_playlist_dialog(app: &mut App, node: i64) {
-    let name = app.node(node).map(|n| crate::playlist_files::safe_file_name(&n.name)).unwrap_or_else(|| "playlist".into());
-    let dlg = rfd::FileDialog::new().set_title("Export a playlist to a file").set_file_name(format!("{name}.txt")).add_filter("Export a playlist to a file (*.txt)", &["txt"]).add_filter("Export a playlist to a file for music apps (*.m3u8)", &["m3u8"]).add_filter("PLS (*.pls)", &["pls"]);
-    if let Some(f) = dlg.save_file() {
-        app.export_playlist_file(node, &f);
     }
 }
 

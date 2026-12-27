@@ -42,9 +42,6 @@ pub enum Mp3Timing {
     Untagged,
 }
 
-/// Samples dropped from the start of MP3s without an encoder tag (one MPEG-1 Layer III frame).
-pub const MP3_UNTAGGED_SKIP: usize = 1152;
-
 /// Look at the first MP3 frame for a LAME-style info tag and its encoder name.
 pub fn mp3_timing_class(path: &str) -> Mp3Timing {
     use std::io::Read;
@@ -1411,6 +1408,7 @@ fn search_grain(rate: u32) -> usize {
 }
 
 /// Add one deck's audio to `out` (which the caller has cleared) and advance its position.
+#[cfg(test)]
 pub fn render_deck(s: &mut PlayState, out: &mut [f32], channels: usize, rate: u32) {
     render_deck_cue(s, out, &mut [], channels, rate)
 }

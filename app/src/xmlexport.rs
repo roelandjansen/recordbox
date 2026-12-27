@@ -74,6 +74,7 @@ pub fn track_attrs(t: &Track) -> Vec<(&'static str, String)> {
 /// The opening TRACK element. A field whose value is unchanged since an XML import is written
 /// with the imported text (precision, key spelling, URL encoding, absent attributes); edited
 /// fields are written from Recordbox's value; unknown attributes follow.
+#[cfg(test)]
 pub fn track_line(t: &Track, extra: &crate::importer::XmlExtra) -> String {
     track_line_id(t, extra, &t.id.to_string())
 }
@@ -168,14 +169,6 @@ pub fn build(app: &App) -> String {
     x
 }
 
-/// Which beat records become TEMPO nodes, as rekordbox's XML export chooses them with its
-/// default `bridgeExportBeatGrid` = 1 (traced in rekordbox-rea reports/native-xml-trace.md):
-/// a beat is kept when its BPM changes or its time (ms) matches neither the running
-/// prediction nor the prediction from the previous beat, each truncated with and without
-/// +0.5. Records are (beat in bar, BPM × 100, time in ms), as in PQTZ.
-/// rekordbox's `bridgeExportBeatGrid` setting; its default is 1.
-pub const BRIDGE_EXPORT_BEAT_GRID: i64 = 1;
-
 /// TEMPO nodes for a mode of `bridgeExportBeatGrid` as traced: below 1 none, 1 the filtered
 /// beats ([`tempo_keep`]), 2 every beat, above 2 none (nodes are built and discarded).
 pub fn tempo_select(records: &[(u16, u16, u32)], mode: i64) -> Vec<usize> {
@@ -189,6 +182,11 @@ pub fn tempo_select(records: &[(u16, u16, u32)], mode: i64) -> Vec<usize> {
     }
 }
 
+/// Which beat records become TEMPO nodes, as rekordbox's XML export chooses them with its
+/// default `bridgeExportBeatGrid` = 1 (traced in rekordbox-rea reports/native-xml-trace.md):
+/// a beat is kept when its BPM changes or its time (ms) matches neither the running
+/// prediction nor the prediction from the previous beat, each truncated with and without
+/// +0.5. Records are (beat in bar, BPM × 100, time in ms), as in PQTZ.
 pub fn tempo_keep(records: &[(u16, u16, u32)]) -> Vec<usize> {
     let trunc = |x: f64| x as u32;
     let (mut prev_bpm, mut expected, mut from_prev) = (0u16, 0.0f64, 0.0f64);
