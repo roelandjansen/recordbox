@@ -69,6 +69,7 @@ pub(crate) fn for_path(conn: &Connection, path: &str) -> rusqlite::Result<Option
 }
 
 /// A sample may have been modified or its grid edited since import.
+#[cfg(test)]
 pub(crate) fn for_analysis(db: &Db, id: i64, path: &str) -> Option<BeatGrid> {
     let supplied = for_path(&db.conn, path).ok()??;
     let current = db.grid(id)?;

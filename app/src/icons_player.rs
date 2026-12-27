@@ -85,21 +85,6 @@ pub fn layout(p: &Painter, c: Pos2, col: Color32) {
     p.rect_filled(Rect::from_min_size(r.min + vec2(3.0, 3.0), vec2(3.0, 3.0)), 0.0, col);
 }
 
-/// The header's sync mark: an 18 pt ring, 2.7 thick, open at the bottom, with a white radial
-/// bar across its right end. `spin` (radians) turns it while work is running.
-pub fn sync_mark(p: &Painter, c: Pos2, spin: f32, col: Color32) {
-    let (a0, a1) = (133f32.to_radians() + spin, 410f32.to_radians() + spin);
-    let rad = 7.65;
-    let pts: Vec<Pos2> = (0..=48).map(|i| {
-        let a = a0 + (a1 - a0) * i as f32 / 48.0;
-        c + vec2(a.cos(), a.sin()) * rad
-    }).collect();
-    p.add(Shape::line(pts, Stroke::new(2.7_f32, col)));
-    let at = 412f32.to_radians() + spin;
-    let d = vec2(at.cos(), at.sin());
-    p.line_segment([c + d * 5.3, c + d * 10.0], Stroke::new(2.6_f32, Color32::WHITE));
-}
-
 /// Call Previous / Next Memory Cue: an 8 × 8 triangle whose tip is at `tip`.
 pub fn mem_tri(p: &Painter, tip: Pos2, dir: f32, col: Color32) {
     fill(p, vec![tip, tip + vec2(-dir * 8.0, -4.0), tip + vec2(-dir * 8.0, 4.0)], col);
@@ -270,9 +255,3 @@ pub fn gain_knob(p: &Painter, c: Pos2, deg: f32, lit: bool) {
     p.line_segment([at(deg, 4.5), at(deg, 10.0)], Stroke::new(2.0_f32, if lit { Color32::WHITE } else { Color32::from_rgb(0xC8, 0xC8, 0xC8) }));
 }
 
-/// PHRASE EDIT's scissors-free CUT uses text; its list arrow is the pull-down chevron.
-pub fn hamburger(p: &Painter, c: Pos2, col: Color32) {
-    for dy in [-5.0f32, 0.0, 5.0] {
-        p.rect_filled(Rect::from_center_size(c + vec2(0.0, dy), vec2(13.0, 2.0)), 0.0, col);
-    }
-}

@@ -32,19 +32,6 @@ const TIP_REC: &str = "Start/Stop recording.";
 const TIP_TIME: &str = "Show recorded time and remaining time.";
 const HELP_SILENCE: &str = "You can select a threshold value to judge there is no sound.\nUse the slider bar to select a threshold.\nThis threshold is used for the following features:\n - To start recording (To detect audio input).\n - To end recording (To detect 20 sec. of silence).\n - To automatically separate files when silence continues.";
 
-/// Names of the settings of Preferences > Controller > Recordings, for the search field.
-pub const SETTINGS: [&str; 9] = [
-    "Recordings",
-    "Location of Files",
-    "Silence Level Threshold",
-    "Recording starts when:",
-    "Recording ends when:",
-    "Automatically separate files when silence continues.",
-    "Automatically optimize audio level of a recorded file.",
-    "Automatically import a recorded file.",
-    "Automatically display tag information window of a recorded file.",
-];
-
 /// Recording settings (rekordbox's keys in brackets) and the panel's own state.
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(default)]
@@ -206,10 +193,6 @@ pub struct RecUi {
 impl RecUi {
     pub fn recording(&self) -> bool {
         self.session.is_some()
-    }
-    /// A finished recording is still going through its windows and steps.
-    pub fn busy(&self) -> bool {
-        !self.posts.is_empty()
     }
 }
 

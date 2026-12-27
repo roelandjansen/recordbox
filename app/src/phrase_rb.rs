@@ -132,6 +132,7 @@ pub fn to_structure(r: &RbResult) -> crate::phrase::Structure {
 
 /// The unmasked PSSI section bytes for a result, field for field as the reference writes it
 /// (`CMusicAnalyzeFile::set_pmai_ext_song_struct_data`).
+#[cfg(test)]
 pub fn pssi_bytes(r: &RbResult) -> Vec<u8> {
     let n = r.rows.len();
     let mut v = Vec::with_capacity(32 + 24 * n);
@@ -156,6 +157,7 @@ pub fn pssi_bytes(r: &RbResult) -> Vec<u8> {
 }
 
 /// Parse an unmasked or masked PSSI section into a result (everything the section keeps).
+#[cfg(test)]
 pub fn parse_pssi(section: &[u8]) -> Option<RbResult> {
     let mut s = section.to_vec();
     if crate::phrase::is_masked(&s) {
@@ -316,6 +318,7 @@ fn stream_stage_c(mut mono: impl Iterator<Item = f64>, inp: &Input, b: &crate::p
 }
 
 /// The stage C arrays stage D reads, by the offset the reference moves them to.
+#[cfg(test)]
 pub fn stage_c_arrays(c: &crate::phrase_rb_c::StageC) -> Vec<(&'static str, Vec<f64>)> {
     let f = |v: &Vec<f64>| v.clone();
     let u = |v: &Vec<u8>, n: usize| v.iter().take(n).map(|x| *x as f64).collect::<Vec<f64>>();
@@ -347,6 +350,7 @@ pub fn stage_c_arrays(c: &crate::phrase_rb_c::StageC) -> Vec<(&'static str, Vec<
     ]
 }
 
+#[cfg(test)]
 pub const HOOK_D: &str = "3664:f,3696:f,3736:f,3768:f,3808:F,3832:f,3864:f,3896:u,3928:u,3960:f,3992:u,4024:f,4056:f,4088:f,4120:f,4176:F,4208:f,4240:F,4264:n,4268:n,4272:f,4304:f,4336:n,4344:i,3728:n,3800:n";
 
 #[cfg(test)]

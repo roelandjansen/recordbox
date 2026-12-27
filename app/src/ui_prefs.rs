@@ -19,17 +19,6 @@ const HIGH_PRECISION_WIRED: bool = true;
 const HISTORY_DELETE_WIRED: bool = true;
 /// The device writer stores `prefs.device_bg_color`.
 const BG_COLOR_WRITTEN: bool = false;
-// The player (ui_player.rs) is to act on these; set each to true once it does.
-/// The enlarged waveform draws the phrases when `prefs.phrase_enlarged`.
-const PHRASE_ENLARGED_WIRED: bool = true;
-/// The phrase display shows phrase types always (`prefs.phrase_types_always`) or on hover.
-const PHRASE_TYPES_WIRED: bool = true;
-/// The enlarged waveform draws the vocal positions when `prefs.vocal_enlarged`.
-const VOCAL_ENLARGED_WIRED: bool = true;
-/// The stem strip's part buttons call `prefs_ext::stem_part_click` (MUTE / SOLO mode).
-const STEM_SOLO_WIRED: bool = true;
-/// The waveforms show only the parts that sound when `prefs.stem_waveform`.
-const STEM_WAVEFORM_WIRED: bool = true;
 
 use crate::prefs_rb::{self as rb, Mode};
 
@@ -283,14 +272,6 @@ fn toggle_if(app: &mut App, ui: &mut Ui, wired: bool, pick: fn(&mut Prefs) -> &m
     } else if kit::toggle_off(ui, label, why) {
         app.toast(why);
     }
-}
-
-fn path_row(ui: &mut Ui, value: &Option<String>, empty: &str) {
-    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width().min(500.0), 22.0), egui::Sense::hover());
-    ui.painter().rect_filled(r, 3.0, BG);
-    let text = value.clone().unwrap_or_else(|| empty.to_string());
-    let col = if value.is_some() { WHITE } else { DIM };
-    ui.painter().with_clip_rect(r).text(pos2(r.min.x + 6.5, r.center().y), egui::Align2::LEFT_CENTER, text, inter(12.5), col.c());
 }
 
 /// The category icons of the sidebar, in a 30 pt box at `o` (shapes as the original's).
@@ -1417,9 +1398,6 @@ pub(crate) fn page_dj_system(app: &mut App, ui: &mut Ui, tab: usize) {
 
 // ------------------------------------------------------------------ Keyboard
 
-/// Shortcuts the menus and text fields keep for themselves.
-const RESERVED: [&str; 9] = ["Ctrl+N", "Ctrl+E", "Ctrl+I", "Ctrl+Z", "Ctrl+Shift+Z", "Ctrl+A", "Ctrl+F", "Ctrl+Q", "Ctrl+H"];
-
 fn page_keyboard(app: &mut App, ui: &mut Ui, _tab: usize) {
     let mode = prefs_mode(app);
     crate::ui_prefs_keys::page(app, ui, mode);
@@ -1443,28 +1421,6 @@ fn page_deck(app: &mut App, ui: &mut Ui) {
 /// and its three channel fader curves (labels and defaults as in 7.2.19).
 fn page_mixer(app: &mut App, ui: &mut Ui) {
     crate::ui_prefs_perf::page_mixer(app, ui);
-}
-
-/// A section title over the cards (rekordbox's "SAMPLER", "SEQUENCER", "Quantize").
-fn section(ui: &mut Ui, title: &str) {
-    // (25 pt in, like a card's title; its middle 17 pt above the card: reference preferences/10.)
-    ui.add_space(20.0);
-    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width().min(kit::CARD_W), 22.0), egui::Sense::hover());
-    ui.painter().text(pos2(r.min.x + 25.0, r.center().y), egui::Align2::LEFT_CENTER, title, inter_bold(16.0), WHITE.c());
-    ui.add_space(4.0);
-}
-
-/// Controller > Effect: the CFX switch for the sampler deck. (rekordbox shows this row with
-/// hardware that has a MIC COLOR knob; recordbox has the knob on screen, S in the CFX row.)
-fn page_effect(app: &mut App, ui: &mut Ui) {
-    let mut changed = false;
-    card(ui, "CFX", |ui| {
-        changed |= toggle(ui, &mut app.prefs.sampler.cfx_on_sampler, "Apply CFX to Sampler using MIC COLOR control knob.");
-        note(ui, "The S knob of the CFX row in the FX panel then acts on the sampler deck.");
-    });
-    if changed {
-        app.save_prefs();
-    }
 }
 
 /// Controller > Sampler, after rekordbox 7.2.19 (reference preferences/10): SLOT, Capture,

@@ -10,6 +10,7 @@ extern "C" {
 
 /// The platform's exp10 (what the reference calls).
 #[inline]
+#[allow(dead_code)] // part of the port, not used by it
 pub fn exp10(x: f64) -> f64 {
     unsafe { __exp10(x) }
 }

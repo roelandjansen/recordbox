@@ -96,6 +96,7 @@ pub struct Uba {
 impl Uba {
     /// `create(sr, total)` + `putSample` over the whole track. `pcm16` = interleaved stereo as
     /// rekordbox's `setSample` truncates it (see [`to_i16`]); blocks of sr/75 frames as there.
+    #[cfg(test)]
     pub fn new(sr: i32, pcm16: &[i16]) -> Uba {
         Self::from_stereo(sr, pcm16, |v| v)
     }
@@ -191,6 +192,7 @@ pub struct BeatInfo {
 }
 
 impl BeatInfo {
+    #[cfg(test)]
     pub fn new(pos: i32, interval: f32, num: i32) -> BeatInfo {
         BeatInfo { pos, zero: 0, interval, num, minus1: -1, flag: false }
     }
@@ -1434,6 +1436,7 @@ impl<'a> UbaRefine<'a> {
 
 /// The samples `Analyzer::setSample` gives the envelope units: float scaled to 16-bit range,
 /// truncated to an integer and narrowed without saturation.
+#[cfg(test)]
 pub fn to_i16(samples: &[f32]) -> Vec<i16> {
     samples.iter().map(|&x| reader16(x)).collect()
 }

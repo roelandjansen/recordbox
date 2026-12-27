@@ -415,6 +415,7 @@ impl Default for RbPrefs {
 }
 
 /// (rekordbox's key, its default as an integer, the field's value in rekordbox's encoding).
+#[cfg(test)]
 pub const SPEC: &[(&str, i64, fn(&RbPrefs) -> i64)] = &[
     ("ShowOriginalKey", 1, |p| p.show_original_key as i64),
     ("HideDeckInfo", 0, |p| p.hide_deck_info as i64),
@@ -483,6 +484,7 @@ pub const SPEC: &[(&str, i64, fn(&RbPrefs) -> i64)] = &[
 /// rekordbox's defaults for settings recordbox already had under its own names, and what
 /// recordbox's default is: (key, rekordbox's default, recordbox's default in the same
 /// encoding, why they differ when they do).
+#[cfg(test)]
 pub fn existing_defaults(p: &crate::app::Prefs) -> Vec<(&'static str, i64, i64, &'static str)> {
     vec![
         ("showTooltips", 1, p.tooltips as i64, ""),

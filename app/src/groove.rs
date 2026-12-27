@@ -1108,11 +1108,6 @@ impl App {
         if self.groove_visible() { 53.0 } else { 0.0 }
     }
 
-    /// Height the panels add to the Performance player area.
-    pub fn groove_extra_height(&self) -> f32 {
-        self.groove_row_height() * if self.prefs.perf_four { 2.0 } else { 1.0 }
-    }
-
     pub fn groove_save(&self) {
         // (Nothing is written in the scripted self-test's throwaway run either way: it works
         // on a copy of the data folder.)

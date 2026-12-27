@@ -116,6 +116,7 @@ impl PitchShifter {
     }
 
     /// `enableMuteWhenPitchDownMax`: fade to silence once the shift passes -0.95.
+    #[cfg(test)]
     pub fn mute_at_bottom(&mut self, on: bool) {
         self.mute_down_max = on;
     }
@@ -960,6 +961,7 @@ pub fn make_pass2_db(fc: f64, db: f64, prewarp: bool, hp: bool, rate: f64) -> [f
 /// HELIX's held loop speed (`HelixCore::processEffect` 0x1029f8630, state 3): it moves an
 /// octave toward `target` (recorded length / new length) every (V x 1.78 + 0.01) s going up
 /// or (V x 1.38 + 0.01) s going down, V = TRACK SPEED (0.5 in multi mode), and stops there.
+#[cfg(test)]
 pub fn helix_speed(cur: f64, target: f64, v: f32, rate: f32) -> f64 {
     if cur == target {
         return cur;
@@ -972,6 +974,7 @@ pub fn helix_speed(cur: f64, target: f64, v: f32, rate: f32) -> f64 {
 }
 
 /// The held loop's level at speed `s`: 1 up to twice the speed, then 1 / (s - 1), at least 0.25.
+#[cfg(test)]
 pub fn helix_gain(s: f64) -> f32 {
     if s > 2.0 { (1.0 / (s - 1.0)).max(0.25) as f32 } else { 1.0 }
 }

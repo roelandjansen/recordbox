@@ -254,6 +254,7 @@ impl Row {
     }
 
     /// A new row in rekordbox's own layout (full codes per deck).
+    #[cfg(test)]
     pub fn new(name: &str, function: &str, kind: Kind, input: [Option<u16>; 5], output: [Option<u16>; 5], opts: Opts, comment: &str) -> Row {
         let mut cells = vec![String::new(); 15];
         cells[0] = name.to_string();
@@ -268,6 +269,7 @@ impl Row {
         Row { cells, name: name.to_string(), function: function.to_string(), kind, input, output, opts, comment: comment.to_string() }
     }
 
+    #[cfg(test)]
     pub fn line(&self) -> String {
         self.cells.join(",")
     }
@@ -338,6 +340,7 @@ impl CsvFile {
     }
 
     /// The file as it was read (changed rows as they are now).
+    #[cfg(test)]
     pub fn to_bytes(&self) -> Vec<u8> {
         let mut out = if self.bom { vec![0xEF, 0xBB, 0xBF] } else { vec![] };
         for l in &self.lines {

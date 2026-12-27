@@ -43,6 +43,7 @@ pub fn inst_fc(hp: bool, x: f32) -> f32 {
 
 /// `InstFxLPF` / `InstFxHPF::updateParameter` for the knob `a` and PARAM `p` in 8-bit steps:
 /// (share of the filtered sound, cutoff, resonance).
+#[cfg(test)]
 pub fn inst_law(hp: bool, a: f32, p: f32) -> (f32, f32, f32) {
     if a < 4.0 {
         return (0.0, if hp { 61.0 } else { 12000.0 }, 1.44);
@@ -224,44 +225,6 @@ impl Sweep {
     }
 }
 
-#[derive(Clone, Copy, Default)]
-struct Bq {
-    b: [f32; 3],
-    a: [f32; 2],
-    z: [[f32; 2]; 2],
-}
-
-impl Bq {
-    /// Second-order low-pass (`hp` false) or high-pass at `fc` with resonance `q`.
-    fn set(&mut self, rate: f32, fc: f32, q: f32, hp: bool) {
-        let w = std::f32::consts::TAU * (fc / rate).clamp(0.0005, 0.45);
-        let (s, c) = w.sin_cos();
-        let alpha = s / (2.0 * q.max(0.05));
-        let a0 = 1.0 + alpha;
-        self.b = if hp { [(1.0 + c) / 2.0 / a0, -(1.0 + c) / a0, (1.0 + c) / 2.0 / a0] } else { [(1.0 - c) / 2.0 / a0, (1.0 - c) / a0, (1.0 - c) / 2.0 / a0] };
-        self.a = [-2.0 * c / a0, (1.0 - alpha) / a0];
-    }
-
-    /// Band-pass (constant peak) at `fc`.
-    fn band(&mut self, rate: f32, fc: f32, q: f32) {
-        let w = std::f32::consts::TAU * (fc / rate).clamp(0.0005, 0.45);
-        let (s, c) = w.sin_cos();
-        let alpha = s / (2.0 * q.max(0.05));
-        let a0 = 1.0 + alpha;
-        self.b = [alpha / a0, 0.0, -alpha / a0];
-        self.a = [-2.0 * c / a0, (1.0 - alpha) / a0];
-    }
-
-    #[inline]
-    fn run(&mut self, ch: usize, x: f32) -> f32 {
-        let z = &mut self.z[ch];
-        let y = self.b[0] * x + z[0];
-        z[0] = self.b[1] * x + z[1] - self.a[0] * y;
-        z[1] = self.b[2] * x - self.a[1] * y;
-        y
-    }
-}
-
 /// rekordbox's CFX FILTER blend (`ColorFxFilterDjm900NXS2::processEffectConcrete`
 /// 0x1029d2658) for COLOR `c` (0..255): the gains of the low-pass, the dry sound and the
 /// high-pass.
@@ -360,11 +323,6 @@ impl NxsFilter {
         self.lp.c = crate::fx_core::make_lpf2(lfc as f64, d as f64, g as f64, rate);
     }
 
-    /// The dry sound passes untouched (the knob rests in the centre and the gains are there).
-    pub fn dry(&self) -> bool {
-        !self.c.moving() && (126..131).contains(&self.c.cur) && self.g == [0.0, 1.0, 0.0]
-    }
-
     pub fn process(&mut self, buf: &mut [f32], c: i32, p: i32, rate: u32) {
         if rate != self.rate {
             self.rate = rate;
@@ -453,6 +411,7 @@ pub fn fc_tables() -> Option<&'static FcTables> {
 }
 
 /// The tables, reading them now if need be (tests, the interface).
+#[cfg(test)]
 pub fn fc_tables_now() -> Option<&'static FcTables> {
     FC_TABLES.get_or_init(read_fc_tables).as_ref()
 }
@@ -735,8 +694,6 @@ impl InstFilter {
         }
     }
 }
-
-const ECHO_LEN: usize = 24000;
 
 /// DUB ECHO's settings for COLOR `c` and PARAM `p` (8-bit), as `ColorFxDubEcho::
 /// onCfxKnobValueChanged` 0x1029ad784 hands them to its two `DubEchoCore`s: (input level, delay
@@ -1024,14 +981,11 @@ pub struct Cfx {
     kind: u8,
     /// COLOR in use, moving toward the knob.
     color: f32,
-    lp: Bq,
-    hp: Bq,
-    band: Bq,
+    band: [[f32; 2]; 2],
     seed: u32,
     hold: [f32; 2],
     hold_n: f32,
     delay: Vec<f32>,
-    w: usize,
     fb_lp: [f32; 2],
     made: (f32, f32, u32),
     /// PITCH: rekordbox's pitch shifter (`fx_core`) and the rate it is set up for.
@@ -1060,13 +1014,11 @@ pub struct Cfx {
 impl Cfx {
     pub fn new() -> Cfx {
         warm_tables();
-        Cfx { kind: 0, color: 0.5, lp: Bq::default(), hp: Bq::default(), band: Bq::default(), seed: 0x1234_5678, hold: [0.0; 2], hold_n: 0.0, delay: Vec::new(), w: 0, fb_lp: [0.0; 2], made: (-1.0, -1.0, 0), ps: crate::fx_core::PitchShifter::new(48000.0), ps_rate: 48000, space: crate::cfx_space::Space::new(), gc: crate::cfx_space::GateComp::new(), flt: NxsFilter::new(), inst: InstFilter::new(InstKind::Lpf), sc: crate::fx_core::ShiftInt::new(128, 0.33333, 48000.0), sp: crate::fx_core::ShiftInt::new(128, 0.33333, 48000.0), dub: [DubCore::new(), DubCore::new()], dub_peak: 0.0, jet: TapeEcho::new(4096), jet_g: [crate::fx_core::SmoothF::new(1.0, 3.3333, 48000.0), crate::fx_core::SmoothF::new(0.0, 3.3333, 48000.0)], sweep: Sweep::new() }
+        Cfx { kind: 0, color: 0.5, band: [[0.0; 2]; 2], seed: 0x1234_5678, hold: [0.0; 2], hold_n: 0.0, delay: Vec::new(), fb_lp: [0.0; 2], made: (-1.0, -1.0, 0), ps: crate::fx_core::PitchShifter::new(48000.0), ps_rate: 48000, space: crate::cfx_space::Space::new(), gc: crate::cfx_space::GateComp::new(), flt: NxsFilter::new(), inst: InstFilter::new(InstKind::Lpf), sc: crate::fx_core::ShiftInt::new(128, 0.33333, 48000.0), sp: crate::fx_core::ShiftInt::new(128, 0.33333, 48000.0), dub: [DubCore::new(), DubCore::new()], dub_peak: 0.0, jet: TapeEcho::new(4096), jet_g: [crate::fx_core::SmoothF::new(1.0, 3.3333, 48000.0), crate::fx_core::SmoothF::new(0.0, 3.3333, 48000.0)], sweep: Sweep::new() }
     }
 
     fn reset(&mut self) {
-        self.lp.z = [[0.0; 2]; 2];
-        self.hp.z = [[0.0; 2]; 2];
-        self.band.z = [[0.0; 2]; 2];
+        self.band = [[0.0; 2]; 2];
         self.delay.iter_mut().for_each(|v| *v = 0.0);
         self.fb_lp = [0.0; 2];
         self.hold = [0.0; 2];
@@ -1355,7 +1307,7 @@ impl Cfx {
                     let co = crate::fx_core::iir_bpf2(fc.min(0.45 * r) as f64, q as f64, r as f64);
                     for f in buf[n * 2..end * 2].chunks_exact_mut(2) {
                         let x = self.noise();
-                        let y = crate::fx_core::bq(&co, &mut self.band.z[0], x) * level;
+                        let y = crate::fx_core::bq(&co, &mut self.band[0], x) * level;
                         f[0] += y;
                         f[1] += y;
                     }

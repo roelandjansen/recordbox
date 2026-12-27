@@ -146,6 +146,7 @@ impl UsbSettings {
     /// The settings to write to a drive: where the drive already has a valid file (right
     /// length and checksum), its bytes are kept and only the fields Recordbox lets you set
     /// (Preferences > DJ System) are written over them, so values set elsewhere survive.
+    #[allow(dead_code)] // for the tests and c/tests/rustref
     pub fn merged_onto_drive(&self, pioneer_dir: &std::path::Path) -> UsbSettings {
         let mut out = self.clone().normalized();
         let read = |name: &str, len: usize, whole: bool| -> Option<Vec<u8>> {

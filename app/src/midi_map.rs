@@ -776,6 +776,7 @@ impl OutQueue {
     pub fn pop(&mut self) -> Option<[u8; 3]> {
         self.items.pop_front().map(|x| x.1)
     }
+    #[cfg(test)]
     pub fn len(&self) -> usize {
         self.items.len()
     }
@@ -810,6 +811,7 @@ impl Blinker {
         self.items.retain(|i| i.0 != code);
         n != self.items.len()
     }
+    #[cfg(test)]
     pub fn is_blinking(&self, code: u16) -> bool {
         self.items.iter().any(|i| i.0 == code)
     }

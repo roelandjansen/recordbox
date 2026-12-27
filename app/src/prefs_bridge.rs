@@ -437,12 +437,6 @@ pub fn hide_deck_info(app: &App) -> bool {
     app.performance() && app.prefs.rb.hide_deck_info
 }
 
-/// View > Layout > Effect Panel: the FX panel's height with the rows it shows (the Beat FX row
-/// is 1 + 49 pt and 3 pt of black before the Sound Color FX row of 24 pt; 1 pt closes it).
-pub fn fx_panel_height(app: &App) -> f32 {
-    crate::ui_fx::fx_h(app)
-}
-
 // ------------------------------------------------------------------ Advanced
 
 /// Advanced > Browse > Library Protection: edits of the library are refused with rekordbox's

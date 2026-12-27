@@ -313,6 +313,7 @@ pub fn run_export(mut req: ExportRequest, progress: &dyn Fn(Progress), cancel: &
 }
 
 /// Extensions of a track's analysis files (.3EX is rekordbox 7's, carried over when present).
+#[allow(dead_code)] // for the tests and c/tests/rustref
 pub const ANLZ_EXTS: [&str; 4] = ["DAT", "EXT", "2EX", "3EX"];
 
 #[cfg(test)]

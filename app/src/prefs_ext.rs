@@ -518,8 +518,10 @@ pub fn set_stream_opts(p: &Prefs) {
 /// (the audio callback reads it for every click).
 pub static CLICK_SOUND: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 /// Pitch of "Click Sound 01", "02" and "03".
+#[cfg(test)]
 pub const CLICK_HZ: [f32; 3] = [1500.0, 1000.0, 2200.0];
 
+#[cfg(test)]
 pub fn click_hz() -> f32 {
     CLICK_HZ[(CLICK_SOUND.load(std::sync::atomic::Ordering::Relaxed) as usize).min(2)]
 }
@@ -666,7 +668,6 @@ pub struct AudioCaps {
 }
 
 pub const COMMON_RATES: [u32; 6] = [44100, 48000, 88200, 96000, 176400, 192000];
-pub const BUFFER_SIZES: [u32; 7] = [64, 128, 256, 512, 1024, 2048, 4096];
 
 /// Ask a device (None: the default output) what it offers. Device queries can block on some
 /// systems, so this runs on its own thread and gives up after `timeout`.

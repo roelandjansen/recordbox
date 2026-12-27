@@ -3,7 +3,7 @@
 //! Sequence Load. After rekordbox 7.2.19 (checks/re-7.2.19/pads-sampler-automix.md, B and D5).
 
 use crate::app::*;
-use crate::sampler::{self, MODE_LOOP, PADS};
+use crate::sampler::{self, PADS};
 use crate::sequencer::PATTERNS;
 use eframe::egui::Color32;
 
@@ -531,10 +531,6 @@ impl App {
         self.sampler_pad_down(pad, 1.0, shift, false);
     }
 
-    /// A slot's play mode for labels: is it a loop sample.
-    pub fn sampler_is_loop(&self, idx: usize) -> bool {
-        sampler::SAMPLER.lock().as_ref().and_then(|e| e.clip(idx % PADS, idx / PADS).map(|c| c.mode & MODE_LOOP != 0)).unwrap_or(false)
-    }
 }
 
 #[cfg(test)]

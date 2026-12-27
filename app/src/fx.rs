@@ -283,6 +283,7 @@ impl UnitParams {
 
 /// rekordbox's feedback law for the echo family's FEEDBACK knob: the left half runs from 0
 /// to the centre value, the right half from there to 1.
+#[cfg(test)]
 pub fn fb_law(k: f32, centre: f32) -> f32 {
     let k = k.clamp(0.0, 1.0);
     if k < 0.5 { 2.0 * centre * k } else { centre + (1.0 - centre) * 2.0 * (k - 0.5) }
@@ -855,6 +856,7 @@ pub fn reverb_rt60_ms(p: f32) -> f32 {
 /// Single-mode REVERB's DECAY (`SingleBeatFxReverb::getDynamicParameter` 0x102a11c74): the
 /// knob's percent `d` (1..50..100, read as ROOM SIZE is) gives the time to -60 dB in seconds
 /// (1.53 s at 1 %, 8.7 s at 50 %, 101 s at 100 %); ROOM SIZE alone sets the size.
+#[cfg(test)]
 pub fn reverb_decay_secs(d: f32) -> f32 {
     let d = d.clamp(1.0, 100.0);
     let d2 = d * d;
@@ -955,13 +957,6 @@ fn svf(s: &mut [f32; 2], x: f32, g: f32, k: f32) -> (f32, f32, f32) {
     (v2, v1, x - k * v1 - v2)
 }
 
-/// Through up to 1.5, then rounded off toward 2.5.
-#[inline]
-fn sat(x: f32) -> f32 {
-    let a = x.abs();
-    if a <= 1.5 { x } else { x.signum() * (1.5 + (a - 1.5) / (1.0 + (a - 1.5))) }
-}
-
 /// Beat FX FILTER's coefficient tables at `rate` (`LFOFilterCore::CoefficientTable`
 /// 0x1029d5c84): for each of rekordbox's 129 cutoffs (read from the installed rekordbox; the
 /// every-8th-step knots above without it) the cutoff is pre-warped once ((fs / pi) tan(pi
@@ -1016,13 +1011,6 @@ fn guard(x: f32) -> f32 {
 #[inline]
 fn svf_g(fc: f32, rate: f32) -> f32 {
     (PI * (fc / rate).clamp(0.0002, 0.45)).tan()
-}
-
-/// First-order sections as rekordbox's `IirFilter::calcCoef*1stOrder` (bilinear): b0, b1, a1.
-#[inline]
-fn one_pole(fc: f32, rate: f32, hp: bool) -> [f32; 3] {
-    let k = (PI * (fc / rate).min(0.319)).tan();
-    if hp { [1.0 / (1.0 + k), -1.0 / (1.0 + k), (k - 1.0) / (k + 1.0)] } else { [k / (1.0 + k), k / (1.0 + k), (k - 1.0) / (k + 1.0)] }
 }
 
 /// What the echo core does this block.
@@ -1796,14 +1784,6 @@ impl Slot {
             self.push(il + el * e.fb, ir + er * e.fb);
         }
         (el, er)
-    }
-
-    #[inline]
-    fn noise(&mut self) -> f32 {
-        self.seed ^= self.seed << 13;
-        self.seed ^= self.seed >> 17;
-        self.seed ^= self.seed << 5;
-        (self.seed as f32 / u32::MAX as f32) * 2.0 - 1.0
     }
 
     /// `multi`: a multi-mode slot (or a PAD FX pad), whose inner settings rekordbox derives
@@ -3679,6 +3659,7 @@ impl Rack {
         }
     }
 
+    #[cfg(test)]
     pub fn prepare_rev(&mut self) {
         for u in self.units.iter_mut() {
             let p = u.params;

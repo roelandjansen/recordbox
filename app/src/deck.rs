@@ -430,11 +430,13 @@ pub fn motorized_jog_device(name: &str) -> bool {
 /// means every error counts. A deck master's play head keeps its constructor's -1.0
 /// (`DjSyncMasterBehavior` never sets it), so for decks only the 0.01 beat rule of
 /// `shouldJumpForSyncBeat` remains.
+#[cfg(test)]
 pub fn jump_threshold_deviation(beats: f64, bpm: f64, threshold_ms: f64) -> bool {
     threshold_ms < 0.0 || beats.abs() * 60000.0 / bpm.max(1e-9) > threshold_ms
 }
 
 /// The jump threshold of a deck master's play head (ms; negative: none).
+#[cfg(test)]
 pub const DECK_MASTER_JUMP_THRESHOLD_MS: f64 = -1.0;
 
 /// How far the follower's beats are from the master's, -0.5 .. 0.5 (positive: ahead), with
@@ -632,9 +634,6 @@ pub fn crossfader_curve(pos: f32, bank: u8) -> (f32, f32) {
     (g(i), g(1023.0 - i))
 }
 
-/// Headroom labels of the internal mixer, by stored value 1..8.
-pub const HEADROOM_LABELS: [&str; 8] = ["NONE", "-3dB", "-6dB", "-9dB", "-12dB", "-15dB", "-18dB", "-21dB"];
-
 /// The gain the Headroom setting (1..8, default 4 = -9 dB) puts on every channel's trim.
 /// rekordbox hands the mixer `9 - 3 * (value - 1)` dB (`MainComponent::changeListenerCallback`
 /// to `DjMixerUnit::adjustGain`) on top of a trim table whose centre is -8.79 dB, so NONE is
@@ -780,18 +779,6 @@ pub const CUE_HELD: u8 = 4;
 
 impl App {
     // ------------------------------------------------------------------ transport
-    /// 1 paused, 2 playing, 3 standing at the cue point, 4 CUE held (cue sampler).
-    pub fn play_status(&self) -> u8 {
-        if self.deck.cue_preview {
-            CUE_HELD
-        } else if self.playing() {
-            PLAYING
-        } else if self.deck.audio.is_some() && (self.pos() - self.deck.cue_point).abs() < 0.01 {
-            CUED
-        } else {
-            PAUSED
-        }
-    }
 
     /// CUP (cue and play): CUE down, CUE up, then PLAY (`UiPlayer::eventCupOn`). A playing
     /// deck starts again from its cue point; a paused one sets the cue where it stands and
@@ -904,6 +891,7 @@ impl App {
 
     /// The jog ring (or the platter with vinyl mode off): a bend of `ratio` on top of the
     /// tempo, as long as it is sent (0.0 ends it). `DjEngineIF::setJogRingSpeed`.
+    #[allow(dead_code)] // not connected yet
     pub fn jog_bend(&mut self, ratio: f64) {
         let range = 1.0;
         self.deck.x.dk.jog_bend = ratio.clamp(-range, range);
@@ -915,6 +903,7 @@ impl App {
 
     /// Bend slope: the bend changes by `percent_per_ms` every millisecond until it is set
     /// to 0 (`StretchBehavior::doSetBendSlope`). `reset`: start from no bend.
+    #[allow(dead_code)] // not connected yet
     pub fn bend_slope(&mut self, percent_per_ms: f64, reset: bool) {
         let v = percent_per_ms * 0.01;
         if v != 0.0 {
@@ -1212,11 +1201,6 @@ impl App {
         if r == 0.5 { "x1/2" } else if r == 2.0 { "x2" } else { "x1" }
     }
 
-    /// The sync button's caption: BEAT SYNC, or BPM SYNC with that sync type.
-    pub fn sync_label(&self) -> &'static str {
-        if self.prefs.deck.beat_sync { "BEAT SYNC" } else { "BPM SYNC" }
-    }
-
     /// (the master's tempo as it plays, the active deck's own BPM where it stands)
     fn sync_bpms(&self) -> (f64, f64) {
         let m = self.px.master.min(3);
@@ -1262,21 +1246,6 @@ impl App {
     }
 
     // ------------------------------------------------------------------ tempo
-    /// The tempo slider's position, -1 (top, faster... no: slower) .. 1: rekordbox's slider
-    /// is `-tempo % / range`, so the top of its travel is slower, as on a player.
-    pub fn tempo_slider(&self) -> f64 {
-        (-self.deck.x.tempo_adj / self.tempo_range()).clamp(-1.0, 1.0)
-    }
-
-    /// Set the tempo from the slider (`VirtualDeckPanel::applyTempoSliderValue`).
-    pub fn set_tempo_slider(&mut self, s: f64) {
-        if self.sync_follower() {
-            self.toast_err("Invalid operation. In Sync mode, Tempo Slider is only available for Master Deck.");
-            return;
-        }
-        self.deck.x.tempo_adj = -s.clamp(-1.0, 1.0) * self.tempo_range();
-        self.push_deck_controls();
-    }
 
     /// Drag on the BPM value: `steps` of 0.02 BPM, inside the tempo range (rekordbox's
     /// `BpmLabel::setRangeByTempo(range, 0.02)`).
@@ -1496,130 +1465,6 @@ pub fn platter_hook(app: &mut App, ui: &mut egui::Ui, n: u8, c: egui::Pos2, radi
         if let Some(dst) = (0..app.deck_count()).find(|d| *d != n && rects[*d as usize].contains(pp)) {
             app.with_deck(dst, |a| a.instant_double_from(n));
         }
-    }
-}
-
-/// Preferences > Controller > Deck: the cards of this file (rekordbox's titles and labels).
-pub fn prefs_deck(app: &mut App, ui: &mut egui::Ui) {
-    use crate::ui_kit::{card, note, radio, sub, toggle};
-    let mut changed = false;
-    let p = &mut app.prefs.deck;
-    card(ui, "Needle Lock", |ui| {
-        for (on, label) in [(true, "Lock"), (false, "Unlock")] {
-            if radio(ui, p.needle_lock == on, label) {
-                p.needle_lock = on;
-                changed = true;
-            }
-        }
-    });
-    card(ui, "Vinyl Speed Adjust", |ui| {
-        for (title, vals) in [("Touch/Brake", &mut p.vinyl_brake), ("Release/Start", &mut p.vinyl_start)] {
-            sub(ui, title);
-            for (i, label) in ["Deck1,3", "Deck2,4"].iter().enumerate() {
-                let mut t = vals[i] as f32 / 255.0;
-                let ms = vinyl_ms(vals[i]);
-                crate::ui_kit::line(ui, &format!("{label}: {} ({})", vals[i], if ms >= 1000.0 { format!("{:.2} s", ms / 1000.0) } else { format!("{ms:.0} ms") }));
-                if crate::ui_kit::slider(ui, &mut t).changed() {
-                    vals[i] = (t * 255.0).round() as u8;
-                    changed = true;
-                }
-            }
-        }
-    });
-    card(ui, "JOG", |ui| {
-        sub(ui, "JOG Rotation Speed");
-        for (v, label) in [(false, "33rpm"), (true, "45rpm")] {
-            if radio(ui, p.jog_45 == v, label) {
-                p.jog_45 = v;
-                changed = true;
-            }
-        }
-    });
-    card(ui, "BEAT/BPM SYNC", |ui| {
-        sub(ui, "Sync Type");
-        for (v, label) in [(true, "BEAT SYNC"), (false, "BPM SYNC")] {
-            if radio(ui, p.beat_sync == v, label) {
-                p.beat_sync = v;
-                changed = true;
-            }
-        }
-        changed |= toggle(ui, &mut p.multi_bpm_sync, "Half / double tempo sync (x1/2, x2)");
-    });
-    card(ui, "Quantize", |ui| {
-        sub(ui, "Setting");
-        for (v, label) in [(false, "Each Deck / Sampler Deck"), (true, "All Decks")] {
-            if radio(ui, p.quantize_one_go == v, label) {
-                p.quantize_one_go = v;
-                changed = true;
-            }
-        }
-        sub(ui, "Beat value");
-        for (i, label) in ["SNAP", "HOT CUE", "LOOP/SAMPLER(LOOP)", "REVERSE"].iter().enumerate() {
-            crate::ui_kit::labeled(ui, label, |ui| {
-                let names = ["1/16", "1/8", "1/4", "1/2", "1/1"];
-                let cur = (p.quantize_units[i].clamp(2, 6) - 2) as usize;
-                crate::ui_kit::combo(("qunit", i), 90.0, names[cur], 12.0).show_ui(ui, |ui| {
-                    for (k, name) in names.iter().enumerate() {
-                        if ui.selectable_label(k == cur, *name).clicked() {
-                            p.quantize_units[i] = k as u8 + 2;
-                            changed = true;
-                        }
-                    }
-                });
-            });
-        }
-        note(ui, "With Q on: cue points are set on the SNAP value, hot cues are called on the HOT CUE value, loops start on the LOOP value and reverse turns on the REVERSE value.");
-    });
-    if changed {
-        if app.prefs.deck.quantize_one_go {
-            // "All Decks": every deck takes the Q state in force (`setQuantizeOnIfAny`).
-            let any = app.prefs.quantize || app.px.parked_quantize.iter().take(app.deck_count() as usize).any(|q| *q);
-            app.prefs.quantize = any;
-            app.px.parked_quantize = [any; 4];
-        }
-        app.poll_decks();
-        app.save_prefs();
-    }
-}
-
-/// Preferences > Controller > Mixer: EQ Type, CROSSFADER Curve and Output Level > Headroom.
-pub fn prefs_mixer(app: &mut App, ui: &mut egui::Ui) {
-    use crate::ui_kit::{card, radio, sub};
-    let mut changed = false;
-    let p = &mut app.prefs.deck;
-    card(ui, "EQ Type", |ui| {
-        for (v, label) in [(true, "DJM-900NXS"), (false, "DJM-900NXS2")] {
-            if radio(ui, p.eq_nxs == v, label) {
-                p.eq_nxs = v;
-                changed = true;
-            }
-        }
-    });
-    card(ui, "CROSSFADER Curve", |ui| {
-        let mut t = p.crossfader_curve as f32 / 32.0;
-        crate::ui_kit::line(ui, &format!("{} (0: the two sides blend over the whole travel; 32: each side is at full level until the far end)", p.crossfader_curve));
-        if crate::ui_kit::slider(ui, &mut t).changed() {
-            p.crossfader_curve = (t * 32.0).round() as u8;
-            changed = true;
-        }
-    });
-    card(ui, "Output Level", |ui| {
-        sub(ui, "Headroom");
-        let cur = (p.headroom.clamp(1, 8) - 1) as usize;
-        crate::ui_kit::combo_row(ui, 22.0, |ui| {
-            crate::ui_kit::combo("headroom", 160.0, HEADROOM_LABELS[cur], 12.0).show_ui(ui, |ui| {
-                for (k, name) in HEADROOM_LABELS.iter().enumerate() {
-                    if ui.selectable_label(k == cur, *name).clicked() {
-                        p.headroom = k as u8 + 1;
-                        changed = true;
-                    }
-                }
-            });
-        });
-    });
-    if changed {
-        app.poll_decks();
-        app.save_prefs();
     }
 }
 

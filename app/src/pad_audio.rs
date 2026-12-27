@@ -146,10 +146,6 @@ impl CensorAudio {
         }
     }
 
-    pub fn armed(&self) -> bool {
-        self.ring.is_some()
-    }
-
     /// Called once per output frame with the frame the deck read at `pos` (source frames).
     #[inline]
     pub fn sound(&mut self, pos: f64, l: &mut f32, r: &mut f32, rate: u32) {

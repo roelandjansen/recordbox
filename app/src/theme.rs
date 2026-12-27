@@ -243,7 +243,6 @@ pub const ON_ACCENT: Tc = fixed(0xFFFFFF);
 /// The accent blue (0x03000015, 0x03000023, …: the same in both).
 pub const BLUE: Tc = fixed(0x1473EB);
 pub const BEAT_BLUE: Tc = fixed(0x007DE1);
-pub const SELECT: Tc = fixed(0x294C6A);
 /// Selected row in rekordbox's browser (tree and track list), sampled from the references.
 /// Not themed: `ListViewer::paintRowBackground` fills selected rows with fixed constants.
 pub const ROW_SEL: Tc = fixed(0x294C6A);
@@ -269,7 +268,6 @@ pub const CAUTION_TX: Color32 = hex(0xE04848);
 pub const WAVE_LOW: Color32 = hex(0x0055E1);
 pub const WAVE_MID: Color32 = hex(0xFFA202);
 pub const WAVE_HIGH: Color32 = hex(0xF4EAD5);
-pub const WAVE_BLUE: Color32 = hex(0x1E78FF);
 
 pub fn label_color(i: u8) -> Color32 {
     let c = crate::model::COLOR_RGB[(i as usize).min(8)];

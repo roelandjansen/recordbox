@@ -87,12 +87,14 @@ fn api() -> Option<&'static Api> {
 }
 
 /// Whether MP3s are decoded with rekordbox's library for vocal detection.
+#[cfg(test)]
 pub fn available() -> bool {
     std::env::var("PREPDECK_VOCAL_MP3").map(|v| v != "own").unwrap_or(true) && api().is_some()
 }
 
 /// 16-bit interleaved stereo and sample rate of an MP3, on rekordbox's timeline.
 /// None when the library is not usable or the file does not decode.
+#[cfg(test)]
 pub fn decode(path: &str) -> Option<(Vec<i16>, u32)> {
     if !available() {
         return None;
@@ -109,6 +111,7 @@ pub fn library_loads() -> bool {
 /// without an error, or the one error is a last frame cut off by the end of the file (which
 /// takes its length of silence, as in rekordbox). Other damaged files are left to the decoder
 /// that keeps going past bad frames. Independent of PREPDECK_VOCAL_MP3.
+#[cfg(test)]
 pub fn decode_clean(path: &str) -> Option<(Vec<i16>, u32)> {
     decode_for_reader(path, false).map(|(pcm, rate, _)| (pcm, rate))
 }

@@ -236,6 +236,7 @@ impl Engine {
     }
 
     /// The sampler's beat clock (beats since it was last set).
+    #[cfg(test)]
     pub fn clock(&self) -> f64 {
         self.clock
     }
@@ -384,9 +385,6 @@ impl Engine {
     /// Peak of a pad since the last call (for its level meter), and of the sampler's output.
     pub fn take_pad_peak(&mut self, pad: usize) -> f32 {
         std::mem::take(&mut self.voices[pad % PADS].peak)
-    }
-    pub fn take_peak(&mut self) -> [f32; 2] {
-        std::mem::take(&mut self.peak)
     }
 
     /// Add the sampler to `out` (interleaved stereo) and, with CUE on, to the headphones.

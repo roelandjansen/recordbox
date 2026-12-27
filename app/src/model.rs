@@ -94,6 +94,7 @@ pub fn key_from_pitch(pc: i32, minor: bool) -> i32 {
 }
 
 /// Inverse of key_from_pitch.
+#[cfg(test)]
 pub fn key_to_pitch(k: i32) -> (i32, bool) {
     if k < 12 {
         let fifths = (k - 7 + 3).rem_euclid(12);
@@ -153,8 +154,10 @@ pub fn hotcue_default_color(slot: i32, is_loop: bool) -> u8 {
 
 /// Device (CDJ/XDJ) palette used for hot cue RGB in exported analysis files; it differs from
 /// the desktop palette above (rekordbox-rea RF-05, device slot +0x170).
+#[allow(dead_code)] // for the tests and c/tests/rustref
 pub const DEVICE_PALETTE: [u32; 64] = [0x0000FF, 0x001CFF, 0x0038FF, 0x0054FF, 0x0070FF, 0x008CFF, 0x00A8FF, 0x00C4FF, 0x00E0FF, 0x00FFFF, 0x00FFE8, 0x00FFD1, 0x00FFBA, 0x00FFA3, 0x00FF8C, 0x00FF75, 0x00FF5E, 0x00FF47, 0x00FF30, 0x00FF1A, 0x00FF00, 0x1AFF00, 0x33FF00, 0x4DFF00, 0x66FF00, 0x80FF00, 0x99FF00, 0xB3FF00, 0xCCFF00, 0xE6FF00, 0xFFFF00, 0xFFE800, 0xFFD100, 0xFFBA00, 0xFFA300, 0xFF8C00, 0xFF7500, 0xFF5E00, 0xFF4700, 0xFF3000, 0xFF1A00, 0xFF0000, 0xFF0017, 0xFF002E, 0xFF0045, 0xFF005C, 0xFF0073, 0xFF008A, 0xFF00A1, 0xFF00B8, 0xFF00CF, 0xFF00E6, 0xFF00FF, 0xE600FF, 0xCC00FF, 0xB300FF, 0x9900FF, 0x8000FF, 0x6600FF, 0x4D00FF, 0x3300FF, 0x1A00FF, 0x000000, 0xFFFFFF];
 
+#[allow(dead_code)] // for the tests and c/tests/rustref
 pub fn device_rgb(idx: u8) -> [u8; 3] {
     let v = if (1..=64).contains(&idx) { DEVICE_PALETTE[idx as usize - 1] } else { DEVICE_PALETTE[21] };
     [(v >> 16) as u8, (v >> 8) as u8, v as u8]
@@ -420,11 +423,6 @@ impl BeatGrid {
             }
         }
         out
-    }
-    /// Snap a time to the nearest beat (for quantize).
-    pub fn snap(&self, t: f64, duration: f64) -> f64 {
-        let beats = self.beats(duration);
-        nearest_beat(&beats, t).map(|b| b.time).unwrap_or(t)
     }
     /// The grid at double tempo, following rekordbox's traced `bpmToDouble`: every beat stays
     /// and one is added halfway to the next; beat numbers map 1→1, 2→3, 3→1, 4→3. Where the

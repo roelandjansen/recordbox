@@ -341,11 +341,6 @@ pub fn paint_check_at(p: &egui::Painter, min: egui::Pos2, t: f32, on: bool, enab
     }
 }
 
-/// The switch alone: 32 x 16 pt pill, 12.5 pt white knob.
-pub fn paint_toggle(p: &egui::Painter, r: Rect, on: bool, enabled: bool) {
-    paint_pill(p, pos2(r.min.x, r.center().y - CTL / 2.0), ROW_H, on, enabled, false);
-}
-
 /// Switch with its label, inside a row. Returns true when it was switched.
 pub fn toggle_raw(ui: &mut Ui, on: &mut bool, label: &str) -> bool {
     let en = ui.is_enabled();
@@ -397,43 +392,6 @@ fn caption_h(g: &egui::Galley) -> f32 {
     crate::prefs_font::height(g, CTL)
 }
 
-/// A switch that cannot be changed here: drawn in the state it really is in; hovering gives
-/// the reason and a click returns true so the caller can say it.
-pub fn toggle_locked(ui: &mut Ui, on: bool, label: &str, why: &str) -> bool {
-    row(ui, 16.0, |ui| {
-        let g = label_galley(ui, label, 14.0, WHITE.c(), -0.21);
-        let gh = caption_h(&g);
-        let (r, resp) = ui.allocate_exact_size(vec2(37.0 + g.size().x, gh.max(16.0)), Sense::click());
-        paint_pill(ui.painter(), pos2(r.min.x, r.center().y - CTL / 2.0), ROW_H, on, true, false);
-        ui.painter().galley(pos2(r.min.x + 37.0, r.center().y - gh / 2.0), g, WHITE.c());
-        resp.on_hover_text(why).clicked()
-    })
-}
-
-/// A checkbox for something Recordbox does not have: greyed and not ticked, with the reason
-/// on hover. Inside a row.
-pub fn checkbox_off_raw(ui: &mut Ui, label: &str, why: &str) -> Response {
-    let g = label_galley(ui, label, 14.0, faded(WHITE.c(), false, 0.5), 0.1);
-    let gh = caption_h(&g);
-    let (r, resp) = ui.allocate_exact_size(vec2(21.0 + g.size().x, gh.max(16.0)), Sense::hover());
-    paint_check_at(ui.painter(), pos2(r.min.x, r.center().y - CTL / 2.0), CTL, false, false);
-    ui.painter().galley(pos2(r.min.x + 21.0, r.center().y - gh / 2.0), g, WHITE.c());
-    resp.on_hover_text(why)
-}
-
-pub fn checkbox_off(ui: &mut Ui, label: &str, why: &str) {
-    row(ui, 16.0, |ui| {
-        checkbox_off_raw(ui, label, why);
-    });
-}
-
-/// A radio button that cannot be chosen: greyed, with the reason on hover.
-pub fn radio_off(ui: &mut Ui, on: bool, label: &str, why: &str) {
-    row(ui, 16.0, |ui| {
-        ui.add_enabled_ui(false, |ui| radio_raw(ui, on, label)).inner.on_disabled_hover_text(why);
-    });
-}
-
 /// Continuous slider (Audio page): 516 pt track 62 pt from the card's left, 5 x 20 pt handle.
 /// `t` is 0..=1. Returns true while it is being moved.
 pub fn slider(ui: &mut Ui, t: &mut f32) -> Response {
@@ -456,22 +414,13 @@ pub fn slider(ui: &mut Ui, t: &mut f32) -> Response {
 }
 
 /// A slider's track and handle as rekordbox draws them: the track is the middle fifth of the
-/// height (#0F0F0F), the handle a 5 pt wide bar from `x`, white at 0.9 (full when the pointer
-/// is on it).
-pub fn paint_slider(p: &egui::Painter, track: Rect, x: f32, enabled: bool, hot: bool) {
-    paint_slider_t(p, track, x, enabled, hot as u8 as f32);
-}
-
-/// `paint_slider` with the handle's light as an amount (0..1, eased by `ui_feel::hot`).
+/// height (#0F0F0F), the handle a 5 pt wide bar from `x`, white at 0.9 to full by `hot`, the
+/// handle's light as an amount (0..1, eased by `ui_feel::hot`).
 pub fn paint_slider_t(p: &egui::Painter, track: Rect, x: f32, enabled: bool, hot: f32) {
     let h = track.height();
     p.rect_filled(Rect::from_min_size(pos2(track.min.x, track.min.y + (0.4 * h).round()), vec2(track.width(), (0.2 * h).round())), 0.0, faded(gy(0x0F0F0F), enabled, 0.3));
     let a = if !enabled { 0.35 } else if hot >= 1.0 { 1.0 } else if hot <= 0.0 { 0.9 } else { 0.9 + 0.1 * hot };
     p.rect_filled(Rect::from_min_size(pos2(x, track.min.y), vec2(5.0, h)), 0.0, WHITE.gamma_multiply(a));
-}
-
-pub fn paint_radio(p: &egui::Painter, c: egui::Pos2, on: bool, enabled: bool) {
-    paint_radio_at(p, pos2(c.x - CTL / 2.0, c.y - CTL / 2.0), ROW_H, on, enabled);
 }
 
 /// 16 pt radio button with its label 21 pt from its left edge. True when clicked.
@@ -605,41 +554,6 @@ pub fn labeled<R>(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui) -> R) -> R
         crate::prefs_font::draw(ui, r, label, 16.0, false, if en { WHITE.c() } else { OFF.c() }, Just::Left);
         add(ui)
     })
-}
-
-/// Slider with `max + 1` positions: 4 pt track, 5 x 20 pt handle, "Small"/"Large" under it.
-pub fn step_slider(ui: &mut Ui, v: &mut u32, max: u32, lo: &str, hi: &str) -> bool {
-    let mut changed = false;
-    let (track_w, handle_w) = (504.0_f32, 5.0_f32);
-    row_at(ui, Kind::Ctl, 20.0, 94.0, |ui| {
-        let w = track_w.min(ui.available_width() - 20.0);
-        let (r, resp) = ui.allocate_exact_size(vec2(w, 20.0), Sense::click_and_drag());
-        if let Some(p) = resp.interact_pointer_pos() {
-            let t = ((p.x - r.min.x - handle_w / 2.0) / (w - handle_w)).clamp(0.0, 1.0);
-            let n = (t * max as f32).round() as u32;
-            if n != *v {
-                *v = n;
-                changed = true;
-            }
-        }
-        let x = r.min.x + (*v).min(max) as f32 / max.max(1) as f32 * (w - handle_w);
-        // (Each step is a jump: the handle glides to it.)
-        let x = crate::ui_feel::shown(resp.id, x, true);
-        crate::ui_feel::grab_cursor(&resp);
-        paint_slider_t(ui.painter(), r, x, true, crate::ui_feel::hot(&resp));
-    });
-    ui.add_space(12.0);
-    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 12.0), Sense::hover());
-    ui.add_space(1.0);
-    let w = track_w.min(r.width() - 114.0);
-    // (Labels 84 .. 334 and 338 .. 588 pt, Font(14), top left and top right.)
-    crate::prefs_font::draw(ui, Rect::from_min_size(pos2(r.min.x + 89.0, r.min.y - 1.0), vec2(240.0, 14.0)), lo, 14.0, false, WHITE.c(), Just::TopLeft);
-    crate::prefs_font::draw(ui, Rect::from_min_max(pos2(r.min.x + 343.0, r.min.y - 1.0), pos2(r.min.x + 94.0 + w + 9.0, r.min.y + 13.0)), hi, 14.0, false, WHITE.c(), Just::TopRight);
-    // The next row keeps 16 pt of distance, as after a separator.
-    let mut f = flow(ui);
-    f.prev = Kind::Sep;
-    set_flow(ui, f);
-    changed
 }
 
 fn gradient(p: &egui::Painter, r: Rect, top: Color32, bot: Color32) {

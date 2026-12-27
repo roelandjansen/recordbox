@@ -1836,6 +1836,7 @@ pub(crate) struct Frame {
     pub bottom: Option<Rect>,
 }
 
+#[cfg(test)]
 pub(crate) fn frame_of(l: Layout, area: Rect, extra: f32, mixer_on: bool) -> Frame {
     frame_with(l, area, extra, mixer_on, 0.0)
 }
