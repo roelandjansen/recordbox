@@ -3,18 +3,19 @@ set -euo pipefail
 
 #
 # Compares the C code with the app's own code, byte for byte.
-# usage: tests/parity.sh PARITY_BINARY RUSTREF_BINARY TEST_DRIVE_BINARY REKORDCRATE_DATA_DIR
+# usage: tests/parity.sh PARITY_BINARY RUSTREF_BINARY TEST_DRIVE_BINARY TEST_TAGS_BINARY REKORDCRATE_DATA_DIR
 #
 
-if [[ "$#" -ne 4 ]]; then
-	printf '%s\n' "usage: parity.sh PARITY RUSTREF TEST_DRIVE DATA_DIR" >&2
+if [[ "$#" -ne 5 ]]; then
+	printf '%s\n' "usage: parity.sh PARITY RUSTREF TEST_DRIVE TEST_TAGS DATA_DIR" >&2
 	exit 2
 fi
 
 readonly C_PARITY="$1"
 readonly C_RUSTREF="$2"
 readonly C_DRIVE="$3"
-readonly C_DATA="$4"
+readonly C_TAGS="$4"
+readonly C_DATA="$5"
 
 G_TMP="$(mktemp -d)"
 trap 'rm -rf -- "${G_TMP}"' EXIT
@@ -117,6 +118,66 @@ make_notes() {
 	printf '%s\n' '{ "bg_color": 5 }' '{"bg_color":255,"new":[1,-2.5e+3,{"a":[null,true,"\u00e9"]},{},[]]}'
 	printf '%s\n' '{"all":false,"playlists":[12,-3,9223372036854775807,-9223372036854775808],"auto":true,"cues":false,"library":"a \"b\" \ud834\udd1e é\n"}'
 	printf '%s\n' '{"all":true}' '{"12":4294967295,"-3":1,"345":20}' '{}'
+}
+
+#
+# Makes one music file, unless this ffmpeg cannot make that kind
+#
+
+make_song() {
+	local L_FILE="$1"
+
+	shift
+	ffmpeg -v quiet -nostdin -y -f lavfi -i 'sine=440:d=1.3:r=44100' "$@" -metadata title='Tïtle ✓' -metadata artist=Artist \
+		-metadata album=Album -metadata genre=House -metadata comment='A comment' -metadata album_artist=AA -metadata composer=Composer \
+		-metadata date=2024-05-31 -metadata track=3/12 -metadata disc=1/2 -metadata publisher=Label -metadata grouping=Group \
+		-metadata TKEY=8A -metadata initialkey=8A -- "${L_FILE}" || rm -f -- "${L_FILE}"
+}
+
+#
+# Makes music files: those of the test, and if ffmpeg is there, some of a real program
+#
+
+make_songs() {
+	local L_DIR="$1"
+	local L_COVER="${L_DIR}/cover"
+	local -a L_PICTURE=(-map 0 -map 1 -c:v copy -disposition:v attached_pic)
+
+	"${C_TAGS}" --write "${L_DIR}"
+	# These have something that the Rust code gave up on, or read wrongly.
+	rm -f -- "${L_DIR}"/lost-*
+	if ! command -v ffmpeg > /dev/null; then
+		printf '%s\n' "no ffmpeg: only the music files of the test are compared" >&2
+		return
+	fi
+	mkdir -- "${L_COVER}"
+	ffmpeg -v quiet -nostdin -f lavfi -i 'color=red:s=32x32:d=1' -frames:v 1 "${L_COVER}/c.png"
+	ffmpeg -v quiet -nostdin -f lavfi -i 'color=blue:s=32x32:d=1' -frames:v 1 "${L_COVER}/c.jpg"
+	make_song "${L_DIR}/f-cbr.mp3" -b:a 128k
+	make_song "${L_DIR}/f-vbr.mp3" -q:a 4
+	make_song "${L_DIR}/f-plain.mp3" -b:a 320k -write_xing 0
+	make_song "${L_DIR}/f-mono.mp3" -b:a 64k -ac 1 -ar 22050 -id3v2_version 3 -write_id3v1 1
+	make_song "${L_DIR}/f-old.mp3" -b:a 64k -id3v2_version 0 -write_id3v1 1
+	make_song "${L_DIR}/f-png.mp3" -i "${L_COVER}/c.png" -map 0 -map 1 -c:v copy
+	make_song "${L_DIR}/f-jpg.mp3" -i "${L_COVER}/c.jpg" -map 0 -map 1 -c:v copy -id3v2_version 3
+	make_song "${L_DIR}/f-16.flac" -sample_fmt s16
+	make_song "${L_DIR}/f-24.flac" -sample_fmt s32
+	make_song "${L_DIR}/f-png.flac" -i "${L_COVER}/c.png" "${L_PICTURE[@]}"
+	make_song "${L_DIR}/f-a.ogg" -c:a libvorbis
+	make_song "${L_DIR}/f-a.aac"
+	make_song "${L_DIR}/f-id3.aac" -write_id3v2 1
+	make_song "${L_DIR}/f-a.m4a"
+	make_song "${L_DIR}/f-fast.m4a" -movflags faststart
+	make_song "${L_DIR}/f-jpg.m4a" -i "${L_COVER}/c.jpg" "${L_PICTURE[@]}"
+	make_song "${L_DIR}/f-alac.m4a" -c:a alac
+	make_song "${L_DIR}/f-flac.mp4" -c:a flac -strict -2
+	make_song "${L_DIR}/f-mp3.mp4" -c:a libmp3lame
+	make_song "${L_DIR}/f-16.wav"
+	make_song "${L_DIR}/f-24.wav" -c:a pcm_s24le
+	make_song "${L_DIR}/f-float.wav" -c:a pcm_f32le
+	make_song "${L_DIR}/f-a.aiff"
+	make_song "${L_DIR}/f-id3.aiff" -write_id3v2 1
+	rm -r -- "${L_COVER}"
 }
 
 #
@@ -229,6 +290,17 @@ compare names "${G_TMP}/names"
 
 make_notes > "${G_TMP}/notes"
 compare notes "${G_TMP}/notes"
+
+# Tags of music files; prints what is different, and a last line with the numbers.
+mkdir -- "${G_TMP}/songs"
+make_songs "${G_TMP}/songs"
+G_COUNT=$((G_COUNT + 1))
+if ! "${C_RUSTREF}" songs 500 "${G_TMP}/songs"/* > "${G_TMP}/songs.txt"; then
+	grep -v '^tags of' "${G_TMP}/songs.txt" | head -n 50 >&2 || true	# no line: it could not run
+	printf '%s\n' "different: tags of music files" >&2
+	G_FAILED=$((G_FAILED + 1))
+fi
+tail -n 1 "${G_TMP}/songs.txt"
 
 recover_each "changed by C, recovered by the app" "${C_RUSTREF}" "${C_DRIVE}"
 recover_each "changed by the app, recovered by C" "${C_PARITY}" "${C_RUSTREF}"

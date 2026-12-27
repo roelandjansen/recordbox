@@ -5,6 +5,7 @@ mod c_api;
 mod c_drive;
 mod c_export;
 mod c_notes;
+pub(crate) mod c_tags;
 pub mod device_import;
 pub mod device_library;
 pub mod hotcue_bank;

@@ -5,7 +5,7 @@ and changes drives with it: `app/build.rs` builds the library, `app/src/export/c
 for an export, `c_anlz.rs` to read the cues and beats in analysis files, `c_notes.rs` for its own
 notes about a drive, and `c_drive.rs` for all else: reading a drive, removing playlists, tracks and
 histories, its settings, unused files, cues that were changed on a player, copying tracks to the
-computer, and recovering a change that was cut short.
+computer, and recovering a change that was cut short. `c_tags.rs` reads the tags of music files.
 
 | File | Contents |
 |---|---|
@@ -23,6 +23,7 @@ computer, and recovering a change that was cut short.
 | `src/import.[ch]` | copying tracks and their analysis files from a drive to the computer |
 | `src/export.[ch]`, `src/records.[ch]` | a complete export: which tracks are new, changed or gone, playlists, My Tags, pictures, and the app's own notes on a drive |
 | `src/notes.[ch]`, `src/json.[ch]` | the app's notes about a drive: its colour, what it is kept in sync with, and which playlists it has |
+| `src/tags*.[ch]`, `src/unpack.[ch]` | what a music file says about itself: tags, picture, duration, sample rate and bitrate, of MP3, AAC, FLAC, OGG, MP4, WAV and AIFF; unpacking packed tags |
 | `src/buf.[ch]`, `src/text.[ch]`, `src/bytes.h` | byte buffer, UTF-8/UTF-16 text, byte order |
 | `src/rbtool.c` | command-line tool |
 | `src/export_list.[ch]` | the list of `rbtool export` |
@@ -94,8 +95,9 @@ or finishes it when the new databases were already complete.
 
 ## Tests
 
-`make test` needs no files. It stops a change of a drive at every step, and the recovery as well,
-and checks that the drive is as before or complete. The other two need a checkout of
+`make test` needs no files. It makes music files of every kind, and reads them and damaged copies of
+them. It also stops a change of a drive at every step, and the recovery as well, and checks that the
+drive is as before or complete. The other two need a checkout of
 [rekordcrate](https://github.com/Holzhaus/rekordcrate), which has real rekordbox exports:
 
 ```bash
@@ -115,11 +117,19 @@ make parity REKORDCRATE=/path/to/rekordcrate
   limits, and after 120 exports. The same goes
   for My Tags, the analysis files, the settings and the names of files. It also lets each program
   recover a drive the other one left at every step of a change. Beats and cues are also read from
-  thousands of damaged copies of the analysis files, and the notes from damaged ones. Last, it does the same series of
+  thousands of damaged copies of the analysis files, the notes from damaged ones, and the tags of music files
+  from both. Last, it does the same series of
   exports with `rbtool`, with the app, and with the export the app had in Rust before
   (`old_export.rs`), and compares the complete drives after each. It also takes the same playlists,
   tracks and histories off a drive with the app and with its earlier code, and looks for unused
   files and changed cues with both. It needs cargo.
+
+The tags of music files were read by the Rust crate [lofty](https://github.com/Serial-ATA/lofty-rs)
+before. `parity` compares the C code with it on files the test makes, on those of `ffmpeg` if that is
+installed, and on damaged copies. For files as they are, all has to be the same. Of the damaged
+copies, up to 1 in 500 may differ: where a length is wrong, each guesses in its own way what belongs
+to what. The C code reads more in some files: one bad field costs only that field, where lofty gives
+up on the whole file.
 
 The app's own tests (`cargo test` in `app/`) also stop its export at every step, and check that the
 structs in `c_api.rs` are those of the header files (`tests/layout.c`).

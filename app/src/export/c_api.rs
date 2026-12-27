@@ -406,6 +406,25 @@ pub struct NodeLink {
     pub node: u32,
 }
 
+#[repr(C)]
+pub struct SongTags {
+    pub texts: [Buf; SONG_TEXTS],
+    pub found: u32,
+    pub year: u32,
+    pub track: u32,
+    pub disc: u32,
+    pub picture: Buf,
+    pub has_picture: bool,
+    pub png: bool,
+    pub duration_ms: u64,
+    pub sample_rate: u32,
+    pub bitrate: u32,
+    pub bit_depth: u32,
+}
+
+/// `TAG_TEXTS`
+pub const SONG_TEXTS: usize = 19;
+
 extern "C" {
     pub fn anlz_strerror(status: c_int) -> *const c_char;
     pub fn anlz_check(data: *const u8, len: usize, at: *mut usize) -> c_int;
@@ -445,6 +464,8 @@ extern "C" {
     pub fn import_music(report: *mut ImportReport, root: *const c_char, path: Text, artist: Text, album: Text, folder: *const c_char) -> bool;
     pub fn import_analysis(report: *mut ImportReport, root: *const c_char, path: Text, folder: *const c_char) -> bool;
     pub fn import_file(report: *mut ImportReport, root: *const c_char, path: Text, to: *const c_char) -> bool;
+    pub fn tags_load(tags: *mut SongTags, path: *const c_char) -> bool;
+    pub fn tags_free(tags: *mut SongTags);
 }
 
 /// The tests stop the library at every step of a change; without them nothing fails here.
@@ -577,6 +598,7 @@ mod tests {
             ImportReport: reused missing error;
             SyncNote: playlists playlist_count cues automatic library;
             NodeLink: node;
+            SongTags: found year track disc picture has_picture png duration_ms sample_rate bitrate bit_depth;
             Grid: count bar_start;
             AnlzSection: data len header_len;
             Beat: bpm beat;
