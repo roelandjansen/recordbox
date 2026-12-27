@@ -5,6 +5,7 @@ static SDL_Event last;
 static char typed[8];
 static bool typed_waits;		// `typed` is the next event
 static struct win_event typed_event;
+static SDL_AtomicInt wake_waits;	// a wake event is in the queue
 
 static uint32_t modifiers(SDL_Keymod mod)
 {
@@ -129,7 +130,7 @@ static bool translate(const SDL_Event *s, struct win_event *e)
 
 bool win_next_event(struct win_event *event, int32_t ms)
 {
-	const uint64_t end = ms < 0 ? 0 : SDL_GetTicks() + (uint64_t)ms;
+	uint64_t end = ms < 0 ? 0 : SDL_GetTicks() + (uint64_t)ms;
 
 	if (typed_waits) {
 		typed_waits = false;
@@ -147,8 +148,13 @@ bool win_next_event(struct win_event *event, int32_t ms)
 		if (moving && (left < 0 || left > 100))
 			left = 100;
 		if (SDL_WaitEventTimeout(&last, left)) {
-			if (last.type == win_wake_event)
-				return false;
+			if (last.type == win_wake_event) {
+				// What came after it is for the next picture too; to leave that for later would put it off more each time.
+				SDL_SetAtomicInt(&wake_waits, 0);
+				ms = 0;
+				end = 0;
+				continue;
+			}
 			if (translate(&last, event))
 				return true;
 		} else if (ms >= 0 && SDL_GetTicks() >= end) {
@@ -161,7 +167,9 @@ void win_wake(void)
 {
 	SDL_Event e = { .type = win_wake_event };
 
-	SDL_PushEvent(&e);
+	// One is enough. A playing track asks for many.
+	if (SDL_SetAtomicInt(&wake_waits, 1) == 0 && !SDL_PushEvent(&e))
+		SDL_SetAtomicInt(&wake_waits, 0);
 }
 
 void win_set_typing(struct win *w, const struct win_rect *at)
