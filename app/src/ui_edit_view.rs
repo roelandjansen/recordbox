@@ -4,6 +4,7 @@
 //! read from the installed rekordbox at run time and never copied. With a track loaded there
 //! is no capture: the timeline follows the spec's numbers and colours.
 
+use crate::c_tip::Tips;
 use crate::c_menu::{Items, RightMenu};
 use crate::app::*;
 use crate::c_text::Texts;
@@ -139,7 +140,7 @@ fn icon_btn(app: &mut App, ui: &mut Ui, r: Rect, name: &str, asset: &str, enable
     }
     app.edit.map.rects.insert(name.to_string(), r);
     if app.prefs.tooltips && !tip.is_empty() {
-        resp.on_hover_text(tip)
+        resp.tip(tip)
     } else {
         resp
     }
@@ -255,7 +256,7 @@ fn panel(app: &mut App, ui: &mut Ui) {
         let hit = Rect::from_min_max(tab_r.min, pos2(tab_r.max.x, tab_r.max.y.min(full.max.y)));
         app.edit.map.rects.insert("browser".into(), hit);
         let resp = ui.interact(hit, ui.id().with("edit_browser_tab"), Sense::click());
-        let resp = if app.prefs.tooltips { resp.on_hover_text("Browser tab:\nShows/hides the browser.") } else { resp };
+        let resp = if app.prefs.tooltips { resp.tip("Browser tab:\nShows/hides the browser.") } else { resp };
         if resp.clicked() {
             app.edit.queue.push(Cmd::Browser);
         }
@@ -276,7 +277,7 @@ fn project_bar(app: &mut App, ui: &mut Ui, bar: Rect) {
     crate::icons_player::chevron_down(&p, pos2(combo.max.x - 4.25, cy + 0.5), 1.0, WHITE.c());
     let resp = ui.interact(combo, ui.id().with("edit_project"), Sense::click());
     app.edit.map.rects.insert("project".into(), combo);
-    let resp = if app.prefs.tooltips { resp.on_hover_text("Recently used projects:\nOpens a recently used project.") } else { resp };
+    let resp = if app.prefs.tooltips { resp.tip("Recently used projects:\nOpens a recently used project.") } else { resp };
     crate::edit_project::prune_recent(&mut app.prefs.edit.recent);
     let recent = app.prefs.edit.recent.clone();
     crate::ui_browser::dropdown(ui, &resp, "edit_recent", |ui| {
@@ -286,7 +287,7 @@ fn project_bar(app: &mut App, ui: &mut Ui, bar: Rect) {
         }
         for f in &recent {
             let label = std::path::Path::new(f).file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-            if ui.item_on(false, label).on_hover_text(f.as_str()).clicked() {
+            if ui.item_on(false, label).tip(f.as_str()).clicked() {
                 app.edit.queue.push(Cmd::OpenRecent(f.into()));
                 crate::c_list::close(ui.ctx());
             }
@@ -323,7 +324,7 @@ fn project_bar(app: &mut App, ui: &mut Ui, bar: Rect) {
     let qresp = ui.interact(q, ui.id().with("edit_quantize"), Sense::click());
     app.edit.map.rects.insert("quantize".into(), q);
     let qresp = if app.prefs.tooltips {
-        qresp.on_hover_text("Quantize:\nSets the unit for selection.\nClick/drag operations of the enlarged waveform can be performed for every 4 beats when zooming out over a certain amount from the enlarged waveform if set to AUTO.")
+        qresp.tip("Quantize:\nSets the unit for selection.\nClick/drag operations of the enlarged waveform can be performed for every 4 beats when zooming out over a certain amount from the enlarged waveform if set to AUTO.")
     } else {
         qresp
     };
@@ -381,7 +382,7 @@ fn player_panel(app: &mut App, ui: &mut Ui, r: Rect) {
                 }
             }
         }
-        let resp = if app.prefs.tooltips { resp.on_hover_text("Artwork:\nClick it to unload the track.") } else { resp };
+        let resp = if app.prefs.tooltips { resp.tip("Artwork:\nClick it to unload the track.") } else { resp };
         if resp.clicked() {
             app.edit.queue.push(Cmd::Unload);
         }
@@ -401,7 +402,7 @@ fn player_panel(app: &mut App, ui: &mut Ui, r: Rect) {
         let g = kit::galley(ui, &title, caps(em(16.0)), tcol, if loaded { 0.0 } else { 0.15 });
         p.with_clip_rect(title_clip).put(pos2(title_clip.min.x + 4.7, cy - 0.5 - g.size().y / 2.0), &g);
         if !tip.is_empty() && app.prefs.tooltips {
-            ui.interact(title_clip, ui.id().with("edit_title"), Sense::hover()).on_hover_text(tip);
+            ui.interact(title_clip, ui.id().with("edit_title"), Sense::hover()).tip(tip);
         }
     }
     let (len_ms, key, bpm) = match &app.edit.project {
@@ -895,7 +896,7 @@ fn zoom_control(app: &mut App, ui: &mut Ui, r: Rect) {
         let resp = ui.interact(rst.expand(4.0), ui.id().with("edit_rst"), Sense::click());
         p.write(rst.center(), Align2::CENTER_CENTER, "RST", caps(em(10.0)), crate::ui_feel::face(&resp, ICON, ICON_OVER, ICON_DOWN));
         app.edit.map.rects.insert("zoom_rst".into(), rst);
-        if resp.on_hover_text("Reset Zoom").clicked() {
+        if resp.tip("Reset Zoom").clicked() {
             app.edit.queue.push(Cmd::ZoomReset);
         }
         if icon_btn(app, ui, Rect::from_min_size(r.min + vec2(64.0, 7.5), vec2(15.0, 15.0)), "zoom_out", "zoomOut.svg", app.edit.zoom < 15, None, "Zoom Out").clicked() {
@@ -938,7 +939,7 @@ fn pad(app: &mut App, ui: &mut Ui, r: Rect, name: &str, asset: &str, label: &str
         p.rect_filled(r, 0.0, c);
     }
     app.edit.map.rects.insert(name.to_string(), r);
-    let resp = if app.prefs.tooltips { resp.on_hover_text(tip) } else { resp };
+    let resp = if app.prefs.tooltips { resp.tip(tip) } else { resp };
     if resp.clicked() {
         app.edit.queue.push(cmd);
     }
@@ -965,7 +966,7 @@ fn pads(app: &mut App, ui: &mut Ui, r: Rect) {
             tab(ui, &p, tr, name, front, 15.0, 0.5);
             let resp = ui.interact(tr, ui.id().with(("edit_padtab", i)), Sense::click());
             app.edit.map.rects.insert(format!("tab_{}", if i == 0 { "beat" } else { "select" }), tr);
-            let resp = if app.prefs.tooltips { resp.on_hover_text(*tip) } else { resp };
+            let resp = if app.prefs.tooltips { resp.tip(*tip) } else { resp };
             if resp.clicked() {
                 app.prefs.edit.pad_tab = i as u8;
                 app.save_prefs();
@@ -975,7 +976,7 @@ fn pads(app: &mut App, ui: &mut Ui, r: Rect) {
     let etab = Rect::from_min_size(right.min, vec2(tab_w, 30.0));
     tab(ui, &p, etab, "EDIT", true, 15.0, 0.5);
     if app.prefs.tooltips {
-        ui.interact(etab, ui.id().with("edit_padtab_edit"), Sense::hover()).on_hover_text("Action pad (edit panel):\nEdits the selected range.");
+        ui.interact(etab, ui.id().with("edit_padtab_edit"), Sense::hover()).tip("Action pad (edit panel):\nEdits the selected range.");
     }
     let body = |half: Rect| Rect::from_min_max(pos2(half.min.x, half.min.y + 30.0), half.max);
     let lb = body(left);
@@ -1029,7 +1030,7 @@ fn tool_panel(app: &mut App, ui: &mut Ui, r: Rect, glyph_y: f32) {
     p.rect_filled(strip, 0.0, FRAME);
     p.write(pos2(strip.center().x, glyph_y), Align2::CENTER_CENTER, if open { ">" } else { "<" }, rb(em(13.0)), crate::ui_feel::hl(&sresp, hex(0xC8C8C8), WHITE.c()));
     app.edit.map.rects.insert("tool_strip".into(), strip);
-    let sresp = if app.prefs.tooltips { sresp.on_hover_text("Shows/hides the tool area.") } else { sresp };
+    let sresp = if app.prefs.tooltips { sresp.tip("Shows/hides the tool area.") } else { sresp };
     if sresp.clicked() {
         app.prefs.edit.show_tool = !open;
         app.save_prefs();
@@ -1044,7 +1045,7 @@ fn tool_panel(app: &mut App, ui: &mut Ui, r: Rect, glyph_y: f32) {
     let tab_r = Rect::from_min_size(area.min, vec2(146.0, 30.0));
     tab(ui, &p, tab_r, "PALETTE", true, 15.0, 0.5);
     if app.prefs.tooltips {
-        ui.interact(tab_r, ui.id().with("edit_palette_tab"), Sense::hover()).on_hover_text(
+        ui.interact(tab_r, ui.id().with("edit_palette_tab"), Sense::hover()).tip(
             "Palette panel:\nDragging & dropping the selected range to the palette enables you to place waveforms of the selected range on the palette.\nWaveforms placed on the palette can be inserted in enlarged waveforms by dragging & dropping.",
         );
     }
@@ -1077,7 +1078,7 @@ fn tool_panel(app: &mut App, ui: &mut Ui, r: Rect, glyph_y: f32) {
         p.rect_filled(Rect::from_center_size(c, vec2(7.0, 1.0)), 0.0, col);
         p.rect_filled(Rect::from_center_size(c, vec2(1.0, 7.0)), 0.0, col);
         app.edit.map.rects.insert("palette_add".into(), add);
-        let resp = if app.prefs.tooltips { resp.on_hover_text("Add to palette:\nAdds the selected range to the palette.") } else { resp };
+        let resp = if app.prefs.tooltips { resp.tip("Add to palette:\nAdds the selected range to the palette.") } else { resp };
         if resp.clicked() && can_add {
             app.edit.queue.push(Cmd::AddToPalette);
         }

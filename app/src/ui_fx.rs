@@ -13,6 +13,7 @@
 mod layout;
 pub(crate) mod release;
 
+use crate::c_tip::Tips;
 use crate::c_menu::Items;
 use crate::app::*;
 use crate::c_text::Texts;
@@ -594,7 +595,7 @@ fn mode_button(ui: &mut Ui, r: Rect, id: impl std::hash::Hash, dots: i32, lit: b
         p.circle_filled(r.center() + vec2((k as f32 - (dots - 1) as f32 / 2.0) * 5.3, 0.0), 1.8, WHITE);
     }
     let clicked = resp.clicked();
-    let _ = resp.on_hover_text(tooltip);
+    let _ = resp.tip(tooltip);
     clicked
 }
 
@@ -733,7 +734,7 @@ fn single_controls(app: &mut App, ui: &mut Ui, u: usize, l: Lay, tall: bool) {
     if resp.clicked() {
         app.px.fx[u].snaps[pos(sp.kind)] = Some(now);
     }
-    let _ = resp.on_hover_text("Snapshot: saves the positions of the knobs and buttons for this effect.");
+    let _ = resp.tip("Snapshot: saves the positions of the knobs and buttons for this effect.");
 }
 
 pub(crate) fn panel_rects(area: Rect, rows: (bool, bool), merge: bool) -> (Rect, Option<Rect>) {
@@ -780,7 +781,7 @@ pub fn panel(app: &mut App, ui: &mut Ui, r: Rect) {
                     crate::midi::fx_assign_set(a, *c, !a[*c]);
                 }
             } else {
-                let _ = resp.on_hover_text("Decks 3 and 4 are in the 4Deck layout.");
+                let _ = resp.tip("Decks 3 and 4 are in the 4Deck layout.");
             }
         }
         // Mode: multi (three effects) or single (one effect with five parameters).
@@ -825,7 +826,7 @@ fn release_controls(ui: &mut Ui, control: &mut release::Control, u: usize, rl: L
     p.rect_stroke(rel_r, 2.0, Stroke::new(1.0_f32, crate::motion::mix(OUTLINE.into(), BLUE.c(), pa)), egui::StrokeKind::Inside);
     p.write(rel_r.center(), Align2::CENTER_CENTER, fx::RELEASE[rk].0, caps(8.75), crate::motion::mix(WHITE.c(), hex(0x3C8CFF), pa));
     let ridx = control.index();
-    let _ = rresp.on_hover_text(if master_release { "MASTER RELEASE FX: on while the button is held." } else { "RELEASE FX: on while the button is held." });
+    let _ = rresp.tip(if master_release { "MASTER RELEASE FX: on while the button is held." } else { "RELEASE FX: on while the button is held." });
     let mut lr = rl.r(81.0, top, 16.0, 18.0).shrink2(vec2(0.0, 0.5));
     lr.min.x += 1.5;
     let rlresp = ui.interact(lr, ui.id().with(("fxrellist", u)), if held { Sense::hover() } else { Sense::click() });
@@ -933,7 +934,7 @@ fn cfx_row(app: &mut App, ui: &mut Ui, r: Rect) {
                 app.px.fxx.cfx_multi_on[ch] = !on;
                 app.px.fxx.touch_colour(ch);
             }
-            let _ = eresp.on_hover_text("Turns the effect on/off.");
+            let _ = eresp.tip("Turns the effect on/off.");
             let lr = c.list.shrink2(vec2(0.5, 0.0));
             let lresp = ui.interact(lr, ui.id().with(("cfxmlist", ch)), Sense::click());
             p.rect_filled(lr, 2.0, crate::ui_feel::hl(&lresp, BTN.c(), lighten(BTN.c())));
@@ -1153,7 +1154,7 @@ fn mfx_sample_button(app: &mut App, ui: &mut Ui, i: usize, slot: usize, enabled:
     let path = app.prefs.fx.mfx.paths[i][slot].clone();
     let stem = |p: &str| std::path::Path::new(p).file_stem().map(|x| x.to_string_lossy().into_owned()).unwrap_or_default();
     let lit = !path.is_empty();
-    let resp = ui.add_enabled(enabled, egui::Button::new(egui::RichText::new("SAMPLE").size(9.0)).selected(lit)).on_hover_text(if lit { stem(&path) } else { "No sample selected".into() });
+    let resp = ui.add_enabled(enabled, egui::Button::new(egui::RichText::new("SAMPLE").size(9.0)).selected(lit)).tip(if lit { stem(&path) } else { "No sample selected".into() });
     let banks = crate::mfx::sample_menu(&app.prefs.sampler.slots);
     let mut pick = None;
     crate::ui_browser::dropdown(ui, &resp, &format!("mfxsample{i}{slot}"), |ui| {

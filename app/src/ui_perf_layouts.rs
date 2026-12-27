@@ -9,6 +9,7 @@
 //! and the captures `rekordbox-reference/performance/01` to `05` at 1512 pt. Positions are in
 //! points; "player" coordinates start just under the 28 pt top bar.
 
+use crate::c_tip::Tips;
 use crate::c_menu::{Items, RightMenu};
 use crate::app::*;
 use crate::c_text::Texts;
@@ -946,7 +947,7 @@ pub(crate) fn tab_column(ui: &mut Ui, r: Rect, grid_on: bool) -> Option<bool> {
                 }
             }
         }
-        if resp.on_hover_text(if i == 0 { "PAD" } else { "GRID" }).clicked() {
+        if resp.tip(if i == 0 { "PAD" } else { "GRID" }).clicked() {
             out = Some(i == 1);
         }
     }
@@ -998,7 +999,7 @@ pub(crate) fn grid_panel(app: &mut App, ui: &mut Ui, area: Rect, n: u8, right: b
         p.write(r.center(), Align2::CENTER_CENTER, t, arial(14.0 * 0.87), if on { grey } else { gy(0x505050) });
         resp
     };
-    if tb(ui, &p, at(50.0, 273.0, 50.0, 26.0), "set11", "Set", enabled && has_grid).on_hover_text("Set the 1.1 Bars position to the current position.").clicked() && enabled && has_grid {
+    if tb(ui, &p, at(50.0, 273.0, 50.0, 26.0), "set11", "Set", enabled && has_grid).tip("Set the 1.1 Bars position to the current position.").clicked() && enabled && has_grid {
         app.grid_set_bar_origin();
     }
     let kc = at(63.0, 306.0, 24.0, 24.0).center();
@@ -1054,7 +1055,7 @@ pub(crate) fn grid_panel(app: &mut App, ui: &mut Ui, area: Rect, n: u8, right: b
             app.grid_enter_bpm(&t);
         }
     }
-    if tb(ui, &p, at(105.0, 335.0, 50.0, 26.0), "tap", "TAP", enabled).on_hover_text("Set BPM with the tapping interval").clicked() && enabled {
+    if tb(ui, &p, at(105.0, 335.0, 50.0, 26.0), "tap", "TAP", enabled).tip("Set BPM with the tapping interval").clicked() && enabled {
         app.grid_tap();
     }
     // The grid moves (1 ms, fast 3 ms; held 10 / 30) and interval changes at the cursor
@@ -1129,7 +1130,7 @@ pub(crate) fn grid_panel(app: &mut App, ui: &mut Ui, area: Rect, n: u8, right: b
     let cur = app.current_phrase();
     let has = cur.is_some();
     let (cut_r, list_r, clear_r) = if d == Dk::V2 { (at(50.0, 403.0, 50.0, 26.0), at(105.0, 403.0, 64.0, 26.0), at(174.0, 403.0, 50.0, 26.0)) } else { (at(454.0, 273.0, 50.0, 26.0), at(454.0, 304.0, 64.0, 26.0), at(454.0, 335.0, 50.0, 26.0)) };
-    if tb(ui, &p, cut_r, "phcut", "CUT", has).on_hover_text("Cut phrases.").clicked() && has {
+    if tb(ui, &p, cut_r, "phcut", "CUT", has).tip("Cut phrases.").clicked() && has {
         app.phrase_cut();
     }
     let lresp = ui.interact(list_r, ui.id().with(("gridphkind", n)), Sense::click());
@@ -1149,7 +1150,7 @@ pub(crate) fn grid_panel(app: &mut App, ui: &mut Ui, area: Rect, n: u8, right: b
         });
     }
     let edited = app.deck.x.phrases_edited;
-    if tb(ui, &p, clear_r, "phclear", "CLEAR", edited).on_hover_text("Clear all the analyzed phrases. ").clicked() && edited {
+    if tb(ui, &p, clear_r, "phclear", "CLEAR", edited).tip("Clear all the analyzed phrases. ").clicked() && edited {
         app.phrase_clear();
     }
 }
@@ -1188,7 +1189,7 @@ pub(crate) fn control_strip(app: &mut App, ui: &mut Ui, area: Rect, vertical: bo
                 _ => { pt.circle_stroke(c, 5.0, Stroke::new(1.0_f32, col)); }
             }
         }
-        resp.on_hover_text(tipt.to_string())
+        resp.tip(tipt.to_string())
     };
     if !open {
         // Closed: only the button that opens it again.
@@ -1221,7 +1222,7 @@ pub(crate) fn control_strip(app: &mut App, ui: &mut Ui, area: Rect, vertical: bo
     match page {
         0 => {
             let (zin, rst, zout) = if vertical { let x = (w - 80.0) / 2.0; (at(x, 2.0, 14.0, 14.0), at((w - 18.0) / 2.0, 2.0, 18.0, 14.0), at(x + 66.0, 2.0, 14.0, 14.0)) } else { let y = ((h - 64.0) / 2.0).floor(); (at(4.0, y, 14.0, 14.0), at(2.0, ((h - 14.0) / 2.0).floor(), 18.0, 14.0), at(4.0, y + 50.0, 14.0, 14.0)) };
-            if tip(icon(ui, zin, "zin", "wave_zoom_in.svg", "Zoom In"), app, "Zoom In").clicked() {
+            if icon(ui, zin, "zin", "wave_zoom_in.svg", "Zoom In").clicked() {
                 zoom_step(app, -1);
             }
             let rresp = ui.interact(rst, ui.id().with(("wctl", "rst")), Sense::click());
@@ -1229,7 +1230,7 @@ pub(crate) fn control_strip(app: &mut App, ui: &mut Ui, area: Rect, vertical: bo
             if tip(rresp, app, "Reset Zoom").clicked() {
                 zoom_step(app, 0);
             }
-            if tip(icon(ui, zout, "zout", "wave_zoom_out.svg", "Zoom Out"), app, "Zoom Out").clicked() {
+            if icon(ui, zout, "zout", "wave_zoom_out.svg", "Zoom Out").clicked() {
                 zoom_step(app, 1);
             }
         }
@@ -1995,7 +1996,7 @@ pub(crate) fn layout_selector(app: &mut App, ui: &mut Ui, bar: Rect) {
         }
     });
     if tips_on {
-        let _ = resp.on_hover_text("Change Layout");
+        let _ = resp.tip("Change Layout");
     }
 }
 
@@ -2039,7 +2040,7 @@ pub(crate) fn link_button(ui: &mut Ui, bar: Rect, last_right: f32) {
     let resp = ui.interact(r, ui.id().with("ablink"), Sense::click());
     p.write(pos2(r.center().x + 0.25, bar.min.y + 11.0), Align2::CENTER_CENTER, "LINK", arial_b(14.0), WHITE.c());
     p.rect_filled(Rect::from_min_size(pos2(r.min.x, bar.min.y + 20.0), vec2(40.0, 2.0)), 0.0, gy(0x292929));
-    let _ = resp.on_hover_text("Ableton Link: not built in recordbox yet.");
+    let _ = resp.tip("Ableton Link: not built in recordbox yet.");
 }
 
 /// The right-hand side of the Performance top bar, at rekordbox's places (measured from the
@@ -2054,7 +2055,7 @@ pub(crate) fn top_right(app: &mut App, ui: &mut Ui, bar: Rect) {
         let resp = ui.interact(r, ui.id().with(("top", "PAD")), Sense::click());
         let on = app.pads.editor_open;
         p.write(pos2(rx - 482.0, ty + 15.75), Align2::CENTER_CENTER, "PAD", arial_b(12.0), if on { WHITE.c() } else { crate::ui_feel::hl(&resp, gy(0x343434), gy(0x8C8C8C)) });
-        if resp.on_hover_text("Open/Close the PAD EDITOR window.").clicked() {
+        if resp.tip("Open/Close the PAD EDITOR window.").clicked() {
             app.pads.editor_open = !on;
         }
     }
@@ -2074,14 +2075,14 @@ pub(crate) fn top_right_common(app: &mut App, ui: &mut Ui, bar: Rect) {
         p.circle_filled(ir.center(), 7.0, WHITE);
         p.write(ir.center(), Align2::CENTER_CENTER, "i", bold(10.0), HEADER.c());
     }
-    if iresp.on_hover_text("Display information window.").clicked() {
+    if iresp.tip("Display information window.").clicked() {
         app.dialogs.about = true;
     }
     // Preferences.
     let gear_r = Rect::from_center_size(pos2(rx - 261.0, ty + 13.0), vec2(14.0, 14.0));
     let gear = ui.interact(gear_r.expand(4.0), ui.id().with("gear"), Sense::click());
     crate::icons_player::gear(&p, gear_r.center(), 1.0, WHITE.c(), HEADER.c());
-    if gear.on_hover_text("Preferences").clicked() {
+    if gear.tip("Preferences").clicked() {
         app.dialogs.prefs_open = true;
     }
     // Master volume: a knob (22 pt box, 30 pt left of the meter), its ring filled in blue up
@@ -2102,7 +2103,7 @@ pub(crate) fn top_right_common(app: &mut App, ui: &mut Ui, bar: Rect) {
         app.player.state.lock().volume = vol;
     }
     ring_knob(&p, kc, 8.25, 2.5, vol, gy(0x323232), BLUE.c(), WHITE.c());
-    let _ = kresp.on_hover_text("Master Volume");
+    let _ = kresp.tip("Master Volume");
     // Master level meter: two 80 x 3 pt bars (L over R).
     for c in 0..2 {
         let br = Rect::from_min_size(pos2(rx - 204.0, ty + 9.0 + 6.0 * c as f32), vec2(80.0, 3.0));
@@ -2126,7 +2127,7 @@ pub(crate) fn top_right_common(app: &mut App, ui: &mut Ui, bar: Rect) {
     if load > 0.0 {
         p.rect_filled(Rect::from_min_size(cr.min, vec2((cr.width() * load).max(1.0), 3.0)), 0.0, if load > 0.8 { hex(0xF00000) } else { BLUE.c() });
     }
-    let _ = ui.interact(Rect::from_min_size(pos2(rx - 121.0, ty + 7.0), vec2(52.0, 14.0)), ui.id().with("cpumeter"), Sense::hover()).on_hover_text("Audio Dropout Meter:\nAudio dropout is likely to happen as the bar approaches to maximum.");
+    let _ = ui.interact(Rect::from_min_size(pos2(rx - 121.0, ty + 7.0), vec2(52.0, 14.0)), ui.id().with("cpumeter"), Sense::hover()).tip("Audio Dropout Meter:\nAudio dropout is likely to happen as the bar approaches to maximum.");
     // Clock.
     // PREPDECK_SHOT_CLOCK=H:MM fixes the clock so screenshots compare pixel for pixel.
     static FIXED: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();

@@ -2,6 +2,7 @@
 //! waveforms with beat grid and cue markers, transport, hot cues, memory cues, loops,
 //! grid editing and the MEMORY / HOT CUE / INFO side panel.
 
+use crate::c_tip::Tips;
 use eframe::egui;
 use crate::c_menu::{Items, RightMenu};
 use crate::app::*;
@@ -24,7 +25,7 @@ pub(crate) fn lighten(c: Color32) -> Color32 {
 
 pub(crate) fn tip(r: Response, app: &App, t: &str) -> Response {
     if app.prefs.tooltips {
-        r.on_hover_text(t)
+        r.tip(t)
     } else {
         r
     }
@@ -1058,7 +1059,7 @@ fn stems_strip(app: &mut App, ui: &mut Ui, s: Rect, main: Rect) {
             p.rect_stroke(r, 1.0, Stroke::new(1.0_f32, *col), egui::StrokeKind::Inside);
         }
         p.write(r.center(), Align2::CENTER_CENTER, *label, FontId::proportional(10.0), if lit { *col } else { gy(0x8C8C8C) });
-        let resp = resp.on_hover_text(format!("STEM MUTE ({label}):\nThe {label} Stem is output when set to on. The {label} Stem is muted when set to off."));
+        let resp = resp.tip(format!("STEM MUTE ({label}):\nThe {label} Stem is output when set to on. The {label} Stem is muted when set to off."));
         if resp.clicked() && loaded {
             // MUTE or SOLO, as chosen in Preferences > STEMS > ACTIVE STEM Setting.
             crate::prefs_ext::stem_part_click(app, srcs);
@@ -1088,7 +1089,7 @@ fn stems_strip(app: &mut App, ui: &mut Ui, s: Rect, main: Rect) {
     // Where the model comes from and its licence, on hover over the status line.
     if let Some(m) = app.stem.model.as_deref().and_then(crate::stems::spec) {
         let sr = Rect::from_min_size(pos2(sx(main, 700.0), y - 9.0), vec2(360.0, 18.0));
-        ui.interact(sr, ui.id().with("stem_model_info"), Sense::hover()).on_hover_text(format!("{} — {}. Licence: {}. Checked against its published checksum after download.", m.name, m.source, m.licence));
+        ui.interact(sr, ui.id().with("stem_model_info"), Sense::hover()).tip(format!("{} — {}. Licence: {}. Checked against its published checksum after download.", m.name, m.source, m.licence));
     }
     let busy = app.stem.separating.is_some() || app.stem.downloading.is_some() || crate::stem_export::busy_for(app, app.deck.track);
     if busy {
@@ -1395,7 +1396,7 @@ pub(crate) fn info_panel(app: &mut App, ui: &mut Ui, r: Rect) {
             if t.color == i {
                 p.rect_stroke(rr, 2.0, Stroke::new(1.5_f32, WHITE), egui::StrokeKind::Inside);
             }
-            if resp.on_hover_text(app.prefs.color_name(i)).clicked() {
+            if resp.tip(app.prefs.color_name(i)).clicked() {
                 if let Some(tm) = app.track_mut(id) {
                     tm.color = i;
                 }

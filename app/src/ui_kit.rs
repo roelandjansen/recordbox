@@ -8,6 +8,7 @@
 //! 0x1004973cc, `drawLinearSlider` 0x10049701c, `PreferenceToggleAndColorBoxLookAndFeel::
 //! drawToggleButton` 0x10049b314) and its face and sizes (`prefs_font.rs`).
 
+use crate::c_tip::Tips;
 use crate::theme::*;
 use crate::c_text::Texts;
 use eframe::egui;
@@ -343,7 +344,7 @@ pub fn toggle_off_raw(ui: &mut Ui, label: &str, why: &str) -> bool {
     let (r, resp) = crate::c_react::space(ui, vec2(37.0 + size.x, size.y.max(16.0)), Sense::click());
     paint_pill(ui.painter(), pos2(r.min.x, r.center().y - CTL / 2.0), ROW_H, false, true, false);
     crate::c_text::draw_at(ui.painter(), pos2(r.min.x + 37.0, r.center().y - size.y / 2.0), label, CTL, false, WHITE.c());
-    resp.on_hover_text(why).clicked()
+    resp.tip(why).clicked()
 }
 
 /// Continuous slider (Audio page): 516 pt track 62 pt from the card's left, 5 x 20 pt handle.
@@ -442,7 +443,7 @@ pub fn help_in(ui: &mut Ui, r: Rect, tip: &str) -> Response {
         crate::c_controls::hint(ui.painter(), r);
         ui.painter().write(pos2(r.center().x, r.center().y + 0.25), Align2::CENTER_CENTER, "?", inter_bold(9.0), gy(0x8C8C8C));
     }
-    resp.on_hover_text(tip)
+    resp.tip(tip)
 }
 
 /// "?" box `space` pt after the previous control of a row.

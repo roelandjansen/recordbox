@@ -1,5 +1,6 @@
 //! Preferences: the sidebar's category icons, and the Keyboard page.
 
+use crate::c_tip::Tips;
 use crate::c_menu::Items;
 use crate::prefs_rb::{self as rb, Mode};
 use crate::theme::*;
@@ -538,7 +539,7 @@ pub fn page(app: &mut App, ui: &mut Ui, mode: Mode) {
                     why = format!("This key does nothing in recordbox: {} The key is kept with the mapping.", crate::keycmd::missing_reason_in(crate::keycmd::split_id(row.id).0, mode));
                     why.as_str()
                 };
-                if resp.on_hover_text(hint).clicked() {
+                if resp.tip(hint).clicked() {
                     waiting = Some(row.id);
                 }
             }

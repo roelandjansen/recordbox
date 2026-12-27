@@ -66,6 +66,7 @@ extern "C" {
     fn react_free(r: *mut RawReact);
     fn react_begin(r: *mut RawReact, time: f64, controls: *const Control, control_count: usize, events: *const RawEvent, event_count: usize) -> bool;
     fn react_to(r: *const RawReact, who: Who) -> Reaction;
+    fn react_dragging(r: *const RawReact) -> bool;
     #[cfg(test)]
     fn react_clicks(r: *const RawReact, button: u32, count: u32) -> bool;
 }
@@ -157,6 +158,14 @@ fn windows(ctx: &egui::Context) -> Windows {
 /// From now on C follows the mouse in all windows of this context. (Else from the first control on.)
 pub fn install(ctx: &egui::Context) {
     windows(ctx);
+}
+
+/// Whether a button is down with which the mouse moved too far for a click.
+pub fn dragging(ctx: &egui::Context) -> bool {
+    let windows = windows(ctx);
+    let windows = windows.lock().unwrap();
+    // SAFETY: made by react_new.
+    windows.get(&ctx.viewport_id()).is_some_and(|r| !r.0.is_null() && unsafe { react_dragging(r.0) })
 }
 
 fn reaction(resp: &Response) -> Option<Reaction> {

@@ -18,6 +18,7 @@
 //!   (0x30000A4) or #323232 when off (0x30000A5), a lit pad's outline #1473EB (0x30000A7).
 //!   Pad labels are Arial 12 (14 in PAD Display).
 
+use crate::c_tip::Tips;
 use crate::c_menu::{Items, RightMenu};
 use crate::app::*;
 use crate::c_text::Texts;
@@ -326,7 +327,7 @@ fn pull_down_at(app: &mut App, ui: &mut Ui, g: Geom, n: u8) {
                 _ => (true, ""),
             };
             let label = if mode == m { format!("✔ {}", m.label()) } else { format!("    {}", m.label()) };
-            if ui.item_on_if(enabled, mode == m, label).on_disabled_hover_text(why).clicked() {
+            if ui.item_on_if(enabled, mode == m, label).tip_disabled(why).clicked() {
                 pick = Some(m);
             }
         }
@@ -349,7 +350,7 @@ fn pull_down_at(app: &mut App, ui: &mut Ui, g: Geom, n: u8) {
         if ui.item_on(mode == PadMode::Sampler, label).clicked() {
             pick = Some(PadMode::Sampler);
         }
-        if ui.item_on(false, "    PAD EDITOR...").on_hover_text("Open/Close the PAD EDITOR window.").clicked() {
+        if ui.item_on(false, "    PAD EDITOR...").tip("Open/Close the PAD EDITOR window.").clicked() {
             app.pads.editor_open = !app.pads.editor_open;
             crate::c_list::close(ui.ctx());
         }
@@ -457,7 +458,7 @@ fn hot_cue_view(app: &mut App, ui: &mut Ui, g: Geom, n: u8, pad_layout: bool, pi
                     let dresp = ui.interact(dr.intersect(sc.view), ui.id().with(("hotdel", slot)), Sense::click());
                     over_delete = dresp.hovered() || dresp.is_pointer_button_down_on();
                     crate::icons_player::cross(&p, dr.center(), 8.0, 1.0, crate::ui_feel::hl(&dresp, GREY.c(), WHITE.c()));
-                    if dresp.on_hover_text("Clear a Hot Cue.").clicked() {
+                    if dresp.tip("Clear a Hot Cue.").clicked() {
                         app.delete_cue(c.id);
                         continue;
                     }
@@ -784,7 +785,7 @@ fn slicer_view(app: &mut App, ui: &mut Ui, g: Geom, n: u8, pad_layout: bool) {
             ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(("slpad_held", n)), i as u8));
         }
         resp.right_menu(|ui| {
-            if ui.item_if(active, format!("Slicer Capture (Bank{})", app.prefs.sampler.slicer_bank.clamp(1, 4))).on_disabled_hover_text(MSG_CAPTURE).clicked() {
+            if ui.item_if(active, format!("Slicer Capture (Bank{})", app.prefs.sampler.slicer_bank.clamp(1, 4))).tip_disabled(MSG_CAPTURE).clicked() {
                 app.slicer_capture();
                 ui.close_menu();
             }

@@ -104,6 +104,7 @@ fn panel(from: &Response, menu: &Shared, level: u32, id: Id, add: impl FnOnce(&m
     // SAFETY: as above; the panel is copied at once.
     let Some(p) = (unsafe { menu_panel(&*menu.lock().unwrap(), level, id.value()).as_ref().copied() }) else { return };
     let _appearance = crate::theme::window_scope(&from.ctx);
+    crate::c_tip::menu(&from.ctx, from.layer_id);
     // egui makes the layer for it.
     let root = MenuRoot::new(pos2(p.area.x0, p.area.y0), id);
     let from = Response { id, ..from.clone() };

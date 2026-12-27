@@ -18,6 +18,7 @@
 //! There is no picture of the pane in the reference set: the positions above are rekordbox's
 //! own numbers, the colours and the list's columns are recordbox's (they follow its other lists).
 
+use crate::c_tip::Tips;
 use crate::c_menu::{Items, RightMenu};
 use crate::app::*;
 use crate::c_text::Texts;
@@ -122,7 +123,7 @@ pub fn strip_tile(app: &mut App, ui: &mut Ui, r: Rect, y0: f32) {
         ui.painter().rect_stroke(rr, 1.5, Stroke::new(1.0_f32, crate::ui_feel::hl(&resp, gy(0x565656), gy(0x8C8C8C))), egui::StrokeKind::Inside);
     }
     tile_icon(ui.painter(), rr, WHITE.c());
-    let resp = if app.prefs.tooltips { resp.on_hover_text(TIP_TILE) } else { resp };
+    let resp = if app.prefs.tooltips { resp.tip(TIP_TILE) } else { resp };
     if resp.clicked() {
         toggle_pane(app);
     }
@@ -141,7 +142,7 @@ pub fn toggle_pane(app: &mut App) {
 
 fn icon_button(ui: &mut Ui, r: Rect, id: &str, tip: &str, tips: bool) -> egui::Response {
     let resp = ui.interact(r, ui.id().with(id), Sense::click());
-    if tips { resp.on_hover_text(tip) } else { resp }
+    if tips { resp.tip(tip) } else { resp }
 }
 
 /// The pane beside the track list. Takes the list's rectangle and returns what is left of it.

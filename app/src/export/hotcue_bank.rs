@@ -8,6 +8,7 @@
 //! all of them). Exporting a bank list therefore says so instead of guessing, and whatever
 //! those tables hold on a drive is written back unchanged (`DeviceLibrary::raw_tables`).
 
+use crate::c_tip::Tips;
 use crate::c_menu::{Items, RightMenu};
 use crate::app::*;
 use crate::model::*;
@@ -252,7 +253,7 @@ pub fn windows(app: &mut App, ctx: &Context) {
                     Some(c) => {
                         let kind = if c.end.is_some() { "Loop" } else { "Cue" };
                         let name = if c.comment.is_empty() { String::new() } else { format!("  “{}”", c.comment) };
-                        ui.label(format!("{} — {}", c.title, c.artist)).on_hover_text(&c.path);
+                        ui.label(format!("{} — {}", c.title, c.artist)).tip(&c.path);
                         ui.label(RichText::new(format!("{kind} at {}{name}", fmt_time(c.start, true))).size(11.0).color(DIM));
                     }
                     None => {
@@ -273,7 +274,7 @@ pub fn windows(app: &mut App, ctx: &Context) {
                                 }
                             }
                         })
-                        .on_disabled_hover_text("Select or load a track that has hot cues.");
+                        .tip_disabled("Select or load a track that has hot cues.");
                     });
                     if ui.add_enabled(bank.slots[i].is_some(), egui::Button::new("Clear")).clicked() {
                         changed |= banks.clear_slot(id, i);
@@ -284,7 +285,7 @@ pub fn windows(app: &mut App, ctx: &Context) {
         });
         ui.separator();
         ui.horizontal(|ui| {
-            if ui.add_enabled(!source_cues.is_empty(), egui::Button::new("Fill empty slots from this track")).on_disabled_hover_text("Select or load a track that has hot cues.").clicked() {
+            if ui.add_enabled(!source_cues.is_empty(), egui::Button::new("Fill empty slots from this track")).tip_disabled("Select or load a track that has hot cues.").clicked() {
                 if let Some(t) = &source {
                     changed |= banks.fill_from_track(id, t, &source_cues) > 0;
                 }

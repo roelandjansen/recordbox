@@ -2,6 +2,7 @@
 //! Analysis, DJ System, Keyboard, Advanced), tabs across the top, cards of settings. Also the
 //! Keyboard Shortcuts window and the Backup / Restore Library windows.
 
+use crate::c_tip::Tips;
 use crate::c_menu::Items;
 use crate::analysis::BPM_RANGES;
 use crate::app::*;
@@ -497,7 +498,7 @@ fn prefs_body(app: &mut App, ui: &mut Ui, height: f32) {
         if let Some(why) = absent_reason(*i) {
             crate::ui_prefs_keys::side_icon(ui, r.min, *i, false, true);
             crate::prefs_font::draw(ui, Rect::from_min_size(pos2(r.min.x + 40.0, r.min.y), vec2(104.0, 30.0)), name, 15.0, false, OFF.c(), kit::Just::Left);
-            ui.interact(r, ui.id().with(("prefs_absent", *i)), egui::Sense::hover()).on_hover_text(why);
+            ui.interact(r, ui.id().with(("prefs_absent", *i)), egui::Sense::hover()).tip(why);
             continue;
         }
         let sel = app.dialogs.prefs_tab == *i && app.dialogs.ext.prefs_search.trim().is_empty();
@@ -540,7 +541,7 @@ fn prefs_body(app: &mut App, ui: &mut Ui, height: f32) {
         crate::prefs_font::draw(ui, r, t, 14.0, false, crate::ui_feel::sel_col(resp.id, sel, if out.is_some() { OFF.c() } else { PREF_CAT.c() }, ON_ACCENT.c()), kit::Just::Centre);
         crate::ui_prefs_item::tab_seen(t, r);
         if let Some(why) = out {
-            resp.on_hover_text(why);
+            resp.tip(why);
         } else if resp.clicked() && !searching {
             sub_tab = i;
         }
@@ -638,7 +639,7 @@ fn reset_row(app: &mut App, ui: &mut Ui) {
         }
         Some(scope) => {
             let text = if scope == Some(3) { "Are you sure you want to reset all the key-mappings to their default state?" } else { "Do you want to reset the settings to defaults ?" };
-            ui.label(kit::text(text, 13.0).color(WHITE)).on_hover_text("Keyboard shortcuts, columns and this computer's devices and folders are kept.");
+            ui.label(kit::text(text, 13.0).color(WHITE)).tip("Keyboard shortcuts, columns and this computer's devices and folders are kept.");
             if ui.add(btn("OK").exact(vec2(80.0, 29.0))).clicked() {
                 if scope == Some(3) {
                     let mode = prefs_mode(app);
@@ -826,7 +827,7 @@ fn page_audio(app: &mut App, ui: &mut Ui, tab: usize) {
         kit::row_at(ui, kit::Kind::Note, 18.0, 52.0, |ui| {
             ui.label(kit::text(status, 11.0).color(if warn { CAUTION_TX } else { DIM.c() }));
             ui.add_space(10.0);
-            if ui.add(btn("Refresh").small()).on_hover_text("Look for audio devices again").clicked() {
+            if ui.add(btn("Refresh").small()).tip("Look for audio devices again").clicked() {
                 ui.ctx().data_mut(|m| {
                     m.remove::<DevSlot>(list_id);
                     m.remove::<CapSlot>(caps_id);
@@ -890,7 +891,7 @@ fn page_audio(app: &mut App, ui: &mut Ui, tab: usize) {
             }
         }
         ui.ctx().data_mut(|d| d.insert_temp(drag_id, pending));
-        resp.on_hover_text("64 to 2048 samples. A larger buffer avoids drop-outs; a smaller one reacts sooner. \"Reset to defaults\" goes back to the device's own setting.");
+        resp.tip("64 to 2048 samples. A larger buffer avoids drop-outs; a smaller one reacts sooner. \"Reset to defaults\" goes back to the device's own setting.");
     });
     kit::card_x(ui, "Metronome", vec2(-8.0, -5.0), None, |ui| {
         for (i, n) in ["Click Sound 01", "Click Sound 02", "Click Sound 03"].iter().enumerate() {
@@ -935,7 +936,7 @@ fn preview_and_device(app: &mut App, ui: &mut Ui) {
 fn preview_volume_old(app: &mut App, ui: &mut Ui) {
     card(ui, "Preview Volume", |ui| {
         let mut t = app.prefs.preview_volume.clamp(0.0, 1.0);
-        if kit::slider(ui, &mut t).on_hover_text("How loud tracks play from the Preview column. In the middle they play at the master volume.").changed() {
+        if kit::slider(ui, &mut t).tip("How loud tracks play from the Preview column. In the middle they play at the master volume.").changed() {
             app.prefs.preview_volume = t;
         }
     });
@@ -1074,8 +1075,8 @@ fn page_analysis(app: &mut App, ui: &mut Ui, tab: usize) {
             kit::help(ui, 54.0, "If tracks are not analyzed, BPM/Grid analysis starts when importing, loading, or exporting the tracks whether you tick this checkbox or not.");
         });
         kit::checkbox(ui, &mut app.prefs.analyze_key, "KEY");
-        kit::checkbox(ui, &mut app.prefs.phrase_analysis, "Phrase").on_hover_text("Phrases (Intro, Up, Down, Chorus, Outro) are shown under the overview and written to USB exports. rekordbox's own phrases are used for tracks it analysed.");
-        kit::checkbox(ui, &mut app.prefs.vocal_analysis, "Vocal").on_hover_text("Vocal positions, detected when tracks are analysed, the way rekordbox does it (its own detection network, read from the installed rekordbox; about a second per track). rekordbox's stored results are used for tracks it analysed. Without rekordbox installed, the stem separation model is used once it is downloaded (it runs on the CPU, for loaded tracks).");
+        kit::checkbox(ui, &mut app.prefs.phrase_analysis, "Phrase").tip("Phrases (Intro, Up, Down, Chorus, Outro) are shown under the overview and written to USB exports. rekordbox's own phrases are used for tracks it analysed.");
+        kit::checkbox(ui, &mut app.prefs.vocal_analysis, "Vocal").tip("Vocal positions, detected when tracks are analysed, the way rekordbox does it (its own detection network, read from the installed rekordbox; about a second per track). rekordbox's stored results are used for tracks it analysed. Without rekordbox installed, the stem separation model is used once it is downloaded (it runs on the CPU, for loaded tracks).");
         separator(ui);
         sub(ui, "Auto Analysis");
         toggle(ui, &mut app.prefs.auto_analysis, "Enable");
@@ -1132,7 +1133,7 @@ fn order_button(ui: &mut Ui, r: Rect, up: bool, enabled: bool, tip: &str) -> boo
     let (a, b) = if up { (r.min.y + 12.0, r.min.y + 8.0) } else { (r.min.y + 8.0, r.min.y + 12.0) };
     let pts = vec![pos2(r.min.x + 6.0, a), pos2(r.min.x + 10.0, b), pos2(r.min.x + 14.0, a)];
     ui.painter().add(egui::Shape::line(pts, egui::Stroke::new(1.0_f32, if enabled { WHITE } else { OFF })));
-    resp.on_hover_text(tip).clicked()
+    resp.tip(tip).clicked()
 }
 
 /// rekordbox's two lists: pick a name, then move it with the arrows.
@@ -1190,14 +1191,14 @@ fn dual_list(app: &mut App, ui: &mut Ui, is_cat: bool) {
         }
     });
     let can_add = sel.0.is_some();
-    if place(ui, Rect::from_min_size(at(304.0, 221.0), vec2(20.0, 20.0)), can_add, btn(">").exact(vec2(20.0, 20.0)).font_size(12.0)).on_hover_text("Make active").clicked() {
+    if place(ui, Rect::from_min_size(at(304.0, 221.0), vec2(20.0, 20.0)), can_add, btn(">").exact(vec2(20.0, 20.0)).font_size(12.0)).tip("Make active").clicked() {
         if let Some(id) = sel.0.take() {
             next.push(id);
             sel.1 = Some(id);
         }
     }
     let can_remove = sel.1.map(|id| !fixed.contains(&id)).unwrap_or(false);
-    if place(ui, Rect::from_min_size(at(304.0, 251.0), vec2(20.0, 20.0)), can_remove, btn("<").exact(vec2(20.0, 20.0)).font_size(12.0)).on_hover_text("Make inactive").on_disabled_hover_text("Greyed items are always shown on the players.").clicked() {
+    if place(ui, Rect::from_min_size(at(304.0, 251.0), vec2(20.0, 20.0)), can_remove, btn("<").exact(vec2(20.0, 20.0)).font_size(12.0)).tip("Make inactive").tip_disabled("Greyed items are always shown on the players.").clicked() {
         if let Some(id) = sel.1.take() {
             next.retain(|x| *x != id);
             sel.0 = Some(id);
@@ -1289,7 +1290,7 @@ pub(crate) fn page_dj_system(app: &mut App, ui: &mut Ui, tab: usize) {
                         }
                     });
                     if !BG_COLOR_WRITTEN {
-                        r.on_hover_text("Not written to the device yet: where the players keep this colour has not been confirmed. Your choice is kept for when it is.");
+                        r.tip("Not written to the device yet: where the players keep this colour has not been confirmed. Your choice is kept for when it is.");
                     }
                 });
                 ui.add_space(-3.0);
@@ -1348,7 +1349,7 @@ pub(crate) fn page_dj_system(app: &mut App, ui: &mut Ui, tab: usize) {
                         kit::combo("rightcol", 500.0, "Not Specified", 12.0).show_ui(ui, |_| {});
                     })
                     .response
-                    .on_disabled_hover_text(why);
+                    .tip_disabled(why);
                 });
                 note(ui, "Not written yet: where the players store this choice has not been confirmed, so they show their own default.");
             });

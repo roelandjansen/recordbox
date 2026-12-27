@@ -3,6 +3,7 @@
 //! CUE Analysis Playlist's [Start] button, the "+" of a selected playlist and the sub-browser
 //! (beside or under the browser). The logic is in browser_ext.rs.
 
+use crate::c_tip::Tips;
 use crate::c_menu::{Items, RightMenu};
 use crate::app::*;
 use crate::c_text::Texts;
@@ -164,7 +165,7 @@ pub fn mytag_panel(app: &mut App, ui: &mut Ui, r: Rect) {
                 if last && !adding {
                     let presp = ui.interact(plus, ui.id().with(("mytag_plus", c.id)), Sense::click());
                     crate::icons_src::add_disc11(ui.painter(), plus.center(), crate::ui_feel::hl(&presp, gy(0x969696), WHITE.c()));
-                    let presp = if app.prefs.tooltips { presp.on_hover_text("Create a new My Tag.") } else { presp };
+                    let presp = if app.prefs.tooltips { presp.tip("Create a new My Tag.") } else { presp };
                     plus_clicked = presp.clicked();
                     if plus_clicked {
                         app.dialogs.new_tag = Some((c.id, String::new()));
@@ -348,11 +349,11 @@ pub fn related_window(app: &mut App, ui: &mut Ui, r: Rect, which: usize) {
         let gc = pos2(right - 25.5, t + 13.0);
         let gresp = ui.interact(Rect::from_center_size(gc, vec2(20.0, 20.0)), ui.id().with("relwin_gear"), Sense::click());
         crate::icons_src::gear(&p, gc, if app.ext.criteria_open { BLUE.c() } else { WHITE.c() }, BG2.c());
-        let gresp = if tips { gresp.on_hover_text("Customize the criteria") } else { gresp };
+        let gresp = if tips { gresp.tip("Customize the criteria") } else { gresp };
         if gresp.clicked() {
             app.ext.criteria_open = !app.ext.criteria_open;
         }
-        let tresp = if tips { tresp.on_hover_text("Change the criteria for \"Related tracks\"") } else { tresp };
+        let tresp = if tips { tresp.tip("Change the criteria for \"Related tracks\"") } else { tresp };
         dropdown(ui, &tresp, "relwin_lists", |ui| {
             ui.label(RichText::new("Saved \"RELATED TRACKS\"").size(11.0).color(DIM));
             let names: Vec<String> = app.prefs.related_lists.iter().map(|x| x.name.clone()).collect();
@@ -390,13 +391,13 @@ pub fn related_window(app: &mut App, ui: &mut Ui, r: Rect, which: usize) {
         if kind > 0 {
             p.write(pos2(l + 30.5, t + 13.0), Align2::LEFT_CENTER, SUGGEST_KINDS[kind as usize], rb(SUB_NAME_FONT), WHITE.c());
         }
-        let tresp = if tips { tresp.on_hover_text(SUGGEST_TIPS[kind as usize]) } else { tresp };
+        let tresp = if tips { tresp.tip(SUGGEST_TIPS[kind as usize]) } else { tresp };
         dropdown(ui, &tresp, "sugwin_kinds", |ui| {
             ui.label(RichText::new("Specify how tracks are suggested").size(11.0).color(DIM));
             for (i, n) in SUGGEST_KINDS.iter().enumerate() {
                 let label = if i == 0 { "Track Suggestion (Rank)" } else { n };
                 let b = ui.item_on(kind as usize == i, label);
-                let b = if tips { b.on_hover_text(SUGGEST_TIPS[i]) } else { b };
+                let b = if tips { b.tip(SUGGEST_TIPS[i]) } else { b };
                 if b.clicked() {
                     app.prefs.bx.suggest_kind = i as u8;
                     app.ext.panel_cache[1] = None;
@@ -423,7 +424,7 @@ pub fn related_window(app: &mut App, ui: &mut Ui, r: Rect, which: usize) {
         let on = src_now == k;
         p.rect_stroke(br, 2.0, Stroke::new(1.0_f32, if on { BLUE.c() } else { crate::ui_feel::hl(&resp, OFF.c(), gy(0x8C8C8C)) }), egui::StrokeKind::Inside);
         p.write(br.center() + vec2(0.0, 0.5), Align2::CENTER_CENTER, label, rb_bold(if k >= 2 { 9.75 } else { 9.0 }), if k >= 2 { BLUE.c() } else { WHITE.c() });
-        let resp = if tips { resp.on_hover_text(tip) } else { resp };
+        let resp = if tips { resp.tip(tip) } else { resp };
         if resp.clicked() {
             if which == 0 {
                 app.prefs.bx.related_src = k;
@@ -449,7 +450,7 @@ pub fn related_window(app: &mut App, ui: &mut Ui, r: Rect, which: usize) {
         p.rect_filled(Rect::from_min_max(tt.min + vec2(4.5, y - 1.0), tt.min + vec2(13.5, y + 1.0)), 0.0, gy(0xC9C9C9));
     }
     p.with_clip_rect(Rect::from_min_max(pos2(l, t + 54.0), pos2(l + 160.0, t + 80.0))).write(pos2(l + 32.5, t + 67.0), Align2::LEFT_CENTER, tname, rb(SUB_NAME_FONT), WHITE.c());
-    let tr = if tips { tr.on_hover_text("Select a search target list for \"Related tracks\"") } else { tr };
+    let tr = if tips { tr.tip("Select a search target list for \"Related tracks\"") } else { tr };
     dropdown(ui, &tr, if which == 0 { "relwin_target_menu" } else { "sugwin_target_menu" }, |ui| target_menu(app, ui, which));
     let info = if which == 0 { app.prefs.bx.related_info } else { app.prefs.bx.suggest_info }.min(4);
     let ir = ui.interact(Rect::from_min_max(pos2(l + 164.0, t + 58.0), pos2(l + 250.0, t + 76.0)), ui.id().with(("relwin_info", which)), Sense::click());
@@ -543,7 +544,7 @@ pub fn related_window(app: &mut App, ui: &mut Ui, r: Rect, which: usize) {
                 }
             }
             if which == 1 && tips && resp.hovered() {
-                resp.clone().on_hover_text(format!("{} {:.0} %", SUGGEST_KINDS[app.prefs.bx.suggest_kind.min(3) as usize], (score.min(1.0)) * 100.0));
+                resp.clone().tip(format!("{} {:.0} %", SUGGEST_KINDS[app.prefs.bx.suggest_kind.min(3) as usize], (score.min(1.0)) * 100.0));
             }
             if resp.clicked() {
                 app.ext.panel_sel[which] = Some(id);
@@ -583,13 +584,13 @@ pub fn suggest_tree(app: &mut App, ui: &mut Ui) {
     ui.add_space(1.0);
     let tips = app.prefs.tooltips;
     let root = tree_row(ui, 0, "Track Suggestion", None, app.view == View::Suggest(0), TreeIcon::Open, 15.0);
-    let root = if tips { root.on_hover_text(SUGGEST_TIPS[0]) } else { root };
+    let root = if tips { root.tip(SUGGEST_TIPS[0]) } else { root };
     if root.clicked() {
         app.set_view(View::Suggest(0));
     }
     for k in 1..4u8 {
         let r = tree_row(ui, 1, SUGGEST_KINDS[k as usize], None, app.view == View::Suggest(k), TreeIcon::Playlist, 15.0);
-        let r = if tips { r.on_hover_text(SUGGEST_TIPS[k as usize]) } else { r };
+        let r = if tips { r.tip(SUGGEST_TIPS[k as usize]) } else { r };
         if r.clicked() {
             app.set_view(View::Suggest(k));
         }
@@ -625,7 +626,7 @@ pub fn node_row_extras(app: &mut App, ui: &mut Ui, n: &PlaylistNode, rr: Rect, s
             ui.painter().rect_stroke(br, 0.0, Stroke::new(1.0_f32, col), egui::StrokeKind::Inside);
             ui.painter().write(br.center(), Align2::CENTER_CENTER, "Start", rb(9.5), col);
             let resp = if tips {
-                resp.on_hover_text("Analyzes CUE points of tracks registered to this playlist and generates personal CUE Tendency Information.\nThe more track CUE point tendencies are collected, the more you will be capable of achieving CUE points similar to your CUE points.\nTo add/remove tracks in a playlist, click the button again and update the personal CUE Tendency Information.\nYour personal CUE Tendency information can be reset by pressing the button when there are no tracks registered to the playlist.")
+                resp.tip("Analyzes CUE points of tracks registered to this playlist and generates personal CUE Tendency Information.\nThe more track CUE point tendencies are collected, the more you will be capable of achieving CUE points similar to your CUE points.\nTo add/remove tracks in a playlist, click the button again and update the personal CUE Tendency Information.\nYour personal CUE Tendency information can be reset by pressing the button when there are no tracks registered to the playlist.")
             } else {
                 resp
             };
@@ -994,7 +995,7 @@ pub fn sub_browser(app: &mut App, ui: &mut Ui, r: Rect, drop: &mut Vec<(Rect, i6
             src::tile_t(&p, rr, false, crate::ui_feel::hover(&resp), mode.is_some(), BG2.c())
         };
         draw(&p, rr, if mode.is_none() { gy(0x4A4A4A) } else { WHITE.c() }, bg);
-        let resp = if app.prefs.tooltips { resp.on_hover_text(*name) } else { resp };
+        let resp = if app.prefs.tooltips { resp.tip(*name) } else { resp };
         if resp.clicked() {
             if let Some(m) = *mode {
                 app.side = m;

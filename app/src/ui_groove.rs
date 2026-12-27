@@ -27,6 +27,7 @@
 //! Not traced: the slot waveform's colours (rekordbox draws the track's own waveform image
 //! in the chosen waveform colour), the small rotary knob's look, the level meter's scale.
 
+use crate::c_tip::Tips;
 use crate::c_menu::Items;
 use crate::app::*;
 use crate::c_text::Texts;
@@ -472,7 +473,7 @@ fn slot(app: &mut App, ui: &mut Ui, r: Rect, deck: usize, idx: usize, st: groove
             app.groove_save();
         }
         let shown = if app.prefs.tooltips { format!("DRUM SWAP SLOT GAIN:\nAdjust volume of drum loop audio.\n{} dB", groove::knob_text(kv.unwrap_or(gain))) } else { format!("{} dB", groove::knob_text(kv.unwrap_or(gain))) };
-        kresp.on_hover_text(shown);
+        kresp.tip(shown);
         if let Some(s) = info.as_ref().filter(|_| loaded) {
             let beats = groove::loop_beats(s.length.max(0) as usize, s.samplingrate, s.bpm);
             let bpm_r = Rect::from_min_size(pos2(r.max.x - 35.0, r.min.y + 4.0), vec2(17.0, 11.0));
@@ -483,7 +484,7 @@ fn slot(app: &mut App, ui: &mut Ui, r: Rect, deck: usize, idx: usize, st: groove
                 p.write(beat_r.center(), Align2::CENTER_CENTER, format!("{beats}"), bold(9.0), WHITE.c());
             }
             let info_resp = ui.interact(Rect::from_min_max(bpm_r.min, beat_r.max), ui.id().with(("slotinfo", idx)), Sense::hover());
-            info_resp.on_hover_text(format!("Track title: {}\nBPM: {:.0}\nNumber of beats: {:2}", s.name, s.bpm, beats));
+            info_resp.tip(format!("Track title: {}\nBPM: {:.0}\nNumber of beats: {:2}", s.name, s.bpm, beats));
         }
     }
 
@@ -525,7 +526,7 @@ fn preset_menu(app: &mut App, ui: &mut Ui, r: Rect, deck: usize, load: bool) {
                 for k in groove::DOWNLOAD_KITS {
                     let id = groove::kits::downloaded_id(&app.db.conn, k);
                     if ui.item_if(id.is_some(), k)
-                        .on_disabled_hover_text("Import a local GROOVE CIRCUIT FACTORY SAMPLES PACK from File > Additional contents.")
+                        .tip_disabled("Import a local GROOVE CIRCUIT FACTORY SAMPLES PACK from File > Additional contents.")
                         .clicked()
                     {
                         if let Some(id) = id {
@@ -574,7 +575,7 @@ fn preset_menu(app: &mut App, ui: &mut Ui, r: Rect, deck: usize, load: bool) {
         }
     });
     if app.prefs.tooltips {
-        resp.on_hover_text(if load { "Load Drum Preset:\nLoads an Drum Preset on the BANK A and B DRUM SWAP SLOT." } else { "Save Drum Preset:\nSaves BANK A and B DRUM SWAP SLOT audio as an Drum Preset." });
+        resp.tip(if load { "Load Drum Preset:\nLoads an Drum Preset on the BANK A and B DRUM SWAP SLOT." } else { "Save Drum Preset:\nSaves BANK A and B DRUM SWAP SLOT audio as an Drum Preset." });
     }
 }
 

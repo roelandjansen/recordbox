@@ -9,6 +9,7 @@
 //! LookAndFeel_V4 draws them with those colours (buttons 6 pt corners, combo boxes 3 pt, tabs
 //! of LookAndFeel_V3). What that leaves unverified is listed in PARITY-GAPS.md.
 
+use crate::c_tip::Tips;
 use crate::app::*;
 use crate::c_text::Texts;
 use crate::midi::*;
@@ -144,7 +145,7 @@ pub fn header_button(app: &mut App, ui: &mut Ui, r: Rect) {
     app.midi.win.at.insert("MIDI".into(), r.center());
     let base = "MIDI LEARN :\nThe buttons, knobs, and faders on MIDI controllers can be mapped to perform different functions.";
     let tip = if enabled { base.to_string() } else { format!("{base}\nThis can be used after a MIDI controller is connected.") };
-    if resp.on_hover_text(tip).clicked() && enabled {
+    if resp.tip(tip).clicked() && enabled {
         if app.midi.win.open {
             close(app);
         } else {
@@ -665,7 +666,7 @@ fn content(app: &mut App, ui: &mut Ui, o: Pos2, live: bool) {
     let at = |x: f32, y: f32, w: f32, h: f32| Rect::from_min_size(o + vec2(x, y), vec2(w, h));
     let has_dev = device(app).is_some();
     let tips = app.prefs.tooltips;
-    let tip = move |r: egui::Response, t: &str| if tips { r.on_hover_text(t) } else { r };
+    let tip = move |r: egui::Response, t: &str| if tips { r.tip(t) } else { r };
 
     // ---- the device
     p.write(o + vec2(32.0 + 5.0, 24.0), Align2::LEFT_CENTER, "Connected device", jf(15.0), WHITE.c());

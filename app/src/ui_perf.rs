@@ -7,6 +7,7 @@
 //! platter panel, button and font sizes). Positions below are in points from the top-left of
 //! the player area (just under the 28 pt top bar).
 
+use crate::c_tip::Tips;
 use crate::c_menu::{Items, RightMenu};
 use crate::app::*;
 use crate::c_text::Texts;
@@ -273,7 +274,7 @@ pub(crate) fn deck(app: &mut App, ui: &mut Ui, r: Rect, n: u8, is_active: bool, 
                 p.rect_stroke(br, 1.0, Stroke::new(1.0_f32, *col), egui::StrokeKind::Inside);
             }
             p.write(br.center(), Align2::CENTER_CENTER, *label, lay::arial(11.0), if lit { *col } else { gy(0x8C8C8C) });
-            if resp.on_hover_text(format!("STEM MUTE ({label}):\nThe {label} Stem is output when set to on. The {label} Stem is muted when set to off.")).clicked() && loaded {
+            if resp.tip(format!("STEM MUTE ({label}):\nThe {label} Stem is output when set to on. The {label} Stem is muted when set to off.")).clicked() && loaded {
                 crate::prefs_ext::stem_part_click(app, srcs);
             }
             bx += 50.0;
@@ -352,7 +353,7 @@ pub(crate) fn pads(app: &mut App, ui: &mut Ui, r: Rect, n: u8, c4: bool) {
                     if press_fired(ui, &resp) && enabled && loaded {
                         crate::prefs_ext::stem_part_click(app, &srcs);
                     }
-                } else if resp.on_hover_text(format!("STEM FX ({label}):\nSet when applying effects to the {label} Stem.\n(recordbox has no effects yet: the switch is kept but does nothing.)")).clicked() && enabled {
+                } else if resp.tip(format!("STEM FX ({label}):\nSet when applying effects to the {label} Stem.\n(recordbox has no effects yet: the switch is kept but does nothing.)")).clicked() && enabled {
                     app.px.stem_fx[row] = !app.px.stem_fx[row];
                 }
             }
@@ -455,7 +456,7 @@ pub(crate) fn pads(app: &mut App, ui: &mut Ui, r: Rect, n: u8, c4: bool) {
                 let (c, col) = (dr.center(), crate::ui_feel::hl(&dresp, gy(0xA0A0A0), WHITE.c()));
                 p.line_segment([c + vec2(-3.0, -3.0), c + vec2(3.0, 3.0)], Stroke::new(1.2_f32, col));
                 p.line_segment([c + vec2(-3.0, 3.0), c + vec2(3.0, -3.0)], Stroke::new(1.2_f32, col));
-                if dresp.on_hover_text("Delete selected sequence").clicked() {
+                if dresp.tip("Delete selected sequence").clicked() {
                     app.sampler_seq_delete(i);
                     continue;
                 }
@@ -557,7 +558,7 @@ pub(crate) fn pads(app: &mut App, ui: &mut Ui, r: Rect, n: u8, c4: bool) {
             app.px.pad_mode[n as usize] = 0;
             crate::c_list::close(ui.ctx());
         }
-        if ui.item_on_if(stems_on, mode == 1, "STEMS").on_disabled_hover_text("Enable the STEMS Function in Preferences > Extensions > STEMS.").clicked() {
+        if ui.item_on_if(stems_on, mode == 1, "STEMS").tip_disabled("Enable the STEMS Function in Preferences > Extensions > STEMS.").clicked() {
             app.px.pad_mode[n as usize] = 1;
             crate::c_list::close(ui.ctx());
         }
@@ -576,7 +577,7 @@ pub(crate) fn pads(app: &mut App, ui: &mut Ui, r: Rect, n: u8, c4: bool) {
             crate::c_list::close(ui.ctx());
         }
         for name in ["SLICER", "KEYBOARD", "KEY SHIFT", "ACT. CENSR", "MEMORY CUE"] {
-            ui.item_on_if(false, false, name).on_disabled_hover_text("Not built in recordbox yet.");
+            ui.item_on_if(false, false, name).tip_disabled("Not built in recordbox yet.");
         }
         // (In rekordbox SAMPLER is a pad mode of the controllers only; recordbox has no
         // controller pads yet, so it is offered here.)
@@ -600,7 +601,7 @@ pub(crate) fn pads(app: &mut App, ui: &mut Ui, r: Rect, n: u8, c4: bool) {
             let second = if track.width() > track.height() { pp.x > track.center().x } else { pp.y > track.center().y };
             app.deck.x.pad_page = second as u8;
         }
-        let _ = resp.on_hover_text(match (mode, page) {
+        let _ = resp.tip(match (mode, page) {
             (2, 0) => "1 - 128",
             (2, _) => "1/8 - 1/2",
             (3, 0) => "1/64 - 2",
@@ -701,7 +702,7 @@ pub(crate) fn platter_panel(app: &mut App, ui: &mut Ui, o: Pos2, n: u8, is_activ
     p.rect_filled(int_r, 2.0, BTN);
     p.write(pos2(int_r.min.x + 6.0, int_r.center().y), Align2::LEFT_CENTER, "INT", caps(8.5), WHITE.c());
     crate::icons_player::chevron_down(&p, pos2(int_r.max.x - 9.0, int_r.center().y + 0.5), 1.0, WHITE.c());
-    let _ = int.on_hover_text("INTERNAL: the deck plays from the software. (DVS modes are not built in recordbox.)");
+    let _ = int.tip("INTERNAL: the deck plays from the software. (DVS modes are not built in recordbox.)");
     crate::ui_player2::cue_play(app, ui, o + pg.cue_c, o + pg.play_c, (pg.btn - 3.0) / 2.0, is_active);
 
     // Platter: rings as fractions of d = its size less 10 (rekordbox: outer ring 1.0, body
@@ -934,7 +935,7 @@ pub(crate) fn mixer(app: &mut App, ui: &mut Ui, r: Rect) {
         let tl = ui.interact(Rect::from_center_size(pos2(tx, y0 + mg.trim_y + mg.label_dy), vec2(36.0, 10.0)), ui.id().with(("triml", n)), Sense::hover());
         lab(&p, tx, mg.trim_y + mg.label_dy, "TRIM", WHITE.c());
         let tdb = crate::mixer::trim_db(m.trim);
-        let _ = tl.on_hover_text(if tdb.is_finite() { format!("{tdb:+.1}dB") } else { "-inf dB".to_string() });
+        let _ = tl.tip(if tdb.is_finite() { format!("{tdb:+.1}dB") } else { "-inf dB".to_string() });
         crate::deck::again_hook(app, ui, n as u8, pos2(cx, y0 + 18.5), pos2(cx, y0 + 32.5));
         // HIGH / MID / LOW, or the parts in STEM ISO mode. A click on a label sets it to 0
         // (and back to the centre).
@@ -950,7 +951,7 @@ pub(crate) fn mixer(app: &mut App, ui: &mut Ui, r: Rect) {
             let new = knob(ui, pos2(cx, y0 + ky), ("eq", n, i), val, 0.5, col);
             let lr = ui.interact(Rect::from_center_size(pos2(cx, y0 + ky + mg.label_dy), vec2(40.0, 10.0)), ui.id().with(("eql", n, i)), Sense::click());
             lab(&p, cx, ky + mg.label_dy, name, if val < 0.01 { hex(0xE61E1E) } else { WHITE.c() });
-            let killed = lr.on_hover_text("Click to change the value to [0]").clicked();
+            let killed = lr.tip("Click to change the value to [0]").clicked();
             let v = if killed { Some(if val < 0.01 { 0.5 } else { 0.0 }) } else { new };
             if let Some(v) = v {
                 if iso {
@@ -968,7 +969,7 @@ pub(crate) fn mixer(app: &mut App, ui: &mut Ui, r: Rect) {
         p.rect_filled(cr, 2.0, if m.cue { hex(0xFFA500) } else { crate::ui_feel::hl(&cresp, BTN.c(), lighten(BTN.c())) });
         p.write(cr.center(), Align2::CENTER_CENTER, "CUE", lay::arial_b(10.0), if m.cue { BG.c() } else { WHITE.c() });
         let hp_on = crate::audio::HP_ACTIVE.load(std::sync::atomic::Ordering::Relaxed);
-        if cresp.on_hover_text(if hp_on { "Headphones CUE" } else { "Headphones CUE.\nNo headphones output is set: choose one in Preferences > Audio > Input/Output (it needs a device with four or more outputs)." }).clicked() {
+        if cresp.tip(if hp_on { "Headphones CUE" } else { "Headphones CUE.\nNo headphones output is set: choose one in Preferences > Audio > Input/Output (it needs a device with four or more outputs)." }).clicked() {
             m.cue = !m.cue;
             changed = true;
         }
@@ -994,7 +995,7 @@ pub(crate) fn mixer(app: &mut App, ui: &mut Ui, r: Rect) {
             let sresp = ui.interact(sr, ui.id().with(("stemiso", n)), Sense::click());
             p.rect_filled(sr, 2.0, if m.stem_iso_on { BLUE.c() } else { crate::ui_feel::hl(&sresp, BTN.c(), lighten(BTN.c())) });
             p.write(sr.center(), Align2::CENTER_CENTER, "STEM", caps(8.5), WHITE.c());
-            if sresp.on_hover_text("STEM ISO Mode:\nSet to STEM ISO mode when set to on, enabling volume adjustment of each Stem. Set to EQ mode when set to off, enabling frequency band adjustment for HIGH/MID/LOW.").clicked() {
+            if sresp.tip("STEM ISO Mode:\nSet to STEM ISO mode when set to on, enabling volume adjustment of each Stem. Set to EQ mode when set to off, enabling frequency band adjustment for HIGH/MID/LOW.").clicked() {
                 m.stem_iso_on = !m.stem_iso_on;
                 changed = true;
             }
@@ -1043,7 +1044,7 @@ pub(crate) fn mixer4(app: &mut App, ui: &mut Ui, r: Rect) {
         let tl = ui.interact(Rect::from_center_size(pos2(cx, y0 + mg.trim_y + mg.label_dy), vec2(36.0, 10.0)), ui.id().with(("triml4", n)), Sense::hover());
         p.write(pos2(cx, y0 + mg.trim_y + mg.label_dy), Align2::CENTER_CENTER, "TRIM", lay::arial_b(10.0), WHITE.c());
         let tdb = crate::mixer::trim_db(m.trim);
-        let _ = tl.on_hover_text(if tdb.is_finite() { format!("{tdb:+.1}dB") } else { "-inf dB".to_string() });
+        let _ = tl.tip(if tdb.is_finite() { format!("{tdb:+.1}dB") } else { "-inf dB".to_string() });
         crate::deck::again_hook(app, ui, n as u8, pos2(cx, y0 + 40.0), pos2(cx, y0 + 55.0));
         let iso = m.stem_iso_on && stems;
         let names: [(&str, usize); 3] = if iso { [("VOCAL", 2), (if app.prefs.stem_parts == 3 { "INST" } else { "INST/BA." }, 1), ("DRUMS", 0)] } else { [("HIGH", 2), ("MID", 1), ("LOW", 0)] };
@@ -1057,7 +1058,7 @@ pub(crate) fn mixer4(app: &mut App, ui: &mut Ui, r: Rect) {
             let new = knob(ui, pos2(cx, y0 + ky), ("eq4", n, i), val, 0.5, col_k);
             let lr = ui.interact(Rect::from_center_size(pos2(cx, y0 + ky + mg.label_dy), vec2(40.0, 10.0)), ui.id().with(("eql4", n, i)), Sense::click());
             p.write(pos2(cx, y0 + ky + mg.label_dy), Align2::CENTER_CENTER, *name, lay::arial_b(if iso { 8.5 } else { 10.0 }), if val < 0.01 { hex(0xE61E1E) } else { WHITE.c() });
-            let killed = lr.on_hover_text("Click to change the value to [0]").clicked();
+            let killed = lr.tip("Click to change the value to [0]").clicked();
             let v = if killed { Some(if val < 0.01 { 0.5 } else { 0.0 }) } else { new };
             if let Some(v) = v {
                 if iso {
@@ -1072,7 +1073,7 @@ pub(crate) fn mixer4(app: &mut App, ui: &mut Ui, r: Rect) {
         let cresp = ui.interact(cr, ui.id().with(("cue4", n)), Sense::click());
         p.rect_filled(cr, 2.0, if m.cue { hex(0xFFA500) } else { crate::ui_feel::hl(&cresp, BTN.c(), lighten(BTN.c())) });
         p.write(cr.center(), Align2::CENTER_CENTER, "CUE", lay::arial_b(10.0), if m.cue { BG.c() } else { WHITE.c() });
-        if cresp.on_hover_text(if hp_on { "Headphones CUE" } else { "Headphones CUE.\nNo headphones output is set: choose one in Preferences > Audio > Input/Output (it needs a device with four or more outputs)." }).clicked() {
+        if cresp.tip(if hp_on { "Headphones CUE" } else { "Headphones CUE.\nNo headphones output is set: choose one in Preferences > Audio > Input/Output (it needs a device with four or more outputs)." }).clicked() {
             m.cue = !m.cue;
             changed = true;
         }
@@ -1099,7 +1100,7 @@ pub(crate) fn mixer4(app: &mut App, ui: &mut Ui, r: Rect) {
             let sresp = ui.interact(sr, ui.id().with(("stemiso4", n)), Sense::click());
             p.rect_filled(sr, 2.0, if m.stem_iso_on { BLUE.c() } else { crate::ui_feel::hl(&sresp, BTN.c(), lighten(BTN.c())) });
             p.write(sr.center(), Align2::CENTER_CENTER, "STEM", caps(8.5), WHITE.c());
-            if sresp.on_hover_text("STEM ISO Mode:\nSet to STEM ISO mode when set to on, enabling volume adjustment of each Stem. Set to EQ mode when set to off, enabling frequency band adjustment for HIGH/MID/LOW.").clicked() {
+            if sresp.tip("STEM ISO Mode:\nSet to STEM ISO mode when set to on, enabling volume adjustment of each Stem. Set to EQ mode when set to off, enabling frequency band adjustment for HIGH/MID/LOW.").clicked() {
                 m.stem_iso_on = !m.stem_iso_on;
                 changed = true;
             }
@@ -1192,7 +1193,7 @@ pub(crate) fn bottom_row(app: &mut App, ui: &mut Ui, r: Rect, cx: f32) {
     // (LEVEL's ring is blue up to its pointer.)
     lay::ring_knob(&p, pos2(x(554.5), cy), 8.5, 3.0, app.px.hp_level, gy(0x323232), BLUE.c(), WHITE.c());
     p.write(pos2(x(584.25), cy - 0.25), Align2::CENTER_CENTER, "LEVEL", lay::arial_b(10.0), gy(0x8C8C8C));
-    let _ = ui.interact(Rect::from_min_max(pos2(x(440.0), r.min.y), pos2(x(600.0), r.max.y)), ui.id().with("hpnote"), Sense::hover()).on_hover_text(note);
+    let _ = ui.interact(Rect::from_min_max(pos2(x(440.0), r.min.y), pos2(x(600.0), r.max.y)), ui.id().with("hpnote"), Sense::hover()).tip(note);
 
     // Crossfader assign: the left block puts a deck on side A, the right block on side B;
     // neither = THRU. Decks 3 and 4 do not exist yet.

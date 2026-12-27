@@ -9,6 +9,7 @@
 //! The model is downloaded only when the user chooses Enhanced (no network use before). If the
 //! download fails the app says why and goes back to rekordbox-compatible analysis.
 
+use crate::c_tip::Tips;
 use crate::c_menu::Items;
 use crate::app::App;
 use crate::model::{key_name, Track};
@@ -450,7 +451,7 @@ pub fn prefs_rows(app: &mut App, ui: &mut Ui) {
             ui.add(egui::Label::new(kit::text(s, 11.0).color(col.c())).wrap().sense(Sense::hover()))
         });
         // Where the model comes from and its licence, on hover (as for the stem models).
-        r.on_hover_text(format!(
+        r.tip(format!(
             "{} from {} ({} licence). The app verifies the model checksum before use.",
             m.name, m.source, m.licence
         ));
@@ -487,7 +488,7 @@ pub fn key_cell_tip(app: &App, ui: &mut Ui, t: &Track, r: Rect) {
         return;
     }
     if let Some(tip) = key_tip(app, t) {
-        let _ = ui.interact(r, ui.id().with(("keynn_tip", t.id)), Sense::hover()).on_hover_text(tip);
+        let _ = ui.interact(r, ui.id().with(("keynn_tip", t.id)), Sense::hover()).tip(tip);
     }
 }
 

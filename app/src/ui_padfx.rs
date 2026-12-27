@@ -22,6 +22,7 @@
 //! controller strip is 18 pt high under the pads; its exact place on screen has no capture),
 //! a second press ending a latched RELEASE FX pad, and the menu the edit mode opens.
 
+use crate::c_tip::Tips;
 use crate::c_menu::Items;
 use crate::app::*;
 use crate::c_text::Texts;
@@ -637,7 +638,7 @@ pub fn pads(app: &mut App, ui: &mut Ui, n: u8, pad: &dyn Fn(usize, usize) -> Rec
             pad_down(app, d, idx);
             ui.ctx().data_mut(|m| m.insert_temp(held_key, idx));
         }
-        let _ = resp.on_hover_text(pad_tip(&info));
+        let _ = resp.tip(pad_tip(&info));
     }
     if released {
         if let Some(h) = ui.ctx().data_mut(|m| m.remove_temp::<u8>(held_key)) {
@@ -659,7 +660,7 @@ pub fn pads(app: &mut App, ui: &mut Ui, n: u8, pad: &dyn Fn(usize, usize) -> Rec
         let resp = ui.interact(r, ui.id().with(("padfxbank", n, b)), Sense::click());
         p.rect_filled(r, 2.0, if bank == b { BLUE.c() } else { crate::ui_feel::hl(&resp, PANEL, lighten(BTN.c())) });
         p.write(r.center(), Align2::CENTER_CENTER, format!("{}", b + 1), bold(9.5), WHITE.c());
-        if resp.on_hover_text(format!("PAD FX{}", b + 1)).clicked() && bank != b {
+        if resp.tip(format!("PAD FX{}", b + 1)).clicked() && bank != b {
             stop_deck(app, d);
             app.prefs.fx.padfx.bank[d] = b as u8;
             app.save_prefs();
@@ -676,7 +677,7 @@ pub fn pads(app: &mut App, ui: &mut Ui, n: u8, pad: &dyn Fn(usize, usize) -> Rec
         let a = k as f32 * std::f32::consts::TAU / 6.0;
         p.line_segment([c + vec2(a.cos(), a.sin()) * 4.0, c + vec2(a.cos(), a.sin()) * 5.6], Stroke::new(1.6_f32, WHITE));
     }
-    if resp.on_hover_text("Edit the PAD FX pads").clicked() {
+    if resp.tip("Edit the PAD FX pads").clicked() {
         stop_deck(app, d);
         app.px.fxx.pad.decks[d].edit = !edit;
     }
@@ -685,7 +686,7 @@ pub fn pads(app: &mut App, ui: &mut Ui, n: u8, pad: &dyn Fn(usize, usize) -> Rec
     let resp = ui.interact(r, ui.id().with(("padfxpage", n)), Sense::click());
     p.rect_filled(r, 2.0, crate::ui_feel::hl(&resp, PANEL, lighten(BTN.c())));
     p.write(r.center(), Align2::CENTER_CENTER, if page == 0 { "1 - 8" } else { "9 - 16" }, FontId::proportional(9.0), DIM2.c());
-    if resp.on_hover_text("Page").clicked() {
+    if resp.tip("Page").clicked() {
         app.deck.x.pad_page = 1 - page as u8;
     }
 }
