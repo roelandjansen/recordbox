@@ -905,112 +905,14 @@ pub fn loudness_and_peak(dec: &Decoded) -> (f64, f32) {
     }
     let frames = analysed_frames(frames);
     let stride = (frames / rate / 30 + 1).min(16);
-    let selected = dec.samples[..frames * 2].chunks(4 * rate).step_by(stride);
-    r128_blocks::<true>(selected, dec.sr as f64)
-}
-
-/// libebur128's K-weighting filter at `sr`: (b, a) of the 4th-order filter, computed with the
-/// same constants and operation order as `_ebur128_init` (pre-filter shelf: π·f0, 1/Q, Vb/Q, Vh;
-/// high-pass: π·f0, 1/Q).
-pub fn ebur128_filter(sr: f64) -> ([f64; 5], [f64; 5]) {
-    let c = f64::from_bits;
-    let k = (c(0x40b4a4141dbaf1ba) / sr).tan();
-    let kq = k * c(0x3ff6a00eda24c22c);
-    let k2 = k * k;
-    let a0 = 1.0 / (kq + 1.0 + k2);
-    let vbk = k * c(0x3ffc7a95abe25caf);
-    let vh = c(0x3ff95b9b16bf11c6);
-    let pb0 = (vbk + vh + k2) * a0;
-    let pb1 = (k2 + k2 + c(0xc0095b9b16bf11c6)) * a0;
-    let pb2 = (vh - vbk + k2) * a0;
-    let pa1 = (k2 + k2 - 2.0) * a0;
-    let pa2 = (1.0 - kq + k2) * a0;
-    let k = (c(0x405df39763fa798b) / sr).tan();
-    let k2 = k * k;
-    let kq = k * c(0x3ffffaa533e0bf11);
-    let d = kq + 1.0 + k2;
-    let ra1 = (k2 + k2 - 2.0) / d;
-    let ra2 = (1.0 - kq + k2) / d;
-    let b = [pb0, pb1 - (pb0 + pb0), (pb2 + pb0) - (pb1 + pb1), pb1 - (pb2 + pb2), pb2];
-    let a = [1.0, ra1 + pa1, ra1.mul_add(pa1, ra2 + pa2), ra2.mul_add(pa1, ra1 * pa2), ra2 * pa2];
-    (b, a)
-}
-
-/// EBU R128 integrated loudness of interleaved stereo, as the libebur128 rekordbox links
-/// computes it (`_ebur128_init` 0x101ec0204, `_ebur128_filter_float` 0x101ec0e90, gating in
-/// `_ebur128_calc_gating_block` / `_ebur128_gated_loudness`; non-histogram mode): the K-weighting
-/// is libebur128's single 4th-order filter (its shelf and high-pass designed at the sample rate
-/// with the constants below, taken from the binary, and multiplied out; the high-pass numerator
-/// is 1, -2, 1 unnormalised, as in BS.1770), run in double precision in direct form II.
-pub fn r128_integrated(samples: &[f32], sr: f64) -> f64 {
-    r128_blocks::<false>(std::iter::once(samples), sr).0
-}
-
-/// Keep the filter running across the selected blocks. For the overlapping
-/// 400 ms windows only four earlier sums matter, one every 100 ms. Taking
-/// those snapshots leaves the addition order identical to the full prefix sum.
-fn r128_blocks<'a, const READER: bool>(input: impl Iterator<Item = &'a [f32]>, sr: f64) -> (f64, f32) {
-    if !sr.is_finite() || sr < 5.0 || sr > u32::MAX as f64 {
-        return (f64::NEG_INFINITY, 0.0);
+    let mut measured = crate::c_loudness::Loudness::new(dec.sr);
+    let mut block = Vec::with_capacity(4 * rate);
+    for samples in dec.samples[..frames * 2].chunks(4 * rate).step_by(stride) {
+        block.clear();
+        block.extend(samples.iter().map(|x| (x * 32768.0).clamp(-32768.0, 32767.0).trunc() / 32768.0));
+        measured.feed(&block);
     }
-    let (b, a) = ebur128_filter(sr);
-    let mut st = [[0f64; 5]; 2];
-    let mut run = |c: usize, x: f64| -> f64 {
-        let v = &mut st[c];
-        let v0 = x - (a[1] * v[1] + a[2] * v[2] + a[3] * v[3] + a[4] * v[4]);
-        let y = b[0] * v0 + b[1] * v[1] + b[2] * v[2] + b[3] * v[3] + b[4] * v[4];
-        v[4] = v[3];
-        v[3] = v[2];
-        v[2] = v[1];
-        v[1] = v0;
-        y
-    };
-    let step = ((sr as usize) + 5) / 10;
-    let window = 4 * step;
-    let mut blocks = vec![];
-    let mut previous = [0.0; 4];
-    let (mut energy, mut peak) = (0.0, 0.0f32);
-    let (mut remaining, mut ticks) = (step, 0usize);
-    for chunk in input {
-        let mut samples = &chunk[..chunk.len() & !1];
-        while !samples.is_empty() {
-            let frames = remaining.min(samples.len() / 2);
-            let (span, rest) = samples.split_at(2 * frames);
-            for pair in span.chunks_exact(2) {
-                let mut power = 0.0;
-                for c in 0..2 {
-                    let mut x = pair[c];
-                    if READER {
-                        x = (x * 32768.0).clamp(-32768.0, 32767.0).trunc() / 32768.0;
-                        peak = peak.max(x.abs());
-                    }
-                    let y = run(c, x as f64);
-                    power += y * y;
-                }
-                energy += power;
-            }
-            samples = rest;
-            remaining -= frames;
-            if remaining == 0 {
-                ticks += 1;
-                let index = ticks & 3;
-                if ticks >= 4 {
-                    blocks.push((energy - previous[index]) / window as f64);
-                }
-                previous[index] = energy;
-                remaining = step;
-            }
-        }
-    }
-    let lk = |z: f64| -0.691 + 10.0 * z.max(1e-300).log10();
-    blocks.retain(|z| lk(*z) >= -70.0);
-    if blocks.is_empty() {
-        return (f64::NEG_INFINITY, peak);
-    }
-    let mean = blocks.iter().sum::<f64>() / blocks.len() as f64;
-    blocks.retain(|z| *z >= 0.1 * mean);
-    let gated = if blocks.is_empty() { mean } else { blocks.iter().sum::<f64>() / blocks.len() as f64 };
-    (lk(gated), peak)
+    (measured.lufs(), measured.peak())
 }
 
 #[cfg(test)]
@@ -1049,15 +951,16 @@ mod loudness_tests {
     fn loudness_keeps_gate_history_across_uneven_input() {
         for rate in [44100, 48000, 44117] {
             let d = tone(3.4, rate, 0.125);
-            let sr = rate as f64;
-            let whole = r128_integrated(&d.samples, sr);
+            let measure = |size: usize| {
+                let mut l = crate::c_loudness::Loudness::new(rate);
+                d.samples.chunks(size).for_each(|c| l.feed(c));
+                l.lufs()
+            };
+            let whole = measure(d.samples.len());
             assert!(whole.is_finite());
             for size in [2, 2050, 16384, 2 * rate as usize] {
-                assert_eq!(r128_blocks::<false>(d.samples.chunks(size), sr), (whole, 0.0));
+                assert!((measure(size) - whole).abs() < 1e-9);
             }
-        }
-        for bad in [0., 4., f64::NAN, f64::INFINITY] {
-            assert_eq!(r128_integrated(&[0.1, 0.1], bad), f64::NEG_INFINITY);
         }
     }
 

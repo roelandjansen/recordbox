@@ -9,6 +9,7 @@
 //! allocating or touching a file. A writer thread takes the samples out of the ring, converts
 //! them to 44.1 kHz 16-bit and writes the WAV file.
 
+use crate::c_loudness::Loudness;
 use std::cell::UnsafeCell;
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
@@ -910,88 +911,6 @@ pub fn split_file(file: &Path, lengths_ms: &[f64], progress: &AtomicU32) -> std:
     Ok(out)
 }
 
-/// One K-weighted channel of the loudness measurement (BS.1770 as libebur128 sets it up).
-struct KFilter {
-    b: [f64; 5],
-    a: [f64; 5],
-    v: [[f64; 5]; 2],
-}
-
-impl KFilter {
-    fn new(rate: f64) -> KFilter {
-        let k = (std::f64::consts::PI * 1681.974450955533 / rate).tan();
-        let (vh, q) = (10f64.powf(3.999843853973347 / 20.0), 0.7071752369554196);
-        let vb = vh.powf(0.4996667741545416);
-        let a0 = 1.0 + k / q + k * k;
-        let pb = [(vh + vb * k / q + k * k) / a0, 2.0 * (k * k - vh) / a0, (vh - vb * k / q + k * k) / a0];
-        let pa = [1.0, 2.0 * (k * k - 1.0) / a0, (1.0 - k / q + k * k) / a0];
-        let k = (std::f64::consts::PI * 38.13547087602444 / rate).tan();
-        let q = 0.5003270373238773;
-        let rb = [1.0, -2.0, 1.0];
-        let ra = [1.0, 2.0 * (k * k - 1.0) / (1.0 + k / q + k * k), (1.0 - k / q + k * k) / (1.0 + k / q + k * k)];
-        KFilter {
-            b: [pb[0] * rb[0], pb[0] * rb[1] + pb[1] * rb[0], pb[0] * rb[2] + pb[1] * rb[1] + pb[2] * rb[0], pb[1] * rb[2] + pb[2] * rb[1], pb[2] * rb[2]],
-            a: [pa[0] * ra[0], pa[0] * ra[1] + pa[1] * ra[0], pa[0] * ra[2] + pa[1] * ra[1] + pa[2] * ra[0], pa[1] * ra[2] + pa[2] * ra[1], pa[2] * ra[2]],
-            v: [[0.0; 5]; 2],
-        }
-    }
-    fn run(&mut self, c: usize, x: f64) -> f64 {
-        let v = &mut self.v[c];
-        v[0] = x - self.a[1] * v[1] - self.a[2] * v[2] - self.a[3] * v[3] - self.a[4] * v[4];
-        let y = self.b[0] * v[0] + self.b[1] * v[1] + self.b[2] * v[2] + self.b[3] * v[3] + self.b[4] * v[4];
-        v[4] = v[3];
-        v[3] = v[2];
-        v[2] = v[1];
-        v[1] = v[0];
-        y
-    }
-}
-
-/// Integrated loudness (EBU R128: 400 ms windows every 100 ms, absolute gate -70 LUFS,
-/// relative gate -10 LU) and sample peak, fed in pieces so a three-hour file never has to be
-/// in memory.
-pub struct Loudness {
-    k: KFilter,
-    step: usize,
-    acc: f64,
-    n: usize,
-    steps: std::collections::VecDeque<f64>,
-    blocks: Vec<f64>,
-    pub peak: f32,
-}
-
-impl Loudness {
-    pub fn new(rate: u32) -> Loudness {
-        Loudness { k: KFilter::new(rate as f64), step: (rate as usize + 5) / 10, acc: 0.0, n: 0, steps: Default::default(), blocks: vec![], peak: 0.0 }
-    }
-    pub fn feed(&mut self, interleaved: &[f32]) {
-        for f in interleaved.chunks_exact(2) {
-            self.peak = self.peak.max(f[0].abs()).max(f[1].abs());
-            let (l, r) = (self.k.run(0, f[0] as f64), self.k.run(1, f[1] as f64));
-            self.acc += l * l + r * r;
-            self.n += 1;
-            if self.n == self.step {
-                self.steps.push_back(self.acc);
-                (self.acc, self.n) = (0.0, 0);
-                if self.steps.len() == 4 {
-                    self.blocks.push(self.steps.iter().sum::<f64>() / (4 * self.step) as f64);
-                    self.steps.pop_front();
-                }
-            }
-        }
-    }
-    pub fn lufs(&self) -> f64 {
-        let lk = |z: f64| -0.691 + 10.0 * z.max(1e-300).log10();
-        let abs: Vec<f64> = self.blocks.iter().copied().filter(|z| lk(*z) >= -70.0).collect();
-        if abs.is_empty() {
-            return f64::NEG_INFINITY;
-        }
-        let mean = abs.iter().sum::<f64>() / abs.len() as f64;
-        let gated: Vec<f64> = abs.into_iter().filter(|z| *z >= 0.1 * mean).collect();
-        if gated.is_empty() { lk(mean) } else { lk(gated.iter().sum::<f64>() / gated.len() as f64) }
-    }
-}
-
 /// The gain "Automatically optimize audio level" applies (`RecLevelNormalizeThread`): the
 /// Auto Gain for the file's loudness (`target - loudness` dB), lowered to `1 / peak` when it
 /// would take the peak over full scale. 1.0 for silence.
@@ -1021,7 +940,7 @@ pub fn normalize_file(file: &Path, target_lufs: f64, progress: &AtomicU32) -> st
         at += n as u64;
         progress.store((at as f64 / total.max(1) as f64 * 500.0) as u32, Relaxed);
     }
-    let gain = normalize_gain(loud.lufs(), loud.peak, target_lufs);
+    let gain = normalize_gain(loud.lufs(), loud.peak(), target_lufs);
     let mut tmp = file.with_file_name("temp.wav");
     let mut n = 2;
     while tmp.exists() {
@@ -1762,9 +1681,7 @@ mod tests {
         let mut l48 = Loudness::new(48000);
         l48.feed(&tone(48000, 12.0, 0.1));
         assert!((l48.lufs() + 20.0).abs() < 0.05, "{}", l48.lufs());
-        // (The library analysis's own filter reads the same tone 0.26 dB lower.)
-        assert!((crate::analysis::r128_integrated(&x, 44100.0) - l.lufs()).abs() < 0.4);
-        assert!((l.peak - 0.1).abs() < 1e-3);
+        assert!((l.peak() - 0.1).abs() < 1e-3);
         assert!(Loudness::new(44100).lufs().is_infinite());
     }
 

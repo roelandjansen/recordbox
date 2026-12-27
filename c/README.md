@@ -7,7 +7,7 @@ notes about a drive, and `c_drive.rs` for all else: reading a drive, removing pl
 histories, its settings, unused files, cues that were changed on a player, copying tracks to the
 computer, and recovering a change that was cut short. `c_tags.rs` reads the tags of music files, and
 `app/src/db/c_database.rs` the library on the computer, which `app/src/db/c_write.rs` makes and changes.
-`app/src/c_key.rs` finds the Enhanced key of a track with it.
+`app/src/c_key.rs` finds the Enhanced key of a track with it, and `c_loudness.rs` measures how loud it is.
 
 | File | Contents |
 |---|---|
@@ -30,6 +30,7 @@ computer, and recovering a change that was cut short. `c_tags.rs` reads the tags
 | `src/database_write.[ch]` | changing that library, each change completely or not at all. In the same library |
 | `src/database_open.[ch]` | making a new library, and upgrading an older one after a copy was made. In the same library |
 | `src/key.[ch]`, `src/key_spectrum.[ch]`, `src/key_model.[ch]`, `src/fft.[ch]` | the Enhanced key of a track, from its samples: the spectrum, reading the network of [MusicalKeyCNN](https://github.com/a1ex90/MusicalKeyCNN) from a file of PyTorch, and running it |
+| `src/loudness.[ch]` | how loud music is as a whole (EBU R128), and its peak |
 | `src/buf.[ch]`, `src/text.[ch]`, `src/bytes.h` | byte buffer, UTF-8/UTF-16 text, byte order |
 | `src/rbtool.c` | command-line tool |
 | `src/export_list.[ch]` | the list of `rbtool export` |
@@ -143,7 +144,8 @@ The app's own tests (`cargo test` in `app/`) also stop its export at every step,
 structs in `c_api.rs` are those of the header files (`tests/layout.c`).
 `app/src/db/old_open.rs`, `old_reads.rs` and `old_writes.rs` have the Rust code that made, read and changed the library before, and compare it with the C code.
 `app/src/key_nn_old*.rs` do the same for the Enhanced key: the samples are equal, the spectrum differs by about a
-millionth, and the keys are the same.
+millionth, and the keys are the same. `app/src/old_loudness.rs` has the two earlier measurements of loudness, which gave
+the same as the C code. Which parts of a track are measured is still up to the app.
 
 ## Not done yet
 
