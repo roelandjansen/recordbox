@@ -1629,16 +1629,18 @@ impl Hub {
             let n = std::fs::read(&f).ok().and_then(|b| crate::midi_csv::CsvFile::parse(&b).ok()).map(|c| c.rows().count()).unwrap_or(0);
             parts.push(format!("factory mapping {} ({n} rows)", f.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default()));
         }
-        match self.user_source(&dev.name) {
-            Some(f) => {
-                let n = std::fs::read(&f).ok().and_then(|b| crate::midi_csv::CsvFile::parse(&b).ok()).map(|c| c.rows().count()).unwrap_or(0);
-                let whose = if f == self.user_file(&dev.name) { "recordbox's own mapping" } else { "mapping from rekordbox" };
-                if n > 0 || parts.is_empty() {
-                    parts.push(format!("{whose} {} ({n} rows)", f.display()));
-                }
+        if let Some(f) = self.user_source(&dev.name) {
+            let rows = std::fs::read(&f).ok().and_then(|b| crate::midi_csv::CsvFile::parse(&b).ok()).map(|c| c.rows().count());
+            let whose = if f == self.user_file(&dev.name) { "recordbox's own mapping" } else { "mapping from rekordbox" };
+            match rows {
+                // The header alone, as it is written the first time a port is seen: no mapping.
+                Some(0) => {}
+                Some(n) => parts.push(format!("{whose} {} ({n} rows)", f.display())),
+                None => parts.push(format!("{whose} {} (cannot be read)", f.display())),
             }
-            None if parts.is_empty() => parts.push("no mapping (MIDI Learn only)".into()),
-            None => {}
+        }
+        if parts.is_empty() {
+            parts.push("no mapping (MIDI Learn only)".into());
         }
         let m = dev.map.lock();
         format!("{}; {} input codes, {} output rows, {} rows rejected", parts.join(" + "), m.live_inputs().count(), m.outputs.len(), m.rejected)
@@ -4616,6 +4618,10 @@ mod tests {
         } else {
             assert!(e.contains("no mapping (MIDI Learn only)"), "{e}");
         }
+        // A file that is damaged is named, not counted as an empty one.
+        std::fs::write(own.join("PIONEER DDJ-ERGO.midi.csv"), "no mapping file").unwrap();
+        let bad = line("PIONEER DDJ-ERGO");
+        assert!(bad.contains("PIONEER DDJ-ERGO.midi.csv (cannot be read)") && !bad.contains("MIDI Learn only"), "{bad}");
         eprintln!("OPENLINE {s1}\nOPENLINE {h}\nOPENLINE {e}");
         let _ = std::fs::remove_dir_all(&base);
     }
