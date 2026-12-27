@@ -1,0 +1,483 @@
+#include "paint.h"
+
+#include <float.h>
+#include <math.h>
+
+// Four quarters of 33 points at most.
+#define NODES 136
+
+// A point of an outline, and the direction out of the shape. That one is longer than 1 at a corner, so that the sides
+// keep their distance.
+struct node {
+	struct point at;
+	struct point out;
+};
+
+struct path {
+	struct node nodes[NODES];
+	uint32_t count;
+};
+
+enum side {
+	INSIDE,
+	MIDDLE,
+};
+
+//
+// Points
+//
+
+static struct point add(struct point a, struct point b)
+{
+	return (struct point){ a.x + b.x, a.y + b.y };
+}
+
+static struct point sub(struct point a, struct point b)
+{
+	return (struct point){ a.x - b.x, a.y - b.y };
+}
+
+static struct point times(struct point a, float f)
+{
+	return (struct point){ f * a.x, f * a.y };
+}
+
+static struct point divided(struct point a, float f)
+{
+	return (struct point){ a.x / f, a.y / f };
+}
+
+static struct point turned(struct point a)
+{
+	return (struct point){ a.y, -a.x };
+}
+
+static float square(struct point a)
+{
+	return a.x * a.x + a.y * a.y;
+}
+
+static bool zero(struct point a)
+{
+	return a.x == 0 && a.y == 0;
+}
+
+// The direction at a right angle to the way from a to b, of length 1.
+static struct point across(struct point a, struct point b)
+{
+	const struct point d = sub(b, a);
+	const float length = hypotf(d.x, d.y);
+
+	return turned(length <= 0 ? d : divided(d, length));
+}
+
+static float to_pixel(float v, float scale)
+{
+	return roundf(v * scale) / scale;
+}
+
+static float to_pixel_center(float v, float scale)
+{
+	return (roundf(v * scale - 0.5f) + 0.5f) / scale;
+}
+
+// Whether a line of this many pixels is best drawn around the middle of a pixel.
+static bool odd(float pixels)
+{
+	const float v = pixels * 0.5f + 0.25f;
+
+	return v - truncf(v) > 0.5f;
+}
+
+//
+// Outlines
+//
+
+static void put(struct path *path, struct point at, struct point out)
+{
+	if (path->count < NODES)
+		path->nodes[path->count++] = (struct node){ at, out };
+}
+
+// Points on a circle for each quarter, for a radius.
+static uint32_t quarter(float radius)
+{
+	if (radius <= 2)
+		return 2;
+	if (radius <= 5)
+		return 4;
+	if (radius < 18)
+		return 8;
+	return radius < 50 ? 16 : 32;
+}
+
+static struct point on_circle(uint32_t i, uint32_t count)
+{
+	const double a = 6.283185307179586 * i / count;
+
+	return (struct point){ (float)cos(a), (float)sin(a) };
+}
+
+static void close_loop(struct path *path, const struct point *points, uint32_t count)
+{
+	struct point before = across(points[count - 1], points[0]);
+
+	path->count = 0;
+	for (uint32_t i = 0; i < count; i++) {
+		struct point after = across(points[i], points[i + 1 == count ? 0 : i + 1]);
+
+		if (zero(before))
+			before = after;
+		else if (zero(after))
+			after = before;
+
+		const struct point middle = divided(add(before, after), 2);
+
+		put(path, points[i], divided(middle, square(middle)));
+		before = after;
+	}
+}
+
+static void open_line(struct path *path, const struct point *points, uint32_t count)
+{
+	struct point before = across(points[0], points[1]);
+
+	path->count = 0;
+	put(path, points[0], before);
+	for (uint32_t i = 1; i + 1 < count; i++) {
+		struct point after = across(points[i], points[i + 1]);
+
+		if (zero(before))
+			before = after;
+		else if (zero(after))
+			after = before;
+
+		const struct point middle = divided(add(before, after), 2);
+		const float length = square(middle);
+
+		if (length < 0.5f) {
+			// Sharper than a right angle: the corner is cut off.
+			const float l = hypotf(middle.x, middle.y);
+			const struct point center = l <= 0 ? middle : divided(middle, l);
+			const struct point a = divided(add(before, center), 2);
+			const struct point b = divided(add(after, center), 2);
+
+			put(path, points[i], divided(a, square(a)));
+			put(path, points[i], divided(b, square(b)));
+		} else {
+			put(path, points[i], divided(middle, length));
+		}
+		before = after;
+	}
+	put(path, points[count - 1], across(points[count - 2], points[count - 1]));
+}
+
+// Clockwise, as seen on the screen, so that the directions point outwards.
+static void clockwise(struct path *path)
+{
+	struct point before = path->nodes[path->count - 1].at;
+	double area = 0;
+
+	for (uint32_t i = 0; i < path->count; i++) {
+		const struct point at = path->nodes[i].at;
+
+		area += (double)(before.x * at.y - at.x * before.y);
+		before = at;
+	}
+	if (area >= 0)
+		return;
+	for (uint32_t i = 0; i < path->count / 2; i++) {
+		const struct node n = path->nodes[i];
+
+		path->nodes[i] = path->nodes[path->count - 1 - i];
+		path->nodes[path->count - 1 - i] = n;
+	}
+	for (uint32_t i = 0; i < path->count; i++)
+		path->nodes[i].out = (struct point){ -path->nodes[i].out.x, -path->nodes[i].out.y };
+}
+
+//
+// Triangles
+//
+
+static uint32_t corner(const struct paint *p, struct point at, struct color c)
+{
+	return mesh_vertex(p->mesh, at.x, at.y, c);
+}
+
+static void fill_path(const struct paint *p, struct path *path, struct color fill)
+{
+	const float pixel = 1.0f / p->scale;
+	const uint32_t first = (uint32_t)p->mesh->vertex_count;
+	const uint32_t n = path->count;
+	uint32_t before = n - 1;
+
+	if (color_same(fill, COLOR_NONE) || n < 3)
+		return;
+	clockwise(path);
+	for (uint32_t i = 2; i < n; i++)
+		mesh_triangle(p->mesh, first + 2 * (i - 1), first, first + 2 * i);
+	// Around it an edge that fades out, one pixel wide.
+	for (uint32_t i = 0; i < n; i++) {
+		const struct point d = times(path->nodes[i].out, 0.5f * pixel);
+
+		corner(p, sub(path->nodes[i].at, d), fill);
+		corner(p, add(path->nodes[i].at, d), COLOR_NONE);
+		mesh_triangle(p->mesh, first + 2 * i, first + 2 * before, first + 2 * before + 1);
+		mesh_triangle(p->mesh, first + 2 * before + 1, first + 2 * i + 1, first + 2 * i);
+		before = i;
+	}
+}
+
+// Two triangles between each of the `lanes` + 1 vertices of two points of a line.
+static void join(const struct paint *p, uint32_t first, uint32_t lanes, uint32_t from, uint32_t to)
+{
+	const uint32_t a = first + (lanes + 1) * from;
+	const uint32_t b = first + (lanes + 1) * to;
+
+	for (uint32_t i = 0; i < lanes; i++) {
+		mesh_triangle(p->mesh, a + i, a + i + 1, b + i);
+		mesh_triangle(p->mesh, a + i + 1, b + i, b + i + 1);
+	}
+}
+
+static void stroke_path(const struct paint *p, struct path *path, bool closed, enum side side, float width, struct color color)
+{
+	const float pixel = 1.0f / p->scale;
+	const uint32_t first = (uint32_t)p->mesh->vertex_count;
+	const uint32_t n = path->count;
+
+	if (n < 2 || width <= 0 || color_same(color, COLOR_NONE))
+		return;
+	if (side == INSIDE) {
+		for (uint32_t i = 0; i < n; i++)
+			path->nodes[i].at = sub(path->nodes[i].at, times(path->nodes[i].out, 0.5f * width));
+	}
+
+	if (width <= 0.9f * pixel) {
+		// Thinner than a pixel: a ridge of two pixels that is less strong, not thinner.
+		const struct color weak = color_dim(color, width / pixel);
+
+		for (uint32_t i = 0; i < n; i++) {
+			const struct point at = path->nodes[i].at;
+			const struct point d = times(path->nodes[i].out, pixel);
+
+			corner(p, add(at, d), COLOR_NONE);
+			corner(p, at, weak);
+			corner(p, sub(at, d), COLOR_NONE);
+			if (closed || i > 0)
+				join(p, first, 2, i > 0 ? i - 1 : n - 1, i);
+		}
+		return;
+	}
+
+	const float inner = 0.5f * (width - pixel);
+	const float outer = 0.5f * (width + pixel);
+
+	for (uint32_t i = 0; i < n; i++) {
+		const struct point at = path->nodes[i].at;
+		const struct point out = path->nodes[i].out;
+		struct point end = { 0, 0 };
+
+		// The ends of an open line fade out as well.
+		if (!closed && i == 0)
+			end = times(turned(out), pixel);
+		else if (!closed && i == n - 1)
+			end = times((struct point){ -turned(out).x, -turned(out).y }, pixel);
+		corner(p, add(add(at, times(out, outer)), end), COLOR_NONE);
+		corner(p, add(at, times(out, inner)), color);
+		corner(p, sub(at, times(out, inner)), color);
+		corner(p, add(sub(at, times(out, outer)), end), COLOR_NONE);
+		if (closed || i > 0)
+			join(p, first, 3, i > 0 ? i - 1 : n - 1, i);
+		if (!closed && (i == 0 || i == n - 1)) {
+			mesh_triangle(p->mesh, first + 4 * i, first + 4 * i + 1, first + 4 * i + 2);
+			mesh_triangle(p->mesh, first + 4 * i, first + 4 * i + 2, first + 4 * i + 3);
+		}
+	}
+}
+
+//
+// Shapes
+//
+
+// The line gets half a pixel more at each end, so it is made to start and end in the middle of one.
+static void ends(float *a, float *b, float scale)
+{
+	const float quarter_pixel = *a < *b ? 0.25f * (1.0f / scale) : -0.25f * (1.0f / scale);
+
+	*a = to_pixel_center(*a + quarter_pixel, scale);
+	*b = to_pixel_center(*b - quarter_pixel, scale);
+}
+
+// A line that runs straight down or across, moved to whole pixels.
+static void straight(const struct paint *p, struct point a, struct point b, float width, struct color color)
+{
+	const float pixel = 1.0f / p->scale;
+	const bool centered = width <= pixel || odd(p->scale * width);
+	struct path path = { .count = 0 };
+
+	if (width <= 0 || color_same(color, COLOR_NONE))
+		return;
+	if (a.x == b.x) {
+		a.x = centered ? to_pixel_center(a.x, p->scale) : to_pixel(a.x, p->scale);
+		b.x = a.x;
+		ends(&a.y, &b.y, p->scale);
+	}
+	if (a.y == b.y) {
+		a.y = centered ? to_pixel_center(a.y, p->scale) : to_pixel(a.y, p->scale);
+		b.y = a.y;
+		ends(&a.x, &b.x, p->scale);
+	}
+	put(&path, a, across(a, b));
+	put(&path, b, across(a, b));
+	stroke_path(p, &path, false, MIDDLE, width, color);
+}
+
+static void round_corner(struct point *points, uint32_t *count, struct point center, float radius, uint32_t which)
+{
+	const uint32_t steps = quarter(radius);
+
+	if (radius <= 0) {
+		points[(*count)++] = center;
+		return;
+	}
+	for (uint32_t i = 0; i <= steps; i++)
+		points[(*count)++] = add(center, times(on_circle(which * steps + i, 4 * steps), radius));
+}
+
+static void rect_path(struct path *path, struct rect r, float radius)
+{
+	const float w = r.x1 - r.x0;
+	const float h = r.y1 - r.y0;
+	const float eps = FLT_EPSILON * fmaxf(w, h);
+	struct point points[NODES];
+	uint32_t n = 0;
+
+	radius = fmaxf(fminf(radius, fminf(w * 0.5f, h * 0.5f)), 0);
+	if (radius == 0) {
+		points[n++] = (struct point){ r.x0, r.y0 };
+		points[n++] = (struct point){ r.x1, r.y0 };
+		points[n++] = (struct point){ r.x1, r.y1 };
+		points[n++] = (struct point){ r.x0, r.y1 };
+	} else {
+		// Where two corners meet without a side between them, their common point counts once.
+		round_corner(points, &n, (struct point){ r.x1 - radius, r.y1 - radius }, radius, 0);
+		n -= w <= radius + radius + eps;
+		round_corner(points, &n, (struct point){ r.x0 + radius, r.y1 - radius }, radius, 1);
+		n -= h <= radius + radius + eps;
+		round_corner(points, &n, (struct point){ r.x0 + radius, r.y0 + radius }, radius, 2);
+		n -= w <= radius + radius + eps;
+		round_corner(points, &n, (struct point){ r.x1 - radius, r.y0 + radius }, radius, 3);
+		n -= h <= radius + radius + eps;
+	}
+	close_loop(path, points, n);
+}
+
+// A line is always drawn inside of r, so for one on the edge r is made larger first.
+static void draw_rect(const struct paint *p, struct rect r, float radius, struct color fill, float width, enum side side, struct color line)
+{
+	const float pixel = 1.0f / p->scale;
+	const float grow = side == MIDDLE ? width / 2.0f : 0;
+	struct path path;
+
+	if (width > 0) {
+		const struct rect all = { r.x0 - grow, r.y0 - grow, r.x1 + grow, r.y1 + grow };
+
+		if (fminf(all.x1 - all.x0, all.y1 - all.y0) <= 2.0f * width + 0.5f * pixel) {
+			// The line covers all.
+			draw_rect(p, all, radius, line, 0, side, COLOR_NONE);
+			return;
+		}
+	} else {
+		const struct point center = { (r.x0 + r.x1) / 2.0f, (r.y0 + r.y1) / 2.0f };
+
+		if (r.x1 - r.x0 <= 2.0f * pixel) {
+			straight(p, (struct point){ center.x, r.y0 }, (struct point){ center.x, r.y1 }, r.x1 - r.x0, fill);
+			return;
+		}
+		if (r.y1 - r.y0 <= 2.0f * pixel) {
+			straight(p, (struct point){ r.x0, center.y }, (struct point){ r.x1, center.y }, r.y1 - r.y0, fill);
+			return;
+		}
+	}
+
+	if (side == MIDDLE && width > 0 && (width <= pixel || odd(p->scale * width)))
+		r = (struct rect){ to_pixel_center(r.x0, p->scale), to_pixel_center(r.y0, p->scale), to_pixel_center(r.x1, p->scale),
+			to_pixel_center(r.y1, p->scale) };
+	else
+		r = (struct rect){ to_pixel(r.x0, p->scale), to_pixel(r.y0, p->scale), to_pixel(r.x1, p->scale), to_pixel(r.y1, p->scale) };
+	r = (struct rect){ r.x0 - grow, r.y0 - grow, r.x1 + grow, r.y1 + grow };
+	if (radius != 0)
+		radius = fmaxf(radius + grow + 0.4f, width + 0.1f);
+
+	rect_path(&path, r, radius);
+	if (width > 0)
+		stroke_path(p, &path, true, INSIDE, width, line);
+	else
+		fill_path(p, &path, fill);
+}
+
+void paint_rect(const struct paint *p, struct rect r, float radius, struct color fill)
+{
+	draw_rect(p, r, roundf(radius), fill, 0, MIDDLE, COLOR_NONE);
+}
+
+void paint_outline(const struct paint *p, struct rect r, float radius, float width, struct color color)
+{
+	if (width > 0 && !color_same(color, COLOR_NONE))
+		draw_rect(p, r, roundf(radius), COLOR_NONE, width, MIDDLE, color);
+}
+
+void paint_outline_inside(const struct paint *p, struct rect r, float radius, float width, struct color color)
+{
+	if (width > 0 && !color_same(color, COLOR_NONE))
+		draw_rect(p, r, roundf(radius), COLOR_NONE, width, INSIDE, color);
+}
+
+void paint_circle(const struct paint *p, struct point center, float radius, struct color fill)
+{
+	const uint32_t steps = 4 * quarter(radius);
+	struct path path = { .count = 0 };
+
+	if (radius <= 0)
+		return;
+	// The first point is there twice, as in epaint.
+	for (uint32_t i = 0; i <= steps; i++) {
+		const struct point out = on_circle(i, steps);
+
+		put(&path, add(center, times(out, radius)), out);
+	}
+	fill_path(p, &path, fill);
+}
+
+void paint_polygon(const struct paint *p, const struct point *points, size_t count, struct color fill)
+{
+	struct path path;
+
+	if (count < 3 || count > PAINT_POINTS)
+		return;
+	close_loop(&path, points, (uint32_t)count);
+	fill_path(p, &path, fill);
+}
+
+void paint_line(const struct paint *p, const struct point *points, size_t count, float width, struct color color)
+{
+	struct path path;
+
+	if (count < 2 || count > PAINT_POINTS)
+		return;
+	open_line(&path, points, (uint32_t)count);
+	stroke_path(p, &path, false, MIDDLE, width, color);
+}
+
+void paint_gradient(const struct paint *p, struct rect r, struct color top, struct color bottom)
+{
+	const uint32_t first = mesh_vertex(p->mesh, r.x0, r.y0, top);
+
+	mesh_vertex(p->mesh, r.x1, r.y0, top);
+	mesh_vertex(p->mesh, r.x1, r.y1, bottom);
+	mesh_vertex(p->mesh, r.x0, r.y1, bottom);
+	mesh_triangle(p->mesh, first, first + 1, first + 2);
+	mesh_triangle(p->mesh, first, first + 2, first + 3);
+}

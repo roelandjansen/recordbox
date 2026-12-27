@@ -12,6 +12,8 @@ fn main() {
 
     let mut lib = compiler(&c);
     lib.files(sources.split_whitespace().map(|f| c.join(f)));
+    let paint = makefile.lines().find_map(|l| l.strip_prefix("PAINT_SRC = ")).expect("no PAINT_SRC in c/Makefile");
+    lib.files(paint.split_whitespace().map(|f| c.join(f)));
     // This part needs sqlite3.h, which c/tests/rustref does not have.
     let database = makefile.lines().find_map(|l| l.strip_prefix("DB_SRC = ")).expect("no DB_SRC in c/Makefile");
     if let Some(include) = std::env::var_os("DEP_SQLITE3_INCLUDE") {

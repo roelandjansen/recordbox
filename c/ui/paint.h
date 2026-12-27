@@ -1,0 +1,49 @@
+#pragma once
+
+#include "color.h"
+#include "mesh.h"
+
+//
+// Shapes as triangles, with soft edges of one pixel. The method, and so the picture, is that of
+// epaint 0.31, the drawing part of egui, see app/THIRD-PARTY-NOTICES.md.
+//
+
+struct point {
+	float x;
+	float y;
+};
+
+struct rect {
+	float x0;
+	float y0;
+	float x1;
+	float y1;
+};
+
+struct paint {
+	struct mesh *mesh;		// shapes are added to it
+	float scale;			// pixels per point; above 0
+};
+
+// The most points of a polygon or line.
+#define PAINT_POINTS 32
+
+// Its edges are moved to whole pixels. `radius` of the corners is rounded to whole points.
+void paint_rect(const struct paint *p, struct rect r, float radius, struct color fill);
+
+// Only the outline, half of it on each side of the edge.
+void paint_outline(const struct paint *p, struct rect r, float radius, float width, struct color color);
+
+// The same, but all of it inside.
+void paint_outline_inside(const struct paint *p, struct rect r, float radius, float width, struct color color);
+
+void paint_circle(const struct paint *p, struct point center, float radius, struct color fill);
+
+// Without bends inwards.
+void paint_polygon(const struct paint *p, const struct point *points, size_t count, struct color fill);
+
+// An open line through at least two points.
+void paint_line(const struct paint *p, const struct point *points, size_t count, float width, struct color color);
+
+// From one colour at the top to another at the bottom. Its edges are hard, and not moved.
+void paint_gradient(const struct paint *p, struct rect r, struct color top, struct color bottom);

@@ -10,7 +10,7 @@
 
 use crate::theme::*;
 use eframe::egui;
-use egui::{pos2, vec2, Align2, Color32, FontId, Rect, Response, RichText, Sense, Stroke, StrokeKind, Ui, Vec2};
+use egui::{pos2, vec2, Align2, Color32, FontId, Rect, Response, RichText, Sense, Stroke, Ui, Vec2};
 pub use crate::prefs_font::{pref, pref_bold, Just};
 
 /// Height of a switch, radio button or check box row in rekordbox's layouts, and the size of
@@ -24,7 +24,8 @@ pub const PBLUE: Color32 = hex(0x1473EB);
 pub const SEP: Tc = gr(0x323232);
 /// Switch (off) and radio (off) grey, checkbox outline.
 pub const GREY: Tc = gr(0x969696);
-/// Dropdown arrow.
+/// Dropdown arrow (c/ui/controls.c has it too).
+#[cfg(test)]
 pub const ARROW: Tc = gr(0x878787);
 /// Width of a card when the page does not scroll (with a scroll bar it is 4 pt narrower).
 pub const CARD_W: f32 = 628.0;
@@ -293,15 +294,7 @@ pub fn paint_pill(p: &egui::Painter, min: egui::Pos2, h: f32, on: bool, enabled:
 /// slides and the track's colour and hover light fade. At 0 and 1 it draws exactly what
 /// `paint_pill` draws.
 pub fn paint_pill_t(p: &egui::Painter, min: egui::Pos2, h: f32, on: f32, enabled: bool, hovered: f32) {
-    let t = 0.85 * h;
-    let track = Rect::from_min_size(min, vec2(2.0 * t, t));
-    let col = if on >= 1.0 { PBLUE } else if on <= 0.0 { GREY.c() } else { crate::motion::mix(GREY.c(), PBLUE, on) };
-    p.rect_filled(track, t / 2.0, faded(col, enabled, 0.3));
-    let kx = if on >= 1.0 { 1.1 * t } else if on <= 0.0 { 0.1 * t } else { (0.1 + on) * t };
-    p.circle_filled(pos2(min.x + kx + 0.4 * t, min.y + 0.5 * t), 0.4 * t, faded(ON_ACCENT.c(), enabled, 0.3));
-    if enabled && hovered > 0.0 {
-        p.rect_filled(track, t / 2.0, Color32::from_white_alpha(if hovered >= 1.0 { 26 } else { (26.0 * hovered).round() as u8 }));
-    }
+    crate::c_controls::switch(p, min, h, on, enabled, hovered);
 }
 
 /// The radio button at `min`: a disc t across (t = 0.85 h), blue with a white dot 0.425 h
@@ -313,32 +306,13 @@ pub fn paint_radio_at(p: &egui::Painter, min: egui::Pos2, h: f32, on: bool, enab
 /// `paint_radio_at` with the choice as an amount (0..1): the disc's blue fades in and the dot
 /// grows. Exactly `paint_radio_at` at 0 and 1.
 pub fn paint_radio_t(p: &egui::Painter, min: egui::Pos2, h: f32, on: f32, enabled: bool) {
-    let t = 0.85 * h;
-    let c = pos2(min.x + t / 2.0, min.y + t / 2.0);
-    let col = if on >= 1.0 { PBLUE } else if on <= 0.0 { GREY.c() } else { crate::motion::mix(GREY.c(), PBLUE, on) };
-    p.circle_filled(c, t / 2.0, faded(col, enabled, 0.5));
-    if on > 0.0 {
-        let r = if on >= 1.0 { 0.2125 * h } else { 0.2125 * h * (0.4 + 0.6 * on) };
-        p.circle_filled(pos2(min.x + 0.425 * h, min.y + 0.425 * h), r, faded(ON_ACCENT.c(), enabled, 0.5));
-    }
+    crate::c_controls::radio(p, min, h, on, enabled);
 }
 
 /// The check box at `min`: a square t across with a 1 pt grey outline; blue with JUCE's tick
 /// when ticked.
 pub fn paint_check_at(p: &egui::Painter, min: egui::Pos2, t: f32, on: bool, enabled: bool) {
-    let r = Rect::from_min_size(min, vec2(t, t));
-    if on {
-        p.rect_filled(r, 0.0, faded(PBLUE, enabled, 0.5));
-    }
-    p.rect_stroke(r, 0.0, Stroke::new(1.0_f32, faded(GREY.c(), enabled, 0.5)), StrokeKind::Middle);
-    if on {
-        // rekordbox's tick, measured on View > Layout (in 32nds of the box): thicker than
-        // the box's own lines and reaching just above its top right corner.
-        let at = |x: f32, y: f32| pos2(min.x + x * t / 32.0, min.y + y * t / 32.0);
-        let c = faded(WHITE.c(), enabled, 0.5);
-        p.add(egui::Shape::convex_polygon(vec![at(3.0, 12.5), at(7.5, 9.5), at(13.5, 17.0), at(14.5, 24.5)], c, Stroke::NONE));
-        p.add(egui::Shape::convex_polygon(vec![at(13.5, 17.0), at(26.0, -0.5), at(32.0, 1.5), at(14.5, 24.5)], c, Stroke::NONE));
-    }
+    paint_check_t(p, min, t, on as u8 as f32, enabled);
 }
 
 /// Switch with its label, inside a row. Returns true when it was switched.
@@ -417,10 +391,7 @@ pub fn slider(ui: &mut Ui, t: &mut f32) -> Response {
 /// height (#0F0F0F), the handle a 5 pt wide bar from `x`, white at 0.9 to full by `hot`, the
 /// handle's light as an amount (0..1, eased by `ui_feel::hot`).
 pub fn paint_slider_t(p: &egui::Painter, track: Rect, x: f32, enabled: bool, hot: f32) {
-    let h = track.height();
-    p.rect_filled(Rect::from_min_size(pos2(track.min.x, track.min.y + (0.4 * h).round()), vec2(track.width(), (0.2 * h).round())), 0.0, faded(gy(0x0F0F0F), enabled, 0.3));
-    let a = if !enabled { 0.35 } else if hot >= 1.0 { 1.0 } else if hot <= 0.0 { 0.9 } else { 0.9 + 0.1 * hot };
-    p.rect_filled(Rect::from_min_size(pos2(x, track.min.y), vec2(5.0, h)), 0.0, WHITE.gamma_multiply(a));
+    crate::c_controls::slider(p, track, x, enabled, hot);
 }
 
 /// 16 pt radio button with its label 21 pt from its left edge. True when clicked.
@@ -445,16 +416,7 @@ pub fn radio(ui: &mut Ui, on: bool, label: &str) -> bool {
 /// `paint_check_at` with the tick as an amount (0..1): the blue and the tick fade in.
 /// Exactly `paint_check_at` at 0 and 1.
 pub fn paint_check_t(p: &egui::Painter, min: egui::Pos2, t: f32, on: f32, enabled: bool) {
-    if on <= 0.0 || on >= 1.0 {
-        return paint_check_at(p, min, t, on >= 1.0, enabled);
-    }
-    let r = Rect::from_min_size(min, vec2(t, t));
-    p.rect_filled(r, 0.0, crate::motion::fade(faded(PBLUE, enabled, 0.5), on));
-    p.rect_stroke(r, 0.0, Stroke::new(1.0_f32, faded(GREY.c(), enabled, 0.5)), StrokeKind::Middle);
-    let at = |x: f32, y: f32| pos2(min.x + x * t / 32.0, min.y + y * t / 32.0);
-    let c = crate::motion::fade(faded(WHITE.c(), enabled, 0.5), on);
-    p.add(egui::Shape::convex_polygon(vec![at(3.0, 12.5), at(7.5, 9.5), at(13.5, 17.0), at(14.5, 24.5)], c, Stroke::NONE));
-    p.add(egui::Shape::convex_polygon(vec![at(13.5, 17.0), at(26.0, -0.5), at(32.0, 1.5), at(14.5, 24.5)], c, Stroke::NONE));
+    crate::c_controls::check(p, min, t, on, enabled);
 }
 
 pub fn paint_checkbox(p: &egui::Painter, r: Rect, on: bool, enabled: bool) {
@@ -499,7 +461,7 @@ pub fn help_in(ui: &mut Ui, r: Rect, tip: &str) -> Response {
     if let Some((tex, _)) = crate::prefs_font::skin(ui.ctx(), "p3005_hint.png") {
         crate::prefs_font::paint_skin(ui.painter(), &tex, r, if resp.hovered() { WHITE.c() } else { Color32::from_white_alpha(255) });
     } else {
-        ui.painter().rect_stroke(r, 1.0, Stroke::new(0.6_f32, gy(0x646464)), StrokeKind::Inside);
+        crate::c_controls::hint(ui.painter(), r);
         ui.painter().text(pos2(r.center().x, r.center().y + 0.25), Align2::CENTER_CENTER, "?", inter_bold(9.0), gy(0x8C8C8C));
     }
     resp.on_hover_text(tip)
@@ -513,21 +475,12 @@ pub fn help(ui: &mut Ui, space: f32, tip: &str) {
 }
 
 pub fn chevron(ui: &Ui, rect: Rect, _v: &egui::style::WidgetVisuals, _open: bool, _ab: egui::AboveOrBelow) {
-    let c = if ui.is_enabled() { ARROW.c() } else { gy(0x4A4A4A) };
-    chevron_col(ui, rect, c)
+    crate::c_controls::arrow(ui.painter(), rect, ui.spacing().button_padding.x, ui.is_enabled(), false);
 }
 
 /// The arrow of a dropdown that is shown greyed.
 pub fn chevron_dim(ui: &Ui, rect: Rect, _v: &egui::style::WidgetVisuals, _open: bool, _ab: egui::AboveOrBelow) {
-    chevron_col(ui, rect, gy(0x2E2E2E))
-}
-
-fn chevron_col(ui: &Ui, rect: Rect, c: Color32) {
-    // rekordbox's path, from the field's right edge w and middle height m: (w - 17, m - 2),
-    // (w - 10, m + 3), (w - 3, m - 2), 2 pt wide.
-    let w = rect.max.x + ui.spacing().button_padding.x;
-    let m = rect.center().y.floor();
-    ui.painter().add(egui::Shape::line(vec![pos2(w - 17.0, m - 2.0), pos2(w - 10.0, m + 3.0), pos2(w - 3.0, m - 2.0)], Stroke::new(2.0_f32, c)));
+    crate::c_controls::arrow(ui.painter(), rect, ui.spacing().button_padding.x, ui.is_enabled(), true);
 }
 
 /// Dropdown: black field with 3 pt corners, bold value, grey arrow. `size` is the value's
@@ -556,17 +509,6 @@ pub fn labeled<R>(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui) -> R) -> R
     })
 }
 
-fn gradient(p: &egui::Painter, r: Rect, top: Color32, bot: Color32) {
-    let mut m = egui::Mesh::default();
-    m.colored_vertex(r.left_top(), top);
-    m.colored_vertex(r.right_top(), top);
-    m.colored_vertex(r.right_bottom(), bot);
-    m.colored_vertex(r.left_bottom(), bot);
-    m.add_triangle(0, 1, 2);
-    m.add_triangle(0, 2, 3);
-    p.add(egui::Shape::mesh(m));
-}
-
 /// The dark push button: black outline, light hairline on top, #242427 to #1A1A1C.
 pub fn paint_button(p: &egui::Painter, r: Rect, hovered: bool, down: bool) {
     paint_button_t(p, r, hovered as u8 as f32, down as u8 as f32);
@@ -575,16 +517,7 @@ pub fn paint_button(p: &egui::Painter, r: Rect, hovered: bool, down: bool) {
 /// `paint_button` with hover and press as amounts (0..1, from `ui_feel`); exactly
 /// `paint_button` at 0 and 1.
 pub fn paint_button_t(p: &egui::Painter, r: Rect, hovered: f32, down: f32) {
-    p.rect_filled(r, 2.5, gy(0x000000));
-    let i = r.shrink(0.75);
-    let m = crate::motion::mix;
-    let (top, bot) = (m(gy(0x242427), gy(0x2E2E32), hovered), m(gy(0x1A1A1C), gy(0x232326), hovered));
-    let (top, bot) = (m(top, gy(0x161618), down), m(bot, gy(0x1C1C1E), down));
-    gradient(p, i, top, bot);
-    if down < 1.0 {
-        let c = gy(0x323335);
-        p.rect_filled(Rect::from_min_max(pos2(i.min.x + 0.5, i.min.y), pos2(i.max.x - 0.5, i.min.y + 0.5)), 0.0, if down <= 0.0 { c } else { crate::motion::fade(c, 1.0 - down) });
-    }
+    crate::c_controls::button(p, r, hovered, down);
 }
 
 /// Push button widget: `ui.add(btn("OK"))`, `ui.add_enabled(can, btn("Export").min_size(..))`.
