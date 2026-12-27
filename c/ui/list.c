@@ -1,23 +1,49 @@
 #include "list.h"
 
-void list_open(struct list *l, uint64_t id)
+// How many of the open lists stay when one that is in `around` opens or closes.
+static uint32_t level_in(const struct list *l, uint64_t around)
 {
-	l->open = id;
+	for (uint32_t i = 0; around != 0 && i < l->count; i++) {
+		if (l->open[i] == around)
+			return i + 1;
+	}
+	return 0;
 }
 
-void list_toggle(struct list *l, uint64_t id)
+void list_open(struct list *l, uint64_t around, uint64_t id)
 {
-	l->open = l->open == id ? 0 : id;
+	const uint32_t level = level_in(l, around);
+
+	if (level >= LIST_LEVELS)
+		return;
+	l->open[level] = id;
+	l->count = level + 1;
 }
 
-void list_close(struct list *l)
+void list_toggle(struct list *l, uint64_t around, uint64_t id)
 {
-	l->open = 0;
+	if (list_is_open(l, id))
+		list_close(l, id);
+	else
+		list_open(l, around, id);
+}
+
+void list_close(struct list *l, uint64_t id)
+{
+	const uint32_t level = level_in(l, id);
+
+	if (level > 0)
+		l->count = level - 1;
+}
+
+void list_close_all(struct list *l)
+{
+	l->count = 0;
 }
 
 bool list_is_open(const struct list *l, uint64_t id)
 {
-	return id != 0 && l->open == id;
+	return level_in(l, id) > 0;
 }
 
 bool list_fits_below(float top, float field_height, float height, struct rect screen)
@@ -35,10 +61,14 @@ static bool clicked_elsewhere(const struct list_input *in, const struct list_par
 	return !(r.x0 <= p.x && p.x <= r.x1 && r.y0 <= p.y && p.y <= r.y1);
 }
 
-void list_end(struct list *l, const struct list_input *in)
+void list_end(struct list *l, uint64_t id, const struct list_input *in)
 {
-	const bool elsewhere = clicked_elsewhere(in, &in->field) && (!in->stays || clicked_elsewhere(in, &in->list));
+	const bool beside = clicked_elsewhere(in, &in->list);
+	const bool elsewhere = clicked_elsewhere(in, &in->field) && (!in->stays || beside);
+	const bool kept = l->keep;
 
-	if (in->escape || elsewhere)
-		list_close(l);
+	// The one around this one, if there is one, ends after it.
+	l->keep = level_in(l, id) > 1 && (kept || in->escape || (in->clicked && !beside));
+	if (!kept && (in->escape || elsewhere))
+		list_close(l, id);
 }

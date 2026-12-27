@@ -9,17 +9,26 @@
 // those of egui 0.31, see app/THIRD-PARTY-NOTICES.md. Items look as those of menus do, see menu.h, on a face, see controls.h.
 //
 
-// For all windows, as only one list can be open. Set to zero, none is.
+#define LIST_LEVELS 4
+
+// For all windows. Set to zero, none is open. A list can have fields that open another one, for as long as it is open itself;
+// of those that are not in each other, only one is open.
 struct list {
-	uint64_t open;
+	uint64_t open[LIST_LEVELS];	// from the outer one
+	uint32_t count;
+	bool keep;			// the click or key was for a list in the one that ends next
 };
 
-void list_open(struct list *l, uint64_t id);
+// `around` is the list that the field is in, or 0.
+void list_open(struct list *l, uint64_t around, uint64_t id);
 
 // Opens it, or closes it if it is open.
-void list_toggle(struct list *l, uint64_t id);
+void list_toggle(struct list *l, uint64_t around, uint64_t id);
 
-void list_close(struct list *l);
+// With what is open in it.
+void list_close(struct list *l, uint64_t id);
+
+void list_close_all(struct list *l);
 
 bool list_is_open(const struct list *l, uint64_t id);
 
@@ -42,5 +51,5 @@ struct list_input {
 	struct list_part list;
 };
 
-// After the open list was drawn: closes it if it is to go.
-void list_end(struct list *l, const struct list_input *in);
+// After an open list was drawn, the inner one first: closes it if it is to go.
+void list_end(struct list *l, uint64_t id, const struct list_input *in);
