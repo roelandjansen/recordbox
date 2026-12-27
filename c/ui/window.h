@@ -145,7 +145,7 @@ void win_hold_size(struct win *w, bool on);
 // Waits for at most `ms` milliseconds, or without end below 0. False when nothing came.
 bool win_next_event(struct win_event *event, int32_t ms);
 
-// Ends the wait of win_next_event. For any thread, also when there are no windows.
+// Ends the wait of win_next_event, which holds up no events. For any thread, also when there are no windows.
 void win_wake(void);
 
 void win_set_cursor(enum win_cursor cursor);

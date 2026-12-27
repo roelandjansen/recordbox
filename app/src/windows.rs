@@ -640,3 +640,43 @@ pub fn run(plain: bool, app: impl FnOnce(&egui::Context) -> Gui) -> Result<(), S
     RUNNING.store(false, Relaxed);
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Waking the app must not keep events waiting: with a playing track they came later and later.
+    #[test]
+    fn wakes_hold_up_no_events() {
+        std::env::set_var("SDL_VIDEO_DRIVER", "dummy");
+        // SAFETY: SDL and its window are used by this test alone, on this thread.
+        unsafe {
+            assert!(win_start(null()), "{}", error());
+            let next = |ms| {
+                let mut e = std::mem::MaybeUninit::<RawEvent>::uninit();
+                win_next_event(e.as_mut_ptr(), ms)
+            };
+            for _ in 0..5 {
+                win_wake();
+            }
+            let name = c_string("test");
+            let w = win_open(&Options { name: name.as_ptr(), title: name.as_ptr(), w: 100.0, h: 100.0, min_w: 0.0, min_h: 0.0, max_w: 0.0, max_h: 0.0, main: true, plain: true });
+            assert!(!w.is_null(), "{}", error());
+            // The events of the new window come after the wakes.
+            assert!(next(0));
+            while next(0) {}
+            // A wake ends the waiting, once.
+            for _ in 0..5 {
+                win_wake();
+            }
+            let t = Instant::now();
+            assert!(!next(10_000) && t.elapsed() < Duration::from_secs(5));
+            let t = Instant::now();
+            assert!(!next(100) && t.elapsed() >= Duration::from_millis(90));
+            win_wake();
+            let t = Instant::now();
+            assert!(!next(10_000) && t.elapsed() < Duration::from_secs(5));
+            win_stop();
+        }
+    }
+}
