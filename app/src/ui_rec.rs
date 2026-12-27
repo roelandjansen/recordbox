@@ -9,6 +9,7 @@
 //! `rekordbox-reference/performance/09-recording.jpg` and `preferences/11`.
 
 use crate::app::*;
+use crate::c_text::Texts;
 use crate::recorder::{self as rec, CueHead, CueTrack, Recorded, TagInfo};
 use crate::theme::*;
 use crate::ui_kit::{self as kit, btn, card, inter, inter_bold, radio, separator, toggle};
@@ -612,7 +613,7 @@ fn controls(app: &mut App, ui: &mut Ui, o: Pos2, export: bool) {
     };
     // ---- source selector: "Master Out" is what there is to record without DJ hardware.
     let src = ui.interact(b[0], ui.id().with("recsrc"), Sense::click());
-    p.text(pos2(b[0].min.x + 6.0, b[0].center().y + 0.25), Align2::LEFT_CENTER, "Master Out", caps(11.75), WHITE.c());
+    p.write(pos2(b[0].min.x + 6.0, b[0].center().y + 0.25), Align2::LEFT_CENTER, "Master Out", caps(11.75), WHITE.c());
     let cc = pos2(b[0].max.x - 4.25, b[0].center().y + 0.25);
     p.add(egui::Shape::line(vec![cc + vec2(-3.6, -2.0), cc + vec2(0.0, 2.0), cc + vec2(3.6, -2.0)], Stroke::new(1.0_f32, WHITE)));
     crate::ui_browser::dropdown(ui, &src, "recsrcpop", |ui| {
@@ -693,9 +694,9 @@ fn controls(app: &mut App, ui: &mut Ui, o: Pos2, export: bool) {
     let left = rec::remaining_secs(elapsed, app.rec.free);
     let grey = gy(0x878787);
     let (f_el, f_sl, f_re) = if export { (rb(17.0), rb(12.5), rb(13.4)) } else { (rb(9.0), rb(9.0), rb(9.0)) };
-    p.text(pos2(b[4].max.x + 0.25, b[4].center().y + 0.25), Align2::RIGHT_CENTER, rec::hms(elapsed), f_el, if export { grey } else { WHITE.c() });
-    p.text(pos2(b[5].center().x - 0.5, b[5].center().y + 0.25), Align2::CENTER_CENTER, "/", f_sl, grey);
-    p.text(pos2(b[6].min.x, b[6].center().y + 0.25), Align2::LEFT_CENTER, rec::hms(left), f_re, grey);
+    p.write(pos2(b[4].max.x + 0.25, b[4].center().y + 0.25), Align2::RIGHT_CENTER, rec::hms(elapsed), f_el, if export { grey } else { WHITE.c() });
+    p.write(pos2(b[5].center().x - 0.5, b[5].center().y + 0.25), Align2::CENTER_CENTER, "/", f_sl, grey);
+    p.write(pos2(b[6].min.x, b[6].center().y + 0.25), Align2::LEFT_CENTER, rec::hms(left), f_re, grey);
     let _ = tip(ui.interact(b[4].union(b[6]), ui.id().with("rectime"), Sense::hover()), app, TIP_TIME);
 }
 
@@ -797,7 +798,7 @@ fn split_window(app: &mut App, ctx: &egui::Context, post: &mut Post) {
         split_o = Some(o);
         let p = ui.painter().clone();
         let text = |x: f32, y: f32, s: &str| {
-            p.text(pos2(o.x + x, o.y + y + 12.0), Align2::LEFT_CENTER, s, inter(13.0), WHITE.c());
+            p.write(pos2(o.x + x, o.y + y + 12.0), Align2::LEFT_CENTER, s, inter(13.0), WHITE.c());
         };
         text(30.0, 30.0, "You can separate the recorded file and save them as follows:");
         text(60.0, 80.0, "Total :");
@@ -890,7 +891,7 @@ fn tag_window(app: &mut App, ctx: &egui::Context, post: &mut Post) {
         pts = Some((o + vec2(290.0, 184.0 + 24.0 + 12.0), o + vec2(210.0, 360.0)));
         let p = ui.painter().clone();
         let text = |x: f32, y: f32, s: &str, c: Color32| {
-            p.text(pos2(o.x + x, o.y + y + 12.0), Align2::LEFT_CENTER, s, inter(13.0), c);
+            p.write(pos2(o.x + x, o.y + y + 12.0), Align2::LEFT_CENTER, s, inter(13.0), c);
         };
         text(30.0, 20.0, if perf { "Enter the DJ name, album title and mix title." } else { "Enter an artist name, an album name and a track title." }, WHITE.c());
         let labels = if perf { ["DJ", "Album", "Mix Title"] } else { ["Artist", "Album", "Track Title"] };
@@ -1180,7 +1181,7 @@ pub fn list(app: &mut App, ui: &mut Ui, dir: &str) {
         Ok(rel) if !rel.as_os_str().is_empty() => format!("Recordings / {} ({} Tracks)", rel.to_string_lossy().replace('/', " / "), files.len()),
         _ => format!("Recordings ({} Tracks)", files.len()),
     };
-    p.text(pos2(bar.min.x + 10.0, bar.center().y), Align2::LEFT_CENTER, title, rb(crate::ui_browser::TITLE_FONT), WHITE.c());
+    p.write(pos2(bar.min.x + 10.0, bar.center().y), Align2::LEFT_CENTER, title, rb(crate::ui_browser::TITLE_FONT), WHITE.c());
     let mut body = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_max(pos2(r.min.x, r.min.y + 26.0), r.max)));
     // The collection's columns in its order and widths (the ones drawn rather than written,
     // such as the artwork and the attribute icons, stay empty: a recording has none).
@@ -1189,7 +1190,7 @@ pub fn list(app: &mut App, ui: &mut Ui, dir: &str) {
     body.painter().rect_filled(hdr, 0.0, BG2);
     let mut x = hdr.min.x;
     for (c, w) in &cols {
-        body.painter().with_clip_rect(Rect::from_min_max(pos2(x, hdr.min.y), pos2(x + w - 2.0, hdr.max.y))).text(pos2(x + 4.0, hdr.center().y), Align2::LEFT_CENTER, c.label(), rb(10.5), WHITE.c());
+        body.painter().with_clip_rect(Rect::from_min_max(pos2(x, hdr.min.y), pos2(x + w - 2.0, hdr.max.y))).write(pos2(x + 4.0, hdr.center().y), Align2::LEFT_CENTER, c.label(), rb(10.5), WHITE.c());
         body.painter().rect_filled(Rect::from_min_max(pos2(x + w - 1.0, hdr.min.y), pos2(x + w, hdr.max.y)), 0.0, BG);
         x += w;
     }
@@ -1211,7 +1212,7 @@ pub fn list(app: &mut App, ui: &mut Ui, dir: &str) {
             let mut x = rr.min.x;
             for (c, w) in &cols {
                 let v = if *c == Col::Num { (i + 1).to_string() } else { crate::ui_library_ext::col_text(app, t, *c).unwrap_or_default() };
-                ui.painter().with_clip_rect(Rect::from_min_max(pos2(x, rr.min.y), pos2(x + w - 4.0, rr.max.y))).text(pos2(x + 4.0, rr.center().y), Align2::LEFT_CENTER, v, rb(10.5), WHITE.c());
+                ui.painter().with_clip_rect(Rect::from_min_max(pos2(x, rr.min.y), pos2(x + w - 4.0, rr.max.y))).write(pos2(x + 4.0, rr.center().y), Align2::LEFT_CENTER, v, rb(10.5), WHITE.c());
                 x += w;
             }
             if resp.clicked() || resp.drag_started() {
@@ -1364,14 +1365,14 @@ pub fn prefs_page(app: &mut App, ui: &mut Ui) {
         let hr = Rect::from_min_size(pos2(top.x + 327.0, sub_y - 7.0), vec2(14.0, 12.0));
         let hresp = ui.interact(hr, ui.id().with("rec_silence_help"), Sense::hover());
         p.rect_stroke(hr, 1.5, Stroke::new(1.0_f32, crate::ui_feel::hl(&hresp, gy(0x4A4A4A), gy(0x8A8A8A))), egui::StrokeKind::Inside);
-        p.text(pos2(hr.center().x, hr.center().y + 0.25), Align2::CENTER_CENTER, "?", inter_bold(9.5), crate::ui_feel::hl(&hresp, gy(0x8A8A8A), WHITE.c()));
+        p.write(pos2(hr.center().x, hr.center().y + 0.25), Align2::CENTER_CENTER, "?", inter_bold(9.5), crate::ui_feel::hl(&hresp, gy(0x8A8A8A), WHITE.c()));
         let _ = hresp.on_hover_text(HELP_SILENCE);
         ui.add_space(13.5);
         let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 20.0), Sense::hover());
         let o = row.min;
         let vr = Rect::from_min_size(pos2(o.x + 84.0, o.y), vec2(100.0, 20.0));
         p.rect_filled(vr, 0.0, ON_ACCENT);
-        p.text(vr.center(), Align2::CENTER_CENTER, format!("{}dB", app.prefs.rec.silence_db.round() as i32), inter(13.5), Color32::BLACK);
+        p.write(vr.center(), Align2::CENTER_CENTER, format!("{}dB", app.prefs.rec.silence_db.round() as i32), inter(13.5), Color32::BLACK);
         let tr = Rect::from_min_size(pos2(o.x + 200.0, o.y), vec2(398.0, 20.0));
         let resp = ui.interact(tr, ui.id().with("rec_silence"), Sense::click_and_drag());
         let handle = 5.0;
@@ -1420,8 +1421,8 @@ pub fn prefs_page(app: &mut App, ui: &mut Ui) {
                 p.rect_filled(Rect::from_min_max(pos2(hx, br.min.y), pos2((hx + 2.0).min(br.max.x), br.max.y)), 0.0, Color32::BLACK);
             }
         }
-        p.text(m + vec2(5.0, 37.5), Align2::LEFT_CENTER, "-78dB", inter(12.0), WHITE.c());
-        p.text(m + vec2(294.5, 37.5), Align2::RIGHT_CENTER, "-6dB", inter(12.0), WHITE.c());
+        p.write(m + vec2(5.0, 37.5), Align2::LEFT_CENTER, "-78dB", inter(12.0), WHITE.c());
+        p.write(m + vec2(294.5, 37.5), Align2::RIGHT_CENTER, "-6dB", inter(12.0), WHITE.c());
         if app.rec.noise.iter().any(|d| *d > -100.0) {
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(36));
         }

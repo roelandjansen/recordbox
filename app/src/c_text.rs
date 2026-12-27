@@ -1,11 +1,11 @@
-//! The texts of Preferences: letters and lines from the C library (c/ui/label.h), as triangles that show a picture of the
-//! letters. egui draws them with the rest.
+//! Texts: letters and lines from the C library (c/ui/text.h, and c/ui/label.h for Preferences), as triangles that show a
+//! picture of the letters. egui draws them with the rest.
 
 use crate::c_controls::{area, with_mesh, Area, Paint, Point};
-use eframe::egui::{self, Color32, Pos2, Rect, Vec2};
+use eframe::egui::{self, Align2, Color32, FontFamily, FontId, Pos2, Rect, Vec2};
 use std::sync::{Arc, Mutex};
 
-const PICTURE: usize = 1024;
+const PICTURE: usize = 2048;
 
 #[repr(C)]
 struct Face {
@@ -21,6 +21,16 @@ struct Style {
     family: i32,
     height: f32,
     bold: bool,
+    color: Color32,
+}
+
+#[repr(C)]
+struct TextStyle {
+    family: i32,
+    size: f32,
+    line: f32,
+    spacing: f32,
+    wrap: f32,
     color: Color32,
 }
 
@@ -43,6 +53,9 @@ extern "C" {
     fn text_new() -> *mut RawText;
     fn text_free(t: *mut RawText);
     fn text_add_family(t: *mut RawText, faces: *const Face, count: usize) -> i32;
+    fn text_begin(t: *mut RawText);
+    fn text_extent(t: *mut RawText, scale: f32, style: *const TextStyle, s: *const u8, length: usize) -> Point;
+    fn text_draw(t: *mut RawText, p: *const Paint, style: *const TextStyle, at: Point, s: *const u8, length: usize);
     fn text_picture(t: *const RawText) -> Picture;
     fn text_shown(t: *mut RawText);
     fn label_extent(t: *mut RawText, scale: f32, style: *const Style, s: *const u8, length: usize) -> Point;
@@ -50,23 +63,24 @@ extern "C" {
     fn label_draw(t: *mut RawText, p: *const Paint, style: *const Style, r: Area, place: u32, s: *const u8, length: usize) -> Area;
 }
 
-/// The fonts of the regular and the bold family; egui has them too.
-type Fonts = [Vec<Arc<egui::FontData>>; 2];
+/// Each family with its fonts; egui has them too.
+type Fonts = Vec<(FontFamily, Vec<Arc<egui::FontData>>)>;
 static FONTS: Mutex<Option<Arc<Fonts>>> = Mutex::new(None);
 
 /// Called when egui gets its fonts.
 pub fn install(fonts: &egui::FontDefinitions) {
-    let family = |name: &str| -> Vec<Arc<egui::FontData>> {
-        fonts.families.get(&egui::FontFamily::Name(name.into())).into_iter().flatten().filter_map(|f| fonts.font_data.get(f).cloned()).collect()
-    };
-    *FONTS.lock().unwrap() = Some(Arc::new([family("pref"), family("pref-bold")]));
+    let all = fonts.families.iter().map(|(name, list)| (name.clone(), list.iter().filter_map(|f| fonts.font_data.get(f).cloned()).collect())).collect();
+    *FONTS.lock().unwrap() = Some(Arc::new(all));
 }
 
 /// The letters drawn so far for one egui context.
 struct Text {
     raw: *mut RawText,
-    families: [i32; 2],
+    /// The numbers that C gave them.
+    families: Vec<(FontFamily, i32)>,
+    pref: [i32; 2],
     texture: Option<egui::TextureHandle>,
+    frame: u64,
     /// `raw` reads them all its life.
     _fonts: Arc<Fonts>,
 }
@@ -87,25 +101,35 @@ impl Text {
         // SAFETY: plain calls; the files of the fonts are there as long as `_fonts` is.
         let raw = unsafe { text_new() };
         assert!(!raw.is_null(), "no memory for texts");
-        let families = [0, 1].map(|i: usize| {
-            let faces: Vec<Face> = fonts[i]
-                .iter()
-                .map(|f| Face {
-                    data: f.font.as_ptr(),
-                    index: f.index as i32,
-                    scale: f.tweak.scale,
-                    // (The face of egui with symbols, which is drawn at 0.9, has wrong wide letters S to Y.)
-                    skip_from: 'Ｓ' as u32,
-                    skip_to: if f.tweak.scale == 0.9 { 'Ｙ' as u32 } else { 0 },
-                })
-                .collect();
-            unsafe { text_add_family(raw, faces.as_ptr(), faces.len()) }
-        });
-        Text { raw, families, texture: None, _fonts: fonts }
+        let families = fonts
+            .iter()
+            .map(|(name, list)| {
+                let faces: Vec<Face> = list
+                    .iter()
+                    .map(|f| Face {
+                        data: f.font.as_ptr(),
+                        index: f.index as i32,
+                        scale: f.tweak.scale,
+                        // (The face of egui with symbols, which is drawn at 0.9, has wrong wide letters S to Y.)
+                        skip_from: 'Ｓ' as u32,
+                        skip_to: if f.tweak.scale == 0.9 { 'Ｙ' as u32 } else { 0 },
+                    })
+                    .collect();
+                (name.clone(), unsafe { text_add_family(raw, faces.as_ptr(), faces.len()) })
+            })
+            .collect();
+        let mut t = Text { raw, families, pref: [0; 2], texture: None, frame: 0, _fonts: fonts };
+        t.pref = ["pref", "pref-bold"].map(|f| t.family(&FontFamily::Name(f.into())));
+        t
+    }
+
+    /// -1, which draws nothing, for one that is not there.
+    fn family(&self, f: &FontFamily) -> i32 {
+        self.families.iter().find(|(name, _)| name == f).map_or(-1, |f| f.1)
     }
 
     fn style(&self, height: f32, bold: bool, color: Color32) -> Style {
-        Style { family: self.families[bold as usize], height, bold, color }
+        Style { family: self.pref[bold as usize], height, bold, color }
     }
 
     /// Gives egui what is new in the picture.
@@ -135,38 +159,127 @@ impl Text {
 }
 
 fn with<R>(ctx: &egui::Context, f: impl FnOnce(&mut Text) -> R) -> R {
-    let t = ctx.data_mut(|d| d.get_temp_mut_or_insert_with(egui::Id::new("c_text"), || Arc::new(Mutex::new(Text::new()))).clone());
+    let frame = ctx.cumulative_pass_nr();
+    let t = ctx.data_mut(|d| d.get_temp_mut_or_insert_with(egui::Id::NULL, || Arc::new(Mutex::new(Text::new()))).clone());
     let mut t = t.lock().unwrap();
+    if t.frame != frame {
+        t.frame = frame;
+        // SAFETY: nothing of this frame was drawn yet.
+        unsafe { text_begin(t.raw) };
+    }
     f(&mut t)
 }
 
-/// The width of the longest line, and `h` for each line.
-pub fn size(ctx: &egui::Context, s: &str, h: f32, bold: bool) -> Vec2 {
-    let scale = ctx.pixels_per_point();
-    // SAFETY: the text and the style live until it returns.
-    let p = with(ctx, |t| unsafe { label_extent(t.raw, scale, &t.style(h, bold, Color32::WHITE), s.as_ptr(), s.len()) });
-    egui::vec2(p.x, p.y)
-}
-
-fn paint<R>(p: &egui::Painter, h: f32, bold: bool, color: Color32, f: impl FnOnce(*mut RawText, *const Paint, *const Style) -> R) -> R {
-    let (mut mesh, r) = with(p.ctx(), |t| {
-        let style = t.style(h, bold, color);
-        let (mut mesh, r) = with_mesh(p.ctx().pixels_per_point(), |paint| f(t.raw, &paint, &style));
+fn paint<R>(p: &egui::Painter, f: impl FnOnce(&Text, *const Paint) -> R) -> R {
+    let (mesh, r) = with(p.ctx(), |t| {
+        let (mut mesh, r) = with_mesh(p.ctx().pixels_per_point(), |paint| f(t, &paint));
         if !mesh.is_empty() {
             mesh.texture_id = t.show(p.ctx());
         }
         (mesh, r)
     });
     if !mesh.is_empty() {
-        p.add(egui::Shape::mesh(std::mem::take(&mut mesh)));
+        p.add(egui::Shape::mesh(mesh));
     }
     r
 }
 
+// SAFETY, for all calls of C from here on: the text, the style and the mesh live until they return.
+
+// ---------------------------------------------------------------- all windows
+
+/// A text in one font, and how large it is.
+#[derive(Clone)]
+pub struct Line {
+    text: String,
+    font: FontId,
+    color: Color32,
+    spacing: f32,
+    wrap: f32,
+    size: Vec2,
+}
+
+impl Line {
+    /// Lines longer than `wrap` are broken; 0: never. `spacing` is more room between letters.
+    pub fn new(ctx: &egui::Context, text: impl Into<String>, font: FontId, color: Color32, spacing: f32, wrap: f32) -> Line {
+        let mut l = Line { text: text.into(), font, color, spacing, wrap, size: Vec2::ZERO };
+        let scale = ctx.pixels_per_point();
+        let s = with(ctx, |t| unsafe { text_extent(t.raw, scale, &l.style(t), l.text.as_ptr(), l.text.len()) });
+        l.size = egui::vec2(s.x, s.y);
+        l
+    }
+
+    fn style(&self, t: &Text) -> TextStyle {
+        TextStyle { family: t.family(&self.font.family), size: self.font.size, line: 0.0, spacing: self.spacing, wrap: self.wrap, color: self.color }
+    }
+
+    pub fn size(&self) -> Vec2 {
+        self.size
+    }
+
+    /// With its left top at `at`.
+    pub fn draw(&self, p: &egui::Painter, at: Pos2) {
+        // (Letters can be a little outside their line.)
+        if !p.clip_rect().intersects(Rect::from_min_size(at, self.size).expand(self.font.size)) {
+            return;
+        }
+        paint(p, |t, paint| unsafe { text_draw(t.raw, paint, &self.style(t), Point { x: at.x, y: at.y }, self.text.as_ptr(), self.text.len()) });
+    }
+
+    /// The same, made narrower or wider by `k`; its height stays.
+    pub fn draw_squeezed(&self, p: &egui::Painter, at: Pos2, k: f32) {
+        let (mut mesh, texture) = with(p.ctx(), |t| {
+            let mesh = with_mesh(p.ctx().pixels_per_point(), |paint| unsafe { text_draw(t.raw, &paint, &self.style(t), Point { x: at.x, y: at.y }, self.text.as_ptr(), self.text.len()) }).0;
+            (mesh, t.show(p.ctx()))
+        });
+        mesh.texture_id = texture;
+        for v in &mut mesh.vertices {
+            v.pos.x = at.x + (v.pos.x - at.x) * k;
+        }
+        p.add(egui::Shape::mesh(mesh));
+    }
+}
+
+/// The texts of a painter; the names of egui's own are `text` and `layout_no_wrap`.
+pub trait Texts {
+    /// Draws a text with this side or corner of it at `pos`. Returns where it is.
+    fn write(&self, pos: Pos2, anchor: Align2, text: impl ToString, font: FontId, color: Color32) -> Rect;
+    /// A text to be measured first, and drawn later.
+    fn measure(&self, text: impl Into<String>, font: FontId, color: Color32) -> Line;
+    /// Draws it with its left top at `pos`.
+    fn put(&self, pos: Pos2, line: &Line);
+}
+
+impl Texts for egui::Painter {
+    fn put(&self, pos: Pos2, line: &Line) {
+        line.draw(self, pos);
+    }
+
+    fn write(&self, pos: Pos2, anchor: Align2, text: impl ToString, font: FontId, color: Color32) -> Rect {
+        let l = self.measure(text.to_string(), font, color);
+        let r = anchor.anchor_size(pos, l.size);
+        l.draw(self, r.min);
+        r
+    }
+
+    fn measure(&self, text: impl Into<String>, font: FontId, color: Color32) -> Line {
+        Line::new(self.ctx(), text, font, color, 0.0, 0.0)
+    }
+}
+
+// ---------------------------------------------------------------- Preferences
+
+/// The width of the longest line, and `h` for each line.
+pub fn size(ctx: &egui::Context, s: &str, h: f32, bold: bool) -> Vec2 {
+    let scale = ctx.pixels_per_point();
+    let p = with(ctx, |t| unsafe { label_extent(t.raw, scale, &t.style(h, bold, Color32::WHITE), s.as_ptr(), s.len()) });
+    egui::vec2(p.x, p.y)
+}
+
 /// With its left top at `at`.
 pub fn draw_at(p: &egui::Painter, at: Pos2, s: &str, h: f32, bold: bool, color: Color32) {
-    // SAFETY: all of it lives until it returns.
-    paint(p, h, bold, color, |t, paint, style| unsafe { label_draw_at(t, paint, style, Point { x: at.x, y: at.y }, s.as_ptr(), s.len()) });
+
+    paint(p, |t, paint| unsafe { label_draw_at(t.raw, paint, &t.style(h, bold, color), Point { x: at.x, y: at.y }, s.as_ptr(), s.len()) });
 }
 
 /// In the box `r`; returns where the text is.
@@ -179,8 +292,8 @@ pub fn draw(p: &egui::Painter, r: Rect, s: &str, h: f32, bold: bool, color: Colo
         Just::Right => 3,
         Just::TopRight => 4,
     };
-    // SAFETY: as above.
-    let a = paint(p, h, bold, color, |t, paint, style| unsafe { label_draw(t, paint, style, area(r), place, s.as_ptr(), s.len()) });
+
+    let a = paint(p, |t, paint| unsafe { label_draw(t.raw, paint, &t.style(h, bold, color), area(r), place, s.as_ptr(), s.len()) });
     Rect::from_min_max(egui::pos2(a.x0, a.y0), egui::pos2(a.x1, a.y1))
 }
 
@@ -212,7 +325,7 @@ mod tests {
 
         fn draw(&mut self, scale: f32, f: &dyn Fn(&egui::Ui) -> Rect) -> Drawn {
             let input = egui::RawInput {
-                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(2000.0, 1000.0))),
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(2000.0, 6000.0))),
                 viewports: std::iter::once((egui::ViewportId::ROOT, egui::ViewportInfo { native_pixels_per_point: Some(scale), ..Default::default() })).collect(),
                 ..Default::default()
             };
@@ -253,6 +366,43 @@ mod tests {
         }
     }
 
+    #[derive(Default)]
+    struct Compared {
+        texts: usize,
+        letters: usize,
+        pixels: usize,
+        off: usize,
+        /// By more than 2 of 255.
+        far: usize,
+        most: u8,
+    }
+
+    impl Compared {
+        fn add(&mut self, new: &Drawn, before: &Drawn, size_room: f32, room: f32, what: &str) {
+            assert!((new.1.min - before.1.min).length() < size_room && (new.1.max - before.1.max).length() < size_room, "{what}: {} was {}", new.1, before.1);
+            assert_eq!(new.0.len(), before.0.len(), "{what}");
+            for (i, (a, b)) in new.0.iter().zip(&before.0).enumerate() {
+                assert!((a.0.min - b.0.min).length() < room && (a.0.max - b.0.max).length() < room, "{what}, letter {i}: {} was {}", a.0, b.0);
+                assert_eq!(a.1, b.1, "{what}");
+                for (x, y) in a.2.iter().zip(&b.2) {
+                    self.most = self.most.max(x.abs_diff(*y));
+                    self.off += (x != y) as usize;
+                    self.far += (x.abs_diff(*y) > 2) as usize;
+                }
+                self.letters += 1;
+                self.pixels += a.2.len();
+            }
+            self.texts += 1;
+        }
+
+        fn end(self) {
+            let Compared { texts, letters, pixels, off, far, most } = self;
+            println!("{texts} texts, {letters} letters; {off} of {pixels} pixels differ, {far} of them by more than 2 of 255, at most by {most}");
+            // (Here and there a curve is made of one straight part more or less than in egui.)
+            assert!(off < pixels / 1000 && far < pixels / 10000 && most < 64);
+        }
+    }
+
     /// Letters without curves.
     const STRAIGHT: &str = "AEFHIKLMNTVWXYZ kvwxz 147 /\\-+=<>|";
     const TEXTS: [&str; 13] = [
@@ -273,7 +423,7 @@ mod tests {
 
     #[test]
     fn same_letters_as_egui() {
-        let (mut texts, mut letters, mut pixels, mut off, mut far, mut most) = (0, 0, 0usize, 0usize, 0usize, 0u8);
+        let mut all = Compared::default();
         for scale in [1.0, 1.25, 1.5, 2.0, 3.0] {
             for h in [20.0, 18.0, 16.15, 16.0, 15.0, 14.0, 9.0, 31.3] {
                 // (egui keeps the first of all sizes that come out at the same pixels: a screen for each.)
@@ -286,29 +436,66 @@ mod tests {
                             let before = screen.draw(scale, &|ui| old::draw(ui, r, s, h, bold, c, just));
                             let what = format!("{s:?}, height {h}, bold {bold}, {just:?}, scale {scale}");
                             // (egui adds the space between letters after a new line too, and has symbols at sizes of other texts: a pixel at most.)
-                            let room = if s.contains('\n') { 1.0 / scale + 0.04 } else { 0.04 };
-                            assert!((new.1.min - before.1.min).length() < room && (new.1.max - before.1.max).length() < room, "{what}: {} was {}", new.1, before.1);
+                            let size_room = if s.contains('\n') { 1.0 / scale + 0.04 } else { 0.04 };
                             let room = if s.contains(['\n', '✔', '漢']) { 1.0 / scale + 1e-3 } else { 1e-3 };
-                            assert_eq!(new.0.len(), before.0.len(), "{what}");
-                            for (i, (a, b)) in new.0.iter().zip(&before.0).enumerate() {
-                                assert!((a.0.min - b.0.min).length() < room && (a.0.max - b.0.max).length() < room, "{what}, letter {i}: {} was {}", a.0, b.0);
-                                assert_eq!(a.1, b.1, "{what}");
-                                for (x, y) in a.2.iter().zip(&b.2) {
-                                    most = most.max(x.abs_diff(*y));
-                                    off += (x != y) as usize;
-                                    far += (x.abs_diff(*y) > 2) as usize;
-                                }
-                                letters += 1;
-                                pixels += a.2.len();
-                            }
-                            texts += 1;
+                            all.add(&new, &before, size_room, room, &what);
                         }
                     }
                 }
             }
         }
-        println!("{texts} texts, {letters} letters; {off} of {pixels} pixels differ, {far} of them by more than 2 of 255, at most by {most}");
-        // (Here and there a curve is made of one straight part more or less than in egui.)
-        assert!(off < pixels / 1000 && far < pixels / 10000 && most < 64);
+        all.end();
+    }
+
+    #[test]
+    fn same_lines_as_egui() {
+        let long = [
+            "The length of time before a track is added to Histories, and a-few-dashes-in-it, and/or marks.",
+            "one_very_long_word_without_any_place_to_break_it_at_all and more",
+            "漢字かなの長い文、これは。スペースがありません Latin 漢字",
+            "first line which is long\n\nthird line which is long too ",
+        ];
+        let mut all = Compared::default();
+        for scale in [1.0, 1.25, 1.5, 2.0] {
+            for size in [8.0, 10.5, 11.0, 13.5, 24.7] {
+                let mut screen = Screen::new();
+                let families: Vec<FontFamily> = screen.ctx.fonts(|f| f.families());
+                for family in families {
+                    let font = FontId::new(size, family);
+                    let mut one = |s: &str, spacing: f32, wrap: f32, anchor: Align2| {
+                        let (at, c) = (pos2(700.3, 2900.7), Color32::from_rgba_unmultiplied(200, 100, 50, 180));
+                        let new = screen.draw(scale, &|ui| {
+                            let l = Line::new(ui.ctx(), s, font.clone(), c, spacing, wrap);
+                            let r = anchor.anchor_size(at, l.size());
+                            ui.painter().put(r.min, &l);
+                            r
+                        });
+                        let before = screen.draw(scale, &|ui| {
+                            let mut job = egui::text::LayoutJob::simple(s.into(), font.clone(), c, if wrap > 0.0 { wrap } else { f32::INFINITY });
+                            job.sections.iter_mut().for_each(|s| s.format.extra_letter_spacing = spacing);
+                            let g = ui.painter().layout_job(job);
+                            let r = anchor.anchor_size(at, g.size());
+                            ui.painter().galley(r.min, g, c);
+                            r
+                        });
+                        let shift = if s.contains('\n') { spacing } else { 0.0 };
+                        let room = if shift > 0.0 || s.contains(['✔', '漢']) { shift + 1.0 / scale + 0.04 } else { 0.04 };
+                        all.add(&new, &before, room, room, &format!("{s:?}, {font:?}, spacing {spacing}, wrap {wrap}, {anchor:?}, scale {scale}"));
+                    };
+                    for s in TEXTS {
+                        for anchor in [Align2::CENTER_CENTER, Align2::LEFT_CENTER, Align2::RIGHT_CENTER] {
+                            one(s, 0.0, 0.0, anchor);
+                        }
+                        one(s, 0.6, 0.0, Align2::LEFT_CENTER);
+                    }
+                    for s in long {
+                        for wrap in [3.0, 47.3, 100.0, 161.8, 400.0] {
+                            one(s, 0.0, wrap, Align2::LEFT_CENTER);
+                        }
+                    }
+                }
+            }
+        }
+        all.end();
     }
 }

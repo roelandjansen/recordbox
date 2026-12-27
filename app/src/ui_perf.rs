@@ -8,6 +8,7 @@
 //! the player area (just under the 28 pt top bar).
 
 use crate::app::*;
+use crate::c_text::Texts;
 use crate::model::*;
 use crate::theme::*;
 use crate::ui_perf_layouts as lay;
@@ -114,7 +115,7 @@ pub fn performance(app: &mut App, ui: &mut Ui) {
 fn flat(ui: &mut Ui, r: Rect, id: &str, label: &str, size: f32, fill: Color32, text: Color32) -> egui::Response {
     let resp = ui.interact(r, ui.id().with(id), Sense::click());
     ui.painter().rect_filled(r, 2.0, crate::ui_feel::hl_if(&resp, fill != BLUE, fill, lighten(fill)));
-    ui.painter().text(r.center(), Align2::CENTER_CENTER, label, caps(size), text);
+    ui.painter().write(r.center(), Align2::CENTER_CENTER, label, caps(size), text);
     resp
 }
 
@@ -144,7 +145,7 @@ pub(crate) fn deck(app: &mut App, ui: &mut Ui, r: Rect, n: u8, is_active: bool, 
         p.rect_filled(at(0.0, info_h + 3.0, w, 1.0), 0.0, PANEL);
     }
 
-    p.text(r.min + g.num.to_vec2() + vec2(1.0, 0.0), Align2::CENTER_CENTER, format!("{}", n + 1), lay::arial_b(10.0), if is_active { WHITE.c() } else { DIM.c() });
+    p.write(r.min + g.num.to_vec2() + vec2(1.0, 0.0), Align2::CENTER_CENTER, format!("{}", n + 1), lay::arial_b(10.0), if is_active { WHITE.c() } else { DIM.c() });
     // (View > "Hide Title, Artist, and Artwork": the empty artwork and no names.)
     let hide = crate::prefs_bridge::hide_deck_info(app);
     crate::ui_player2::artwork(app, ui, g.art.translate(r.min.to_vec2()), if hide { &None } else { &track });
@@ -172,13 +173,13 @@ pub(crate) fn deck(app: &mut App, ui: &mut Ui, r: Rect, n: u8, is_active: bool, 
     }
     let sub_font = if g.sub_bold { lay::arial_b(g.sub_f) } else { lay::arial(g.sub_f) };
     let text_clip = p.with_clip_rect(at(tx0, 0.0, title_w, g.hdr_h));
-    text_clip.text(pos2(x0 + tx0, y0 + g.title_y), Align2::LEFT_CENTER, title, lay::arial_b(g.title_f), if loaded { WHITE.c() } else { dim });
+    text_clip.write(pos2(x0 + tx0, y0 + g.title_y), Align2::LEFT_CENTER, title, lay::arial_b(g.title_f), if loaded { WHITE.c() } else { dim });
     let artist_clip = p.with_clip_rect(at(tx0, 0.0, g.bpm_right - 44.0 - 4.0 - tx0, g.hdr_h));
-    artist_clip.text(pos2(x0 + tx0, y0 + g.sub_y), Align2::LEFT_CENTER, artist, sub_font.clone(), gy(0x8C8C8C));
+    artist_clip.write(pos2(x0 + tx0, y0 + g.sub_y), Align2::LEFT_CENTER, artist, sub_font.clone(), gy(0x8C8C8C));
     if loaded {
         let bpm = app.effective_bpm();
-        p.text(pos2(x0 + g.bpm_right, y0 + g.sub_y), Align2::RIGHT_CENTER, format!("{bpm:.2}"), sub_font.clone(), WHITE.c());
-        p.text(pos2(x0 + g.key_x, y0 + g.sub_y), Align2::LEFT_CENTER, app.result_key_label(), sub_font.clone(), WHITE.c());
+        p.write(pos2(x0 + g.bpm_right, y0 + g.sub_y), Align2::RIGHT_CENTER, format!("{bpm:.2}"), sub_font.clone(), WHITE.c());
+        p.write(pos2(x0 + g.key_x, y0 + g.sub_y), Align2::LEFT_CENTER, app.result_key_label(), sub_font.clone(), WHITE.c());
     }
     // Remaining and elapsed time, right-aligned before the key controls.
     let remain = (app.deck.duration - pos).max(0.0);
@@ -187,9 +188,9 @@ pub(crate) fn deck(app: &mut App, ui: &mut Ui, r: Rect, n: u8, is_active: bool, 
     let time_font = lay::arial(g.time_f);
     // (Elapsed in colour id 0x3000076 = #878787, remaining 0x3000074 = white: `TimeView::
     // setSongTime`.)
-    p.text(pos2(x0 + w - g.elapsed_r, y0 + g.time_y), Align2::RIGHT_CENTER, format!("{b2}.{s2}"), time_font.clone(), if loaded { gy(0x878787) } else { dim });
+    p.write(pos2(x0 + w - g.elapsed_r, y0 + g.time_y), Align2::RIGHT_CENTER, format!("{b2}.{s2}"), time_font.clone(), if loaded { gy(0x878787) } else { dim });
     let (b1, s1) = split_time(if loaded { remain } else { 0.0 });
-    p.text(pos2(x0 + w - g.remain_r, y0 + g.time_y), Align2::RIGHT_CENTER, format!("-{b1}.{s1}"), time_font.clone(), tcol);
+    p.write(pos2(x0 + w - g.remain_r, y0 + g.time_y), Align2::RIGHT_CENTER, format!("-{b1}.{s1}"), time_font.clone(), tcol);
     if dk == lay::Dk::Browse && loaded {
         // Browse has no platter: the BPM and the tempo stand above the times.
         let pct = (app.deck_speed() - 1.0) * 100.0;
@@ -197,8 +198,8 @@ pub(crate) fn deck(app: &mut App, ui: &mut Ui, r: Rect, n: u8, is_active: bool, 
         let tdim = if crate::automix::tempo_dimmed(app, n) { 0.3 } else { 1.0 };
         let shown = ((pct.abs() + 0.005) * 10.0).floor() / 10.0;
         let sign = if pct < -0.05 { "-" } else if pct > 0.05 { "+" } else { "" };
-        p.text(pos2(x0 + w - 248.0, y0 + 18.25), Align2::RIGHT_CENTER, format!("{:.2}", app.effective_bpm()), lay::arial(14.0), gy(0x8C8C8C));
-        p.text(pos2(x0 + w - 190.5, y0 + 18.25), Align2::RIGHT_CENTER, format!("{sign}{shown:.1}%"), lay::arial(14.0), gy(0x8C8C8C).gamma_multiply(tdim));
+        p.write(pos2(x0 + w - 248.0, y0 + 18.25), Align2::RIGHT_CENTER, format!("{:.2}", app.effective_bpm()), lay::arial(14.0), gy(0x8C8C8C));
+        p.write(pos2(x0 + w - 190.5, y0 + 18.25), Align2::RIGHT_CENTER, format!("{sign}{shown:.1}%"), lay::arial(14.0), gy(0x8C8C8C).gamma_multiply(tdim));
     }
 
     // KEY SYNC, key shift, BEAT SYNC and MASTER at the right (rekordbox's TrackInfoView:
@@ -224,8 +225,8 @@ pub(crate) fn deck(app: &mut App, ui: &mut Ui, r: Rect, n: u8, is_active: bool, 
     }
     if loaded {
         let reset = ui.interact(Rect::from_min_max(pos2(rx - 150.0, ky - 7.0), pos2(rx - 104.0, ky + 7.0)), ui.id().with("keyreset"), Sense::click());
-        p.text(pos2(rx - 148.0, ky), Align2::LEFT_CENTER, app.result_key_label(), lay::arial_b(12.5), WHITE.c());
-        p.text(pos2(rx - 106.0, ky), Align2::RIGHT_CENTER, crate::player_ext::shift_text(app.deck.x.key_shift), lay::arial_b(12.5), WHITE.c());
+        p.write(pos2(rx - 148.0, ky), Align2::LEFT_CENTER, app.result_key_label(), lay::arial_b(12.5), WHITE.c());
+        p.write(pos2(rx - 106.0, ky), Align2::RIGHT_CENTER, crate::player_ext::shift_text(app.deck.x.key_shift), lay::arial_b(12.5), WHITE.c());
         if tip(reset, app, "Key Reset").clicked() {
             app.key_reset();
         }
@@ -234,9 +235,9 @@ pub(crate) fn deck(app: &mut App, ui: &mut Ui, r: Rect, n: u8, is_active: bool, 
     let bsr = Rect::from_min_size(pos2(rx - 78.0, by - 0.5), vec2(44.0, 23.0));
     let bresp = ui.interact(bsr, ui.id().with("beatsync"), Sense::click());
     p.rect_filled(bsr, 2.0, if bs { BLUE.c() } else { crate::ui_feel::hl(&bresp, BTN.c(), lighten(BTN.c())) });
-    p.text(pos2(bsr.center().x, bsr.min.y + 6.75), Align2::CENTER_CENTER, if app.prefs.deck.beat_sync { "BEAT" } else { "BPM" }, caps(8.5), WHITE.c());
+    p.write(pos2(bsr.center().x, bsr.min.y + 6.75), Align2::CENTER_CENTER, if app.prefs.deck.beat_sync { "BEAT" } else { "BPM" }, caps(8.5), WHITE.c());
     crate::deck::sync_rate_hook(app, ui, n, bsr);
-    p.text(pos2(bsr.center().x, bsr.min.y + 16.5), Align2::CENTER_CENTER, "SYNC", caps(8.5), WHITE.c());
+    p.write(pos2(bsr.center().x, bsr.min.y + 16.5), Align2::CENTER_CENTER, "SYNC", caps(8.5), WHITE.c());
     if tip(bresp, app, "BEAT SYNC").clicked() {
         app.toggle_beat_sync();
     }
@@ -246,7 +247,7 @@ pub(crate) fn deck(app: &mut App, ui: &mut Ui, r: Rect, n: u8, is_active: bool, 
     let mresp = ui.interact(mrect, ui.id().with("master"), Sense::click());
     p.rect_filled(mrect, 1.0, crate::ui_feel::hl(&mresp, PANEL.c(), lighten(PANEL.c())));
     p.rect_stroke(mrect, 1.0, Stroke::new(1.0_f32, if is_master { BLUE.c() } else { gy(0xC8C8C8) }), egui::StrokeKind::Inside);
-    p.text(mrect.center(), Align2::CENTER_CENTER, "MASTER", caps(8.5), WHITE.c());
+    p.write(mrect.center(), Align2::CENTER_CENTER, "MASTER", caps(8.5), WHITE.c());
     if tip(mresp, app, "MASTER").clicked() {
         app.set_master();
     }
@@ -261,7 +262,7 @@ pub(crate) fn deck(app: &mut App, ui: &mut Ui, r: Rect, n: u8, is_active: bool, 
         let three = app.prefs.stem_parts == 3;
         let parts: Vec<(&str, Vec<usize>, Color32)> = PART.iter().filter(|x| !(three && x.0 == "BASS")).map(|x| (x.0, if three && x.0 == "INST" { vec![2, 1] } else { vec![x.1] }, x.2)).collect();
         let mut bx = if right { x0 + 46.0 } else { rx - 5.0 - parts.len() as f32 * 50.0 + 5.0 };
-        p.text(pos2(bx - 27.0, sy + 9.0), Align2::CENTER_CENTER, if app.prefs.stem_solo { "SOLO" } else { "MUTE" }, lay::arial(11.0), gy(0x8C8C8C));
+        p.write(pos2(bx - 27.0, sy + 9.0), Align2::CENTER_CENTER, if app.prefs.stem_solo { "SOLO" } else { "MUTE" }, lay::arial(11.0), gy(0x8C8C8C));
         for (i, (label, srcs, col)) in parts.iter().enumerate() {
             let br = Rect::from_min_size(pos2(bx, sy + 1.0), vec2(45.0, 16.0));
             let resp = ui.interact(br, ui.id().with(("part", i)), Sense::click());
@@ -270,7 +271,7 @@ pub(crate) fn deck(app: &mut App, ui: &mut Ui, r: Rect, n: u8, is_active: bool, 
             if lit {
                 p.rect_stroke(br, 1.0, Stroke::new(1.0_f32, *col), egui::StrokeKind::Inside);
             }
-            p.text(br.center(), Align2::CENTER_CENTER, *label, lay::arial(11.0), if lit { *col } else { gy(0x8C8C8C) });
+            p.write(br.center(), Align2::CENTER_CENTER, *label, lay::arial(11.0), if lit { *col } else { gy(0x8C8C8C) });
             if resp.on_hover_text(format!("STEM MUTE ({label}):\nThe {label} Stem is output when set to on. The {label} Stem is muted when set to off.")).clicked() && loaded {
                 crate::prefs_ext::stem_part_click(app, srcs);
             }
@@ -345,7 +346,7 @@ pub(crate) fn pads(app: &mut App, ui: &mut Ui, r: Rect, n: u8, c4: bool) {
                 let a = if enabled && loaded { 1.0 } else { 0.5 };
                 p.rect_filled(Rect::from_min_size(pos2(pr.min.x + 3.0, pr.center().y - 4.0), vec2(8.0, 8.0)), 0.0, col.gamma_multiply(a));
                 let text = if c == 0 { label.to_string() } else { format!("FX {label}") };
-                p.text(pos2(pr.min.x + 15.0, pr.center().y), Align2::LEFT_CENTER, text, FontId::proportional(11.5), if !enabled || !loaded { OFF.c() } else if active { hex(0x3C8CFF) } else { WHITE.c() });
+                p.write(pos2(pr.min.x + 15.0, pr.center().y), Align2::LEFT_CENTER, text, FontId::proportional(11.5), if !enabled || !loaded { OFF.c() } else if active { hex(0x3C8CFF) } else { WHITE.c() });
                 if c == 0 {
                     if press_fired(ui, &resp) && enabled && loaded {
                         crate::prefs_ext::stem_part_click(app, &srcs);
@@ -365,7 +366,7 @@ pub(crate) fn pads(app: &mut App, ui: &mut Ui, r: Rect, n: u8, c4: bool) {
             if *b <= 0.0 {
                 continue;
             }
-            p.text(pr.center(), Align2::CENTER_CENTER, crate::player_ext::beats_text(*b), bold(10.5), if loaded { WHITE.c() } else { OFF.c() });
+            p.write(pr.center(), Align2::CENTER_CENTER, crate::player_ext::beats_text(*b), bold(10.5), if loaded { WHITE.c() } else { OFF.c() });
             for (dir, x) in [(-1.0, pr.min.x), (1.0, pr.max.x - 30.0)] {
                 let br = Rect::from_min_size(pos2(x, pr.min.y), vec2(30.0, pr.height()));
                 let resp = ui.interact(br, ui.id().with(("bjpad", i, dir as i32)), Sense::click());
@@ -410,12 +411,12 @@ pub(crate) fn pads(app: &mut App, ui: &mut Ui, r: Rect, n: u8, c4: bool) {
                     let col = if playing { hex(crate::sampler_ext::PAD_COLORS[code as usize]) } else { crate::sampler_ext::pad_color(code) };
                     let col = if muted || !ready { col.gamma_multiply(0.45) } else { col };
                     p.rect_filled(pr, 0.0, crate::ui_feel::hl(&resp, col, lighten(col)));
-                    p.text(pos2(pr.min.x + 9.0, pr.center().y), Align2::LEFT_CENTER, format!("{}", slot + 1), bold(10.5), gy(0xF4F4F4));
-                    p.with_clip_rect(pr).text(pos2(pr.min.x + 26.0, pr.center().y), Align2::LEFT_CENTER, nm, FontId::proportional(10.5), gy(0xF4F4F4));
+                    p.write(pos2(pr.min.x + 9.0, pr.center().y), Align2::LEFT_CENTER, format!("{}", slot + 1), bold(10.5), gy(0xF4F4F4));
+                    p.with_clip_rect(pr).write(pos2(pr.min.x + 26.0, pr.center().y), Align2::LEFT_CENTER, nm, FontId::proportional(10.5), gy(0xF4F4F4));
                 }
                 None => {
                     p.rect_filled(pr, 0.0, crate::ui_feel::hl_if(&resp, used, gy(0x161616), gy(0x1E1E1E)));
-                    p.text(pos2(pr.min.x + 9.0, pr.center().y), Align2::LEFT_CENTER, format!("{}", slot + 1), FontId::proportional(10.5), if used { gy(0x8C8C8C) } else { gy(0x3C3C3C) });
+                    p.write(pos2(pr.min.x + 9.0, pr.center().y), Align2::LEFT_CENTER, format!("{}", slot + 1), FontId::proportional(10.5), if used { gy(0x8C8C8C) } else { gy(0x3C3C3C) });
                 }
             }
             if press_fired(ui, &resp) && used {
@@ -444,9 +445,9 @@ pub(crate) fn pads(app: &mut App, ui: &mut Ui, r: Rect, n: u8, c4: bool) {
             let lit = (playing && cur == i && reserved.is_none()) || (reserved == Some(i) && blink);
             p.rect_filled(pr, 0.0, if lit { BLUE.c() } else { crate::ui_feel::hl(&resp, gy(0x161616), gy(0x1E1E1E)) });
             let tc = if saved || lit { gy(0xF4F4F4) } else { gy(0x8C8C8C) };
-            p.text(pos2(pr.min.x + 9.0, pr.center().y), Align2::LEFT_CENTER, format!("P{}", i + 1), bold(10.5), tc);
-            p.with_clip_rect(Rect::from_min_max(pr.min, pos2(pr.max.x - 56.0, pr.max.y))).text(pos2(pr.min.x + 30.0, pr.center().y), Align2::LEFT_CENTER, app.prefs.sampler.seq.name(i), FontId::proportional(10.5), tc);
-            p.text(pos2(pr.max.x - 20.0, pr.center().y), Align2::RIGHT_CENTER, if bars[i] == 1 { "1Bar".to_string() } else { format!("{}Bars", bars[i]) }, FontId::proportional(9.5), tc);
+            p.write(pos2(pr.min.x + 9.0, pr.center().y), Align2::LEFT_CENTER, format!("P{}", i + 1), bold(10.5), tc);
+            p.with_clip_rect(Rect::from_min_max(pr.min, pos2(pr.max.x - 56.0, pr.max.y))).write(pos2(pr.min.x + 30.0, pr.center().y), Align2::LEFT_CENTER, app.prefs.sampler.seq.name(i), FontId::proportional(10.5), tc);
+            p.write(pos2(pr.max.x - 20.0, pr.center().y), Align2::RIGHT_CENTER, if bars[i] == 1 { "1Bar".to_string() } else { format!("{}Bars", bars[i]) }, FontId::proportional(9.5), tc);
             if saved {
                 let dr = Rect::from_center_size(pos2(pr.max.x - 9.0, pr.center().y), vec2(12.0, 12.0));
                 let dresp = ui.interact(dr, ui.id().with(("seqpad_del", i)), Sense::click());
@@ -482,7 +483,7 @@ pub(crate) fn pads(app: &mut App, ui: &mut Ui, r: Rect, n: u8, c4: bool) {
             let resp = ui.interact(pr, ui.id().with(("blpad", i)), Sense::click());
             let lit = cur.map(|c| (c / b - 1.0).abs() < 0.02).unwrap_or(false);
             p.rect_filled(pr, 0.0, if lit { LOOP } else { crate::ui_feel::hl_if(&resp, loaded, gy(0x161616), gy(0x1E1E1E)) });
-            p.text(pr.center(), Align2::CENTER_CENTER, crate::player_ext::beats_text(b), bold(10.5), if loaded { WHITE.c() } else { OFF.c() });
+            p.write(pr.center(), Align2::CENTER_CENTER, crate::player_ext::beats_text(b), bold(10.5), if loaded { WHITE.c() } else { OFF.c() });
             if press_fired(ui, &resp) && loaded {
                 if lit {
                     app.loop_exit();
@@ -503,13 +504,13 @@ pub(crate) fn pads(app: &mut App, ui: &mut Ui, r: Rect, n: u8, c4: bool) {
                 Some(c) => {
                     let col = hotcue_color(c.color);
                     p.rect_filled(pr, 0.0, crate::ui_feel::hl(&resp, col, lighten(col)));
-                    p.text(pos2(pr.min.x + 9.0, pr.center().y), Align2::LEFT_CENTER, letter, bold(10.5), gy(0xF4F4F4));
+                    p.write(pos2(pr.min.x + 9.0, pr.center().y), Align2::LEFT_CENTER, letter, bold(10.5), gy(0xF4F4F4));
                     let (m, f) = split_time(c.start);
-                    p.with_clip_rect(pr).text(pos2(pr.min.x + 26.0, pr.center().y), Align2::LEFT_CENTER, if c.comment.is_empty() { format!("{m}.{f}") } else { c.comment.clone() }, FontId::proportional(10.5), gy(0xF4F4F4));
+                    p.with_clip_rect(pr).write(pos2(pr.min.x + 26.0, pr.center().y), Align2::LEFT_CENTER, if c.comment.is_empty() { format!("{m}.{f}") } else { c.comment.clone() }, FontId::proportional(10.5), gy(0xF4F4F4));
                 }
                 None => {
                     p.rect_filled(pr, 0.0, crate::ui_feel::hl_if(&resp, loaded, gy(0x0F0F0F), gy(0x1E1E1E)));
-                    p.text(pos2(pr.min.x + 10.0, pr.center().y), Align2::LEFT_CENTER, letter, lay::arial(13.0), gy(0x6E6E6E));
+                    p.write(pos2(pr.min.x + 10.0, pr.center().y), Align2::LEFT_CENTER, letter, lay::arial(13.0), gy(0x6E6E6E));
                 }
             }
             if press_fired(ui, &resp) && loaded {
@@ -543,11 +544,11 @@ pub(crate) fn pads(app: &mut App, ui: &mut Ui, r: Rect, n: u8, c4: bool) {
         _ => "HOT CUE",
     };
     // (The pull-down is as wide as its label: 58.5 pt for STEMS, 68 pt for HOT CUE.)
-    let mw = (p.layout_no_wrap(label.to_string(), caps(8.5), WHITE.c()).size().x + 30.0).round();
+    let mw = (p.measure(label.to_string(), caps(8.5), WHITE.c()).size().x + 30.0).round();
     let mr = pg.mode_rect(n % 2 == 1, mw);
     let resp = ui.interact(mr, ui.id().with("padmode"), Sense::click());
     p.rect_filled(mr, 2.0, crate::ui_feel::hl(&resp, BTN.c(), lighten(BTN.c())));
-    p.text(pos2(mr.min.x + 5.0, mr.center().y), Align2::LEFT_CENTER, label, caps(8.5), WHITE.c());
+    p.write(pos2(mr.min.x + 5.0, mr.center().y), Align2::LEFT_CENTER, label, caps(8.5), WHITE.c());
     crate::icons_player::chevron_down(&p, pos2(mr.max.x - 9.0, mr.center().y + 0.5), 1.0, WHITE.c());
     let stems_on = app.prefs.show_stems;
     crate::ui_browser::dropdown(ui, &resp, "padmodepop", |ui| {
@@ -628,26 +629,26 @@ pub(crate) fn loop_box(app: &mut App, ui: &mut Ui, o: Pos2, n: u8, c4: bool) {
     if manual {
         let re = ui.interact(size_r, ui.id().with("reloop"), Sense::click());
         p.rect_filled(size_r, 0.0, if looping { LOOP } else { crate::ui_feel::hl(&re, BTN.c(), lighten(BTN.c())) });
-        p.text(size_r.center(), Align2::CENTER_CENTER, if looping { "EXIT" } else { "RELOOP" }, caps(9.0), WHITE.c());
+        p.write(size_r.center(), Align2::CENTER_CENTER, if looping { "EXIT" } else { "RELOOP" }, caps(9.0), WHITE.c());
         if tip(re, app, "Reloop/Exit").clicked() && loaded {
             app.exit_reloop();
         }
         let li = ui.interact(lr, ui.id().with("loopin"), Sense::click());
         p.rect_filled(lr, 0.0, crate::ui_feel::hl(&li, BTN.c(), lighten(BTN.c())));
-        p.text(lr.center(), Align2::CENTER_CENTER, "IN", caps(9.0), WHITE.c());
+        p.write(lr.center(), Align2::CENTER_CENTER, "IN", caps(9.0), WHITE.c());
         if tip(li, app, "Loop In").clicked() && loaded {
             app.loop_in_pressed();
         }
         let lo = ui.interact(rr, ui.id().with("loopout"), Sense::click());
         p.rect_filled(rr, 0.0, crate::ui_feel::hl(&lo, BTN.c(), lighten(BTN.c())));
-        p.text(rr.center(), Align2::CENTER_CENTER, "OUT", caps(9.0), WHITE.c());
+        p.write(rr.center(), Align2::CENTER_CENTER, "OUT", caps(9.0), WHITE.c());
         if tip(lo, app, "Loop Out").clicked() && loaded {
             app.loop_out_pressed();
         }
     } else {
         let sz = ui.interact(size_r, ui.id().with("loopsize"), Sense::click());
         p.rect_filled(size_r, 0.0, if looping { LOOP } else { crate::ui_feel::hl(&sz, BTN.c(), lighten(BTN.c())) });
-        p.text(size_r.center(), Align2::CENTER_CENTER, crate::player_ext::beats_text(app.prefs.loop_beats), bold(12.0), WHITE.c());
+        p.write(size_r.center(), Align2::CENTER_CENTER, crate::player_ext::beats_text(app.prefs.loop_beats), bold(12.0), WHITE.c());
         if tip(sz, app, "Auto Beat Loop").clicked() && loaded {
             if looping {
                 app.loop_exit();
@@ -678,7 +679,7 @@ pub(crate) fn loop_box(app: &mut App, ui: &mut Ui, o: Pos2, n: u8, c4: bool) {
     if !manual {
         p.rect_stroke(ma, 2.0, Stroke::new(1.0_f32, gy(0x505050)), egui::StrokeKind::Inside);
     }
-    p.text(ma.center(), Align2::CENTER_CENTER, "MA", caps(8.5), WHITE.c());
+    p.write(ma.center(), Align2::CENTER_CENTER, "MA", caps(8.5), WHITE.c());
     if mresp.clicked() {
         app.px.loop_manual[n as usize] = true;
     }
@@ -697,7 +698,7 @@ pub(crate) fn platter_panel(app: &mut App, ui: &mut Ui, o: Pos2, n: u8, is_activ
     let int_r = at(0.0, pg.int_y, 40.0, 20.0);
     let int = ui.interact(int_r, ui.id().with("playmode"), Sense::hover());
     p.rect_filled(int_r, 2.0, BTN);
-    p.text(pos2(int_r.min.x + 6.0, int_r.center().y), Align2::LEFT_CENTER, "INT", caps(8.5), WHITE.c());
+    p.write(pos2(int_r.min.x + 6.0, int_r.center().y), Align2::LEFT_CENTER, "INT", caps(8.5), WHITE.c());
     crate::icons_player::chevron_down(&p, pos2(int_r.max.x - 9.0, int_r.center().y + 0.5), 1.0, WHITE.c());
     let _ = int.on_hover_text("INTERNAL: the deck plays from the software. (DVS modes are not built in recordbox.)");
     crate::ui_player2::cue_play(app, ui, o + pg.cue_c, o + pg.play_c, (pg.btn - 3.0) / 2.0, is_active);
@@ -759,15 +760,15 @@ pub(crate) fn platter_panel(app: &mut App, ui: &mut Ui, o: Pos2, n: u8, is_activ
     let whole = format!("{}", bpm.floor() as i64);
     let frac = format!(".{:02}", ((bpm - bpm.floor()) * 100.0).round().min(99.0) as i64);
     // BPM: Arial Bold, the hundredths smaller, centred in its box.
-    let g = p.layout_no_wrap(if loaded { whole } else { "00".into() }, lay::arial_b(pg.bpm_f * 0.94), tcol);
-    let g2 = p.layout_no_wrap(if loaded { frac } else { ".00".into() }, lay::arial_b(pg.bpm_f * if loaded { 0.68 } else { 0.94 }), tcol);
+    let g = p.measure(if loaded { whole } else { "00".into() }, lay::arial_b(pg.bpm_f * 0.94), tcol);
+    let g2 = p.measure(if loaded { frac } else { ".00".into() }, lay::arial_b(pg.bpm_f * if loaded { 0.68 } else { 0.94 }), tcol);
     let tw = g.size().x + g2.size().x;
     let bb = pg.bpm.translate(pq.to_vec2());
     let bx = bb.center().x - tw / 2.0;
     let (h1, h2) = (g.size().y, g2.size().y);
     let by = bb.center().y - h1 / 2.0;
-    p.galley(pos2(bx, by), g.clone(), tcol);
-    p.galley(pos2(bx + g.size().x, by + (h1 - h2) * 0.82), g2, tcol);
+    p.put(pos2(bx, by), &g);
+    p.put(pos2(bx + g.size().x, by + (h1 - h2) * 0.82), &g2);
     // BPM drag (`BpmLabel`): up is faster, 250 pixels for the whole tempo range, 0.02 BPM
     // steps; not on a sync follower (`updateTempoAndTakeOverVisible`).
     if loaded && !app.sync_follower() {
@@ -795,12 +796,12 @@ pub(crate) fn platter_panel(app: &mut App, ui: &mut Ui, o: Pos2, n: u8, is_activ
     let sign = if pct < -0.05 { "-" } else if pct > 0.05 { "+" } else { "" };
     let tr = pg.tempo.translate(pq.to_vec2());
     let small = lay::arial_b(pg.small_f + if pg.small_f > 12.0 { 1.5 } else { 0.5 });
-    p.text(pos2(tr.max.x + pg.pct_w, tr.center().y), Align2::RIGHT_CENTER, format!("{sign}{shown:.1}%"), small.clone(), if loaded { gy(0x969696).gamma_multiply(tdim) } else { gy(0x3C3C3C) });
+    p.write(pos2(tr.max.x + pg.pct_w, tr.center().y), Align2::RIGHT_CENTER, format!("{sign}{shown:.1}%"), small.clone(), if loaded { gy(0x969696).gamma_multiply(tdim) } else { gy(0x3C3C3C) });
     let range = app.tempo_range() * 100.0;
     let rl = if !loaded { "± 0".to_string() } else if range >= 100.0 { "WIDE".to_string() } else { format!("±{range:.0}") };
     let rr = Rect::from_min_size(pos2(tr.max.x + pg.pct_w + 4.0, tr.min.y - 1.0), vec2(pg.range_w, tr.height() + 2.0));
     let rresp = ui.interact(rr, ui.id().with("temporange"), Sense::click());
-    p.text(pos2(rr.min.x + 1.0, tr.center().y), Align2::LEFT_CENTER, rl, small, if loaded { hex(0xE6461E).gamma_multiply(tdim) } else { gy(0x3C3C3C) });
+    p.write(pos2(rr.min.x + 1.0, tr.center().y), Align2::LEFT_CENTER, rl, small, if loaded { hex(0xE6461E).gamma_multiply(tdim) } else { gy(0x3C3C3C) });
     if tip(rresp, app, "Tempo Range").clicked() {
         app.tempo_range_next();
     }
@@ -833,7 +834,7 @@ pub(crate) fn platter_panel(app: &mut App, ui: &mut Ui, o: Pos2, n: u8, is_activ
         let rs = ui.interact(reset, ui.id().with("treset"), Sense::click());
         let ra = crate::ui_feel::hover(&rs);
         if ra > 0.0 {
-            p.text(pos2(reset.center().x, reset.max.y + 6.0), Align2::CENTER_CENTER, "RESET", caps(7.0), crate::motion::fade(WHITE.c(), ra));
+            p.write(pos2(reset.center().x, reset.max.y + 6.0), Align2::CENTER_CENTER, "RESET", caps(7.0), crate::motion::fade(WHITE.c(), ra));
         }
         if tip(rs, app, "Tempo Reset").clicked() {
             app.tempo_reset();
@@ -921,7 +922,7 @@ pub(crate) fn mixer(app: &mut App, ui: &mut Ui, r: Rect) {
         let tx = x0 + st.trim_x;
         let mut m = app.px.mix[n];
         let lab = |p: &Painter, x: f32, y: f32, s: &str, col: Color32| {
-            p.text(pos2(x, y0 + y), Align2::CENTER_CENTER, s, lay::arial_b(10.0), col);
+            p.write(pos2(x, y0 + y), Align2::CENTER_CENTER, s, lay::arial_b(10.0), col);
         };
         // TRIM
         crate::ui_feel::knob_fmt(crate::ui_feel::fmt_trim);
@@ -964,7 +965,7 @@ pub(crate) fn mixer(app: &mut App, ui: &mut Ui, r: Rect) {
         let cr = Rect::from_center_size(pos2(fx_, y0 + mg.cue_y), vec2(32.0, 18.0));
         let cresp = ui.interact(cr, ui.id().with(("cue", n)), Sense::click());
         p.rect_filled(cr, 2.0, if m.cue { hex(0xFFA500) } else { crate::ui_feel::hl(&cresp, BTN.c(), lighten(BTN.c())) });
-        p.text(cr.center(), Align2::CENTER_CENTER, "CUE", lay::arial_b(10.0), if m.cue { BG.c() } else { WHITE.c() });
+        p.write(cr.center(), Align2::CENTER_CENTER, "CUE", lay::arial_b(10.0), if m.cue { BG.c() } else { WHITE.c() });
         let hp_on = crate::audio::HP_ACTIVE.load(std::sync::atomic::Ordering::Relaxed);
         if cresp.on_hover_text(if hp_on { "Headphones CUE" } else { "Headphones CUE.\nNo headphones output is set: choose one in Preferences > Audio > Input/Output (it needs a device with four or more outputs)." }).clicked() {
             m.cue = !m.cue;
@@ -991,7 +992,7 @@ pub(crate) fn mixer(app: &mut App, ui: &mut Ui, r: Rect) {
             let sr = Rect::from_center_size(pos2(fx_, y0 + mg.stem_y), vec2(32.0, 16.0));
             let sresp = ui.interact(sr, ui.id().with(("stemiso", n)), Sense::click());
             p.rect_filled(sr, 2.0, if m.stem_iso_on { BLUE.c() } else { crate::ui_feel::hl(&sresp, BTN.c(), lighten(BTN.c())) });
-            p.text(sr.center(), Align2::CENTER_CENTER, "STEM", caps(8.5), WHITE.c());
+            p.write(sr.center(), Align2::CENTER_CENTER, "STEM", caps(8.5), WHITE.c());
             if sresp.on_hover_text("STEM ISO Mode:\nSet to STEM ISO mode when set to on, enabling volume adjustment of each Stem. Set to EQ mode when set to off, enabling frequency band adjustment for HIGH/MID/LOW.").clicked() {
                 m.stem_iso_on = !m.stem_iso_on;
                 changed = true;
@@ -1031,7 +1032,7 @@ pub(crate) fn mixer4(app: &mut App, ui: &mut Ui, r: Rect) {
         let cx = x0 + st.eq_x;
         let mut m = app.px.mix[n];
         if let Some(ny) = mg.num_y {
-            p.text(pos2(cx, y0 + ny), Align2::CENTER_CENTER, format!("{}", n + 1), lay::arial(14.0), WHITE.c());
+            p.write(pos2(cx, y0 + ny), Align2::CENTER_CENTER, format!("{}", n + 1), lay::arial(14.0), WHITE.c());
         }
         crate::ui_feel::knob_fmt(crate::ui_feel::fmt_trim);
         if let Some(v) = knob(ui, pos2(cx, y0 + mg.trim_y), ("trim4", n), m.trim, 0.5, WHITE.c()) {
@@ -1039,7 +1040,7 @@ pub(crate) fn mixer4(app: &mut App, ui: &mut Ui, r: Rect) {
             changed = true;
         }
         let tl = ui.interact(Rect::from_center_size(pos2(cx, y0 + mg.trim_y + mg.label_dy), vec2(36.0, 10.0)), ui.id().with(("triml4", n)), Sense::hover());
-        p.text(pos2(cx, y0 + mg.trim_y + mg.label_dy), Align2::CENTER_CENTER, "TRIM", lay::arial_b(10.0), WHITE.c());
+        p.write(pos2(cx, y0 + mg.trim_y + mg.label_dy), Align2::CENTER_CENTER, "TRIM", lay::arial_b(10.0), WHITE.c());
         let tdb = crate::mixer::trim_db(m.trim);
         let _ = tl.on_hover_text(if tdb.is_finite() { format!("{tdb:+.1}dB") } else { "-inf dB".to_string() });
         crate::deck::again_hook(app, ui, n as u8, pos2(cx, y0 + 40.0), pos2(cx, y0 + 55.0));
@@ -1054,7 +1055,7 @@ pub(crate) fn mixer4(app: &mut App, ui: &mut Ui, r: Rect) {
             }
             let new = knob(ui, pos2(cx, y0 + ky), ("eq4", n, i), val, 0.5, col_k);
             let lr = ui.interact(Rect::from_center_size(pos2(cx, y0 + ky + mg.label_dy), vec2(40.0, 10.0)), ui.id().with(("eql4", n, i)), Sense::click());
-            p.text(pos2(cx, y0 + ky + mg.label_dy), Align2::CENTER_CENTER, *name, lay::arial_b(if iso { 8.5 } else { 10.0 }), if val < 0.01 { hex(0xE61E1E) } else { WHITE.c() });
+            p.write(pos2(cx, y0 + ky + mg.label_dy), Align2::CENTER_CENTER, *name, lay::arial_b(if iso { 8.5 } else { 10.0 }), if val < 0.01 { hex(0xE61E1E) } else { WHITE.c() });
             let killed = lr.on_hover_text("Click to change the value to [0]").clicked();
             let v = if killed { Some(if val < 0.01 { 0.5 } else { 0.0 }) } else { new };
             if let Some(v) = v {
@@ -1069,7 +1070,7 @@ pub(crate) fn mixer4(app: &mut App, ui: &mut Ui, r: Rect) {
         let cr = Rect::from_center_size(pos2(cx, y0 + mg.cue_y), vec2(32.0, 18.0));
         let cresp = ui.interact(cr, ui.id().with(("cue4", n)), Sense::click());
         p.rect_filled(cr, 2.0, if m.cue { hex(0xFFA500) } else { crate::ui_feel::hl(&cresp, BTN.c(), lighten(BTN.c())) });
-        p.text(cr.center(), Align2::CENTER_CENTER, "CUE", lay::arial_b(10.0), if m.cue { BG.c() } else { WHITE.c() });
+        p.write(cr.center(), Align2::CENTER_CENTER, "CUE", lay::arial_b(10.0), if m.cue { BG.c() } else { WHITE.c() });
         if cresp.on_hover_text(if hp_on { "Headphones CUE" } else { "Headphones CUE.\nNo headphones output is set: choose one in Preferences > Audio > Input/Output (it needs a device with four or more outputs)." }).clicked() {
             m.cue = !m.cue;
             changed = true;
@@ -1096,7 +1097,7 @@ pub(crate) fn mixer4(app: &mut App, ui: &mut Ui, r: Rect) {
             let sr = Rect::from_center_size(pos2(cx, y0 + mg.stem_y), vec2(32.0, 16.0));
             let sresp = ui.interact(sr, ui.id().with(("stemiso4", n)), Sense::click());
             p.rect_filled(sr, 2.0, if m.stem_iso_on { BLUE.c() } else { crate::ui_feel::hl(&sresp, BTN.c(), lighten(BTN.c())) });
-            p.text(sr.center(), Align2::CENTER_CENTER, "STEM", caps(8.5), WHITE.c());
+            p.write(sr.center(), Align2::CENTER_CENTER, "STEM", caps(8.5), WHITE.c());
             if sresp.on_hover_text("STEM ISO Mode:\nSet to STEM ISO mode when set to on, enabling volume adjustment of each Stem. Set to EQ mode when set to off, enabling frequency band adjustment for HIGH/MID/LOW.").clicked() {
                 m.stem_iso_on = !m.stem_iso_on;
                 changed = true;
@@ -1179,7 +1180,7 @@ pub(crate) fn bottom_row(app: &mut App, ui: &mut Ui, r: Rect, cx: f32) {
     if let Some(v) = knob(ui, pos2(x(491.0), cy), "hpmix", app.px.hp_mix, 0.5, WHITE.c()) {
         app.px.hp_mix = v;
     }
-    p.text(pos2(x(513.5), cy - 0.25), Align2::CENTER_CENTER, "MIX", lay::arial_b(10.0), gy(0x8C8C8C));
+    p.write(pos2(x(513.5), cy - 0.25), Align2::CENTER_CENTER, "MIX", lay::arial_b(10.0), gy(0x8C8C8C));
     // (The dashes rekordbox has before both knobs.)
     for dx in [466.0, 530.0] {
         p.rect_filled(Rect::from_min_size(pos2(x(dx), cy - 0.5), vec2(8.0, 1.0)), 0.0, gy(0x646464));
@@ -1189,7 +1190,7 @@ pub(crate) fn bottom_row(app: &mut App, ui: &mut Ui, r: Rect, cx: f32) {
     }
     // (LEVEL's ring is blue up to its pointer.)
     lay::ring_knob(&p, pos2(x(554.5), cy), 8.5, 3.0, app.px.hp_level, gy(0x323232), BLUE.c(), WHITE.c());
-    p.text(pos2(x(584.25), cy - 0.25), Align2::CENTER_CENTER, "LEVEL", lay::arial_b(10.0), gy(0x8C8C8C));
+    p.write(pos2(x(584.25), cy - 0.25), Align2::CENTER_CENTER, "LEVEL", lay::arial_b(10.0), gy(0x8C8C8C));
     let _ = ui.interact(Rect::from_min_max(pos2(x(440.0), r.min.y), pos2(x(600.0), r.max.y)), ui.id().with("hpnote"), Sense::hover()).on_hover_text(note);
 
     // Crossfader assign: the left block puts a deck on side A, the right block on side B;
@@ -1204,7 +1205,7 @@ pub(crate) fn bottom_row(app: &mut App, ui: &mut Ui, r: Rect, cx: f32) {
             let lit = if exists { app.px.mix[d].assign == side } else { (d % 2 + 1) as u8 == side };
             let resp = ui.interact(br, ui.id().with(("assign", side, d)), Sense::click());
             p.rect_filled(br, 1.0, if lit { BLUE.c() } else { crate::ui_feel::hl_if(&resp, exists, BTN.c(), lighten(BTN.c())) });
-            p.text(br.center(), Align2::CENTER_CENTER, format!("{}", d + 1), lay::arial_b(10.0), WHITE.c());
+            p.write(br.center(), Align2::CENTER_CENTER, format!("{}", d + 1), lay::arial_b(10.0), WHITE.c());
             if resp.clicked() && exists {
                 app.px.mix[d].assign = if lit { 0 } else { side };
                 changed = true;

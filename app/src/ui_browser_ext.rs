@@ -4,6 +4,7 @@
 //! (beside or under the browser). The logic is in browser_ext.rs.
 
 use crate::app::*;
+use crate::c_text::Texts;
 use crate::browser_ext::*;
 use crate::model::*;
 use crate::theme::*;
@@ -126,7 +127,7 @@ pub fn mytag_panel(app: &mut App, ui: &mut Ui, r: Rect) {
                     app.reload_tags();
                 }
             } else {
-                ui.painter().with_clip_rect(hr).text(pos2(hr.min.x + 7.0, hr.center().y + 1.25), Align2::LEFT_CENTER, &c.name, rb(MYTAG_FONT - 0.25), DIM.c());
+                ui.painter().with_clip_rect(hr).write(pos2(hr.min.x + 7.0, hr.center().y + 1.25), Align2::LEFT_CENTER, &c.name, rb(MYTAG_FONT - 0.25), DIM.c());
             }
             if hresp.double_clicked() {
                 app.dialogs.rename_tag = Some((c.id, c.name.clone()));
@@ -199,7 +200,7 @@ pub fn mytag_panel(app: &mut App, ui: &mut Ui, r: Rect) {
                 } else if partial {
                     pt.rect_filled(Rect::from_center_size(bx.center(), vec2(6.0, 1.5)), 0.0, DIM2);
                 }
-                pt.with_clip_rect(Rect::from_min_max(rr.min, pos2(rr.max.x - 24.0, rr.max.y))).text(pos2(rr.min.x + 27.0, rr.center().y + 0.75), Align2::LEFT_CENTER, &tg.name, rb(MYTAG_FONT), if filtering { CUE_ORANGE } else { WHITE.c() });
+                pt.with_clip_rect(Rect::from_min_max(rr.min, pos2(rr.max.x - 24.0, rr.max.y))).write(pos2(rr.min.x + 27.0, rr.center().y + 0.75), Align2::LEFT_CENTER, &tg.name, rb(MYTAG_FONT), if filtering { CUE_ORANGE } else { WHITE.c() });
                 if resp.clicked() && !plus_clicked {
                     if ui.input(|i| i.modifiers.alt) {
                         if !app.filter_tags.insert(tg.id) {
@@ -341,7 +342,7 @@ pub fn related_window(app: &mut App, ui: &mut Ui, r: Rect, which: usize) {
         p.rect_filled(tile, 2.0, crate::ui_feel::hl(&tresp, BTN.c(), gy(0x3A3A3A)));
         crate::icons_src::related(&p, tile, WHITE.c(), BTN.c());
         let name = app.prefs.related_lists.get(app.prefs.related_sel).map(|x| x.name.clone()).unwrap_or_else(|| "Related Tracks".into());
-        p.with_clip_rect(Rect::from_min_max(pos2(l, t), pos2(right - 62.0, t + 26.0))).text(pos2(l + 30.5, t + 13.0), Align2::LEFT_CENTER, name, rb(SUB_NAME_FONT), WHITE.c());
+        p.with_clip_rect(Rect::from_min_max(pos2(l, t), pos2(right - 62.0, t + 26.0))).write(pos2(l + 30.5, t + 13.0), Align2::LEFT_CENTER, name, rb(SUB_NAME_FONT), WHITE.c());
         p.rect_filled(Rect::from_min_max(pos2(right - 60.0, t), pos2(right - 59.0, t + 26.0)), 0.0, BG);
         let gc = pos2(right - 25.5, t + 13.0);
         let gresp = ui.interact(Rect::from_center_size(gc, vec2(20.0, 20.0)), ui.id().with("relwin_gear"), Sense::click());
@@ -386,7 +387,7 @@ pub fn related_window(app: &mut App, ui: &mut Ui, r: Rect, which: usize) {
         p.rect_filled(Rect::from_min_max(pos2(right - 60.0, t), pos2(right - 59.0, t + 26.0)), 0.0, BG);
         let kind = app.prefs.bx.suggest_kind.min(3);
         if kind > 0 {
-            p.text(pos2(l + 30.5, t + 13.0), Align2::LEFT_CENTER, SUGGEST_KINDS[kind as usize], rb(SUB_NAME_FONT), WHITE.c());
+            p.write(pos2(l + 30.5, t + 13.0), Align2::LEFT_CENTER, SUGGEST_KINDS[kind as usize], rb(SUB_NAME_FONT), WHITE.c());
         }
         let tresp = if tips { tresp.on_hover_text(SUGGEST_TIPS[kind as usize]) } else { tresp };
         dropdown(ui, &tresp, "sugwin_kinds", |ui| {
@@ -420,7 +421,7 @@ pub fn related_window(app: &mut App, ui: &mut Ui, r: Rect, which: usize) {
         let resp = ui.interact(br, ui.id().with(("relwin_src", which, k)), Sense::click());
         let on = src_now == k;
         p.rect_stroke(br, 2.0, Stroke::new(1.0_f32, if on { BLUE.c() } else { crate::ui_feel::hl(&resp, OFF.c(), gy(0x8C8C8C)) }), egui::StrokeKind::Inside);
-        p.text(br.center() + vec2(0.0, 0.5), Align2::CENTER_CENTER, label, rb_bold(if k >= 2 { 9.75 } else { 9.0 }), if k >= 2 { BLUE.c() } else { WHITE.c() });
+        p.write(br.center() + vec2(0.0, 0.5), Align2::CENTER_CENTER, label, rb_bold(if k >= 2 { 9.75 } else { 9.0 }), if k >= 2 { BLUE.c() } else { WHITE.c() });
         let resp = if tips { resp.on_hover_text(tip) } else { resp };
         if resp.clicked() {
             if which == 0 {
@@ -435,7 +436,7 @@ pub fn related_window(app: &mut App, ui: &mut Ui, r: Rect, which: usize) {
     let src = app.panel_source(src_now);
     crate::icons_src::sub_note(&p, Rect::from_min_size(pos2(right - 78.5, t + 33.0), vec2(14.0, 14.0)), WHITE.c());
     let src_name = src.and_then(|id| app.track(id)).map(|x| x.display_title()).unwrap_or_default();
-    p.text(pos2(right - 62.0, t + 40.0), Align2::LEFT_CENTER, format!(": {src_name}"), rb(SUB_NAME_FONT), WHITE.c());
+    p.write(pos2(right - 62.0, t + 40.0), Align2::LEFT_CENTER, format!(": {src_name}"), rb(SUB_NAME_FONT), WHITE.c());
     // Row 3: where to look and what to show.
     let tt = Rect::from_min_size(pos2(l + 11.0, t + 58.0), vec2(18.0, 18.0));
     let target = if which == 0 { app.prefs.bx.related_target } else { app.prefs.bx.suggest_target };
@@ -446,13 +447,13 @@ pub fn related_window(app: &mut App, ui: &mut Ui, r: Rect, which: usize) {
     for y in [5.0, 8.5, 12.0] {
         p.rect_filled(Rect::from_min_max(tt.min + vec2(4.5, y - 1.0), tt.min + vec2(13.5, y + 1.0)), 0.0, gy(0xC9C9C9));
     }
-    p.with_clip_rect(Rect::from_min_max(pos2(l, t + 54.0), pos2(l + 160.0, t + 80.0))).text(pos2(l + 32.5, t + 67.0), Align2::LEFT_CENTER, tname, rb(SUB_NAME_FONT), WHITE.c());
+    p.with_clip_rect(Rect::from_min_max(pos2(l, t + 54.0), pos2(l + 160.0, t + 80.0))).write(pos2(l + 32.5, t + 67.0), Align2::LEFT_CENTER, tname, rb(SUB_NAME_FONT), WHITE.c());
     let tr = if tips { tr.on_hover_text("Select a search target list for \"Related tracks\"") } else { tr };
     dropdown(ui, &tr, if which == 0 { "relwin_target_menu" } else { "sugwin_target_menu" }, |ui| target_menu(app, ui, which));
     let info = if which == 0 { app.prefs.bx.related_info } else { app.prefs.bx.suggest_info }.min(4);
     let ir = ui.interact(Rect::from_min_max(pos2(l + 164.0, t + 58.0), pos2(l + 250.0, t + 76.0)), ui.id().with(("relwin_info", which)), Sense::click());
     crate::icons_src::sub_sort(&p, pos2(l + 174.0, t + 67.0), crate::ui_feel::hl(&ir, DIM.c(), WHITE.c()));
-    p.text(pos2(l + 185.0, t + 67.0), Align2::LEFT_CENTER, INFO_CHOICES[info as usize], rb(SUB_NAME_FONT), WHITE.c());
+    p.write(pos2(l + 185.0, t + 67.0), Align2::LEFT_CENTER, INFO_CHOICES[info as usize], rb(SUB_NAME_FONT), WHITE.c());
     dropdown(ui, &ir, if which == 0 { "relwin_info_menu" } else { "sugwin_info_menu" }, |ui| {
         for (i, n) in INFO_CHOICES.iter().enumerate() {
             if ui.selectable_label(info as usize == i, *n).clicked() {
@@ -510,8 +511,8 @@ pub fn related_window(app: &mut App, ui: &mut Ui, r: Rect, which: usize) {
                 }
             }
             let text_right = rr.max.x - 108.0;
-            pt.with_clip_rect(Rect::from_min_max(rr.min, pos2(rr.max.x - 6.0, rr.max.y)).intersect(ui.clip_rect())).text(pos2(rr.min.x + 35.5, rr.min.y + 8.5), Align2::LEFT_CENTER, tr.display_title(), rb(SUB_TITLE_FONT), if tr.missing { DIM.c() } else { WHITE.c() });
-            pt.with_clip_rect(Rect::from_min_max(rr.min, pos2(text_right, rr.max.y)).intersect(ui.clip_rect())).text(pos2(rr.min.x + 35.5, rr.min.y + 21.5), Align2::LEFT_CENTER, &tr.artist, rb(SUB_ARTIST_FONT), WHITE.c());
+            pt.with_clip_rect(Rect::from_min_max(rr.min, pos2(rr.max.x - 6.0, rr.max.y)).intersect(ui.clip_rect())).write(pos2(rr.min.x + 35.5, rr.min.y + 8.5), Align2::LEFT_CENTER, tr.display_title(), rb(SUB_TITLE_FONT), if tr.missing { DIM.c() } else { WHITE.c() });
+            pt.with_clip_rect(Rect::from_min_max(rr.min, pos2(text_right, rr.max.y)).intersect(ui.clip_rect())).write(pos2(rr.min.x + 35.5, rr.min.y + 21.5), Align2::LEFT_CENTER, &tr.artist, rb(SUB_ARTIST_FONT), WHITE.c());
             // The right-hand value: BPM and key (Auto) or another column; the window's right
             // edge is 12 pt past the row (BPM ends 70 pt and the key starts 59.5 pt before it).
             let edge = rr.max.x + 12.0;
@@ -519,12 +520,12 @@ pub fn related_window(app: &mut App, ui: &mut Ui, r: Rect, which: usize) {
             match info {
                 0 => {
                     if tr.bpm > 0.0 {
-                        pt.text(pos2(edge - 70.0, y), Align2::RIGHT_CENTER, format!("{:.2}", tr.bpm), rb(SUB_ARTIST_FONT), WHITE.c());
+                        pt.write(pos2(edge - 70.0, y), Align2::RIGHT_CENTER, format!("{:.2}", tr.bpm), rb(SUB_ARTIST_FONT), WHITE.c());
                     }
-                    pt.text(pos2(edge - 59.5, y), Align2::LEFT_CENTER, tr.key_label(alnum), rb(SUB_ARTIST_FONT), WHITE.c());
+                    pt.write(pos2(edge - 59.5, y), Align2::LEFT_CENTER, tr.key_label(alnum), rb(SUB_ARTIST_FONT), WHITE.c());
                 }
                 1 => {
-                    pt.text(pos2(edge - 20.0, y), Align2::RIGHT_CENTER, &tr.genre, rb(SUB_ARTIST_FONT), WHITE.c());
+                    pt.write(pos2(edge - 20.0, y), Align2::RIGHT_CENTER, &tr.genre, rb(SUB_ARTIST_FONT), WHITE.c());
                 }
                 2 => {
                     for s in 0..5u8 {
@@ -533,11 +534,11 @@ pub fn related_window(app: &mut App, ui: &mut Ui, r: Rect, which: usize) {
                 }
                 3 => {
                     if tr.duration > 0.0 {
-                        pt.text(pos2(edge - 20.0, y), Align2::RIGHT_CENTER, fmt_time(tr.duration, false), rb(SUB_ARTIST_FONT), WHITE.c());
+                        pt.write(pos2(edge - 20.0, y), Align2::RIGHT_CENTER, fmt_time(tr.duration, false), rb(SUB_ARTIST_FONT), WHITE.c());
                     }
                 }
                 _ => {
-                    pt.text(pos2(edge - 20.0, y), Align2::RIGHT_CENTER, tr.date_added.get(..10).unwrap_or(&tr.date_added), rb(SUB_ARTIST_FONT), WHITE.c());
+                    pt.write(pos2(edge - 20.0, y), Align2::RIGHT_CENTER, tr.date_added.get(..10).unwrap_or(&tr.date_added), rb(SUB_ARTIST_FONT), WHITE.c());
                 }
             }
             if which == 1 && tips && resp.hovered() {
@@ -621,7 +622,7 @@ pub fn node_row_extras(app: &mut App, ui: &mut Ui, n: &PlaylistNode, rr: Rect, s
             let col = if busy { BLUE.c() } else { crate::ui_feel::hl(&resp, DIM.c(), WHITE.c()) };
             ui.painter().rect_filled(br, 0.0, crate::ui_feel::sel_col(resp.id, sel, crate::ui_feel::outside(BG2), ROW_SEL.c()));
             ui.painter().rect_stroke(br, 0.0, Stroke::new(1.0_f32, col), egui::StrokeKind::Inside);
-            ui.painter().text(br.center(), Align2::CENTER_CENTER, "Start", rb(9.5), col);
+            ui.painter().write(br.center(), Align2::CENTER_CENTER, "Start", rb(9.5), col);
             let resp = if tips {
                 resp.on_hover_text("Analyzes CUE points of tracks registered to this playlist and generates personal CUE Tendency Information.\nThe more track CUE point tendencies are collected, the more you will be capable of achieving CUE points similar to your CUE points.\nTo add/remove tracks in a playlist, click the button again and update the personal CUE Tendency Information.\nYour personal CUE Tendency information can be reset by pressing the button when there are no tracks registered to the playlist.")
             } else {
@@ -813,11 +814,11 @@ fn cv_row(ui: &mut Ui, text: &str, icon: TreeIcon, count: Option<usize>, folder:
         _ => src::tree_list(&p, ic, col.c(), bg),
     }
     let right = if folder { rr.max.x - 14.0 } else if count.is_some() { rr.max.x - 34.0 } else { rr.max.x - 4.0 };
-    p.with_clip_rect(Rect::from_min_max(rr.min, pos2(right, rr.max.y)).intersect(ui.clip_rect())).text(pos2(rr.min.x + 22.0, rr.center().y), Align2::LEFT_CENTER, text, rb(TREE_FONT), WHITE.c());
+    p.with_clip_rect(Rect::from_min_max(rr.min, pos2(right, rr.max.y)).intersect(ui.clip_rect())).write(pos2(rr.min.x + 22.0, rr.center().y), Align2::LEFT_CENTER, text, rb(TREE_FONT), WHITE.c());
     if folder {
         src::tree_arrow(&p, pos2(rr.max.x - 8.0, rr.center().y), false, if selected { WHITE.c() } else { DIM.c() });
     } else if let Some(c) = count {
-        p.text(pos2(rr.max.x - 6.0, rr.center().y), Align2::RIGHT_CENTER, c.to_string(), rb(TREE_FONT), WHITE.c());
+        p.write(pos2(rr.max.x - 6.0, rr.center().y), Align2::RIGHT_CENTER, c.to_string(), rb(TREE_FONT), WHITE.c());
     }
     resp
 }

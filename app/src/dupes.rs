@@ -35,6 +35,7 @@
 //! column (`extension.svg` at half opacity, for a row flag that was not identified).
 
 use crate::app::*;
+use crate::c_text::Texts;
 use crate::model::*;
 use crate::theme::*;
 use crate::ui_kit as kit;
@@ -198,7 +199,7 @@ fn track_table(app: &mut App, ui: &mut egui::Ui, table: Rect, ids: &[i64], salt:
     let font = rb(11.5);
     let tracks: Vec<Track> = ids.iter().filter_map(|id| app.track(*id).cloned()).collect();
     let paths: Vec<Vec<String>> = tracks.iter().map(|t| app.dupes.paths.get(&t.id).cloned().unwrap_or_default()).collect();
-    let loc_w = tracks.iter().map(|t| p.layout_no_wrap(t.path.clone(), font.clone(), WHITE.c()).size().x).fold(0.0, f32::max);
+    let loc_w = tracks.iter().map(|t| p.measure(t.path.clone(), font.clone(), WHITE.c()).size().x).fold(0.0, f32::max);
     let cols: Vec<(Col, f32)> = COLS.iter().map(|c| (c.0, col_w(app, *c))).collect();
     let fixed: f32 = cols.iter().map(|c| c.1).sum::<f32>() + PATH_W;
     // (Location takes the width that is left; a long path is cut, as in rekordbox's list.)
@@ -223,7 +224,7 @@ fn track_table(app: &mut App, ui: &mut egui::Ui, table: Rect, ids: &[i64], salt:
                 ui.painter().rect_filled(Rect::from_min_max(pos2(x - 1.0, hr.min.y), pos2(x, hr.max.y)), 0.0, BG);
             }
             let label = if *c == Col::Status { "" } else { c.label() };
-            ui.painter().with_clip_rect(Rect::from_min_size(pos2(x, hr.min.y), vec2(if *cw > 0.0 { *cw } else { loc }, hr.height()))).text(pos2(x + 6.0, hr.center().y), Align2::LEFT_CENTER, label, font.clone(), DIM.c());
+            ui.painter().with_clip_rect(Rect::from_min_size(pos2(x, hr.min.y), vec2(if *cw > 0.0 { *cw } else { loc }, hr.height()))).write(pos2(x + 6.0, hr.center().y), Align2::LEFT_CENTER, label, font.clone(), DIM.c());
             x += if *cw > 0.0 { *cw } else { loc };
         }
         ui.painter().rect_filled(Rect::from_min_max(pos2(x - 1.0, hr.min.y), pos2(x, hr.max.y)), 0.0, BG);
@@ -355,7 +356,7 @@ fn button(ui: &mut egui::Ui, r: Rect, id: &str, label: &str, enabled: bool) -> b
     let p = ui.painter();
     p.rect_filled(r, 2.0, gy(0x141414));
     p.rect_filled(r.shrink(1.0), 1.5, crate::ui_feel::face_if(&resp, enabled, gy(0x3C3C3C), gy(0x4A4A4A), gy(0x2E2E2E)));
-    p.text(r.center(), Align2::CENTER_CENTER, label, rb(13.0), if enabled { gy(0xC8C8C8) } else { gy(0x787878) });
+    p.write(r.center(), Align2::CENTER_CENTER, label, rb(13.0), if enabled { gy(0xC8C8C8) } else { gy(0x787878) });
     resp.clicked()
 }
 
@@ -412,7 +413,7 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
             p.rect_filled(list, 0.0, BG);
         }
         // "<n> Track", 16 pt.
-        p.text(pos2(r.min.x + 20.0, r.max.y - 70.0 + 9.0), Align2::LEFT_CENTER, format!("{} Track", ids.len()), rb(16.0), WHITE.c());
+        p.write(pos2(r.min.x + 20.0, r.max.y - 70.0 + 9.0), Align2::LEFT_CENTER, format!("{} Track", ids.len()), rb(16.0), WHITE.c());
         let y = r.max.y - 42.0;
         let n = app.dupes.sel.len();
         if button(ui, Rect::from_min_size(pos2(r.min.x + 20.0, y), vec2(80.0, 32.0)), "dupes_delete", "Delete", n > 0 && !modal) {
@@ -462,8 +463,8 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
             p.rect_filled(r, 0.0, gy(0x191919));
             let tr = Rect::from_min_size(pos2(r.min.x + 20.0, r.min.y + 20.0), vec2(w - 40.0, 40.0));
             // Two centred lines (rekordbox: a centred 16 pt label 40 pt tall).
-            p.text(pos2(tr.center().x, tr.min.y + 10.0), Align2::CENTER_CENTER, "Selected files will be merged.", rb(16.0), WHITE.c());
-            p.text(pos2(tr.center().x, tr.min.y + 30.0), Align2::CENTER_CENTER, "Please select a representative file as the merge destination.", rb(16.0), WHITE.c());
+            p.write(pos2(tr.center().x, tr.min.y + 10.0), Align2::CENTER_CENTER, "Selected files will be merged.", rb(16.0), WHITE.c());
+            p.write(pos2(tr.center().x, tr.min.y + 30.0), Align2::CENTER_CENTER, "Please select a representative file as the merge destination.", rb(16.0), WHITE.c());
             let table = Rect::from_min_size(pos2(r.min.x + 20.0, r.min.y + 80.0), vec2(w - 40.0, h - 160.0));
             track_table(app, ui, table, &chosen, "dupes_merge_table", Some(&mut keep));
             let cx = r.min.x + w / 2.0;

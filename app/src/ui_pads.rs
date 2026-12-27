@@ -19,6 +19,7 @@
 //!   Pad labels are Arial 12 (14 in PAD Display).
 
 use crate::app::*;
+use crate::c_text::Texts;
 use crate::model::*;
 use crate::pads::*;
 use crate::theme::*;
@@ -138,11 +139,11 @@ fn pad_text(p: &Painter, r: Rect, text: &str, font: FontId, col: Color32) {
     if text.contains('\n') {
         let mut y = r.center().y - font.size * 0.55 * (text.lines().count() as f32 - 1.0);
         for line in text.lines() {
-            p.text(pos2(r.center().x, y), Align2::CENTER_CENTER, line, font.clone(), col);
+            p.write(pos2(r.center().x, y), Align2::CENTER_CENTER, line, font.clone(), col);
             y += font.size * 1.1;
         }
     } else {
-        p.text(r.center(), Align2::CENTER_CENTER, text, font, col);
+        p.write(r.center(), Align2::CENTER_CENTER, text, font, col);
     }
 }
 
@@ -298,9 +299,9 @@ fn pull_down_at(app: &mut App, ui: &mut Ui, g: Geom, n: u8) {
     // (rekordbox fits the caption into the button: a long one is drawn narrower, down to 0.7.)
     let avail = g.pull.width() - 7.5 - 17.5;
     let label = mode.label();
-    let wide = p.layout_no_wrap(label.clone(), caps(8.7), WHITE.c()).size().x;
+    let wide = p.measure(label.clone(), caps(8.7), WHITE.c()).size().x;
     let size = 8.7 * (avail / wide.max(1.0)).clamp(0.7, 1.0);
-    p.text(pos2(g.pull.min.x + 7.5, g.pull.center().y), Align2::LEFT_CENTER, label, caps(size), WHITE.c());
+    p.write(pos2(g.pull.min.x + 7.5, g.pull.center().y), Align2::LEFT_CENTER, label, caps(size), WHITE.c());
     // (`pullDown.svg`: an 8 x 4 chevron, 1 pt, in an 11 x 10 box at the right.)
     crate::icons_player::chevron_down(&p, pos2(g.pull.max.x - 8.5, g.pull.center().y + 0.5), 1.35, WHITE.c());
     let resp = crate::ui_player::tip(resp, app, "Displays the PAD mode.");
@@ -431,19 +432,19 @@ fn hot_cue_view(app: &mut App, ui: &mut Ui, g: Geom, n: u8, pad_layout: bool, pi
                 // A 15 pt chip in the middle of the pad.
                 let chip = Rect::from_center_size(pr.center(), vec2(15.0, 15.0));
                 p.rect_filled(chip, 0.0, hotcue_color(c.color));
-                p.text(chip.center(), Align2::CENTER_CENTER, &letter, font.clone(), Color32::BLACK);
+                p.write(chip.center(), Align2::CENTER_CENTER, &letter, font.clone(), Color32::BLACK);
             }
             Some(c) => {
                 // The 11 pt chip with the letter, the time, the comment, a loop's mark and the
                 // delete cross (`HotCueComp::resized` 0x100688fe8).
                 let chip = Rect::from_min_size(pos2(pr.min.x + 10.0, (cy - 5.5).round()), vec2(11.0, 11.0));
                 p.rect_filled(chip, 0.0, hotcue_color(c.color));
-                p.text(chip.center(), Align2::CENTER_CENTER, &letter, arial(ui, 10.5), Color32::BLACK);
+                p.write(chip.center(), Align2::CENTER_CENTER, &letter, arial(ui, 10.5), Color32::BLACK);
                 let tp = p.with_clip_rect(Rect::from_min_max(pr.min, pos2(pr.max.x - 26.0, pr.max.y)).intersect(sc.view));
-                let tr = tp.text(pos2(pr.min.x + 31.0, cy), Align2::LEFT_CENTER, fmt_time(c.start, false), FontId::proportional(10.7), gy(0xF4F4F4));
+                let tr = tp.write(pos2(pr.min.x + 31.0, cy), Align2::LEFT_CENTER, fmt_time(c.start, false), FontId::proportional(10.7), gy(0xF4F4F4));
                 let mut x = tr.max.x.max(pr.min.x + 60.0) + 7.0;
                 if !c.comment.is_empty() {
-                    let cr = tp.text(pos2(x, cy), Align2::LEFT_CENTER, &c.comment, FontId::proportional(10.7), gy(0xF4F4F4));
+                    let cr = tp.write(pos2(x, cy), Align2::LEFT_CENTER, &c.comment, FontId::proportional(10.7), gy(0xF4F4F4));
                     x = cr.max.x + 4.0;
                 }
                 if c.end.is_some() {
@@ -465,7 +466,7 @@ fn hot_cue_view(app: &mut App, ui: &mut Ui, g: Geom, n: u8, pad_layout: bool, pi
                 // An empty pad: its letter in #646464 where the chip would be (also on a deck with
                 // nothing loaded: deck 2 of reference performance/01).
                 let at = if pad_layout { pr.center() } else { pos2(pr.min.x + 15.5, cy) };
-                p.text(at, Align2::CENTER_CENTER, &letter, font.clone(), gy(0x646464));
+                p.write(at, Align2::CENTER_CENTER, &letter, font.clone(), gy(0x646464));
             }
         }
         if press_fired(ui, &resp) && loaded && !over_delete {
@@ -521,11 +522,11 @@ fn jump_cell(app: &mut App, ui: &mut Ui, p: &Painter, r: Rect, clip: Rect, n: u8
     }
     let font = arial(ui, 12.0);
     let label = JUMP_LABELS[cell.min(11)];
-    let tw = p.layout_no_wrap(label.to_string(), font.clone(), PAD_TEXT.c()).size().x + 2.0;
+    let tw = p.measure(label.to_string(), font.clone(), PAD_TEXT.c()).size().x + 2.0;
     let lh = if pad_layout { 16.0 } else { 10.0 };
     let lr = Rect::from_center_size(pos2((r.center().x).round(), r.center().y), vec2(tw + if pad_layout { 4.0 } else { 0.0 }, lh));
     p.rect_filled(lr, 0.0, PAD_BG);
-    p.text(lr.center(), Align2::CENTER_CENTER, label, font, if loaded { PAD_TEXT.c() } else { PAD_OFF.c() });
+    p.write(lr.center(), Align2::CENTER_CENTER, label, font, if loaded { PAD_TEXT.c() } else { PAD_OFF.c() });
 }
 
 fn beat_jump_view(app: &mut App, ui: &mut Ui, g: Geom, n: u8, pad_layout: bool) {
@@ -728,7 +729,7 @@ fn keyboard_controls(app: &mut App, ui: &mut Ui, g: Geom, n: u8) {
     let resp = ui.interact(kr, ui.id().with("kbcue"), Sense::click());
     p.rect_filled(kr, 2.0, crate::ui_feel::hl(&resp, PULL.c(), blend(PULL.c(), Color32::WHITE, 0.1)));
     let text = key_cue.map(|s| ((b'A' + s as u8) as char).to_string()).unwrap_or_else(|| "---".into());
-    p.text(pos2(kr.min.x + 5.0, kr.center().y), Align2::LEFT_CENTER, text, caps(10.0), WHITE.c());
+    p.write(pos2(kr.min.x + 5.0, kr.center().y), Align2::LEFT_CENTER, text, caps(10.0), WHITE.c());
     crate::icons_player::chevron_down(&p, pos2(kr.max.x - 8.0, kr.center().y + 0.5), 0.8, WHITE.c());
     let resp = crate::ui_player::tip(resp, app, "Select a Hot Cue used in a KEYBOARD function.\nIf no Hot Cues are displayed, click a KEYBOARD Edit button to set a Hot Cue.");
     let slots: Vec<i32> = {
@@ -835,7 +836,7 @@ fn selector(app: &App, ui: &mut Ui, r: Rect, id: &str, value: &str, can_down: bo
     let p = ui.painter().clone();
     let r = Rect::from_min_size(pos2(r.min.x, r.min.y + 1.0), vec2(r.width(), 16.0));
     p.rect_filled(r, 0.0, gy(0x282828));
-    p.text(r.center(), Align2::CENTER_CENTER, value, arial(ui, 12.0), GREY.c());
+    p.write(r.center(), Align2::CENTER_CENTER, value, arial(ui, 12.0), GREY.c());
     let mut out = None;
     for (i, (en, up)) in [(can_down, false), (can_up, true)].into_iter().enumerate() {
         let br = Rect::from_min_size(pos2(if up { r.max.x - 21.0 } else { r.min.x }, r.min.y), vec2(21.0, 16.0));
@@ -876,7 +877,7 @@ fn slicer_overlay(app: &mut App, ui: &mut Ui) {
         let lit = now == Some(k);
         p.rect_filled(sec, 0.0, if lit { Color32::from_rgba_unmultiplied(20, 115, 235, if rolling { 90 } else { 50 }) } else { Color32::from_rgba_unmultiplied(255, 255, 255, if k % 2 == 0 { 16 } else { 8 }) });
         p.line_segment([pos2(x0, r.min.y), pos2(x0, r.max.y)], Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 255, 255, 120)));
-        p.text(pos2(x0 + 4.0, r.min.y + 3.0), Align2::LEFT_TOP, format!("{}", k + 1), FontId::proportional(9.0), Color32::from_rgba_unmultiplied(255, 255, 255, 200));
+        p.write(pos2(x0 + 4.0, r.min.y + 3.0), Align2::LEFT_TOP, format!("{}", k + 1), FontId::proportional(9.0), Color32::from_rgba_unmultiplied(255, 255, 255, 200));
     }
     let xe = x_of(s.b[8]);
     p.line_segment([pos2(xe, r.min.y), pos2(xe, r.max.y)], Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 255, 255, 120)));
@@ -936,7 +937,7 @@ fn censor_view(app: &mut App, ui: &mut Ui, g: Geom, n: u8, pad_layout: bool) {
         pad_text(&p, r, label, font.clone(), look.text);
         // TRANS and V.BRAKE show their beat at the lower right (28 x 10 at w - 33, h - 12).
         if (i == 1 || i == 3) && kind == i {
-            p.text(pos2(r.max.x - 5.0, r.max.y - 7.0), Align2::RIGHT_CENTER, &beat, font.clone(), look.text);
+            p.write(pos2(r.max.x - 5.0, r.max.y - 7.0), Align2::RIGHT_CENTER, &beat, font.clone(), look.text);
         }
         if press_fired(ui, &resp) && loaded {
             match i {
@@ -1057,16 +1058,16 @@ fn user_view(app: &mut App, ui: &mut Ui, g: Geom, n: u8, u: usize) {
                     Some(c) => {
                         let chip = Rect::from_min_size(pos2(r.min.x + 10.0, (r.center().y - 5.5).round()), vec2(11.0, 11.0));
                         p.rect_filled(chip, 0.0, hotcue_color(c.color));
-                        p.text(chip.center(), Align2::CENTER_CENTER, &letter, arial(ui, 10.5), Color32::BLACK);
+                        p.write(chip.center(), Align2::CENTER_CENTER, &letter, arial(ui, 10.5), Color32::BLACK);
                         let ms = (c.start * 1000.0).round() as u64;
                         let mut text = format!("{:02}:{:02}:{:03}", ms / 60000, (ms / 1000) % 60, ms % 1000);
                         if let Some(k) = item.key {
                             text.push_str(&format!("  KEY {k}"));
                         }
-                        p.text(pos2(r.min.x + 31.0, r.center().y), Align2::LEFT_CENTER, text, FontId::proportional(10.7), gy(0xF4F4F4));
+                        p.write(pos2(r.min.x + 31.0, r.center().y), Align2::LEFT_CENTER, text, FontId::proportional(10.7), gy(0xF4F4F4));
                     }
                     None => {
-                        p.text(pos2(r.min.x + 15.5, r.center().y), Align2::CENTER_CENTER, &letter, font.clone(), if loaded { gy(0x646464) } else { PAD_OFF.c() });
+                        p.write(pos2(r.min.x + 15.5, r.center().y), Align2::CENTER_CENTER, &letter, font.clone(), if loaded { gy(0x646464) } else { PAD_OFF.c() });
                     }
                 }
             }
@@ -1137,15 +1138,15 @@ fn pad_editor(app: &mut App, ui: &mut Ui) {
             let resp = ui.interact(tr, ui.id().with(("petab", k)), Sense::click());
             let front = k == assign;
             p.rect_filled(tr, 0.0, if front { hex(eg::BG) } else { hex(eg::FILL) });
-            p.text(tr.center(), Align2::CENTER_CENTER, *name, arial(ui, eg::TAB_H * 0.45), if front { WHITE.c() } else { hex(eg::TEXT) });
+            p.write(tr.center(), Align2::CENTER_CENTER, *name, arial(ui, eg::TAB_H * 0.45), if front { WHITE.c() } else { hex(eg::TEXT) });
             if resp.clicked() && !front {
                 app.prefs.pads.editor_assign = k as u8;
                 changed = true;
             }
         }
         let label_font = arial(ui, 12.0);
-        p.text(o + vec2(25.0, eg::MODE_LABEL_Y + eg::LABEL_H / 2.0), Align2::LEFT_CENTER, "PERFORMANCE MODE", label_font.clone(), hex(eg::TEXT));
-        p.text(o + vec2(25.0, eg::PADS_LABEL_Y + eg::LABEL_H / 2.0), Align2::LEFT_CENTER, "PERFORMANCE PADS", label_font, hex(eg::TEXT));
+        p.write(o + vec2(25.0, eg::MODE_LABEL_Y + eg::LABEL_H / 2.0), Align2::LEFT_CENTER, "PERFORMANCE MODE", label_font.clone(), hex(eg::TEXT));
+        p.write(o + vec2(25.0, eg::PADS_LABEL_Y + eg::LABEL_H / 2.0), Align2::LEFT_CENTER, "PERFORMANCE PADS", label_font, hex(eg::TEXT));
         // The eight mode buttons: outlined, square; the picked one in blue; the pull-down
         // (`pullDown.svg` at 122, 4, 10 x 16) lists the modes of `Mode.pad.csv`.
         let mode_font = arial(ui, 14.0);
@@ -1157,7 +1158,7 @@ fn pad_editor(app: &mut App, ui: &mut Ui) {
             p.rect_filled(br, 0.0, hex(eg::FILL));
             p.rect_stroke(br, 0.0, Stroke::new(1.0_f32, if on { hex(eg::ON) } else { hex(eg::OUTLINE) }), egui::StrokeKind::Inside);
             let col = if on { hex(eg::ON) } else { hex(eg::TEXT) };
-            p.with_clip_rect(br).text(br.min + vec2(10.0, br.height() / 2.0), Align2::LEFT_CENTER, text_of(&f), mode_font.clone(), col);
+            p.with_clip_rect(br).write(br.min + vec2(10.0, br.height() / 2.0), Align2::LEFT_CENTER, text_of(&f), mode_font.clone(), col);
             let arrow = Rect::from_min_size(br.min + vec2(122.0, 4.0), vec2(10.0, 16.0));
             triangle_down(&p, arrow.center(), 7.0, 4.0, col);
             if resp.clicked() {
@@ -1193,7 +1194,7 @@ fn pad_editor(app: &mut App, ui: &mut Ui) {
         let tresp = ui.interact(tr, ui.id().with("petemplates"), Sense::click());
         p.rect_filled(tr, 2.0, hex(eg::FILL));
         let tcol = if user.is_some() { hex(eg::TEXT) } else { gy(0x646464) };
-        p.text(tr.min + vec2(10.0, tr.height() / 2.0), Align2::LEFT_CENTER, "TEMPLATES", mode_font.clone(), tcol);
+        p.write(tr.min + vec2(10.0, tr.height() / 2.0), Align2::LEFT_CENTER, "TEMPLATES", mode_font.clone(), tcol);
         triangle_down(&p, tr.min + vec2(127.0, 15.0), 10.0, 4.0, tcol);
         if tresp.clicked() && user.is_some() {
             ui.memory_mut(|m| m.toggle_popup(egui::Id::new("petemplpop")));
@@ -1228,8 +1229,8 @@ fn pad_editor(app: &mut App, ui: &mut Ui) {
             let Some(it) = items.get(k) else { continue };
             let name = functions.iter().find(|f| f.0 == it.function).map(|f| f.1.to_string()).unwrap_or_else(|| text_of(&it.function));
             let pc = p.with_clip_rect(pr);
-            pc.text(pr.min + vec2(10.0, 14.5), Align2::LEFT_CENTER, &name, bold.clone(), hex(eg::TEXT));
-            pc.text(pr.min + vec2(10.0, 45.0), Align2::LEFT_CENTER, &it.value, arial(ui, 12.0), WHITE.c());
+            pc.write(pr.min + vec2(10.0, 14.5), Align2::LEFT_CENTER, &name, bold.clone(), hex(eg::TEXT));
+            pc.write(pr.min + vec2(10.0, 45.0), Align2::LEFT_CENTER, &it.value, arial(ui, 12.0), WHITE.c());
             if let Some(u) = user {
                 let ar = Rect::from_min_size(pr.min + vec2(122.0, 6.0), vec2(10.0, 16.0));
                 triangle_down(&p, ar.center(), 7.0, 4.0, hex(eg::TEXT));
@@ -1322,8 +1323,8 @@ fn memory_view(app: &mut App, ui: &mut Ui, g: Geom, n: u8) {
         triangle(&p, pos2(r.min.x + 14.0, cy), 7.0, 8.0, false, if c.end.is_some() { LOOP } else { col });
         let ms = (c.start * 1000.0).round() as u64;
         let tp = p.with_clip_rect(Rect::from_min_max(r.min, pos2(r.max.x - 26.0, r.max.y)).intersect(sc.view));
-        let tr = tp.text(pos2(r.min.x + 26.0, cy), Align2::LEFT_CENTER, format!("{:02}:{:02}:{:03}", ms / 60000, (ms / 1000) % 60, ms % 1000), FontId::proportional(10.7), gy(0xF4F4F4));
-        tp.text(pos2(tr.max.x + 8.0, cy), Align2::LEFT_CENTER, &c.comment, FontId::proportional(10.7), gy(0xF4F4F4));
+        let tr = tp.write(pos2(r.min.x + 26.0, cy), Align2::LEFT_CENTER, format!("{:02}:{:02}:{:03}", ms / 60000, (ms / 1000) % 60, ms % 1000), FontId::proportional(10.7), gy(0xF4F4F4));
+        tp.write(pos2(tr.max.x + 8.0, cy), Align2::LEFT_CENTER, &c.comment, FontId::proportional(10.7), gy(0xF4F4F4));
         let dr = Rect::from_min_size(pos2(r.max.x - 24.0, cy - 7.0), vec2(14.0, 14.0));
         let dresp = ui.interact(dr.intersect(sc.view), ui.id().with(("memdel", c.id)), Sense::click());
         crate::icons_player::cross(&p, dr.center(), 8.0, 1.0, crate::ui_feel::hl(&dresp, GREY.c(), WHITE.c()));

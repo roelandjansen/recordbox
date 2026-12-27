@@ -29,6 +29,7 @@ struct letter {
 	struct font_box box;
 	int u;				// where in the picture
 	int v;
+	bool drawn;
 };
 
 struct text {
@@ -40,6 +41,8 @@ struct text {
 	size_t letter_count;
 	size_t letter_room;		// a power of two
 	struct color *pixels;
+	struct placed *line;		// the letters of a line, while it is made
+	int line_room;
 	int row_x;			// where the next letter goes
 	int row_y;
 	int row_height;
@@ -57,12 +60,6 @@ struct sized {
 	float ascent;
 	float height;
 	float shift;			// down, for one that is drawn smaller
-};
-
-struct line {
-	float x;
-	int before;			// the glyph before, 0: none
-	int before_face;
 };
 
 struct text *text_new(void)
@@ -89,6 +86,7 @@ void text_free(struct text *t)
 		font_close(t->faces[i].font);
 	free(t->letters);
 	free(t->pixels);
+	free(t->line);
 	free(t);
 }
 
@@ -158,6 +156,14 @@ static void restart(struct text *t)
 	t->x1 = TEXT_PICTURE;
 	t->y1 = TEXT_PICTURE;
 	t->restarted = true;
+}
+
+void text_begin(struct text *t)
+{
+	if (4 * t->row_y > 3 * TEXT_PICTURE) {
+		restart(t);
+		t->restarted = false;
+	}
 }
 
 // Finds room, with an empty pixel to the next letters. False: the picture is full.
@@ -267,6 +273,20 @@ static void grow(struct text *t)
 	t->letter_room = room;
 }
 
+static void keep(struct text *t, const struct letter *l)
+{
+	struct letter *to = place(t->letters, t->letter_room, l->code, l->face, l->pixels);
+
+	if (!to->pixels) {
+		if (4 * (t->letter_count + 1) > 3 * t->letter_room) {
+			grow(t);
+			to = place(t->letters, t->letter_room, l->code, l->face, l->pixels);
+		}
+		t->letter_count++;
+	}
+	*to = *l;
+}
+
 static struct letter find(struct text *t, int face, uint32_t pixels, uint32_t code)
 {
 	const struct face *f = &t->faces[face];
@@ -280,12 +300,8 @@ static struct letter find(struct text *t, int face, uint32_t pixels, uint32_t co
 	if (l.glyph != 0) {
 		l.advance = scale * font_advance(f->font, l.glyph);
 		l.box = font_glyph_box(f->font, l.glyph, scale);
-		draw_letter(t, &l, scale);
 	}
-	if (4 * (t->letter_count + 1) > 3 * t->letter_room)
-		grow(t);
-	*place(t->letters, t->letter_room, code, face, pixels) = l;
-	t->letter_count++;
+	keep(t, &l);
 	return l;
 }
 
@@ -317,6 +333,22 @@ static bool invisible(uint32_t code)
 {
 	return code == '\r' || (code >= 0x200b && code <= 0x200f) || (code >= 0x202a && code <= 0x202e) ||
 		(code >= 0x2060 && code <= 0x2064) || (code >= 0x2066 && code <= 0x206f) || code == 0xfeff;
+}
+
+// The same letter, now that it has to be in the picture.
+static struct letter drawn(struct text *t, struct letter l)
+{
+	const uint32_t code = l.code;
+
+	if (l.drawn || l.box.width <= 0)
+		return l;
+	l = find(t, l.face, l.pixels, code);
+	if (!l.drawn) {
+		draw_letter(t, &l, (float)l.pixels / font_height(t->faces[l.face].font));
+		l.drawn = true;
+		keep(t, &l);
+	}
+	return l;
 }
 
 // The letter from the first face that has it, else a square, else a question mark. False: none of them is there.
@@ -372,64 +404,215 @@ static void quad(struct mesh *m, float x, float y, float w, float h, const struc
 	mesh_triangle(m, first + 2, first + 1, first + 3);
 }
 
+//
+// Lines
+//
+
+// One letter of a line that is being made.
+struct placed {
+	struct letter letter;
+	uint32_t code;			// the letter may be a sign for one that no font has
+	int which;			// the font of the family
+	float x;
+	float advance;
+};
+
+// The best places so far to go on with a next line; -1: none. The line ends with this letter.
+struct breaks {
+	int space;
+	int ideograph;			// Chinese and Japanese can be broken nearly everywhere
+	int before_ideograph;
+	int dash;
+	int mark;
+	int any;
+};
+
+static bool is_space(uint32_t c)
+{
+	return (c >= '\t' && c <= '\r') || c == ' ' || c == 0x85 || c == 0x1680 || (c >= 0x2000 && c <= 0x200a) || c == 0x2028 || c == 0x2029 ||
+		c == 0x202f || c == 0x205f || c == 0x3000;
+}
+
+static bool is_ideograph(uint32_t c)
+{
+	return (c >= 0x4e00 && c <= 0x9fff) || (c >= 0x3400 && c <= 0x4dbf) || (c >= 0x2b740 && c <= 0x2b81f) || (c >= 0x3040 && c <= 0x30ff);
+}
+
+// Those that a line of Japanese does not start with.
+static bool starts_no_line(uint32_t c)
+{
+	static const uint16_t list[] = {
+		'!', '"', '\'', ')', ',', '.', ':', ';', '?', ']', 0x00bb, 0x2010, 0x2013, 0x203c, 0x2047, 0x2048, 0x2049, 0x3001, 0x3002, 0x3005,
+		0x3009, 0x300b, 0x300d, 0x300f, 0x3011, 0x3015, 0x3017, 0x3019, 0x301c, 0x301f, 0x303b, 0x3041, 0x3043, 0x3045, 0x3047, 0x3049, 0x3063,
+		0x3083, 0x3085, 0x3087, 0x308e, 0x3095, 0x3096, 0x30a0, 0x30a1, 0x30a3, 0x30a5, 0x30a7, 0x30a9, 0x30c3, 0x30e3, 0x30e5, 0x30e7, 0x30ee,
+		0x30f5, 0x30f6, 0x30fb, 0x30fc, 0x30fd, 0x30fe, 0xff5d, 0xff60,
+	};
+
+	for (size_t i = 0; i < sizeof(list) / sizeof(list[0]); i++) {
+		if (list[i] == c)
+			return true;
+	}
+	return c >= 0x31f0 && c <= 0x31ff;
+}
+
+static void note_break(struct breaks *b, int i, uint32_t c, uint32_t next)
+{
+	const bool punctuation = (c >= '!' && c <= '/') || (c >= ':' && c <= '@') || (c >= '[' && c <= '`') || (c >= '{' && c <= '~');
+
+	if (is_space(c))
+		b->space = i;
+	else if (is_ideograph(c) && !starts_no_line(next))
+		b->ideograph = i;
+	else if (c == '-')
+		b->dash = i;
+	else if (punctuation)
+		b->mark = i;
+	else if (is_ideograph(next))
+		b->before_ideograph = i;
+	b->any = i;
+}
+
+static int best_break(const struct breaks *b, int start)
+{
+	int word = b->space > b->ideograph ? b->space : b->ideograph;
+
+	word = b->before_ideograph > word ? b->before_ideograph : word;
+	if (word >= start)
+		return word;
+	if (b->dash >= start)
+		return b->dash;
+	return b->mark >= start ? b->mark : b->any >= start ? b->any : -1;
+}
+
+// What is the same for all lines of a text.
+struct layout {
+	struct mesh *mesh;		// NULL: only the size is wanted
+	float scale;
+	const struct text_style *style;
+	struct sized sizes[TEXT_FALLBACKS];
+	struct point at;
+	float height;			// of a line
+	float row;			// the same in whole pixels
+	float y;
+	float width;
+};
+
+static void draw_line(struct text *t, struct layout *l, const struct placed *letters, int count, float start)
+{
+	for (int i = 0; l->mesh && i < count; i++) {
+		const struct placed *p = &letters[i];
+		const struct sized *size = &l->sizes[p->which];
+		const struct letter letter = drawn(t, p->letter);
+
+		if (letter.box.width > 0) {
+			const float base = to_pixel(l->y + size->ascent + (l->row - l->height) + 0.5f * (l->sizes[0].height - size->height), l->scale);
+			const float left = to_pixel(p->x - start + (float)letter.box.x / l->scale, l->scale);
+			const float top = to_pixel(base + ((float)letter.box.y / l->scale + size->shift), l->scale);
+
+			quad(l->mesh, l->at.x + left, l->at.y + top, (float)letter.box.width / l->scale, (float)letter.box.height / l->scale, &letter,
+				l->style->color);
+		}
+	}
+	if (count > 0)
+		l->width = fmaxf(l->width, letters[count - 1].x - start + letters[count - 1].advance);
+	l->y = to_pixel(l->y + l->row, l->scale);
+}
+
+// Up to a new line in the text, as one line or, when it is too long, as more.
+static void draw_paragraph(struct text *t, struct layout *l, int count)
+{
+	const struct placed *letters = t->line;
+	const float room = roundf(l->style->wrap) + 0.5f;	// a width that was rounded down has to be enough next time
+	struct breaks b = { -1, -1, -1, -1, -1, -1 };
+	int start = 0;
+
+	if (l->style->wrap > 0 && count > 0 && letters[count - 1].x + letters[count - 1].advance > room) {
+		for (int i = 0; i < count; i++) {
+			if (letters[i].x + letters[i].advance - letters[start].x > room) {
+				const int last = best_break(&b, start);
+
+				if (last >= 0) {
+					draw_line(t, l, letters + start, last + 1 - start, letters[start].x);
+					start = last + 1;
+				}
+			}
+			note_break(&b, i, letters[i].code, i + 1 < count ? letters[i + 1].code : 0);
+		}
+	}
+	draw_line(t, l, letters + start, count - start, count > 0 ? letters[start].x : 0);
+}
+
+static bool make_line_room(struct text *t, int count)
+{
+	const int room = t->line_room ? 2 * t->line_room : 256;
+	struct placed *more;
+
+	if (count < t->line_room)
+		return true;
+	more = realloc(t->line, (size_t)room * sizeof(*more));
+	if (!more)
+		return false;
+	t->line = more;
+	t->line_room = room;
+	return true;
+}
+
 // Goes through the text, and draws it when there is a mesh. Returns its size.
 static struct point run(struct text *t, struct mesh *m, float scale, const struct text_style *style, struct point at, const char *s, size_t length)
 {
-	struct sized sizes[TEXT_FALLBACKS] = { { 0 } };
+	struct layout l = { .mesh = m, .scale = scale, .style = style };
 	const struct family *f;
-	struct line line = { 0 };
-	float width = 0;
-	float y = 0;
-	float height;
-	float row;
+	int count = 0;
+	float x = 0;
+	float width;
 
 	if (!known(t, style->family) || !(scale > 0) || !(style->size > 0))
 		return (struct point){ 0, 0 };
 	f = &t->families[style->family];
 	for (int i = 0; i < f->count; i++)
-		sizes[i] = size_of(t, f->faces[i], scale, style->size);
-	height = style->line > 0 ? style->line : sizes[0].height;
-	row = to_pixel(height, scale);
-	at = (struct point){ to_pixel(at.x, scale), to_pixel(at.y, scale) };
+		l.sizes[i] = size_of(t, f->faces[i], scale, style->size);
+	l.height = style->line > 0 ? style->line : l.sizes[0].height;
+	l.row = to_pixel(l.height, scale);
+	l.at = (struct point){ to_pixel(at.x, scale), to_pixel(at.y, scale) };
 
 	for (size_t i = 0; i < length;) {
 		const uint32_t code = next_code(s, length, &i);
-		struct letter l;
-		int which;
-		float advance;
+		const bool space = code == '\t' || code == 0x2009;
+		struct placed p;
 
 		if (code == '\n') {
-			line = (struct line){ 0 };
-			y = to_pixel(y + row, scale);
+			draw_paragraph(t, &l, count);
+			count = 0;
+			x = 0;
 			continue;
 		}
-		if (invisible(code))
+		if (invisible(code) || !make_line_room(t, count) || !find_in_family(t, f, l.sizes, space ? ' ' : code, &p.letter, &p.which))
 			continue;
-		if (!find_in_family(t, f, sizes, code == '\t' || code == 0x2009 ? ' ' : code, &l, &which))
-			continue;
-		if (line.before) {
-			const struct font *font = t->faces[l.face].font;
+		if (count > 0) {
+			const struct letter *before = &t->line[count - 1].letter;
+			const struct font *font = t->faces[p.letter.face].font;
 
-			if (line.before_face == l.face)
-				line.x += (float)l.pixels / font_height(font) * font_kerning(font, line.before, l.glyph) / scale;
-			line.x += style->spacing;
+			if (before->face == p.letter.face)
+				x += (float)p.letter.pixels / font_height(font) * font_kerning(font, before->glyph, p.letter.glyph) / scale;
+			x += style->spacing;
 		}
-		advance = l.advance / scale;
+		p.code = code;
+		p.x = x;
+		p.advance = p.letter.advance / scale;
 		if (code == '\t')
-			advance *= 4;
+			p.advance *= 4;
 		else if (code == 0x2009)
-			advance = fminf(sizes[which].height / 6.0f, advance * 0.5f);
-		if (m && l.box.width > 0) {
-			const float base = to_pixel(y + sizes[which].ascent + (row - height) + 0.5f * (sizes[0].height - sizes[which].height), scale);
-			const float left = to_pixel(line.x + (float)l.box.x / scale, scale);
-			const float top = to_pixel(base + ((float)l.box.y / scale + sizes[which].shift), scale);
-
-			quad(m, at.x + left, at.y + top, (float)l.box.width / scale, (float)l.box.height / scale, &l, style->color);
-		}
-		width = fmaxf(width, line.x + advance);
-		line = (struct line){ to_pixel(line.x + advance, scale), l.glyph, l.face };
+			p.advance = fminf(l.sizes[p.which].height / 6.0f, p.advance * 0.5f);
+		x = to_pixel(x + p.advance, scale);
+		t->line[count++] = p;
 	}
-	return (struct point){ to_32nd(width), to_32nd(to_pixel(y + row, scale)) };
+	draw_paragraph(t, &l, count);
+
+	width = to_32nd(l.width);
+	// A line of one letter can be wider than there is room; otherwise it is not said to be.
+	if (style->wrap > 0 && l.width <= roundf(style->wrap) + 1)
+		width = floorf(fminf(width, roundf(style->wrap)) * 32.0f) / 32.0f;
+	return (struct point){ width, to_32nd(l.y) };
 }
 
 struct point text_extent(struct text *t, float scale, const struct text_style *style, const char *s, size_t length)

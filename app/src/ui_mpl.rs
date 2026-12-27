@@ -21,6 +21,7 @@
 //! - "MIX IN :" at x 26 and "MIX OUT :" at x 205.5, 18 pt above the bottom; guidance from 400.
 
 use crate::app::*;
+use crate::c_text::Texts;
 use crate::model::*;
 use crate::mpl::*;
 use crate::theme::*;
@@ -123,30 +124,21 @@ fn marker_icon(p: &Painter, r: Rect, out: bool, on: bool, deck: usize) {
     p.rect_filled(Rect::from_min_max(pos2(x0, y1 - 1.0), pos2(x1, y1)), 0.0, fg);
     if on {
         let lx = if out { 14.5 } else { 8.5 };
-        p.text(o + vec2(lx, 11.5), Align2::CENTER_CENTER, ((b'A' + deck as u8) as char).to_string(), caps(8.0), fg);
+        p.write(o + vec2(lx, 11.5), Align2::CENTER_CENTER, ((b'A' + deck as u8) as char).to_string(), caps(8.0), fg);
     }
 }
 
 /// Text drawn from `pos` (left, vertical centre), made narrower when it is wider than `max_w`
 /// (as a JUCE label does), keeping its height.
-fn squeezed_text(ui: &Ui, p: &Painter, pos: Pos2, text: &str, font: FontId, col: Color32, max_w: f32) {
-    let g = p.layout_no_wrap(text.to_string(), font, col);
+fn squeezed_text(p: &Painter, pos: Pos2, text: &str, font: FontId, col: Color32, max_w: f32) {
+    let g = p.measure(text.to_string(), font, col);
     let w = g.size().x;
     let at = pos2(pos.x, pos.y - g.size().y / 2.0);
     if w <= max_w {
-        p.galley(at, g, col);
+        p.put(at, &g);
         return;
     }
-    let k = max_w / w;
-    let shape = egui::epaint::ClippedShape { clip_rect: Rect::EVERYTHING, shape: Shape::galley(at, g, col) };
-    for prim in ui.ctx().tessellate(vec![shape], ui.ctx().pixels_per_point()) {
-        if let egui::epaint::Primitive::Mesh(mut m) = prim.primitive {
-            for v in m.vertices.iter_mut() {
-                v.pos.x = at.x + (v.pos.x - at.x) * k;
-            }
-            p.add(Shape::mesh(m));
-        }
-    }
+    g.draw_squeezed(p, at, max_w / w);
 }
 
 fn close_icon(p: &Painter, r: Rect, c: Color32) {
@@ -180,7 +172,7 @@ pub fn strip(app: &mut App, ui: &mut Ui, r: Rect) {
         let on = app.mixx.mpl.mode == mode;
         let resp = ui.interact(br, ui.id().with(("mpl_mode", i)), Sense::click());
         p.rect_filled(br, 1.0, if on { BLUE.c() } else { crate::ui_feel::hl(&resp, BTN.c(), gy(0x343434)) });
-        p.text(br.center() + vec2(1.0, 0.5), Align2::CENTER_CENTER, label, rb(10.5), if on { Color32::BLACK } else { WHITE.c() });
+        p.write(br.center() + vec2(1.0, 0.5), Align2::CENTER_CENTER, label, rb(10.5), if on { Color32::BLACK } else { WHITE.c() });
         map.push((if mode == MODE_IN { "mix_in" } else { "mix_out" }.into(), br));
         if tip(resp, app, tipt).clicked() {
             app.mpl_set_mode(mode);
@@ -214,7 +206,7 @@ pub fn strip(app: &mut App, ui: &mut Ui, r: Rect) {
     p.rect_filled(at(287.0, 13.5, 5.0, 1.0), 0.0, gy(0x404040));
     let er = at(297.0, 7.0, 27.0, 12.0);
     let resp = ui.interact(er.expand(2.0), ui.id().with("mpl_edit"), Sense::click());
-    p.text(pos2(er.min.x + 1.0, er.center().y + 1.5), Align2::LEFT_CENTER, "EDIT", rb(11.0), if e_on { LIT } else if sd.is_some() { gy(0x969696) } else { gy(0x626262) });
+    p.write(pos2(er.min.x + 1.0, er.center().y + 1.5), Align2::LEFT_CENTER, "EDIT", rb(11.0), if e_on { LIT } else if sd.is_some() { gy(0x969696) } else { gy(0x626262) });
     map.push(("edit".into(), er));
     if tip(resp, app, TIP_EDIT).clicked() {
         app.mpl_toggle_silent_edit();
@@ -233,7 +225,7 @@ pub fn strip(app: &mut App, ui: &mut Ui, r: Rect) {
         p.rect_filled(lr, 2.0, BLUE);
     }
     p.rect_stroke(lr, 2.0, Stroke::new(1.0_f32, if ready { gy(0x969696) } else if linked { BLUE.c() } else { gy(0x434343) }), egui::StrokeKind::Inside);
-    p.text(lr.center() + vec2(0.0, 0.5), Align2::CENTER_CENTER, "MIX POINT LINK", rb(11.8), if linked && !ready { Color32::BLACK } else if ready { WHITE.c() } else { gy(0x626262) });
+    p.write(lr.center() + vec2(0.0, 0.5), Align2::CENTER_CENTER, "MIX POINT LINK", rb(11.8), if linked && !ready { Color32::BLACK } else if ready { WHITE.c() } else { gy(0x626262) });
     map.push(("link".into(), lr));
     if tip(resp, app, TIP_LINK).clicked() && ready {
         app.mpl_request_link();
@@ -312,7 +304,7 @@ pub fn strip(app: &mut App, ui: &mut Ui, r: Rect) {
             let t = (v0 + (x - o.x - LANE_X) as f64 / pps).max(0.0);
             p.rect_filled(Rect::from_min_max(pos2(x, o.y + 62.0), pos2(x + 0.5, o.y + 71.0)), 0.0, gy(0x4A4A4A));
             // (The first label starts on its tick, the others are centred on theirs.)
-            p.text(pos2(x + if k == 0 { 0.0 } else { 1.5 }, o.y + 58.5), if k == 0 { Align2::LEFT_CENTER } else { Align2::CENTER_CENTER }, format!("{:02}:{:02}", t.round() as i64 / 60, t.round() as i64 % 60), rb(11.6), gy(0x969696));
+            p.write(pos2(x + if k == 0 { 0.0 } else { 1.5 }, o.y + 58.5), if k == 0 { Align2::LEFT_CENTER } else { Align2::CENTER_CENTER }, format!("{:02}:{:02}", t.round() as i64 / 60, t.round() as i64 % 60), rb(11.6), gy(0x969696));
         }
     }
 
@@ -329,7 +321,7 @@ pub fn strip(app: &mut App, ui: &mut Ui, r: Rect) {
             p.rect_filled(Rect::from_min_size(br.min, vec2(16.0, box_h)), 0.0, BLUE);
             p.rect_stroke(br, 0.0, Stroke::new(1.0_f32, BLUE), egui::StrokeKind::Inside);
         }
-        p.text(pos2(o.x + 9.25, br.center().y + 2.0), Align2::CENTER_CENTER, format!("{}", d + 1), bold(10.5), if sel { Color32::BLACK } else { gy(0x969696) });
+        p.write(pos2(o.x + 9.25, br.center().y + 2.0), Align2::CENTER_CENTER, format!("{}", d + 1), bold(10.5), if sel { Color32::BLACK } else { gy(0x969696) });
         map.push((format!("box{d}"), br));
         let m = &app.mixx.mpl;
         for (which, x, set) in [(MODE_IN, 25.5f32, m.mix_in[d] != -1), (MODE_OUT, 60.0, m.mix_out[d] != -1)] {
@@ -418,7 +410,7 @@ pub fn strip(app: &mut App, ui: &mut Ui, r: Rect) {
             lp.rect_filled(Rect::from_min_max(pos2(x - 1.0, lr.min.y), pos2(x + 1.0, lr.max.y)), 0.0, LIT);
             let tag = Rect::from_min_size(pos2(if out { x - 13.0 } else { x + 1.0 }, lr.min.y), vec2(12.0, 12.0));
             lp.rect_filled(tag, 0.0, LIT);
-            lp.text(tag.center(), Align2::CENTER_CENTER, if out { "]" } else { "[" }, caps(9.0), Color32::BLACK);
+            lp.write(tag.center(), Align2::CENTER_CENTER, if out { "]" } else { "[" }, caps(9.0), Color32::BLACK);
         }
         // The playhead.
         let xp = x_of(pos).round();
@@ -428,7 +420,7 @@ pub fn strip(app: &mut App, ui: &mut Ui, r: Rect) {
         // three beats before it, in the beat count's blue, ending 2 pt left of the playhead.
         if m.link_set[d] && m.mix_in[d] != -1 {
             let label = crate::mpl::mix_point_bars(&dk.beats, m.mix_in[d] as f64 / 1000.0, pos);
-            lp.text(pos2(xp as f32 - 2.0, lr.min.y + 9.0), Align2::RIGHT_CENTER, label, crate::ui_perf_layouts::arial_b(if four { 11.0 } else { 13.0 }), crate::theme::BEAT_BLUE.c());
+            lp.write(pos2(xp as f32 - 2.0, lr.min.y + 9.0), Align2::RIGHT_CENTER, label, crate::ui_perf_layouts::arial_b(if four { 11.0 } else { 13.0 }), crate::theme::BEAT_BLUE.c());
         }
         // Clicks and drags.
         let resp = ui.interact(lr, ui.id().with(("mpl_lane", d)), Sense::click_and_drag());
@@ -459,10 +451,10 @@ pub fn strip(app: &mut App, ui: &mut Ui, r: Rect) {
     let mut dels: Vec<(usize, u8)> = vec![];
     for (label, x, deck, t, which) in [("MIX IN :", 26.0f32, m.in_deck, m.in_deck.map(|d| m.mix_in[d]).unwrap_or(-1), MODE_IN), ("MIX OUT :", 205.5, m.out_deck, m.out_deck.map(|d| m.mix_out[d]).unwrap_or(-1), MODE_OUT)] {
         // (rekordbox's labels are 50 and 55 pt wide and squeeze their text to fit.)
-        squeezed_text(ui, &p, pos2(o.x + x, ry + 1.0), label, rb(11.3), grey, if which == MODE_IN { 38.0 } else { 43.5 });
+        squeezed_text(&p, pos2(o.x + x, ry + 1.0), label, rb(11.3), grey, if which == MODE_IN { 38.0 } else { 43.5 });
         if let (Some(d), true) = (deck, t != -1) {
             let vx = o.x + x + if which == MODE_IN { 50.0 } else { 55.0 };
-            p.text(pos2(vx, ry), Align2::LEFT_CENTER, format!("DECK{}  {}", d + 1, mmss(t)), rb(11.6), WHITE.c());
+            p.write(pos2(vx, ry), Align2::LEFT_CENTER, format!("DECK{}  {}", d + 1, mmss(t)), rb(11.6), WHITE.c());
             let cr = Rect::from_min_size(pos2(vx + 84.0, ry - 10.0), vec2(20.0, 20.0));
             let resp = ui.interact(cr, ui.id().with(("mpl_del", which)), Sense::click());
             close_icon(&p, cr, crate::ui_feel::hl(&resp, grey, WHITE.c()));
@@ -475,8 +467,8 @@ pub fn strip(app: &mut App, ui: &mut Ui, r: Rect) {
     }
     let g = GUIDANCE[(m.guidance as usize).min(6)];
     if !g.is_empty() && r.width() > 520.0 {
-        let gal = p.layout(g.replace('\n', " "), rb(10.5), grey, r.width() - 410.0);
-        p.galley(pos2(o.x + 400.0, ry - gal.size().y / 2.0), gal, grey);
+        let gal = crate::c_text::Line::new(ui.ctx(), g.replace('\n', " "), rb(10.5), grey, 0.0, r.width() - 410.0);
+        p.put(pos2(o.x + 400.0, ry - gal.size().y / 2.0), &gal);
     }
     app.mixx.mpl.ui.rects = map;
     for (d, which) in cancels.into_iter().chain(dels) {

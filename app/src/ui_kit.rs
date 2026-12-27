@@ -9,6 +9,7 @@
 //! drawToggleButton` 0x10049b314) and its face and sizes (`prefs_font.rs`).
 
 use crate::theme::*;
+use crate::c_text::Texts;
 use eframe::egui;
 use egui::{pos2, vec2, Align2, Color32, FontId, Rect, Response, RichText, Sense, Stroke, Ui, Vec2};
 pub use crate::prefs_font::{pref, pref_bold, Just};
@@ -257,19 +258,15 @@ pub fn line(ui: &mut Ui, s: &str) {
 /// Text laid out with `tracking` pt added between letters. The original's text engine kerns
 /// and spaces each kind of label a little differently; the kit's fonts are not kerned, so
 /// each kind carries the average difference measured against the reference.
-pub fn galley(ui: &Ui, s: &str, font: FontId, color: Color32, tracking: f32) -> std::sync::Arc<egui::Galley> {
-    let mut job = egui::text::LayoutJob::simple(s.to_string(), font, color, f32::INFINITY);
-    for sec in &mut job.sections {
-        sec.format.extra_letter_spacing = tracking;
-    }
-    ui.painter().layout_job(job)
+pub fn galley(ui: &Ui, s: &str, font: FontId, color: Color32, tracking: f32) -> crate::c_text::Line {
+    crate::c_text::Line::new(ui.ctx(), s, font, color, tracking, 0.0)
 }
 
 /// Paint tracked text anchored at `pos`; returns its rectangle.
 pub fn paint_text(ui: &Ui, pos: egui::Pos2, align: Align2, s: &str, font: FontId, color: Color32, tracking: f32) -> Rect {
     let g = galley(ui, s, font, color, tracking);
     let r = align.anchor_size(pos, g.size());
-    ui.painter().galley(r.min, g, color);
+    ui.painter().put(r.min, &g);
     r
 }
 
@@ -453,7 +450,7 @@ pub fn help_in(ui: &mut Ui, r: Rect, tip: &str) -> Response {
         crate::prefs_font::paint_skin(ui.painter(), &tex, r, if resp.hovered() { WHITE.c() } else { Color32::from_white_alpha(255) });
     } else {
         crate::c_controls::hint(ui.painter(), r);
-        ui.painter().text(pos2(r.center().x, r.center().y + 0.25), Align2::CENTER_CENTER, "?", inter_bold(9.0), gy(0x8C8C8C));
+        ui.painter().write(pos2(r.center().x, r.center().y + 0.25), Align2::CENTER_CENTER, "?", inter_bold(9.0), gy(0x8C8C8C));
     }
     resp.on_hover_text(tip)
 }
@@ -548,7 +545,7 @@ impl egui::Widget for Btn {
     fn ui(self, ui: &mut Ui) -> Response {
         let en = ui.is_enabled();
         let role = crate::ui_feel::key_role(&self.text);
-        let g = ui.painter().layout_no_wrap(self.text, inter(self.size), if en { WHITE.c() } else { OFF.c() });
+        let g = ui.painter().measure(self.text, inter(self.size), if en { WHITE.c() } else { OFF.c() });
         let size = self.exact.unwrap_or(vec2((g.size().x + 24.0).max(self.min.x), self.min.y));
         let (r, resp) = ui.allocate_exact_size(size, Sense::click());
         if crate::motion::on() {
@@ -556,7 +553,7 @@ impl egui::Widget for Btn {
         } else {
             paint_button(ui.painter(), r, en && resp.hovered(), en && resp.is_pointer_button_down_on());
         }
-        ui.painter().galley(pos2(r.center().x - g.size().x / 2.0, r.center().y - g.size().y / 2.0), g, WHITE.c());
+        ui.painter().put(pos2(r.center().x - g.size().x / 2.0, r.center().y - g.size().y / 2.0), &g);
         crate::ui_feel::dialog_key(&resp, role);
         resp
     }

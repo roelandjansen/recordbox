@@ -19,6 +19,7 @@
 //! own numbers, the colours and the list's columns are recordbox's (they follow its other lists).
 
 use crate::app::*;
+use crate::c_text::Texts;
 use crate::automix::{Ask, State};
 use crate::theme::*;
 use crate::ui_browser::{list_font, ROW_H};
@@ -169,9 +170,9 @@ pub fn pane(app: &mut App, ui: &mut Ui, list: Rect) -> Rect {
     p.rect_filled(bar, 0.0, BG2);
     let n = app.mixx.automix.list.len();
     let title = format!("Automix ({n} {}) ", if n == 1 { "Track" } else { "Tracks" });
-    let g = p.layout_no_wrap(title, FontId::proportional(11.5), WHITE.c());
+    let g = p.measure(title, FontId::proportional(11.5), WHITE.c());
     let tw = g.size().x.min((bar.width() - 200.0).max(40.0));
-    p.with_clip_rect(Rect::from_min_max(bar.min, pos2(bar.min.x + 10.0 + tw, bar.max.y))).galley(pos2(bar.min.x + 10.0, bar.center().y - g.size().y / 2.0), g, WHITE.c());
+    p.with_clip_rect(Rect::from_min_max(bar.min, pos2(bar.min.x + 10.0 + tw, bar.max.y))).put(pos2(bar.min.x + 10.0, bar.center().y - g.size().y / 2.0), &g);
     let x0 = bar.min.x + (bar.width() - 168.0).max(tw + 17.0);
     for dx in [-20.0f32, 40.0] {
         p.rect_filled(Rect::from_min_size(pos2(x0 + dx, bar.min.y), vec2(1.0, bar.height())), 0.0, BG);
@@ -240,16 +241,16 @@ pub fn pane(app: &mut App, ui: &mut Ui, list: Rect) -> Rect {
     let mut x = hr.min.x;
     for (c, w, right) in cols.iter() {
         if *right {
-            bui.painter().text(pos2(x + w - 6.0, hr.center().y), Align2::RIGHT_CENTER, *c, FontId::proportional(11.0), WHITE.c());
+            bui.painter().write(pos2(x + w - 6.0, hr.center().y), Align2::RIGHT_CENTER, *c, FontId::proportional(11.0), WHITE.c());
         } else {
-            bui.painter().text(pos2(x + 5.0, hr.center().y), Align2::LEFT_CENTER, *c, FontId::proportional(11.0), WHITE.c());
+            bui.painter().write(pos2(x + 5.0, hr.center().y), Align2::LEFT_CENTER, *c, FontId::proportional(11.0), WHITE.c());
         }
         bui.painter().line_segment([pos2(x + w - 0.5, hr.min.y + 1.0), pos2(x + w - 0.5, hr.max.y - 1.0)], Stroke::new(1.0_f32, BG));
         x += w;
     }
     if n == 0 {
         // `AutomixEmpty`.
-        bui.painter().text(body.center(), Align2::CENTER_CENTER, EMPTY, FontId::proportional(12.0), DIM.c());
+        bui.painter().write(body.center(), Align2::CENTER_CENTER, EMPTY, FontId::proportional(12.0), DIM.c());
         return rest;
     }
     let font = list_font(app);
@@ -292,12 +293,12 @@ pub fn pane(app: &mut App, ui: &mut Ui, list: Rect) -> Rect {
                         let active = on_deck[d].is_some_and(|(_, s)| s == State::Active);
                         let br = Rect::from_center_size(cr.center(), vec2(13.0, 11.0));
                         p.rect_filled(br, 1.5, if active { BLUE.c() } else { gy(0x505050) });
-                        p.text(br.center(), Align2::CENTER_CENTER, format!("{}", d + 1), caps(8.0), WHITE.c());
+                        p.write(br.center(), Align2::CENTER_CENTER, format!("{}", d + 1), caps(8.0), WHITE.c());
                     }
                 } else if *right {
-                    p.text(pos2(cr.max.x - 6.0, cr.center().y), Align2::RIGHT_CENTER, v, font.clone(), if missing { OFF.c() } else { TEXT.c() });
+                    p.write(pos2(cr.max.x - 6.0, cr.center().y), Align2::RIGHT_CENTER, v, font.clone(), if missing { OFF.c() } else { TEXT.c() });
                 } else {
-                    p.text(pos2(cr.min.x + 6.0, cr.center().y), Align2::LEFT_CENTER, v, font.clone(), if missing { OFF.c() } else { TEXT.c() });
+                    p.write(pos2(cr.min.x + 6.0, cr.center().y), Align2::LEFT_CENTER, v, font.clone(), if missing { OFF.c() } else { TEXT.c() });
                 }
                 x += w;
             }
@@ -486,7 +487,7 @@ fn settings_dialog(app: &mut App, ctx: &egui::Context) {
             let (r, _) = ui.allocate_exact_size(vec2(w, h), Sense::hover());
             let p = ui.painter().clone();
             let o = r.min;
-            p.text(pos2(o.x + w / 2.0, o.y + 26.0), Align2::CENTER_CENTER, "Automix settings", kit::inter_bold(17.0), WHITE.c());
+            p.write(pos2(o.x + w / 2.0, o.y + 26.0), Align2::CENTER_CENTER, "Automix settings", kit::inter_bold(17.0), WHITE.c());
             let o2 = app.prefs.mixx.automix.clone();
             let rows: [(f32, f32, &str, bool); 3] = [
                 (48.0, 16.0, "Repeat playback", o2.repeat),
@@ -498,8 +499,8 @@ fn settings_dialog(app: &mut App, ctx: &egui::Context) {
                 let lr = Rect::from_min_size(o + vec2(36.0, *y - 1.0), vec2(466.0 - 4.0, *lh));
                 let resp = ui.interact(br.union(Rect::from_min_size(lr.min, vec2(lr.width(), 16.0))), ui.id().with(("amx_set", i)), Sense::click());
                 kit::paint_checkbox(&p, Rect::from_center_size(br.center(), vec2(14.0, 14.0)), *on, true);
-                let g = p.layout(label.to_string(), kit::inter(13.5), WHITE.c(), lr.width());
-                p.galley(pos2(lr.min.x + 4.0, if *lh > 16.0 { lr.min.y } else { br.center().y - g.size().y / 2.0 }), g, WHITE.c());
+                let g = crate::c_text::Line::new(ui.ctx(), *label, kit::inter(13.5), WHITE.c(), 0.0, lr.width());
+                p.put(pos2(lr.min.x + 4.0, if *lh > 16.0 { lr.min.y } else { br.center().y - g.size().y / 2.0 }), &g);
                 map[i] = Some(br);
                 if resp.clicked() {
                     let a = &mut app.prefs.mixx.automix;
@@ -511,7 +512,7 @@ fn settings_dialog(app: &mut App, ctx: &egui::Context) {
                     app.save_prefs();
                 }
             }
-            p.text(o + vec2(20.0, 172.0), Align2::LEFT_CENTER, "Auto crossfade manual start", kit::inter(13.5), WHITE.c());
+            p.write(o + vec2(20.0, 172.0), Align2::LEFT_CENTER, "Auto crossfade manual start", kit::inter(13.5), WHITE.c());
             // The pull-down: rekordbox's order (ids 2, 3, 1).
             let cr = Rect::from_min_size(o + vec2(36.0, 184.0), vec2(460.0, 22.0));
             map[3] = Some(cr);
@@ -534,7 +535,7 @@ fn settings_dialog(app: &mut App, ctx: &egui::Context) {
             map[4] = Some(ok);
             let resp = ui.interact(ok, ui.id().with("amx_set_ok"), Sense::click());
             crate::ui_feel::button_face(&p, ok, &resp);
-            p.text(ok.center(), Align2::CENTER_CENTER, "OK", kit::inter(13.0), WHITE.c());
+            p.write(ok.center(), Align2::CENTER_CENTER, "OK", kit::inter(13.0), WHITE.c());
             if resp.clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                 close = true;
             }

@@ -7,7 +7,7 @@
 // then show parts of. The looks are egui's: letters start at whole pixels and are not fitted to them.
 //
 
-#define TEXT_PICTURE 1024		// pixels, both ways
+#define TEXT_PICTURE 2048		// pixels, both ways
 #define TEXT_FALLBACKS 8
 
 struct text;
@@ -26,6 +26,7 @@ struct text_style {
 	float size;			// points for an em
 	float line;			// from one line to the next; 0: as the font says
 	float spacing;			// more room between letters
+	float wrap;			// longer lines are broken, at a space if there is one; to whole points; 0: never
 	struct color color;
 };
 
@@ -46,6 +47,9 @@ void text_free(struct text *t);
 // The number of a family of fonts: a letter that the first one does not have comes from the next one that has it. Below 0:
 // none of them can be read. One that cannot be read is left out.
 int text_add_family(struct text *t, const struct text_face *faces, size_t count);
+
+// Called before the first text of each frame. A picture that is nearly full starts again here, where nothing shows it yet.
+void text_begin(struct text *t);
 
 // The size in points from which a font is `height` points high, from ascent to descent.
 float text_size_for(const struct text *t, int family, float height);

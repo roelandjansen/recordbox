@@ -10,6 +10,7 @@
 //! of LookAndFeel_V3). What that leaves unverified is listed in PARITY-GAPS.md.
 
 use crate::app::*;
+use crate::c_text::Texts;
 use crate::midi::*;
 use crate::midi_csv::CsvFile;
 use crate::midi_map::{LearnEntry, LearnFilter, Reject, NO_FUNCTION};
@@ -139,7 +140,7 @@ pub fn header_button(app: &mut App, ui: &mut Ui, r: Rect) {
     // Arial Bold, JUCE height 12. Disabled: #363636 as measured on the reference
     // (performance/01); enabled: the bar's white (not captured).
     let col = if !enabled { gy(0x363636) } else if app.midi.win.open { BLUE.c() } else { crate::ui_feel::hl(&resp, gy(0xE6E6E6), WHITE.c()) };
-    ui.painter().text(r.center() + vec2(0.0, 0.5), Align2::CENTER_CENTER, "MIDI", caps(10.7), col);
+    ui.painter().write(r.center() + vec2(0.0, 0.5), Align2::CENTER_CENTER, "MIDI", caps(10.7), col);
     app.midi.win.at.insert("MIDI".into(), r.center());
     let base = "MIDI LEARN :\nThe buttons, knobs, and faders on MIDI controllers can be mapped to perform different functions.";
     let tip = if enabled { base.to_string() } else { format!("{base}\nThis can be used after a MIDI controller is connected.") };
@@ -528,7 +529,7 @@ fn text_button(ui: &mut Ui, r: Rect, id: &str, label: &str, on: bool, enabled: b
     let p = ui.painter();
     p.rect_filled(r.shrink(0.5), rounding, bg.gamma_multiply(a));
     p.rect_stroke(r.shrink(0.5), rounding, Stroke::new(1.0_f32, Color32::BLACK), egui::StrokeKind::Middle);
-    p.text(r.center(), Align2::CENTER_CENTER, label, jf((r.height() * 0.6).min(16.0)), TEXT.gamma_multiply(a));
+    p.write(r.center(), Align2::CENTER_CENTER, label, jf((r.height() * 0.6).min(16.0)), TEXT.gamma_multiply(a));
     resp
 }
 
@@ -551,7 +552,7 @@ fn combo_box(ui: &mut Ui, r: Rect, id: impl std::hash::Hash, text: &str, dim: bo
     let col = WHITE.c().gamma_multiply(if enabled { 0.9 } else { 0.2 });
     p.add(egui::Shape::line(vec![pos2(ax + 3.0, cy - 2.0), pos2(ax + 10.0, cy + 3.0), pos2(ax + 17.0, cy - 2.0)], Stroke::new(2.0_f32, col)));
     let tc = TEXT.gamma_multiply(if dim || !enabled { 0.5 } else { 1.0 });
-    p.with_clip_rect(Rect::from_min_max(r.min, pos2(r.max.x - 30.0, r.max.y))).text(pos2(r.min.x + 6.0, cy), Align2::LEFT_CENTER, text, jf((r.height() * 0.85).min(15.0)), tc);
+    p.with_clip_rect(Rect::from_min_max(r.min, pos2(r.max.x - 30.0, r.max.y))).write(pos2(r.min.x + 6.0, cy), Align2::LEFT_CENTER, text, jf((r.height() * 0.85).min(15.0)), tc);
     resp
 }
 
@@ -591,7 +592,7 @@ fn menu_item(ui: &mut Ui, label: &str, sub: bool) -> egui::Response {
     if let Some(c) = crate::ui_feel::hover_fill(&resp, MENU_HI) {
         ui.painter().rect_filled(r, 0.0, c);
     }
-    ui.painter().text(pos2(r.min.x + 10.0, r.center().y), Align2::LEFT_CENTER, label, jf(15.0), TEXT.c());
+    ui.painter().write(pos2(r.min.x + 10.0, r.center().y), Align2::LEFT_CENTER, label, jf(15.0), TEXT.c());
     if sub {
         let c = pos2(r.max.x - 10.0, r.center().y);
         ui.painter().add(egui::Shape::convex_polygon(vec![c + vec2(-3.0, -4.0), c + vec2(3.0, 0.0), c + vec2(-3.0, 4.0)], TEXT, Stroke::NONE));
@@ -623,7 +624,7 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
         let title = Rect::from_min_size(outer.min, vec2(W, TITLE_H));
         p.rect_filled(outer.expand(1.0), 6.0, gy(0x3A3A3A));
         p.rect_filled(title, egui::CornerRadius { nw: 6, ne: 6, sw: 0, se: 0 }, gy(0x2A2A2C));
-        p.text(title.center(), Align2::CENTER_CENTER, "MIDI setting", bold(13.0), gy(0xD0D0D0));
+        p.write(title.center(), Align2::CENTER_CENTER, "MIDI setting", bold(13.0), gy(0xD0D0D0));
         let drag = ui.interact(title, ui.id().with("title"), Sense::drag());
         if drag.dragged() {
             if let Some(pos) = app.midi.win.pos.as_mut() {
@@ -667,7 +668,7 @@ fn content(app: &mut App, ui: &mut Ui, o: Pos2, live: bool) {
     let tip = move |r: egui::Response, t: &str| if tips { r.on_hover_text(t) } else { r };
 
     // ---- the device
-    p.text(o + vec2(32.0 + 5.0, 24.0), Align2::LEFT_CENTER, "Connected device", jf(15.0), WHITE.c());
+    p.write(o + vec2(32.0 + 5.0, 24.0), Align2::LEFT_CENTER, "Connected device", jf(15.0), WHITE.c());
     let names = app.midi.devices.clone();
     let cur = app.midi.win.device.clone();
     let shown = if !cur.is_empty() { cur.clone() } else if names.is_empty() { "(no choices)".to_string() } else { "Please Select".to_string() };
@@ -683,7 +684,7 @@ fn content(app: &mut App, ui: &mut Ui, o: Pos2, live: bool) {
         app.midi.win.at = at_map;
     }
     if let Some(d) = device(app).filter(|d| d.needs_auth) {
-        p.text(o + vec2(240.0, 52.0), Align2::LEFT_CENTER, format!("{}: rekordbox unlocks this model with a hardware handshake that recordbox does not have. It may not respond.", d.name), jf(13.0), hex(0xE04848));
+        p.write(o + vec2(240.0, 52.0), Align2::LEFT_CENTER, format!("{}: rekordbox unlocks this model with a hardware handshake that recordbox does not have. It may not respond.", d.name), jf(13.0), hex(0xE04848));
     }
 
     // ---- DEFAULT
@@ -698,7 +699,7 @@ fn content(app: &mut App, ui: &mut Ui, o: Pos2, live: bool) {
     let mut tx = o.x + 8.0;
     for ti in &tabs {
         let name = TABS[*ti].1;
-        let wd = (ui.painter().layout_no_wrap(name.to_string(), jf(18.0), WHITE.c()).size().x - 2.0).clamp(60.0, 240.0).round();
+        let wd = (ui.painter().measure(name.to_string(), jf(18.0), WHITE.c()).size().x - 2.0).clamp(60.0, 240.0).round();
         let r = Rect::from_min_size(pos2(tx, o.y + 72.0), vec2(wd, 30.0));
         let resp = ui.interact(r, ui.id().with(("tab", *ti)), Sense::click());
         let front = app.midi.win.tab == *ti;
@@ -716,7 +717,7 @@ fn content(app: &mut App, ui: &mut Ui, o: Pos2, live: bool) {
             m.add_triangle(0, 2, 3);
             p.add(egui::Shape::mesh(m));
         }
-        p.text(r.center(), Align2::CENTER_CENTER, name, jf(15.0), WHITE.c().gamma_multiply(0.8 + 0.2 * crate::ui_feel::hover(&resp)));
+        p.write(r.center(), Align2::CENTER_CENTER, name, jf(15.0), WHITE.c().gamma_multiply(0.8 + 0.2 * crate::ui_feel::hover(&resp)));
         app.midi.win.at.insert(format!("tab:{name}"), r.center());
         if resp.clicked() {
             app.midi.win.tab = *ti;
@@ -856,7 +857,7 @@ fn table(app: &mut App, ui: &mut Ui, tr: Rect, live: bool) {
         let hr = Rect::from_min_size(pos2(x, head.min.y), vec2(*w, HEAD));
         let resp = ui.interact(hr, ui.id().with(("head", i)), if live { Sense::click() } else { Sense::hover() });
         p.rect_filled(Rect::from_min_size(pos2(x + w - 1.0, head.max.y - 18.0), vec2(1.0, 18.0)), 0.0, gy(0x404042));
-        p.with_clip_rect(hr).text(pos2(x + 4.0, head.center().y), Align2::LEFT_CENTER, *name, jf(13.0), gy(0xC0C0C0));
+        p.with_clip_rect(hr).write(pos2(x + 4.0, head.center().y), Align2::LEFT_CENTER, *name, jf(13.0), gy(0xC0C0C0));
         if let Some((c, asc)) = app.midi.win.sort {
             if c == i {
                 let c0 = pos2(x + w - 12.0, head.center().y);
@@ -959,7 +960,7 @@ fn table(app: &mut App, ui: &mut Ui, tr: Rect, live: bool) {
                         }
                     }
                     _ => {
-                        p.with_clip_rect(cell.shrink2(vec2(1.0, 0.0))).text(pos2(cell.min.x + 2.0, cell.center().y), Align2::LEFT_CENTER, &text, jf(18.0), WHITE.c());
+                        p.with_clip_rect(cell.shrink2(vec2(1.0, 0.0))).write(pos2(cell.min.x + 2.0, cell.center().y), Align2::LEFT_CENTER, &text, jf(18.0), WHITE.c());
                         if matches!(c, 2 | 4 | 5) && live {
                             let cr = ui.interact(cell, ui.id().with(("cellhit", r, c)), Sense::click());
                             if cr.clicked() {

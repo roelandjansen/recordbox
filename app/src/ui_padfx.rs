@@ -23,6 +23,7 @@
 //! a second press ending a latched RELEASE FX pad, and the menu the edit mode opens.
 
 use crate::app::*;
+use crate::c_text::Texts;
 use crate::fx::{Kind, PadSet, SlotParams};
 use crate::theme::*;
 use crate::ui_player::{lighten, press_fired};
@@ -615,7 +616,7 @@ pub fn pads(app: &mut App, ui: &mut Ui, n: u8, pad: &dyn Fn(usize, usize) -> Rec
             // RELEASE FX pads: an "R" in a box.
             let b = Rect::from_min_size(pos2(x, (pr.center().y - 5.5).round()), vec2(11.0, 11.0));
             p.rect_filled(b, 0.0, text);
-            p.text(b.center(), Align2::CENTER_CENTER, "R", bold(8.5), gy(0x161616));
+            p.write(b.center(), Align2::CENTER_CENTER, "R", bold(8.5), gy(0x161616));
             x += 14.0;
         }
         let [p1, p2] = params_of(info.fx);
@@ -624,8 +625,8 @@ pub fn pads(app: &mut App, ui: &mut Ui, n: u8, pad: &dyn Fn(usize, usize) -> Rec
             (Some(other), _) => info.text(other),
             _ => String::new(),
         };
-        p.with_clip_rect(pr).text(pos2(x, pr.center().y), Align2::LEFT_CENTER, NAMES[info.fx.min(40) as usize], FontId::proportional(10.5), text);
-        p.text(pos2(pr.max.x - 6.0, pr.center().y), Align2::RIGHT_CENTER, value, FontId::proportional(10.5), if lit { hex(0x3C8CFF) } else { text });
+        p.with_clip_rect(pr).write(pos2(x, pr.center().y), Align2::LEFT_CENTER, NAMES[info.fx.min(40) as usize], FontId::proportional(10.5), text);
+        p.write(pos2(pr.max.x - 6.0, pr.center().y), Align2::RIGHT_CENTER, value, FontId::proportional(10.5), if lit { hex(0x3C8CFF) } else { text });
         if edit {
             // Edit mode: a click opens the pad's settings.
             crate::ui_browser::dropdown(ui, &resp, &format!("padfxedit{n}{i}"), |ui| edit_menu(app, ui, d, idx));
@@ -656,7 +657,7 @@ pub fn pads(app: &mut App, ui: &mut Ui, n: u8, pad: &dyn Fn(usize, usize) -> Rec
         app.px.fxx.pad.rects[d][8 + b] = r;
         let resp = ui.interact(r, ui.id().with(("padfxbank", n, b)), Sense::click());
         p.rect_filled(r, 2.0, if bank == b { BLUE.c() } else { crate::ui_feel::hl(&resp, PANEL, lighten(BTN.c())) });
-        p.text(r.center(), Align2::CENTER_CENTER, format!("{}", b + 1), bold(9.5), WHITE.c());
+        p.write(r.center(), Align2::CENTER_CENTER, format!("{}", b + 1), bold(9.5), WHITE.c());
         if resp.on_hover_text(format!("PAD FX{}", b + 1)).clicked() && bank != b {
             stop_deck(app, d);
             app.prefs.fx.padfx.bank[d] = b as u8;
@@ -682,7 +683,7 @@ pub fn pads(app: &mut App, ui: &mut Ui, n: u8, pad: &dyn Fn(usize, usize) -> Rec
     app.px.fxx.pad.rects[d][11] = r;
     let resp = ui.interact(r, ui.id().with(("padfxpage", n)), Sense::click());
     p.rect_filled(r, 2.0, crate::ui_feel::hl(&resp, PANEL, lighten(BTN.c())));
-    p.text(r.center(), Align2::CENTER_CENTER, if page == 0 { "1 - 8" } else { "9 - 16" }, FontId::proportional(9.0), DIM2.c());
+    p.write(r.center(), Align2::CENTER_CENTER, if page == 0 { "1 - 8" } else { "9 - 16" }, FontId::proportional(9.0), DIM2.c());
     if resp.on_hover_text("Page").clicked() {
         app.deck.x.pad_page = 1 - page as u8;
     }

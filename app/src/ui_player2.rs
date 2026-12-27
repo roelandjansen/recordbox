@@ -5,6 +5,7 @@
 pub(crate) mod grid_repeat;
 
 use crate::app::*;
+use crate::c_text::Texts;
 use crate::model::*;
 use crate::player_ext::{beats_text, JUMP_BARS, JUMP_BEATS, LOOP_SIZES};
 use crate::theme::*;
@@ -294,11 +295,11 @@ fn grid_icon(p: &Painter, r: Rect, icon: GridIcon, c: Color32) {
             p.line_segment([m(13.9 + dx, 12.4), m(18.1 + dx, 17.6)], xs);
             p.line_segment([m(18.1 + dx, 12.4), m(13.9 + dx, 17.6)], xs);
             if half {
-                p.text(m(23.0, 8.3), Align2::CENTER_CENTER, "1", caps(9.8 * k), c);
+                p.write(m(23.0, 8.3), Align2::CENTER_CENTER, "1", caps(9.8 * k), c);
                 p.rect_filled(Rect::from_min_max(m(20.0, 14.0), m(27.0, 15.0)), 0.0, c);
-                p.text(m(23.3, 20.8), Align2::CENTER_CENTER, "2", caps(11.2 * k), c);
+                p.write(m(23.3, 20.8), Align2::CENTER_CENTER, "2", caps(11.2 * k), c);
             } else {
-                p.text(m(24.1, 14.0), Align2::CENTER_CENTER, "2", caps(12.0 * k), c);
+                p.write(m(24.1, 14.0), Align2::CENTER_CENTER, "2", caps(12.0 * k), c);
             }
         }
         GridIcon::Center => {
@@ -400,7 +401,7 @@ pub fn grid_strip(app: &mut App, ui: &mut Ui, s: Rect, main: Rect) {
     let locked = app.deck.track.and_then(|t| app.track(t)).map(|t| t.grid_locked).unwrap_or(false);
     let loaded = app.deck.track.is_some();
     let x_of = |x: f32| crate::ui_player::sx(main, x);
-    p.text(pos2(x_of(173.0), s.min.y + 6.0), Align2::LEFT_CENTER, "GRID EDIT", caps(8.8), WHITE.c());
+    p.write(pos2(x_of(173.0), s.min.y + 6.0), Align2::LEFT_CENTER, "GRID EDIT", caps(8.8), WHITE.c());
     // One icon button at design x; returns its response. `dim`: drawn as unavailable.
     let ib = |ui: &mut Ui, app: &App, x: f32, id: &str, icon: GridIcon, tipt: &str, dim: bool| -> egui::Response {
         let r = Rect::from_min_size(pos2(x_of(x), y - 12.0), vec2(24.0, 24.0));
@@ -506,12 +507,12 @@ pub fn grid_strip(app: &mut App, ui: &mut Ui, s: Rect, main: Rect) {
     let cur = app.current_phrase();
     let has = cur.is_some();
     let ink = if has { WHITE.c() } else { gy(0x505050) };
-    p.text(pos2(x_of(880.0), s.min.y + 6.0), Align2::LEFT_CENTER, "PHRASE EDIT", caps(8.8), if has { WHITE.c() } else { gy(0x787878) });
+    p.write(pos2(x_of(880.0), s.min.y + 6.0), Align2::LEFT_CENTER, "PHRASE EDIT", caps(8.8), if has { WHITE.c() } else { gy(0x787878) });
     let pb = |x0: f32, x1: f32| Rect::from_min_max(pos2(x_of(x0), y - 8.5), pos2(x_of(x1), y + 8.5));
     let flat = |ui: &mut Ui, r: Rect, id: &str, label: &str, col: Color32| -> egui::Response {
         let resp = ui.interact(r, ui.id().with(id), Sense::click());
         ui.painter().rect_filled(r, 2.0, crate::ui_feel::hl_if(&resp, col == WHITE, gy(0x212121), lighten(gy(0x212121))));
-        ui.painter().text(r.center(), Align2::CENTER_CENTER, label, caps(8.8), col);
+        ui.painter().write(r.center(), Align2::CENTER_CENTER, label, caps(8.8), col);
         resp
     };
     if tip(flat(ui, pb(880.0, 930.5), "phcut", "CUT", ink), app, "Cut the phrase at the current position.").clicked() && has {
@@ -521,7 +522,7 @@ pub fn grid_strip(app: &mut App, ui: &mut Ui, s: Rect, main: Rect) {
     let lresp = ui.interact(lr, ui.id().with("phkind"), Sense::click());
     p.rect_filled(lr, 2.0, gy(0x212121));
     if let Some((mood, kind)) = cur {
-        p.with_clip_rect(lr).text(pos2(lr.min.x + 8.0, lr.center().y), Align2::LEFT_CENTER, crate::phrase::label(mood, kind), FontId::proportional(11.0), WHITE.c());
+        p.with_clip_rect(lr).write(pos2(lr.min.x + 8.0, lr.center().y), Align2::LEFT_CENTER, crate::phrase::label(mood, kind), FontId::proportional(11.0), WHITE.c());
     }
     crate::icons_player::chevron_down(&p, pos2(lr.max.x - 10.0, lr.center().y), 1.0, if has { WHITE.c() } else { gy(0x505050) });
     let lresp = tip(lresp, app, "Select the phrase type.");
@@ -716,7 +717,7 @@ fn row_button(ui: &mut Ui, r: Rect, id: &str, label: &str, lit: bool, enabled: b
     let resp = ui.interact(r, ui.id().with(id), Sense::click());
     let fill = if lit { BLUE.c() } else { crate::ui_feel::face(&resp, BTN.c(), lighten(BTN.c()), BG2.c()) };
     ui.painter().rect_filled(r, 2.0, fill);
-    ui.painter().text(r.center(), Align2::CENTER_CENTER, label, caps(8.8), if enabled { WHITE.c() } else { OFF.c() });
+    ui.painter().write(r.center(), Align2::CENTER_CENTER, label, caps(8.8), if enabled { WHITE.c() } else { OFF.c() });
     resp
 }
 
@@ -783,7 +784,7 @@ fn deck_rows(app: &mut App, ui: &mut Ui, g: &TwoGeom, rows: &DeckRows, n: u8, is
         let bj_rect = Rect::from_min_size(pos2(l + 8.0, t + jump_y + 26.0), vec2(54.0, 27.0));
         let r = tip(ui.interact(bj_rect, ui.id().with("bjsize"), Sense::click()), app, "Select the beat/bar length jumping from the current position.");
         p.rect_filled(bj_rect, 0.0, crate::ui_feel::hl(&r, BTN.c(), lighten(BTN.c())));
-        p.text(pos2(bj_rect.center().x, bj_rect.min.y + 8.7), Align2::CENTER_CENTER, crate::player_ext::jump_label(bj, app.prefs.beat_jump_bars), bold(9.0), WHITE.c());
+        p.write(pos2(bj_rect.center().x, bj_rect.min.y + 8.7), Align2::CENTER_CENTER, crate::player_ext::jump_label(bj, app.prefs.beat_jump_bars), bold(9.0), WHITE.c());
         crate::icons_player::chevron_down(&p, pos2(bj_rect.center().x + 0.75, bj_rect.min.y + 20.5), 1.0, WHITE.c());
         crate::ui_browser::dropdown(ui, &r, "bjpop", |ui: &mut Ui| jump_size_menu(app, ui));
     } else {
@@ -797,8 +798,8 @@ fn deck_rows(app: &mut App, ui: &mut Ui, g: &TwoGeom, rows: &DeckRows, n: u8, is
         let (db_y, knob_y, name_y, eq_y) = if n == 0 { (29.8, 47.5, 64.0, 79.0) } else { (309.8, 328.0, 344.0, 241.0) };
         let db = app.gain_db();
         let dim = if loaded { gy(0x686868) } else { gy(0x454545) };
-        p.text(pos2(cx, t + db_y), Align2::CENTER_CENTER, format!("{db:.1}dB"), bold(9.0), dim);
-        p.text(pos2(cx, t + name_y), Align2::CENTER_CENTER, "A-GAIN", bold(9.0), dim);
+        p.write(pos2(cx, t + db_y), Align2::CENTER_CENTER, format!("{db:.1}dB"), bold(9.0), dim);
+        p.write(pos2(cx, t + name_y), Align2::CENTER_CENTER, "A-GAIN", bold(9.0), dim);
         let kc = pos2(cx, t + knob_y);
         let kr = ui.interact(Rect::from_center_size(kc, vec2(26.0, 26.0)), ui.id().with("again"), Sense::click_and_drag());
         crate::icons_player::gain_knob(&p, kc, crate::player_ext::gain_angle(db), loaded);
@@ -828,7 +829,7 @@ fn deck_rows(app: &mut App, ui: &mut Ui, g: &TwoGeom, rows: &DeckRows, n: u8, is
             if killed {
                 p.rect_stroke(r, 2.0, Stroke::new(1.0_f32, BLUE), egui::StrokeKind::Inside);
             }
-            p.text(r.center(), Align2::CENTER_CENTER, *name, caps(8.8), WHITE.c());
+            p.write(r.center(), Align2::CENTER_CENTER, *name, caps(8.8), WHITE.c());
             if tip(resp, app, tipt).clicked() {
                 app.toggle_eq_kill(*band);
             }
@@ -842,8 +843,8 @@ fn deck_rows(app: &mut App, ui: &mut Ui, g: &TwoGeom, rows: &DeckRows, n: u8, is
     let (d1, d2, d3) = (mx1 - 372.5 - shift, mx1 - 231.5 - shift, mx1 - 175.5 - shift);
     if let Some(tr) = &track {
         let clip = p.with_clip_rect(Rect::from_min_max(pos2(mx0 + 49.0, y0 - 4.0), pos2(d1 - 8.0, y0 + 38.0)));
-        clip.text(pos2(mx0 + 49.5, y0 + 8.3), Align2::LEFT_CENTER, tr.display_title(), caps(16.2), WHITE.c());
-        clip.text(pos2(mx0 + 49.5, y0 + 28.7), Align2::LEFT_CENTER, &tr.artist, FontId::proportional(12.25), crate::ui_player::HDR_GREY.c());
+        clip.write(pos2(mx0 + 49.5, y0 + 8.3), Align2::LEFT_CENTER, tr.display_title(), caps(16.2), WHITE.c());
+        clip.write(pos2(mx0 + 49.5, y0 + 28.7), Align2::LEFT_CENTER, &tr.artist, FontId::proportional(12.25), crate::ui_player::HDR_GREY.c());
     }
     let ty = y0 + 28.0;
     for x in [d1, d2, d3] {
@@ -855,18 +856,18 @@ fn deck_rows(app: &mut App, ui: &mut Ui, g: &TwoGeom, rows: &DeckRows, n: u8, is
         let (dim_t, bright_t) = if loaded { (crate::ui_player::HDR_GREY.c(), WHITE.c()) } else { (gy(0x323232), gy(0x323232)) };
         let (c1, c2) = if app.prefs.time_remain { (bright_t, dim_t) } else { (dim_t, bright_t) };
         let (big, small) = split_time(if loaded { remain } else { 0.0 });
-        p.text(pos2(d1 + 22.0, ty), Align2::LEFT_CENTER, format!("-{big}.{small}"), FontId::proportional(12.0), c1);
+        p.write(pos2(d1 + 22.0, ty), Align2::LEFT_CENTER, format!("-{big}.{small}"), FontId::proportional(12.0), c1);
         let (big2, small2) = split_time(if loaded { pos } else { 0.0 });
-        p.text(pos2(d1 + 79.5, ty), Align2::LEFT_CENTER, format!("{big2}.{small2}"), FontId::proportional(12.0), c2);
+        p.write(pos2(d1 + 79.5, ty), Align2::LEFT_CENTER, format!("{big2}.{small2}"), FontId::proportional(12.0), c2);
         let hit = ui.interact(Rect::from_min_max(pos2(d1 + 4.0, y0 + 19.0), pos2(d2 - 4.0, y0 + 38.0)), ui.id().with("timesw"), Sense::click());
         if tip(hit, app, "Switch Time/Remain").clicked() {
             app.prefs.time_remain = !app.prefs.time_remain;
         }
     }
     if loaded {
-        p.text(pos2((d2 + d3) / 2.0, ty), Align2::CENTER_CENTER, app.result_key_label(), FontId::proportional(12.0), WHITE.c());
+        p.write(pos2((d2 + d3) / 2.0, ty), Align2::CENTER_CENTER, app.result_key_label(), FontId::proportional(12.0), WHITE.c());
         let b = app.effective_bpm();
-        p.text(pos2(d3 + 38.5, ty), Align2::CENTER_CENTER, if b > 0.0 { format!("{b:.2}") } else { "--.--".into() }, FontId::proportional(12.0), WHITE.c());
+        p.write(pos2(d3 + 38.5, ty), Align2::CENTER_CENTER, if b > 0.0 { format!("{b:.2}") } else { "--.--".into() }, FontId::proportional(12.0), WHITE.c());
     }
     let is_master = app.px.master == n;
     let sync_on = app.deck.x.beat_sync;
@@ -880,7 +881,7 @@ fn deck_rows(app: &mut App, ui: &mut Ui, g: &TwoGeom, rows: &DeckRows, n: u8, is
         let resp = ui.interact(r, ui.id().with("master"), Sense::click());
         p.rect_filled(r, 2.0, crate::ui_feel::hl(&resp, BG.c(), gy(0x1A1A1A)));
         p.rect_stroke(r, 2.0, Stroke::new(1.0_f32, if is_master { BLUE } else { OFF }), egui::StrokeKind::Inside);
-        p.text(r.center(), Align2::CENTER_CENTER, "MASTER", caps(8.8), WHITE.c());
+        p.write(r.center(), Align2::CENTER_CENTER, "MASTER", caps(8.8), WHITE.c());
         if tip(resp, app, "Click here to set this deck as a master for Sync.").clicked() {
             app.set_master();
         }
@@ -904,8 +905,8 @@ fn deck_rows(app: &mut App, ui: &mut Ui, g: &TwoGeom, rows: &DeckRows, n: u8, is
             app.key_shift_step(1);
         }
         if loaded {
-            p.text(pos2(mx1 - 136.5, ty), Align2::CENTER_CENTER, app.result_key_label(), bold(10.5), WHITE.c());
-            p.text(pos2(mx1 - 109.0, ty), Align2::CENTER_CENTER, crate::player_ext::shift_text(app.deck.x.key_shift), bold(10.5), WHITE.c());
+            p.write(pos2(mx1 - 136.5, ty), Align2::CENTER_CENTER, app.result_key_label(), bold(10.5), WHITE.c());
+            p.write(pos2(mx1 - 109.0, ty), Align2::CENTER_CENTER, crate::player_ext::shift_text(app.deck.x.key_shift), bold(10.5), WHITE.c());
             let mid = ui.interact(Rect::from_min_max(pos2(mx1 - 146.0, ty - 8.0), pos2(mx1 - 101.0, ty + 8.0)), ui.id().with("keyreset"), Sense::click());
             if tip(mid, app, "Key Reset:\nDouble click here to reset the key.").double_clicked() {
                 app.key_reset();
@@ -969,7 +970,7 @@ fn deck_rows(app: &mut App, ui: &mut Ui, g: &TwoGeom, rows: &DeckRows, n: u8, is
         let field = b(359.0, 66.0);
         let lresp = button(ui, field, "lbeat", "", if active { LOOP.gamma_multiply(0.7) } else { BTN.c() }, WHITE.c(), 11.0);
         // (The figures sit 1 pt above the field's middle: reference 05.)
-        p.text(field.center() - vec2(0.0, 1.0), Align2::CENTER_CENTER, beats_text(lb), FontId::proportional(11.0), WHITE.c());
+        p.write(field.center() - vec2(0.0, 1.0), Align2::CENTER_CENTER, beats_text(lb), FontId::proportional(11.0), WHITE.c());
         if tip(lresp, app, "Auto Beat Loop:\nSet/Reset Loop of displayed beat length.").clicked() {
             if active {
                 app.loop_exit();
@@ -1027,7 +1028,7 @@ fn deck_rows(app: &mut App, ui: &mut Ui, g: &TwoGeom, rows: &DeckRows, n: u8, is
         let bpm = app.effective_bpm();
         if loaded && bpm > 0.0 {
             // (2 pt left of the field's middle and 1 pt above it: reference 05.)
-            p.text(field.center() - vec2(2.0, 1.0), Align2::CENTER_CENTER, format!("{bpm:.2}"), FontId::proportional(11.0), if follower { hex(0x6FA8F5) } else { WHITE.c() });
+            p.write(field.center() - vec2(2.0, 1.0), Align2::CENTER_CENTER, format!("{bpm:.2}"), FontId::proportional(11.0), if follower { hex(0x6FA8F5) } else { WHITE.c() });
         }
         let resp = ui.interact(field, ui.id().with("tempofield"), Sense::click());
         if tip(resp, app, "Display the BPM of the track currently playing.\nClick here to enter a BPM value (within the Tempo Range) directly.").clicked() && loaded && bpm > 0.0 {
@@ -1088,8 +1089,8 @@ fn shared_controls(app: &mut App, ui: &mut Ui, g: &TwoGeom) {
     let (y0, y1) = (t + 162.0, t + 215.0);
     // (#989898 in reference 05.)
     let label = gy(0x989898);
-    p.text(pos2(cx, t + 150.0), Align2::CENTER_CENTER, "A", bold(10.0), label);
-    p.text(pos2(cx, t + if g.dual { 226.0 } else { 230.0 }), Align2::CENTER_CENTER, "B", bold(10.0), label);
+    p.write(pos2(cx, t + 150.0), Align2::CENTER_CENTER, "A", bold(10.0), label);
+    p.write(pos2(cx, t + if g.dual { 226.0 } else { 230.0 }), Align2::CENTER_CENTER, "B", bold(10.0), label);
     let rail = gy(0x323232);
     p.rect_filled(Rect::from_min_max(pos2(cx - 0.5, y0), pos2(cx + 0.5, y1)), 0.0, rail);
     p.rect_filled(Rect::from_min_max(pos2(cx - 12.0, y0), pos2(cx + 12.0, y0 + 1.0)), 0.0, rail);
@@ -1175,12 +1176,12 @@ pub fn simple_player(app: &mut App, ui: &mut Ui) {
     let (x_artist, x_time, x_key, x_bpm) = (x(640.0), x(1011.0), x(1168.0), x(1224.0));
     if let Some(tr) = &track {
         let clip = p.with_clip_rect(Rect::from_min_max(pos2(l + 120.0, t), pos2(x_artist - 8.0, t + 27.0)));
-        clip.text(pos2(l + 119.3, t + 16.3), Align2::LEFT_CENTER, tr.display_title(), caps(16.2), WHITE.c());
+        clip.write(pos2(l + 119.3, t + 16.3), Align2::LEFT_CENTER, tr.display_title(), caps(16.2), WHITE.c());
         let clip = p.with_clip_rect(Rect::from_min_max(pos2(x_artist, t), pos2(x_time - 8.0, t + 27.0)));
-        clip.text(pos2(x_artist + 16.5, t + 16.7), Align2::LEFT_CENTER, &tr.artist, FontId::proportional(12.25), crate::ui_player::HDR_GREY.c());
-        p.text(pos2((x_key + x_bpm) / 2.0 + 0.5, t + 16.2), Align2::CENTER_CENTER, tr.key_label(app.prefs.key_alnum), FontId::proportional(13.0), WHITE.c());
+        clip.write(pos2(x_artist + 16.5, t + 16.7), Align2::LEFT_CENTER, &tr.artist, FontId::proportional(12.25), crate::ui_player::HDR_GREY.c());
+        p.write(pos2((x_key + x_bpm) / 2.0 + 0.5, t + 16.2), Align2::CENTER_CENTER, tr.key_label(app.prefs.key_alnum), FontId::proportional(13.0), WHITE.c());
         let b = app.current_bpm();
-        p.text(pos2(x(1263.0), t + 16.2), Align2::CENTER_CENTER, if b > 0.0 { format!("{b:.2}") } else { "--.--".into() }, FontId::proportional(13.0), WHITE.c());
+        p.write(pos2(x(1263.0), t + 16.2), Align2::CENTER_CENTER, if b > 0.0 { format!("{b:.2}") } else { "--.--".into() }, FontId::proportional(13.0), WHITE.c());
     }
     for dx in [x_artist, x_time, x_key, x_bpm] {
         p.rect_filled(Rect::from_min_max(pos2(dx.floor(), t + 8.0), pos2(dx.floor() + 1.0, t + 24.5)), 0.0, OFF);
@@ -1191,11 +1192,11 @@ pub fn simple_player(app: &mut App, ui: &mut Ui) {
     let (c1, c2) = if app.prefs.time_remain { (bright_t, dim_t) } else { (dim_t, bright_t) };
     let ty = t + 15.4;
     let (big, small) = split_time(if loaded { remain } else { 0.0 });
-    let tr = p.text(pos2(x_time + 20.5, ty), Align2::LEFT_CENTER, format!("-{big}"), FontId::proportional(15.0), c1);
-    p.text(pos2(tr.max.x, ty + 1.4), Align2::LEFT_CENTER, format!(".{small}"), FontId::proportional(11.5), c1);
+    let tr = p.write(pos2(x_time + 20.5, ty), Align2::LEFT_CENTER, format!("-{big}"), FontId::proportional(15.0), c1);
+    p.write(pos2(tr.max.x, ty + 1.4), Align2::LEFT_CENTER, format!(".{small}"), FontId::proportional(11.5), c1);
     let (big2, small2) = split_time(if loaded { pos } else { 0.0 });
-    let er = p.text(pos2(x_time + 89.0, ty), Align2::LEFT_CENTER, &big2, FontId::proportional(15.0), c2);
-    p.text(pos2(er.max.x, ty + 1.4), Align2::LEFT_CENTER, format!(".{small2}"), FontId::proportional(11.5), c2);
+    let er = p.write(pos2(x_time + 89.0, ty), Align2::LEFT_CENTER, &big2, FontId::proportional(15.0), c2);
+    p.write(pos2(er.max.x, ty + 1.4), Align2::LEFT_CENTER, format!(".{small2}"), FontId::proportional(11.5), c2);
     let hit = ui.interact(Rect::from_min_max(pos2(x_time, t + 6.0), pos2(x_key, t + 27.0)), ui.id().with("timesw"), Sense::click());
     if tip(hit, app, "Switch Time/Remain").clicked() {
         app.prefs.time_remain = !app.prefs.time_remain;

@@ -11,6 +11,7 @@
 //! below; each acts on the active deck (`App::with_deck` for another).
 
 use crate::app::*;
+use crate::c_text::Texts;
 use crate::model::*;
 use eframe::egui;
 use serde::{Deserialize, Serialize};
@@ -1479,7 +1480,7 @@ pub fn sync_rate_hook(app: &mut App, ui: &mut egui::Ui, n: u8, sync_btn: egui::R
     let resp = ui.interact(r, ui.id().with(("syncrate", n)), Sense::click());
     let out = app.deck.x.dk.out_of_range;
     ui.painter().rect_filled(r, 1.0, crate::ui_feel::hl(&resp, crate::theme::gy(0x282828), crate::theme::gy(0x323232)));
-    ui.painter().text(r.center(), Align2::CENTER_CENTER, app.sync_rate_label(), crate::theme::caps(7.5), if out { crate::theme::gy(0x646464) } else { crate::theme::hex(0xFFFF64) });
+    ui.painter().write(r.center(), Align2::CENTER_CENTER, app.sync_rate_label(), crate::theme::caps(7.5), if out { crate::theme::gy(0x646464) } else { crate::theme::hex(0xFFFF64) });
     if resp.on_hover_text("Sync rate: follow the master at half, the same or double its tempo.").clicked() {
         app.sync_rate_toggle();
     }
@@ -1504,7 +1505,7 @@ pub fn again_hook(app: &mut App, ui: &mut egui::Ui, n: u8, knob_c: egui::Pos2, l
     let panel = crate::theme::gy(0x1E1E1E);
     p.rect_filled(Rect::from_center_size(knob_c, vec2(26.0, 26.0)), 0.0, panel);
     p.rect_filled(lr, 0.0, panel);
-    p.text(label_c, Align2::CENTER_CENTER, "A-GAIN", crate::theme::caps(8.0), orange);
+    p.write(label_c, Align2::CENTER_CENTER, "A-GAIN", crate::theme::caps(8.0), orange);
     let loaded = app.deck_of(n).track.is_some();
     let db = app.with_deck(n, |a| a.gain_db());
     let pos = again_pos(db);

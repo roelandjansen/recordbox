@@ -28,6 +28,7 @@
 //! in the chosen waveform colour), the small rotary knob's look, the level meter's scale.
 
 use crate::app::*;
+use crate::c_text::Texts;
 use crate::groove::{self, DECKS, ROWS, SLOTS};
 use crate::theme::*;
 use crate::ui_kit as kit;
@@ -163,7 +164,7 @@ fn outline_button(ui: &mut Ui, r: Rect, id: impl std::hash::Hash, label: &str, o
     let (a, hot) = feedback(&resp, true);
     let p = ui.painter();
     p.rect_stroke(r, 2.0, Stroke::new(1.0_f32, fade(if on { BLUE.c() } else { OUTLINE.c() }, a)), egui::StrokeKind::Inside);
-    p.text(r.center(), Align2::CENTER_CENTER, label, font, fade(WHITE.c(), a));
+    p.write(r.center(), Align2::CENTER_CENTER, label, font, fade(WHITE.c(), a));
     if hot > 0.0 {
         p.rect_filled(r, 2.0, crate::motion::fade(Color32::from_white_alpha(26), hot));
     }
@@ -294,7 +295,7 @@ fn panel(app: &mut App, ui: &mut Ui, r: Rect, deck: usize) {
     if tip(outline_button(ui, at(72, 30, 60, 18), "multi", "MULTI", set.multi, caps(9.0)), app, "DRUM SWAP MULTI MODE:\nPlays multiple DRUM SWAP SLOTs.").clicked() {
         app.groove_set_multi(deck, true);
     }
-    p.text(at(v9 + 132, 30, 33, 18).left_center(), Align2::LEFT_CENTER, "GAIN", caps(9.0), WHITE.c());
+    p.write(at(v9 + 132, 30, 33, 18).left_center(), Align2::LEFT_CENTER, "GAIN", caps(9.0), WHITE.c());
     let (gv, gresp) = small_knob(ui, at(v9 + 165, 30, 18, 18), "gain", app.gc.gain[deck], true);
     if let Some(v) = gv {
         app.gc.gain[deck] = v;
@@ -330,7 +331,7 @@ fn panel(app: &mut App, ui: &mut Ui, r: Rect, deck: usize) {
     if lit {
         p.rect_stroke(name_r, round_l, Stroke::new(1.0_f32, BLUE), egui::StrokeKind::Inside);
     }
-    p.with_clip_rect(name_r).text(name_r.center(), Align2::CENTER_CENTER, groove::RFX_NAMES[kind], caps(9.0), WHITE.c());
+    p.with_clip_rect(name_r).write(name_r.center(), Align2::CENTER_CENTER, groove::RFX_NAMES[kind], caps(9.0), WHITE.c());
     if let Some(c) = crate::ui_feel::hover_fill_if(&nresp, !lit, Color32::from_white_alpha(26)) {
         p.rect_filled(name_r, round_l, c);
     }
@@ -365,7 +366,7 @@ fn panel(app: &mut App, ui: &mut Ui, r: Rect, deck: usize) {
             app.groove_fx_beat_step(deck, dir);
         }
     }
-    p.text(Rect::from_min_max(dn.right_top(), up.left_bottom()).center(), Align2::CENTER_CENTER, groove::beat_text(beat), caps(10.0), WHITE.c());
+    p.write(Rect::from_min_max(dn.right_top(), up.left_bottom()).center(), Align2::CENTER_CENTER, groove::beat_text(beat), caps(10.0), WHITE.c());
 }
 
 /// The scripted run holds the release FX without a pointer on it (see `shot_events`).
@@ -435,7 +436,7 @@ fn slot(app: &mut App, ui: &mut Ui, r: Rect, deck: usize, idx: usize, st: groove
             p.rect_filled(Rect::from_min_size(pos2(body.min.x, r.max.y - 2.0), vec2(body.width() * st.progress.clamp(0.0, 1.0), 2.0)), 0.0, GREEN);
         }
         if let (true, Some(s)) = (app.prefs.groove.show_title, info.as_ref()) {
-            p.with_clip_rect(Rect::from_min_max(pos2(r.min.x + 4.0, r.min.y), body.max)).text(pos2(r.min.x + 4.0, r.min.y + 8.0), Align2::LEFT_CENTER, &s.name, bold(9.0), WHITE.c());
+            p.with_clip_rect(Rect::from_min_max(pos2(r.min.x + 4.0, r.min.y), body.max)).write(pos2(r.min.x + 4.0, r.min.y + 8.0), Align2::LEFT_CENTER, &s.name, bold(9.0), WHITE.c());
         }
     } else {
         // Play (stop while it plays), Eject, the slot's GAIN, BPM | beats.
@@ -476,9 +477,9 @@ fn slot(app: &mut App, ui: &mut Ui, r: Rect, deck: usize, idx: usize, st: groove
             let bpm_r = Rect::from_min_size(pos2(r.max.x - 35.0, r.min.y + 4.0), vec2(17.0, 11.0));
             let beat_r = Rect::from_min_size(pos2(r.max.x - 15.0, r.min.y + 4.0), vec2(12.0, 11.0));
             if s.bpm > 0.0 {
-                p.text(bpm_r.center(), Align2::CENTER_CENTER, format!("{:.0}", s.bpm), bold(9.0), WHITE.c());
+                p.write(bpm_r.center(), Align2::CENTER_CENTER, format!("{:.0}", s.bpm), bold(9.0), WHITE.c());
                 p.line_segment([pos2(r.max.x - 15.5, r.min.y + 5.0), pos2(r.max.x - 15.5, r.min.y + 14.0)], Stroke::new(1.0_f32, WHITE));
-                p.text(beat_r.center(), Align2::CENTER_CENTER, format!("{beats}"), bold(9.0), WHITE.c());
+                p.write(beat_r.center(), Align2::CENTER_CENTER, format!("{beats}"), bold(9.0), WHITE.c());
             }
             let info_resp = ui.interact(Rect::from_min_max(bpm_r.min, beat_r.max), ui.id().with(("slotinfo", idx)), Sense::hover());
             info_resp.on_hover_text(format!("Track title: {}\nBPM: {:.0}\nNumber of beats: {:2}", s.name, s.bpm, beats));
@@ -746,7 +747,7 @@ pub fn capture_buttons(app: &mut App, ui: &mut Ui, o: Pos2, waves_h: f32) {
     let resp = ui.interact(lr, ui.id().with("gccaplen"), Sense::click());
     let (a, hot) = feedback(&resp, true);
     p.rect_stroke(lr, 2.0, Stroke::new(1.0_f32, fade(gy(0x646464), a)), egui::StrokeKind::Inside);
-    p.text(lr.center() - vec2(0.5, 0.5), Align2::CENTER_CENTER, format!("{}", app.gc.capture_len), FontId::proportional(8.0), fade(WHITE.c(), a));
+    p.write(lr.center() - vec2(0.5, 0.5), Align2::CENTER_CENTER, format!("{}", app.gc.capture_len), FontId::proportional(8.0), fade(WHITE.c(), a));
     icon(app, &p, "caplen", Rect::from_min_size(lr.min + vec2(10.0, 11.0), vec2(3.0, 2.0)), fade(WHITE.c(), a));
     if hot > 0.0 {
         p.rect_filled(lr, 2.0, crate::motion::fade(Color32::from_white_alpha(26), hot));
