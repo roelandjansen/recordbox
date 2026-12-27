@@ -25,7 +25,21 @@ pub fn dump(ctx: &egui::Context, path: &str) {
             }
         }
     });
+    DRAWN.with_borrow(|(of, list)| {
+        for (id, r, color, text) in list.iter().filter(|_| *of == ctx.cumulative_pass_nr()) {
+            line(id, *r, *color, text, &mut out);
+        }
+    });
     let _ = std::fs::write(path, out);
+}
+
+fn line(id: &egui::LayerId, r: egui::Rect, color: egui::Color32, text: &str, out: &mut String) {
+    if r.width() < 1.0 || r.height() < 1.0 || text.trim().is_empty() {
+        return;
+    }
+    let [r8, g8, b8, a8] = color.to_srgba_unmultiplied();
+    let text: String = text.chars().map(|ch| if ch == '\t' || ch == '\n' { ' ' } else { ch }).take(60).collect();
+    out.push_str(&format!("{}\t{:.1}\t{:.1}\t{:.1}\t{:.1}\t#{r8:02X}{g8:02X}{b8:02X}{a8:02X}\t{text}\n", id.short_debug_format(), r.min.x, r.min.y, r.max.x, r.max.y));
 }
 
 fn collect(shape: &egui::Shape, clip: egui::Rect, id: &egui::LayerId, out: &mut String) {
@@ -33,16 +47,34 @@ fn collect(shape: &egui::Shape, clip: egui::Rect, id: &egui::LayerId, out: &mut 
         egui::Shape::Vec(v) => v.iter().for_each(|s| collect(s, clip, id, out)),
         egui::Shape::Text(t) => {
             let r = t.galley.rect.translate(t.pos.to_vec2()).intersect(clip);
-            if r.width() < 1.0 || r.height() < 1.0 || t.galley.text().trim().is_empty() {
-                return;
-            }
             let sec = t.galley.job.sections.first().map(|s| s.format.color).unwrap_or(t.fallback_color);
             let c = t.override_text_color.unwrap_or(if sec == egui::Color32::PLACEHOLDER { t.fallback_color } else { sec });
-            let c = c.gamma_multiply(t.opacity_factor);
-            let [r8, g8, b8, a8] = c.to_srgba_unmultiplied();
-            let text: String = t.galley.text().chars().map(|ch| if ch == '\t' || ch == '\n' { ' ' } else { ch }).take(60).collect();
-            out.push_str(&format!("{}\t{:.1}\t{:.1}\t{:.1}\t{:.1}\t#{r8:02X}{g8:02X}{b8:02X}{a8:02X}\t{text}\n", id.short_debug_format(), r.min.x, r.min.y, r.max.x, r.max.y));
+            line(id, r, c.gamma_multiply(t.opacity_factor), t.galley.text(), out);
         }
         _ => {}
     }
+}
+
+/// A text that C draws: (its layer, where, clipped, its colour, the text).
+type Drawn = (egui::LayerId, egui::Rect, egui::Color32, String);
+thread_local! { static DRAWN: std::cell::RefCell<(u64, Vec<Drawn>)> = const { std::cell::RefCell::new((0, Vec::new())) }; }
+
+pub fn wanted() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("PREPDECK_CONTRAST").is_some())
+}
+
+/// egui gets only triangles of the texts that C draws, so these are told here.
+pub fn note(p: &egui::Painter, r: egui::Rect, color: egui::Color32, text: &str) {
+    if !wanted() {
+        return;
+    }
+    let pass = p.ctx().cumulative_pass_nr();
+    DRAWN.with_borrow_mut(|(of, list)| {
+        if *of != pass {
+            *of = pass;
+            list.clear();
+        }
+        list.push((p.layer_id(), r.intersect(p.clip_rect()), color, text.to_owned()));
+    });
 }

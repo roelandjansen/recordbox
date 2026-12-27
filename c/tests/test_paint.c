@@ -4,6 +4,7 @@
 #include <stdio.h>
 
 #include "../ui/controls.h"
+#include "../ui/theme.h"
 
 static int failures;
 
@@ -118,10 +119,10 @@ static void test_colors(void)
 	for (uint32_t v = 0; v < 256; v++) {
 		const uint32_t rgb = v << 16 | v << 8 | v;
 
-		CHECK(color_same(color_gray(rgb, false), color_rgb(rgb)));
-		CHECK(color_gray(rgb, true).a == 255);
+		CHECK(color_same(theme_gray(rgb, false), color_rgb(rgb)));
+		CHECK(theme_gray(rgb, true).a == 255);
 	}
-	CHECK(color_same(color_gray(0x1e1e1e, true), color_rgb(0xf0f0f0)) && color_same(color_gray(0x1473eb, true), color_rgb(0x1473eb)));
+	CHECK(color_same(theme_gray(0x1e1e1e, true), color_rgb(0xf0f0f0)) && color_same(theme_gray(0x1473eb, true), color_rgb(0x1473eb)));
 }
 
 static void test_controls(void)

@@ -3,9 +3,9 @@
 //!
 //! A themed colour is a [`Tc`]: its Dark and its Light value. The appearance is one flag
 //! ([`is_light`]), set once per frame by [`sync`]; `Tc::c()` picks the value, so reading a
-//! token costs a load and a select and Dark gets exactly the values it had before. Light
+//! token costs a load and a select. The flag and all shared values are in C (c/ui/theme.h, theme_list.h). Light
 //! values come from rekordbox's colour table (`colorTheme::colorThemeColourId`, 306 ids,
-//! `checks/re-7.2.19/preferences-skins-colours.tsv`); each token names the id it was matched to
+//! `checks/re-7.2.19/preferences-skins-colours.tsv`); docs/theme.md names the id of each token
 //! (`checks/ui-compare/light-2026-11-28/colour-inventory.tsv` has every site). Colours rekordbox
 //! keeps in both appearances (waveforms, hot cues, the accent blue, selection) are `fixed`.
 
@@ -17,12 +17,23 @@ pub const fn hex(v: u32) -> Color32 {
     Color32::from_rgb((v >> 16) as u8, (v >> 8) as u8, v as u8)
 }
 
-static LIGHT: AtomicBool = AtomicBool::new(false);
+extern "C" {
+    /// In c/ui/theme.c.
+    #[link_name = "theme_light"]
+    static LIGHT: AtomicBool;
+}
+// C has it as an atomic_bool.
+const _: () = assert!(size_of::<AtomicBool>() == 1);
+
+fn light_flag() -> &'static AtomicBool {
+    // SAFETY: a value of C, which is only used as an atomic one there too.
+    unsafe { &LIGHT }
+}
 
 /// The Light appearance is drawn this frame.
 #[inline(always)]
 pub fn is_light() -> bool {
-    LIGHT.load(Relaxed)
+    light_flag().load(Relaxed)
 }
 
 /// A themed colour: `.0` in Dark, `.1` in Light.
@@ -122,12 +133,12 @@ impl PartialEq<Tc> for Color32 {
 pub struct DarkScope(bool);
 
 pub fn dark_scope(on: bool) -> DarkScope {
-    DarkScope(if on { LIGHT.swap(false, Relaxed) } else { is_light() })
+    DarkScope(if on { light_flag().swap(false, Relaxed) } else { is_light() })
 }
 
 impl Drop for DarkScope {
     fn drop(&mut self) {
-        LIGHT.store(self.0, Relaxed);
+        light_flag().store(self.0, Relaxed);
     }
 }
 
@@ -135,7 +146,7 @@ impl Drop for DarkScope {
 /// in Dark whatever the setting (`MainComponent::changeModeToEdit` 0x10098865c), and applies a
 /// change at once, without a restart (`MainComponent::replaceCustomColorTheme` 0x100975dbc).
 pub fn sync(ctx: &egui::Context, light: bool) {
-    if LIGHT.swap(light, Relaxed) != light {
+    if light_flag().swap(light, Relaxed) != light {
         let mut style = (*ctx.style()).clone();
         visuals(&mut style.visuals);
         ctx.set_style(style);
@@ -154,25 +165,11 @@ pub const fn ramp(v: u32) -> u32 {
     if hi - lo > 6 {
         return v;
     }
-    match (r + g + b) / 3 {
-        0x00..=0x07 => 0xFFFFFF, // #000000: #FFFFFF 18/33
-        0x08..=0x14 => 0xFFFFFF, // #0F0F0F: #FFFFFF 5/9
-        0x15..=0x1B => 0xFFFFFF, // #191919: #FFFFFF 6/12
-        0x1C..=0x23 => 0xF0F0F0, // #1E1E1E: #F0F0F0 10/11
-        0x24..=0x2D => 0xC8C8C8, // #282828: #C8C8C8 14/16
-        0x2E..=0x3F => 0xBEBEBE, // #323232: #BEBEBE 11/40 (#C8C8C8 10)
-        0x40..=0x4F => 0xC8C8C8, // #4B4B4B: #C8C8C8 2/5
-        0x50..=0x5C => 0x787878, // #555555: #787878 2/5 (#646464 2)
-        0x5D..=0x6E => 0x000000, // #646464: #000000 10/19
-        0x6F..=0x79 => 0x787878, // #787878: #787878 1/1
-        0x7A..=0x81 => 0x000000, // #7D7D7D: #000000 7/10
-        0x82..=0x8E => 0x000000, // #878787: #000000 8/9
-        0x8F..=0x9A => 0x000000, // #969696: #000000 8/14
-        0x9B..=0xA4 => 0x000000, // #A0A0A0: #000000 4/4
-        0xA5..=0xB8 => 0x9B9B9B, // #AAAAAA: #9B9B9B 2/2
-        0xB9..=0xD4 => 0x323232, // #C8C8C8: #323232 1/2 (#C8C8C8 1)
-        _ => 0x000000,           // #E1E1E1, #F0F0F0, #FFFFFF: #000000 1/1, 1/1, 44/56
+    let (grey, mut i) = ((r + g + b) / 3, 0);
+    while grey > GREYS[i].0 {
+        i += 1;
     }
+    GREYS[i].1
 }
 
 const fn min3(a: u32, b: u32, c: u32) -> u32 {
@@ -196,78 +193,16 @@ pub fn gy(v: u32) -> Color32 {
     gr(v).c()
 }
 
-// ---- The palette. Dark values are what recordbox drew before the Light appearance; the
-// Light value is the one rekordbox's table gives the colour id named (D = dark, L = light).
+// ---- The palette and the sizes, from c/ui/theme_list.h (see build.rs).
 
-/// Panel background: id 0x03000008 (`PlayerPanelL::paint`, `BrowseBasicView::paint`, 83
-/// users) D #000000 L #FFFFFF.
-pub const BG: Tc = tc(0x000000, 0xFFFFFF);
-/// Preferences' category and tab labels (not selected): `PreferenceCategoryComponent::
-/// lookAndFeelChanged` 0x10136e690 sets 0x0300011A, L #000000 (D: recordbox's measured #AAAAAA;
-/// the table has #646464); selected labels are 0x03000119, white in both (ON_ACCENT).
-pub const PREF_CAT: Tc = tc(0xAAAAAA, 0x000000);
-/// Labels of the information window: `browse::InfoComponent::InfoComponent` sets 0x01000284,
-/// L #000000 (D: recordbox's #AAAAAA).
-pub const INFO_LBL: Tc = tc(0xAAAAAA, 0x000000);
-/// The header bar (mode, layout, panel toggles, clock): 0x0300002D, the colour
-/// `MainComponent::paint` 0x100961ef0 sets last, D #0F0F0F L #F0F0F0.
-pub const HEADER: Tc = tc(0x0F0F0F, 0xF0F0F0);
-/// Text fields of the browser (search): 0x030000D4 (`browse::SearchFilter::SearchFilter`)
-/// L #E1E1E1; its Dark value is transparent over recordbox's black field.
-pub const FIELD: Tc = tc(0x000000, 0xE1E1E1);
-/// A sampler slot's face: 0x030000B1 (`SamplerControlComp::paint`) D #000000 L #FFFFFF.
-pub const SLOT: Tc = tc(0x000000, 0xFFFFFF);
-/// Even list rows: 0x030000CA (`browse::ListViewer::paintRowBackground`) D #0F0F0F L #FFFFFF.
-pub const BG1: Tc = tc(0x0F0F0F, 0xFFFFFF);
-/// Item / odd row / pane background: 0x03000009 (242 users, Preferences items, browser panes)
-/// and 0x030000CB (odd list rows) D #1E1E1E L #F0F0F0.
-pub const BG2: Tc = tc(0x1E1E1E, 0xF0F0F0);
-/// Button face (off): 0x03000012 (`TrackListHeader`, `AttributeFilterList`, `AuthButton`)
-/// D #282828 L #C8C8C8.
-pub const BTN: Tc = tc(0x282828, 0xC8C8C8);
-/// Frames, scroll thumbs, filter buttons: 0x03000011 (`BrowseInfoView`, `BrowseMytagFilter`,
-/// `ResetColumnFilterButton`) D #323232 L #C8C8C8.
-pub const SCROLL: Tc = tc(0x323232, 0xC8C8C8);
-/// Dim / disabled text and glyphs: 0x03000021 ("Not Loaded.") D #646464 L #646464.
-pub const OFF: Tc = tc(0x646464, 0x646464);
-/// Secondary text: 0x01000284 (68 users) D #969696 L #000000.
-pub const DIM: Tc = tc(0x969696, 0x000000);
-/// Captions ("BPM"): 0x030000A3 D #AAAAAA L #9B9B9B.
-pub const DIM2: Tc = tc(0xAAAAAA, 0x9B9B9B);
-/// Body text: 0x0300009D D #F0F0F0 L #000000.
-pub const TEXT: Tc = tc(0xF0F0F0, 0x000000);
-/// Text and glyphs: 0x0300000B (404 users) D #FFFFFF L #000000.
-pub const WHITE: Tc = tc(0xFFFFFF, 0x000000);
-/// White that stays white (on the accent blue, on coloured pads): 0x03000064 D/L #FFFFFF.
-pub const ON_ACCENT: Tc = fixed(0xFFFFFF);
-/// The accent blue (0x03000015, 0x03000023, …: the same in both).
-pub const BLUE: Tc = fixed(0x1473EB);
-pub const BEAT_BLUE: Tc = fixed(0x007DE1);
-/// Selected row in rekordbox's browser (tree and track list), sampled from the references.
-/// Not themed: `ListViewer::paintRowBackground` fills selected rows with fixed constants.
-pub const ROW_SEL: Tc = fixed(0x294C6A);
-/// Lit source tile / "Tree View" button in the browser.
-pub const TILE_ON: Tc = fixed(0x1473EB);
-/// Behind the waveforms: black in both appearances (`PlayerWaveView::paint` 0x100c8f978 fills
-/// `Colour(0, 0, 0)`; EXPORT's `PlayerPanelL::paint` 0x102282eb4 fills the waveform rectangle
-/// with `Colours::black`, the rest of the player is 0x03000008).
-pub const WAVE_BG: Tc = fixed(0x000000);
-/// The zoom buttons' strip over the waveform: 0x01000900 (`WaveViewArea::ZoomControlView::paint`
-/// 0x100c96f7c) D #000000 in recordbox (#0F0F0F in the table) L #FFFFFF.
-pub const ZOOM_BG: Tc = tc(0x000000, 0xFFFFFF);
-/// rekordbox's tree glyph grey (skins: rgb 160): 0x03000025 (`BrowseTreeShortcut::createIcon`)
-/// D #A0A0A0 L #000000.
-pub const TREE_ICON: Tc = tc(0xA0A0A0, 0x000000);
-pub const CUE_ORANGE: Color32 = hex(0xFFB937);
-pub const PLAY_GREEN: Color32 = hex(0x2DD728);
-pub const CUE_MARK: Color32 = hex(0xF8A030);
-pub const LOOP: Color32 = hex(0xFF8205);
-pub const BAR_RED: Color32 = hex(0xFF0000);
-pub const CAUTION_BG: Color32 = hex(0x571718);
-pub const CAUTION_TX: Color32 = hex(0xE04848);
-pub const WAVE_LOW: Color32 = hex(0x0055E1);
-pub const WAVE_MID: Color32 = hex(0xFFA202);
-pub const WAVE_HIGH: Color32 = hex(0xF4EAD5);
+// (Some are only for C so far.)
+#[allow(dead_code)]
+mod list {
+    use super::{hex, tc, Tc};
+    use eframe::egui::Color32;
+    include!(concat!(env!("OUT_DIR"), "/theme_list.rs"));
+}
+pub use list::*;
 
 pub fn label_color(i: u8) -> Color32 {
     let c = crate::model::COLOR_RGB[(i as usize).min(8)];
@@ -339,32 +274,19 @@ pub fn apply(ctx: &egui::Context) {
     let mut style = (*ctx.style()).clone();
     use egui::{FontFamily::Proportional, FontId, TextStyle};
     style.text_styles = [
-        (TextStyle::Small, FontId::new(10.0, Proportional)),
-        (TextStyle::Body, FontId::new(12.0, Proportional)),
-        (TextStyle::Button, FontId::new(12.0, Proportional)),
-        (TextStyle::Heading, FontId::new(16.0, Proportional)),
-        (TextStyle::Monospace, FontId::new(12.0, egui::FontFamily::Monospace)),
+        (TextStyle::Small, FontId::new(TEXT_SMALL, Proportional)),
+        (TextStyle::Body, FontId::new(TEXT_BODY, Proportional)),
+        (TextStyle::Button, FontId::new(TEXT_BODY, Proportional)),
+        (TextStyle::Heading, FontId::new(TEXT_HEADING, Proportional)),
+        (TextStyle::Monospace, FontId::new(TEXT_BODY, egui::FontFamily::Monospace)),
     ]
     .into();
     visuals(&mut style.visuals);
-    style.spacing.item_spacing = egui::vec2(6.0, 4.0);
-    style.spacing.button_padding = egui::vec2(8.0, 3.0);
-    style.spacing.scroll.bar_width = 8.0;
+    style.spacing.item_spacing = egui::vec2(GAP_X, GAP_Y);
+    style.spacing.button_padding = egui::vec2(BUTTON_PAD_X, BUTTON_PAD_Y);
+    style.spacing.scroll.bar_width = SCROLL_BAR;
     ctx.set_style(style);
 }
-
-/// Hovered item of egui's own widgets (menu and list items): `PopupMenu::highlightedBackground`
-/// 0x01000900, L #FFFFFF.
-pub const HOVER: Tc = tc(0x3A3A3A, 0xFFFFFF);
-/// egui's window outline. L: no JUCE id; #BEBEBE, the table's light value for the #323232
-/// frames (0x03000030).
-pub const WIN_EDGE: Tc = tc(0x3A3A3A, 0xBEBEBE);
-/// egui's scroll bar track and text field: `ScrollBar::backgroundColourId` 0x01000300 (and the
-/// browser's search field 0x030000D4), L #E1E1E1.
-pub const EXTREME: Tc = tc(0x000000, 0xE1E1E1);
-/// egui's scroll bar thumb and plain button face: `ScrollBar::thumbColourId` 0x01000400,
-/// L #969696.
-pub const THUMB: Tc = tc(0x282828, 0x969696);
 
 /// egui's own widget colours for the appearance drawn now.
 fn visuals(v: &mut egui::Visuals) {
@@ -421,5 +343,96 @@ mod tests {
         assert_eq!(t.pick(false), hex(0x101010));
         assert_eq!(t.pick(true), hex(0xEEEEEE));
         assert_eq!(WAVE_BG.pick(true), hex(0x000000));
+    }
+
+    /// The colours before they were in c/ui/theme_list.h.
+    #[test]
+    fn colours_are_the_old_ones() {
+        #[rustfmt::skip]
+        let old = [
+            (BG, tc(0x000000, 0xFFFFFF)),
+            (PREF_CAT, tc(0xAAAAAA, 0x000000)),
+            (INFO_LBL, tc(0xAAAAAA, 0x000000)),
+            (HEADER, tc(0x0F0F0F, 0xF0F0F0)),
+            (FIELD, tc(0x000000, 0xE1E1E1)),
+            (SLOT, tc(0x000000, 0xFFFFFF)),
+            (BG1, tc(0x0F0F0F, 0xFFFFFF)),
+            (BG2, tc(0x1E1E1E, 0xF0F0F0)),
+            (BTN, tc(0x282828, 0xC8C8C8)),
+            (SCROLL, tc(0x323232, 0xC8C8C8)),
+            (OFF, tc(0x646464, 0x646464)),
+            (DIM, tc(0x969696, 0x000000)),
+            (DIM2, tc(0xAAAAAA, 0x9B9B9B)),
+            (TEXT, tc(0xF0F0F0, 0x000000)),
+            (WHITE, tc(0xFFFFFF, 0x000000)),
+            (ON_ACCENT, fixed(0xFFFFFF)),
+            (BLUE, fixed(0x1473EB)),
+            (BEAT_BLUE, fixed(0x007DE1)),
+            (ROW_SEL, fixed(0x294C6A)),
+            (TILE_ON, fixed(0x1473EB)),
+            (WAVE_BG, fixed(0x000000)),
+            (ZOOM_BG, tc(0x000000, 0xFFFFFF)),
+            (TREE_ICON, tc(0xA0A0A0, 0x000000)),
+            (Tc(CUE_ORANGE, CUE_ORANGE), fixed(0xFFB937)),
+            (Tc(PLAY_GREEN, PLAY_GREEN), fixed(0x2DD728)),
+            (Tc(CUE_MARK, CUE_MARK), fixed(0xF8A030)),
+            (Tc(LOOP, LOOP), fixed(0xFF8205)),
+            (Tc(BAR_RED, BAR_RED), fixed(0xFF0000)),
+            (Tc(CAUTION_BG, CAUTION_BG), fixed(0x571718)),
+            (Tc(CAUTION_TX, CAUTION_TX), fixed(0xE04848)),
+            (Tc(WAVE_LOW, WAVE_LOW), fixed(0x0055E1)),
+            (Tc(WAVE_MID, WAVE_MID), fixed(0xFFA202)),
+            (Tc(WAVE_HIGH, WAVE_HIGH), fixed(0xF4EAD5)),
+            (HOVER, tc(0x3A3A3A, 0xFFFFFF)),
+            (WIN_EDGE, tc(0x3A3A3A, 0xBEBEBE)),
+            (EXTREME, tc(0x000000, 0xE1E1E1)),
+            (THUMB, tc(0x282828, 0x969696)),
+            (READOUT_BG, tc(0x242424, 0xFFFFFF)),
+            (READOUT_EDGE, tc(0x4A4A4A, 0xA0A0A0)),
+            (READOUT_TX, tc(0xFFFFFF, 0x000000)),
+            (ROW_HOVER, tc(0x232323, 0xE6E6E6)),
+            (DROP_WASH, tc(0x1473EB, 0x1473EB)),
+            (SHADOW, tc(0x000000, 0x000000)),
+            (GUIDE, tc(0x1473EB, 0x1473EB)),
+            (FOCUS_RING, tc(0x3C8CFF, 0x1473EB)),
+            (CARET, tc(0xC0DEFF, 0x00537D)),
+            (SEP, tc(0x323232, old_ramp(0x323232))),
+            (GREY, tc(0x969696, old_ramp(0x969696))),
+            (ARROW, tc(0x878787, old_ramp(0x878787))),
+        ];
+        for (i, (now, before)) in old.into_iter().enumerate() {
+            assert_eq!((now.0, now.1), (before.0, before.1), "colour {i}");
+        }
+        for v in (0..=0xFFFFFFu32).step_by(7).chain((0..256).map(|g| g * 0x010101)) {
+            assert_eq!(ramp(v), old_ramp(v), "{v:06x}");
+        }
+    }
+
+    const fn old_ramp(v: u32) -> u32 {
+        let (r, g, b) = ((v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF);
+        let (lo, hi) = (min3(r, g, b), max3(r, g, b));
+        // (Near-greys such as #242427 count as the grey of their mean.)
+        if hi - lo > 6 {
+            return v;
+        }
+        match (r + g + b) / 3 {
+            0x00..=0x07 => 0xFFFFFF, // #000000: #FFFFFF 18/33
+            0x08..=0x14 => 0xFFFFFF, // #0F0F0F: #FFFFFF 5/9
+            0x15..=0x1B => 0xFFFFFF, // #191919: #FFFFFF 6/12
+            0x1C..=0x23 => 0xF0F0F0, // #1E1E1E: #F0F0F0 10/11
+            0x24..=0x2D => 0xC8C8C8, // #282828: #C8C8C8 14/16
+            0x2E..=0x3F => 0xBEBEBE, // #323232: #BEBEBE 11/40 (#C8C8C8 10)
+            0x40..=0x4F => 0xC8C8C8, // #4B4B4B: #C8C8C8 2/5
+            0x50..=0x5C => 0x787878, // #555555: #787878 2/5 (#646464 2)
+            0x5D..=0x6E => 0x000000, // #646464: #000000 10/19
+            0x6F..=0x79 => 0x787878, // #787878: #787878 1/1
+            0x7A..=0x81 => 0x000000, // #7D7D7D: #000000 7/10
+            0x82..=0x8E => 0x000000, // #878787: #000000 8/9
+            0x8F..=0x9A => 0x000000, // #969696: #000000 8/14
+            0x9B..=0xA4 => 0x000000, // #A0A0A0: #000000 4/4
+            0xA5..=0xB8 => 0x9B9B9B, // #AAAAAA: #9B9B9B 2/2
+            0xB9..=0xD4 => 0x323232, // #C8C8C8: #323232 1/2 (#C8C8C8 1)
+            _ => 0x000000,           // #E1E1E1, #F0F0F0, #FFFFFF: #000000 1/1, 1/1, 44/56
+        }
     }
 }

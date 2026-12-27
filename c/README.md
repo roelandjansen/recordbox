@@ -38,6 +38,7 @@ computer, and recovering a change that was cut short. `c_tags.rs` reads the tags
 | `ui/window.[ch]`, `ui/input.c`, `ui/keys.c`, `ui/draw.c` | the windows of the app with SDL 3: opening them, mouse and keyboard, drawing. On trial, see [docs/ui-toolkit.md](../docs/ui-toolkit.md). `make` does not build it, `cargo build --features sdl` does |
 | `ui/places.[ch]` | where the windows were, for the next start |
 | `ui/mesh.[ch]`, `ui/color.[ch]`, `ui/paint.[ch]` | shapes as triangles with soft edges: rectangles with round corners, circles, polygons, lines, gradients. The app draws the result with egui, in both kinds of windows. No SDL needed |
+| `ui/theme.[ch]`, `ui/theme_list.h` | the colours, dark and light, and the sizes that several parts of the app use, see [docs/theme.md](../docs/theme.md) |
 | `ui/controls.[ch]` | how the switches, radio buttons, check boxes, sliders, buttons and arrows of Preferences and the dialogs look, without their texts |
 | `ui/font.[ch]` | font files: sizes, and pictures of letters. `third_party/stb_truetype.h` reads the files |
 | `ui/text.[ch]` | lines of text as triangles, and the picture with all letters used so far |

@@ -25,26 +25,13 @@
 use crate::app::App;
 use crate::c_text::Texts;
 use crate::motion::{self, Kind};
-use crate::theme::{tc, Tc};
+use crate::theme::Tc;
 use eframe::egui;
 use egui::{pos2, vec2, Color32, CursorIcon, Id, Pos2, Rect, Response, Stroke, Ui};
 use std::cell::RefCell;
 
-// ---- Colours of what this layer adds (tokens with a Dark and a Light value).
-/// Read-out bubble behind a value.
-pub const READOUT_BG: Tc = tc(0x242424, 0xFFFFFF);
-/// Its outline.
-pub const READOUT_EDGE: Tc = tc(0x4A4A4A, 0xA0A0A0);
-/// Its text.
-pub const READOUT_TX: Tc = tc(0xFFFFFF, 0x000000);
-/// A track list row under the pointer (an overlay over the row's own colour).
-pub const ROW_HOVER: Tc = tc(0x232323, 0xE6E6E6);
-/// Drop-target wash (the outline is the accent blue).
-pub const DROP_WASH: Tc = tc(0x1473EB, 0x1473EB);
-/// Shadow under a drag label.
-pub const SHADOW: Tc = tc(0x000000, 0x000000);
-/// Column resize / reorder guide.
-pub const GUIDE: Tc = tc(0x1473EB, 0x1473EB);
+// ---- Colours of what this layer adds.
+pub use crate::theme::{CARET, DROP_WASH, FOCUS_RING, GUIDE, READOUT_BG, READOUT_EDGE, READOUT_TX, ROW_HOVER, SHADOW};
 
 // ------------------------------------------------------------------ hover, press, release
 
@@ -735,10 +722,6 @@ fn watch_app(app: &App, ctx: &egui::Context) {
 
 // ------------------------------------------------------------------ keyboard focus
 
-/// The keyboard focus ring (lists, the tree, dialogs, Preferences).
-pub const FOCUS_RING: Tc = tc(0x3C8CFF, 0x1473EB);
-/// The text caret of every text field.
-pub const CARET: Tc = tc(0xC0DEFF, 0x00537D);
 
 thread_local! {
     /// The keyboard is being used to move around (a navigation key since the last click).

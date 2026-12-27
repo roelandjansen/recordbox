@@ -78,28 +78,3 @@ struct color color_dim(struct color c, float t)
 {
 	return (struct color){ whole((float)c.r * t), whole((float)c.g * t), whole((float)c.b * t), whole((float)c.a * t) };
 }
-
-struct color color_gray(uint32_t rgb, bool light)
-{
-	// What most of the colours of rekordbox with the nearest dark grey turn into, see app/src/theme.rs.
-	static const struct {
-		uint32_t last;
-		uint32_t rgb;
-	} ramp[] = {
-		{ 0x1b, 0xffffff }, { 0x23, 0xf0f0f0 }, { 0x2d, 0xc8c8c8 }, { 0x3f, 0xbebebe }, { 0x4f, 0xc8c8c8 }, { 0x5c, 0x787878 },
-		{ 0x6e, 0x000000 }, { 0x79, 0x787878 }, { 0xa4, 0x000000 }, { 0xb8, 0x9b9b9b }, { 0xd4, 0x323232 }, { 0xff, 0x000000 },
-	};
-	const uint32_t r = rgb >> 16 & 0xff;
-	const uint32_t g = rgb >> 8 & 0xff;
-	const uint32_t b = rgb & 0xff;
-	const uint32_t low = r < g ? (r < b ? r : b) : (g < b ? g : b);
-	const uint32_t high = r > g ? (r > b ? r : b) : (g > b ? g : b);
-	size_t i = 0;
-
-	// Real colours stay as they are.
-	if (!light || high - low > 6)
-		return color_rgb(rgb);
-	while ((r + g + b) / 3 > ramp[i].last)
-		i++;
-	return color_rgb(ramp[i].rgb);
-}

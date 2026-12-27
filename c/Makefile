@@ -10,7 +10,7 @@ DB_SRC = src/database.c src/database_open.c src/database_write.c
 # The windows of the app. Need SDL 3.
 UI_SRC = ui/places.c ui/window.c ui/input.c ui/keys.c ui/draw.c
 # What the app draws with. Needs no SDL.
-PAINT_SRC = ui/mesh.c ui/color.c ui/paint.c ui/controls.c ui/stb_truetype.c ui/font.c ui/text.c ui/label.c
+PAINT_SRC = ui/mesh.c ui/color.c ui/theme.c ui/paint.c ui/controls.c ui/stb_truetype.c ui/font.c ui/text.c ui/label.c
 APP_SRC = src/file.c src/rewrite.c src/export_list.c
 HDR = $(wildcard src/*.h) $(wildcard ui/*.h) $(wildcard third_party/*.h)
 LIB_OBJ = $(LIB_SRC:src/%.c=$(B)/%.o)

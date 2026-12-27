@@ -13,23 +13,13 @@ use crate::c_text::Texts;
 use eframe::egui;
 use egui::{pos2, vec2, Align2, Color32, FontId, Rect, Response, RichText, Sense, Stroke, Ui, Vec2};
 pub use crate::prefs_font::{pref, pref_bold, Just};
+pub use crate::theme::{CARD_W, GREY, ROW_H, SEP};
 
-/// Height of a switch, radio button or check box row in rekordbox's layouts, and the size of
-/// the control and of its caption's font in it (0.85 of the row).
-pub const ROW_H: f32 = 19.0;
+/// The size of a switch, radio button or check box, and of its caption's font, in a row of ROW_H.
 pub const CTL: f32 = 0.85 * ROW_H;
 
 /// The blue of selected rows, tabs, switches and radio buttons.
-pub const PBLUE: Color32 = hex(0x1473EB);
-/// Separator lines inside cards, scroll bar.
-pub const SEP: Tc = gr(0x323232);
-/// Switch (off) and radio (off) grey, checkbox outline.
-pub const GREY: Tc = gr(0x969696);
-/// Dropdown arrow (c/ui/controls.c has it too).
-#[cfg(test)]
-pub const ARROW: Tc = gr(0x878787);
-/// Width of a card when the page does not scroll (with a scroll bar it is 4 pt narrower).
-pub const CARD_W: f32 = 628.0;
+pub const PBLUE: Color32 = BLUE.0;
 
 pub fn inter(size: f32) -> FontId {
     FontId::new(size, egui::FontFamily::Name("inter".into()))
@@ -48,7 +38,7 @@ pub fn text(s: impl Into<String>, size: f32) -> RichText {
 pub fn apply_style(ui: &mut Ui) {
     let s = ui.style_mut();
     use egui::TextStyle::*;
-    for (ts, size) in [(Small, 11.0), (Body, 13.0), (Button, 13.0), (Heading, 17.0)] {
+    for (ts, size) in [(Small, DIALOG_TEXT_SMALL), (Body, DIALOG_TEXT_BODY), (Button, DIALOG_TEXT_BODY), (Heading, DIALOG_TEXT_HEADING)] {
         s.text_styles.insert(ts, inter(size));
     }
     s.visuals.selection.bg_fill = PBLUE;
@@ -68,9 +58,9 @@ pub fn apply_style(ui: &mut Ui) {
     w.inactive.fg_stroke.color = WHITE.c();
     w.hovered.fg_stroke.color = WHITE.c();
     s.spacing.interact_size.y = 22.0;
-    s.spacing.button_padding = vec2(6.5, 2.0);
+    s.spacing.button_padding = vec2(DIALOG_BUTTON_PAD_X, DIALOG_BUTTON_PAD_Y);
     s.spacing.scroll.floating = false;
-    s.spacing.scroll.bar_width = 6.0;
+    s.spacing.scroll.bar_width = DIALOG_SCROLL_BAR;
     s.spacing.scroll.bar_inner_margin = 1.0;
     s.spacing.scroll.bar_outer_margin = 5.0;
     s.spacing.scroll.foreground_color = false;
@@ -78,7 +68,7 @@ pub fn apply_style(ui: &mut Ui) {
 
 /// The look of a dialog window: #1E1E1E, hairline outline, 16 pt margin.
 pub fn dialog_frame(ctx: &egui::Context) -> egui::Frame {
-    egui::Frame::window(&ctx.style()).fill(BG2.c()).stroke(Stroke::new(1.0_f32, gy(0x3A3A3A))).inner_margin(16.0).corner_radius(4.0)
+    egui::Frame::window(&ctx.style()).fill(BG2.c()).stroke(Stroke::new(1.0_f32, WIN_EDGE)).inner_margin(DIALOG_MARGIN).corner_radius(DIALOG_RADIUS)
 }
 
 // ------------------------------------------------------------------ layout flow

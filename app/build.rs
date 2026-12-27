@@ -10,6 +10,8 @@ fn main() {
     let makefile = std::fs::read_to_string(c.join("Makefile")).unwrap();
     let sources = makefile.lines().find_map(|l| l.strip_prefix("LIB_SRC = ")).expect("no LIB_SRC in c/Makefile");
 
+    theme(&c);
+
     let mut lib = compiler(&c);
     lib.files(sources.split_whitespace().map(|f| c.join(f)));
     let paint = makefile.lines().find_map(|l| l.strip_prefix("PAINT_SRC = ")).expect("no PAINT_SRC in c/Makefile");
@@ -35,6 +37,29 @@ fn main() {
     for path in ["Makefile", "src", "tests/layout.c", "ui", "third_party"] {
         println!("cargo:rerun-if-changed={}", c.join(path).display());
     }
+}
+
+/// The names of c/ui/theme_list.h for src/theme.rs, with their comments. A colour that has only one value is a Color32.
+fn theme(c: &Path) {
+    let list = std::fs::read_to_string(c.join("ui/theme_list.h")).unwrap();
+    let (mut out, mut greys, mut about) = (String::new(), String::new(), String::new());
+    for line in list.lines() {
+        if let Some(text) = line.strip_prefix("//") {
+            about += &format!("///{text}\n");
+            continue;
+        }
+        let entry = line.strip_suffix(')').and_then(|l| l.split_once('(')).map(|(kind, rest)| (kind, rest.split(", ").collect::<Vec<_>>()));
+        match entry {
+            Some(("COLOR", v)) if v.len() == 3 => out += &format!("{about}pub const {}: Tc = tc({}, {});\n", v[0], v[1], v[2]),
+            Some(("FIXED", v)) if v.len() == 2 => out += &format!("{about}pub const {}: Color32 = hex({});\n", v[0], v[1]),
+            Some(("SIZE", v)) if v.len() == 2 => out += &format!("{about}pub const {}: f32 = {};\n", v[0], v[1]),
+            Some(("GRAYS", v)) if v.len() == 2 => greys += &format!("({}, {}), ", v[0], v[1]),
+            _ => assert!(line.is_empty() || line.starts_with('#'), "c/ui/theme_list.h: {line}"),
+        }
+        about.clear();
+    }
+    out += &format!("/// Up to which dark grey, and what it turns into.\npub const GREYS: &[(u32, u32)] = &[{greys}];\n");
+    std::fs::write(PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("theme_list.rs"), out).unwrap();
 }
 
 fn compiler(c: &Path) -> cc::Build {

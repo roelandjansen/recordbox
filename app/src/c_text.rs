@@ -223,11 +223,13 @@ impl Line {
         if !p.clip_rect().intersects(Rect::from_min_size(at, self.size).expand(self.font.size)) {
             return;
         }
+        crate::contrast::note(p, Rect::from_min_size(at, self.size), self.color, &self.text);
         paint(p, |t, paint| unsafe { text_draw(t.raw, paint, &self.style(t), Point { x: at.x, y: at.y }, self.text.as_ptr(), self.text.len()) });
     }
 
     /// The same, made narrower or wider by `k`; its height stays.
     pub fn draw_squeezed(&self, p: &egui::Painter, at: Pos2, k: f32) {
+        crate::contrast::note(p, Rect::from_min_size(at, egui::vec2(k * self.size.x, self.size.y)), self.color, &self.text);
         let (mut mesh, texture) = with(p.ctx(), |t| {
             let mesh = with_mesh(p.ctx().pixels_per_point(), |paint| unsafe { text_draw(t.raw, &paint, &self.style(t), Point { x: at.x, y: at.y }, self.text.as_ptr(), self.text.len()) }).0;
             (mesh, t.show(p.ctx()))
@@ -278,7 +280,9 @@ pub fn size(ctx: &egui::Context, s: &str, h: f32, bold: bool) -> Vec2 {
 
 /// With its left top at `at`.
 pub fn draw_at(p: &egui::Painter, at: Pos2, s: &str, h: f32, bold: bool, color: Color32) {
-
+    if crate::contrast::wanted() {
+        crate::contrast::note(p, Rect::from_min_size(at, size(p.ctx(), s, h, bold)), color, s);
+    }
     paint(p, |t, paint| unsafe { label_draw_at(t.raw, paint, &t.style(h, bold, color), Point { x: at.x, y: at.y }, s.as_ptr(), s.len()) });
 }
 
@@ -294,7 +298,9 @@ pub fn draw(p: &egui::Painter, r: Rect, s: &str, h: f32, bold: bool, color: Colo
     };
 
     let a = paint(p, |t, paint| unsafe { label_draw(t.raw, paint, &t.style(h, bold, color), area(r), place, s.as_ptr(), s.len()) });
-    Rect::from_min_max(egui::pos2(a.x0, a.y0), egui::pos2(a.x1, a.y1))
+    let r = Rect::from_min_max(egui::pos2(a.x0, a.y0), egui::pos2(a.x1, a.y1));
+    crate::contrast::note(p, r, color, s);
+    r
 }
 
 #[cfg(test)]

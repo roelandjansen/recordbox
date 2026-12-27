@@ -1,7 +1,8 @@
 //! The controls as egui drew them before c/ui/controls.c did: what the test of c_controls.rs compares with.
 
 use crate::theme::{gr, ON_ACCENT, WHITE};
-use crate::ui_kit::{ARROW, GREY, PBLUE};
+use crate::theme::ARROW;
+use crate::ui_kit::{GREY, PBLUE};
 use eframe::egui;
 use egui::{pos2, vec2, Color32, Rect, Stroke, StrokeKind};
 
