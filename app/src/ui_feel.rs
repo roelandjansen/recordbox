@@ -53,6 +53,14 @@ pub fn press(resp: &Response) -> f32 {
     motion::toward(resp.id.with("feel_p"), d, 0.0, motion::RELEASE, Kind::Fade)
 }
 
+/// Both for an item of a menu, which looks pressed as well when it is chosen or the keyboard is for it.
+pub fn item(resp: &Response) -> (f32, f32) {
+    mark(resp.id);
+    let h = resp.hovered() as u8 as f32;
+    let d = (resp.is_pointer_button_down_on() || resp.clicked() || resp.has_focus()) as u8 as f32;
+    (motion::toward(resp.id.with("feel_h"), h, motion::HOVER_IN, motion::HOVER_OUT, Kind::Fade), motion::toward(resp.id.with("feel_p"), d, 0.0, motion::RELEASE, Kind::Fade))
+}
+
 /// How much `resp` is "hot" (hovered or held), eased; for handles that light up.
 pub fn hot(resp: &Response) -> f32 {
     mark(resp.id);

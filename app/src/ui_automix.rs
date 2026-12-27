@@ -18,6 +18,7 @@
 //! There is no picture of the pane in the reference set: the positions above are rekordbox's
 //! own numbers, the colours and the list's columns are recordbox's (they follow its other lists).
 
+use crate::c_menu::{Items, RightMenu};
 use crate::app::*;
 use crate::c_text::Texts;
 use crate::automix::{Ask, State};
@@ -323,15 +324,15 @@ pub fn pane(app: &mut App, ui: &mut Ui, list: Rect) -> Rect {
             if resp.double_clicked() && (app.prefs.mixx.automix.double_click_load || ui.input(|i| i.modifiers.alt)) {
                 load = Some((ri, standby_deck(app)));
             }
-            resp.context_menu(|ui| {
+            resp.right_menu(|ui| {
                 for d in 0..2usize {
-                    if ui.button(format!("Load to Deck {}", d + 1)).clicked() {
+                    if ui.item(format!("Load to Deck {}", d + 1)).clicked() {
                         load = Some((ri, d));
                         ui.close_menu();
                     }
                 }
                 ui.separator();
-                if ui.button("Delete tracks from the playlist").clicked() {
+                if ui.item("Delete tracks from the playlist").clicked() {
                     let s = &app.mixx.automix.selected;
                     remove = Some(if s.contains(&ri) { s.iter().copied().collect() } else { vec![ri] });
                     ui.close_menu();
@@ -388,7 +389,7 @@ pub fn node_menu(app: &mut App, ui: &mut Ui, node: i64) {
     if !app.performance() {
         return;
     }
-    if ui.button("Select as Automix playlist").clicked() {
+    if ui.item("Select as Automix playlist").clicked() {
         select_as_automix(app, node);
         ui.close_menu();
     }
@@ -400,7 +401,7 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
     if !app.performance() {
         return;
     }
-    if ui.button("Add tracks to Automix playlist").clicked() {
+    if ui.item("Add tracks to Automix playlist").clicked() {
         app.automix_add(sel);
         ui.close_menu();
     }

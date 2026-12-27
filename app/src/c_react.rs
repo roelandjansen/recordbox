@@ -200,6 +200,17 @@ pub fn space(ui: &mut egui::Ui, size: egui::Vec2, sense: Sense) -> (egui::Rect, 
     (r, from_c(resp))
 }
 
+/// Takes the next space for a control, `size` or more, as `Ui::allocate_at_least`.
+pub fn row(ui: &mut egui::Ui, size: egui::Vec2, sense: Sense) -> (egui::Rect, Response) {
+    let (r, resp) = ui.allocate_at_least(size, sense);
+    (r, from_c(resp))
+}
+
+/// Something that can be clicked too from now on, as `Response::interact`.
+pub fn clickable(resp: &Response) -> Response {
+    from_c(resp.interact(Sense::click()))
+}
+
 /// A control at a place of its own, as `Ui::interact`.
 pub fn at(ui: &egui::Ui, r: egui::Rect, id: egui::Id, sense: Sense) -> Response {
     from_c(ui.interact(r, id, sense))

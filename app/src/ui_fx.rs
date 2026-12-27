@@ -13,6 +13,7 @@
 mod layout;
 pub(crate) mod release;
 
+use crate::c_menu::Items;
 use crate::app::*;
 use crate::c_text::Texts;
 use crate::fx::{self, Kind, UnitParams};
@@ -1162,9 +1163,9 @@ fn mfx_sample_button(app: &mut App, ui: &mut Ui, i: usize, slot: usize, enabled:
             ui.separator();
         }
         for (b, list) in banks.iter().enumerate() {
-            ui.menu_button(format!("BANK {}", b + 1), |ui| {
+            ui.menu(format!("BANK {}", b + 1), |ui| {
                 for (name, p) in list {
-                    if ui.selectable_label(*p == path, name).clicked() {
+                    if ui.item_on(*p == path, name).clicked() {
                         pick = Some(p.clone());
                         ui.close_menu();
                     }

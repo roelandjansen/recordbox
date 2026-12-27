@@ -9,6 +9,7 @@
 //! and the captures `rekordbox-reference/performance/01` to `05` at 1512 pt. Positions are in
 //! points; "player" coordinates start just under the 28 pt top bar.
 
+use crate::c_menu::RightMenu;
 use crate::app::*;
 use crate::c_text::Texts;
 use crate::model::*;
@@ -1480,9 +1481,9 @@ pub(crate) fn draw_detail_vertical(app: &mut App, ui: &mut Ui, lane: Rect, pos: 
     if click_mode && resp.clicked() {
         app.play_pause();
     }
-    if !click_mode || alt || resp.context_menu_opened() {
+    if !click_mode || alt || resp.right_menu_open() {
         let t = app.deck.x.menu_time.unwrap_or(pos);
-        resp.context_menu(|ui| crate::ui_player2::wave_menu(app, ui, t));
+        resp.right_menu(|ui| crate::ui_player2::wave_menu(app, ui, t));
     }
     // Cue markers can be dragged along the lane as on the horizontal waveforms (hot cues by
     // their letter box at the left, memory cues by the triangle at the right; quantized,

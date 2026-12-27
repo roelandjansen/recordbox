@@ -136,6 +136,11 @@ pub fn dark_scope(on: bool) -> DarkScope {
     DarkScope(if on { light_flag().swap(false, Relaxed) } else { is_light() })
 }
 
+/// What `ctx` was set to, for something over all else that is asked for while a selected row is drawn, such as its menu.
+pub fn window_scope(ctx: &egui::Context) -> DarkScope {
+    DarkScope(light_flag().swap(!ctx.style().visuals.dark_mode, Relaxed))
+}
+
 impl Drop for DarkScope {
     fn drop(&mut self) {
         light_flag().store(self.0, Relaxed);

@@ -13,6 +13,7 @@
 //! Here the picture is copied into `<data folder>/playlist_artwork/<id>-<time>.<ext>` and the
 //! setting `playlist_art_<id>` names the copy.
 
+use crate::c_menu::Items;
 use crate::app::*;
 use eframe::egui;
 use std::path::PathBuf;
@@ -79,7 +80,7 @@ fn dirs_pictures() -> Option<PathBuf> {
 pub fn menu(app: &mut App, ui: &mut egui::Ui, id: i64) {
     match app.playlist_art(id) {
         None => {
-            if ui.button("Add Artwork").clicked() {
+            if ui.item("Add Artwork").clicked() {
                 ui.close_menu();
                 app.playlist_art_choose(id);
             }
@@ -96,11 +97,11 @@ pub fn menu(app: &mut App, ui: &mut egui::Ui, id: i64) {
                 let img = egui::Rect::from_center_size(area.center(), size);
                 ui.painter().image(tex.id(), img, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), egui::Color32::WHITE);
             }
-            if ui.button("Change Artwork").clicked() {
+            if ui.item("Change Artwork").clicked() {
                 ui.close_menu();
                 app.playlist_art_choose(id);
             }
-            if ui.button("Delete Artwork").clicked() {
+            if ui.item("Delete Artwork").clicked() {
                 ui.close_menu();
                 app.playlist_art_delete(id);
             }

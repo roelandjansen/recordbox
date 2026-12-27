@@ -8,6 +8,7 @@
 //! all of them). Exporting a bank list therefore says so instead of guessing, and whatever
 //! those tables hold on a drive is written back unchanged (`DeviceLibrary::raw_tables`).
 
+use crate::c_menu::{Items, RightMenu};
 use crate::app::*;
 use crate::model::*;
 use crate::theme::*;
@@ -141,8 +142,8 @@ pub fn hot_cue_bank_tree(app: &mut App, ui: &mut Ui) {
     }
     let banks = load(app);
     let head = tree_row(ui, 0, "Hot Cue Bank Lists", None, false, if banks.0.is_empty() { TreeIcon::Closed } else { TreeIcon::Open }, 15.0);
-    head.context_menu(|ui| {
-        if ui.button("Create New Hot Cue Bank List").clicked() {
+    head.right_menu(|ui| {
+        if ui.item("Create New Hot Cue Bank List").clicked() {
             let mut b = load(app);
             let id = b.create();
             save(app, &b);
@@ -157,17 +158,17 @@ pub fn hot_cue_bank_tree(app: &mut App, ui: &mut Ui) {
             app.device_ui.banks.open = Some(b.id);
         }
         let (id, name) = (b.id, b.name.clone());
-        row.context_menu(|ui| {
-            if ui.button("Export Hot Cue Bank List").clicked() {
+        row.right_menu(|ui| {
+            if ui.item("Export Hot Cue Bank List").clicked() {
                 app.toast_err(EXPORT_NOT_KNOWN);
                 ui.close_menu();
             }
-            if ui.button("Rename").clicked() {
+            if ui.item("Rename").clicked() {
                 app.device_ui.banks.rename = Some((id, name.clone()));
                 app.device_ui.banks.open = Some(id);
                 ui.close_menu();
             }
-            if ui.button("Delete Hot Cue Bank List").clicked() {
+            if ui.item("Delete Hot Cue Bank List").clicked() {
                 app.device_ui.banks.confirm_delete = Some(id);
                 ui.close_menu();
             }
@@ -261,10 +262,10 @@ pub fn windows(app: &mut App, ctx: &Context) {
                 }
                 ui.horizontal(|ui| {
                     ui.add_enabled_ui(!source_cues.is_empty(), |ui| {
-                        ui.menu_button("Set", |ui| {
+                        ui.menu("Set", |ui| {
                             for c in &source_cues {
                                 let label = format!("Hot Cue {}  {}{}", slot_letter(c.slot.max(0) as usize), fmt_time(c.start, true), if c.comment.is_empty() { String::new() } else { format!("  {}", c.comment) });
-                                if ui.button(label).clicked() {
+                                if ui.item(label).clicked() {
                                     if let Some(t) = &source {
                                         changed |= banks.set_slot(id, i, t, c);
                                     }
@@ -272,7 +273,6 @@ pub fn windows(app: &mut App, ctx: &Context) {
                                 }
                             }
                         })
-                        .response
                         .on_disabled_hover_text("Select or load a track that has hot cues.");
                     });
                     if ui.add_enabled(bank.slots[i].is_some(), egui::Button::new("Clear")).clicked() {

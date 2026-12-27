@@ -2,6 +2,7 @@
 //! Track Filter, the docked Information window, Missing File Manager, Histories, Tag List,
 //! Matching, Related Tracks lists, the Playlist Palette and the iTunes / rekordbox xml sources.
 
+use crate::c_menu::{Items, RightMenu};
 use crate::ui_kit::{self as kit};
 use crate::app::*;
 use crate::c_text::Texts;
@@ -189,12 +190,12 @@ pub fn autosize_column(app: &mut App, ui: &Ui, c: Col) {
 
 /// Header right-click menu: auto-size, then the checklist of every column.
 pub fn header_menu(app: &mut App, ui: &mut Ui, c: Col) {
-    if ui.button("Auto-size this column").clicked() {
+    if ui.item("Auto-size this column").clicked() {
         autosize_column(app, ui, c);
         app.save_prefs();
         ui.close_menu();
     }
-    if ui.button("Auto-size all columns").clicked() {
+    if ui.item("Auto-size all columns").clicked() {
         for col in app.prefs.columns.clone() {
             autosize_column(app, ui, col);
         }
@@ -472,8 +473,8 @@ pub fn add_to_playlist_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
         let kids: Vec<PlaylistNode> = app.nodes.iter().filter(|n| n.parent == parent && n.kind != NodeKind::Smart).cloned().collect();
         for n in kids {
             if n.kind == NodeKind::Folder {
-                ui.menu_button(&n.name, |ui| level(app, ui, n.id, sel, depth + 1));
-            } else if ui.button(&n.name).clicked() {
+                ui.menu(&n.name, |ui| level(app, ui, n.id, sel, depth + 1));
+            } else if ui.item(&n.name).clicked() {
                 app.add_to_playlist(n.id, sel);
                 ui.close_menu();
             }
@@ -482,7 +483,7 @@ pub fn add_to_playlist_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
             ui.label(RichText::new("(empty)").color(DIM));
         }
         ui.separator();
-        if ui.button("Create New Playlist").clicked() {
+        if ui.item("Create New Playlist").clicked() {
             let id = app.create_node(parent, NodeKind::Playlist);
             app.add_to_playlist(id, sel);
             app.side = SideMode::Playlists;
@@ -511,30 +512,30 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
     let manual = app.is_manual_playlist();
     let remove_items = |app: &mut App, ui: &mut Ui| {
         if let Some(pl) = manual {
-            if ui.button("Remove from Playlist").clicked() {
+            if ui.item("Remove from Playlist").clicked() {
                 let s: HashSet<i64> = sel.iter().copied().collect();
                 app.remove_from_playlist(pl, &s);
                 ui.close_menu();
             }
         } else if let View::History(h) = app.view {
-            if ui.button("Remove from History").clicked() {
+            if ui.item("Remove from History").clicked() {
                 app.history_remove_tracks(h, sel);
                 ui.close_menu();
             }
-        } else if ui.button("Remove from Collection").clicked() {
+        } else if ui.item("Remove from Collection").clicked() {
             app.dialogs.confirm_remove = Some(sel.to_vec());
             ui.close_menu();
         }
     };
     // Rows whose file is gone get rekordbox's short menu.
     if sel.iter().all(|id| app.track(*id).map(|t| t.missing).unwrap_or(false)) {
-        ui.add_enabled(false, egui::Button::new("File is Missing"));
+        ui.item_if(false, "File is Missing");
         ui.separator();
-        if ui.button("Auto Relocate").clicked() {
+        if ui.item("Auto Relocate").clicked() {
             ui.close_menu();
             app.auto_relocate(Some(sel.to_vec()));
         }
-        if ui.add_enabled(one, egui::Button::new("Relocate")).clicked() {
+        if ui.item_if(one, "Relocate").clicked() {
             ui.close_menu();
             if let Some(f) = rfd::FileDialog::new().pick_file() {
                 app.relocate_to(sel[0], &f);
@@ -546,10 +547,10 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
     // Load > Deck1..Deck4: always listed, usable in PERFORMANCE.
     let perf = app.performance();
     ui.add_enabled_ui(perf, |ui| {
-        ui.menu_button("Load", |ui| {
+        ui.menu("Load", |ui| {
             let count = app.deck_count();
             for n in 0..4u8 {
-                if ui.add_enabled(n < count, egui::Button::new(format!("Deck{}", n + 1))).clicked() {
+                if ui.item_if(n < count, format!("Deck{}", n + 1)).clicked() {
                     let id = sel[0];
                     app.with_deck(n, |a| a.load_track_here(id));
                     ui.close_menu();
@@ -559,16 +560,16 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
     });
     ui.separator();
     // Collection rows are in the collection already.
-    ui.add_enabled(false, egui::Button::new("Import To Collection"));
-    if ui.button(if one { "Analyze Track" } else { "Analyze Tracks" }).clicked() {
+    ui.item_if(false, "Import To Collection");
+    if ui.item(if one { "Analyze Track" } else { "Analyze Tracks" }).clicked() {
         app.reanalyze(sel);
         ui.close_menu();
     }
     let locked = sel.iter().all(|id| app.track(*id).map(|t| t.grid_locked).unwrap_or(false));
     let unlocked = sel.iter().all(|id| app.track(*id).map(|t| !t.grid_locked).unwrap_or(false));
-    ui.menu_button("Analysis Lock", |ui| {
+    ui.menu("Analysis Lock", |ui| {
         for (on, label, enabled) in [(true, "On", !locked), (false, "Off", !unlocked)] {
-            if ui.add_enabled(enabled, egui::Button::new(label)).clicked() {
+            if ui.item_if(enabled, label).clicked() {
                 for id in sel {
                     if let Some(t) = app.track_mut(*id) {
                         t.grid_locked = on;
@@ -580,22 +581,22 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
         }
     });
     ui.separator();
-    ui.menu_button("Add To Playlist", |ui| add_to_playlist_menu(app, ui, sel));
+    ui.menu("Add To Playlist", |ui| add_to_playlist_menu(app, ui, sel));
     let all_tagged = sel.iter().all(|t| app.ext.tag_set.contains(t));
     if all_tagged {
-        if ui.button("Remove from Tag List").clicked() {
+        if ui.item("Remove from Tag List").clicked() {
             app.tag_list_remove(sel);
             ui.close_menu();
         }
-    } else if ui.button("Add To Tag List").clicked() {
+    } else if ui.item("Add To Tag List").clicked() {
         app.tag_list_add(sel);
         ui.close_menu();
     }
-    if ui.button(if one { "Reload Tag" } else { "Reload Tags" }).clicked() {
+    if ui.item(if one { "Reload Tag" } else { "Reload Tags" }).clicked() {
         app.reload_tags_from_files(sel);
         ui.close_menu();
     }
-    if ui.button("Get Info from iTunes").clicked() {
+    if ui.item("Get Info from iTunes").clicked() {
         app.get_info_from_itunes(sel);
         ui.close_menu();
     }
@@ -603,19 +604,19 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
     crate::ui_sampler_lib::track_menu(app, ui, sel);
     // Track Type: how the track plays in the sampler.
     let kind = if one { app.track_type(sel[0]) } else { 255 };
-    ui.menu_button("Track Type", |ui| {
+    ui.menu("Track Type", |ui| {
         for (mode, label) in [(1u8, "Oneshot"), (2, "Loop"), (0, "Normal")] {
-            if ui.add_enabled(kind != mode, egui::Button::new(label)).clicked() {
+            if ui.item_if(kind != mode, label).clicked() {
                 app.set_track_type(sel, mode);
                 ui.close_menu();
             }
         }
     });
     ui.separator();
-    ui.menu_button(if one { "Export Track" } else { "Export Tracks" }, |ui| {
+    ui.menu(if one { "Export Track" } else { "Export Tracks" }, |ui| {
         let devices: Vec<(String, String)> = app.devices.iter().map(|d| (d.root.clone(), d.name.clone())).collect();
         for (root, name) in devices {
-            if ui.button(name).clicked() {
+            if ui.item(name).clicked() {
                 crate::ui_browser::open_export(app, vec![], sel.to_vec());
                 app.dialogs.export_root = Some(root);
                 ui.close_menu();
@@ -624,13 +625,13 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
         if !app.devices.is_empty() {
             ui.separator();
         }
-        if ui.button("Export to USB Device…").clicked() {
+        if ui.item("Export to USB Device…").clicked() {
             crate::ui_browser::open_export(app, vec![], sel.to_vec());
             ui.close_menu();
         }
     });
     ui.separator();
-    ui.menu_button("Auto Load Hot Cue", |ui| {
+    ui.menu("Auto Load Hot Cue", |ui| {
         let auto = sel.iter().all(|id| app.track(*id).map(|t| t.autoload_hotcue).unwrap_or(false));
         let none = sel.iter().all(|id| app.track(*id).map(|t| !t.autoload_hotcue).unwrap_or(false));
         for (on, label, now) in [(true, "Enable Auto Load Hot Cue", auto), (false, "Disable Auto Load Hot Cue", none)] {
@@ -645,7 +646,7 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
             }
         }
     });
-    if ui.button(if one { "Reset DJ Play Count" } else { "Reset DJ Play Counts" }).clicked() {
+    if ui.item(if one { "Reset DJ Play Count" } else { "Reset DJ Play Counts" }).clicked() {
         for id in sel {
             if let Some(t) = app.track_mut(*id) {
                 t.play_count = 0;
@@ -654,15 +655,15 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
         }
         ui.close_menu();
     }
-    if ui.button("Add New Analysis Data").clicked() {
+    if ui.item("Add New Analysis Data").clicked() {
         app.analyze_missing(sel);
         ui.close_menu();
     }
-    if ui.button("Convert Memory Cues to Hot Cues").clicked() {
+    if ui.item("Convert Memory Cues to Hot Cues").clicked() {
         app.convert_memory_cues(sel);
         ui.close_menu();
     }
-    if ui.button("Sort Hot Cues by time").clicked() {
+    if ui.item("Sort Hot Cues by time").clicked() {
         app.cue_tools.sort_ask = Some(sel.to_vec());
         ui.close_menu();
     }
@@ -670,11 +671,11 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
     remove_items(app, ui);
     ui.separator();
     let info = crate::ui_browser_ext::right_panel(app) == 4;
-    if ui.button(if info { "Hide information" } else { "Show information" }).clicked() {
+    if ui.item(if info { "Hide information" } else { "Show information" }).clicked() {
         crate::ui_browser_ext::set_right_panel(app, if info { 0 } else { 4 });
         ui.close_menu();
     }
-    if ui.button("Show in Folder").clicked() {
+    if ui.item("Show in Folder").clicked() {
         if let Some(t) = app.track(sel[0]) {
             crate::desktop::show_in_folder(&t.path);
         }
@@ -687,16 +688,16 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
     }
     // ---- recordbox's own
     ui.separator();
-    if ui.button(if one { "Analyze Key" } else { "Analyze Keys" }).clicked() {
+    if ui.item(if one { "Analyze Key" } else { "Analyze Keys" }).clicked() {
         app.analyze_key_tracks(sel);
         ui.close_menu();
     }
     crate::ui_stem_export::track_menu(app, ui, sel);
-    if app.analysis_total > 0 && ui.button("Stop Analyzing").clicked() {
+    if app.analysis_total > 0 && ui.item("Stop Analyzing").clicked() {
         app.pool.stop();
         ui.close_menu();
     }
-    if one && ui.button("Change Artwork").clicked() {
+    if one && ui.item("Change Artwork").clicked() {
         ui.close_menu();
         add_artwork(app, sel);
     }
@@ -705,7 +706,7 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
         let name = app.track(src).map(|t| t.display_title()).unwrap_or_default();
         let others: Vec<i64> = sel.iter().copied().filter(|t| *t != src).collect();
         let linked = others.iter().all(|t| app.is_match(src, *t));
-        ui.menu_button("Matching", |ui| {
+        ui.menu("Matching", |ui| {
             if check_item(ui, linked, &format!("Good match with \"{name}\"")).on_hover_text("Set a good match combination of tracks.\nSee also Related Track List window.(Matching)").clicked() {
                 for t in &others {
                     app.matching_set(src, *t, !linked);
@@ -718,19 +719,19 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
 
 /// Collection ("All" / "All Tracks") row menu.
 pub fn collection_menu(app: &mut App, ui: &mut Ui) {
-    if ui.button("Import Track").clicked() {
+    if ui.item("Import Track").clicked() {
         ui.close_menu();
         if let Some(files) = rfd::FileDialog::new().set_title("Import Track").add_filter("Audio", &["mp3", "m4a", "aac", "wav", "aif", "aiff", "flac", "alac", "mp4"]).pick_files() {
             app.import_paths(files, None);
         }
     }
-    if ui.button("Import Folder").clicked() {
+    if ui.item("Import Folder").clicked() {
         ui.close_menu();
         if let Some(d) = rfd::FileDialog::new().set_title("Import Folder").pick_folder() {
             app.import_paths(vec![d], None);
         }
     }
-    if ui.button("Export Collection in xml format").clicked() {
+    if ui.item("Export Collection in xml format").clicked() {
         ui.close_menu();
         if let Some(f) = rfd::FileDialog::new().set_file_name("collection.xml").save_file() {
             app.export_collection_xml(&f);
@@ -756,14 +757,14 @@ pub fn import_playlist_dialog(app: &mut App, parent: i64) {
 pub fn node_menu(app: &mut App, ui: &mut Ui, n: &PlaylistNode) {
     let folder = n.kind == NodeKind::Folder;
     let parent_for_new = if folder { n.id } else { n.parent };
-    if n.kind == NodeKind::Smart && ui.button("Edit the Intelligent Playlist").clicked() {
+    if n.kind == NodeKind::Smart && ui.item("Edit the Intelligent Playlist").clicked() {
         app.dialogs.smart_edit = Some((Some(n.id), n.parent, n.name.clone(), n.smart.clone().unwrap_or_default()));
         ui.close_menu();
     }
-    ui.menu_button(if folder { "Export Folder" } else { "Export Playlist" }, |ui| {
+    ui.menu(if folder { "Export Folder" } else { "Export Playlist" }, |ui| {
         let devices: Vec<(String, String)> = app.devices.iter().map(|d| (d.root.clone(), d.name.clone())).collect();
         for (root, name) in devices {
-            if ui.button(name).clicked() {
+            if ui.item(name).clicked() {
                 crate::ui_browser::open_export(app, vec![n.id], vec![]);
                 app.dialogs.export_root = Some(root);
                 ui.close_menu();
@@ -772,14 +773,14 @@ pub fn node_menu(app: &mut App, ui: &mut Ui, n: &PlaylistNode) {
         if !app.devices.is_empty() {
             ui.separator();
         }
-        if ui.button("Export to USB Device…").clicked() {
+        if ui.item("Export to USB Device…").clicked() {
             crate::ui_browser::open_export(app, vec![n.id], vec![]);
             ui.close_menu();
         }
     });
     ui.separator();
     for (label, kind) in [("Create New Playlist", NodeKind::Playlist), ("Create New Intelligent Playlist", NodeKind::Smart), ("Create New Folder", NodeKind::Folder)] {
-        if ui.button(label).clicked() {
+        if ui.item(label).clicked() {
             app.create_node(parent_for_new, kind);
             ui.close_menu();
         }
@@ -789,20 +790,20 @@ pub fn node_menu(app: &mut App, ui: &mut Ui, n: &PlaylistNode) {
     if n.kind == NodeKind::Playlist {
         crate::playlist_art::menu(app, ui, n.id);
     }
-    if ui.button(if folder { "Delete Folder" } else { "Delete Playlist" }).clicked() {
+    if ui.item(if folder { "Delete Folder" } else { "Delete Playlist" }).clicked() {
         app.dialogs.confirm_delete_node = Some((n.id, n.name.clone(), folder));
         ui.close_menu();
     }
     ui.separator();
     if folder {
-        if ui.button("Sort Items").clicked() {
+        if ui.item("Sort Items").clicked() {
             app.sort_node_children(n.id);
             ui.close_menu();
         }
     } else {
-        ui.menu_button("Save Playlist Info", |ui| {
+        ui.menu("Save Playlist Info", |ui| {
             for (label, ext) in [("Export a playlist to a file (*.txt)", "txt"), ("Export a playlist to a file for music apps (*.m3u8)", "m3u8")] {
-                if ui.button(label).clicked() {
+                if ui.item(label).clicked() {
                     ui.close_menu();
                     let name = crate::playlist_files::safe_file_name(&n.name);
                     if let Some(f) = rfd::FileDialog::new().set_title("Export a playlist to a file").set_file_name(format!("{name}.{ext}")).add_filter(label, &[ext]).save_file() {
@@ -814,11 +815,11 @@ pub fn node_menu(app: &mut App, ui: &mut Ui, n: &PlaylistNode) {
     }
     ui.separator();
     if app.prefs.shortcuts.contains(&n.id) {
-        if ui.button("Delete Shortcut").clicked() {
+        if ui.item("Delete Shortcut").clicked() {
             app.shortcut_remove(n.id);
             ui.close_menu();
         }
-    } else if ui.button("Add To Shortcut").clicked() {
+    } else if ui.item("Add To Shortcut").clicked() {
         app.shortcut_add(n.id);
         ui.close_menu();
     }
@@ -826,22 +827,22 @@ pub fn node_menu(app: &mut App, ui: &mut Ui, n: &PlaylistNode) {
         ui.separator();
         crate::ui_automix::node_menu(app, ui, n.id);
         ui.separator();
-        if ui.button("Load the top 16 tracks into the current sampler bank").clicked() {
+        if ui.item("Load the top 16 tracks into the current sampler bank").clicked() {
             crate::app_hooks::playlist_to_sampler_bank(app, n.id);
             ui.close_menu();
         }
     }
     // ---- recordbox's own
     ui.separator();
-    if ui.button("Rename").clicked() {
+    if ui.item("Rename").clicked() {
         app.dialogs.rename = Some((n.id, n.name.clone()));
         ui.close_menu();
     }
-    if ui.button("Import Playlist").clicked() {
+    if ui.item("Import Playlist").clicked() {
         ui.close_menu();
         import_playlist_dialog(app, parent_for_new);
     }
-    if n.kind == NodeKind::Smart && ui.button("Convert to a normal playlist").clicked() {
+    if n.kind == NodeKind::Smart && ui.item("Convert to a normal playlist").clicked() {
         let tracks = n.smart.as_ref().map(|r| app.smart_tracks(r)).unwrap_or_default();
         let id = app.db.create_node(n.parent, &format!("{} (copy)", n.name), NodeKind::Playlist, None).unwrap_or(0);
         let _ = app.db.set_playlist_tracks(id, &tracks);
@@ -850,21 +851,21 @@ pub fn node_menu(app: &mut App, ui: &mut Ui, n: &PlaylistNode) {
     }
     if n.kind == NodeKind::Playlist {
         let can = app.view == View::Playlist(n.id) && app.can_renumber();
-        if ui.add_enabled(can, egui::Button::new("Renumber Track Order")).on_disabled_hover_text("Sort the playlist by a column other than # first.").clicked() {
+        if ui.item_if(can, "Renumber Track Order").on_disabled_hover_text("Sort the playlist by a column other than # first.").clicked() {
             app.renumber_track_order(n.id);
             ui.close_menu();
         }
         if let Some(slot) = app.prefs.palette.iter().position(|p| *p == n.id) {
-            if ui.button("Remove from Palette").clicked() {
+            if ui.item("Remove from Palette").clicked() {
                 app.palette_remove(slot);
                 ui.close_menu();
             }
         } else {
-            ui.menu_button("Playlist Palette", |ui| {
+            ui.menu("Playlist Palette", |ui| {
                 for slot in 0..PALETTE_SLOTS {
                     let cur = app.prefs.palette.get(slot).copied().unwrap_or(0);
                     let label = format!("{}: {}", slot + 1, app.node(cur).map(|x| x.name.clone()).unwrap_or_else(|| "not assigned".into()));
-                    if ui.button(label).clicked() {
+                    if ui.item(label).clicked() {
                         app.palette_assign(slot, n.id);
                         app.prefs.palette_open = true;
                         app.save_prefs();
@@ -874,15 +875,15 @@ pub fn node_menu(app: &mut App, ui: &mut Ui, n: &PlaylistNode) {
             });
         }
     }
-    if n.parent != 0 && ui.button("Move to top level").clicked() {
+    if n.parent != 0 && ui.item("Move to top level").clicked() {
         let _ = app.db.move_node(n.id, 0, 0);
         app.reload_playlists();
         ui.close_menu();
     }
-    ui.menu_button("Move into folder", |ui| {
+    ui.menu("Move into folder", |ui| {
         let folders: Vec<PlaylistNode> = app.nodes.iter().filter(|f| f.kind == NodeKind::Folder && f.id != n.id).cloned().collect();
         for f in folders {
-            if ui.button(&f.name).clicked() {
+            if ui.item(&f.name).clicked() {
                 let _ = app.db.move_node(n.id, f.id, 0);
                 app.reload_playlists();
                 ui.close_menu();
@@ -894,17 +895,17 @@ pub fn node_menu(app: &mut App, ui: &mut Ui, n: &PlaylistNode) {
 /// Menu of the "Playlists" root row (after the create entries).
 pub fn root_menu_extra(app: &mut App, ui: &mut Ui) {
     ui.separator();
-    if ui.button("Import Playlist").clicked() {
+    if ui.item("Import Playlist").clicked() {
         ui.close_menu();
         import_playlist_dialog(app, 0);
     }
-    if ui.button("Export Playlists Information").clicked() {
+    if ui.item("Export Playlists Information").clicked() {
         ui.close_menu();
         if let Some(d) = rfd::FileDialog::new().set_title("Export Playlists Information").pick_folder() {
             app.export_all_playlists_info(&d);
         }
     }
-    if ui.button("Sort Items").clicked() {
+    if ui.item("Sort Items").clicked() {
         app.sort_node_children(0);
         ui.close_menu();
     }
@@ -962,12 +963,12 @@ pub fn tree_top_rows(app: &mut App, ui: &mut Ui, drop: &mut Vec<(Rect, i64)>) {
     if r.clicked() {
         app.set_view(View::TagList);
     }
-    r.context_menu(|ui| {
-        if ui.add_enabled(n > 0, egui::Button::new("Save as Playlist")).clicked() {
+    r.right_menu(|ui| {
+        if ui.item_if(n > 0, "Save as Playlist").clicked() {
             app.tag_list_save_as_playlist();
             ui.close_menu();
         }
-        if ui.add_enabled(n > 0, egui::Button::new("Delete All")).clicked() {
+        if ui.item_if(n > 0, "Delete All").clicked() {
             app.tag_list_clear();
             ui.close_menu();
         }
@@ -994,8 +995,8 @@ pub fn tree_top_rows(app: &mut App, ui: &mut Ui, drop: &mut Vec<(Rect, i64)>) {
                 if r.clicked() {
                     app.jump_to_playlist(id);
                 }
-                r.context_menu(|ui| {
-                    if ui.button("Delete Shortcut").clicked() {
+                r.right_menu(|ui| {
+                    if ui.item("Delete Shortcut").clicked() {
                         app.shortcut_remove(id);
                         ui.close_menu();
                     }
@@ -1070,8 +1071,8 @@ pub fn palette_bar(app: &mut App, ui: &mut Ui, r: Rect, drop: &mut Vec<(Rect, i6
                 }
             });
         });
-        resp.context_menu(|ui| {
-            if ui.add_enabled(node.is_some(), egui::Button::new("Remove from Palette")).clicked() {
+        resp.right_menu(|ui| {
+            if ui.item_if(node.is_some(), "Remove from Palette").clicked() {
                 app.palette_remove(slot);
                 ui.close_menu();
             }
@@ -1093,12 +1094,12 @@ pub fn history_tree(app: &mut App, ui: &mut Ui) {
     }
     let any_dev = app.devices.iter().any(|d| d.lib.as_ref().map(|l| !l.histories.is_empty()).unwrap_or(false));
     let have = !app.ext.histories.is_empty();
-    root.context_menu(|ui| {
-        if ui.add_enabled(have, egui::Button::new("Clear History")).clicked() {
+    root.right_menu(|ui| {
+        if ui.item_if(have, "Clear History").clicked() {
             app.ext.history_confirm = Some(None);
             ui.close_menu();
         }
-        if ui.add_enabled(any_dev, egui::Button::new("Import All Histories")).clicked() {
+        if ui.item_if(any_dev, "Import All Histories").clicked() {
             app.import_device_histories();
             ui.close_menu();
         }
@@ -1133,14 +1134,14 @@ pub fn history_tree(app: &mut App, ui: &mut Ui) {
                     if r.clicked() {
                         app.set_view(View::History(h.id));
                     }
-                    r.context_menu(|ui| {
-                        if ui.button("Save as Playlist").on_hover_text("Turn the play history into a playlist").clicked() {
+                    r.right_menu(|ui| {
+                        if ui.item("Save as Playlist").on_hover_text("Turn the play history into a playlist").clicked() {
                             if let Some(pl) = app.history_save_as_playlist(h.id) {
                                 app.jump_to_playlist(pl);
                             }
                             ui.close_menu();
                         }
-                        if ui.button("Delete History").clicked() {
+                        if ui.item("Delete History").clicked() {
                             app.ext.history_confirm = Some(Some(h.id));
                             ui.close_menu();
                         }
@@ -1155,8 +1156,8 @@ pub fn history_tree(app: &mut App, ui: &mut Ui) {
                 continue;
             }
             let dr = tree_row(ui, 1, &name, None, false, TreeIcon::Device, 15.0);
-            dr.context_menu(|ui| {
-                if ui.button("Import All Histories").clicked() {
+            dr.right_menu(|ui| {
+                if ui.item("Import All Histories").clicked() {
                     app.import_device_histories();
                     ui.close_menu();
                 }
@@ -1168,14 +1169,14 @@ pub fn history_tree(app: &mut App, ui: &mut Ui) {
                     app.set_view(View::DeviceHistory { root: root.clone(), id });
                 }
                 let root2 = root.clone();
-                r.context_menu(|ui| {
-                    if ui.button("import History").clicked() {
+                r.right_menu(|ui| {
+                    if ui.item("import History").clicked() {
                         if let Some(pl) = app.import_device_history(&root2, id) {
                             app.jump_to_playlist(pl);
                         }
                         ui.close_menu();
                     }
-                    if ui.button("Delete History").clicked() {
+                    if ui.item("Delete History").clicked() {
                         app.device_ui.confirm_history = Some(crate::device_ext::ChosenHistory { root: root2.clone(), id, name: hname.clone(), entries: n });
                         ui.close_menu();
                     }
@@ -1194,7 +1195,7 @@ pub fn history_tree(app: &mut App, ui: &mut Ui) {
 pub fn related_panel(app: &mut App, ui: &mut Ui) {
     ui.add_space(1.0);
     let head = tree_row(ui, 0, "Related Tracks", None, false, TreeIcon::Open, 15.0);
-    head.context_menu(|ui| related_menu(app, ui, None));
+    head.right_menu(|ui| related_menu(app, ui, None));
     let lists: Vec<String> = app.prefs.related_lists.iter().map(|l| l.name.clone()).collect();
     for (i, name) in lists.iter().enumerate() {
         if let Some((ri, text)) = app.ext.related_rename.clone() {
@@ -1229,7 +1230,7 @@ pub fn related_panel(app: &mut App, ui: &mut Ui) {
         if r.double_clicked() {
             app.ext.related_rename = Some((i, name.clone()));
         }
-        r.context_menu(|ui| related_menu(app, ui, Some(i)));
+        r.right_menu(|ui| related_menu(app, ui, Some(i)));
     }
     if app.prefs.tree_item("Matching") {
         let m = tree_row(ui, 1, "Matching", None, app.view == View::Matching, TreeIcon::Playlist, 15.0);
@@ -1316,30 +1317,30 @@ pub fn related_criteria(app: &mut App, ui: &mut Ui) {
 }
 
 fn related_menu(app: &mut App, ui: &mut Ui, i: Option<usize>) {
-    if ui.button("Create New \"Related Tracks\"").clicked() {
+    if ui.item("Create New \"Related Tracks\"").clicked() {
         app.related_new(false);
         app.set_view(View::Related);
         ui.close_menu();
     }
     let Some(i) = i else { return };
-    if ui.button("Copy the criteria to create new \"Related Tracks\"").clicked() {
+    if ui.item("Copy the criteria to create new \"Related Tracks\"").clicked() {
         app.related_select(i);
         app.related_new(true);
         app.set_view(View::Related);
         ui.close_menu();
     }
-    if ui.button("Turn the \"Related Tracks\" into a playlist").clicked() {
+    if ui.item("Turn the \"Related Tracks\" into a playlist").clicked() {
         app.related_select(i);
         if let Some(pl) = app.related_to_playlist() {
             app.jump_to_playlist(pl);
         }
         ui.close_menu();
     }
-    if ui.button("Rename").clicked() {
+    if ui.item("Rename").clicked() {
         app.ext.related_rename = Some((i, app.prefs.related_lists[i].name.clone()));
         ui.close_menu();
     }
-    if ui.add_enabled(app.prefs.related_lists.len() > 1, egui::Button::new("Delete \"Related Tracks\"")).clicked() {
+    if ui.item_if(app.prefs.related_lists.len() > 1, "Delete \"Related Tracks\"").clicked() {
         app.related_delete(i);
         ui.close_menu();
     }
@@ -1363,12 +1364,12 @@ pub fn source_tree(app: &mut App, ui: &mut Ui, kind: u8) {
     if rb.clicked() {
         app.source_reload(kind);
     }
-    head.context_menu(|ui| {
-        if ui.button(if kind == SRC_ITUNES { "Reload iTunes Library" } else { "Reload" }).clicked() {
+    head.right_menu(|ui| {
+        if ui.item(if kind == SRC_ITUNES { "Reload iTunes Library" } else { "Reload" }).clicked() {
             app.source_reload(kind);
             ui.close_menu();
         }
-        if ui.button(if kind == SRC_ITUNES { "iTunes Library File…" } else { "rekordbox xml file…" }).clicked() {
+        if ui.item(if kind == SRC_ITUNES { "iTunes Library File…" } else { "rekordbox xml file…" }).clicked() {
             ui.close_menu();
             choose_source_file(app, kind);
         }
@@ -1439,8 +1440,8 @@ pub fn source_tree(app: &mut App, ui: &mut Ui, kind: u8) {
                     app.set_view(view);
                 }
                 let key2 = key.clone();
-                r.context_menu(|ui| {
-                    if ui.button("Import Playlist").on_hover_text("Import as a playlist").clicked() {
+                r.right_menu(|ui| {
+                    if ui.item("Import Playlist").on_hover_text("Import as a playlist").clicked() {
                         if let Some(id) = app.source_import_node(kind, &key2) {
                             app.jump_to_playlist(id);
                         }
@@ -1568,13 +1569,13 @@ pub fn source_list(app: &mut App, ui: &mut Ui, kind: u8, node: &str) {
                     }
                 }
             }
-            resp.context_menu(|ui| {
-                if ui.button("Import To Collection").clicked() {
+            resp.right_menu(|ui| {
+                if ui.item("Import To Collection").clicked() {
                     let idx: Vec<usize> = rows.iter().copied().filter(|i| app.ext.sources[k].sel.contains(i)).collect();
                     app.source_import_tracks(kind, &idx);
                     ui.close_menu();
                 }
-                if ui.button("Show in Folder").clicked() {
+                if ui.item("Show in Folder").clicked() {
                     crate::desktop::show_in_folder(&t.path);
                     ui.close_menu();
                 }
@@ -2162,18 +2163,18 @@ fn missing_file_manager(app: &mut App, ctx: &egui::Context) {
                         }
                     }
                     let id = t.id;
-                    resp.context_menu(|ui| {
+                    resp.right_menu(|ui| {
                         if !app.ext.missing_sel.contains(&id) {
                             app.ext.missing_sel.clear();
                             app.ext.missing_sel.insert(id);
                         }
-                        if ui.button("Relocate").clicked() {
+                        if ui.item("Relocate").clicked() {
                             ui.close_menu();
                             if let Some(f) = rfd::FileDialog::new().set_title("Relocate").pick_file() {
                                 app.relocate_to(id, &f);
                             }
                         }
-                        if ui.button("Auto Relocate").clicked() {
+                        if ui.item("Auto Relocate").clicked() {
                             app.auto_relocate(Some(vec![id]));
                             ui.close_menu();
                         }
@@ -2183,7 +2184,7 @@ fn missing_file_manager(app: &mut App, ctx: &egui::Context) {
                 }
             });
         });
-        bg.context_menu(|ui| search_folders_menu(app, ui));
+        bg.right_menu(|ui| search_folders_menu(app, ui));
         // Count, and what is going on.
         let n = missing.len();
         p.write(pos2(r.max.x - 15.5, r.min.y + 473.0), Align2::RIGHT_CENTER, format!("{n} Track{}", if n == 1 { "" } else { "s" }), font.clone(), gy(0xC8C8C8));
@@ -2232,7 +2233,7 @@ pub const MFM_FONT: f32 = 14.0;
 
 /// Folders Auto Relocate looks in.
 fn search_folders_menu(app: &mut App, ui: &mut Ui) {
-    ui.menu_button("Auto Relocate Search Folders", |ui| {
+    ui.menu("Auto Relocate Search Folders", |ui| {
         let folders = app.prefs.relocate_folders.clone();
         if folders.is_empty() {
             ui.label(RichText::new("none").size(11.0).color(DIM));
@@ -2246,7 +2247,7 @@ fn search_folders_menu(app: &mut App, ui: &mut Ui) {
                 ui.label(RichText::new(f).size(11.0).color(if std::path::Path::new(f).is_dir() { TEXT.c() } else { CAUTION_TX }));
             });
         }
-        if ui.button("Add Folder…").clicked() {
+        if ui.item("Add Folder…").clicked() {
             ui.close_menu();
             if let Some(d) = rfd::FileDialog::new().set_title("Auto Relocate Search Folders").pick_folder() {
                 let s = d.to_string_lossy().to_string();

@@ -9,6 +9,7 @@
 //! icons are drawn from the skin's SVGs (`sampler_recBtn`, `sampler_playBtn`, `metronome_*`,
 //! `LengthRoll_Arrow*`) and the beat counter from `p13015..17_beatcounter*.png`.
 
+use crate::c_menu::{Items, RightMenu};
 use crate::app::*;
 use crate::c_text::Texts;
 use crate::sampler::{self, Clip, MODE_GATE, MODE_LOOP, PADS};
@@ -576,10 +577,10 @@ pub fn panel(app: &mut App, ui: &mut Ui, r: Rect) {
             // An empty slot: right-click to capture a deck's loop into it.
             let bg = ui.interact(sr.shrink(4.0), ui.id().with(("smp_empty", idx)), Sense::click());
             let decks = app.deck_count();
-            bg.context_menu(|ui| {
+            bg.right_menu(|ui| {
                 for d in 0..decks {
                     let looping = app.player.decks[d as usize].lock().loop_range.is_some();
-                    if ui.add_enabled(looping, egui::Button::new(format!("Capture the loop of DECK {}", d + 1))).on_disabled_hover_text("Invalid operation. Capture is available during Loop or Slicer performance.").clicked() {
+                    if ui.item_if(looping, format!("Capture the loop of DECK {}", d + 1)).on_disabled_hover_text("Invalid operation. Capture is available during Loop or Slicer performance.").clicked() {
                         app.sampler_capture_loop(d, Some(idx));
                         ui.close_menu();
                     }
@@ -645,8 +646,8 @@ pub fn panel(app: &mut App, ui: &mut Ui, r: Rect) {
                 app.px.sampler.held = Some(pad);
             }
             // Right- or Ctrl-click: Reset and the 16 colours of rekordbox's `SamplerColorPicker`.
-            presp.context_menu(|ui| {
-                if ui.button("Reset").clicked() {
+            presp.right_menu(|ui| {
+                if ui.item("Reset").clicked() {
                     app.sampler_set_color(idx, None);
                     ui.close_menu();
                 }
@@ -1086,14 +1087,14 @@ fn sequencer_strip(app: &mut App, ui: &mut Ui, so: Pos2, sv: &SeqView, sp: &mut 
         }
     }
     let decks = app.deck_count();
-    resp.context_menu(|ui| {
-        if ui.button("Rename").clicked() {
+    resp.right_menu(|ui| {
+        if ui.item("Rename").clicked() {
             app.px.sampler.name_edit = Some((sv.cur, app.prefs.sampler.seq.name(sv.cur)));
             ui.close_menu();
         }
         ui.separator();
         for d in 0..decks {
-            if ui.button(format!("Sequence Load (Deck{})", d + 1)).clicked() {
+            if ui.item(format!("Sequence Load (Deck{})", d + 1)).clicked() {
                 app.sampler_sequence_load(d);
                 ui.close_menu();
             }

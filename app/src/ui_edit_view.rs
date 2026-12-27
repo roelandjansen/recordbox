@@ -4,6 +4,7 @@
 //! read from the installed rekordbox at run time and never copied. With a track loaded there
 //! is no capture: the timeline follows the spec's numbers and colours.
 
+use crate::c_menu::{Items, RightMenu};
 use crate::app::*;
 use crate::c_text::Texts;
 use crate::edit_audio::EDIT;
@@ -799,11 +800,11 @@ fn wave_input(app: &mut App, ui: &mut Ui, d: Rect, ruler: Rect, wave: Rect, s: &
             ui.ctx().data_mut(|dd| dd.insert_temp(ctx_id, b_of(pp.x)));
         }
     }
-    resp.context_menu(|ui| {
+    resp.right_menu(|ui| {
         let at: f64 = ui.ctx().data(|dd| dd.get_temp(ctx_id)).unwrap_or(0.0);
         let mut pick: Option<Cmd> = None;
         let mut select_range = false;
-        if ui.button("Select the range").clicked() {
+        if ui.item("Select the range").clicked() {
             select_range = true;
         }
         for (label, cmd) in [
@@ -821,7 +822,7 @@ fn wave_input(app: &mut App, ui: &mut Ui, d: Rect, ruler: Rect, wave: Rect, s: &
             if label == "Undo" {
                 ui.separator();
             }
-            if ui.add_enabled(can(app, &cmd), egui::Button::new(label)).clicked() {
+            if ui.item_if(can(app, &cmd), label).clicked() {
                 pick = Some(cmd);
             }
         }
@@ -1180,8 +1181,8 @@ fn palette_row(app: &mut App, ui: &mut Ui, r: Rect, id: u32, index: usize, del: 
             palette_remove(app, id);
         }
     }
-    row.context_menu(|ui| {
-        if ui.button("Copy").clicked() {
+    row.right_menu(|ui| {
+        if ui.item("Copy").clicked() {
             if let Some(pr) = app.edit.project.as_mut() {
                 pr.session.copy_palette(id);
             }

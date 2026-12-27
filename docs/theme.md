@@ -36,6 +36,7 @@ Dark values are measured on rekordbox 7.2.19. Light values are those of its colo
 | `ZOOM_BG` | The zoom buttons' strip over the waveform: 0x01000900 (`WaveViewArea::ZoomControlView::paint` 0x100c96f7c) D #000000 in recordbox (#0F0F0F in the table) L #FFFFFF. |
 | `TREE_ICON` | rekordbox's tree glyph grey (skins: rgb 160): 0x03000025 (`BrowseTreeShortcut::createIcon`) D #A0A0A0 L #000000. |
 | `HOVER` | Hovered item of egui's own widgets (menu and list items): `PopupMenu::highlightedBackground` 0x01000900, L #FFFFFF. |
+| `MENU_OPEN` | Item of a menu whose own menu is open beside it; the values are those of egui. |
 | `WIN_EDGE` | egui's window outline. L: no JUCE id; #BEBEBE, the table's light value for the #323232 frames (0x03000030). |
 | `EXTREME` | egui's scroll bar track and text field: `ScrollBar::backgroundColourId` 0x01000300 (and the browser's search field 0x030000D4), L #E1E1E1. |
 | `THUMB` | egui's scroll bar thumb and plain button face: `ScrollBar::thumbColourId` 0x01000400, L #969696. |

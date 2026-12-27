@@ -22,6 +22,7 @@
 //! controller strip is 18 pt high under the pads; its exact place on screen has no capture),
 //! a second press ending a latched RELEASE FX pad, and the menu the edit mode opens.
 
+use crate::c_menu::Items;
 use crate::app::*;
 use crate::c_text::Texts;
 use crate::fx::{Kind, PadSet, SlotParams};
@@ -702,9 +703,9 @@ fn edit_menu(app: &mut App, ui: &mut Ui, d: usize, idx: u8) {
     let cur = app.prefs.fx.padfx.pad(d, idx as usize);
     let mut next = cur;
     for (title, list) in SECTIONS {
-        ui.menu_button(title, |ui| {
+        ui.menu(title, |ui| {
             for fx in list.iter() {
-                if ui.selectable_label(cur.fx == *fx, NAMES[*fx as usize]).clicked() {
+                if ui.item_on(cur.fx == *fx, NAMES[*fx as usize]).clicked() {
                     next = Pad::of(*fx);
                     ui.close_menu();
                 }
