@@ -1174,6 +1174,10 @@ pub fn history_tree(app: &mut App, ui: &mut Ui) {
                         }
                         ui.close_menu();
                     }
+                    if ui.button("Delete History").clicked() {
+                        app.device_ui.confirm_history = Some(crate::device_ext::ChosenHistory { root: root2.clone(), id, name: hname.clone(), entries: n });
+                        ui.close_menu();
+                    }
                 });
             }
         }

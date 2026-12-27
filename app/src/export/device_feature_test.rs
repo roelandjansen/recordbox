@@ -267,6 +267,31 @@ fn b5_an_imported_history_is_deleted_from_the_device() {
 }
 
 #[test]
+fn a_chosen_history_is_deleted_only_while_it_is_the_same() {
+    let root = scratch("chosen_history");
+    let tracks = demo_tracks(&src_dir(), 2);
+    export(request(&root, &tracks, vec![playlist(1, "Set", vec![1, 2])]));
+    change_device(&root, |lib| {
+        let ids: Vec<u32> = lib.tracks.keys().copied().collect();
+        lib.histories.push(DevHistory { id: 1, name: "HISTORY 001".into(), entries: ids.clone() });
+        lib.histories.push(DevHistory { id: 2, name: "HISTORY 002".into(), entries: vec![ids[0]] });
+        Ok(vec![])
+    })
+    .unwrap();
+    let before = std::fs::read(pdb_path(&root)).unwrap();
+    // Another name, more entries, another number: this is another drive, or it was played from since.
+    for (id, name, entries) in [(1, "HISTORY 009", 2), (1, "HISTORY 001", 3), (2, "HISTORY 001", 2), (7, "HISTORY 007", 1)] {
+        assert!(delete_chosen_history(&root, id, name, entries).is_err());
+    }
+    assert_eq!(std::fs::read(pdb_path(&root)).unwrap(), before);
+    delete_chosen_history(&root, 2, "HISTORY 002", 1).unwrap();
+    let lib = read_device(&root).unwrap();
+    assert_eq!(lib.histories.iter().map(|h| (h.id, h.entries.len())).collect::<Vec<_>>(), [(1, 2)]);
+    assert_eq!((lib.tracks.len(), lib.nodes.len(), count_files(&root, "Contents")), (2, 1, 2));
+    assert!(delete_chosen_history(&root, 2, "HISTORY 002", 1).is_err());
+}
+
+#[test]
 fn b9_rekordbox_3ex_files_are_recognised_and_passed_through() {
     assert!(is_3ex(&[&[0x81u8, 0xa9][..], b"embedding", &[0x8b]].concat()));
     assert!(!is_3ex(b"PMAI\0\0\0\x1c"));

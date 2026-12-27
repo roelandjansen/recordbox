@@ -227,6 +227,16 @@ pub fn delete_history(root: &Path, history_id: u32) -> Result<()> {
     change_drive(root, &DriveChange { remove_histories: &[history_id], ..Default::default() }).map(|_| ())
 }
 
+/// Remove a play history that was chosen by hand. Players use the same numbers and names on every drive, so
+/// nothing is removed unless the drive still has this history with this name and this many entries.
+pub fn delete_chosen_history(root: &Path, history_id: u32, name: &str, entries: usize) -> Result<()> {
+    let lib = read_device(root)?;
+    if !lib.histories.iter().any(|h| h.id == history_id && h.name == name && h.entries.len() == entries) {
+        anyhow::bail!("this history has changed or is no longer on the device");
+    }
+    delete_history(root, history_id)
+}
+
 // ------------------------------------------------------------------------------------------
 // Unused files
 // ------------------------------------------------------------------------------------------

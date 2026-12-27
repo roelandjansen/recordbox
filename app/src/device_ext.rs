@@ -64,6 +64,15 @@ pub struct SyncState {
     pub other_computer: bool,
 }
 
+/// A play history of a device, as the list showed it.
+#[derive(Clone)]
+pub struct ChosenHistory {
+    pub root: String,
+    pub id: u32,
+    pub name: String,
+    pub entries: usize,
+}
+
 /// State of the device windows.
 #[derive(Default)]
 pub struct DeviceUi {
@@ -80,6 +89,8 @@ pub struct DeviceUi {
     pub auto_prompt: Option<String>,
     /// Tracks waiting for "Delete Track(s)" confirmation: (root, device track IDs).
     pub confirm_delete: Option<(String, Vec<u32>)>,
+    /// A play history waiting for "Delete History" confirmation.
+    pub confirm_history: Option<ChosenHistory>,
     /// "Do you want to delete My Settings file in the device?"
     pub confirm_delete_settings: Option<String>,
     /// Export window: export the ticked playlists' tracks without creating the playlists.
@@ -415,19 +426,21 @@ impl App {
         self.scan_devices();
     }
 
-    /// Remove a play history from a device (tables 11/12), journaled.
-    #[allow(dead_code)] // not connected yet
-    pub fn delete_device_history(&mut self, root: &str, id: u32) -> bool {
+    /// "Delete History" on a history of a device.
+    pub fn delete_device_history(&mut self, h: &ChosenHistory) {
         if self.device_busy() {
-            return false;
+            return;
         }
-        match usb::delete_history(Path::new(root), id) {
-            Ok(_) => true,
-            Err(e) => {
-                self.toast_err(format!("Could not delete the history from the device: {e}"));
-                false
+        match usb::delete_chosen_history(Path::new(&h.root), h.id, &h.name, h.entries) {
+            Ok(()) => {
+                self.toast(format!("Deleted \"{}\" from the device", h.name));
+                if self.view == (View::DeviceHistory { root: h.root.clone(), id: h.id }) {
+                    self.set_view(View::Device { root: h.root.clone(), node: None });
+                }
             }
+            Err(e) => self.toast_err(format!("Could not delete the history from the device: {e}")),
         }
+        self.scan_devices();
     }
 
     /// After the automatic history import: with "Delete from the device after importing the
@@ -794,6 +807,30 @@ fn confirm_windows(app: &mut App, ctx: &Context) {
                 }
             });
         });
+    }
+    if let Some(h) = app.device_ui.confirm_history.clone() {
+        use crate::ui_kit as kit;
+        let device = app.devices.iter().find(|d| d.root == h.root).map(|d| d.name.clone()).unwrap_or_default();
+        let mut answer = None;
+        kit::dialog(ctx, "Delete History").id(egui::Id::new("device_history_confirm")).resizable(false).anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0)).show(ctx, |ui| {
+            kit::apply_style(ui);
+            ui.set_width(400.0);
+            kit::message(ui, "Are you sure you want to delete this play history from the device?");
+            kit::message_note(ui, &format!("\"{}\" ({} track(s)) on {device}. This cannot be undone; import the history first to keep it. The tracks stay on the device.", h.name, h.entries));
+            if usb::has_onelibrary(Path::new(&h.root)) {
+                kit::message_note(ui, "This drive also has a OneLibrary database that recordbox can't read: only the standard device library is changed.");
+            }
+            answer = kit::dialog_buttons(ui, &["OK", "Cancel"]);
+            if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                answer = Some(1);
+            }
+        });
+        if answer.is_some() {
+            app.device_ui.confirm_history = None;
+        }
+        if answer == Some(0) {
+            app.delete_device_history(&h);
+        }
     }
     if let Some(root) = app.device_ui.confirm_delete_settings.clone() {
         egui::Window::new("Delete My Settings").collapsible(false).resizable(false).show(ctx, |ui| {
