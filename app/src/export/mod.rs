@@ -1,7 +1,7 @@
 pub mod anlz;
 mod c_anlz;
 pub(crate) mod beat_grid;
-mod c_api;
+pub(crate) mod c_api;
 mod c_drive;
 mod c_export;
 mod c_notes;

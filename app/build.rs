@@ -11,6 +11,12 @@ fn main() {
 
     let mut lib = compiler(&c);
     lib.files(sources.split_whitespace().map(|f| c.join(f)));
+    // This part needs sqlite3.h, which c/tests/rustref does not have.
+    let database = makefile.lines().find_map(|l| l.strip_prefix("DB_SRC = ")).expect("no DB_SRC in c/Makefile");
+    if let Some(include) = std::env::var_os("DEP_SQLITE3_INCLUDE") {
+        lib.include(include);
+        lib.files(database.split_whitespace().map(|f| c.join(f)));
+    }
     // The app's tests stop an export at every step (see c_export::drive_fault).
     if std::env::var_os("CARGO_CFG_DEBUG_ASSERTIONS").is_some() {
         lib.define("DRIVE_FAULTS", None);

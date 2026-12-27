@@ -5,7 +5,8 @@ and changes drives with it: `app/build.rs` builds the library, `app/src/export/c
 for an export, `c_anlz.rs` to read the cues and beats in analysis files, `c_notes.rs` for its own
 notes about a drive, and `c_drive.rs` for all else: reading a drive, removing playlists, tracks and
 histories, its settings, unused files, cues that were changed on a player, copying tracks to the
-computer, and recovering a change that was cut short. `c_tags.rs` reads the tags of music files.
+computer, and recovering a change that was cut short. `c_tags.rs` reads the tags of music files, and
+`app/src/db/c_database.rs` the library on the computer.
 
 | File | Contents |
 |---|---|
@@ -24,13 +25,15 @@ computer, and recovering a change that was cut short. `c_tags.rs` reads the tags
 | `src/export.[ch]`, `src/records.[ch]` | a complete export: which tracks are new, changed or gone, playlists, My Tags, pictures, and the app's own notes on a drive |
 | `src/notes.[ch]`, `src/json.[ch]` | the app's notes about a drive: its colour, what it is kept in sync with, and which playlists it has |
 | `src/tags*.[ch]`, `src/unpack.[ch]` | what a music file says about itself: tags, picture, duration, sample rate and bitrate, of MP3, AAC, FLAC, OGG, MP4, WAV and AIFF; unpacking packed tags |
+| `src/database.[ch]` | reading the library on the computer, a database of SQLite: tracks, cues, playlists, tags, histories. In a library of its own, `build/libcrecordbox_db.a` |
 | `src/buf.[ch]`, `src/text.[ch]`, `src/bytes.h` | byte buffer, UTF-8/UTF-16 text, byte order |
 | `src/rbtool.c` | command-line tool |
 | `src/export_list.[ch]` | the list of `rbtool export` |
 
 ## Building
 
-C11 and libc only.
+C11 and libc only, but for `src/database.c`: that needs `sqlite3.h`, and SQLite when a program uses it. The app
+has its own copy of SQLite; `make database` and `make test` need the one of the system (`libsqlite3-dev`).
 
 ```bash
 make
@@ -134,6 +137,7 @@ not use before.
 
 The app's own tests (`cargo test` in `app/`) also stop its export at every step, and check that the
 structs in `c_api.rs` are those of the header files (`tests/layout.c`).
+`app/src/db/old_reads.rs` has the Rust code that read the library before, and compares it with the C code.
 
 ## Not done yet
 

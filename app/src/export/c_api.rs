@@ -438,6 +438,7 @@ extern "C" {
     pub fn export_run(report: *mut Report, request: *const Request) -> bool;
     pub fn export_free(report: *mut Report);
     pub fn export_skip_text(reason: c_int) -> *const c_char;
+    pub fn buf_free(b: *mut Buf);
     pub fn buf_add(b: *mut Buf, data: *const c_void, len: usize);
     pub fn contents_read(contents: *mut Contents, root: *const c_char) -> bool;
     pub fn contents_free(contents: *mut Contents);
@@ -563,6 +564,7 @@ pub fn path_rule() -> PathRule {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::db::c_database::{DbCue, DbHistory, DbPlaylist, DbRemoved, DbTag, DbTrack};
     use std::mem::{offset_of, size_of};
 
     extern "C" {
@@ -597,6 +599,12 @@ mod tests {
             Record: value;
             ImportReport: reused missing error;
             SyncNote: playlists playlist_count cues automatic library;
+            DbTrack: texts file_size raw_samples duration sample_rate bitrate bit_depth year track_no disc_no play_count rating color autoload analyzed grid_locked key_manual key bpm gain;
+            DbCue: track hot slot start end comment color active_loop;
+            DbPlaylist: parent seq kind name smart;
+            DbTag: parent seq name;
+            DbHistory: count name date;
+            DbRemoved: time title artist path;
             NodeLink: node;
             SongTags: found year track disc picture has_picture png duration_ms sample_rate bitrate bit_depth;
             Grid: count bar_start;

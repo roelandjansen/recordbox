@@ -5,6 +5,7 @@
 
 #include "change.h"
 #include "contents.h"
+#include "database.h"
 #include "edits.h"
 #include "export.h"
 #include "grid.h"
@@ -47,6 +48,14 @@ const size_t recordbox_layout[] = {
 	SIZE(record), AT(record, value),
 	SIZE(import_report), AT(import_report, reused), AT(import_report, missing), AT(import_report, error),
 	SIZE(sync_note), AT(sync_note, playlists), AT(sync_note, playlist_count), AT(sync_note, cues), AT(sync_note, automatic), AT(sync_note, library),
+	SIZE(db_track), AT(db_track, texts), AT(db_track, file_size), AT(db_track, raw_samples), AT(db_track, duration), AT(db_track, sample_rate), AT(db_track, bitrate),
+	AT(db_track, bit_depth), AT(db_track, year), AT(db_track, track_no), AT(db_track, disc_no), AT(db_track, play_count), AT(db_track, rating), AT(db_track, color),
+	AT(db_track, autoload), AT(db_track, analyzed), AT(db_track, grid_locked), AT(db_track, key_manual), AT(db_track, key), AT(db_track, bpm), AT(db_track, gain),
+	SIZE(db_cue), AT(db_cue, track), AT(db_cue, hot), AT(db_cue, slot), AT(db_cue, start), AT(db_cue, end), AT(db_cue, comment), AT(db_cue, color), AT(db_cue, active_loop),
+	SIZE(db_playlist), AT(db_playlist, parent), AT(db_playlist, seq), AT(db_playlist, kind), AT(db_playlist, name), AT(db_playlist, smart),
+	SIZE(db_tag), AT(db_tag, parent), AT(db_tag, seq), AT(db_tag, name),
+	SIZE(db_history), AT(db_history, count), AT(db_history, name), AT(db_history, date),
+	SIZE(db_removed), AT(db_removed, time), AT(db_removed, title), AT(db_removed, artist), AT(db_removed, path),
 	SIZE(node_link), AT(node_link, node),
 	SIZE(tags), AT(tags, found), AT(tags, year), AT(tags, track), AT(tags, disc), AT(tags, picture), AT(tags, has_picture), AT(tags, png), AT(tags, duration_ms),
 	AT(tags, sample_rate), AT(tags, bitrate), AT(tags, bit_depth),
