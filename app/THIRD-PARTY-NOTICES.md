@@ -94,7 +94,7 @@ SPDX-License-Identifier: MPL-2.0
 
 ## SDL
 
-Only in a program that is built with `--features sdl` and the SDL of `c/ui/get_sdl.sh`: [SDL](https://www.libsdl.org), for the windows.
+Only in a program that is built with the SDL of `c/ui/get_sdl.sh`: [SDL](https://www.libsdl.org), for the windows.
 
 ```text
 Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>

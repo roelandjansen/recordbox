@@ -68,6 +68,12 @@ fn compiler(c: &Path) -> cc::Build {
     b
 }
 
+/// Ends the build with what the user can do about it.
+fn stop(why: &str) -> ! {
+    eprintln!("\n{why}\n");
+    std::process::exit(1);
+}
+
 /// The app's windows, which need SDL 3: the one that c/ui/get_sdl.sh made, or the one of the system.
 fn windows(c: &Path, sources: &str) {
     let own = c.join("sdl/lib/pkgconfig");
@@ -78,15 +84,18 @@ fn windows(c: &Path, sources: &str) {
         println!("cargo:rerun-if-changed={}", script.display());
         println!("cargo:rerun-if-changed={}", used.display());
         if std::fs::read(&script).ok() != std::fs::read(&used).ok() {
-            panic!("The SDL in c/sdl was built by an older version of c/ui/get_sdl.sh. Run that script again.");
+            stop("The SDL in c/sdl was built by an older version of c/ui/get_sdl.sh. Run that script again.");
         }
         ask.env("PKG_CONFIG_PATH", &own).arg("--static");
     }
     println!("cargo:rerun-if-changed={}", own.display());
     println!("cargo:rerun-if-env-changed=PKG_CONFIG_PATH");
-    let out = ask.args(["--cflags", "--libs", "sdl3 >= 3.2"]).output().expect("pkg-config is needed for the feature sdl");
+    let Ok(out) = ask.args(["--cflags", "--libs", "sdl3 >= 3.2"]).output() else { stop("pkg-config is needed to find SDL 3.") };
     if !out.status.success() {
-        panic!("SDL 3 was not found. Install its development package, or run c/ui/get_sdl.sh.\n{}", String::from_utf8_lossy(&out.stderr));
+        stop("SDL 3 was not found. It opens the program's windows. Do one of these and build again:\n\
+              - install its development package, if your system has one (Ubuntu 26.04: libsdl3-dev)\n\
+              - run c/ui/get_sdl.sh, once: it builds SDL into c/sdl in a few minutes, see README.md\n\
+              - build without SDL, with the older windows: cargo build --release --no-default-features");
     }
     let flags = String::from_utf8(out.stdout).unwrap();
 

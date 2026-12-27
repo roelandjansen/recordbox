@@ -23,7 +23,7 @@ enum win_event_kind {
 	WIN_COMPOSE,			// text that an input method is still working on; may be empty
 	WIN_FOCUS,			// pressed: the window has the keyboard
 	WIN_DROP_OVER,			// something is dragged over the window
-	WIN_DROP_FILE,			// text: the path of a file that was dropped
+	WIN_DROP_FILE,			// text: the path of a file that was dropped, at x, y
 	WIN_DROP_END,
 	WIN_CLOSE,			// the user wants to close it
 	WIN_CHANGED,			// size, place or state, or it must be drawn again
