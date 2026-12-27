@@ -17,6 +17,7 @@ mod c_beats;
 mod c_controls;
 mod c_key;
 mod c_loudness;
+mod c_text;
 mod c_waveform;
 mod cue_tools;
 mod deck;
@@ -67,6 +68,8 @@ mod key_nn_app;
 mod key_nn_old;
 #[cfg(test)]
 mod old_controls;
+#[cfg(test)]
+mod old_text;
 #[cfg(test)]
 mod key_nn_old_front;
 mod library_ext;

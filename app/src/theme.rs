@@ -334,6 +334,7 @@ pub fn apply(ctx: &egui::Context) {
     }
     // The face of rekordbox's Preferences window (families "pref" and "pref-bold", see prefs_font.rs).
     crate::prefs_font::install(&mut fonts);
+    crate::c_text::install(&fonts);
     ctx.set_fonts(fonts);
     let mut style = (*ctx.style()).clone();
     use egui::{FontFamily::Proportional, FontId, TextStyle};
