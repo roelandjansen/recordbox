@@ -8,6 +8,7 @@
 //! panel is 344 x 38 pt, the Export one 438 x 44) and measurements of
 //! `rekordbox-reference/performance/09-recording.jpg` and `preferences/11`.
 
+use crate::c_tip::Tips;
 use crate::c_menu::{Items, RightMenu};
 use crate::app::*;
 use crate::c_text::Texts;
@@ -199,7 +200,7 @@ impl RecUi {
 }
 
 fn tip(resp: egui::Response, app: &App, text: &str) -> egui::Response {
-    if app.prefs.tooltips { resp.on_hover_text(text) } else { resp }
+    if app.prefs.tooltips { resp.tip(text) } else { resp }
 }
 
 /// The colours of the level indicator's 88 segments: rekordbox's own strip (read from the
@@ -623,7 +624,7 @@ fn controls(app: &mut App, ui: &mut Ui, o: Pos2, export: bool) {
         }
         // rekordbox lists these with DJ hardware that has the inputs.
         for name in ["Channel1", "Channel2", "Channel3", "Channel4", "MIC"] {
-            ui.item_on_if(false, false, name).on_disabled_hover_text("Needs DJ hardware with this input; recordbox records its own master output.");
+            ui.item_on_if(false, false, name).tip_disabled("Needs DJ hardware with this input; recordbox records its own master output.");
         }
     });
     let _ = tip(src, app, TIP_SOURCE);
@@ -1367,7 +1368,7 @@ pub fn prefs_page(app: &mut App, ui: &mut Ui) {
         let hresp = ui.interact(hr, ui.id().with("rec_silence_help"), Sense::hover());
         p.rect_stroke(hr, 1.5, Stroke::new(1.0_f32, crate::ui_feel::hl(&hresp, gy(0x4A4A4A), gy(0x8A8A8A))), egui::StrokeKind::Inside);
         p.write(pos2(hr.center().x, hr.center().y + 0.25), Align2::CENTER_CENTER, "?", inter_bold(9.5), crate::ui_feel::hl(&hresp, gy(0x8A8A8A), WHITE.c()));
-        let _ = hresp.on_hover_text(HELP_SILENCE);
+        let _ = hresp.tip(HELP_SILENCE);
         ui.add_space(13.5);
         let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 20.0), Sense::hover());
         let o = row.min;

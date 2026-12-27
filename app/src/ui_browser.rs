@@ -1,5 +1,6 @@
 //! Header bar, browser (sidebar tree, track list, My Tag panel, devices) and footer.
 
+use crate::c_tip::Tips;
 use eframe::egui;
 use crate::c_menu::{Items, RightMenu};
 use crate::app::*;
@@ -102,7 +103,7 @@ fn performance_header(app: &mut App, ui: &mut Ui, r: Rect) {
             // rekordbox's own tile; dimmed where the layout has no such panel.
             crate::ui_perf_layouts::panel_tile(app, ui, *kind as usize, tr, lit);
         }
-        let _ = resp.on_hover_text(if *built { format!("Show/Hide {name} panel") } else { format!("{name} panel: not built in recordbox yet.") });
+        let _ = resp.tip(if *built { format!("Show/Hide {name} panel") } else { format!("{name} panel: not built in recordbox yet.") });
     }
     // LINK, then the right-hand side: PAD, MIDI, information, Preferences, master volume,
     // level meter, audio dropout meter, clock (ui_perf_layouts.rs).
@@ -116,7 +117,7 @@ pub fn header_bar(app: &mut App, ui: &mut Ui) {
     let p = ui.painter().clone();
     p.rect_filled(r, 0.0, HEADER);
     let tips_on = app.prefs.tooltips;
-    let tipf = move |resp: egui::Response, t: &str| if tips_on { resp.on_hover_text(t) } else { resp };
+    let tipf = move |resp: egui::Response, t: &str| if tips_on { resp.tip(t) } else { resp };
     // Measured on rekordbox (28 pt header): EXPORT in 10.3 pt Arial Bold from x = 16.5 (caps
     // 9.5–17), pull-down chevrons (8 × 4, 1 pt) centred at 115.75 and 170.75, y 14.5.
     let ip = crate::icons_player::chevron_down;
@@ -134,7 +135,7 @@ pub fn header_bar(app: &mut App, ui: &mut Ui) {
             }
         }
         for name in ["LIGHTING"] {
-            ui.item_on_if(false, false, name).on_disabled_hover_text("Not built in recordbox yet.");
+            ui.item_on_if(false, false, name).tip_disabled("Not built in recordbox yet.");
         }
         if ui.item_on(crate::ui_edit::is_edit(app), "EDIT").clicked() {
             app.set_app_mode(crate::ui_edit::MODE_EDIT);
@@ -230,7 +231,7 @@ pub fn footer(app: &mut App, ui: &mut Ui) {
         if !crate::ui_perf_layouts::skin_at(&p, name, br, WHITE.c()) {
             p.rect_stroke(Rect::from_min_max(pos2(br.min.x, br.min.y + 3.2), pos2(br.min.x + 14.4, br.max.y - 1.6)), 0.0, Stroke::new(0.8_f32, WHITE), egui::StrokeKind::Inside);
         }
-        let resp = if app.prefs.tooltips { resp.on_hover_text("Split Screen: Open a browser screen as an independent window.") } else { resp };
+        let resp = if app.prefs.tooltips { resp.tip("Split Screen: Open a browser screen as an independent window.") } else { resp };
         if resp.clicked() {
             app.split_toggle();
         }
@@ -350,7 +351,7 @@ pub fn browser(app: &mut App, ui: &mut Ui) {
         p.rect_stroke(wt, 1.5, Stroke::new(1.0_f32, crate::ui_feel::hl(&wresp, OFF.c(), gy(0x8C8C8C))), egui::StrokeKind::Inside);
         crate::icons_src::window_split(&p, wt, WHITE.c(), BG2.c());
     }
-    let wresp = if app.prefs.tooltips { wresp.on_hover_text("Display sub-browser window.") } else { wresp };
+    let wresp = if app.prefs.tooltips { wresp.tip("Display sub-browser window.") } else { wresp };
     if wresp.clicked() {
         app.prefs.bx.sub_horizontal = !app.prefs.bx.sub_horizontal;
         if app.prefs.bx.sub_horizontal {
@@ -559,7 +560,7 @@ fn icon_strip(app: &mut App, ui: &mut Ui, r: Rect) {
             Tile::Suggest => crate::browser_ext::SUGGEST_TIPS[0],
             _ => name,
         };
-        let resp = if app.prefs.tooltips { resp.on_hover_text(tip) } else { resp };
+        let resp = if app.prefs.tooltips { resp.tip(tip) } else { resp };
         if resp.clicked() {
             match *tile {
                 Tile::Off => {}
@@ -604,7 +605,7 @@ fn icon_strip(app: &mut App, ui: &mut Ui, r: Rect) {
     let busy = app.rb_job.is_some();
     let resp = ui.interact(sr.expand(3.0), ui.id().with("strip_sync"), Sense::click());
     src::sync_arrows(ui.painter(), sr, if busy { BLUE.c() } else { crate::ui_feel::hl(&resp, gy(0xDCDCDC), WHITE.c()) });
-    let resp = if app.prefs.tooltips { resp.on_hover_text("Sync rekordbox Library Now") } else { resp };
+    let resp = if app.prefs.tooltips { resp.tip("Sync rekordbox Library Now") } else { resp };
     if resp.clicked() && !busy {
         app.start_rekordbox_sync();
     }
@@ -644,7 +645,7 @@ fn right_icons(app: &mut App, ui: &mut Ui, r: Rect) {
             fill
         };
         draw(ui.painter(), rr, if dim { gy(0x4A4A4A) } else { WHITE.c() }, bg);
-        let resp = if app.prefs.tooltips { resp.on_hover_text(*tipt) } else { resp };
+        let resp = if app.prefs.tooltips { resp.tip(*tipt) } else { resp };
         if resp.clicked() {
             crate::ui_browser_ext::set_right_panel(app, if on { 0 } else { i as u8 + 1 });
         }
@@ -1023,9 +1024,9 @@ fn devices_tree(app: &mut App, ui: &mut Ui) {
         app.set_view(View::Device { root: String::new(), node: None });
     }
     // Reference 05 shows only the "Devices" row; Recordbox's extras live in its context menu.
-    let dr = if app.prefs.tooltips && app.devices.is_empty() { dr.on_hover_text("Connect a USB drive or SD card (FAT32, exFAT or HFS+). Right-click for more.") } else { dr };
+    let dr = if app.prefs.tooltips && app.devices.is_empty() { dr.tip("Connect a USB drive or SD card (FAT32, exFAT or HFS+). Right-click for more.") } else { dr };
     dr.right_menu(|ui| {
-        if ui.item("Add a folder as a device…").on_hover_text("Export into any folder, for example to prepare a drive image or test an export.").clicked() {
+        if ui.item("Add a folder as a device…").tip("Export into any folder, for example to prepare a drive image or test an export.").clicked() {
             ui.close_menu();
             if let Some(d) = rfd::FileDialog::new().pick_folder() {
                 let s = d.to_string_lossy().to_string();
@@ -1059,7 +1060,7 @@ fn devices_tree(app: &mut App, ui: &mut Ui) {
             let c = er.center();
             p.add(egui::Shape::convex_polygon(vec![pos2(c.x, c.y - 5.0), pos2(c.x + 5.0, c.y + 0.5), pos2(c.x - 5.0, c.y + 0.5)], col, Stroke::NONE));
             p.rect_filled(Rect::from_min_max(pos2(c.x - 5.0, c.y + 2.5), pos2(c.x + 5.0, c.y + 4.5)), 0.0, col);
-            let eb = eb.on_hover_text("Disconnect USB Device");
+            let eb = eb.tip("Disconnect USB Device");
             if eb.clicked() {
                 ejected = true;
                 if app.export_job.is_some() {
@@ -1104,12 +1105,12 @@ fn devices_tree(app: &mut App, ui: &mut Ui) {
                 app.dialogs.export_root = Some(r2.clone());
                 ui.close_menu();
             }
-            if ui.item("Update Playlists on This Device").on_hover_text("Export again the playlists that are both on this device and in your library (same folder and name), so the device has your latest edits.").clicked() {
+            if ui.item("Update Playlists on This Device").tip("Export again the playlists that are both on this device and in your library (same folder and name), so the device has your latest edits.").clicked() {
                 app.update_device_playlists(&r2);
                 ui.close_menu();
             }
             crate::device_ext::device_row_menu(app, ui, &r2);
-            if ui.item("Clean Up Unused Files…").on_hover_text("Music, analysis and artwork files on the device that no track in its library uses.").clicked() {
+            if ui.item("Clean Up Unused Files…").tip("Music, analysis and artwork files on the device that no track in its library uses.").clicked() {
                 let dev = app.devices.iter().find(|d| d.root == r2).map(|d| (d.name.clone(), d.lib.is_some()));
                 match dev {
                     Some((name, _)) if crate::export::usb::has_onelibrary(std::path::Path::new(&r2)) => {
@@ -1126,7 +1127,7 @@ fn devices_tree(app: &mut App, ui: &mut Ui) {
                 }
                 ui.close_menu();
             }
-            if ui.item("Import Cue Changes from Players…").on_hover_text("Hot cues and memory cues set or moved on a DJ player since the last export from recordbox.").clicked() {
+            if ui.item("Import Cue Changes from Players…").tip("Hot cues and memory cues set or moved on a DJ player since the last export from recordbox.").clicked() {
                 app.check_player_cue_edits(&r2, true);
                 ui.close_menu();
             }
@@ -1149,7 +1150,7 @@ fn devices_tree(app: &mut App, ui: &mut Ui) {
                 }
                 ui.close_menu();
             }
-            if fs == "folder" && ui.item("Remove USB Device").on_hover_text("Take this folder off the device list. Nothing in the folder is deleted.").clicked() {
+            if fs == "folder" && ui.item("Remove USB Device").tip("Take this folder off the device list. Nothing in the folder is deleted.").clicked() {
                 app.prefs.devices_extra.retain(|d| d != &r2);
                 app.save_prefs();
                 app.scan_devices();
@@ -1160,7 +1161,7 @@ fn devices_tree(app: &mut App, ui: &mut Ui) {
             ui.label(RichText::new(e).size(10.5).color(CAUTION_TX));
         }
         if fs != "folder" && crate::export::usb::has_onelibrary(std::path::Path::new(&root)) {
-            ui.label(RichText::new("Has a OneLibrary database that recordbox does not update yet.").size(10.5).color(DIM)).on_hover_text("Written by rekordbox 7.2.11 or later. Players that read OneLibrary will not show changes made by recordbox.");
+            ui.label(RichText::new("Has a OneLibrary database that recordbox does not update yet.").size(10.5).color(DIM)).tip("Written by rekordbox 7.2.11 or later. Players that read OneLibrary will not show changes made by recordbox.");
         }
         if let Some(nodes) = nodes {
             fn rows(app: &mut App, ui: &mut Ui, root: &str, nodes: &[crate::export::usb::DevNode], parent: u32, depth: usize) {
@@ -1557,13 +1558,13 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
             p.add(egui::Shape::line(vec![c + vec2(-3.6, -1.8), c + vec2(0.0, 1.8), c + vec2(3.6, -1.8)], Stroke::new(1.0_f32, WHITE)));
         }
         let tl = ui.interact(left.intersect(bar), ui.id().with("traffic_on"), Sense::click());
-        let tl = if app.prefs.tooltips { tl.on_hover_text(format!("{tip_target}\n{}", crate::traffic::TIP_ENABLE)) } else { tl };
+        let tl = if app.prefs.tooltips { tl.tip(format!("{tip_target}\n{}", crate::traffic::TIP_ENABLE)) } else { tl };
         if tl.clicked() {
             app.prefs.traffic.on = !on;
             app.save_prefs();
         }
         let par = ui.interact(right.intersect(bar), ui.id().with("playera"), Sense::click());
-        let par = if app.prefs.tooltips { par.on_hover_text(crate::traffic::TIP_TARGET) } else { par };
+        let par = if app.prefs.tooltips { par.tip(crate::traffic::TIP_TARGET) } else { par };
         dropdown(ui, &par, "playera_menu", |ui| {
             for t in app.traffic_targets() {
                 if ui.item_on(t == target, crate::traffic::target_label(t).0).clicked() {
@@ -1592,7 +1593,7 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
         let resp = ui.interact(vr, ui.id().with(("viewmode", i)), if on.is_some() { Sense::click() } else { Sense::hover() });
         p.rect_stroke(vr, 1.5, Stroke::new(1.0_f32, if on == Some(true) { TILE_ON.c() } else { crate::ui_feel::hl(&resp, OFF.c(), gy(0x8C8C8C)) }), egui::StrokeKind::Inside);
         draw(&p, vr, WHITE.c());
-        let resp = if app.prefs.tooltips || on.is_none() { resp.on_hover_text(tipt) } else { resp };
+        let resp = if app.prefs.tooltips || on.is_none() { resp.tip(tipt) } else { resp };
         if resp.clicked() && i == 3 {
             crate::ui_browser_ext::set_right_panel(app, if app.prefs.sub_browser { 0 } else { 5 });
         } else if resp.clicked() && i == 2 {
@@ -1652,7 +1653,7 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
         ui.painter().rect_filled(cmr, 2.0, if app.prefs.palette_open { BLUE.c() } else { crate::ui_feel::hl(&cm, BTN.c(), gy(0x3A3A3A)) });
         crate::icons_src::bullet_rows(ui.painter(), cmr, WHITE.c());
         ui.set_clip_rect(clip);
-        let cm = if app.prefs.tooltips { cm.on_hover_text("Show/Hide Playlist Palette") } else { cm };
+        let cm = if app.prefs.tooltips { cm.tip("Show/Hide Playlist Palette") } else { cm };
         if cm.clicked() {
             app.prefs.palette_open = !app.prefs.palette_open;
             app.save_prefs();
@@ -1887,7 +1888,7 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
                         pp.add(egui::Shape::convex_polygon(vec![b.center() + vec2(-1.8, -3.0), b.center() + vec2(3.2, 0.0), b.center() + vec2(-1.8, 3.0)], aw, Stroke::NONE));
                     }
                     if app.prefs.tooltips && ui.rect_contains_pointer(b) {
-                        ui.interact(b, ui.id().with(("pv_tip", i)), Sense::hover()).on_hover_text("Preview : Play/Stop");
+                        ui.interact(b, ui.id().with(("pv_tip", i)), Sense::hover()).tip("Preview : Play/Stop");
                     }
                 }
                 // In-place editor of this row's cell.

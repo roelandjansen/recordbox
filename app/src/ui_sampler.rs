@@ -9,6 +9,7 @@
 //! icons are drawn from the skin's SVGs (`sampler_recBtn`, `sampler_playBtn`, `metronome_*`,
 //! `LengthRoll_Arrow*`) and the beat counter from `p13015..17_beatcounter*.png`.
 
+use crate::c_tip::Tips;
 use crate::c_menu::{Items, RightMenu};
 use crate::app::*;
 use crate::c_text::Texts;
@@ -580,7 +581,7 @@ pub fn panel(app: &mut App, ui: &mut Ui, r: Rect) {
             bg.right_menu(|ui| {
                 for d in 0..decks {
                     let looping = app.player.decks[d as usize].lock().loop_range.is_some();
-                    if ui.item_if(looping, format!("Capture the loop of DECK {}", d + 1)).on_disabled_hover_text("Invalid operation. Capture is available during Loop or Slicer performance.").clicked() {
+                    if ui.item_if(looping, format!("Capture the loop of DECK {}", d + 1)).tip_disabled("Invalid operation. Capture is available during Loop or Slicer performance.").clicked() {
                         app.sampler_capture_loop(d, Some(idx));
                         ui.close_menu();
                     }
@@ -802,7 +803,7 @@ pub fn panel(app: &mut App, ui: &mut Ui, r: Rect) {
     let cresp = ui.interact(cr, ui.id().with("smp_cue"), Sense::click());
     p.rect_filled(cr, 2.0, if sp.cue { hex(0xFFA500) } else { crate::ui_feel::hl(&cresp, gy(0x323232), lighten(gy(0x323232))) });
     p.write(cr.center() - vec2(0.0, 1.0), Align2::CENTER_CENTER, "CUE", crate::ui_perf_layouts::arial(9.5), if sp.cue { BG.c() } else { gy(0x969696) });
-    if cresp.on_hover_text(if hp_on { "Headphones CUE of the sampler" } else { "Headphones CUE of the sampler.\nNo headphones output is set: choose one in Preferences > Audio > Input/Output." }).clicked() {
+    if cresp.tip(if hp_on { "Headphones CUE of the sampler" } else { "Headphones CUE of the sampler.\nNo headphones output is set: choose one in Preferences > Audio > Input/Output." }).clicked() {
         sp.cue = !sp.cue;
         changed = true;
     }
@@ -875,7 +876,7 @@ pub fn panel(app: &mut App, ui: &mut Ui, r: Rect) {
             changed = true;
         }
     }
-    let _ = bresp.on_hover_text("Sampler BPM");
+    let _ = bresp.tip("Sampler BPM");
     // + / -: 0.01 on the press; held, it repeats every 100 ms after 500 ms: nine steps of
     // 0.01, twenty of 0.1, then 0.2.
     for (dir, x, label) in [(1.0f32, w / 2.0 - 22.0, "+"), (-1.0, w / 2.0 + 2.0, "-")] {
@@ -926,20 +927,20 @@ pub fn panel(app: &mut App, ui: &mut Ui, r: Rect) {
             app.px.sampler.edit = None;
             changed = true;
         }
-        let _ = resp.on_hover_text(format!("BANK {}", b + 1));
+        let _ = resp.tip(format!("BANK {}", b + 1));
     }
     let master_r = at(4.0 * slot_w - 92.0, h - 20.0, 51.0, 10.0);
     let sync_r = Rect::from_min_size(pos2(master_r.min.x - 88.0, master_r.min.y), vec2(68.0, 10.0));
     let q_r = Rect::from_min_size(pos2(sync_r.min.x - 30.0, y0 + h - 19.0), vec2(9.0, 10.0));
-    if text_button(ui, q_r.expand(3.0), "smp_q", "Q", sp.quantize, true).on_hover_text("QUANTIZE: samples start on the sampler's next beat").clicked() {
+    if text_button(ui, q_r.expand(3.0), "smp_q", "Q", sp.quantize, true).tip("QUANTIZE: samples start on the sampler's next beat").clicked() {
         sp.quantize = !sp.quantize;
         changed = true;
     }
-    if text_button(ui, sync_r, "smp_sync", "BPM SYNC", sp.sync, true).on_hover_text("BPM SYNC: the sampler follows the master deck's BPM").clicked() {
+    if text_button(ui, sync_r, "smp_sync", "BPM SYNC", sp.sync, true).tip("BPM SYNC: the sampler follows the master deck's BPM").clicked() {
         sp.sync = !sp.sync;
         changed = true;
     }
-    if text_button(ui, master_r, "smp_master", "MASTER", app.px.sampler.master, true).on_hover_text("MASTER: the sampler deck becomes the sync master; decks with BEAT SYNC follow its BPM and beats").clicked() {
+    if text_button(ui, master_r, "smp_master", "MASTER", app.px.sampler.master, true).tip("MASTER: the sampler deck becomes the sync master; decks with BEAT SYNC follow its BPM and beats").clicked() {
         app.sampler_toggle_master();
     }
     // The output the sampler deck goes to: only when the audio device has a second pair
@@ -947,7 +948,7 @@ pub fn panel(app: &mut App, ui: &mut Ui, r: Rect) {
     if hp_on {
         let or = Rect::from_min_size(pos2(q_r.min.x - 96.0, sync_r.min.y - 2.0), vec2(74.0, 14.0));
         let oresp = box_button(ui, or, "smp_out", if sp.output == 1 { "HEADPHONES" } else { "MASTER OUT" }, false);
-        if oresp.on_hover_text("Select audio output of the sampler deck.").clicked() {
+        if oresp.tip("Select audio output of the sampler deck.").clicked() {
             sp.output = 1 - sp.output.min(1);
             changed = true;
         }

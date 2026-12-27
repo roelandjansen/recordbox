@@ -14,6 +14,7 @@
 //! width its label's text has in the regular face (`ToolTipComponent::setLeftPositionByLabel`
 //! 0x101898e48) and its 14 x 11.6 pt image 3 pt further in.
 
+use crate::c_tip::Tips;
 use crate::c_menu::Items;
 use crate::prefs_font as pf;
 use crate::theme::*;
@@ -136,7 +137,7 @@ impl Item<'_> {
     }
     fn hover(&self, resp: Response) -> Response {
         match &self.hint {
-            Some(h) if !h.is_empty() => resp.on_hover_text(h.as_str()),
+            Some(h) if !h.is_empty() => resp.tip(h.as_str()),
             _ => resp,
         }
     }
@@ -323,7 +324,7 @@ impl Item<'_> {
         if en {
             let resp = kit::combo(id, w, value, 14.0).show_ui(&mut child, add);
             if let Some(h) = hint.filter(|h| !h.is_empty()) {
-                resp.on_hover_text(h);
+                resp.tip(h);
             }
         } else {
             // As rekordbox shows a disabled dropdown: the value at half strength, the arrow at 0.2.
@@ -333,7 +334,7 @@ impl Item<'_> {
                 }
             });
             if let Some(h) = hint.filter(|h| !h.is_empty()) {
-                resp.on_hover_text(h);
+                resp.tip(h);
             }
         }
     }

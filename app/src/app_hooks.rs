@@ -2,6 +2,7 @@
 //! Performance layouts, the pad and platter switch, Automix and the sample pack imports.
 //! One place to connect them keeps `menus.rs` free of the details.
 
+use crate::c_tip::Tips;
 use crate::app::*;
 
 /// The Performance layouts in rekordbox's View menu order: 0 = 2 Deck Horizontal,
@@ -90,7 +91,7 @@ pub fn toggle_mpl(app: &mut App) {
 /// click here.\n- Drag & Drop a track here."). Called while deck `n` is the one in place.
 pub fn deck_title_click(app: &mut App, ui: &mut eframe::egui::Ui, r: eframe::egui::Rect, n: u8) {
     let resp = ui.interact(r, ui.id().with(("deckload", n)), eframe::egui::Sense::click());
-    let resp = if app.prefs.tooltips { resp.on_hover_text("Load to the Deck:\n- Select a track and click here.\n- Drag & Drop a track here.") } else { resp };
+    let resp = if app.prefs.tooltips { resp.tip("Load to the Deck:\n- Select a track and click here.\n- Drag & Drop a track here.") } else { resp };
     if resp.clicked() {
         load_selected_here(app);
     }

@@ -93,7 +93,8 @@ pub fn show(ui: &Ui, id: Id, field: &Response, side: AboveOrBelow, closes: Close
     if !is_open(ctx, id) {
         return;
     }
-    // egui makes the layer for one that it takes for its own; it also shows no tips under it.
+    // egui makes the layer for one that it takes for its own; its own tips hide too.
+    crate::c_tip::menu(ctx, ui.layer_id());
     let around = DRAWING.replace(Some(id));
     ctx.memory_mut(|m| m.open_popup(id));
     egui::popup::popup_above_or_below_widget(ui, id, field, side, PopupCloseBehavior::IgnoreClicks, add);

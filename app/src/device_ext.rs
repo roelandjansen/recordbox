@@ -3,6 +3,7 @@
 //! dropping tracks or playlists on a device. Everything that writes to a drive goes through
 //! the journaled writer in export/usb.rs.
 
+use crate::c_tip::Tips;
 use crate::c_menu::Items;
 use crate::app::*;
 use crate::export::device_import::{self, DeviceProps, ImportedTrack, SyncConfig};
@@ -668,12 +669,12 @@ impl App {
 
 /// Context menu of device tracks (the selection in the device list).
 pub fn device_track_menu(app: &mut App, ui: &mut Ui, root: &str, ids: &[u32]) {
-    if ui.item("Import To Collection").on_hover_text("Copy the music files from the device into your collection, with their cues, beat grids, My Tags and artwork.").clicked() {
+    if ui.item("Import To Collection").tip("Copy the music files from the device into your collection, with their cues, beat grids, My Tags and artwork.").clicked() {
         app.import_from_device(root, ids, vec![]);
         ui.close_menu();
     }
     ui.separator();
-    if ui.item(if ids.len() == 1 { "Delete Track" } else { "Delete Tracks" }).on_hover_text("Remove from the device: its playlists, play histories and files.").clicked() {
+    if ui.item(if ids.len() == 1 { "Delete Track" } else { "Delete Tracks" }).tip("Remove from the device: its playlists, play histories and files.").clicked() {
         app.device_ui.confirm_delete = Some((root.to_string(), ids.to_vec()));
         ui.close_menu();
     }
@@ -682,21 +683,21 @@ pub fn device_track_menu(app: &mut App, ui: &mut Ui, root: &str, ids: &[u32]) {
 /// Context menu of a device playlist or folder.
 pub fn device_node_menu(app: &mut App, ui: &mut Ui, root: &str, node: &usb::DevNode) {
     let lib = app.devices.iter().find(|d| d.root == root).and_then(|d| d.lib.clone());
-    if ui.item("Import To Collection").on_hover_text("Copy this list's tracks from the device into your collection.").clicked() {
+    if ui.item("Import To Collection").tip("Copy this list's tracks from the device into your collection.").clicked() {
         if let Some(lib) = &lib {
             let (_, tracks) = App::device_lists(lib, node.id);
             app.import_from_device(root, &tracks, vec![]);
         }
         ui.close_menu();
     }
-    if ui.item("Import as a playlist").on_hover_text("Copy the tracks into your collection and create this playlist (a folder with its playlists) there.").clicked() {
+    if ui.item("Import as a playlist").tip("Copy the tracks into your collection and create this playlist (a folder with its playlists) there.").clicked() {
         if let Some(lib) = &lib {
             let (lists, tracks) = App::device_lists(lib, node.id);
             app.import_from_device(root, &tracks, lists);
         }
         ui.close_menu();
     }
-    if !node.folder && ui.item("Export as a playlist").on_hover_text("Save this device playlist as an .m3u8 file that points at the files on the device.").clicked() {
+    if !node.folder && ui.item("Export as a playlist").tip("Save this device playlist as an .m3u8 file that points at the files on the device.").clicked() {
         ui.close_menu();
         if let Some(lib) = &lib {
             if let Some(path) = rfd::FileDialog::new().set_file_name(format!("{}.m3u8", node.name)).add_filter("M3U8 playlist", &["m3u8"]).save_file() {
@@ -732,21 +733,21 @@ fn device_entry(root: &str, t: &usb::DevTrack) -> crate::playlist_files::Entry {
 
 /// Items of a device row's context menu that belong to this file (the rest is in ui_browser).
 pub fn device_row_menu(app: &mut App, ui: &mut Ui, root: &str) {
-    if ui.item("Sync Manager").on_hover_text("Synchronize playlists with a device").clicked() {
+    if ui.item("Sync Manager").tip("Synchronize playlists with a device").clicked() {
         open_sync_manager(app, root);
         ui.close_menu();
     }
-    if ui.item("Update Collection").on_hover_text("Export again every track on this device that came from your collection, so the device has your latest cues, grids and track details.").clicked() {
+    if ui.item("Update Collection").tip("Export again every track on this device that came from your collection, so the device has your latest cues, grids and track details.").clicked() {
         app.update_device_collection(root);
         ui.close_menu();
     }
     ui.separator();
     let has = device_import::has_my_settings(Path::new(root));
-    if ui.item_if(has, "Import My Settings").on_disabled_hover_text("My Settings file is not available.").clicked() {
+    if ui.item_if(has, "Import My Settings").tip_disabled("My Settings file is not available.").clicked() {
         app.import_my_settings(root);
         ui.close_menu();
     }
-    if ui.item_if(has, "Delete My Settings").on_disabled_hover_text("My Settings file is not available.").clicked() {
+    if ui.item_if(has, "Delete My Settings").tip_disabled("My Settings file is not available.").clicked() {
         app.device_ui.confirm_delete_settings = Some(root.to_string());
         ui.close_menu();
     }
@@ -922,7 +923,7 @@ fn property_window(app: &mut App, ctx: &Context) {
         ui.separator();
         let changed = (st.name.clone(), st.settings.clone(), st.browse.clone(), st.colors.clone(), st.bg) != st.opened;
         ui.horizontal(|ui| {
-            if ui.add_enabled(changed, egui::Button::new(RichText::new("Apply").strong())).on_disabled_hover_text("Nothing has been changed.").on_hover_text("Press to apply the customized setting to the DJ equipment").clicked() && app.apply_device_property(&st) {
+            if ui.add_enabled(changed, egui::Button::new(RichText::new("Apply").strong())).tip_disabled("Nothing has been changed.").tip("Press to apply the customized setting to the DJ equipment").clicked() && app.apply_device_property(&st) {
                 st.opened = (st.name.clone(), st.settings.clone(), st.browse.clone(), st.colors.clone(), st.bg);
             }
             if crate::ui_feel::key_button(ui, "Close").clicked() {
@@ -1003,8 +1004,8 @@ fn sync_window(app: &mut App, ctx: &Context) {
                 ui.label(RichText::new("No playlists yet.").color(DIM));
             }
         });
-        ui.checkbox(&mut st.cfg.cues, "including cue points").on_hover_text("Tracks that are already on the device get your collection's hot cues and memory cues again. Switched off, cues set on players stay as they are on the device.");
-        ui.checkbox(&mut st.cfg.auto, "Automatic synchronization").on_hover_text("The selected lists are synchronized automatically at each connection (recordbox asks first).");
+        ui.checkbox(&mut st.cfg.cues, "including cue points").tip("Tracks that are already on the device get your collection's hot cues and memory cues again. Switched off, cues set on players stay as they are on the device.");
+        ui.checkbox(&mut st.cfg.auto, "Automatic synchronization").tip("The selected lists are synchronized automatically at each connection (recordbox asks first).");
         // What "Synchronize" will do.
         let (tree, keep) = sync_tree(app, &st.cfg);
         let lib = dev.1.clone().unwrap_or_default();
@@ -1024,11 +1025,11 @@ fn sync_window(app: &mut App, ctx: &Context) {
         let dirty = st.cfg != st.saved;
         ui.horizontal(|ui| {
             let can = app.export_job.is_none() && (lists > 0 || !remove.is_empty());
-            if ui.add_enabled(can, egui::Button::new(RichText::new("Synchronize").strong()).fill(BLUE)).on_hover_text("Synchronizes playlist(s) you selected to a device").on_disabled_hover_text("Select at least one playlist, and wait for a running export to finish.").clicked() {
+            if ui.add_enabled(can, egui::Button::new(RichText::new("Synchronize").strong()).fill(BLUE)).tip("Synchronizes playlist(s) you selected to a device").tip_disabled("Select at least one playlist, and wait for a running export to finish.").clicked() {
                 app.synchronize_device(&st.root, &st.cfg);
                 close = true;
             }
-            if ui.add_enabled(dirty, egui::Button::new("Apply")).on_hover_text("Save the selection on the device without synchronizing now.").clicked() {
+            if ui.add_enabled(dirty, egui::Button::new("Apply")).tip("Save the selection on the device without synchronizing now.").clicked() {
                 let mut c = st.cfg.clone();
                 c.library = app.library_id();
                 match device_import::write_sync(Path::new(&st.root), &c) {

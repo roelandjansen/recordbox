@@ -2,6 +2,7 @@
 //! Track Filter, the docked Information window, Missing File Manager, Histories, Tag List,
 //! Matching, Related Tracks lists, the Playlist Palette and the iTunes / rekordbox xml sources.
 
+use crate::c_tip::Tips;
 use crate::c_menu::{Items, RightMenu};
 use crate::ui_kit::{self as kit};
 use crate::app::*;
@@ -118,7 +119,7 @@ pub fn status_cell(app: &mut App, ui: &mut Ui, t: &Track, r: Rect) {
     }
     if !tips.is_empty() && app.prefs.tooltips && ui.rect_contains_pointer(r) {
         let resp = ui.interact(r, ui.id().with(("attr_tip", t.id, r.min.y as i32)), Sense::hover());
-        resp.on_hover_text(tips.join("\n"));
+        resp.tip(tips.join("\n"));
     }
 }
 
@@ -306,7 +307,7 @@ fn tick(ui: &mut Ui, on: &mut bool, label: &str, tips: bool) -> bool {
     let r = ui.checkbox(on, RichText::new(label).size(11.0).color(if *on { WHITE } else { DIM2 }));
     let changed = r.changed();
     if tips {
-        r.on_hover_text("Tick/untick to enable/disable Filter");
+        r.tip("Tick/untick to enable/disable Filter");
     }
     changed
 }
@@ -336,7 +337,7 @@ pub fn filter_bar(app: &mut App, ui: &mut Ui) {
     // Take BPM and KEY from the loaded track.
     let src = app.deck.track.and_then(|id| app.track(id)).map(|t| (t.bpm, t.key));
     let mb = ui.add_enabled(src.is_some(), egui::Button::new(RichText::new("MASTER").size(9.5)).min_size(vec2(0.0, 16.0)));
-    let mb = if tips { mb.on_hover_text("Set [BPM] and [KEY] as those of the track on MASTER PLAYER") } else { mb };
+    let mb = if tips { mb.tip("Set [BPM] and [KEY] as those of the track on MASTER PLAYER") } else { mb };
     if let (true, Some((bpm, key))) = (mb.clicked(), src) {
         if bpm > 0.0 {
             f.bpm = (bpm * 100.0).round() / 100.0;
@@ -381,7 +382,7 @@ pub fn filter_bar(app: &mut App, ui: &mut Ui) {
         f.key_related = !f.key_related;
     }
     if tips {
-        rk.on_hover_text("Also show keys next to it on the key wheel and its relative major/minor.");
+        rk.tip("Also show keys next to it on the key wheel and its relative major/minor.");
     }
     ui.separator();
     // RATING
@@ -407,7 +408,7 @@ pub fn filter_bar(app: &mut App, ui: &mut Ui) {
         if on {
             ui.painter().rect_stroke(cr, 2.0, Stroke::new(1.2_f32, WHITE), egui::StrokeKind::Inside);
         }
-        let cresp = if tips { cresp.on_hover_text(COLOR_NAMES[i as usize]) } else { cresp };
+        let cresp = if tips { cresp.tip(COLOR_NAMES[i as usize]) } else { cresp };
         if cresp.clicked() {
             f.colors ^= 1 << i;
             f.color_on = f.colors != 0;
@@ -420,7 +421,7 @@ pub fn filter_bar(app: &mut App, ui: &mut Ui) {
     let all = app.filter_tags_all;
     for (is_all, label, tip) in [(true, "AND", "When multiple My Tags are selected, tracks that are related to all of the selected My Tags will be displayed. "), (false, "OR", "When multiple My Tags are selected, tracks that are related to any of the selected My Tags will be displayed.")] {
         let b = ui.add(egui::Button::new(RichText::new(label).size(10.0).color(WHITE)).fill(if all == is_all { BLUE } else { BTN }).min_size(vec2(0.0, 16.0)));
-        let b = if tips { b.on_hover_text(tip) } else { b };
+        let b = if tips { b.tip(tip) } else { b };
         if b.clicked() {
             app.filter_tags_all = is_all;
         }
@@ -707,7 +708,7 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
         let others: Vec<i64> = sel.iter().copied().filter(|t| *t != src).collect();
         let linked = others.iter().all(|t| app.is_match(src, *t));
         ui.menu("Matching", |ui| {
-            if check_item(ui, linked, &format!("Good match with \"{name}\"")).on_hover_text("Set a good match combination of tracks.\nSee also Related Track List window.(Matching)").clicked() {
+            if check_item(ui, linked, &format!("Good match with \"{name}\"")).tip("Set a good match combination of tracks.\nSee also Related Track List window.(Matching)").clicked() {
                 for t in &others {
                     app.matching_set(src, *t, !linked);
                 }
@@ -851,7 +852,7 @@ pub fn node_menu(app: &mut App, ui: &mut Ui, n: &PlaylistNode) {
     }
     if n.kind == NodeKind::Playlist {
         let can = app.view == View::Playlist(n.id) && app.can_renumber();
-        if ui.item_if(can, "Renumber Track Order").on_disabled_hover_text("Sort the playlist by a column other than # first.").clicked() {
+        if ui.item_if(can, "Renumber Track Order").tip_disabled("Sort the playlist by a column other than # first.").clicked() {
             app.renumber_track_order(n.id);
             ui.close_menu();
         }
@@ -978,7 +979,7 @@ pub fn tree_top_rows(app: &mut App, ui: &mut Ui, drop: &mut Vec<(Rect, i64)>) {
     if !app.prefs.shortcuts.is_empty() {
         let open = app.prefs.shortcuts_open;
         let h = tree_row(ui, 0, "Shortcuts", None, false, if open { TreeIcon::Open } else { TreeIcon::Closed }, 15.0);
-        let h = if app.prefs.tooltips { h.on_hover_text("Open/close shortcuts") } else { h };
+        let h = if app.prefs.tooltips { h.tip("Open/close shortcuts") } else { h };
         if h.clicked() {
             app.prefs.shortcuts_open = !open;
             app.save_prefs();
@@ -1044,7 +1045,7 @@ pub fn palette_bar(app: &mut App, ui: &mut Ui, r: Rect, drop: &mut Vec<(Rect, i6
                 }
             }
         }
-        let resp = if app.prefs.tooltips { resp.on_hover_text("You can assign a playlist to a palette. You can drag and drop a track to the playlist of the palette. ") } else { resp };
+        let resp = if app.prefs.tooltips { resp.tip("You can assign a playlist to a palette. You can drag and drop a track to the playlist of the palette. ") } else { resp };
         if resp.clicked() {
             match &node {
                 Some(n) => app.jump_to_playlist(n.id),
@@ -1135,7 +1136,7 @@ pub fn history_tree(app: &mut App, ui: &mut Ui) {
                         app.set_view(View::History(h.id));
                     }
                     r.right_menu(|ui| {
-                        if ui.item("Save as Playlist").on_hover_text("Turn the play history into a playlist").clicked() {
+                        if ui.item("Save as Playlist").tip("Turn the play history into a playlist").clicked() {
                             if let Some(pl) = app.history_save_as_playlist(h.id) {
                                 app.jump_to_playlist(pl);
                             }
@@ -1234,7 +1235,7 @@ pub fn related_panel(app: &mut App, ui: &mut Ui) {
     }
     if app.prefs.tree_item("Matching") {
         let m = tree_row(ui, 1, "Matching", None, app.view == View::Matching, TreeIcon::Playlist, 15.0);
-        let m = if app.prefs.tooltips { m.on_hover_text("Show tracks based on good match combinations.") } else { m };
+        let m = if app.prefs.tooltips { m.tip("Show tracks based on good match combinations.") } else { m };
         if m.clicked() {
             app.set_view(View::Matching);
         }
@@ -1265,7 +1266,7 @@ pub fn related_panel(app: &mut App, ui: &mut Ui) {
     // Criteria.
     let open = app.ext.criteria_open;
     let cr = ui.add(egui::Button::new(RichText::new("Criteria").size(11.5).color(WHITE)).fill(if open { BLUE } else { BTN }));
-    let cr = if app.prefs.tooltips { cr.on_hover_text("Customize the criteria") } else { cr };
+    let cr = if app.prefs.tooltips { cr.tip("Customize the criteria") } else { cr };
     if cr.clicked() {
         app.ext.criteria_open = !open;
     }
@@ -1308,7 +1309,7 @@ pub fn related_criteria(app: &mut App, ui: &mut Ui) {
     ui.checkbox(&mut r.label, RichText::new("Label").size(12.0));
     ui.checkbox(&mut r.color, RichText::new("Color").size(12.0));
     ui.checkbox(&mut r.rating, RichText::new("Rating at least as high").size(12.0));
-    ui.checkbox(&mut r.matching, RichText::new("Matching").size(12.0)).on_hover_text("Set a combination of tracks that match well.\nMatching tracks can be shown in \"RELATED TRACKS\".\nNote: Select [Matching] as a filter in the [Criteria].");
+    ui.checkbox(&mut r.matching, RichText::new("Matching").size(12.0)).tip("Set a combination of tracks that match well.\nMatching tracks can be shown in \"RELATED TRACKS\".\nNote: Select [Matching] as a filter in the [Criteria].");
     if app.prefs.related != before {
         app.related_store();
         app.list_dirty = true;
@@ -1360,7 +1361,7 @@ pub fn source_tree(app: &mut App, ui: &mut Ui, kind: u8) {
     let rr = Rect::from_center_size(pos2(head.rect.max.x - 12.0, head.rect.center().y), vec2(16.0, 16.0));
     let rb = ui.interact(rr, ui.id().with(("src_reload", kind)), Sense::click());
     crate::icons::sync(ui.painter(), rr.shrink(1.0), crate::ui_feel::hl(&rb, DIM2.c(), WHITE.c()));
-    let rb = if app.prefs.tooltips { rb.on_hover_text(if kind == SRC_ITUNES { "Reload:\nReload iTunes library." } else { "Reload" }) } else { rb };
+    let rb = if app.prefs.tooltips { rb.tip(if kind == SRC_ITUNES { "Reload:\nReload iTunes library." } else { "Reload" }) } else { rb };
     if rb.clicked() {
         app.source_reload(kind);
     }
@@ -1441,7 +1442,7 @@ pub fn source_tree(app: &mut App, ui: &mut Ui, kind: u8) {
                 }
                 let key2 = key.clone();
                 r.right_menu(|ui| {
-                    if ui.item("Import Playlist").on_hover_text("Import as a playlist").clicked() {
+                    if ui.item("Import Playlist").tip("Import as a playlist").clicked() {
                         if let Some(id) = app.source_import_node(kind, &key2) {
                             app.jump_to_playlist(id);
                         }
@@ -1581,7 +1582,7 @@ pub fn source_list(app: &mut App, ui: &mut Ui, kind: u8, node: &str) {
                 }
             });
             if have && app.prefs.tooltips && resp.hovered() {
-                resp.on_hover_text("Track exists in the collection");
+                resp.tip("Track exists in the collection");
             }
         }
     });
@@ -1770,7 +1771,7 @@ pub fn info_panel(app: &mut App, ui: &mut Ui, r: Rect) {
     let rc = pos2(right - 17.0, t + 19.0);
     let rresp = ui.interact(Rect::from_center_size(rc, vec2(18.0, 20.0)), ui.id().with("info_reload"), Sense::click());
     crate::icons_src::refresh(&p, rc, crate::ui_feel::hl(&rresp, gy(0xDCDCDC), WHITE.c()));
-    let rresp = if app.prefs.tooltips { rresp.on_hover_text("Reload Tags") } else { rresp };
+    let rresp = if app.prefs.tooltips { rresp.tip("Reload Tags") } else { rresp };
     if rresp.clicked() && !ids.is_empty() {
         app.reload_tags_from_files(&ids);
     }
@@ -1917,7 +1918,7 @@ pub fn info_panel(app: &mut App, ui: &mut Ui, r: Rect) {
                             if color == Some(i) && i > 0 {
                                 ui.painter().rect_stroke(cr, 2.0, Stroke::new(1.2_f32, WHITE), egui::StrokeKind::Inside);
                             }
-                            if cresp.on_hover_text(COLOR_NAMES[i as usize]).clicked() {
+                            if cresp.tip(COLOR_NAMES[i as usize]).clicked() {
                                 for id in &ids {
                                     if let Some(t) = app.track_mut(*id) {
                                         t.color = i;

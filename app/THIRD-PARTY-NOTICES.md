@@ -123,6 +123,7 @@ freely, subject to the following restrictions:
 `c/ui/react.c` decides which control the mouse is for, and what is a click and what is dragging, by the rules of egui itself.
 `c/ui/menu.c` opens, places and closes menus by the rules of egui as well.
 `c/ui/list.c` opens and closes lists by the rules of egui, and `control_face` in `c/ui/controls.c` draws its fields and items.
+`c/ui/tip.c` shows and places tips by the rules of egui.
 
 ```text
 Copyright (c) 2018-2021 Emil Ernerfeldt <emil.ernerfeldt@gmail.com>

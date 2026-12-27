@@ -21,6 +21,7 @@ mod c_list;
 mod c_menu;
 mod c_react;
 mod c_text;
+mod c_tip;
 mod c_waveform;
 mod cue_tools;
 mod deck;
@@ -431,7 +432,7 @@ impl Gui {
         // Dark / Light appearance (Preferences > View > Color, View menu); EDIT is always Dark.
         theme::sync(ctx, app.prefs.rb.color_theme == 2 && !ui_edit::is_edit(app));
         // Preferences > View > Tooltips off: no hover text anywhere, including the ones drawn
-        // with egui's own `on_hover_text` (a delay that never runs out; infinity would panic
+        // with every tip (a delay that never runs out; infinity would panic
         // in egui's repaint timer).
         let tip_delay = if app.prefs.tooltips { 0.5 } else { 1.0e9 };
         if ctx.style().interaction.tooltip_delay != tip_delay {

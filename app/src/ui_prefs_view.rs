@@ -1,6 +1,7 @@
 //! Preferences > View (Display Type, Layout, Color) and Audio > Input/Output, laid out by
 //! rekordbox 7.2.19's own item bounds (tree items 13-37 and 44-54) for each mode.
 
+use crate::c_tip::Tips;
 use crate::c_menu::Items;
 use crate::app::*;
 use crate::prefs_rb::Mode;
@@ -395,7 +396,7 @@ fn color(app: &mut App, ui: &mut Ui, mode: Mode) {
                     pa.circle_filled(egui::pos2(r.min.x + 20.0, r.center().y), 5.0, pad_color(cur));
                     let (w, m) = (r.max.x - 10.0, r.center().y.floor());
                     pa.add(egui::Shape::line(vec![egui::pos2(w - 17.0, m - 2.0), egui::pos2(w - 10.0, m + 3.0), egui::pos2(w - 3.0, m - 2.0)], egui::Stroke::new(2.0_f32, BG2)));
-                    if it.sense(x + 110.0, y, 80.0, 22.0, "color", n).on_hover_text(PAD_COLORS[cur as usize - 1]).clicked() {
+                    if it.sense(x + 110.0, y, 80.0, 22.0, "color", n).tip(PAD_COLORS[cur as usize - 1]).clicked() {
                         p.pad_fx_colors.insert(key, cur % 9 + 1);
                     }
                 }

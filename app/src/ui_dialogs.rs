@@ -1,6 +1,7 @@
 //! Windows: Preferences, track Property editor, intelligent playlist editor, export to device,
 //! confirmations.
 
+use crate::c_tip::Tips;
 use crate::c_menu::Items;
 use eframe::egui;
 use crate::app::*;
@@ -358,10 +359,10 @@ fn export_window(app: &mut App, ctx: &Context) {
         ui.separator();
         ui.horizontal(|ui| {
             ui.label(RichText::new("Export").font(kit::inter_bold(13.0)).color(WHITE));
-            if kit::radio_raw(ui, !app.device_ui.export_tracks_only, "Selected playlists with their folders").on_hover_text("The ticked playlists and folders are created on the device, with their tracks.").clicked() {
+            if kit::radio_raw(ui, !app.device_ui.export_tracks_only, "Selected playlists with their folders").tip("The ticked playlists and folders are created on the device, with their tracks.").clicked() {
                 app.device_ui.export_tracks_only = false;
             }
-            if kit::radio_raw(ui, app.device_ui.export_tracks_only, "Tracks only").on_hover_text("Only the tracks of the ticked playlists go to the device (its track list); no playlists are created or changed.").clicked() {
+            if kit::radio_raw(ui, app.device_ui.export_tracks_only, "Tracks only").tip("Only the tracks of the ticked playlists go to the device (its track list); no playlists are created or changed.").clicked() {
                 app.device_ui.export_tracks_only = true;
             }
         });
@@ -408,7 +409,7 @@ fn export_window(app: &mut App, ctx: &Context) {
         ui.label(RichText::new("Music files are copied to the device; your originals are only read. Tracks that are not analysed yet are analysed first.").size(10.5).color(DIM));
         ui.horizontal(|ui| {
             let can = app.dialogs.export_root.is_some() && (!app.dialogs.export_sel.is_empty() || !app.dialogs.export_tracks.is_empty());
-            if ui.add_enabled(can, btn("Export").min_size(vec2(96.0, 24.0))).on_disabled_hover_text("Choose a device and at least one playlist or track to export.").clicked() {
+            if ui.add_enabled(can, btn("Export").min_size(vec2(96.0, 24.0))).tip_disabled("Choose a device and at least one playlist or track to export.").clicked() {
                 let root = app.dialogs.export_root.clone().unwrap();
                 let sel: Vec<i64> = app.dialogs.export_sel.iter().copied().collect();
                 let tracks = app.dialogs.export_tracks.clone();
@@ -578,7 +579,7 @@ fn confirm_windows(app: &mut App, ctx: &Context) {
                                 picked.remove(id);
                             }
                         }
-                        ui.label(if artist.is_empty() { title.clone() } else { format!("{title} – {artist}") }).on_hover_text(path);
+                        ui.label(if artist.is_empty() { title.clone() } else { format!("{title} – {artist}") }).tip(path);
                         let days = (now - at).max(0) / 86_400;
                         ui.label(RichText::new(if days == 0 { "today".to_string() } else { format!("{days} day(s) ago") }).size(11.0).color(DIM));
                     });
@@ -586,14 +587,14 @@ fn confirm_windows(app: &mut App, ctx: &Context) {
             });
             ui.add_space(4.0);
             ui.horizontal(|ui| {
-                if ui.add_enabled(!picked.is_empty(), btn(format!("Restore {}", picked.len()))).on_disabled_hover_text("Tick the tracks to restore.").clicked() {
+                if ui.add_enabled(!picked.is_empty(), btn(format!("Restore {}", picked.len()))).tip_disabled("Tick the tracks to restore.").clicked() {
                     act = Some(true);
                 }
                 // Two clicks: the entries cannot be restored afterwards.
                 let confirm_id = egui::Id::new("trash_confirm");
                 let armed: bool = ui.ctx().data(|d| d.get_temp(confirm_id)).unwrap_or(false);
                 let label = if armed { format!("Click again to forget {} permanently", picked.len()) } else { "Delete Permanently".to_string() };
-                if ui.add_enabled(!picked.is_empty(), btn(label)).on_hover_text("Forget these entries now; they can't be restored afterwards. The music files are not affected.").clicked() {
+                if ui.add_enabled(!picked.is_empty(), btn(label)).tip("Forget these entries now; they can't be restored afterwards. The music files are not affected.").clicked() {
                     if armed {
                         act = Some(false);
                     }
@@ -636,7 +637,7 @@ fn confirm_windows(app: &mut App, ctx: &Context) {
                         ui.label(format!("{} – {}", it.edit.title, it.edit.artist));
                         ui.label(RichText::new(format!("{hot} hot, {mem} memory")).size(11.0).color(DIM));
                         if it.conflict {
-                            ui.label(RichText::new("also changed in recordbox").size(11.0).color(CAUTION_TX)).on_hover_text("The cues were edited in recordbox too since the export. Importing replaces those edits.");
+                            ui.label(RichText::new("also changed in recordbox").size(11.0).color(CAUTION_TX)).tip("The cues were edited in recordbox too since the export. Importing replaces those edits.");
                         }
                     });
                 }
@@ -644,10 +645,10 @@ fn confirm_windows(app: &mut App, ctx: &Context) {
             ui.add_space(4.0);
             ui.horizontal(|ui| {
                 let n = pe.items.iter().filter(|i| i.pick).count();
-                if ui.add_enabled(n > 0, btn(format!("Import {n}"))).on_disabled_hover_text("Tick the tracks whose cues to import.").clicked() {
+                if ui.add_enabled(n > 0, btn(format!("Import {n}"))).tip_disabled("Tick the tracks whose cues to import.").clicked() {
                     close = Some(true);
                 }
-                if ui.add(btn("Not now")).on_hover_text("These changes are not offered again unless they change on the device.").clicked() {
+                if ui.add(btn("Not now")).tip("These changes are not offered again unless they change on the device.").clicked() {
                     close = Some(false);
                 }
             });

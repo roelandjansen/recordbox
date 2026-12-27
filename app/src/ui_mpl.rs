@@ -20,6 +20,7 @@
 //! - The lanes: one per deck from x 100, centred on its box.
 //! - "MIX IN :" at x 26 and "MIX OUT :" at x 205.5, 18 pt above the bottom; guidance from 400.
 
+use crate::c_tip::Tips;
 use crate::app::*;
 use crate::c_text::Texts;
 use crate::model::*;
@@ -81,7 +82,7 @@ pub fn after_waves(app: &mut App, ui: &mut Ui) {
 }
 
 fn tip(resp: egui::Response, app: &App, text: &str) -> egui::Response {
-    if app.prefs.tooltips { resp.on_hover_text(text) } else { resp }
+    if app.prefs.tooltips { resp.tip(text) } else { resp }
 }
 
 /// SILENT (`mpl_silent`, 18 x 18): a ring, a small waveform and a stroke through both.
@@ -459,7 +460,7 @@ pub fn strip(app: &mut App, ui: &mut Ui, r: Rect) {
             let resp = ui.interact(cr, ui.id().with(("mpl_del", which)), Sense::click());
             close_icon(&p, cr, crate::ui_feel::hl(&resp, grey, WHITE.c()));
             map.push((if which == MODE_IN { "del_in" } else { "del_out" }.into(), cr));
-            let resp = if app.prefs.tooltips { resp.on_hover_text(format!("Clear the MIX POINT on the MIX {} deck.", if which == MODE_IN { "IN" } else { "OUT" })) } else { resp };
+            let resp = if app.prefs.tooltips { resp.tip(format!("Clear the MIX POINT on the MIX {} deck.", if which == MODE_IN { "IN" } else { "OUT" })) } else { resp };
             if resp.clicked() {
                 dels.push((d, which));
             }

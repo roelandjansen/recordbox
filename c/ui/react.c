@@ -465,3 +465,8 @@ bool react_clicks(const struct react *r, uint32_t button, unsigned count)
 {
 	return button < REACT_BUTTONS && count >= 1 && count <= 3 && (r->clicks[button] & 1u << count) != 0;
 }
+
+bool react_dragging(const struct react *r)
+{
+	return any_down(r) && r->moved;
+}
