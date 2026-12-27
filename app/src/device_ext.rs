@@ -882,7 +882,7 @@ fn property_window(app: &mut App, ctx: &Context) {
         ui.label(RichText::new(format!("{}  ({})", dev.0, App::fs_label(&dev.1))).strong());
         ui.horizontal(|ui| {
             for (i, t) in PROPERTY_TABS.iter().enumerate() {
-                if ui.selectable_label(st.tab == i, *t).clicked() {
+                if ui.item_on(st.tab == i, *t).clicked() {
                     st.tab = i;
                 }
             }

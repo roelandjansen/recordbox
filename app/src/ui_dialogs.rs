@@ -1,6 +1,7 @@
 //! Windows: Preferences, track Property editor, intelligent playlist editor, export to device,
 //! confirmations.
 
+use crate::c_menu::Items;
 use eframe::egui;
 use crate::app::*;
 use crate::model::*;
@@ -65,9 +66,9 @@ fn info_window(app: &mut App, ctx: &Context) {
             ui.label(RichText::new("Key").color(INFO_LBL));
             let alnum = app.prefs.key_alnum;
             kit::combo_plain("propkey").selected_text(if t.key < 0 { "—".to_string() } else { key_name(t.key, alnum) }).show_ui(ui, |ui| {
-                ui.selectable_value(&mut t.key, -1, "—");
+                ui.pick(&mut t.key, -1, "—");
                 for k in 0..24 {
-                    ui.selectable_value(&mut t.key, k, format!("{} ({})", key_name(k, alnum), key_name(k, !alnum)));
+                    ui.pick(&mut t.key, k, format!("{} ({})", key_name(k, alnum), key_name(k, !alnum)));
                 }
             });
             ui.end_row();
@@ -77,7 +78,7 @@ fn info_window(app: &mut App, ctx: &Context) {
             ui.label(RichText::new("Color").color(INFO_LBL));
             kit::combo_plain("propcolor").selected_text(app.prefs.color_name(t.color)).show_ui(ui, |ui| {
                 for i in 0..9u8 {
-                    ui.selectable_value(&mut t.color, i, app.prefs.color_name(i));
+                    ui.pick(&mut t.color, i, app.prefs.color_name(i));
                 }
             });
             ui.end_row();
@@ -135,8 +136,8 @@ fn smart_window(app: &mut App, ctx: &Context) {
         ui.horizontal(|ui| {
             ui.label("Match the following condition:");
             kit::combo_plain("matchall").selected_text(if rule.match_all { "Match all of the items" } else { "Match any of the items" }).show_ui(ui, |ui| {
-                ui.selectable_value(&mut rule.match_all, true, "Match all of the items");
-                ui.selectable_value(&mut rule.match_all, false, "Match any of the items");
+                ui.pick(&mut rule.match_all, true, "Match all of the items");
+                ui.pick(&mut rule.match_all, false, "Match any of the items");
             });
             ui.label("");
         });
@@ -148,7 +149,7 @@ fn smart_window(app: &mut App, ctx: &Context) {
             ui.horizontal(|ui| {
                 kit::combo_plain(("field", i)).width(130.0).selected_text(c.field.label()).show_ui(ui, |ui| {
                     for f in FIELDS {
-                        if ui.selectable_label(c.field == f, f.label()).clicked() {
+                        if ui.item_on(c.field == f, f.label()).clicked() {
                             c.field = f;
                             let ops = Op::for_type(f.ftype());
                             if !ops.contains(&c.op) {
@@ -162,7 +163,7 @@ fn smart_window(app: &mut App, ctx: &Context) {
                 let ops = Op::for_type(c.field.ftype());
                 kit::combo_plain(("op", i)).width(120.0).selected_text(c.op.label()).show_ui(ui, |ui| {
                     for o in ops {
-                        ui.selectable_value(&mut c.op, *o, o.label());
+                        ui.pick(&mut c.op, *o, o.label());
                     }
                 });
                 match c.field.ftype() {
@@ -170,7 +171,7 @@ fn smart_window(app: &mut App, ctx: &Context) {
                         let k = parse_key(&c.value);
                         kit::combo_plain(("kv", i)).selected_text(if k < 0 { "—".to_string() } else { key_name(k, alnum) }).show_ui(ui, |ui| {
                             for k in 0..24 {
-                                if ui.selectable_label(false, key_name(k, alnum)).clicked() {
+                                if ui.item_on(false, key_name(k, alnum)).clicked() {
                                     c.value = key_name(k, false);
                                 }
                             }
@@ -180,7 +181,7 @@ fn smart_window(app: &mut App, ctx: &Context) {
                         let v = c.value.parse::<usize>().unwrap_or(0).min(8);
                         kit::combo_plain(("cv", i)).selected_text(app.prefs.color_name(v as u8)).show_ui(ui, |ui| {
                             for k in 0..9 {
-                                if ui.selectable_label(v == k, app.prefs.color_name(k as u8)).clicked() {
+                                if ui.item_on(v == k, app.prefs.color_name(k as u8)).clicked() {
                                     c.value = k.to_string();
                                 }
                             }
@@ -191,7 +192,7 @@ fn smart_window(app: &mut App, ctx: &Context) {
                         let label = tags.iter().find(|t| t.id == cur).map(|t| t.name.clone()).unwrap_or("—".into());
                         kit::combo_plain(("tv", i)).selected_text(label).show_ui(ui, |ui| {
                             for t in tags.iter().filter(|t| t.parent != 0) {
-                                if ui.selectable_label(cur == t.id, &t.name).clicked() {
+                                if ui.item_on(cur == t.id, &t.name).clicked() {
                                     c.value = t.id.to_string();
                                 }
                             }
@@ -219,8 +220,8 @@ fn smart_window(app: &mut App, ctx: &Context) {
                         if matches!(c.op, Op::InLast | Op::NotInLast) {
                             ui.add(egui::TextEdit::singleline(&mut c.value).desired_width(50.0));
                             kit::combo_plain(("unit", i)).width(80.0).selected_text(if c.months { "month(s)" } else { "day(s)" }).show_ui(ui, |ui| {
-                                ui.selectable_value(&mut c.months, false, "day(s)");
-                                ui.selectable_value(&mut c.months, true, "month(s)");
+                                ui.pick(&mut c.months, false, "day(s)");
+                                ui.pick(&mut c.months, true, "month(s)");
                             });
                         } else {
                             ui.add(egui::TextEdit::singleline(&mut c.value).desired_width(140.0).hint_text(hint));
@@ -325,7 +326,7 @@ fn export_window(app: &mut App, ctx: &Context) {
             let label = app.devices.iter().find(|d| d.root == cur).map(|d| format!("{} ({})", d.name, App::fs_label(&d.fs))).unwrap_or("Select a device".into());
             kit::combo_plain("exdev").width(300.0).selected_text(label).show_ui(ui, |ui| {
                 for d in &app.devices {
-                    if ui.selectable_label(cur == d.root, format!("{} ({})", d.name, App::fs_label(&d.fs))).clicked() {
+                    if ui.item_on(cur == d.root, format!("{} ({})", d.name, App::fs_label(&d.fs))).clicked() {
                         app.dialogs.export_root = Some(d.root.clone());
                     }
                 }

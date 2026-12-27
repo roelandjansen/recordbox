@@ -1,0 +1,425 @@
+//! Lists to choose from: which one is open, when it closes, and the look of its field and items, from the C library
+//! (c/ui/list.h). egui still has the layer and the frame of the open list, and scrolls it.
+
+use crate::c_controls::{self, Area, Face, Faces, Point};
+use crate::c_react;
+use crate::c_text::{Item, Line, Texts};
+use eframe::egui::{self, style::WidgetVisuals, vec2, Align2, AboveOrBelow, Color32, Context, FontId, Id, Key, PopupCloseBehavior, Response, ScrollArea, Sense, TextStyle, TextWrapMode, Ui, Vec2, WidgetInfo, WidgetType};
+use std::cell::Cell;
+
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct List {
+    open: u64,
+}
+
+#[repr(C)]
+struct Part {
+    area: Area,
+    under_mouse: bool,
+}
+
+#[repr(C)]
+struct Input {
+    clicked: bool,
+    has_at: bool,
+    at: Point,
+    escape: bool,
+    stays: bool,
+    field: Part,
+    list: Part,
+}
+
+extern "C" {
+    fn list_open(l: *mut List, id: u64);
+    fn list_toggle(l: *mut List, id: u64);
+    fn list_close(l: *mut List);
+    fn list_is_open(l: *const List, id: u64) -> bool;
+    fn list_fits_below(top: f32, field_height: f32, height: f32, screen: Area) -> bool;
+    fn list_end(l: *mut List, input: *const Input);
+}
+
+// SAFETY, for all calls of C here: the list and the input live until they return.
+
+fn state<R>(ctx: &Context, f: impl FnOnce(&mut List) -> R) -> R {
+    ctx.data_mut(|d| f(d.get_temp_mut_or_default(Id::new("c_list"))))
+}
+
+pub fn open(ctx: &Context, id: Id) {
+    state(ctx, |l| unsafe { list_open(l, id.value()) })
+}
+
+pub fn toggle(ctx: &Context, id: Id) {
+    state(ctx, |l| unsafe { list_toggle(l, id.value()) })
+}
+
+pub fn close(ctx: &Context) {
+    state(ctx, |l| unsafe { list_close(l) })
+}
+
+pub fn is_open(ctx: &Context, id: Id) -> bool {
+    state(ctx, |l| unsafe { list_is_open(l, id.value()) })
+}
+
+/// What closes a list, besides Escape and `close`.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Closes {
+    /// Any click, so also what was chosen.
+    Click,
+    /// A click elsewhere only.
+    Elsewhere,
+}
+
+thread_local! {
+    /// The list that is being drawn.
+    static DRAWING: Cell<Option<Id>> = const { Cell::new(None) };
+}
+
+/// Shows the list `id` next to `field` while it is open; at least as wide as that.
+pub fn show(ui: &Ui, id: Id, field: &Response, side: AboveOrBelow, closes: Closes, add: impl FnOnce(&mut Ui)) {
+    let ctx = ui.ctx();
+    if !is_open(ctx, id) {
+        return;
+    }
+    // egui makes the layer for one that it takes for its own; it also shows no tips under it.
+    let around = DRAWING.replace(Some(id));
+    ctx.memory_mut(|m| m.open_popup(id));
+    egui::popup::popup_above_or_below_widget(ui, id, field, side, PopupCloseBehavior::IgnoreClicks, add);
+    ctx.memory_mut(|m| match around {
+        Some(id) => m.open_popup(id),
+        None => m.close_popup(),
+    });
+    DRAWING.set(around);
+    let part = |r: Option<&Response>, area| Part { area: c_controls::area(area), under_mouse: r.is_some_and(|r| r.contains_pointer() || r.hovered()) };
+    let layer = ctx.read_response(id.with("move"));
+    let rect = ctx.memory(|m| m.area_rect(id)).unwrap_or(egui::Rect::NOTHING);
+    let (clicked, at, escape) = ctx.input(|i| (i.pointer.any_click(), i.pointer.interact_pos(), i.key_pressed(Key::Escape)));
+    let p = at.unwrap_or_default();
+    let input = Input {
+        clicked,
+        has_at: at.is_some(),
+        at: Point { x: p.x, y: p.y },
+        escape,
+        stays: closes == Closes::Elsewhere,
+        field: part(Some(field), field.interact_rect),
+        list: part(layer.as_ref(), rect),
+    };
+    state(ctx, |l| unsafe { list_end(l, &input) });
+}
+
+fn face(v: &WidgetVisuals, there: bool) -> Face {
+    Face { there, fill: v.weak_bg_fill, edge: v.bg_stroke.color, edge_width: v.bg_stroke.width, radius: v.corner_radius.nw as f32, grow: v.expansion }
+}
+
+/// An item of a list, or a tab: with a face when it is the selected one or under the mouse.
+pub(crate) fn item(ui: &mut Ui, on: bool, label: String, font: Option<FontId>, color: Color32) -> Response {
+    let spacing = ui.spacing();
+    let font = font.unwrap_or_else(|| TextStyle::Button.resolve(ui.style()));
+    let color = if color == Color32::TRANSPARENT { ui.visuals().override_text_color.unwrap_or(color) } else { color };
+    let item = Item { label, font, color, pad: spacing.button_padding, min_height: spacing.interact_size.y, ..Default::default() };
+    let room = if ui.wrap_mode() == TextWrapMode::Extend { 0.0 } else { ui.available_width().max(1.0) };
+    let (r, resp) = c_react::row(ui, item.size(ui.ctx(), room), Sense::click());
+    let enabled = ui.is_enabled();
+    resp.widget_info(|| WidgetInfo::selected(WidgetType::SelectableLabel, enabled, on, &item.label));
+    if ui.is_rect_visible(r) {
+        let (hovered, pressed) = crate::ui_feel::item(&resp);
+        let v = ui.visuals();
+        let look = |w: &WidgetVisuals, there| {
+            let f = face(w, there);
+            if on { Face { fill: v.selection.bg_fill, ..f } } else { f }
+        };
+        let faces = Faces { rest: look(&v.widgets.inactive, on), over: look(&v.widgets.hovered, true), down: look(&v.widgets.active, true), hovered, pressed };
+        c_controls::face(ui.painter(), r, &faces);
+        item.text(ui.painter(), r, room);
+    }
+    resp
+}
+
+/// The arrow of a field.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Arrow {
+    Triangle,
+    /// Of Preferences and the dialogs.
+    Hook,
+    /// The same, of a list that does nothing.
+    HookDim,
+}
+
+/// A field that shows what was chosen, and opens a list.
+pub struct Field {
+    id: Id,
+    width: f32,
+    height: Option<f32>,
+    text: String,
+    font: Option<FontId>,
+    color: Color32,
+    arrow: Arrow,
+}
+
+impl Field {
+    pub fn new(id: impl std::hash::Hash) -> Field {
+        Field { id: Id::new(id), width: 0.0, height: None, text: String::new(), font: None, color: Color32::TRANSPARENT, arrow: Arrow::Triangle }
+    }
+
+    /// At least this wide.
+    pub fn width(mut self, width: f32) -> Field {
+        self.width = width;
+        self
+    }
+
+    /// How high the list can be before it scrolls.
+    pub fn height(mut self, height: f32) -> Field {
+        self.height = Some(height);
+        self
+    }
+
+    pub fn selected_text(mut self, text: impl Into<String>) -> Field {
+        self.text = text.into();
+        self
+    }
+
+    pub fn font(mut self, font: FontId, color: Color32) -> Field {
+        (self.font, self.color) = (Some(font), color);
+        self
+    }
+
+    pub fn arrow(mut self, arrow: Arrow) -> Field {
+        self.arrow = arrow;
+        self
+    }
+
+    pub fn show_ui(self, ui: &mut Ui, add: impl FnOnce(&mut Ui)) -> Response {
+        ui.horizontal(|ui| self.show(ui, ui.make_persistent_id(self.id), add)).inner
+    }
+
+    fn show(&self, ui: &mut Ui, id: Id, add: impl FnOnce(&mut Ui)) -> Response {
+        let list = id.with("popup");
+        let ctx = ui.ctx().clone();
+        let opened = is_open(&ctx, list);
+        let height = ctx.memory(|m| m.area_rect(list)).map_or(100.0, |r| r.height());
+        let below = unsafe { list_fits_below(ui.next_widget_position().y, ui.spacing().interact_size.y, height, c_controls::area(ctx.screen_rect())) };
+        let side = if below { AboveOrBelow::Below } else { AboveOrBelow::Above };
+
+        let (pad, icon, gap, min_height) = (ui.spacing().button_padding, Vec2::splat(ui.spacing().icon_width), ui.spacing().icon_spacing, ui.spacing().interact_size.y);
+        let width = if self.width > 0.0 { self.width } else { ui.spacing().combo_width };
+        let mut room = ui.available_rect_before_wrap();
+        room.set_height(room.height().max(min_height));
+        let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(room.shrink2(pad)));
+        let font = self.font.clone().unwrap_or_else(|| TextStyle::Button.resolve(ui.style()));
+        let color = if self.color == Color32::TRANSPARENT { ui.visuals().override_text_color.unwrap_or(ui.visuals().text_color()) } else { self.color };
+        let wrap = if ui.wrap_mode() == TextWrapMode::Extend { 0.0 } else { (inner.available_width() - gap - icon.x).max(1.0) };
+        let text = Line::new(&ctx, self.text.clone(), font, color, 0.0, wrap);
+        let (_, place) = inner.allocate_space(vec2((text.size().x + gap + icon.x).max(width - 2.0 * pad.x), text.size().y.max(icon.y)));
+        let mut all = inner.min_rect().expand2(pad);
+        all.set_height(all.height().max(min_height));
+
+        let resp = c_react::at(ui, all, id, Sense::click());
+        let enabled = ui.is_enabled();
+        resp.widget_info(|| WidgetInfo::labeled(WidgetType::ComboBox, enabled, ""));
+        if ui.is_rect_visible(all) {
+            let (hovered, pressed) = crate::ui_feel::item(&resp);
+            let w = &ui.visuals().widgets;
+            let now = if opened { &w.open } else { ui.style().interact(&resp) };
+            let faces = if opened { Faces { rest: face(now, true), over: face(now, true), down: face(now, true), hovered, pressed } } else { Faces { rest: face(&w.inactive, true), over: face(&w.hovered, true), down: face(&w.active, true), hovered, pressed } };
+            c_controls::face(ui.painter(), all, &faces);
+            let at = Align2::RIGHT_CENTER.align_size_within_rect(icon, place).expand(now.expansion);
+            match self.arrow {
+                Arrow::Triangle => c_controls::triangle(ui.painter(), at, !below, now.fg_stroke.color),
+                a => c_controls::arrow(ui.painter(), at, pad.x, enabled, a == Arrow::HookDim),
+            }
+            ui.painter().put(Align2::LEFT_CENTER.align_size_within_rect(text.size(), place).min, &text);
+        }
+        ui.advance_cursor_after_rect(all);
+
+        if resp.clicked() {
+            toggle(&ctx, list);
+        }
+        let most = self.height.unwrap_or(ui.spacing().combo_height);
+        show(ui, list, &resp, side, Closes::Click, |ui| {
+            ScrollArea::vertical().max_height(most).show(ui, |ui| {
+                // The list gets as wide as its items.
+                ui.style_mut().wrap_mode = Some(TextWrapMode::Extend);
+                add(ui)
+            });
+        });
+        resp
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::c_menu::Items;
+    use egui::{pos2, Event, Modifiers, PointerButton, Pos2, Rect, RichText};
+    use rand::rngs::StdRng;
+    use rand::{Rng, SeedableRng};
+
+    const SIZE: Vec2 = vec2(520.0, 330.0);
+
+    /// What was drawn or done: a label, where, and whether it was chosen or open.
+    type Seen = Vec<(String, Rect, bool)>;
+
+    struct Choice {
+        width: f32,
+        height: Option<f32>,
+        value: String,
+        bold: bool,
+        entries: Vec<(String, bool, bool)>,
+    }
+
+    fn choice(rng: &mut StdRng) -> Choice {
+        const NAMES: [&str; 5] = ["Off", "44100 Hz", "Same Key", "Remove from the playlist", "é"];
+        Choice {
+            width: [0.0, 64.0, 130.0, 240.0][rng.gen_range(0..4)],
+            height: [None, Some(60.0)][rng.gen_range(0..2)],
+            value: NAMES[rng.gen_range(0..5)].repeat(rng.gen_range(1..3)),
+            bold: rng.gen(),
+            entries: (0..rng.gen_range(0..14)).map(|i| (format!("{i} {}", NAMES[rng.gen_range(0..5)]), rng.gen_range(0..4) == 0, rng.gen_range(0..5) != 0)).collect(),
+        }
+    }
+
+    fn entries(ui: &mut Ui, c: &Choice, old: bool, closes: bool, seen: &mut Seen) {
+        for (label, on, enabled) in &c.entries {
+            let resp = if old { ui.add_enabled(*enabled, egui::SelectableLabel::new(*on, label)) } else { ui.item_on_if(*enabled, *on, label) };
+            seen.push((label.clone(), resp.rect, resp.clicked()));
+            if resp.clicked() && closes {
+                if old {
+                    ui.memory_mut(|m| m.close_popup());
+                } else {
+                    close(ui.ctx());
+                }
+            }
+        }
+    }
+
+    fn field(ui: &mut Ui, n: usize, c: &Choice, old: bool, seen: &mut Seen) {
+        let mut inner = Seen::new();
+        let font = crate::ui_kit::inter_bold(13.0);
+        let resp = if old {
+            let text = RichText::new(&c.value);
+            let mut f = egui::ComboBox::from_id_salt(n).selected_text(if c.bold { text.font(font) } else { text });
+            if c.width > 0.0 {
+                f = f.width(c.width);
+            }
+            if let Some(h) = c.height {
+                f = f.height(h);
+            }
+            f.show_ui(ui, |ui| entries(ui, c, old, false, &mut inner)).response
+        } else {
+            let mut f = Field::new(n).width(c.width).selected_text(&c.value);
+            if c.bold {
+                f = f.font(font, Color32::WHITE);
+            }
+            if let Some(h) = c.height {
+                f = f.height(h);
+            }
+            f.show_ui(ui, |ui| entries(ui, c, old, false, &mut inner))
+        };
+        seen.push((format!("field {n}"), resp.rect, resp.clicked()));
+        seen.append(&mut inner);
+    }
+
+    /// Fields on two rows, one low; two things that open a list on a click; two tabs.
+    fn picture(ctx: &Context, all: &[Choice], old: bool, shown: bool) -> Seen {
+        let mut seen = Vec::new();
+        egui::CentralPanel::default().show(ctx, |ui| {
+            for (row, y) in [10.0, 270.0].into_iter().enumerate() {
+                let r = Rect::from_min_size(pos2(10.0, y), vec2(500.0, 30.0));
+                let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(r).layout(egui::Layout::left_to_right(egui::Align::Center)));
+                if row == 1 {
+                    crate::ui_kit::apply_style(&mut ui);
+                }
+                for n in 0..2 {
+                    if shown || n == 0 {
+                        field(&mut ui, row * 2 + n, &all[row * 2 + n], old, &mut seen);
+                    }
+                }
+                let after = ui.label("after");
+                seen.push(("after".into(), after.rect, false));
+            }
+            for n in 4..6 {
+                let resp = ui.interact(Rect::from_min_size(pos2(40.0 + 200.0 * (n - 4) as f32, 120.0), vec2(90.0, 24.0)), Id::new(("thing", n)), Sense::click());
+                let id = Id::new(("list", n));
+                let side = if n == 4 { AboveOrBelow::Below } else { AboveOrBelow::Above };
+                let mut inner = Seen::new();
+                let add = |ui: &mut Ui| {
+                    ui.set_min_width(60.0);
+                    entries(ui, &all[n], old, n == 4, &mut inner);
+                };
+                if old {
+                    if resp.clicked() {
+                        ui.memory_mut(|m| m.toggle_popup(id));
+                    }
+                    let closes = if n == 4 { PopupCloseBehavior::CloseOnClickOutside } else { PopupCloseBehavior::CloseOnClick };
+                    egui::popup::popup_above_or_below_widget(ui, id, &resp, side, closes, add);
+                } else {
+                    if resp.clicked() {
+                        toggle(ui.ctx(), id);
+                    }
+                    show(ui, id, &resp, side, if n == 4 { Closes::Elsewhere } else { Closes::Click }, add);
+                }
+                seen.push((format!("thing {n}"), resp.rect, resp.hovered()));
+                seen.append(&mut inner);
+            }
+        });
+        seen
+    }
+
+    fn next_place(rng: &mut StdRng, seen: &Seen) -> Pos2 {
+        if seen.is_empty() || rng.gen_range(0..5) == 0 {
+            return pos2(rng.gen_range(0.0..SIZE.x), rng.gen_range(0.0..SIZE.y));
+        }
+        let r = seen[rng.gen_range(0..seen.len())].1;
+        pos2(rng.gen_range(r.min.x..=r.max.x), rng.gen_range(r.min.y..=r.max.y))
+    }
+
+    /// egui's lists and these with the same mouse: the same one is open, in the same place, and the same is chosen.
+    #[test]
+    fn same_as_egui() {
+        let (mut chosen, mut open) = (0, 0);
+        for seed in 0..120 {
+            let rng = &mut StdRng::seed_from_u64(seed);
+            let all: Vec<Choice> = (0..6).map(|_| choice(rng)).collect();
+            let both = [Context::default(), Context::default()];
+            for ctx in &both {
+                crate::theme::apply(ctx);
+            }
+            let (mut at, mut time, mut down, mut shown) = (pos2(0.0, 0.0), 0.0, false, true);
+            let mut seen = Seen::new();
+            for step in 0..200 {
+                let mut events = Vec::new();
+                for _ in 0..rng.gen_range(0..3) {
+                    match rng.gen_range(0..40) {
+                        0 => events.push(Event::PointerGone),
+                        1 => events.push(Event::Key { key: Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::NONE }),
+                        2 => events.push(Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: vec2(0.0, rng.gen_range(-60.0..60.0)), modifiers: Modifiers::NONE }),
+                        3 => shown = !shown,
+                        4..=16 => {
+                            at = next_place(rng, &seen);
+                            events.push(Event::PointerMoved(at));
+                        }
+                        _ => {
+                            down = !down;
+                            events.push(Event::PointerButton { pos: at, button: PointerButton::Primary, pressed: down, modifiers: Modifiers::NONE });
+                        }
+                    }
+                }
+                time += [0.016, 0.05, 0.3][rng.gen_range(0..3)];
+                let [a, b] = [0, 1].map(|i| {
+                    let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, SIZE)), time: Some(time), events: events.clone(), ..Default::default() };
+                    let mut seen = Seen::new();
+                    // (The last pass counts, if there are more.)
+                    let _ = both[i].run(input, |ctx| seen = picture(ctx, &all, i == 0, shown));
+                    seen
+                });
+                let near = |a: &(String, Rect, bool), b: &(String, Rect, bool)| a.0 == b.0 && a.2 == b.2 && (a.1.min - b.1.min).length() < 0.01 && (a.1.max - b.1.max).length() < 0.01;
+                let other = (0..a.len().max(b.len())).find(|i| !matches!((a.get(*i), b.get(*i)), (Some(a), Some(b)) if near(a, b)));
+                assert!(other.is_none(), "seed {seed}, step {step}, {events:?}: {:?} {:?}", a.get(other.unwrap()), b.get(other.unwrap()));
+                chosen += a.iter().filter(|s| s.2 && !s.0.starts_with("field") && !s.0.starts_with("thing")).count();
+                open += (a.len() > 8) as usize;
+                seen = a;
+            }
+        }
+        assert!(chosen > 200 && open > 3000, "{chosen} {open}");
+    }
+}

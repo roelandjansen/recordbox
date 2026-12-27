@@ -33,3 +33,30 @@ void control_arrow(const struct look *l, struct rect r, float padding, bool dimm
 
 // The box around the "?" of a heading.
 void control_hint(const struct look *l, struct rect r);
+
+//
+// The face behind a text: of an item, a field, a button
+//
+
+struct face {
+	bool there;			// false: nothing is drawn
+	struct color fill;
+	struct color edge;
+	float edge_width;
+	float radius;
+	float grow;			// larger than its place, on each side
+};
+
+// How it looks at rest, under the mouse and pressed, with how much it is each, from 0 to 1.
+struct faces {
+	struct face rest;
+	struct face over;
+	struct face down;
+	float hovered;
+	float pressed;
+};
+
+void control_face(const struct paint *p, struct rect r, const struct faces *f);
+
+// The plain arrow of a list that opens above or below.
+void control_triangle(const struct paint *p, struct rect r, bool above, struct color color);

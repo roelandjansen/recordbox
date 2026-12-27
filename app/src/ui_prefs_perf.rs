@@ -4,6 +4,7 @@
 //! need a connected controller (the device heading and the items after it) are left out, as
 //! rekordbox leaves them out without one.
 
+use crate::c_menu::Items;
 use crate::app::*;
 use crate::prefs_rb::{QRow, Q_BEATS};
 use crate::ui_kit::Just;
@@ -287,7 +288,7 @@ pub fn page_sampler(app: &mut App, ui: &mut Ui) {
         let dir = if p.sampler.capture_dir.is_empty() { default_dir.clone() } else { p.sampler.capture_dir.clone() };
         let mut reset = false;
         it.combo(88.0, 90.0, 410.0, &dir, |ui| {
-            if ui.selectable_label(p.sampler.capture_dir.is_empty(), default_dir.as_str()).clicked() {
+            if ui.item_on(p.sampler.capture_dir.is_empty(), default_dir.as_str()).clicked() {
                 reset = true;
             }
         });

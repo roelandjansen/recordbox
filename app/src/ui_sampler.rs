@@ -1159,9 +1159,9 @@ fn sequencer_strip(app: &mut App, ui: &mut Ui, so: Pos2, sv: &SeqView, sp: &mut 
     crate::ui_browser::dropdown(ui, &resp, "seq_len_pop", |ui| {
         ui.set_min_width(70.0);
         for b in [1u8, 2, 4] {
-            if ui.selectable_label(sv.bars == b, bars_label(b)).clicked() {
+            if ui.item_on(sv.bars == b, bars_label(b)).clicked() {
                 new_bars = Some(b);
-                ui.memory_mut(|m| m.close_popup());
+                crate::c_list::close(ui.ctx());
             }
         }
     });

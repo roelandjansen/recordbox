@@ -97,7 +97,7 @@ pub fn strip_control(app: &mut App, ui: &mut Ui, r: Rect) {
             let b = ui.button(label);
             app.stemx.rects.insert(format!("strip_{}", part.key()), b.rect);
             if b.clicked() {
-                ui.memory_mut(|m| m.close_popup());
+                crate::c_list::close(ui.ctx());
                 if let Some(t) = app.deck.track {
                     sx::request(app, &[t], part, true);
                 }

@@ -80,6 +80,7 @@ struct menu_item {
 	const char *key;		// shown at the right, such as "Ctrl+Z"
 	size_t key_length;
 	int family;			// of fonts
+	float size;			// of the letters
 	struct color color;		// of the label; COLOR_NONE: as other texts
 	struct point pad;		// around the texts
 	float gap;			// between them

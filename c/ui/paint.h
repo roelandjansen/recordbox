@@ -37,6 +37,9 @@ void paint_outline(const struct paint *p, struct rect r, float radius, float wid
 // The same, but all of it inside.
 void paint_outline_inside(const struct paint *p, struct rect r, float radius, float width, struct color color);
 
+// Both, with the outline inside.
+void paint_box(const struct paint *p, struct rect r, float radius, struct color fill, float width, struct color edge);
+
 void paint_circle(const struct paint *p, struct point center, float radius, struct color fill);
 
 // Without bends inwards.

@@ -139,9 +139,9 @@ pub fn strip_menu_extra(app: &mut App, ui: &mut Ui) {
 pub fn loop_size_menu(app: &mut App, ui: &mut Ui) {
     egui::ScrollArea::vertical().max_height(420.0).show(ui, |ui| {
         for v in LOOP_SIZES {
-            if ui.selectable_label(app.prefs.loop_beats == v, format!("{} Beat Loop", beats_text(v))).clicked() {
+            if ui.item_on(app.prefs.loop_beats == v, format!("{} Beat Loop", beats_text(v))).clicked() {
                 app.pick_auto_loop(v);
-                ui.memory_mut(|m| m.close_popup());
+                crate::c_list::close(ui.ctx());
             }
         }
     });
@@ -157,13 +157,13 @@ pub fn jump_size_menu(app: &mut App, ui: &mut Ui) {
     let cur = (app.prefs.beat_jump, app.prefs.beat_jump_bars);
     for v in JUMP_BEATS {
         let l = if v <= 1.0 { format!("{} Beat", beats_text(v)) } else { format!("{v} Beats") };
-        if ui.selectable_label(cur == (v, false), l).clicked() {
+        if ui.item_on(cur == (v, false), l).clicked() {
             pick(app, v, false);
         }
     }
     ui.separator();
     for v in JUMP_BARS {
-        if ui.selectable_label(cur == (v * 4.0, true), format!("{} {}", v, if v == 1.0 { "Bar" } else { "Bars" })).clicked() {
+        if ui.item_on(cur == (v * 4.0, true), format!("{} {}", v, if v == 1.0 { "Bar" } else { "Bars" })).clicked() {
             pick(app, v * 4.0, true);
         }
     }
@@ -530,9 +530,9 @@ pub fn grid_strip(app: &mut App, ui: &mut Ui, s: Rect, main: Rect) {
     if let Some((mood, kind)) = cur {
         crate::ui_browser::dropdown(ui, &lresp, "phkindpop", |ui: &mut Ui| {
             for (k, name) in crate::phrase::kinds(mood) {
-                if ui.selectable_label(crate::phrase::label(mood, kind) == *name, *name).clicked() {
+                if ui.item_on(crate::phrase::label(mood, kind) == *name, *name).clicked() {
                     app.phrase_set_kind(*k);
-                    ui.memory_mut(|m| m.close_popup());
+                    crate::c_list::close(ui.ctx());
                 }
             }
         });

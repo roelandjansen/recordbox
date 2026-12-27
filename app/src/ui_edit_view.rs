@@ -286,15 +286,15 @@ fn project_bar(app: &mut App, ui: &mut Ui, bar: Rect) {
         }
         for f in &recent {
             let label = std::path::Path::new(f).file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-            if ui.selectable_label(false, label).on_hover_text(f.as_str()).clicked() {
+            if ui.item_on(false, label).on_hover_text(f.as_str()).clicked() {
                 app.edit.queue.push(Cmd::OpenRecent(f.into()));
-                ui.memory_mut(|m| m.close_popup());
+                crate::c_list::close(ui.ctx());
             }
         }
         ui.separator();
-        if ui.selectable_label(false, "Open project…").clicked() {
+        if ui.item_on(false, "Open project…").clicked() {
             app.edit.queue.push(Cmd::OpenProject);
-            ui.memory_mut(|m| m.close_popup());
+            crate::c_list::close(ui.ctx());
         }
     });
     // Transport, around the middle of the bar.
@@ -330,7 +330,7 @@ fn project_bar(app: &mut App, ui: &mut Ui, bar: Rect) {
     crate::ui_browser::dropdown(ui, &qresp, "edit_quantize", |ui| {
         ui.set_min_width(100.0);
         for (i, v) in [Quantize::Auto, Quantize::One, Quantize::Four].into_iter().enumerate() {
-            let r = ui.selectable_label(cur == v, v.label());
+            let r = ui.item_on(cur == v, v.label());
             app.edit.map.rects.insert(format!("quantize{i}"), r.rect);
             if r.clicked() {
                 if let Some(p) = app.edit.project.as_mut() {
@@ -339,7 +339,7 @@ fn project_bar(app: &mut App, ui: &mut Ui, bar: Rect) {
                         p.session.extra_dirty = true;
                     }
                 }
-                ui.memory_mut(|m| m.close_popup());
+                crate::c_list::close(ui.ctx());
             }
         }
     });
@@ -1400,7 +1400,7 @@ fn render_dialog(app: &mut App, ctx: &egui::Context, mut dlg: RenderDlg) -> Opti
             let cur = e.render_format.min(3) as usize;
             kit::combo_plain("edit_render_format").width(140.0).selected_text(crate::edit_render::FORMATS[cur].0).show_ui(ui, |ui| {
                 for (i, (name, _)) in crate::edit_render::FORMATS.iter().enumerate() {
-                    ui.selectable_value(&mut e.render_format, i as u8, *name);
+                    ui.pick(&mut e.render_format, i as u8, *name);
                 }
             });
             ui.end_row();
@@ -1410,7 +1410,7 @@ fn render_dialog(app: &mut App, ctx: &egui::Context, mut dlg: RenderDlg) -> Opti
                     let text = |r: u32| if r == 48000 { "48 kHz" } else { "44.1 kHz" };
                     kit::combo_plain("edit_render_rate").width(140.0).selected_text(text(e.render_rate)).show_ui(ui, |ui| {
                         for r in crate::edit_render::RATES {
-                            ui.selectable_value(&mut e.render_rate, r, text(r));
+                            ui.pick(&mut e.render_rate, r, text(r));
                         }
                     });
                 }
@@ -1418,7 +1418,7 @@ fn render_dialog(app: &mut App, ctx: &egui::Context, mut dlg: RenderDlg) -> Opti
                     label(ui, "Bitrate");
                     kit::combo_plain("edit_render_bps").width(140.0).selected_text(format!("{} kbps", e.render_aac_bps / 1000)).show_ui(ui, |ui| {
                         for r in crate::edit_render::AAC_RATES {
-                            ui.selectable_value(&mut e.render_aac_bps, r, format!("{} kbps", r / 1000));
+                            ui.pick(&mut e.render_aac_bps, r, format!("{} kbps", r / 1000));
                         }
                     });
                 }
@@ -1431,7 +1431,7 @@ fn render_dialog(app: &mut App, ctx: &egui::Context, mut dlg: RenderDlg) -> Opti
                     };
                     kit::combo_plain("edit_render_flac").width(260.0).selected_text(text(e.render_flac_level)).show_ui(ui, |ui| {
                         for l in (0..=8u8).rev() {
-                            ui.selectable_value(&mut e.render_flac_level, l, text(l));
+                            ui.pick(&mut e.render_flac_level, l, text(l));
                         }
                     });
                 }

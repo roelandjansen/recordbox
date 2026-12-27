@@ -313,10 +313,10 @@ fn pull_down_at(app: &mut App, ui: &mut Ui, g: Geom, n: u8) {
     let up = g.c4 && n >= 2;
     let pid = ui.id().with(("dropdown", "padmodepop"));
     if resp.clicked() {
-        ui.memory_mut(|m| m.toggle_popup(pid));
+        crate::c_list::toggle(ui.ctx(), pid);
     }
     let side = if up { egui::AboveOrBelow::Above } else { egui::AboveOrBelow::Below };
-    egui::popup::popup_above_or_below_widget(ui, pid, &resp, side, egui::PopupCloseBehavior::CloseOnClickOutside, |ui| {
+    crate::c_list::show(ui, pid, &resp, side, crate::c_list::Closes::Elsewhere, |ui| {
         ui.set_min_width(160.0);
         let mut pick = None;
         for m in menu_for(ctx) {
@@ -326,7 +326,7 @@ fn pull_down_at(app: &mut App, ui: &mut Ui, g: Geom, n: u8) {
                 _ => (true, ""),
             };
             let label = if mode == m { format!("✔ {}", m.label()) } else { format!("    {}", m.label()) };
-            if ui.add_enabled(enabled, egui::SelectableLabel::new(mode == m, label)).on_disabled_hover_text(why).clicked() {
+            if ui.item_on_if(enabled, mode == m, label).on_disabled_hover_text(why).clicked() {
                 pick = Some(m);
             }
         }
@@ -336,7 +336,7 @@ fn pull_down_at(app: &mut App, ui: &mut Ui, g: Geom, n: u8) {
             for u in users {
                 let m = PadMode::User(u);
                 let label = if mode == m { format!("✔ {}", m.label()) } else { format!("    {}", m.label()) };
-                if ui.selectable_label(mode == m, label).clicked() {
+                if ui.item_on(mode == m, label).clicked() {
                     pick = Some(m);
                 }
             }
@@ -346,16 +346,16 @@ fn pull_down_at(app: &mut App, ui: &mut Ui, g: Geom, n: u8) {
         // opens that from the PAD button of its top bar.)
         ui.separator();
         let label = if mode == PadMode::Sampler { "✔ SAMPLER" } else { "    SAMPLER" };
-        if ui.selectable_label(mode == PadMode::Sampler, label).clicked() {
+        if ui.item_on(mode == PadMode::Sampler, label).clicked() {
             pick = Some(PadMode::Sampler);
         }
-        if ui.selectable_label(false, "    PAD EDITOR...").on_hover_text("Open/Close the PAD EDITOR window.").clicked() {
+        if ui.item_on(false, "    PAD EDITOR...").on_hover_text("Open/Close the PAD EDITOR window.").clicked() {
             app.pads.editor_open = !app.pads.editor_open;
-            ui.memory_mut(|m| m.close_popup());
+            crate::c_list::close(ui.ctx());
         }
         if let Some(m) = pick {
             app.set_pad_mode(m);
-            ui.memory_mut(|m| m.close_popup());
+            crate::c_list::close(ui.ctx());
         }
     });
     let _ = n;
@@ -741,9 +741,9 @@ fn keyboard_controls(app: &mut App, ui: &mut Ui, g: Geom, n: u8) {
     crate::ui_browser::dropdown(ui, &resp, "kbcuepop", |ui| {
         ui.set_min_width(110.0);
         for s in &slots {
-            if ui.selectable_label(key_cue == Some(*s), format!("HOT CUE {}", (b'A' + *s as u8) as char)).clicked() {
+            if ui.item_on(key_cue == Some(*s), format!("HOT CUE {}", (b'A' + *s as u8) as char)).clicked() {
                 app.pads.deck[ni].key_cue = Some(*s);
-                ui.memory_mut(|m| m.close_popup());
+                crate::c_list::close(ui.ctx());
             }
         }
         if slots.is_empty() {
@@ -1164,12 +1164,12 @@ fn pad_editor(app: &mut App, ui: &mut Ui) {
             triangle_down(&p, arrow.center(), 7.0, 4.0, col);
             if resp.clicked() {
                 if ui.input(|i| i.pointer.interact_pos()).is_some_and(|pp| pp.x >= br.min.x + 110.0) {
-                    ui.memory_mut(|m| m.toggle_popup(egui::Id::new(("pemodepop", i))));
+                    crate::c_list::toggle(ui.ctx(), egui::Id::new(("pemodepop", i)));
                 }
                 app.prefs.pads.editor_slot = i as u8;
                 changed = true;
             }
-            egui::popup::popup_below_widget(ui, egui::Id::new(("pemodepop", i)), &resp, egui::PopupCloseBehavior::CloseOnClick, |ui| {
+            crate::c_list::show(ui, egui::Id::new(("pemodepop", i)), &resp, egui::AboveOrBelow::Below, crate::c_list::Closes::Click, |ui| {
                 ui.set_min_width(160.0);
                 for m in modes.iter() {
                     if m.kind == "separator" {
@@ -1179,7 +1179,7 @@ fn pad_editor(app: &mut App, ui: &mut Ui) {
                     if !m.mode {
                         continue;
                     }
-                    if ui.selectable_label(m.function == f, &m.text).clicked() {
+                    if ui.item_on(m.function == f, &m.text).clicked() {
                         if let Some(v) = app.prefs.pads.editor_modes[assign].get_mut(i) {
                             *v = m.function.clone();
                         }
@@ -1198,9 +1198,9 @@ fn pad_editor(app: &mut App, ui: &mut Ui) {
         p.write(tr.min + vec2(10.0, tr.height() / 2.0), Align2::LEFT_CENTER, "TEMPLATES", mode_font.clone(), tcol);
         triangle_down(&p, tr.min + vec2(127.0, 15.0), 10.0, 4.0, tcol);
         if tresp.clicked() && user.is_some() {
-            ui.memory_mut(|m| m.toggle_popup(egui::Id::new("petemplpop")));
+            crate::c_list::toggle(ui.ctx(), egui::Id::new("petemplpop"));
         }
-        egui::popup::popup_below_widget(ui, egui::Id::new("petemplpop"), &tresp, egui::PopupCloseBehavior::CloseOnClick, |ui| {
+        crate::c_list::show(ui, egui::Id::new("petemplpop"), &tresp, egui::AboveOrBelow::Below, crate::c_list::Closes::Click, |ui| {
             ui.set_min_width(180.0);
             for m in modes.iter().filter(|m| m.template) {
                 if ui.button(&m.text).clicked() {
@@ -1237,9 +1237,9 @@ fn pad_editor(app: &mut App, ui: &mut Ui) {
                 triangle_down(&p, ar.center(), 7.0, 4.0, hex(eg::TEXT));
                 let resp = ui.interact(pr, ui.id().with(("pepad", k)), Sense::click());
                 if resp.clicked() {
-                    ui.memory_mut(|m| m.toggle_popup(egui::Id::new(("pepadpop", k))));
+                    crate::c_list::toggle(ui.ctx(), egui::Id::new(("pepadpop", k)));
                 }
-                egui::popup::popup_below_widget(ui, egui::Id::new(("pepadpop", k)), &resp, egui::PopupCloseBehavior::CloseOnClickOutside, |ui| {
+                crate::c_list::show(ui, egui::Id::new(("pepadpop", k)), &resp, egui::AboveOrBelow::Below, crate::c_list::Closes::Elsewhere, |ui| {
                     ui.set_min_width(170.0);
                     for (f, fname, values) in &functions {
                         ui.menu(*fname, |ui| {

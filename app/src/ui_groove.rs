@@ -346,9 +346,9 @@ fn panel(app: &mut App, ui: &mut Ui, r: Rect, deck: usize) {
     crate::ui_browser::dropdown(ui, &aresp, "rfxpop", |ui| {
         ui.set_min_width(110.0);
         for (i, name) in groove::RFX_NAMES.iter().enumerate() {
-            if ui.selectable_label(i == kind, *name).clicked() {
+            if ui.item_on(i == kind, *name).clicked() {
                 app.groove_select_fx(deck, i as u8);
-                ui.memory_mut(|m| m.close_popup());
+                crate::c_list::close(ui.ctx());
             }
         }
     });

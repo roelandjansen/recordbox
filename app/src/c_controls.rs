@@ -55,6 +55,8 @@ extern "C" {
     fn control_button(l: *const Look, r: Area, hovered: f32, pressed: f32);
     fn control_arrow(l: *const Look, r: Area, padding: f32, dimmed: bool);
     fn control_hint(l: *const Look, r: Area);
+    fn control_face(p: *const Paint, r: Area, f: *const Faces);
+    fn control_triangle(p: *const Paint, r: Area, above: bool, color: egui::Color32);
 }
 
 fn light() -> bool {
@@ -125,6 +127,38 @@ pub fn arrow(p: &egui::Painter, r: Rect, padding: f32, enabled: bool, dimmed: bo
 
 pub fn hint(p: &egui::Painter, r: Rect) {
     add(p, true, |l| unsafe { control_hint(l, area(r)) });
+}
+
+/// How something behind a text looks, see struct face in c/ui/controls.h.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct Face {
+    pub there: bool,
+    pub fill: egui::Color32,
+    pub edge: egui::Color32,
+    pub edge_width: f32,
+    pub radius: f32,
+    pub grow: f32,
+}
+
+#[repr(C)]
+pub struct Faces {
+    pub rest: Face,
+    pub over: Face,
+    pub down: Face,
+    pub hovered: f32,
+    pub pressed: f32,
+}
+
+pub fn face(p: &egui::Painter, r: Rect, f: &Faces) {
+    let mesh = with_mesh(p.ctx().pixels_per_point(), |paint| unsafe { control_face(&paint, area(r), f) }).0;
+    if !mesh.is_empty() {
+        p.add(egui::Shape::mesh(mesh));
+    }
+}
+
+pub fn triangle(p: &egui::Painter, r: Rect, above: bool, color: egui::Color32) {
+    p.add(egui::Shape::mesh(with_mesh(p.ctx().pixels_per_point(), |paint| unsafe { control_triangle(&paint, area(r), above, color) }).0));
 }
 
 #[cfg(test)]
@@ -198,5 +232,47 @@ mod tests {
             }
         }
         println!("{count} drawings, all the same");
+    }
+
+    /// The faces and arrows of lists, against egui's own rectangles and arrow.
+    #[test]
+    fn same_faces_as_egui() {
+        use egui::{Color32, CornerRadius, Stroke, StrokeKind};
+        use rand::{rngs::StdRng, Rng, SeedableRng};
+        let ctx = egui::Context::default();
+        let rng = &mut StdRng::seed_from_u64(7);
+        for n in 0..6000 {
+            let scale = [1.0, 1.25, 1.5, 1.7, 2.0, 3.0][rng.gen_range(0..6)];
+            let r = Rect::from_min_size(pos2(rng.gen_range(10.0..300.0), rng.gen_range(10.0..300.0)), vec2(rng.gen_range(0.5..200.0), rng.gen_range(0.5..40.0)));
+            let (fill, edge) = ([Color32::TRANSPARENT, Color32::from_gray(58), Color32::from_rgba_unmultiplied(20, 115, 235, 90)][rng.gen_range(0..3)], [Color32::TRANSPARENT, Color32::from_gray(150)][rng.gen_range(0..2)]);
+            let (width, radius, grow) = ([0.0, 0.3, 1.0, 1.0, 1.5, 3.0][rng.gen_range(0..6)], rng.gen_range(0..7) as f32, [0.0, 1.0][rng.gen_range(0..2)]);
+            let what = format!("{n}: {scale} {r:?} {fill:?} {edge:?} {width} {radius} {grow}");
+            let same = |(a, b): ((Vec<epaint::Vertex>, Vec<u32>), (Vec<epaint::Vertex>, Vec<u32>))| {
+                assert_eq!((a.0.len(), &a.1), (b.0.len(), &b.1), "{what}");
+                for (x, y) in a.0.iter().zip(&b.0) {
+                    assert!((x.pos - y.pos).length() < 2e-4 && x.color == y.color, "{what}: {x:?} was {y:?}");
+                }
+            };
+            let f = Face { there: true, fill, edge, edge_width: width, radius, grow };
+            // Under the mouse, or at rest, where it has none.
+            for (hovered, rest) in [(1.0, Face { there: false, ..f }), (0.0, f)] {
+                let faces = Faces { rest, over: f, down: f, hovered, pressed: 0.0 };
+                same((
+                    triangles(&ctx, scale, &|p| face(p, r, &faces)),
+                    triangles(&ctx, scale, &|p| {
+                        p.rect(r.expand(grow), CornerRadius::same(radius as u8), fill, Stroke::new(width, edge), StrokeKind::Inside);
+                    }),
+                ));
+            }
+            let above = rng.gen();
+            same((
+                triangles(&ctx, scale, &|p| triangle(p, r, above, edge)),
+                triangles(&ctx, scale, &|p| {
+                    let r = Rect::from_center_size(r.center(), vec2(r.width() * 0.7, r.height() * 0.45));
+                    let points = if above { vec![r.left_bottom(), r.right_bottom(), r.center_top()] } else { vec![r.left_top(), r.right_top(), r.center_bottom()] };
+                    p.add(egui::Shape::convex_polygon(points, edge, Stroke::NONE));
+                }),
+            ));
+        }
     }
 }

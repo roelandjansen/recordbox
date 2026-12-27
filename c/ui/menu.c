@@ -141,7 +141,7 @@ static struct texts measure(struct text *t, float scale, const struct menu_item 
 {
 	struct texts x = { 0 };
 
-	x.end = (struct text_style){ .family = item->family, .size = theme_size(THEME_TEXT_BODY), .color = theme_color(THEME_TEXT, light) };
+	x.end = (struct text_style){ .family = item->family, .size = item->size, .color = theme_color(THEME_TEXT, light) };
 	x.label = x.end;
 	if (!color_same(item->color, COLOR_NONE))
 		x.label.color = item->color;

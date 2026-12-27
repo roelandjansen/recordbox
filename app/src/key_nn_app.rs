@@ -9,6 +9,7 @@
 //! The model is downloaded only when the user chooses Enhanced (no network use before). If the
 //! download fails the app says why and goes back to rekordbox-compatible analysis.
 
+use crate::c_menu::Items;
 use crate::app::App;
 use crate::model::{key_name, Track};
 use crate::theme::*;
@@ -411,7 +412,7 @@ pub fn prefs_rows(app: &mut App, ui: &mut Ui) {
     kit::labeled(ui, "Key analysis", |ui| {
         kit::combo("keynn_mode", 250.0, MODES[cur], 14.0).show_ui(ui, |ui| {
             for (i, m) in MODES.iter().enumerate() {
-                if ui.selectable_label(cur == i, *m).clicked() {
+                if ui.item_on(cur == i, *m).clicked() {
                     pick = Some(i as u8);
                 }
             }

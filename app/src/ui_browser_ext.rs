@@ -293,13 +293,13 @@ fn target_menu(app: &mut App, ui: &mut Ui, which: usize) {
     let cur = if which == 0 { app.prefs.bx.related_target } else { app.prefs.bx.suggest_target };
     let mut pick: Option<i64> = None;
     egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
-        if ui.selectable_label(cur == 0, "Collection").clicked() {
+        if ui.item_on(cur == 0, "Collection").clicked() {
             pick = Some(0);
         }
         fn add(app: &App, ui: &mut Ui, parent: i64, depth: usize, cur: i64, pick: &mut Option<i64>) {
             for n in app.nodes.iter().filter(|n| n.parent == parent) {
                 let label = format!("{}{}{}", "    ".repeat(depth), if n.kind == NodeKind::Folder { "▸ " } else { "" }, n.name);
-                if ui.selectable_label(cur == n.id, label).clicked() {
+                if ui.item_on(cur == n.id, label).clicked() {
                     *pick = Some(n.id);
                 }
                 if n.kind == NodeKind::Folder && depth < 12 {
@@ -357,7 +357,7 @@ pub fn related_window(app: &mut App, ui: &mut Ui, r: Rect, which: usize) {
             ui.label(RichText::new("Saved \"RELATED TRACKS\"").size(11.0).color(DIM));
             let names: Vec<String> = app.prefs.related_lists.iter().map(|x| x.name.clone()).collect();
             for (i, n) in names.iter().enumerate() {
-                if ui.selectable_label(app.prefs.related_sel == i, n).clicked() {
+                if ui.item_on(app.prefs.related_sel == i, n).clicked() {
                     app.related_select(i);
                     app.ext.panel_cache[0] = None;
                     app.save_prefs();
@@ -395,7 +395,7 @@ pub fn related_window(app: &mut App, ui: &mut Ui, r: Rect, which: usize) {
             ui.label(RichText::new("Specify how tracks are suggested").size(11.0).color(DIM));
             for (i, n) in SUGGEST_KINDS.iter().enumerate() {
                 let label = if i == 0 { "Track Suggestion (Rank)" } else { n };
-                let b = ui.selectable_label(kind as usize == i, label);
+                let b = ui.item_on(kind as usize == i, label);
                 let b = if tips { b.on_hover_text(SUGGEST_TIPS[i]) } else { b };
                 if b.clicked() {
                     app.prefs.bx.suggest_kind = i as u8;
@@ -457,7 +457,7 @@ pub fn related_window(app: &mut App, ui: &mut Ui, r: Rect, which: usize) {
     p.write(pos2(l + 185.0, t + 67.0), Align2::LEFT_CENTER, INFO_CHOICES[info as usize], rb(SUB_NAME_FONT), WHITE.c());
     dropdown(ui, &ir, if which == 0 { "relwin_info_menu" } else { "sugwin_info_menu" }, |ui| {
         for (i, n) in INFO_CHOICES.iter().enumerate() {
-            if ui.selectable_label(info as usize == i, *n).clicked() {
+            if ui.item_on(info as usize == i, *n).clicked() {
                 if which == 0 {
                     app.prefs.bx.related_info = i as u8;
                 } else {
@@ -660,14 +660,14 @@ pub fn node_row_extras(app: &mut App, ui: &mut Ui, n: &PlaylistNode, rr: Rect, s
 pub fn path_menu(app: &mut App, ui: &mut Ui) {
     let View::Playlist(id) = app.view else { return };
     let path = column_path(&app.nodes, Some(id));
-    if ui.selectable_label(false, "Playlists").clicked() {
+    if ui.item_on(false, "Playlists").clicked() {
         app.side = SideMode::Playlists;
         app.set_view(View::Collection);
     }
     for (depth, nid) in path.iter().enumerate() {
         let Some(n) = app.node(*nid).cloned() else { continue };
         let label = format!("{}{}", "    ".repeat(depth + 1), n.name);
-        if ui.selectable_label(*nid == id, label).clicked() && *nid != id {
+        if ui.item_on(*nid == id, label).clicked() && *nid != id {
             app.side = SideMode::Playlists;
             app.expanded.insert(n.id);
             app.set_view(View::Playlist(n.id));

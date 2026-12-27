@@ -1,6 +1,7 @@
 //! Preferences > View (Display Type, Layout, Color) and Audio > Input/Output, laid out by
 //! rekordbox 7.2.19's own item bounds (tree items 13-37 and 44-54) for each mode.
 
+use crate::c_menu::Items;
 use crate::app::*;
 use crate::prefs_rb::Mode;
 use crate::theme::*;
@@ -34,7 +35,7 @@ fn display_type(app: &mut App, ui: &mut Ui, mode: Mode) {
         it.title("Language");
         it.hint("recordbox is in English.");
         it.combo(52.0, 56.0, 520.0, "English", |ui| {
-            let _ = ui.selectable_label(true, "English");
+            let _ = ui.item_on(true, "English");
         });
     });
     item(ui, "ViewPopupHint", 92.0, |it| {
@@ -430,12 +431,12 @@ fn pair(it: &mut Item, y: f32, title: &str, cur: Option<u16>, chans: u16, taken:
             it.text(64.0, yy, 40.0, 22.0, label, if side == 0 { 16.0 } else { 14.0 }, Just::Left);
             let shown = cur.map(|c| name(c + side as u16)).unwrap_or_else(|| "-".to_string());
             it.combo(110.0, yy, w, &shown, |ui| {
-                if dash && ui.selectable_label(cur.is_none(), "-").clicked() {
+                if dash && ui.item_on(cur.is_none(), "-").clicked() {
                     pick = Some(None);
                 }
                 let mut first = 0;
                 while first + 1 < chans {
-                    if !taken.contains(&first) && ui.selectable_label(cur == Some(first), name(first + side as u16)).clicked() {
+                    if !taken.contains(&first) && ui.item_on(cur == Some(first), name(first + side as u16)).clicked() {
                         pick = Some(Some(first));
                     }
                     first += 2;

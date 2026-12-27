@@ -2,6 +2,7 @@
 //! Analysis, DJ System, Keyboard, Advanced), tabs across the top, cards of settings. Also the
 //! Keyboard Shortcuts window and the Backup / Restore Library windows.
 
+use crate::c_menu::Items;
 use crate::analysis::BPM_RANGES;
 use crate::app::*;
 use crate::c_text::Texts;
@@ -784,11 +785,11 @@ fn page_audio(app: &mut App, ui: &mut Ui, tab: usize) {
         let mut pick: Option<Option<String>> = None;
         kit::combo_row(ui, 22.0, |ui| {
             kit::combo("audio_dev", 386.0, shown, 14.0).show_ui(ui, |ui| {
-                if ui.selectable_label(current.is_none(), "System default").clicked() {
+                if ui.item_on(current.is_none(), "System default").clicked() {
                     pick = Some(None);
                 }
                 for d in &devices {
-                    if ui.selectable_label(current.as_deref() == Some(d.as_str()), d).clicked() {
+                    if ui.item_on(current.as_deref() == Some(d.as_str()), d).clicked() {
                         pick = Some(Some(d.clone()));
                     }
                 }
@@ -841,11 +842,11 @@ fn page_audio(app: &mut App, ui: &mut Ui, tab: usize) {
         kit::combo_row(ui, 22.0, |ui| {
             ui.add_enabled_ui(caps.is_some(), |ui| {
                 kit::combo("audio_rate", 536.0, sel, 14.0).show_ui(ui, |ui| {
-                    if ui.selectable_label(app.prefs.audio_rate == 0, "Device setting").clicked() {
+                    if ui.item_on(app.prefs.audio_rate == 0, "Device setting").clicked() {
                         new_rate = Some(0);
                     }
                     for r in caps.as_ref().map(|c| c.rates.clone()).unwrap_or_default() {
-                        if ui.selectable_label(app.prefs.audio_rate == r, rate_text(r)).clicked() {
+                        if ui.item_on(app.prefs.audio_rate == r, rate_text(r)).clicked() {
                             new_rate = Some(r);
                         }
                     }
@@ -973,7 +974,7 @@ fn manual_cue_page(opt: &mut crate::browser_ext::ManualCues, ui: &mut Ui) {
             }
             it.combo(408.0, y, 200.0, &max.to_string(), |ui| {
                 for n in 4..=limit {
-                    ui.selectable_value(max, n, n.to_string());
+                    ui.pick(max, n, n.to_string());
                 }
             });
             it.no_hint();
@@ -991,7 +992,7 @@ fn manual_cue_page(opt: &mut crate::browser_ext::ManualCues, ui: &mut Ui) {
         it.text(152.0, 384.0, 240.0, 22.0, "Measure Setting", 16.0, kit::Just::Right);
         it.combo(408.0, 384.0, 200.0, &opt.bars.to_string(), |ui| {
             for n in [4, 8, 16] {
-                ui.selectable_value(&mut opt.bars, n, n.to_string());
+                ui.pick(&mut opt.bars, n, n.to_string());
             }
         });
         it.en = false;
@@ -1047,7 +1048,7 @@ fn page_analysis(app: &mut App, ui: &mut Ui, tab: usize) {
             let name = items.iter().find(|m| m.1 == cur).map(|m| m.0).unwrap_or("");
             kit::combo("amode", 400.0, name, 14.0).show_ui(ui, |ui| {
                 for (n, v) in &items {
-                    if ui.selectable_label(cur == *v, *n).clicked() {
+                    if ui.item_on(cur == *v, *n).clicked() {
                         if hp {
                             app.prefs.hp.mode = *v;
                         } else {
@@ -1061,7 +1062,7 @@ fn page_analysis(app: &mut App, ui: &mut Ui, tab: usize) {
             let (lo, hi) = BPM_RANGES[app.prefs.bpm_range.min(BPM_RANGES.len() - 1)];
             kit::combo("bpmrange", 400.0, format!("{lo:.0}-{hi:.0}"), 14.0).show_ui(ui, |ui| {
                 for (i, (a, b)) in BPM_RANGES.iter().enumerate() {
-                    ui.selectable_value(&mut app.prefs.bpm_range, i, format!("{a:.0}-{b:.0}"));
+                    ui.pick(&mut app.prefs.bpm_range, i, format!("{a:.0}-{b:.0}"));
                 }
             });
         });
@@ -1250,7 +1251,7 @@ fn setting_rows(app: &mut App, ui: &mut Ui, id: &str, fields: &[crate::export::s
                 };
                 kit::combo(("myset", f.offset, file_tag), 240.0, shown, 12.0).show_ui(ui, |ui| {
                     for (label, v) in f.options {
-                        if ui.selectable_label(cur == *v, *label).clicked() {
+                        if ui.item_on(cur == *v, *label).clicked() {
                             app.prefs.usb_settings.set(f.file, f.offset, *v);
                         }
                     }
@@ -1281,14 +1282,14 @@ pub(crate) fn page_dj_system(app: &mut App, ui: &mut Ui, tab: usize) {
                 kit::combo_row(ui, 19.0, |ui| {
                     let r = kit::combo("bgcolor", 500.0, names[cur], 12.0).show_ui(ui, |ui| {
                         for (i, n) in names.iter().enumerate() {
-                            let text = RichText::new(format!("■ {n}")).color(if i == 0 { DIM2.c() } else { label_color(i as u8) });
-                            if ui.selectable_label(cur == i, text).clicked() {
+                            let color = if i == 0 { DIM2.c() } else { label_color(i as u8) };
+                            if ui.item_colored(cur == i, format!("■ {n}"), color).clicked() {
                                 app.prefs.device_bg_color = i as u8;
                             }
                         }
                     });
                     if !BG_COLOR_WRITTEN {
-                        r.response.on_hover_text("Not written to the device yet: where the players keep this colour has not been confirmed. Your choice is kept for when it is.");
+                        r.on_hover_text("Not written to the device yet: where the players keep this colour has not been confirmed. Your choice is kept for when it is.");
                     }
                 });
                 ui.add_space(-3.0);

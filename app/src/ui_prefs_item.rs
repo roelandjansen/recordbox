@@ -14,6 +14,7 @@
 //! width its label's text has in the regular face (`ToolTipComponent::setLeftPositionByLabel`
 //! 0x101898e48) and its 14 x 11.6 pt image 3 pt further in.
 
+use crate::c_menu::Items;
 use crate::prefs_font as pf;
 use crate::theme::*;
 use crate::ui_kit::{self as kit, Just, CTL, GREY, PBLUE, ROW_H, SEP};
@@ -320,19 +321,19 @@ impl Item<'_> {
         child.spacing_mut().interact_size.y = 22.0;
         child.spacing_mut().button_padding = vec2(6.5, 2.0);
         if en {
-            let resp = kit::combo(id, w, value, 14.0).show_ui(&mut child, add).response;
+            let resp = kit::combo(id, w, value, 14.0).show_ui(&mut child, add);
             if let Some(h) = hint.filter(|h| !h.is_empty()) {
                 resp.on_hover_text(h);
             }
         } else {
             // As rekordbox shows a disabled dropdown: the value at half strength, the arrow at 0.2.
-            let resp = egui::ComboBox::from_id_salt(id).width(w).selected_text(egui::RichText::new(value).font(pf::pref_bold(16.0)).color(gy(0x878787))).icon(kit::chevron_dim).show_ui(&mut child, |ui| {
+            let resp = crate::c_list::Field::new(id).width(w).selected_text(value).font(pf::pref_bold(16.0), gy(0x878787).into()).arrow(crate::c_list::Arrow::HookDim).show_ui(&mut child, |ui| {
                 if let Some(h) = &hint {
                     ui.label(kit::text(h.as_str(), 12.0).color(DIM));
                 }
             });
             if let Some(h) = hint.filter(|h| !h.is_empty()) {
-                resp.response.on_hover_text(h);
+                resp.on_hover_text(h);
             }
         }
     }
@@ -343,7 +344,7 @@ impl Item<'_> {
         let cur = (*sel).min(names.len().saturating_sub(1));
         self.combo(x, y, w, names.get(cur).copied().unwrap_or(""), |ui| {
             for (i, n) in names.iter().enumerate() {
-                if ui.selectable_label(cur == i, *n).clicked() {
+                if ui.item_on(cur == i, *n).clicked() {
                     pick = Some(i);
                 }
             }
