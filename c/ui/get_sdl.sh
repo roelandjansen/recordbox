@@ -36,7 +36,7 @@ printf '%s  %s\n' "${C_SHA256}" "${G_WORK}/sdl.tar.gz" | sha256sum --check --qui
 tar -xzf "${G_WORK}/sdl.tar.gz" -C "${G_WORK}"
 
 printf '%s\n' "building it, which takes a few minutes"
-if ! cmake -S "${G_WORK}/SDL3-${C_VERSION}" -B "${G_WORK}/build" -DCMAKE_BUILD_TYPE=Release \
+if ! cmake -S "${G_WORK}/SDL3-${C_VERSION}" -B "${G_WORK}/build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
 	-DCMAKE_INSTALL_PREFIX="${G_TARGET}" -DCMAKE_INSTALL_LIBDIR=lib -DSDL_SHARED=OFF -DSDL_STATIC=ON \
 	-DSDL_TEST_LIBRARY=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF -DSDL_AUDIO=OFF -DSDL_CAMERA=OFF -DSDL_JOYSTICK=OFF \
 	-DSDL_HAPTIC=OFF -DSDL_SENSOR=OFF -DSDL_X11_XSCRNSAVER=OFF -DSDL_X11_XTEST=OFF \
