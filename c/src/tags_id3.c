@@ -48,6 +48,7 @@ static const struct {
 	{ "TEXT", TAG_LYRICIST },
 	{ "TIT1", TAG_GROUPING },
 	{ "TIT3", TAG_MIX_NAME },
+	{ "TBPM", TAG_BPM },
 	{ "TKEY", TAG_KEY },
 };
 
@@ -396,6 +397,7 @@ static void join_date(struct id3 *id3, size_t first)
 static void rename_frame(char id[5], uint8_t version)
 {
 	static const char old2[][2][5] = {
+		{ "TBP", "TBPM" },
 		{ "COM", "COMM" }, { "PIC", "APIC" }, { "TAL", "TALB" }, { "TCM", "TCOM" }, { "TCO", "TCON" },
 		{ "TKE", "TKEY" }, { "TP1", "TPE1" }, { "TP2", "TPE2" }, { "TP4", "TPE4" }, { "TPA", "TPOS" },
 		{ "TPB", "TPUB" }, { "TRD", "TDRC" }, { "TRK", "TRCK" }, { "TT1", "TIT1" }, { "TT2", "TIT2" },

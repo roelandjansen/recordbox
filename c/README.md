@@ -129,7 +129,8 @@ before. `parity` compares the C code with it on files the test makes, on those o
 installed, and on damaged copies. For files as they are, all has to be the same. Of the damaged
 copies, up to 1 in 500 may differ: where a length is wrong, each guesses in its own way what belongs
 to what. The C code reads more in some files: one bad field costs only that field, where lofty gives
-up on the whole file.
+up on the whole file. It also reads the BPM of MP3 (`TBPM`) and iTunes (`tmpo`) files, which the app did
+not use before.
 
 The app's own tests (`cargo test` in `app/`) also stop its export at every step, and check that the
 structs in `c_api.rs` are those of the header files (`tests/layout.c`).
