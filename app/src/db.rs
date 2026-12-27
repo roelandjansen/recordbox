@@ -2,8 +2,10 @@
 //! It never opens or writes rekordbox's library, and never writes to audio files.
 
 pub(crate) mod c_database;
-mod c_write;
+pub(crate) mod c_write;
 pub(crate) mod grid;
+#[cfg(test)]
+mod old_open;
 #[cfg(test)]
 mod old_reads;
 #[cfg(test)]
@@ -11,7 +13,7 @@ mod old_writes;
 
 use crate::model::*;
 use anyhow::Result;
-use rusqlite::{params, Connection};
+use rusqlite::Connection;
 use std::path::PathBuf;
 
 pub fn data_dir() -> PathBuf {
@@ -41,134 +43,19 @@ pub struct Db {
     pub conn: Connection,
 }
 
-/// Library schema version (SQLite user_version). Version 0 is a library from before
-/// versioning; 2 is the current layout.
-pub const SCHEMA_VERSION: i64 = 3;
-
 impl Db {
+    /// Opens a library, or makes a new one. An older library is copied and then upgraded; one of a newer
+    /// version is refused.
     pub fn open(path: &std::path::Path) -> Result<Db> {
-        // Refuse a library from a newer Recordbox; back up an older one before upgrading it.
-        let existed = path.metadata().map(|m| m.len() > 0).unwrap_or(false);
-        if existed {
-            let probe = Connection::open(path)?;
-            let v: i64 = probe.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-            let has_tables: bool = probe.query_row("SELECT count(*) FROM sqlite_master WHERE name='tracks'", [], |r| r.get::<_, i64>(0)).map(|n| n > 0)?;
-            drop(probe);
-            if v > SCHEMA_VERSION {
-                anyhow::bail!("This library was written by a newer version of recordbox (schema {v}); update recordbox to open it. It was not changed.");
-            }
-            if v < SCHEMA_VERSION && has_tables {
-                let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
-                let backup = path.with_file_name(format!("library.v{v}-{stamp}.bak.db"));
-                // VACUUM INTO writes a consistent copy that includes the write-ahead log.
-                let c = Connection::open(path)?;
-                c.execute("VACUUM INTO ?1", [backup.to_string_lossy().to_string()])?;
-            }
-        }
-        let conn = Connection::open(path)?;
-        conn.execute_batch(
-            "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;
-            CREATE TABLE IF NOT EXISTS tracks(
-                id INTEGER PRIMARY KEY, path TEXT UNIQUE NOT NULL, title TEXT DEFAULT '', artist TEXT DEFAULT '',
-                album TEXT DEFAULT '', album_artist TEXT DEFAULT '', genre TEXT DEFAULT '', label TEXT DEFAULT '',
-                remixer TEXT DEFAULT '', original_artist TEXT DEFAULT '', composer TEXT DEFAULT '', lyricist TEXT DEFAULT '',
-                mix_name TEXT DEFAULT '', comment TEXT DEFAULT '', grouping TEXT DEFAULT '', message TEXT DEFAULT '',
-                year INTEGER DEFAULT 0, track_no INTEGER DEFAULT 0, disc_no INTEGER DEFAULT 0, release_date TEXT DEFAULT '',
-                duration REAL DEFAULT 0, sample_rate INTEGER DEFAULT 0, bitrate INTEGER DEFAULT 0, bit_depth INTEGER DEFAULT 0,
-                file_size INTEGER DEFAULT 0, file_type TEXT DEFAULT '', bpm REAL DEFAULT 0, key INTEGER DEFAULT -1,
-                rating INTEGER DEFAULT 0, color INTEGER DEFAULT 0, date_added TEXT DEFAULT '', date_created TEXT DEFAULT '',
-                play_count INTEGER DEFAULT 0, analyzed INTEGER DEFAULT 0, grid_locked INTEGER DEFAULT 0,
-                autoload_hotcue INTEGER DEFAULT 1, gain_db REAL DEFAULT 0, artwork TEXT DEFAULT '');
-            CREATE TABLE IF NOT EXISTS cues(
-                id INTEGER PRIMARY KEY, track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE,
-                kind INTEGER NOT NULL, slot INTEGER NOT NULL, start REAL NOT NULL, end_ REAL,
-                color INTEGER DEFAULT 0, comment TEXT DEFAULT '', active_loop INTEGER DEFAULT 0);
-            CREATE INDEX IF NOT EXISTS cues_track ON cues(track_id);
-            CREATE TABLE IF NOT EXISTS grids(track_id INTEGER PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE, json TEXT NOT NULL);
-            CREATE TABLE IF NOT EXISTS waves(track_id INTEGER PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE, data BLOB NOT NULL, preview BLOB NOT NULL);
-            CREATE TABLE IF NOT EXISTS playlists(id INTEGER PRIMARY KEY, parent INTEGER NOT NULL, name TEXT NOT NULL,
-                kind INTEGER NOT NULL, seq INTEGER NOT NULL, smart TEXT);
-            CREATE TABLE IF NOT EXISTS playlist_tracks(playlist_id INTEGER NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
-                track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE, seq INTEGER NOT NULL);
-            CREATE INDEX IF NOT EXISTS pt_pl ON playlist_tracks(playlist_id, seq);
-            CREATE TABLE IF NOT EXISTS mytags(id INTEGER PRIMARY KEY, parent INTEGER NOT NULL, name TEXT NOT NULL, seq INTEGER NOT NULL);
-            CREATE TABLE IF NOT EXISTS track_tags(track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE,
-                tag_id INTEGER NOT NULL REFERENCES mytags(id) ON DELETE CASCADE, PRIMARY KEY(track_id, tag_id));
-            CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
-            CREATE TABLE IF NOT EXISTS peaks(track_id INTEGER PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE, peak REAL NOT NULL);
-            CREATE TABLE IF NOT EXISTS media_stamps(track_id INTEGER PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE, size INTEGER NOT NULL, mtime INTEGER NOT NULL);
-            CREATE TABLE IF NOT EXISTS vocals(track_id INTEGER PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE, data BLOB NOT NULL);
-            CREATE TABLE IF NOT EXISTS xml_extra(track_id INTEGER PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE, json TEXT NOT NULL);
-            CREATE TABLE IF NOT EXISTS trash(id INTEGER PRIMARY KEY, track_id INTEGER NOT NULL, path TEXT NOT NULL,
-                title TEXT NOT NULL, artist TEXT NOT NULL, removed_at INTEGER NOT NULL, json TEXT NOT NULL, wave BLOB, preview BLOB);
-            CREATE TABLE IF NOT EXISTS histories(id INTEGER PRIMARY KEY, name TEXT NOT NULL, date TEXT NOT NULL);
-            CREATE TABLE IF NOT EXISTS history_entries(id INTEGER PRIMARY KEY, history_id INTEGER NOT NULL REFERENCES histories(id) ON DELETE CASCADE,
-                track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE, played_at INTEGER NOT NULL DEFAULT 0);
-            CREATE INDEX IF NOT EXISTS he_hist ON history_entries(history_id, id);
-            CREATE TABLE IF NOT EXISTS tag_list(track_id INTEGER PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE, seq INTEGER NOT NULL);
-            CREATE TABLE IF NOT EXISTS track_matches(a INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE,
-                b INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE, PRIMARY KEY(a, b));",
-        )?;
-        // Columns added after the first release, and the version stamp, in one transaction:
-        // an interrupted upgrade leaves the library as it was (a backup was taken above).
-        conn.execute_batch("BEGIN")?;
-        let migrate = (|| -> Result<()> {
-            if conn.prepare("SELECT raw_samples FROM tracks LIMIT 0").is_err() {
-                conn.execute_batch("ALTER TABLE tracks ADD COLUMN raw_samples INTEGER DEFAULT 0;")?;
-            }
-            // Set when the user chose the key; analysis then never replaces it.
-            if conn.prepare("SELECT key_manual FROM tracks LIMIT 0").is_err() {
-                conn.execute_batch("ALTER TABLE tracks ADD COLUMN key_manual INTEGER DEFAULT 0;")?;
-            }
-            // The key's imported spelling (shown as is).
-            if conn.prepare("SELECT key_text FROM tracks LIMIT 0").is_err() {
-                conn.execute_batch("ALTER TABLE tracks ADD COLUMN key_text TEXT DEFAULT '';")?;
-            }
-            crate::sampler_lib::ensure(&conn)?;
-            conn.execute_batch(&format!("PRAGMA user_version = {SCHEMA_VERSION};"))?;
-            Ok(())
-        })();
-        match migrate {
-            Ok(()) => conn.execute_batch("COMMIT")?,
-            Err(e) => {
-                let _ = conn.execute_batch("ROLLBACK");
-                return Err(e);
-            }
-        }
-        let db = Db { conn };
-        db.seed_mytags()?;
+        let db = Db { conn: Connection::open(path)? };
+        db.make_ready(path)?;
         Ok(db)
-    }
-
-    #[cfg(test)]
-    pub fn test_schema() {}
-
-    fn seed_mytags(&self) -> Result<()> {
-        let n: i64 = self.conn.query_row("SELECT COUNT(*) FROM mytags", [], |r| r.get(0))?;
-        if n > 0 {
-            return Ok(());
-        }
-        let cats: [(&str, &[&str]); 4] = [
-            ("Genre", &["Acid House", "Deep House", "Techno", "Nu Disco", "Electro House", "Bass Music", "Trap"]),
-            ("Components", &["Synth", "Vocal", "Beat", "Sub Bass", "Percussion", "Piano", "Dark", "Upper"]),
-            ("Situation", &["Main Floor", "Second Floor", "Lounge", "Mid Night", "Morning", "Build up", "Peak Time", "Build down"]),
-            ("Untitled Column", &["My Comment"]),
-        ];
-        for (ci, (c, tags)) in cats.iter().enumerate() {
-            self.conn.execute("INSERT INTO mytags(parent,name,seq) VALUES(0,?1,?2)", params![c, ci as i64])?;
-            let cid = self.conn.last_insert_rowid();
-            for (ti, t) in tags.iter().enumerate() {
-                self.conn.execute("INSERT INTO mytags(parent,name,seq) VALUES(?1,?2,?3)", params![cid, t, ti as i64])?;
-            }
-        }
-        Ok(())
     }
 
     pub fn wave_overview(&self, track: i64, bands: bool) -> Option<WaveOverview> {
         let blob = self.conn.blob_open(rusqlite::MAIN_DB, "waves", "data", track, true).ok()?;
         WaveOverview::load(blob.len(), bands, |offset, data| blob.read_at_exact(data, offset).ok())
     }
-
 }
 
 /// What a trashed track had in the library.
@@ -285,7 +172,7 @@ mod schema_tests {
         }
         let db = Db::open(&p).unwrap();
         let v: i64 = db.conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
-        assert_eq!(v, SCHEMA_VERSION);
+        assert_eq!(v, 3);
         drop(db);
         let backups = std::fs::read_dir(&dir).unwrap().flatten().filter(|e| e.file_name().to_string_lossy().ends_with(".bak.db")).count();
         assert_eq!(backups, 1);

@@ -2,6 +2,7 @@
 
 use super::old_reads::{library, Old};
 use super::*;
+use rusqlite::params;
 use crate::smart::SmartRule;
 use rusqlite::OptionalExtension;
 
