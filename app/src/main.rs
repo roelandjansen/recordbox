@@ -13,6 +13,7 @@ mod cfx;
 mod cfx_space;
 mod browser_ext;
 mod db;
+mod c_beats;
 mod c_key;
 mod c_loudness;
 mod c_waveform;
