@@ -1,0 +1,80 @@
+#pragma once
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "paint.h"
+
+//
+// What controls do when the mouse is over them, or a button is pressed there: which one is meant, what is a click and
+// what is dragging. The rules, and so the feel, are those of egui 0.31, see app/THIRD-PARTY-NOTICES.md.
+//
+// One struct react is for one window. For each picture react_begin takes the controls of the picture before, as those
+// are what the user saw, and what the mouse has done since.
+//
+
+#define REACT_CLICK 1u
+#define REACT_DRAG 2u
+
+struct react_control {
+	uint64_t id;
+	struct rect area;		// what can be seen of it
+	uint32_t layer;			// a number that all controls of one window, menu or panel have
+	uint32_t senses;		// REACT_CLICK, REACT_DRAG, or both; 0: only whether the mouse is over it
+	bool enabled;
+};
+
+enum react_event_kind {
+	REACT_MOVE,
+	REACT_BUTTON,
+	REACT_LEAVE,			// the mouse left the window
+	REACT_STOP,			// Escape: ends dragging
+};
+
+#define REACT_BUTTONS 5
+
+struct react_event {
+	uint32_t kind;
+	struct point at;
+	uint32_t button;		// 0: the left one, 1: the right one, 2: the middle one
+	bool pressed;
+};
+
+// All of it is about this picture.
+struct reaction {
+	bool inside;			// the mouse is over it, whatever else goes on
+	bool hovered;			// the control that the mouse is for
+	bool held;			// a button was pressed on it, and still is
+	bool clicked;			// which button: see react_clicks
+	bool key_clicked;		// with the keyboard
+	bool drag_started;
+	bool dragged;
+	bool drag_stopped;
+	bool has_at;			// something was done with it, at this place
+	struct point at;
+	bool loses_focus;		// as a button was pressed somewhere else, or it takes no keys
+};
+
+// The control that asks.
+struct react_who {
+	uint64_t id;
+	uint32_t senses;
+	bool enabled;
+	bool focused;			// the keyboard is for it
+	bool enter;			// Enter or the space bar was pressed
+};
+
+struct react;
+
+struct react *react_new(void);
+void react_free(struct react *r);
+
+// `controls` go from back to front, layer by layer. `time` is in seconds. False: no memory; then nothing reacts.
+bool react_begin(struct react *r, double time, const struct react_control *controls, size_t control_count, const struct react_event *events,
+	size_t event_count);
+
+struct reaction react_to(const struct react *r, struct react_who who);
+
+// Whether this button made a click (`count` 1), the second one of a double click (2) or the third of a triple one (3).
+bool react_clicks(const struct react *r, uint32_t button, unsigned count);

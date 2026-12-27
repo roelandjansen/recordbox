@@ -120,6 +120,7 @@ freely, subject to the following restrictions:
 ## epaint
 
 `c/ui/paint.c` makes shapes into triangles with the method of epaint 0.31.1, the drawing part of [egui](https://github.com/emilk/egui) (MIT or Apache-2.0; used here under MIT).
+`c/ui/react.c` decides which control the mouse is for, and what is a click and what is dragging, by the rules of egui itself.
 
 ```text
 Copyright (c) 2018-2021 Emil Ernerfeldt <emil.ernerfeldt@gmail.com>
