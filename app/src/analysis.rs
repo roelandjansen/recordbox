@@ -2,7 +2,7 @@
 //! See the individual analysis modules for the reader, filter and model parameters.
 
 use crate::audio::Decoded;
-use crate::model::{BeatGrid, Waveform, WAVE_FPS};
+use crate::model::{BeatGrid, Waveform};
 use anyhow::Result;
 use rustfft::{num_complex::Complex, FftPlanner};
 
@@ -256,51 +256,8 @@ impl Biquad {
 // Waveform: 150 frames per second, peak of full / low / mid / high bands.
 // ------------------------------------------------------------------------------------------
 
-pub const LOW_CUT: f64 = 200.0;
-pub const HIGH_CUT: f64 = 2500.0;
-
 pub fn waveform(mono: &[f32], sr: f64) -> Waveform {
-    let hop = sr / WAVE_FPS;
-    let n = (mono.len() as f64 / hop).ceil() as usize;
-    let mut lp1 = Biquad::new("lp", LOW_CUT, 0.707, sr, 0.0);
-    let mut lp2 = Biquad::new("lp", LOW_CUT, 0.707, sr, 0.0);
-    let mut hp1 = Biquad::new("hp", HIGH_CUT, 0.707, sr, 0.0);
-    let mut hp2 = Biquad::new("hp", HIGH_CUT, 0.707, sr, 0.0);
-    let mut mh = Biquad::new("hp", LOW_CUT, 0.707, sr, 0.0);
-    let mut ml = Biquad::new("lp", HIGH_CUT, 0.707, sr, 0.0);
-    // Keep just the current column's peaks and sums. The six filters
-    // retain their history across the column boundaries.
-    let mut start = 0;
-    let mut frames = Vec::with_capacity(n);
-    for i in 1..=n {
-        // Locate the first sample in the next column. Reapply the
-        // original division at the boundary for fractional hops.
-        let mut end = ((i as f64 * hop) as usize).min(mono.len());
-        if end < mono.len() && (end as f64) / hop < i as f64 {
-            end += 1;
-        }
-        let mut peak = [0f64; 4];
-        let mut sq = [0f64; 4];
-        for &x in &mono[start..end] {
-            let x = f64::from(x);
-            let lo = lp2.run(lp1.run(x));
-            let hi = hp2.run(hp1.run(x));
-            let mi = ml.run(mh.run(x));
-            for (k, v) in [x, lo, mi, hi].into_iter().enumerate() {
-                peak[k] = peak[k].max(v.abs());
-                sq[k] += v * v;
-            }
-        }
-        let mut o = [0u8; 8];
-        for k in 0..4 {
-            o[k] = ((peak[k] as f32).min(1.0) * 255.0).round() as u8;
-            let rms = (sq[k] / (end - start).max(1) as f64).sqrt();
-            o[4 + k] = (rms * 510.0).round().min(255.0) as u8;
-        }
-        frames.push(o);
-        start = end;
-    }
-    Waveform { frames, measured: None }
+    Waveform { frames: crate::c_waveform::columns(mono, sr), measured: None }
 }
 
 // ------------------------------------------------------------------------------------------

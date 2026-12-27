@@ -15,6 +15,7 @@ mod browser_ext;
 mod db;
 mod c_key;
 mod c_loudness;
+mod c_waveform;
 mod cue_tools;
 mod deck;
 mod demo;

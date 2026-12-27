@@ -4,7 +4,7 @@ WARN = -Wall -Wextra -Wpedantic -Wconversion -Wshadow
 SAN = -fsanitize=address,undefined -fno-sanitize-recover=all
 B = build
 
-LIB_SRC = src/buf.c src/text.c src/pdb.c src/library.c src/library_read.c src/library_write.c src/library_tags.c src/library_edit.c src/rows.c src/anlz.c src/analysis.c src/grid.c src/settings.c src/drive.c src/json.c src/records.c src/notes.c src/contents.c src/change.c src/unused.c src/edits.c src/import.c src/export.c src/tags.c src/tags_id3.c src/tags_mpeg.c src/tags_vorbis.c src/tags_mp4.c src/tags_iff.c src/unpack.c src/fft.c src/key_spectrum.c src/key_model.c src/key.c src/loudness.c
+LIB_SRC = src/buf.c src/text.c src/pdb.c src/library.c src/library_read.c src/library_write.c src/library_tags.c src/library_edit.c src/rows.c src/anlz.c src/analysis.c src/grid.c src/settings.c src/drive.c src/json.c src/records.c src/notes.c src/contents.c src/change.c src/unused.c src/edits.c src/import.c src/export.c src/tags.c src/tags_id3.c src/tags_mpeg.c src/tags_vorbis.c src/tags_mp4.c src/tags_iff.c src/unpack.c src/fft.c src/key_spectrum.c src/key_model.c src/key.c src/loudness.c src/waveform.c
 # The library on the computer. Needs sqlite3.h, and SQLite when a program uses it.
 DB_SRC = src/database.c src/database_open.c src/database_write.c
 APP_SRC = src/file.c src/rewrite.c src/export_list.c
@@ -63,16 +63,17 @@ $(B)/test_database $(B)/test_database_open $(B)/test_database_write: $(B)/%: tes
 	@mkdir -p $(B)
 	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -lsqlite3 -lm -o $@
 
-$(B)/test_key $(B)/test_loudness: $(B)/%: tests/%.c $(LIB_SRC) $(HDR)
+$(B)/test_key $(B)/test_loudness $(B)/test_waveform: $(B)/%: tests/%.c $(LIB_SRC) $(HDR)
 	@mkdir -p $(B)
 	$(CC) -std=c11 $(WARN) $(SAN) -O2 -g $(filter-out %.h,$^) -lm -o $@
 
-test: $(B)/test_format $(B)/test_drive $(B)/test_tags $(B)/test_database $(B)/test_database_write $(B)/test_database_open $(B)/test_key $(B)/test_loudness
+test: $(B)/test_format $(B)/test_drive $(B)/test_tags $(B)/test_database $(B)/test_database_write $(B)/test_database_open $(B)/test_key $(B)/test_loudness $(B)/test_waveform
 	$(B)/test_format
 	$(B)/test_drive
 	$(B)/test_tags
 	$(B)/test_key
 	$(B)/test_loudness
+	$(B)/test_waveform
 	$(B)/test_database
 	$(B)/test_database_open
 	$(B)/test_database_write
