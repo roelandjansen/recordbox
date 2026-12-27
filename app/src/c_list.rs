@@ -10,7 +10,9 @@ use std::cell::Cell;
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
 struct List {
-    open: u64,
+    open: [u64; 4],
+    count: u32,
+    keep: bool,
 }
 
 #[repr(C)]
@@ -31,12 +33,13 @@ struct Input {
 }
 
 extern "C" {
-    fn list_open(l: *mut List, id: u64);
-    fn list_toggle(l: *mut List, id: u64);
-    fn list_close(l: *mut List);
+    fn list_open(l: *mut List, around: u64, id: u64);
+    fn list_toggle(l: *mut List, around: u64, id: u64);
+    fn list_close(l: *mut List, id: u64);
+    fn list_close_all(l: *mut List);
     fn list_is_open(l: *const List, id: u64) -> bool;
     fn list_fits_below(top: f32, field_height: f32, height: f32, screen: Area) -> bool;
-    fn list_end(l: *mut List, input: *const Input);
+    fn list_end(l: *mut List, id: u64, input: *const Input);
 }
 
 // SAFETY, for all calls of C here: the list and the input live until they return.
@@ -45,16 +48,25 @@ fn state<R>(ctx: &Context, f: impl FnOnce(&mut List) -> R) -> R {
     ctx.data_mut(|d| f(d.get_temp_mut_or_default(Id::new("c_list"))))
 }
 
+/// The list that is being drawn, which a field is in.
+fn around() -> u64 {
+    DRAWING.get().map_or(0, |id| id.value())
+}
+
 pub fn open(ctx: &Context, id: Id) {
-    state(ctx, |l| unsafe { list_open(l, id.value()) })
+    state(ctx, |l| unsafe { list_open(l, around(), id.value()) })
 }
 
 pub fn toggle(ctx: &Context, id: Id) {
-    state(ctx, |l| unsafe { list_toggle(l, id.value()) })
+    state(ctx, |l| unsafe { list_toggle(l, around(), id.value()) })
 }
 
+/// Closes the list that is being drawn; outside one, all.
 pub fn close(ctx: &Context) {
-    state(ctx, |l| unsafe { list_close(l) })
+    state(ctx, |l| match around() {
+        0 => unsafe { list_close_all(l) },
+        id => unsafe { list_close(l, id) },
+    })
 }
 
 pub fn is_open(ctx: &Context, id: Id) -> bool {
@@ -104,7 +116,7 @@ pub fn show(ui: &Ui, id: Id, field: &Response, side: AboveOrBelow, closes: Close
         field: part(Some(field), field.interact_rect),
         list: part(layer.as_ref(), rect),
     };
-    state(ctx, |l| unsafe { list_end(l, &input) });
+    state(ctx, |l| unsafe { list_end(l, id.value(), &input) });
 }
 
 fn face(v: &WidgetVisuals, there: bool) -> Face {
@@ -421,5 +433,81 @@ mod tests {
             }
         }
         assert!(chosen > 200 && open > 3000, "{chosen} {open}");
+    }
+
+    /// Fields in a list, as in the settings of MERGE FX: the outer one stays while something is chosen in the inner ones.
+    #[test]
+    fn a_list_in_a_list() {
+        let ctx = Context::default();
+        crate::theme::apply(&ctx);
+        let (mut time, mut now) = (0.0, [0usize; 2]);
+        let mut click = |at: Option<Pos2>, escape: bool| -> (Seen, [usize; 2]) {
+            let button = |pressed| Event::PointerButton { pos: at.unwrap(), button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+            let mut steps = vec![vec![], vec![]];
+            if let Some(at) = at {
+                steps = vec![vec![Event::PointerMoved(at)], vec![button(true)], vec![button(false)], vec![], vec![]];
+            } else if escape {
+                steps[0].push(Event::Key { key: Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::NONE });
+            }
+            let mut seen = Seen::new();
+            for events in steps {
+                time += 0.05;
+                let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, SIZE)), time: Some(time), events, ..Default::default() };
+                let _ = ctx.run(input, |ctx| {
+                    seen.clear();
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        let gear = ui.interact(Rect::from_min_size(pos2(20.0, 20.0), vec2(300.0, 20.0)), Id::new("gear"), Sense::click());
+                        if gear.clicked() {
+                            toggle(ui.ctx(), Id::new("panel"));
+                        }
+                        show(ui, Id::new("panel"), &gear, AboveOrBelow::Below, Closes::Elsewhere, |ui| {
+                            seen.push(("panel".into(), ui.max_rect(), false));
+                            for (n, chosen) in now.iter_mut().enumerate() {
+                                let mut inner = Seen::new();
+                                let field = Field::new(n).width(100.0).selected_text("x").show_ui(ui, |ui| {
+                                    for i in 0..5 {
+                                        let resp = ui.item_on(*chosen == i, format!("item {i}"));
+                                        inner.push((format!("{n} item {i}"), resp.rect, false));
+                                        if resp.clicked() {
+                                            *chosen = i;
+                                        }
+                                    }
+                                });
+                                seen.push((format!("field {n}"), field.rect, false));
+                                seen.append(&mut inner);
+                            }
+                        });
+                    });
+                });
+            }
+            (seen, now)
+        };
+        let place = |seen: &Seen, what: &str| seen.iter().find(|s| s.0 == what).map(|s| s.1.center());
+        let gear = Some(pos2(30.0, 30.0));
+        let (seen, _) = click(gear, false);
+        // (Twice, as what is in front changes with each click.)
+        for round in 1..3 {
+            for n in [0, 1] {
+                let (open, _) = click(place(&seen, &format!("field {n}")), false);
+                let item = place(&open, &format!("{n} item {round}"));
+                assert!(item.is_some() && place(&open, "panel").is_some(), "{open:?}");
+                let (after, now) = click(item, false);
+                assert_eq!(now[n], round);
+                assert!(place(&after, "panel").is_some() && place(&after, &format!("{n} item 0")).is_none(), "{after:?}");
+            }
+        }
+        // The free part of the panel closes only what is open in it.
+        click(place(&seen, "field 0"), false);
+        let (seen, _) = click(Some(place(&seen, "field 0").unwrap() + vec2(150.0, 0.0)), false);
+        assert!(place(&seen, "panel").is_some() && place(&seen, "0 item 0").is_none(), "{seen:?}");
+        // Escape closes one at a time.
+        click(place(&seen, "field 1"), false);
+        let (one, _) = click(None, true);
+        assert!(place(&one, "panel").is_some() && place(&one, "1 item 0").is_none(), "{one:?}");
+        assert!(click(None, true).0.is_empty());
+        // Elsewhere: both.
+        let (seen, _) = click(gear, false);
+        click(place(&seen, "field 1"), false);
+        assert!(click(Some(pos2(500.0, 300.0)), false).0.is_empty());
     }
 }
