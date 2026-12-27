@@ -3524,6 +3524,7 @@ dependencies = [
  "egui_extras",
  "image",
  "libc",
+ "libsqlite3-sys",
  "lofty",
  "midir",
  "mp3lame-encoder",

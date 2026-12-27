@@ -1,7 +1,10 @@
 //! The app's own private library database (SQLite in ~/.local/share/Recordbox).
 //! It never opens or writes rekordbox's library, and never writes to audio files.
 
+pub(crate) mod c_database;
 pub(crate) mod grid;
+#[cfg(test)]
+mod old_reads;
 
 use crate::model::*;
 use crate::smart::SmartRule;
@@ -35,8 +38,6 @@ pub fn artwork_dir() -> PathBuf {
 pub struct Db {
     pub conn: Connection,
 }
-
-const TRACK_COLS: &str = "id,path,title,artist,album,album_artist,genre,label,remixer,original_artist,composer,lyricist,mix_name,comment,grouping,message,year,track_no,disc_no,release_date,duration,sample_rate,bitrate,bit_depth,file_size,file_type,bpm,key,rating,color,date_added,date_created,play_count,analyzed,grid_locked,autoload_hotcue,gain_db,artwork,raw_samples,key_manual,key_text";
 
 /// Library schema version (SQLite user_version). Version 0 is a library from before
 /// versioning; 2 is the current layout.
@@ -161,77 +162,13 @@ impl Db {
         Ok(())
     }
 
-    pub fn setting(&self, key: &str) -> Option<String> {
-        self.conn.query_row("SELECT value FROM settings WHERE key=?1", [key], |r| r.get(0)).optional().ok().flatten()
-    }
     pub fn set_setting(&self, key: &str, value: &str) {
         let _ = self.conn.execute("INSERT OR REPLACE INTO settings(key,value) VALUES(?1,?2)", params![key, value]);
     }
 
-    fn row_to_track(r: &rusqlite::Row) -> rusqlite::Result<Track> {
-        let mut t = Track {
-            id: r.get(0)?,
-            path: r.get(1)?,
-            title: r.get(2)?,
-            artist: r.get(3)?,
-            album: r.get(4)?,
-            album_artist: r.get(5)?,
-            genre: r.get(6)?,
-            label: r.get(7)?,
-            remixer: r.get(8)?,
-            original_artist: r.get(9)?,
-            composer: r.get(10)?,
-            lyricist: r.get(11)?,
-            mix_name: r.get(12)?,
-            comment: r.get(13)?,
-            grouping: r.get(14)?,
-            message: r.get(15)?,
-            year: r.get(16)?,
-            track_no: r.get(17)?,
-            disc_no: r.get(18)?,
-            release_date: r.get(19)?,
-            duration: r.get(20)?,
-            sample_rate: r.get(21)?,
-            bitrate: r.get(22)?,
-            bit_depth: r.get(23)?,
-            file_size: r.get::<_, i64>(24)? as u64,
-            file_type: r.get(25)?,
-            bpm: r.get(26)?,
-            key: r.get(27)?,
-            rating: r.get(28)?,
-            color: r.get(29)?,
-            date_added: r.get(30)?,
-            date_created: r.get(31)?,
-            play_count: r.get(32)?,
-            analyzed: r.get(33)?,
-            grid_locked: r.get::<_, i64>(34)? != 0,
-            autoload_hotcue: r.get::<_, i64>(35)? != 0,
-            gain_db: r.get::<_, Option<f32>>(36)?.unwrap_or(f32::NAN),
-            artwork: r.get(37)?,
-            raw_samples: r.get::<_, i64>(38)? as u64,
-            key_manual: r.get::<_, Option<i64>>(39)?.unwrap_or(0) != 0,
-            key_text: r.get::<_, Option<String>>(40)?.unwrap_or_default(),
-            missing: false,
-        };
-        // Older versions read Open Key digits as Camelot degrees. Correct just
-        // the affected imported rows in memory, keeping their spelling and locks.
-        t.correct_open_key();
-        Ok(t)
-    }
 
-    pub fn all_tracks(&self) -> Result<Vec<Track>> {
-        let mut st = self.conn.prepare(&format!("SELECT {TRACK_COLS} FROM tracks ORDER BY id"))?;
-        let v = st.query_map([], Self::row_to_track)?.collect::<rusqlite::Result<Vec<_>>>()?;
-        Ok(v)
-    }
 
-    pub fn track(&self, id: i64) -> Option<Track> {
-        self.conn.query_row(&format!("SELECT {TRACK_COLS} FROM tracks WHERE id=?1"), [id], Self::row_to_track).optional().ok().flatten()
-    }
 
-    pub fn track_by_path(&self, path: &str) -> Option<i64> {
-        self.conn.query_row("SELECT id FROM tracks WHERE path=?1", [path], |r| r.get(0)).optional().ok().flatten()
-    }
 
     /// Insert a track; returns its new id.
     pub fn insert_track(&self, t: &Track) -> Result<i64> {
@@ -282,12 +219,6 @@ impl Db {
         self.delete_track(id)
     }
 
-    /// Trashed tracks, newest first: (trash id, title, artist, path, removed at, unix seconds).
-    pub fn trash_list(&self) -> Result<Vec<(i64, String, String, String, i64)>> {
-        let mut st = self.conn.prepare("SELECT id, title, artist, path, removed_at FROM trash ORDER BY removed_at DESC, id DESC")?;
-        let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?.collect::<rusqlite::Result<Vec<_>>>()?;
-        Ok(v)
-    }
 
     /// Put a trashed track back with everything it had (same id when still free). Returns the
     /// track id, or None when a track with the same file is in the collection again.
@@ -352,44 +283,21 @@ impl Db {
         })
     }
 
-/// Sample peak measured with the track's loudness (for the optional auto-gain peak cap).
-    pub fn peak(&self, track: i64) -> Option<f32> {
-        self.conn.query_row("SELECT peak FROM peaks WHERE track_id=?1", [track], |r| r.get::<_, f64>(0)).optional().ok().flatten().map(|v| v as f32)
-    }
     pub fn set_peak(&self, track: i64, peak: f32) -> Result<()> {
         self.conn.execute("INSERT OR REPLACE INTO peaks(track_id,peak) VALUES(?1,?2)", params![track, peak as f64])?;
         Ok(())
     }
 
-    /// Size and modification time of each audio file when Recordbox last analysed it.
-    pub fn media_stamps(&self) -> std::collections::HashMap<i64, (i64, i64)> {
-        let mut m = std::collections::HashMap::new();
-        if let Ok(mut st) = self.conn.prepare("SELECT track_id, size, mtime FROM media_stamps") {
-            if let Ok(rows) = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, (r.get::<_, i64>(1)?, r.get::<_, i64>(2)?)))) {
-                m.extend(rows.flatten());
-            }
-        }
-        m
-    }
     pub fn set_media_stamp(&self, track: i64, stamp: (i64, i64)) -> Result<()> {
         self.conn.execute("INSERT OR REPLACE INTO media_stamps(track_id,size,mtime) VALUES(?1,?2,?3)", params![track, stamp.0, stamp.1])?;
         Ok(())
     }
 
-    /// Recordbox's vocal detection: one level 0–4 per 2048 samples at 44.1 kHz (as PVDI).
-    pub fn vocal(&self, track: i64) -> Option<Vec<u8>> {
-        self.conn.query_row("SELECT data FROM vocals WHERE track_id=?1", [track], |r| r.get(0)).optional().ok().flatten()
-    }
     pub fn save_vocal(&self, track: i64, levels: &[u8]) -> Result<()> {
         self.conn.execute("INSERT OR REPLACE INTO vocals(track_id,data) VALUES(?1,?2)", params![track, levels])?;
         Ok(())
     }
 
-    /// XML fields Recordbox doesn't model, kept from an XML import for the next XML export.
-    pub fn xml_extra(&self, track: i64) -> crate::importer::XmlExtra {
-        let s: Option<String> = self.conn.query_row("SELECT json FROM xml_extra WHERE track_id=?1", [track], |r| r.get(0)).optional().ok().flatten();
-        s.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
-    }
     pub fn set_xml_extra(&self, track: i64, e: &crate::importer::XmlExtra) -> Result<()> {
         if e.is_empty() {
             self.conn.execute("DELETE FROM xml_extra WHERE track_id=?1", [track])?;
@@ -405,44 +313,6 @@ impl Db {
     }
 
     // ---- cues
-    pub fn cues(&self, track: i64) -> Result<Vec<Cue>> {
-        let mut st = self.conn.prepare("SELECT id,track_id,kind,slot,start,end_,color,comment,active_loop FROM cues WHERE track_id=?1 ORDER BY kind, slot, start")?;
-        let v = st
-            .query_map([track], |r| {
-                Ok(Cue {
-                    id: r.get(0)?,
-                    track_id: r.get(1)?,
-                    kind: if r.get::<_, i64>(2)? == 1 { CueKind::Hot } else { CueKind::Memory },
-                    slot: r.get(3)?,
-                    start: r.get(4)?,
-                    end: r.get(5)?,
-                    color: r.get(6)?,
-                    comment: r.get(7)?,
-                    active_loop: r.get::<_, i64>(8)? != 0,
-                })
-            })?
-            .collect::<rusqlite::Result<Vec<_>>>()?;
-        Ok(v)
-    }
-    pub fn tracks_with_cues(&self) -> Result<std::collections::HashMap<i64, (usize, usize)>> {
-        let mut st = self.conn.prepare("SELECT track_id, SUM(kind=1), SUM(kind=0) FROM cues GROUP BY track_id")?;
-        let mut m = std::collections::HashMap::new();
-        let rows = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)?)))?;
-        for r in rows.flatten() {
-            m.insert(r.0, (r.1 as usize, r.2 as usize));
-        }
-        Ok(m)
-    }
-    /// Hot cue (start, slot, colour) per track, for the track list previews.
-    pub fn hot_positions(&self) -> Result<std::collections::HashMap<i64, Vec<(f64, i32, u8)>>> {
-        let mut st = self.conn.prepare("SELECT track_id, start, slot, color FROM cues WHERE kind=1 ORDER BY track_id, slot")?;
-        let mut m: std::collections::HashMap<i64, Vec<(f64, i32, u8)>> = std::collections::HashMap::new();
-        let rows = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, f64>(1)?, r.get::<_, i32>(2)?, r.get::<_, u8>(3)?)))?;
-        for r in rows.flatten() {
-            m.entry(r.0).or_default().push((r.1, r.2, r.3));
-        }
-        Ok(m)
-    }
     pub fn save_cue(&self, c: &Cue) -> Result<i64> {
         let kind = if c.kind == CueKind::Hot { 1 } else { 0 };
         if c.id > 0 {
@@ -475,20 +345,9 @@ impl Db {
     }
 
     // ---- grid & waveform
-    pub fn grid(&self, track: i64) -> Option<BeatGrid> {
-        let s: Option<String> = self.conn.query_row("SELECT json FROM grids WHERE track_id=?1", [track], |r| r.get(0)).optional().ok().flatten();
-        s.and_then(|s| grid::decode(&s))
-    }
     pub fn save_grid(&self, track: i64, g: &BeatGrid) -> Result<()> {
         self.conn.execute("INSERT OR REPLACE INTO grids(track_id,json) VALUES(?1,?2)", params![track, grid::encode(g)?])?;
         Ok(())
-    }
-    pub fn has_wave(&self, track: i64) -> bool {
-        self.conn.query_row("SELECT EXISTS(SELECT 1 FROM waves WHERE track_id=?1)", [track], |r| r.get(0)).unwrap_or(false)
-    }
-    pub fn wave(&self, track: i64) -> Option<Waveform> {
-        let b: Option<Vec<u8>> = self.conn.query_row("SELECT data FROM waves WHERE track_id=?1", [track], |r| r.get(0)).optional().ok().flatten();
-        b.map(|b| Waveform::from_bytes(&b))
     }
     pub fn save_wave(&self, track: i64, w: &Waveform, preview: &[u8]) -> Result<()> {
         self.conn.execute("INSERT OR REPLACE INTO waves(track_id,data,preview) VALUES(?1,?2,?3)", params![track, w.to_bytes(), preview])?;
@@ -498,38 +357,8 @@ impl Db {
         let blob = self.conn.blob_open(rusqlite::MAIN_DB, "waves", "data", track, true).ok()?;
         WaveOverview::load(blob.len(), bands, |offset, data| blob.read_at_exact(data, offset).ok())
     }
-    pub fn previews(&self) -> Result<std::collections::HashMap<i64, std::sync::Arc<[u8]>>> {
-        let mut st = self.conn.prepare("SELECT track_id, preview FROM waves")?;
-        let mut m = std::collections::HashMap::new();
-        for r in st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, Vec<u8>>(1)?)))?.flatten() {
-            m.insert(r.0, r.1.into());
-        }
-        Ok(m)
-    }
 
     // ---- playlists
-    pub fn playlists(&self) -> Result<Vec<PlaylistNode>> {
-        let mut st = self.conn.prepare("SELECT id,parent,name,kind,seq,smart FROM playlists ORDER BY parent, seq, id")?;
-        let v = st
-            .query_map([], |r| {
-                let kind: i64 = r.get(3)?;
-                let smart: Option<String> = r.get(5)?;
-                Ok(PlaylistNode {
-                    id: r.get(0)?,
-                    parent: r.get(1)?,
-                    name: r.get(2)?,
-                    kind: match kind {
-                        1 => NodeKind::Folder,
-                        2 => NodeKind::Smart,
-                        _ => NodeKind::Playlist,
-                    },
-                    seq: r.get(4)?,
-                    smart: smart.and_then(|s| serde_json::from_str::<SmartRule>(&s).ok()),
-                })
-            })?
-            .collect::<rusqlite::Result<Vec<_>>>()?;
-        Ok(v)
-    }
     pub fn create_node(&self, parent: i64, name: &str, kind: NodeKind, smart: Option<&SmartRule>) -> Result<i64> {
         let seq: i64 = self.conn.query_row("SELECT COALESCE(MAX(seq)+1,0) FROM playlists WHERE parent=?1", [parent], |r| r.get(0))?;
         let k = match kind {
@@ -566,11 +395,6 @@ impl Db {
         self.conn.execute("DELETE FROM playlists WHERE id=?1", [id])?;
         Ok(())
     }
-    pub fn playlist_tracks(&self, id: i64) -> Result<Vec<i64>> {
-        let mut st = self.conn.prepare("SELECT track_id FROM playlist_tracks WHERE playlist_id=?1 ORDER BY seq")?;
-        let v = st.query_map([id], |r| r.get(0))?.collect::<rusqlite::Result<Vec<i64>>>()?;
-        Ok(v)
-    }
     pub fn set_playlist_tracks(&self, id: i64, tracks: &[i64]) -> Result<()> {
         // Inside a caller's transaction (e.g. the rekordbox sync) write directly; otherwise
         // make the replacement atomic on its own.
@@ -591,28 +415,8 @@ impl Db {
         }
         r
     }
-    pub fn playlist_counts(&self) -> Result<std::collections::HashMap<i64, usize>> {
-        let mut st = self.conn.prepare("SELECT playlist_id, COUNT(*) FROM playlist_tracks GROUP BY playlist_id")?;
-        let mut m = std::collections::HashMap::new();
-        for r in st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))?.flatten() {
-            m.insert(r.0, r.1 as usize);
-        }
-        Ok(m)
-    }
-    pub fn playlists_containing(&self, track: i64) -> Result<Vec<i64>> {
-        let mut st = self.conn.prepare("SELECT DISTINCT playlist_id FROM playlist_tracks WHERE track_id=?1")?;
-        let v = st.query_map([track], |r| r.get(0))?.collect::<rusqlite::Result<Vec<i64>>>()?;
-        Ok(v)
-    }
 
     // ---- my tags
-    pub fn mytags(&self) -> Result<Vec<MyTag>> {
-        let mut st = self.conn.prepare("SELECT id,parent,name,seq FROM mytags ORDER BY parent, seq, id")?;
-        let v = st
-            .query_map([], |r| Ok(MyTag { id: r.get(0)?, parent: r.get(1)?, name: r.get(2)?, seq: r.get(3)? }))?
-            .collect::<rusqlite::Result<Vec<_>>>()?;
-        Ok(v)
-    }
     pub fn add_mytag(&self, parent: i64, name: &str) -> Result<i64> {
         let seq: i64 = self.conn.query_row("SELECT COALESCE(MAX(seq)+1,0) FROM mytags WHERE parent=?1", [parent], |r| r.get(0))?;
         self.conn.execute("INSERT INTO mytags(parent,name,seq) VALUES(?1,?2,?3)", params![parent, name, seq])?;
@@ -626,14 +430,6 @@ impl Db {
         self.conn.execute("DELETE FROM mytags WHERE parent=?1", [id])?;
         self.conn.execute("DELETE FROM mytags WHERE id=?1", [id])?;
         Ok(())
-    }
-    pub fn track_tags(&self) -> Result<std::collections::HashMap<i64, std::collections::HashSet<i64>>> {
-        let mut st = self.conn.prepare("SELECT track_id, tag_id FROM track_tags")?;
-        let mut m: std::collections::HashMap<i64, std::collections::HashSet<i64>> = std::collections::HashMap::new();
-        for r in st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))?.flatten() {
-            m.entry(r.0).or_default().insert(r.1);
-        }
-        Ok(m)
     }
     pub fn set_track_tag(&self, track: i64, tag: i64, on: bool) -> Result<()> {
         if on {

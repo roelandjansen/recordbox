@@ -400,11 +400,6 @@ impl Default for LibExt {
 
 // ------------------------------------------------------------------------------------ database
 impl Db {
-    pub fn histories(&self) -> Result<Vec<HistoryInfo>> {
-        let mut st = self.conn.prepare("SELECT h.id, h.name, h.date, (SELECT COUNT(*) FROM history_entries e WHERE e.history_id = h.id) FROM histories h ORDER BY h.date DESC, h.id DESC")?;
-        let v = st.query_map([], |r| Ok(HistoryInfo { id: r.get(0)?, name: r.get(1)?, date: r.get(2)?, count: r.get::<_, i64>(3)? as usize }))?.collect::<rusqlite::Result<Vec<_>>>()?;
-        Ok(v)
-    }
     /// The history of `date` (yyyy-mm-dd), created when it does not exist yet.
     pub fn history_for_date(&self, date: &str) -> Result<i64> {
         if let Ok(id) = self.conn.query_row("SELECT id FROM histories WHERE date=?1 ORDER BY id LIMIT 1", [date], |r| r.get::<_, i64>(0)) {
@@ -416,11 +411,6 @@ impl Db {
     pub fn history_add(&self, history: i64, track: i64, played_at: i64) -> Result<()> {
         self.conn.execute("INSERT INTO history_entries(history_id, track_id, played_at) VALUES(?1, ?2, ?3)", params![history, track, played_at])?;
         Ok(())
-    }
-    pub fn history_tracks(&self, history: i64) -> Result<Vec<i64>> {
-        let mut st = self.conn.prepare("SELECT track_id FROM history_entries WHERE history_id=?1 ORDER BY id")?;
-        let v = st.query_map([history], |r| r.get(0))?.collect::<rusqlite::Result<Vec<i64>>>()?;
-        Ok(v)
     }
     pub fn history_remove_tracks(&self, history: i64, tracks: &[i64]) -> Result<()> {
         for t in tracks {
@@ -437,11 +427,6 @@ impl Db {
         self.conn.execute_batch("DELETE FROM history_entries; DELETE FROM histories;")?;
         Ok(())
     }
-    pub fn tag_list(&self) -> Result<Vec<i64>> {
-        let mut st = self.conn.prepare("SELECT track_id FROM tag_list ORDER BY seq, track_id")?;
-        let v = st.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<Vec<i64>>>()?;
-        Ok(v)
-    }
     pub fn set_tag_list(&self, tracks: &[i64]) -> Result<()> {
         self.conn.execute_batch("BEGIN")?;
         let r = (|| -> Result<()> {
@@ -453,16 +438,6 @@ impl Db {
         })();
         self.conn.execute_batch(if r.is_ok() { "COMMIT" } else { "ROLLBACK" })?;
         r
-    }
-    /// Every good-match pair, both ways round.
-    pub fn track_matches(&self) -> Result<HashMap<i64, Vec<i64>>> {
-        let mut st = self.conn.prepare("SELECT a, b FROM track_matches ORDER BY rowid")?;
-        let mut m: HashMap<i64, Vec<i64>> = HashMap::new();
-        for (a, b) in st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))?.flatten() {
-            m.entry(a).or_default().push(b);
-            m.entry(b).or_default().push(a);
-        }
-        Ok(m)
     }
     pub fn set_match(&self, a: i64, b: i64, on: bool) -> Result<()> {
         if a == b {
