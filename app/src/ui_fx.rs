@@ -639,9 +639,9 @@ fn slot(app: &mut App, ui: &mut Ui, u: usize, s: usize, l: Lay, tall: bool) {
                 if i + 9 == n {
                     ui.separator();
                 }
-                if ui.selectable_label(sp.kind == info.kind, info.name).clicked() {
+                if ui.item_on(sp.kind == info.kind, info.name).clicked() {
                     app.px.fx[u].set_kind(s, info.kind);
-                    ui.memory_mut(|m| m.close_popup());
+                    crate::c_list::close(ui.ctx());
                 }
             }
         });
@@ -833,9 +833,9 @@ fn release_controls(ui: &mut Ui, control: &mut release::Control, u: usize, rl: L
     crate::icons_player::chevron_down(&p, lr.center(), 0.85, if held { OFF.c() } else { WHITE.c() });
     crate::ui_browser::dropdown(ui, &rlresp, &format!("fxrelpop{u}"), |ui| {
         for (i, (name, _)) in fx::RELEASE.iter().enumerate() {
-            if ui.selectable_label(rk == i, *name).clicked() {
+            if ui.item_on(rk == i, *name).clicked() {
                 control.select(i as u8);
-                ui.memory_mut(|m| m.close_popup());
+                crate::c_list::close(ui.ctx());
             }
         }
     });
@@ -941,10 +941,10 @@ fn cfx_row(app: &mut App, ui: &mut Ui, r: Rect) {
             crate::ui_browser::dropdown(ui, &lresp, &format!("cfxmpop{ch}"), |ui| {
                 for (name, kd) in crate::cfx::LIST {
                     let Some(kd) = kd else { continue };
-                    if ui.selectable_label(kind == kd, name).clicked() {
+                    if ui.item_on(kind == kd, name).clicked() {
                         app.px.fxx.cfx_multi_kind[ch] = kd;
                         app.px.fxx.touch_colour(ch);
-                        ui.memory_mut(|m| m.close_popup());
+                        crate::c_list::close(ui.ctx());
                     }
                 }
             });
@@ -975,9 +975,9 @@ fn cfx_row(app: &mut App, ui: &mut Ui, r: Rect) {
         crate::ui_browser::dropdown(ui, &resp, "cfxpop", |ui| {
             for (name, kd) in crate::cfx::LIST {
                 let Some(kd) = kd else { continue };
-                if ui.selectable_label(kind == kd, name).clicked() {
+                if ui.item_on(kind == kd, name).clicked() {
                     app.px.cfx_kind = kd;
-                    ui.memory_mut(|m| m.close_popup());
+                    crate::c_list::close(ui.ctx());
                 }
             }
         });
@@ -1059,10 +1059,10 @@ pub(crate) fn mfx_row(app: &mut App, ui: &mut Ui, r: Rect) {
         let resp = tip(resp, app, "Select the MERGE FX type.");
         crate::ui_browser::dropdown(ui, &resp, &format!("mfxselpop{u}"), |ui| {
             for i in 0..4 {
-                if ui.selectable_label(sel == i, format!("MERGE FX {}", i + 1)).clicked() {
+                if ui.item_on(sel == i, format!("MERGE FX {}", i + 1)).clicked() {
                     app.prefs.fx.mfx.select[u] = i as u8;
                     app.save_prefs();
-                    ui.memory_mut(|m| m.close_popup());
+                    crate::c_list::close(ui.ctx());
                 }
             }
         });
@@ -1107,9 +1107,9 @@ pub(crate) fn mfx_row(app: &mut App, ui: &mut Ui, r: Rect) {
                 ui.label(format!("MERGE FX {}", i + 1));
                 let cur = app.prefs.fx.mfx.preset[i].min(7) as usize;
                 let custom = app.prefs.fx.mfx.comps[i] != mfx::PRESETS[cur].1;
-                egui::ComboBox::from_id_salt(("mfxpreset", i)).width(110.0).selected_text(if custom { format!("{} *", mfx::PRESETS[cur].0) } else { mfx::PRESETS[cur].0.to_string() }).show_ui(ui, |ui| {
+                crate::c_list::Field::new(("mfxpreset", i)).width(110.0).selected_text(if custom { format!("{} *", mfx::PRESETS[cur].0) } else { mfx::PRESETS[cur].0.to_string() }).show_ui(ui, |ui| {
                     for (k, (name, comps)) in mfx::PRESETS.iter().enumerate() {
-                        if ui.selectable_label(cur == k && !custom, *name).clicked() {
+                        if ui.item_on(cur == k && !custom, *name).clicked() {
                             app.prefs.fx.mfx.preset[i] = k as u8;
                             app.prefs.fx.mfx.comps[i] = *comps;
                             app.prefs.fx.mfx.paths[i] = Default::default();
@@ -1120,9 +1120,9 @@ pub(crate) fn mfx_row(app: &mut App, ui: &mut Ui, r: Rect) {
                 for (col, (_, ids)) in mfx::COLUMNS.iter().enumerate() {
                     let id = app.prefs.fx.mfx.comps[i][col];
                     ui.horizontal(|ui| {
-                        egui::ComboBox::from_id_salt(("mfxcomp", i, col)).width(120.0).selected_text(mfx::name(id)).show_ui(ui, |ui| {
+                        crate::c_list::Field::new(("mfxcomp", i, col)).width(120.0).selected_text(mfx::name(id)).show_ui(ui, |ui| {
                             for k in ids.iter() {
-                                if ui.selectable_label(id == *k, mfx::name(*k)).clicked() {
+                                if ui.item_on(id == *k, mfx::name(*k)).clicked() {
                                     app.prefs.fx.mfx.comps[i][col] = *k;
                                     app.save_prefs();
                                 }

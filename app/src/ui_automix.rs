@@ -526,7 +526,7 @@ fn settings_dialog(app: &mut App, ctx: &egui::Context) {
             let mut cui = ui.new_child(egui::UiBuilder::new().max_rect(cr).layout(egui::Layout::left_to_right(egui::Align::Center)));
             kit::combo("AutomixManualFade", 460.0, label, 12.5).height(120.0).show_ui(&mut cui, |ui| {
                 for (id, text) in TIMING_ITEMS {
-                    if ui.selectable_label(cur == id, kit::text(text, 12.5)).clicked() {
+                    if crate::c_list::item(ui, cur == id, text.into(), Some(kit::inter(12.5)), Color32::TRANSPARENT).clicked() {
                         app.prefs.mixx.automix.crossfade_timing = id;
                         app.save_prefs();
                     }

@@ -241,14 +241,25 @@ static void join(const struct paint *p, uint32_t first, uint32_t lanes, uint32_t
 	}
 }
 
-static void stroke_path(const struct paint *p, struct path *path, bool closed, enum side side, float width, struct color color)
+// What is inside the line, which has as many vertices for each point.
+static void fill_inside(const struct paint *p, uint32_t inner, uint32_t each, uint32_t n)
+{
+	for (uint32_t i = 2; i < n; i++)
+		mesh_triangle(p->mesh, inner + each * (i - 1), inner, inner + each * i);
+}
+
+// A closed line can have a fill.
+static void stroke_path(const struct paint *p, struct path *path, bool closed, enum side side, float width, struct color color, struct color fill)
 {
 	const float pixel = 1.0f / p->scale;
 	const uint32_t first = (uint32_t)p->mesh->vertex_count;
 	const uint32_t n = path->count;
+	const bool filled = !color_same(fill, COLOR_NONE);
 
 	if (n < 2 || width <= 0 || color_same(color, COLOR_NONE))
 		return;
+	if (filled)
+		clockwise(path);
 	if (side == INSIDE) {
 		for (uint32_t i = 0; i < n; i++)
 			path->nodes[i].at = sub(path->nodes[i].at, times(path->nodes[i].out, 0.5f * width));
@@ -256,18 +267,22 @@ static void stroke_path(const struct paint *p, struct path *path, bool closed, e
 
 	if (width <= 0.9f * pixel) {
 		// Thinner than a pixel: a ridge of two pixels that is less strong, not thinner.
+		// With a fill it is moved out, so that the fill keeps its size.
 		const struct color weak = color_dim(color, width / pixel);
+		const float move = filled ? 0.5f * (pixel - width) : 0;
 
 		for (uint32_t i = 0; i < n; i++) {
-			const struct point at = path->nodes[i].at;
+			const struct point at = add(path->nodes[i].at, times(path->nodes[i].out, move));
 			const struct point d = times(path->nodes[i].out, pixel);
 
 			corner(p, add(at, d), COLOR_NONE);
 			corner(p, at, weak);
-			corner(p, sub(at, d), COLOR_NONE);
+			corner(p, sub(at, d), fill);
 			if (closed || i > 0)
 				join(p, first, 2, i > 0 ? i - 1 : n - 1, i);
 		}
+		if (filled)
+			fill_inside(p, first + 2, 3, n);
 		return;
 	}
 
@@ -287,7 +302,7 @@ static void stroke_path(const struct paint *p, struct path *path, bool closed, e
 		corner(p, add(add(at, times(out, outer)), end), COLOR_NONE);
 		corner(p, add(at, times(out, inner)), color);
 		corner(p, sub(at, times(out, inner)), color);
-		corner(p, add(sub(at, times(out, outer)), end), COLOR_NONE);
+		corner(p, add(sub(at, times(out, outer)), end), fill);
 		if (closed || i > 0)
 			join(p, first, 3, i > 0 ? i - 1 : n - 1, i);
 		if (!closed && (i == 0 || i == n - 1)) {
@@ -295,6 +310,8 @@ static void stroke_path(const struct paint *p, struct path *path, bool closed, e
 			mesh_triangle(p->mesh, first + 4 * i, first + 4 * i + 2, first + 4 * i + 3);
 		}
 	}
+	if (filled)
+		fill_inside(p, first + 3, 4, n);
 }
 
 //
@@ -331,7 +348,7 @@ static void straight(const struct paint *p, struct point a, struct point b, floa
 	}
 	put(&path, a, across(a, b));
 	put(&path, b, across(a, b));
-	stroke_path(p, &path, false, MIDDLE, width, color);
+	stroke_path(p, &path, false, MIDDLE, width, color, COLOR_NONE);
 }
 
 static void round_corner(struct point *points, uint32_t *count, struct point center, float radius, uint32_t which)
@@ -381,7 +398,7 @@ static void draw_rect(const struct paint *p, struct rect r, float radius, struct
 	const float grow = side == MIDDLE ? width / 2.0f : 0;
 	struct path path;
 
-	if (width > 0) {
+	if (width > 0 && !color_same(line, COLOR_NONE)) {
 		const struct rect all = { r.x0 - grow, r.y0 - grow, r.x1 + grow, r.y1 + grow };
 
 		if (fminf(all.x1 - all.x0, all.y1 - all.y0) <= 2.0f * width + 0.5f * pixel) {
@@ -412,8 +429,8 @@ static void draw_rect(const struct paint *p, struct rect r, float radius, struct
 		radius = fmaxf(radius + grow + 0.4f, width + 0.1f);
 
 	rect_path(&path, r, radius);
-	if (width > 0)
-		stroke_path(p, &path, true, INSIDE, width, line);
+	if (width > 0 && !color_same(line, COLOR_NONE))
+		stroke_path(p, &path, true, INSIDE, width, line, fill);
 	else
 		fill_path(p, &path, fill);
 }
@@ -421,6 +438,11 @@ static void draw_rect(const struct paint *p, struct rect r, float radius, struct
 void paint_rect(const struct paint *p, struct rect r, float radius, struct color fill)
 {
 	draw_rect(p, r, roundf(radius), fill, 0, MIDDLE, COLOR_NONE);
+}
+
+void paint_box(const struct paint *p, struct rect r, float radius, struct color fill, float width, struct color edge)
+{
+	draw_rect(p, r, roundf(radius), fill, width, INSIDE, width > 0 ? edge : COLOR_NONE);
 }
 
 void paint_outline(const struct paint *p, struct rect r, float radius, float width, struct color color)
@@ -468,7 +490,7 @@ void paint_line(const struct paint *p, const struct point *points, size_t count,
 	if (count < 2 || count > PAINT_POINTS)
 		return;
 	open_line(&path, points, (uint32_t)count);
-	stroke_path(p, &path, false, MIDDLE, width, color);
+	stroke_path(p, &path, false, MIDDLE, width, color, COLOR_NONE);
 }
 
 void paint_gradient(const struct paint *p, struct rect r, struct color top, struct color bottom)

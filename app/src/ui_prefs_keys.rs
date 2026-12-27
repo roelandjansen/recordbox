@@ -1,5 +1,6 @@
 //! Preferences: the sidebar's category icons, and the Keyboard page.
 
+use crate::c_menu::Items;
 use crate::prefs_rb::{self as rb, Mode};
 use crate::theme::*;
 use eframe::egui;
@@ -459,20 +460,20 @@ pub fn page(app: &mut App, ui: &mut Ui, mode: Mode) {
     item(ui, "KeyboardPreference", 598.0, |it| {
         it.combo(20.0, 20.0, 480.0, &shown, |ui| {
             for (id, name) in &all {
-                if ui.selectable_label(*id == cur, name.as_str()).clicked() {
+                if ui.item_on(*id == cur, name.as_str()).clicked() {
                     pick = Some(id.clone());
                 }
             }
-            if ui.selectable_label(false, "(Import)").clicked() {
+            if ui.item_on(false, "(Import)").clicked() {
                 act = Some("import");
             }
         });
         let edit = it.button(508.0, 20.0, 100.0, 22.0, "Edit");
         let pid = it.ui.make_persistent_id("prefs_key_edit_menu");
         if edit.clicked() {
-            it.ui.memory_mut(|m| m.toggle_popup(pid));
+            crate::c_list::toggle(it.ui.ctx(), pid);
         }
-        egui::popup_below_widget(it.ui, pid, &edit, egui::PopupCloseBehavior::CloseOnClick, |ui| {
+        crate::c_list::show(it.ui, pid, &edit, egui::AboveOrBelow::Below, crate::c_list::Closes::Click, |ui| {
             crate::ui_kit::apply_style(ui);
             ui.set_min_width(100.0);
             if ui.add_enabled(true, egui::Button::new("Copy")).clicked() {

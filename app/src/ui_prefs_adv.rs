@@ -3,6 +3,7 @@
 //! items 166-217, 249-256). recordbox's own settings, which rekordbox has no place for, are
 //! at the end of Advanced > Others under a "recordbox" heading.
 
+use crate::c_menu::Items;
 use crate::app::*;
 use crate::prefs_rb::Mode;
 use crate::theme::*;
@@ -46,7 +47,7 @@ fn database(app: &mut App, ui: &mut Ui, mode: Mode) {
         let shown = p.itunes_xml.clone().unwrap_or_else(|| NO_FILE.to_string());
         let mut clear = false;
         it.combo(84.0, 90.0, 414.0, &shown, |ui| {
-            if ui.selectable_label(p.itunes_xml.is_none(), NO_FILE).clicked() {
+            if ui.item_on(p.itunes_xml.is_none(), NO_FILE).clicked() {
                 clear = true;
             }
         });
@@ -92,7 +93,7 @@ fn database(app: &mut App, ui: &mut Ui, mode: Mode) {
             let mut clear = false;
             it.hint("The rekordbox xml file shown under \"rekordbox xml\" in the Tree View.");
             it.combo(64.0, 34.0, 414.0, &shown, |ui| {
-                if ui.selectable_label(p.rekordbox_xml_path.is_none(), NO_FILE).clicked() {
+                if ui.item_on(p.rekordbox_xml_path.is_none(), NO_FILE).clicked() {
                     clear = true;
                 }
             });
@@ -126,7 +127,7 @@ fn database(app: &mut App, ui: &mut Ui, mode: Mode) {
         let mut pick = None;
         it.combo(42.0, 160.0, 358.0, &shown, |ui| {
             for (i, f) in p.relocate_folders.iter().enumerate() {
-                if ui.selectable_label(i == sel, f.as_str()).clicked() {
+                if ui.item_on(i == sel, f.as_str()).clicked() {
                     pick = Some(i);
                 }
             }
@@ -646,7 +647,7 @@ pub fn page_stems(app: &mut App, ui: &mut Ui) {
         let shown = if p.drum_capture_dir.is_empty() { NO_FILE.to_string() } else { p.drum_capture_dir.clone() };
         let mut clear = false;
         it.combo(84.0, 172.0, 420.0, &shown, |ui| {
-            if ui.selectable_label(p.drum_capture_dir.is_empty(), NO_FILE).clicked() {
+            if ui.item_on(p.drum_capture_dir.is_empty(), NO_FILE).clicked() {
                 clear = true;
             }
         });

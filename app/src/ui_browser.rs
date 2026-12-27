@@ -18,9 +18,9 @@ pub const TITLE_FONT: f32 = 10.5;
 pub fn dropdown(ui: &mut Ui, resp: &egui::Response, id: &str, add: impl FnOnce(&mut Ui)) {
     let pid = ui.id().with(("dropdown", id));
     if resp.clicked() {
-        ui.memory_mut(|m| m.toggle_popup(pid));
+        crate::c_list::toggle(ui.ctx(), pid);
     }
-    egui::popup::popup_below_widget(ui, pid, resp, egui::PopupCloseBehavior::CloseOnClickOutside, |ui| {
+    crate::c_list::show(ui, pid, resp, egui::AboveOrBelow::Below, crate::c_list::Closes::Elsewhere, |ui| {
         ui.set_min_width(160.0);
         add(ui);
     });
@@ -128,17 +128,17 @@ pub fn header_bar(app: &mut App, ui: &mut Ui) {
     let mode = ui.interact(mode_r, ui.id().with("mode"), Sense::click());
     dropdown(ui, &mode, "modepop", |ui| {
         for (i, name) in ["EXPORT", "PERFORMANCE"].iter().enumerate() {
-            if ui.selectable_label(app.prefs.app_mode == i as u8, *name).clicked() {
+            if ui.item_on(app.prefs.app_mode == i as u8, *name).clicked() {
                 crate::prefs_shell::request_mode(app, i as u8);
-                ui.memory_mut(|m| m.close_popup());
+                crate::c_list::close(ui.ctx());
             }
         }
         for name in ["LIGHTING"] {
-            ui.add_enabled(false, egui::SelectableLabel::new(false, name)).on_disabled_hover_text("Not built in recordbox yet.");
+            ui.item_on_if(false, false, name).on_disabled_hover_text("Not built in recordbox yet.");
         }
-        if ui.selectable_label(crate::ui_edit::is_edit(app), "EDIT").clicked() {
+        if ui.item_on(crate::ui_edit::is_edit(app), "EDIT").clicked() {
             app.set_app_mode(crate::ui_edit::MODE_EDIT);
-            ui.memory_mut(|m| m.close_popup());
+            crate::c_list::close(ui.ctx());
         }
     });
     if perf {
@@ -162,11 +162,11 @@ pub fn header_bar(app: &mut App, ui: &mut Ui) {
         // (App::set_player_layout: 0–3 player layouts, 4 = browser only).
         let cur = app.player_layout();
         for (i, name) in ["1 Player", "2 Players", "Dual Player", "Simple Player", "Full Browser"].iter().enumerate() {
-            let resp = ui.selectable_label(cur == i as u8, format!("        {name}"));
+            let resp = ui.item_on(cur == i as u8, format!("        {name}"));
             crate::icons_player::layout_mark(ui.painter(), pos2(resp.rect.min.x + 15.0, resp.rect.center().y), i as u8, WHITE.c());
             if resp.clicked() {
                 app.set_player_layout(i as u8);
-                ui.memory_mut(|m| m.close_popup());
+                crate::c_list::close(ui.ctx());
             }
         }
     });
@@ -1566,9 +1566,9 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
         let par = if app.prefs.tooltips { par.on_hover_text(crate::traffic::TIP_TARGET) } else { par };
         dropdown(ui, &par, "playera_menu", |ui| {
             for t in app.traffic_targets() {
-                if ui.selectable_label(t == target, crate::traffic::target_label(t).0).clicked() {
+                if ui.item_on(t == target, crate::traffic::target_label(t).0).clicked() {
                     app.set_traffic_target(t);
-                    ui.memory_mut(|m| m.close_popup());
+                    crate::c_list::close(ui.ctx());
                 }
             }
         });
@@ -1624,7 +1624,7 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
     let scope_btn = ui.interact(Rect::from_min_max(sr.min, pos2(sr.min.x + 35.0, sr.max.y)).intersect(bar), ui.id().with("search_scope"), Sense::click());
     dropdown(ui, &scope_btn, "search_scope_menu", |ui| {
         for (i, name) in crate::app::SEARCH_SCOPES.iter().enumerate() {
-            if ui.selectable_label(app.prefs.search_scope as usize == i, *name).clicked() {
+            if ui.item_on(app.prefs.search_scope as usize == i, *name).clicked() {
                 app.prefs.search_scope = i as u8;
                 app.list_dirty = true;
                 app.save_prefs();

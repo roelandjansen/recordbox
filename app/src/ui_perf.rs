@@ -7,7 +7,7 @@
 //! platter panel, button and font sizes). Positions below are in points from the top-left of
 //! the player area (just under the 28 pt top bar).
 
-use crate::c_menu::RightMenu;
+use crate::c_menu::{Items, RightMenu};
 use crate::app::*;
 use crate::c_text::Texts;
 use crate::model::*;
@@ -553,37 +553,37 @@ pub(crate) fn pads(app: &mut App, ui: &mut Ui, r: Rect, n: u8, c4: bool) {
     crate::icons_player::chevron_down(&p, pos2(mr.max.x - 9.0, mr.center().y + 0.5), 1.0, WHITE.c());
     let stems_on = app.prefs.show_stems;
     crate::ui_browser::dropdown(ui, &resp, "padmodepop", |ui| {
-        if ui.selectable_label(mode == 0, "HOT CUE").clicked() {
+        if ui.item_on(mode == 0, "HOT CUE").clicked() {
             app.px.pad_mode[n as usize] = 0;
-            ui.memory_mut(|m| m.close_popup());
+            crate::c_list::close(ui.ctx());
         }
-        if ui.add_enabled(stems_on, egui::SelectableLabel::new(mode == 1, "STEMS")).on_disabled_hover_text("Enable the STEMS Function in Preferences > Extensions > STEMS.").clicked() {
+        if ui.item_on_if(stems_on, mode == 1, "STEMS").on_disabled_hover_text("Enable the STEMS Function in Preferences > Extensions > STEMS.").clicked() {
             app.px.pad_mode[n as usize] = 1;
-            ui.memory_mut(|m| m.close_popup());
+            crate::c_list::close(ui.ctx());
         }
         for (m, name) in [(2u8, "BEAT JUMP"), (3, "BEAT LOOP")] {
-            if ui.selectable_label(mode == m, name).clicked() {
+            if ui.item_on(mode == m, name).clicked() {
                 app.px.pad_mode[n as usize] = m;
-                ui.memory_mut(|m| m.close_popup());
+                crate::c_list::close(ui.ctx());
             }
         }
-        if ui.selectable_label(mode == PAD_SEQ_CALL, "SEQ. CALL").clicked() {
+        if ui.item_on(mode == PAD_SEQ_CALL, "SEQ. CALL").clicked() {
             app.px.pad_mode[n as usize] = PAD_SEQ_CALL;
-            ui.memory_mut(|m| m.close_popup());
+            crate::c_list::close(ui.ctx());
         }
-        if ui.selectable_label(mode == crate::ui_padfx::PAD_FX, "PAD FX").clicked() {
+        if ui.item_on(mode == crate::ui_padfx::PAD_FX, "PAD FX").clicked() {
             app.px.pad_mode[n as usize] = crate::ui_padfx::PAD_FX;
-            ui.memory_mut(|m| m.close_popup());
+            crate::c_list::close(ui.ctx());
         }
         for name in ["SLICER", "KEYBOARD", "KEY SHIFT", "ACT. CENSR", "MEMORY CUE"] {
-            ui.add_enabled(false, egui::SelectableLabel::new(false, name)).on_disabled_hover_text("Not built in recordbox yet.");
+            ui.item_on_if(false, false, name).on_disabled_hover_text("Not built in recordbox yet.");
         }
         // (In rekordbox SAMPLER is a pad mode of the controllers only; recordbox has no
         // controller pads yet, so it is offered here.)
         ui.separator();
-        if ui.selectable_label(mode == PAD_SAMPLER, "SAMPLER").clicked() {
+        if ui.item_on(mode == PAD_SAMPLER, "SAMPLER").clicked() {
             app.px.pad_mode[n as usize] = PAD_SAMPLER;
-            ui.memory_mut(|m| m.close_popup());
+            crate::c_list::close(ui.ctx());
         }
     });
     // The second page (HOT CUE: I-P; BEAT JUMP and BEAT LOOP: their second page): rekordbox

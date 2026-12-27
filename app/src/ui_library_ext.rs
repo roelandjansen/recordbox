@@ -356,9 +356,9 @@ pub fn filter_bar(app: &mut App, ui: &mut Ui) {
     let kb = ui.add(egui::Button::new(RichText::new(if f.key < 0 { "—".to_string() } else { key_name(f.key, alnum) }).size(11.0).color(WHITE)).min_size(vec2(40.0, 16.0)));
     let pid = ui.id().with("filter_keys");
     if kb.clicked() {
-        ui.memory_mut(|m| m.toggle_popup(pid));
+        crate::c_list::toggle(ui.ctx(), pid);
     }
-    egui::popup::popup_below_widget(ui, pid, &kb, egui::PopupCloseBehavior::CloseOnClickOutside, |ui| {
+    crate::c_list::show(ui, pid, &kb, egui::AboveOrBelow::Below, crate::c_list::Closes::Elsewhere, |ui| {
         ui.set_min_width(12.0 * 34.0 + 8.0);
         ui.spacing_mut().item_spacing = vec2(2.0, 2.0);
         // Two rows in key-wheel order: minor (A) keys above major (B) keys.
@@ -428,9 +428,9 @@ pub fn filter_bar(app: &mut App, ui: &mut Ui) {
     let tb = ui.add(egui::Button::new(RichText::new(if n == 0 { "none".to_string() } else { format!("{n} selected") }).size(10.5).color(if n == 0 { DIM2 } else { WHITE })).min_size(vec2(0.0, 16.0)));
     let tpid = ui.id().with("filter_tags");
     if tb.clicked() {
-        ui.memory_mut(|m| m.toggle_popup(tpid));
+        crate::c_list::toggle(ui.ctx(), tpid);
     }
-    egui::popup::popup_below_widget(ui, tpid, &tb, egui::PopupCloseBehavior::CloseOnClickOutside, |ui| {
+    crate::c_list::show(ui, tpid, &tb, egui::AboveOrBelow::Below, crate::c_list::Closes::Elsewhere, |ui| {
         ui.set_min_width(200.0);
         egui::ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
             let cats: Vec<MyTag> = app.mytags.iter().filter(|t| t.parent == 0).cloned().collect();
@@ -1053,10 +1053,10 @@ pub fn palette_bar(app: &mut App, ui: &mut Ui, r: Rect, drop: &mut Vec<(Rect, i6
         }
         let pid = ui.id().with(("palette_pick", slot));
         if app.ext.palette_pick == Some(slot) {
-            ui.memory_mut(|m| m.open_popup(pid));
+            crate::c_list::open(ui.ctx(), pid);
             app.ext.palette_pick = None;
         }
-        egui::popup::popup_above_or_below_widget(ui, pid, &resp, egui::AboveOrBelow::Above, egui::PopupCloseBehavior::CloseOnClickOutside, |ui| {
+        crate::c_list::show(ui, pid, &resp, egui::AboveOrBelow::Above, crate::c_list::Closes::Elsewhere, |ui| {
             ui.set_min_width(180.0);
             egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
                 let pls: Vec<(i64, String)> = app.nodes.iter().filter(|n| n.kind == NodeKind::Playlist).map(|n| (n.id, n.name.clone())).collect();
@@ -1064,9 +1064,9 @@ pub fn palette_bar(app: &mut App, ui: &mut Ui, r: Rect, drop: &mut Vec<(Rect, i6
                     ui.label(RichText::new("No playlists yet").color(DIM));
                 }
                 for (id, name) in pls {
-                    if ui.selectable_label(false, name).clicked() {
+                    if ui.item_on(false, name).clicked() {
                         app.palette_assign(slot, id);
-                        ui.memory_mut(|m| m.close_popup());
+                        crate::c_list::close(ui.ctx());
                     }
                 }
             });
@@ -1292,9 +1292,9 @@ pub fn related_criteria(app: &mut App, ui: &mut Ui) {
     let r = &mut app.prefs.related;
     ui.add_space(2.0);
     ui.label(RichText::new("Key").size(12.0).color(WHITE));
-    egui::ComboBox::from_id_salt("rel_key").width(180.0).selected_text(["Off", "Same Key", "Related key 1", "Related key 2", "Related key 3"][r.key as usize % 5]).show_ui(ui, |ui| {
+    crate::c_list::Field::new("rel_key").width(180.0).selected_text(["Off", "Same Key", "Related key 1", "Related key 2", "Related key 3"][r.key as usize % 5]).show_ui(ui, |ui| {
         for (i, n) in ["Off", "Same Key", "Related key 1", "Related key 2", "Related key 3"].iter().enumerate() {
-            ui.selectable_value(&mut r.key, i as u8, *n);
+            ui.pick(&mut r.key, i as u8, *n);
         }
     });
     ui.add_space(4.0);

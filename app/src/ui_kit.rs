@@ -452,20 +452,11 @@ pub fn help(ui: &mut Ui, space: f32, tip: &str) {
     help_in(ui, r.translate(vec2(0.0, 1.0)), tip);
 }
 
-pub fn chevron(ui: &Ui, rect: Rect, _v: &egui::style::WidgetVisuals, _open: bool, _ab: egui::AboveOrBelow) {
-    crate::c_controls::arrow(ui.painter(), rect, ui.spacing().button_padding.x, ui.is_enabled(), false);
-}
-
-/// The arrow of a dropdown that is shown greyed.
-pub fn chevron_dim(ui: &Ui, rect: Rect, _v: &egui::style::WidgetVisuals, _open: bool, _ab: egui::AboveOrBelow) {
-    crate::c_controls::arrow(ui.painter(), rect, ui.spacing().button_padding.x, ui.is_enabled(), true);
-}
-
 /// Dropdown: black field with 3 pt corners, bold value, grey arrow. `size` is the value's
 /// font size (14 in most places, 12 on the DJ System pages).
-pub fn combo(id: impl std::hash::Hash, width: f32, value: impl Into<String>, size: f32) -> egui::ComboBox {
+pub fn combo(id: impl std::hash::Hash, width: f32, value: impl Into<String>, size: f32) -> crate::c_list::Field {
     // (The value is Font(16, bold) in a 22 pt field; `size` 12 is the DJ System pages' smaller one.)
-    egui::ComboBox::from_id_salt(id).width(width).selected_text(RichText::new(value).font(pref_bold(size * 16.0 / 14.0)).color(WHITE)).icon(chevron)
+    crate::c_list::Field::new(id).width(width).selected_text(value).font(pref_bold(size * 16.0 / 14.0), WHITE.c()).arrow(crate::c_list::Arrow::Hook)
 }
 
 /// A row holding one dropdown `h` pt tall (22, or 19 on the DJ System pages).
@@ -589,8 +580,8 @@ pub fn dialog<'a>(ctx: &egui::Context, title: impl Into<String>) -> egui::Window
 }
 
 /// A dropdown with the kit's arrow and the regular face for its value.
-pub fn combo_plain(id: impl std::hash::Hash) -> egui::ComboBox {
-    egui::ComboBox::from_id_salt(id).icon(chevron)
+pub fn combo_plain(id: impl std::hash::Hash) -> crate::c_list::Field {
+    crate::c_list::Field::new(id).arrow(crate::c_list::Arrow::Hook)
 }
 
 /// A checkbox without a label (list rows).

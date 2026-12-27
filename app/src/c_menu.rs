@@ -135,6 +135,7 @@ pub fn under(ui: &Ui, title: &Response, add: impl FnOnce(&mut Ui)) {
 fn draw(ui: &mut Ui, mut item: Item, wraps: bool) -> Response {
     let spacing = ui.spacing();
     (item.pad, item.gap, item.min_height) = (spacing.button_padding, spacing.item_spacing.x, spacing.interact_size.y);
+    item.font = egui::TextStyle::Button.resolve(ui.style());
     let room = if wraps { ui.available_width().max(1.0) } else { 0.0 };
     let (r, resp) = c_react::row(ui, item.size(ui.ctx(), room), Sense::click());
     let (kind, enabled) = (if item.selected { WidgetType::SelectableLabel } else { WidgetType::Button }, ui.is_enabled());
@@ -167,8 +168,12 @@ pub trait Items {
     fn item(&mut self, label: impl Into<String>) -> Response;
     /// One that can only be chosen sometimes.
     fn item_if(&mut self, enabled: bool, label: impl Into<String>) -> Response;
-    /// One that shows whether it is what was chosen before.
+    /// One that shows whether it is what was chosen before. Not only in menus, but in lists too, and as a tab.
     fn item_on(&mut self, on: bool, label: impl Into<String>) -> Response;
+    /// The same, that can only be chosen sometimes.
+    fn item_on_if(&mut self, enabled: bool, on: bool, label: impl Into<String>) -> Response;
+    /// The same, which sets `now` to `value`.
+    fn pick<T: PartialEq>(&mut self, now: &mut T, value: T, label: impl Into<String>);
     /// The same, in a color.
     fn item_colored(&mut self, on: bool, label: impl Into<String>, color: Color32) -> Response;
     /// One with its key at the right, that is never broken into lines.
@@ -196,10 +201,19 @@ impl Items for Ui {
 
     fn item_colored(&mut self, on: bool, label: impl Into<String>, color: Color32) -> Response {
         if inside(self).is_none() {
-            let label = egui::RichText::new(label);
-            return self.selectable_label(on, if color == Color32::TRANSPARENT { label } else { label.color(color) });
+            return crate::c_list::item(self, on, label.into(), None, color);
         }
         draw(self, Item { label: label.into(), selected: on, color, ..Default::default() }, true)
+    }
+
+    fn item_on_if(&mut self, enabled: bool, on: bool, label: impl Into<String>) -> Response {
+        self.add_enabled(enabled, |ui: &mut Ui| ui.item_on(on, label))
+    }
+
+    fn pick<T: PartialEq>(&mut self, now: &mut T, value: T, label: impl Into<String>) {
+        if self.item_on(*now == value, label).clicked() {
+            *now = value;
+        }
     }
 
     fn item_key(&mut self, enabled: bool, label: impl Into<String>, key: impl Into<String>) -> Response {

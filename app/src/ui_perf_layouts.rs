@@ -9,7 +9,7 @@
 //! and the captures `rekordbox-reference/performance/01` to `05` at 1512 pt. Positions are in
 //! points; "player" coordinates start just under the 28 pt top bar.
 
-use crate::c_menu::RightMenu;
+use crate::c_menu::{Items, RightMenu};
 use crate::app::*;
 use crate::c_text::Texts;
 use crate::model::*;
@@ -1141,9 +1141,9 @@ pub(crate) fn grid_panel(app: &mut App, ui: &mut Ui, area: Rect, n: u8, right: b
     if let Some((mood, kind)) = cur {
         crate::ui_browser::dropdown(ui, &lresp, "gridphkindpop", |ui: &mut Ui| {
             for (k, name) in crate::phrase::kinds(mood) {
-                if ui.selectable_label(crate::phrase::label(mood, kind) == *name, *name).clicked() {
+                if ui.item_on(crate::phrase::label(mood, kind) == *name, *name).clicked() {
                     app.phrase_set_kind(*k);
-                    ui.memory_mut(|m| m.close_popup());
+                    crate::c_list::close(ui.ctx());
                 }
             }
         });
@@ -1977,21 +1977,21 @@ pub(crate) fn layout_selector(app: &mut App, ui: &mut Ui, bar: Rect) {
     let tips_on = app.prefs.tooltips;
     crate::ui_browser::dropdown(ui, &resp, "perflayoutpop", |ui| {
         for (i, name) in LAYOUT_NAMES.iter().enumerate() {
-            let item = ui.selectable_label(row == i, format!("        {name}"));
+            let item = ui.item_on(row == i, format!("        {name}"));
             mark(ui.painter(), i, pos2(item.rect.min.x + 15.0, item.rect.center().y));
             if item.clicked() {
                 set_row(app, i);
-                ui.memory_mut(|m| m.close_popup());
+                crate::c_list::close(ui.ctx());
             }
         }
         ui.separator();
         // rekordbox has this in its View menu ("Show / Hide Pad and Platter", setting HidePlatter).
         let hp = app.prefs.perf_lay.hide_platter;
-        if ui.selectable_label(hp, "        Show / Hide Pad and Platter").clicked() {
+        if ui.item_on(hp, "        Show / Hide Pad and Platter").clicked() {
             app.prefs.perf_lay.hide_platter = !hp;
             app.poll_decks();
             app.save_prefs();
-            ui.memory_mut(|m| m.close_popup());
+            crate::c_list::close(ui.ctx());
         }
     });
     if tips_on {

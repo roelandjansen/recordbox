@@ -717,10 +717,10 @@ fn edit_menu(app: &mut App, ui: &mut Ui, d: usize, idx: u8) {
         ui.horizontal(|ui| {
             ui.label(q.caption());
             let mut t = cur;
-            egui::ComboBox::from_id_salt(("padfxparam", d, idx, q.caption())).width(64.0).selected_text(cur.text(q)).show_ui(ui, |ui| {
+            crate::c_list::Field::new(("padfxparam", d, idx, q.caption())).width(64.0).selected_text(cur.text(q)).show_ui(ui, |ui| {
                 for v in values(q) {
                     t.set(q, v);
-                    if ui.selectable_label(cur.get(q) == v, t.text(q)).clicked() {
+                    if ui.item_on(cur.get(q) == v, t.text(q)).clicked() {
                         next.set(q, v);
                     }
                 }

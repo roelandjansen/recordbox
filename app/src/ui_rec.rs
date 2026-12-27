@@ -618,12 +618,12 @@ fn controls(app: &mut App, ui: &mut Ui, o: Pos2, export: bool) {
     let cc = pos2(b[0].max.x - 4.25, b[0].center().y + 0.25);
     p.add(egui::Shape::line(vec![cc + vec2(-3.6, -2.0), cc + vec2(0.0, 2.0), cc + vec2(3.6, -2.0)], Stroke::new(1.0_f32, WHITE)));
     crate::ui_browser::dropdown(ui, &src, "recsrcpop", |ui| {
-        if ui.selectable_label(true, "Master Out").clicked() {
-            ui.memory_mut(|m| m.close_popup());
+        if ui.item_on(true, "Master Out").clicked() {
+            crate::c_list::close(ui.ctx());
         }
         // rekordbox lists these with DJ hardware that has the inputs.
         for name in ["Channel1", "Channel2", "Channel3", "Channel4", "MIC"] {
-            ui.add_enabled(false, egui::SelectableLabel::new(false, name)).on_disabled_hover_text("Needs DJ hardware with this input; recordbox records its own master output.");
+            ui.item_on_if(false, false, name).on_disabled_hover_text("Needs DJ hardware with this input; recordbox records its own master output.");
         }
     });
     let _ = tip(src, app, TIP_SOURCE);
@@ -1335,7 +1335,7 @@ pub fn prefs_page(app: &mut App, ui: &mut Ui) {
                 let mut list = vec![def.clone()];
                 list.extend(app.prefs.rec.dirs.iter().filter(|d| **d != def).cloned());
                 for d in list {
-                    if ui.selectable_label(d == dir, &d).clicked() {
+                    if ui.item_on(d == dir, &d).clicked() {
                         app.prefs.rec.dir = if d == def { String::new() } else { d };
                         changed = true;
                     }
@@ -1467,7 +1467,7 @@ pub fn prefs_page(app: &mut App, ui: &mut Ui) {
             let s = app.prefs.rec.silence_secs.clamp(1, 10);
             kit::combo("rec_silence_secs", 200.0, format!("{s}second"), 14.0).show_ui(ui, |ui| {
                 for k in 1..=10u8 {
-                    if ui.selectable_label(s == k, format!("{k}second")).clicked() {
+                    if ui.item_on(s == k, format!("{k}second")).clicked() {
                         app.prefs.rec.silence_secs = k;
                         changed = true;
                     }

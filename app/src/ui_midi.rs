@@ -559,11 +559,11 @@ fn combo_box(ui: &mut Ui, r: Rect, id: impl std::hash::Hash, text: &str, dim: bo
 /// A popup list in the window's menu colours. Returns the index picked.
 fn menu_popup(ui: &mut Ui, resp: &egui::Response, id: egui::Id, width: f32, items: &[String], at: &mut HashMap<String, Pos2>) -> Option<usize> {
     if resp.clicked() {
-        ui.memory_mut(|m| m.toggle_popup(id));
+        crate::c_list::toggle(ui.ctx(), id);
     }
     let mut hit = None;
     menu_style(ui);
-    egui::popup::popup_below_widget(ui, id, resp, egui::PopupCloseBehavior::CloseOnClickOutside, |ui| {
+    crate::c_list::show(ui, id, resp, egui::AboveOrBelow::Below, crate::c_list::Closes::Elsewhere, |ui| {
         ui.set_min_width(width);
         ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
         for (i, it) in items.iter().enumerate() {
@@ -571,7 +571,7 @@ fn menu_popup(ui: &mut Ui, resp: &egui::Response, id: egui::Id, width: f32, item
             at.insert(format!("item:{it}"), r.rect.center());
             if r.clicked() {
                 hit = Some(i);
-                ui.memory_mut(|m| m.close_popup());
+                crate::c_list::close(ui.ctx());
             }
         }
     });
@@ -773,14 +773,14 @@ fn content(app: &mut App, ui: &mut Ui, o: Pos2, live: bool) {
 fn add_menu(app: &mut App, ui: &mut Ui, resp: &egui::Response) {
     let id = ui.id().with("add_pop");
     if resp.clicked() {
-        ui.memory_mut(|m| m.toggle_popup(id));
+        crate::c_list::toggle(ui.ctx(), id);
     }
     let tab = tab_of(app.midi.win.tab);
     let reg = registry();
     let mut pick: Option<u32> = None;
     let mut at = std::mem::take(&mut app.midi.win.at);
     menu_style(ui);
-    egui::popup::popup_above_or_below_widget(ui, id, resp, egui::AboveOrBelow::Above, egui::PopupCloseBehavior::CloseOnClickOutside, |ui| {
+    crate::c_list::show(ui, id, resp, egui::AboveOrBelow::Above, crate::c_list::Closes::Elsewhere, |ui| {
         ui.set_min_width(190.0);
         ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
         egui::ScrollArea::vertical().max_height(430.0).show(ui, |ui| {
@@ -838,7 +838,7 @@ fn add_menu(app: &mut App, ui: &mut Ui, resp: &egui::Response) {
     });
     app.midi.win.at = at;
     if let Some(tag) = pick {
-        ui.memory_mut(|m| m.close_popup());
+        crate::c_list::close(ui.ctx());
         add_row_tag(app, tag);
     }
 }

@@ -315,6 +315,7 @@ struct RawItem {
     key: *const u8,
     key_length: usize,
     family: i32,
+    size: f32,
     color: Color32,
     pad: Point,
     gap: f32,
@@ -329,6 +330,7 @@ struct RawItem {
 pub struct Item {
     pub label: String,
     pub key: String,
+    pub font: FontId,
     pub color: Color32,
     pub pad: Vec2,
     pub gap: f32,
@@ -345,7 +347,8 @@ impl Item {
             label_length: self.label.len(),
             key: self.key.as_ptr(),
             key_length: self.key.len(),
-            family: t.family(&FontFamily::Proportional),
+            family: t.family(&self.font.family),
+            size: self.font.size,
             color: self.color,
             pad: Point { x: self.pad.x, y: self.pad.y },
             gap: self.gap,
@@ -369,6 +372,12 @@ impl Item {
         if !face.is_empty() {
             p.add(egui::Shape::mesh(face));
         }
+        self.text(p, r, room);
+    }
+
+    /// The texts only.
+    pub fn text(&self, p: &egui::Painter, r: Rect, room: f32) {
+        let light = crate::theme::is_light();
         let a = paint(p, |t, paint| unsafe { menu_item_text(t.raw, paint, &self.raw(t), area(r), room, light) });
         let color = if self.color == Color32::TRANSPARENT { crate::theme::TEXT.c() } else { self.color };
         crate::contrast::note(p, Rect::from_min_max(egui::pos2(a.x0, a.y0), egui::pos2(a.x1, a.y1)), color, &self.label);
