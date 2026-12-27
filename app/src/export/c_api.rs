@@ -564,6 +564,7 @@ pub fn path_rule() -> PathRule {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::c_beats::{Anchor, Beats};
     use crate::c_key::Answer as KeyAnswer;
     use crate::db::c_database::{DbCue, DbHistory, DbPlaylist, DbRemoved, DbTag, DbTrack};
     use std::mem::{offset_of, size_of};
@@ -608,6 +609,8 @@ mod tests {
             DbRemoved: time title artist path;
             NodeLink: node;
             SongTags: found year track disc picture has_picture png duration_ms sample_rate bitrate bit_depth;
+            Anchor: bpm beat;
+            Beats: anchors count;
             KeyAnswer: sure checked checked_key checked_sure;
             Grid: count bar_start;
             AnlzSection: data len header_len;

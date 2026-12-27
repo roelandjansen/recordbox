@@ -3,6 +3,7 @@
 
 #include <stddef.h>
 
+#include "beats.h"
 #include "change.h"
 #include "contents.h"
 #include "database.h"
@@ -60,6 +61,7 @@ const size_t recordbox_layout[] = {
 	SIZE(node_link), AT(node_link, node),
 	SIZE(tags), AT(tags, found), AT(tags, year), AT(tags, track), AT(tags, disc), AT(tags, picture), AT(tags, has_picture), AT(tags, png), AT(tags, duration_ms),
 	AT(tags, sample_rate), AT(tags, bitrate), AT(tags, bit_depth),
+	SIZE(beats_anchor), AT(beats_anchor, bpm), AT(beats_anchor, beat), SIZE(beats), AT(beats, anchors), AT(beats, count),
 	SIZE(key_answer), AT(key_answer, sure), AT(key_answer, checked), AT(key_answer, checked_key), AT(key_answer, checked_sure),
 	SIZE(grid), AT(grid, count), AT(grid, bar_start),
 	SIZE(anlz_section), AT(anlz_section, data), AT(anlz_section, len), AT(anlz_section, header_len),

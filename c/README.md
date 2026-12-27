@@ -8,7 +8,7 @@ histories, its settings, unused files, cues that were changed on a player, copyi
 computer, and recovering a change that was cut short. `c_tags.rs` reads the tags of music files, and
 `app/src/db/c_database.rs` the library on the computer, which `app/src/db/c_write.rs` makes and changes.
 `app/src/c_key.rs` finds the Enhanced key of a track with it, `c_loudness.rs` measures how loud it is,
-and `c_waveform.rs` makes the waveform that the app shows.
+`c_waveform.rs` makes the waveform that the app shows, and `c_beats.rs` finds beats with the method of the app itself.
 
 | File | Contents |
 |---|---|
@@ -33,6 +33,7 @@ and `c_waveform.rs` makes the waveform that the app shows.
 | `src/key.[ch]`, `src/key_spectrum.[ch]`, `src/key_model.[ch]`, `src/fft.[ch]` | the Enhanced key of a track, from its samples: the spectrum, reading the network of [MusicalKeyCNN](https://github.com/a1ex90/MusicalKeyCNN) from a file of PyTorch, and running it |
 | `src/loudness.[ch]` | how loud music is as a whole (EBU R128), and its peak |
 | `src/waveform.[ch]` | the waveform that the app shows, in three bands |
+| `src/beats*.[ch]` | tempo and beats with the method of the app itself, also of music whose tempo changes |
 | `src/buf.[ch]`, `src/text.[ch]`, `src/bytes.h` | byte buffer, UTF-8/UTF-16 text, byte order |
 | `src/rbtool.c` | command-line tool |
 | `src/export_list.[ch]` | the list of `rbtool export` |
@@ -147,11 +148,12 @@ structs in `c_api.rs` are those of the header files (`tests/layout.c`).
 `app/src/db/old_open.rs`, `old_reads.rs` and `old_writes.rs` have the Rust code that made, read and changed the library before, and compare it with the C code.
 `app/src/key_nn_old*.rs` do the same for the Enhanced key: the samples are equal, the spectrum differs by about a
 millionth, and the keys are the same. `app/src/old_loudness.rs` has the two earlier measurements of loudness, which gave
-the same as the C code, and `old_waveform.rs` the earlier waveform, which is equal to that of the C code. Which parts of a track are measured is still up to the app.
+the same as the C code. Which parts of a track are measured is still up to the app. `old_waveform.rs` has the earlier
+waveform and `old_beats*.rs` the earlier search for beats, which give the same as the C code.
 
 ## Not done yet
 
-- Measuring the waveforms of a player, and finding beats, phrases and vocals (and the standard key): they have to be given. The C code
+- Measuring the waveforms of a player, and finding phrases, vocals, the standard key and the beats that rekordbox would find: they have to be given. The C code
   does not scramble vocal levels, and does not estimate waveforms for tracks analysed by old
   versions of the app; it reports an error when a waveform is missing.
 - Making pictures smaller, which needs an image library: an export takes them in the two sizes a
