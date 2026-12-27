@@ -608,7 +608,7 @@ fn confirm_windows(app: &mut App, ctx: &Context) {
             }
             Some(false) => {
                 for id in &ids {
-                    let _ = app.db.conn.execute("DELETE FROM trash WHERE id=?1", [id]);
+                    let _ = app.db.delete_trash(*id);
                 }
                 app.dialogs.trash = Some(Default::default());
             }

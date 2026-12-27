@@ -98,6 +98,8 @@ pub(crate) enum Numbers {
     TagList,
     Matches,
     FileStamps,
+    Places,
+    TagsOf,
 }
 
 /// `enum db_value`
@@ -108,6 +110,7 @@ pub(crate) enum Value {
     Wave,
     Vocal,
     XmlExtra,
+    Removed,
 }
 
 /// `enum db_step`
@@ -157,8 +160,8 @@ unsafe fn string(t: Text) -> String {
 }
 
 impl Db {
-    fn handle(&self) -> *mut sqlite3 {
-        // SAFETY: the C library only reads with it, and does not keep it.
+    pub(super) fn handle(&self) -> *mut sqlite3 {
+        // SAFETY: the C library does not close it, and does not keep it.
         unsafe { self.conn.handle() }
     }
 

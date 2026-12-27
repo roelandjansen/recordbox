@@ -1933,7 +1933,7 @@ impl App {
             let mut kids: Vec<_> = all.into_iter().filter(|n| n.parent == parent).collect();
             kids.sort_by_key(|n| (n.seq, n.id != id));
             for (i, n) in kids.iter().enumerate() {
-                let _ = self.db.conn.execute("UPDATE playlists SET seq=?2 WHERE id=?1", rusqlite::params![n.id, i as i64]);
+                let _ = self.db.set_node_seq(n.id, i as i64);
             }
         }
         if zone == 0 && t.kind == NodeKind::Folder {

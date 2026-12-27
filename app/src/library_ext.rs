@@ -3,13 +3,10 @@
 //! track clipboard and the iTunes / rekordbox xml sources. State lives in `App::ext`.
 
 use crate::app::*;
-use crate::db::Db;
 use crate::itunes::{SourceLib, SrcNode};
 use crate::model::*;
 use crate::playlist_files as plf;
-use anyhow::Result;
 use crossbeam_channel::Receiver;
-use rusqlite::params;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -395,65 +392,6 @@ impl Default for LibExt {
             sub_save_wanted: std::cell::Cell::new(false),
             panel_menu: None,
         }
-    }
-}
-
-// ------------------------------------------------------------------------------------ database
-impl Db {
-    /// The history of `date` (yyyy-mm-dd), created when it does not exist yet.
-    pub fn history_for_date(&self, date: &str) -> Result<i64> {
-        if let Ok(id) = self.conn.query_row("SELECT id FROM histories WHERE date=?1 ORDER BY id LIMIT 1", [date], |r| r.get::<_, i64>(0)) {
-            return Ok(id);
-        }
-        self.conn.execute("INSERT INTO histories(name, date) VALUES(?1, ?2)", params![format!("HISTORY {date}"), date])?;
-        Ok(self.conn.last_insert_rowid())
-    }
-    pub fn history_add(&self, history: i64, track: i64, played_at: i64) -> Result<()> {
-        self.conn.execute("INSERT INTO history_entries(history_id, track_id, played_at) VALUES(?1, ?2, ?3)", params![history, track, played_at])?;
-        Ok(())
-    }
-    pub fn history_remove_tracks(&self, history: i64, tracks: &[i64]) -> Result<()> {
-        for t in tracks {
-            self.conn.execute("DELETE FROM history_entries WHERE history_id=?1 AND track_id=?2", params![history, t])?;
-        }
-        Ok(())
-    }
-    pub fn history_delete(&self, history: i64) -> Result<()> {
-        self.conn.execute("DELETE FROM history_entries WHERE history_id=?1", [history])?;
-        self.conn.execute("DELETE FROM histories WHERE id=?1", [history])?;
-        Ok(())
-    }
-    pub fn history_delete_all(&self) -> Result<()> {
-        self.conn.execute_batch("DELETE FROM history_entries; DELETE FROM histories;")?;
-        Ok(())
-    }
-    pub fn set_tag_list(&self, tracks: &[i64]) -> Result<()> {
-        self.conn.execute_batch("BEGIN")?;
-        let r = (|| -> Result<()> {
-            self.conn.execute("DELETE FROM tag_list", [])?;
-            for (i, t) in tracks.iter().enumerate() {
-                self.conn.execute("INSERT OR IGNORE INTO tag_list(track_id, seq) VALUES(?1, ?2)", params![t, i as i64])?;
-            }
-            Ok(())
-        })();
-        self.conn.execute_batch(if r.is_ok() { "COMMIT" } else { "ROLLBACK" })?;
-        r
-    }
-    pub fn set_match(&self, a: i64, b: i64, on: bool) -> Result<()> {
-        if a == b {
-            return Ok(());
-        }
-        let (a, b) = (a.min(b), a.max(b));
-        if on {
-            self.conn.execute("INSERT OR IGNORE INTO track_matches(a, b) VALUES(?1, ?2)", params![a, b])?;
-        } else {
-            self.conn.execute("DELETE FROM track_matches WHERE a=?1 AND b=?2", params![a, b])?;
-        }
-        Ok(())
-    }
-    pub fn set_node_seq(&self, id: i64, seq: i64) -> Result<()> {
-        self.conn.execute("UPDATE playlists SET seq=?2 WHERE id=?1", params![id, seq])?;
-        Ok(())
     }
 }
 
@@ -1846,6 +1784,7 @@ pub fn shot_view(app: &mut App, name: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::db::Db;
 
     fn track(bpm: f64, key: i32, rating: u8, color: u8) -> Track {
         Track { bpm, key, rating, color, ..Default::default() }

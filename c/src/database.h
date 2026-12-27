@@ -186,10 +186,12 @@ enum db_numbers {
 	DB_TAG_LIST,				// track; in the order of the list
 	DB_MATCHES,					// track, another that goes well with it
 	DB_FILE_STAMPS,				// track, size of its file, and time it was changed
+	DB_PLACES,					// playlist, and the number of tracks before it; for each place of a track
+	DB_TAGS_OF,					// tag; those of a track
 	DB_NUMBER_LISTS,
 };
 
-// `id` is used by the first three only.
+// `id` is used by the first three and the last two only.
 struct sqlite3_stmt *db_numbers(struct sqlite3 *db, enum db_numbers list, int64_t id);
 
 // Reads the first `count` numbers of a row.
@@ -204,6 +206,7 @@ enum db_value {
 	DB_WAVE,
 	DB_VOCAL,
 	DB_XML_EXTRA,			// JSON
+	DB_REMOVED,				// JSON; of a removed track, by its own id
 	DB_VALUES,
 };
 

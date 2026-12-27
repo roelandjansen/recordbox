@@ -844,7 +844,7 @@ pub fn backfill_poll(app: &mut crate::app::App) {
         return;
     }
     if !app.vocal_backfill.migrated && app.db.setting(MIGRATED_KEY).as_deref() != Some(MIGRATED_VALUE) {
-        let _ = app.db.conn.execute("DELETE FROM vocals", []);
+        let _ = app.db.clear_vocals();
         app.db.set_setting(MIGRATED_KEY, MIGRATED_VALUE);
         // A loaded track keeps rekordbox's own levels; dropped ones are detected again.
         if let Some(path) = app.deck.track.and_then(|id| app.track(id)).map(|t| t.path.clone()) {
