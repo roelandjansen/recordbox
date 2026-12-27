@@ -1,0 +1,100 @@
+# A toolkit for the user interface in C
+
+Date: 20261227
+
+**Advice: SDL 3 with SDL_ttf, and our own controls on top.** Start with a small trial, described at the end, before any
+panel is rewritten.
+
+## What the app needs
+
+Measured in `app/src` by text search, so the counts are approximate and include some tests:
+
+| Use | Places |
+|---|---|
+| Shapes drawn by hand (rectangles, lines, circles) | about 970 |
+| Text drawn at an exact place | about 490 |
+| Meshes and free shapes (waveforms, icons) | about 250 |
+| Areas that handle the mouse themselves | about 430 |
+| Standard buttons and labels | about 340 |
+| Menus and context menus | about 90 |
+| Windows and dialogs | about 65 |
+| Sliders, number fields, drop-down lists, check boxes | about 55 |
+| Scrolling areas | about 50 |
+| File dialogs | about 45 |
+| Text fields | about 40 |
+
+- The interface is about 39,000 lines of Rust: the `ui_*` files, icons, theme, movement and menus.
+- It looks like rekordbox because nearly everything is drawn by hand, at measured places. The app already has its own set of
+  controls (`ui_kit.rs`, `ui_feel.rs`, `motion.rs`), and uses few of egui's.
+- It redraws the whole window for each picture (immediate mode). All code is written that way.
+
+So the toolkit must draw well and fast, and leave the look to us. Ready-made controls matter less: text fields, menus and
+scrolling are the ones we would miss.
+
+## The candidates
+
+| | SDL 3 + SDL_ttf | GTK 4 | Nuklear | Dear ImGui | raylib | LVGL |
+|---|---|---|---|---|---|---|
+| Language | C | C | C | C++, with C bindings | C | C |
+| Licence, all fit GPLv3 | zlib | LGPL 2.1+ | MIT or public domain | MIT | zlib | MIT |
+| Version looked at | 3.4.22 / 3.2.2 | 4.14 | 4.13.4 | 1.93.1 | 6.2 | 9.6.1 |
+| Redraws like our code | yes | no | yes | yes | yes | no |
+| Drawing by hand | direct | through its own scene | limited | good | direct | made for small screens |
+| Text fields, menus, scrolling | make them | included | included, plain | included | very few | included |
+| Window, mouse, keyboard | included | included | needs SDL or similar | needs SDL or similar | included | needs SDL or similar |
+| File dialogs, dropped files | included | included | no | no | dropped files only | no |
+
+- **SDL 3:** does the window, input, file dialogs and drawing on the graphics card, and nothing about the look. That is what
+  we need. We make the controls, as we already do for most.
+- **GTK 4:** the most complete, and the only one here with good support for screen readers. But it keeps its own tree of controls
+  with its own look, so all code would have to be turned around, and its controls fought to look like rekordbox. A good choice for a
+  normal desktop program, not for this one.
+- **Nuklear:** nice small C, but it still needs SDL below it, and we would replace most of its controls.
+- **Dear ImGui:** the closest to egui, and strong. It is C++, though, so the C part would be only a layer on top.
+- **raylib:** like SDL, but aimed at games: no file dialogs, and weaker for text and desktop use.
+- **LVGL:** made for devices with small screens.
+
+## What SDL costs us
+
+- **Controls to make:** text field (cursor, selection, clipboard, input of other scripts), menus, scrolling, long lists, dialogs.
+  The text field is the hardest.
+- **Screen readers:** SDL gives them nothing. egui can, so this is a step back if anybody uses it.
+- **Packages:** Ubuntu 26.04 and later have SDL 3. Ubuntu 24.04 does not, so there it has to be built along with the app.
+  SDL_ttf needs FreeType, and HarfBuzz for scripts such as Arabic.
+- **The work itself:** 39,000 lines is more than everything ported so far. The panels also use some 400 different fields and functions
+  of the app's state, which stays in Rust for now.
+
+## How to do it without breaking the app
+
+1. **SDL under the existing interface.** A small C part opens the window, passes on mouse and keyboard, and draws. egui stays, but
+   only works out the picture: it gives triangles and textures, which SDL can draw (`SDL_RenderGeometryRaw`). The app stays
+   complete, and nothing looks different.
+2. **Our controls in C:** drawing, text, theme and the set of controls, each compared with a picture of the Rust one.
+3. **Panel by panel,** in the same window. A panel in C gets a plain struct with what it shows, and gives back what the user did.
+   Small ones first, the browser and the waveforms last.
+4. **When no panel uses egui,** it goes, with eframe and winit.
+
+As with the library, each step can be merged on its own, and we can stop after any of them.
+
+## The trial
+
+Step 1 is also the test of this advice. I expect it to work, but it has not been tried. It is good when:
+
+- the same screens look the same, compared as pictures
+- playing with moving waveforms is as smooth as now, on a real graphics card
+- mouse, keyboard, dropped files and a high-resolution screen work, on X11 and on Wayland
+
+If it fails, only this one part is thrown away.
+
+## Sources
+
+- SDL 3.4.22 [licence](https://github.com/libsdl-org/SDL/blob/release-3.4.22/LICENSE.txt),
+  [drawing](https://github.com/libsdl-org/SDL/blob/release-3.4.22/include/SDL3/SDL_render.h),
+  [file dialogs](https://github.com/libsdl-org/SDL/blob/release-3.4.22/include/SDL3/SDL_dialog.h),
+  [Ubuntu packages](https://packages.ubuntu.com/search?keywords=libsdl3-dev)
+- [SDL_ttf 3.2.2](https://github.com/libsdl-org/SDL_ttf/blob/release-3.2.2/include/SDL3_ttf/SDL_ttf.h)
+- [GTK 4 drawing model](https://docs.gtk.org/gtk4/drawing-model.html)
+- [Nuklear](https://github.com/Immediate-Mode-UI/Nuklear), [Dear ImGui](https://github.com/ocornut/imgui),
+  [raylib](https://github.com/raysan5/raylib), [LVGL](https://github.com/lvgl/lvgl)
+
+The remarks on how the toolkits other than SDL feel in use are judgement, not measured here.
