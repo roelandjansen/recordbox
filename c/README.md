@@ -35,6 +35,8 @@ computer, and recovering a change that was cut short. `c_tags.rs` reads the tags
 | `src/waveform.[ch]` | the waveform that the app shows, in three bands |
 | `src/beats*.[ch]` | tempo and beats with the method of the app itself, also of music whose tempo changes |
 | `src/buf.[ch]`, `src/text.[ch]`, `src/bytes.h` | byte buffer, UTF-8/UTF-16 text, byte order |
+| `ui/window.[ch]`, `ui/input.c`, `ui/keys.c`, `ui/draw.c` | the windows of the app with SDL 3: opening them, mouse and keyboard, drawing. On trial, see [docs/ui-toolkit.md](../docs/ui-toolkit.md). `make` does not build it, `cargo build --features sdl` does |
+| `ui/places.[ch]` | where the windows were, for the next start |
 | `src/rbtool.c` | command-line tool |
 | `src/export_list.[ch]` | the list of `rbtool export` |
 

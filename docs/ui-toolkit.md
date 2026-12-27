@@ -2,8 +2,8 @@
 
 Date: 20261227
 
-**Advice: SDL 3 with SDL_ttf, and our own controls on top.** Start with a small trial, described at the end, before any
-panel is rewritten.
+**Advice: SDL 3 with SDL_ttf, and our own controls on top.** A first trial went well, see the end; no
+panel is rewritten yet.
 
 ## What the app needs
 
@@ -78,13 +78,29 @@ As with the library, each step can be merged on its own, and we can stop after a
 
 ## The trial
 
-Step 1 is also the test of this advice. I expect it to work, but it has not been tried. It is good when:
+Step 1 is made: `c/ui` and `app/src/windows.rs`, built with `--features sdl`. See the [README](../README.md) for how to try it.
+eframe's windows are still the standard ones, and `PREPDECK_WINDOW=winit` starts them in the same program.
 
-- the same screens look the same, compared as pictures
-- playing with moving waveforms is as smooth as now, on a real graphics card
-- mouse, keyboard, dropped files and a high-resolution screen work, on X11 and on Wayland
+What was seen, on displays without a graphics card:
 
-If it fails, only this one part is thrown away.
+| | Result |
+|---|---|
+| Same picture | everything is at the same place. Only the edges of scaled pictures (icons, the overview waveform) differ a little in softness: eframe mixes them as light, SDL mixes the stored values |
+| Double size, for sharp screens | the same |
+| Keyboard, text, copy and paste, menus, double click, dragging, the mouse wheel | works |
+| Preferences, Split Screen, full screen | works |
+| Places and sizes of the windows | kept without moving over several starts, also when maximized; on X11, and on GNOME's Wayland through XWayland |
+| Processor time, drawing included, as there is no graphics card | 44 s against 71 s with eframe, for about 1,020 pictures each |
+| While nothing happens | none |
+
+Not tried yet:
+
+- a real graphics card, and how smooth the waveforms move there
+- KDE's Wayland, and XWayland on a screen with a scale: the desktop may then make the window a little blurred
+- dropping files, and input methods for Chinese, Japanese and the like
+
+Known differences: SDL has no hand that takes hold of something as mouse pointer, so a cross of arrows is shown, and screen readers get
+nothing.
 
 ## Sources
 

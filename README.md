@@ -46,6 +46,33 @@ cargo run --release
 `cargo` builds the C code in `c/` as well and puts it into the program; it needs nothing else for
 that than the C compiler. The `make` in `c/` is for the command-line tool and the tests of the C code.
 
+### Trial: windows with SDL 3
+
+On trial, the program can open its windows with [SDL 3](https://www.libsdl.org) in place of eframe; the plan is in
+[docs/ui-toolkit.md](docs/ui-toolkit.md). It needs SDL 3.2 or later: on Ubuntu 26.04 the package `libsdl3-dev`. Ubuntu 24.04
+has no package of it. This fetches SDL and builds it into `c/sdl`, once; it needs `curl`, `cmake` and the packages
+`libx11-dev`, `libxext-dev`, `libxcursor-dev`, `libxi-dev`, `libxrandr-dev`, `libxfixes-dev`, `libxkbcommon-dev`,
+`libwayland-dev`, `libegl-dev` and `libdbus-1-dev`:
+
+```bash
+c/ui/get_sdl.sh
+```
+
+Then, in `app`:
+
+```bash
+cargo run --release --features sdl
+```
+
+The windows then come back at the place and size that they had, also on a Wayland desktop: the program uses X11 whenever
+there is one, there that is XWayland, as only X11 lets a program place its windows. The places are in `windows.txt` in the library
+folder. Two settings of the environment, for comparing:
+
+| Setting | Does |
+|---|---|
+| `PREPDECK_WINDOW=winit` | the windows of eframe, in the same program |
+| `PREPDECK_WAYLAND=1` | Wayland itself; sizes are kept, places are not |
+
 Used at run time when present:
 
 | Program | For |
