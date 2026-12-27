@@ -314,6 +314,11 @@ sqlite3_stmt *db_numbers(sqlite3 *db, enum db_numbers list, int64_t id)
 		return start(db, "SELECT a, b FROM track_matches ORDER BY rowid");
 	case DB_FILE_STAMPS:
 		return start(db, "SELECT track_id, size, mtime FROM media_stamps");
+	case DB_PLACES:
+		return start_with(db, "SELECT p.playlist_id, (SELECT COUNT(*) FROM playlist_tracks q WHERE q.playlist_id = p.playlist_id AND q.seq < p.seq) "
+			"FROM playlist_tracks p WHERE p.track_id = " ID, id);
+	case DB_TAGS_OF:
+		return start_with(db, "SELECT tag_id FROM track_tags WHERE track_id = " ID, id);
 	default:
 		return NULL;
 	}
@@ -355,6 +360,7 @@ bool db_value(sqlite3 *db, enum db_value kind, int64_t track, struct buf *out)
 		[DB_WAVE] = "SELECT data FROM waves WHERE track_id = " ID,
 		[DB_VOCAL] = "SELECT data FROM vocals WHERE track_id = " ID,
 		[DB_XML_EXTRA] = "SELECT json FROM xml_extra WHERE track_id = " ID,
+		[DB_REMOVED] = "SELECT json FROM trash WHERE id = " ID,
 	};
 
 	return take_value(start_with(db, sql[kind], track), out);

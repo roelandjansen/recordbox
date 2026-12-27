@@ -6,7 +6,7 @@ B = build
 
 LIB_SRC = src/buf.c src/text.c src/pdb.c src/library.c src/library_read.c src/library_write.c src/library_tags.c src/library_edit.c src/rows.c src/anlz.c src/analysis.c src/grid.c src/settings.c src/drive.c src/json.c src/records.c src/notes.c src/contents.c src/change.c src/unused.c src/edits.c src/import.c src/export.c src/tags.c src/tags_id3.c src/tags_mpeg.c src/tags_vorbis.c src/tags_mp4.c src/tags_iff.c src/unpack.c
 # The library on the computer. Needs sqlite3.h, and SQLite when a program uses it.
-DB_SRC = src/database.c
+DB_SRC = src/database.c src/database_write.c
 APP_SRC = src/file.c src/rewrite.c src/export_list.c
 HDR = $(wildcard src/*.h)
 LIB_OBJ = $(LIB_SRC:src/%.c=$(B)/%.o)
@@ -59,15 +59,16 @@ $(B)/libcrecordbox_db.a: $(DB_OBJ)
 
 database: $(B)/libcrecordbox_db.a
 
-$(B)/test_database: tests/test_database.c $(DB_SRC) src/buf.c $(HDR)
+$(B)/test_database $(B)/test_database_write: $(B)/%: tests/%.c $(DB_SRC) src/buf.c src/text.c $(HDR)
 	@mkdir -p $(B)
 	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -lsqlite3 -lm -o $@
 
-test: $(B)/test_format $(B)/test_drive $(B)/test_tags
+test: $(B)/test_format $(B)/test_drive $(B)/test_tags $(B)/test_database $(B)/test_database_write
 	$(B)/test_format
 	$(B)/test_drive
 	$(B)/test_tags
 	$(B)/test_database
+	$(B)/test_database_write
 
 test-files: $(B)/test_format
 	@test -d "$(DATA)" || { printf '%s\n' "set REKORDCRATE to a rekordcrate checkout" >&2; exit 1; }

@@ -6,7 +6,7 @@ for an export, `c_anlz.rs` to read the cues and beats in analysis files, `c_note
 notes about a drive, and `c_drive.rs` for all else: reading a drive, removing playlists, tracks and
 histories, its settings, unused files, cues that were changed on a player, copying tracks to the
 computer, and recovering a change that was cut short. `c_tags.rs` reads the tags of music files, and
-`app/src/db/c_database.rs` the library on the computer.
+`app/src/db/c_database.rs` the library on the computer, which `app/src/db/c_write.rs` changes.
 
 | File | Contents |
 |---|---|
@@ -26,13 +26,14 @@ computer, and recovering a change that was cut short. `c_tags.rs` reads the tags
 | `src/notes.[ch]`, `src/json.[ch]` | the app's notes about a drive: its colour, what it is kept in sync with, and which playlists it has |
 | `src/tags*.[ch]`, `src/unpack.[ch]` | what a music file says about itself: tags, picture, duration, sample rate and bitrate, of MP3, AAC, FLAC, OGG, MP4, WAV and AIFF; unpacking packed tags |
 | `src/database.[ch]` | reading the library on the computer, a database of SQLite: tracks, cues, playlists, tags, histories. In a library of its own, `build/libcrecordbox_db.a` |
+| `src/database_write.[ch]` | changing that library, each change completely or not at all. In the same library |
 | `src/buf.[ch]`, `src/text.[ch]`, `src/bytes.h` | byte buffer, UTF-8/UTF-16 text, byte order |
 | `src/rbtool.c` | command-line tool |
 | `src/export_list.[ch]` | the list of `rbtool export` |
 
 ## Building
 
-C11 and libc only, but for `src/database.c`: that needs `sqlite3.h`, and SQLite when a program uses it. The app
+C11 and libc only, but for `src/database.c` and `src/database_write.c`: these need `sqlite3.h`, and SQLite when a program uses it. The app
 has its own copy of SQLite; `make database` and `make test` need the one of the system (`libsqlite3-dev`).
 
 ```bash
@@ -137,7 +138,7 @@ not use before.
 
 The app's own tests (`cargo test` in `app/`) also stop its export at every step, and check that the
 structs in `c_api.rs` are those of the header files (`tests/layout.c`).
-`app/src/db/old_reads.rs` has the Rust code that read the library before, and compares it with the C code.
+`app/src/db/old_reads.rs` and `old_writes.rs` have the Rust code that read and changed the library before, and compare it with the C code.
 
 ## Not done yet
 

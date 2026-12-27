@@ -2,19 +2,21 @@
 
 use super::*;
 use crate::library_ext::HistoryInfo;
+use crate::smart::SmartRule;
+use rusqlite::OptionalExtension;
 use std::collections::HashMap;
 
 const TRACK_COLS: &str = "id,path,title,artist,album,album_artist,genre,label,remixer,original_artist,composer,lyricist,mix_name,comment,grouping,message,year,track_no,disc_no,release_date,duration,sample_rate,bitrate,bit_depth,file_size,file_type,bpm,key,rating,color,date_added,date_created,play_count,analyzed,grid_locked,autoload_hotcue,gain_db,artwork,raw_samples,key_manual,key_text";
 
-struct Old<'a> {
-    conn: &'a Connection,
+pub(super) struct Old<'a> {
+    pub conn: &'a Connection,
 }
 
 impl Old<'_> {
     pub fn setting(&self, key: &str) -> Option<String> {
         self.conn.query_row("SELECT value FROM settings WHERE key=?1", [key], |r| r.get(0)).optional().ok().flatten()
     }
-    fn row_to_track(r: &rusqlite::Row) -> rusqlite::Result<Track> {
+    pub fn row_to_track(r: &rusqlite::Row) -> rusqlite::Result<Track> {
         let mut t = Track {
             id: r.get(0)?,
             path: r.get(1)?,
@@ -243,7 +245,7 @@ impl Old<'_> {
     }
 }
 
-fn library(name: &str) -> (std::path::PathBuf, Db) {
+pub(super) fn library(name: &str) -> (std::path::PathBuf, Db) {
     let dir = std::env::temp_dir().join(format!("recordbox_{name}_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
