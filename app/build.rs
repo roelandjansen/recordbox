@@ -49,6 +49,12 @@ fn windows(c: &Path, sources: &str) {
     let mut ask = Command::new(std::env::var_os("PKG_CONFIG").unwrap_or("pkg-config".into()));
     // The own one is a static library: the program then needs nothing beside it.
     if own.join("sdl3.pc").is_file() {
+        let (script, used) = (c.join("ui/get_sdl.sh"), c.join("sdl/built_by.sh"));
+        println!("cargo:rerun-if-changed={}", script.display());
+        println!("cargo:rerun-if-changed={}", used.display());
+        if std::fs::read(&script).ok() != std::fs::read(&used).ok() {
+            panic!("The SDL in c/sdl was built by an older version of c/ui/get_sdl.sh. Run that script again.");
+        }
         ask.env("PKG_CONFIG_PATH", &own).arg("--static");
     }
     println!("cargo:rerun-if-changed={}", own.display());

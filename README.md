@@ -50,7 +50,7 @@ that than the C compiler. The `make` in `c/` is for the command-line tool and th
 
 On trial, the program can open its windows with [SDL 3](https://www.libsdl.org) in place of eframe; the plan is in
 [docs/ui-toolkit.md](docs/ui-toolkit.md). It needs SDL 3.2 or later: on Ubuntu 26.04 the package `libsdl3-dev`. Ubuntu 24.04
-has no package of it. This fetches SDL and builds it into `c/sdl`, once; it needs `curl`, `cmake` and the packages
+has no package of it. This fetches SDL and builds it into `c/sdl`; `cargo` says when it has to be done again. It needs `curl`, `cmake` and the packages
 `libx11-dev`, `libxext-dev`, `libxcursor-dev`, `libxi-dev`, `libxrandr-dev`, `libxfixes-dev`, `libxkbcommon-dev`,
 `libwayland-dev`, `libegl-dev` and `libdbus-1-dev`:
 
