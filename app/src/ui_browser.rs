@@ -2,6 +2,7 @@
 
 use eframe::egui;
 use crate::app::*;
+use crate::c_text::Texts;
 use crate::model::*;
 use crate::theme::*;
 use egui::{pos2, vec2, Align2, Color32, FontId, Rect, RichText, Sense, Stroke, Ui};
@@ -119,7 +120,7 @@ pub fn header_bar(app: &mut App, ui: &mut Ui) {
     // 9.5–17), pull-down chevrons (8 × 4, 1 pt) centred at 115.75 and 170.75, y 14.5.
     let ip = crate::icons_player::chevron_down;
     let perf = app.performance();
-    p.text(pos2(r.min.x + 16.0, r.min.y + 14.0), Align2::LEFT_CENTER, if perf { "PERFORMANCE" } else if crate::ui_edit::is_edit(app) { "EDIT" } else { "EXPORT" }, caps(10.3), WHITE.c());
+    p.write(pos2(r.min.x + 16.0, r.min.y + 14.0), Align2::LEFT_CENTER, if perf { "PERFORMANCE" } else if crate::ui_edit::is_edit(app) { "EDIT" } else { "EXPORT" }, caps(10.3), WHITE.c());
     let mode_r = Rect::from_min_max(pos2(r.min.x + 8.0, r.min.y), pos2(r.min.x + 124.0, r.max.y));
     ip(&p, pos2(r.min.x + 115.75, r.min.y + 14.5), 1.0, WHITE.c());
     // The mode list: EXPORT and PERFORMANCE (rekordbox also has LIGHTING and EDIT).
@@ -220,7 +221,7 @@ pub fn footer(app: &mut App, ui: &mut Ui) {
     // Split Screen button at the right, skin split_off / split_on, 16 pt at x 1484, y 901, and
     // the text ends 40 pt further left: reference performance/01.)
     let perf = app.performance();
-    p.text(pos2(r.max.x - if perf { 74.5 } else { 34.5 }, r.max.y - 11.0), Align2::RIGHT_CENTER, total, rb_bold(11.5), DIM.c());
+    p.write(pos2(r.max.x - if perf { 74.5 } else { 34.5 }, r.max.y - 11.0), Align2::RIGHT_CENTER, total, rb_bold(11.5), DIM.c());
     if perf {
         let br = Rect::from_min_size(pos2(r.max.x - 28.0, r.max.y - 20.0), vec2(16.0, 16.0));
         let resp = ui.interact(br.expand(3.0), ui.id().with("split_btn"), Sense::click());
@@ -240,25 +241,25 @@ pub fn footer(app: &mut App, ui: &mut Ui) {
         let a = crate::ui_feel::toast_in(&t.text);
         if t.error {
             p.rect_filled(mid, 0.0, crate::motion::fade(CAUTION_BG, a));
-            p.text(pos2(mid.min.x + 8.0, mid.center().y), Align2::LEFT_CENTER, &t.text, rb(11.5), crate::motion::fade(CAUTION_TX, a));
+            p.write(pos2(mid.min.x + 8.0, mid.center().y), Align2::LEFT_CENTER, &t.text, rb(11.5), crate::motion::fade(CAUTION_TX, a));
         } else {
-            p.text(pos2(mid.min.x + 8.0, mid.center().y), Align2::LEFT_CENTER, &t.text, rb(11.5), crate::motion::fade(TEXT.c(), a));
+            p.write(pos2(mid.min.x + 8.0, mid.center().y), Align2::LEFT_CENTER, &t.text, rb(11.5), crate::motion::fade(TEXT.c(), a));
         }
         ui.ctx().request_repaint_after(std::time::Duration::from_millis(500));
     } else if crate::ui_stem_export::footer(app, ui, &p, mid) {
     } else if let Some(job) = &app.export_job {
         let (d, t, txt) = &job.last;
-        p.text(pos2(mid.min.x + 8.0, mid.center().y), Align2::LEFT_CENTER, format!("Exporting {}/{} · {}", d, t, txt), rb(11.5), TEXT.c());
+        p.write(pos2(mid.min.x + 8.0, mid.center().y), Align2::LEFT_CENTER, format!("Exporting {}/{} · {}", d, t, txt), rb(11.5), TEXT.c());
     } else if app.analysis_total > 0 {
         let pending = app.pool.pending.load(std::sync::atomic::Ordering::Relaxed);
-        p.text(pos2(mid.min.x + 8.0, mid.center().y), Align2::LEFT_CENTER, format!("Analyzing… {} of {}", app.analysis_total - pending, app.analysis_total), rb(11.5), TEXT.c());
+        p.write(pos2(mid.min.x + 8.0, mid.center().y), Align2::LEFT_CENTER, format!("Analyzing… {} of {}", app.analysis_total - pending, app.analysis_total), rb(11.5), TEXT.c());
         let stop = ui.interact(Rect::from_min_size(pos2(mid.max.x - 120.0, mid.min.y), vec2(110.0, mid.height())), ui.id().with("stopan"), Sense::click());
-        p.text(pos2(mid.max.x - 64.0, mid.center().y), Align2::CENTER_CENTER, "Stop Analyzing", rb(11.0), BLUE.c());
+        p.write(pos2(mid.max.x - 64.0, mid.center().y), Align2::CENTER_CENTER, "Stop Analyzing", rb(11.0), BLUE.c());
         if stop.clicked() {
             app.pool.stop();
         }
     } else if app.importing.is_some() {
-        p.text(pos2(mid.min.x + 8.0, mid.center().y), Align2::LEFT_CENTER, format!("Importing… {}", app.import_count), rb(11.5), TEXT.c());
+        p.write(pos2(mid.min.x + 8.0, mid.center().y), Align2::LEFT_CENTER, format!("Importing… {}", app.import_count), rb(11.5), TEXT.c());
     }
 }
 
@@ -397,7 +398,7 @@ pub fn browser(app: &mut App, ui: &mut Ui) {
             app.node_drag = None;
         } else if let (Some(pp), Some(n)) = (ui.ctx().pointer_latest_pos(), app.node(id)) {
             if !crate::ui_feel::drag_label(ui, pp, &n.name) {
-                ui.painter().text(pp + vec2(12.0, 4.0), Align2::LEFT_CENTER, &n.name, rb(11.5), WHITE.c());
+                ui.painter().write(pp + vec2(12.0, 4.0), Align2::LEFT_CENTER, &n.name, rb(11.5), WHITE.c());
             }
         }
     }
@@ -446,7 +447,7 @@ pub fn browser(app: &mut App, ui: &mut Ui) {
                 // (A selected row keeps rekordbox's fixed blue and white text in Light: `ListViewer::findTextColour`.)
                 let _sel_dark = crate::theme::dark_scope(true);
                 lp.rect_filled(rr, 3.0, ROW_SEL);
-                lp.text(rr.left_center() + vec2(4.0, 0.0), Align2::LEFT_CENTER, label, rb(11.0), WHITE.c());
+                lp.write(rr.left_center() + vec2(4.0, 0.0), Align2::LEFT_CENTER, label, rb(11.0), WHITE.c());
             }
             for (r, _id) in &drop_targets {
                 if crate::ui_feel::drop_glow(ui, egui::Id::new(("feel_tgt", r.min.x as i32, r.min.y as i32)), *r, r.contains(pp), 2.0) {
@@ -706,16 +707,16 @@ pub(crate) fn tree_row(ui: &mut Ui, depth: usize, text: &str, count: Option<usiz
         TreeIcon::Device => src::tree_device(p, ic, col.c(), bg),
         TreeIcon::CuePlaylist => src::tree_cue_list(p, ic, col.c()),
     }
-    let name = p.layout_no_wrap(text.to_string(), rb(TREE_FONT), if icon == TreeIcon::Lock && !selected { DIM.c() } else { WHITE.c() });
-    let count = count.map(|c| p.layout_no_wrap(c.to_string(), rb(TREE_FONT), WHITE.c()));
+    let name = p.measure(text.to_string(), rb(TREE_FONT), if icon == TreeIcon::Lock && !selected { DIM.c() } else { WHITE.c() });
+    let count = count.map(|c| p.measure(c.to_string(), rb(TREE_FONT), WHITE.c()));
     let (end, count_x) = match &count {
         Some(c) => count_place(tx + name.size().x, c.size().x, rr.max.x),
         None => (rr.max.x - if icon == TreeIcon::CuePlaylist { 114.0 } else { 4.0 }, 0.0),
     };
     let clip = p.with_clip_rect(Rect::from_min_max(pos2(tx, rr.min.y), pos2(end.max(tx + 20.0), rr.max.y)));
-    clip.galley(pos2(tx, cy - name.size().y / 2.0), name, WHITE.c());
+    clip.put(pos2(tx, cy - name.size().y / 2.0), &name);
     if let Some(c) = count {
-        p.galley(pos2(count_x, cy - c.size().y / 2.0), c, WHITE.c());
+        p.put(pos2(count_x, cy - c.size().y / 2.0), &c);
     }
     resp
 }
@@ -752,9 +753,9 @@ fn collection_row(ui: &mut Ui, text: &str, arrow: Option<bool>, indent: f32, cou
     }
     let tx = rr.min.x + 20.0 + indent;
     let right = if count.is_some() { rr.max.x - 40.0 } else { rr.max.x - 4.0 };
-    p.with_clip_rect(Rect::from_min_max(pos2(tx, rr.min.y), pos2(right, rr.max.y))).text(pos2(tx, rr.center().y), Align2::LEFT_CENTER, text, rb(TREE_FONT), WHITE.c());
+    p.with_clip_rect(Rect::from_min_max(pos2(tx, rr.min.y), pos2(right, rr.max.y))).write(pos2(tx, rr.center().y), Align2::LEFT_CENTER, text, rb(TREE_FONT), WHITE.c());
     if let Some(c) = count {
-        p.text(pos2(rr.max.x - 10.0, rr.center().y), Align2::RIGHT_CENTER, c.to_string(), rb(TREE_FONT), WHITE.c());
+        p.write(pos2(rr.max.x - 10.0, rr.center().y), Align2::RIGHT_CENTER, c.to_string(), rb(TREE_FONT), WHITE.c());
     }
     resp
 }
@@ -765,7 +766,7 @@ pub(crate) fn tree_pane(app: &mut App, ui: &mut Ui, drop: &mut Vec<(Rect, i64)>)
             // Reference 01: "Collection" heading in a 12 pt band, a 1 pt line under it, "All"
             // 17 pt high, then the categories on an 18 pt pitch.
             let (hr, _) = ui.allocate_exact_size(vec2(ui.available_width(), 12.0), Sense::hover());
-            ui.painter().text(pos2(hr.min.x + 5.0, hr.center().y), Align2::LEFT_CENTER, "Collection", rb(TREE_FONT), WHITE.c());
+            ui.painter().write(pos2(hr.min.x + 5.0, hr.center().y), Align2::LEFT_CENTER, "Collection", rb(TREE_FONT), WHITE.c());
             let (lr, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
             ui.painter().rect_filled(Rect::from_min_max(lr.min, pos2(lr.max.x + 7.0, lr.max.y)), 0.0, BG);
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
@@ -843,7 +844,7 @@ pub(crate) fn tree_pane(app: &mut App, ui: &mut Ui, drop: &mut Vec<(Rect, i64)>)
                 let resp = ui.interact(tr, ui.id().with(("tree_tab", i)), Sense::click());
                 let wide = ui.painter().with_clip_rect(Rect::from_min_max(row.min, pos2(row.max.x + 12.0, row.max.y)));
                 wide.rect_filled(tr, 0.0, if on { TILE_ON.c() } else { crate::ui_feel::hl(&resp, gy(0x323232), gy(0x3A3A3A)) });
-                wide.text(tr.center(), Align2::CENTER_CENTER, *name, rb(12.0), if on { WHITE.c() } else { DIM.c() });
+                wide.write(tr.center(), Align2::CENTER_CENTER, *name, rb(12.0), if on { WHITE.c() } else { DIM.c() });
                 if resp.clicked() && !on {
                     app.prefs.bx.column_view = i == 1;
                     app.save_prefs();
@@ -1266,7 +1267,7 @@ fn explorer_list(app: &mut App, ui: &mut Ui, dir: &str) {
     let in_collection: HashMap<String, i64> = files.iter().filter_map(|f| { let s = f.to_string_lossy().to_string(); in_collection.get(s.as_str()).map(|id| (s, *id)) }).collect();
     let bar = Rect::from_min_size(r.min, vec2(r.width(), 24.0));
     ui.painter().rect_filled(bar, 0.0, BG2);
-    ui.painter().text(pos2(bar.min.x + 12.0, bar.center().y), Align2::LEFT_CENTER, format!("{} ({} files)", dir, files.len()), rb(12.0), WHITE.c());
+    ui.painter().write(pos2(bar.min.x + 12.0, bar.center().y), Align2::LEFT_CENTER, format!("{} ({} files)", dir, files.len()), rb(12.0), WHITE.c());
     let ib = Rect::from_min_max(pos2(bar.max.x - 150.0, bar.min.y + 2.0), pos2(bar.max.x - 8.0, bar.max.y - 2.0));
     if !files.is_empty() && ui.put(ib, egui::Button::new(RichText::new("Import this folder").size(11.5))).clicked() {
         let pl = app.is_manual_playlist();
@@ -1278,7 +1279,7 @@ fn explorer_list(app: &mut App, ui: &mut Ui, dir: &str) {
     body.painter().rect_filled(hdr, 0.0, BG2);
     let mut x = hdr.min.x + 8.0;
     for (c, w) in cols {
-        body.painter().text(pos2(x, hdr.center().y), Align2::LEFT_CENTER, c, rb(11.0), WHITE.c());
+        body.painter().write(pos2(x, hdr.center().y), Align2::LEFT_CENTER, c, rb(11.0), WHITE.c());
         x += w;
     }
     if files.is_empty() {
@@ -1310,7 +1311,7 @@ fn explorer_list(app: &mut App, ui: &mut Ui, dir: &str) {
             ];
             let mut x = rr.min.x + 8.0;
             for (v, (_, w)) in vals.iter().zip(cols) {
-                ui.painter().with_clip_rect(Rect::from_min_max(pos2(x, rr.min.y), pos2(x + w - 6.0, rr.max.y))).text(pos2(x, rr.center().y), Align2::LEFT_CENTER, v, rb(11.5), if in_col.is_some() { WHITE.c() } else { TEXT.c() });
+                ui.painter().with_clip_rect(Rect::from_min_max(pos2(x, rr.min.y), pos2(x + w - 6.0, rr.max.y))).write(pos2(x, rr.center().y), Align2::LEFT_CENTER, v, rb(11.5), if in_col.is_some() { WHITE.c() } else { TEXT.c() });
                 x += w;
             }
             if resp.clicked() {
@@ -1351,7 +1352,7 @@ fn device_list(app: &mut App, ui: &mut Ui, root: &str, node: Option<u32>, histor
         let bar = Rect::from_min_max(r.min, pos2(r.max.x, r.min.y + 26.0));
         let p = ui.painter().clone();
         p.rect_filled(bar, 0.0, BG2);
-        p.text(pos2(bar.min.x + 10.0, bar.center().y), Align2::LEFT_CENTER, if history.is_some() { "Histories" } else { "Devices" }, rb(TITLE_FONT), WHITE.c());
+        p.write(pos2(bar.min.x + 10.0, bar.center().y), Align2::LEFT_CENTER, if history.is_some() { "Histories" } else { "Devices" }, rb(TITLE_FONT), WHITE.c());
         p.rect_filled(Rect::from_min_max(pos2(bar.min.x + 340.0, bar.min.y), pos2(bar.min.x + 341.0, bar.max.y)), 0.0, BG);
         let with_art = app.prefs.columns.contains(&Col::Artwork);
         let icons: [(f32, IconFn, bool); 4] = [
@@ -1392,12 +1393,12 @@ fn device_list(app: &mut App, ui: &mut Ui, root: &str, node: Option<u32>, histor
     let r = ui.max_rect();
     let bar = Rect::from_min_size(r.min, vec2(r.width(), 26.0));
     ui.painter().rect_filled(bar, 0.0, BG2);
-    ui.painter().text(pos2(bar.min.x + 10.0, bar.center().y), Align2::LEFT_CENTER, format!("{title} ({} Tracks)", tracks.len()), rb(TITLE_FONT), WHITE.c());
+    ui.painter().write(pos2(bar.min.x + 10.0, bar.center().y), Align2::LEFT_CENTER, format!("{title} ({} Tracks)", tracks.len()), rb(TITLE_FONT), WHITE.c());
     let space = match (dev.free, dev.total) {
         (Some(f), Some(t)) => format!("Available Space {:.1} GB / Total Space {:.1} GB", f as f64 / 1e9, t as f64 / 1e9),
         _ => String::new(),
     };
-    ui.painter().text(pos2(bar.max.x - 12.0, bar.center().y), Align2::RIGHT_CENTER, space, rb(11.0), DIM.c());
+    ui.painter().write(pos2(bar.max.x - 12.0, bar.center().y), Align2::RIGHT_CENTER, space, rb(11.0), DIM.c());
     let mut body = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_max(pos2(r.min.x, r.min.y + 27.0), r.max)));
     if dev.lib.is_none() {
         body.add_space(30.0);
@@ -1418,7 +1419,7 @@ fn device_list(app: &mut App, ui: &mut Ui, root: &str, node: Option<u32>, histor
     body.painter().rect_filled(hdr, 0.0, BG2);
     let mut x = hdr.min.x + 8.0;
     for (c, w) in cols.iter().zip(widths) {
-        body.painter().text(pos2(x, hdr.center().y), Align2::LEFT_CENTER, *c, rb(TITLE_FONT), WHITE.c());
+        body.painter().write(pos2(x, hdr.center().y), Align2::LEFT_CENTER, *c, rb(TITLE_FONT), WHITE.c());
         x += w;
     }
     egui::ScrollArea::vertical().auto_shrink([false, false]).show_rows(&mut body, ROW_H, tracks.len(), |ui, range| {
@@ -1469,7 +1470,7 @@ fn device_list(app: &mut App, ui: &mut Ui, root: &str, node: Option<u32>, histor
             let mut x = rr.min.x + 8.0;
             for (v, w) in vals.iter().zip(widths) {
                 let clip = ui.painter().with_clip_rect(Rect::from_min_max(pos2(x, rr.min.y), pos2(x + w - 6.0, rr.max.y)));
-                clip.text(pos2(x, rr.center().y), Align2::LEFT_CENTER, v, rb(10.5), TEXT.c());
+                clip.write(pos2(x, rr.center().y), Align2::LEFT_CENTER, v, rb(10.5), TEXT.c());
                 x += w;
             }
         }
@@ -1528,7 +1529,7 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
     let gx = if search_w >= smax { rx - tail - smax - 20.0 - group } else { bar.min.x + title_w + lead };
     let path_menu = !in_sub && matches!(app.view, View::Playlist(_));
     let title_clip = Rect::from_min_max(bar.min, pos2(bar.min.x + title_w - if path_menu { 71.0 } else if in_sub { 22.0 } else { 6.0 }, bar.max.y));
-    p.with_clip_rect(title_clip.intersect(ui.clip_rect())).text(pos2(bar.min.x + 10.0, bar.center().y), Align2::LEFT_CENTER, format!("{} ({} Tracks)", view_title(app), app.list.len()), rb(TITLE_FONT), WHITE.c());
+    p.with_clip_rect(title_clip.intersect(ui.clip_rect())).write(pos2(bar.min.x + 10.0, bar.center().y), Align2::LEFT_CENTER, format!("{} ({} Tracks)", view_title(app), app.list.len()), rb(TITLE_FONT), WHITE.c());
     p.rect_filled(Rect::from_min_max(pos2(bar.min.x + title_w, bar.min.y), pos2(bar.min.x + title_w + 1.0, bar.max.y)), 0.0, BG);
     if path_menu {
         // Skin brws_list_pathsystem_pulldown (10 x 16, #646464): the folders the playlist is in.
@@ -1549,7 +1550,7 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
         let left = Rect::from_min_max(pa.min, pos2(pa.max.x - 16.5, pa.max.y));
         let right = Rect::from_min_max(pos2(pa.max.x - 16.0, pa.min.y), pa.max);
         crate::traffic::paint_button(&p, left, right, on);
-        p.text(pos2(pa.min.x + 7.0, pa.center().y), Align2::LEFT_CENTER, label, rb_bold(9.75), WHITE.c());
+        p.write(pos2(pa.min.x + 7.0, pa.center().y), Align2::LEFT_CENTER, label, rb_bold(9.75), WHITE.c());
         {
             let c = pos2(pa.max.x - 8.0, pa.center().y + 0.5);
             p.add(egui::Shape::line(vec![c + vec2(-3.6, -1.8), c + vec2(0.0, 1.8), c + vec2(3.6, -1.8)], Stroke::new(1.0_f32, WHITE)));
@@ -1751,7 +1752,7 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
                 continue;
             }
             let label = c.label();
-            ui.painter().with_clip_rect(cr).text(pos2(cr.min.x + 7.0, cr.center().y), Align2::LEFT_CENTER, label, rb(TITLE_FONT), if sorted { TILE_ON.c() } else { WHITE.c() });
+            ui.painter().with_clip_rect(cr).write(pos2(cr.min.x + 7.0, cr.center().y), Align2::LEFT_CENTER, label, rb(TITLE_FONT), if sorted { TILE_ON.c() } else { WHITE.c() });
             if sorted {
                 // Skins sortUp / sortDown: the arrow sits 14 pt from the column's right edge.
                 let ac = pos2(cr.max.x - 14.0, cr.center().y);
@@ -2118,7 +2119,7 @@ fn column_browser(app: &mut App, ui: &mut Ui, r: Rect) {
         }
         let hr = Rect::from_min_size(cr.min, vec2(w, 14.0));
         ui.painter().rect_filled(hr, 0.0, BG2);
-        ui.painter().text(pos2(hr.min.x + 6.0, hr.center().y), Align2::LEFT_CENTER, *name, rb(11.0), WHITE.c());
+        ui.painter().write(pos2(hr.min.x + 6.0, hr.center().y), Align2::LEFT_CENTER, *name, rb(11.0), WHITE.c());
         let body = Rect::from_min_max(pos2(cr.min.x + 1.0, hr.max.y), pos2(cr.max.x - 1.0, cr.max.y));
         let mut bui = ui.new_child(egui::UiBuilder::new().max_rect(body));
         bui.spacing_mut().item_spacing = vec2(0.0, 0.0);
@@ -2134,7 +2135,7 @@ fn column_browser(app: &mut App, ui: &mut Ui, r: Rect) {
                 } else if let Some(c) = crate::ui_feel::hover_fill(&resp, BG2) {
                     ui.painter().rect_filled(rr, 0.0, c);
                 }
-                ui.painter().text(pos2(rr.min.x + 6.0, rr.center().y), Align2::LEFT_CENTER, label, rb(11.0), if on { WHITE.c() } else { TEXT.c() });
+                ui.painter().write(pos2(rr.min.x + 6.0, rr.center().y), Align2::LEFT_CENTER, label, rb(11.0), if on { WHITE.c() } else { TEXT.c() });
                 if resp.clicked() {
                     pick = Some(val);
                 }
@@ -2183,14 +2184,14 @@ pub(crate) fn draw_cell(app: &mut App, ui: &mut Ui, c: Col, t: &Track, r: Rect, 
     let col = if t.missing { CAUTION_TX } else { TEXT.c() };
     let txt = |s: String| {
         let right = c.right_aligned();
-        p.text(text_pos(right), if right { Align2::RIGHT_CENTER } else { Align2::LEFT_CENTER }, s, font.clone(), col);
+        p.write(text_pos(right), if right { Align2::RIGHT_CENTER } else { Align2::LEFT_CENTER }, s, font.clone(), col);
     };
     match c {
         Col::Num => {
             // Track Order: the track's stored position in the playlist, whatever the sort.
             // Left-aligned 5.5 pt in, as in reference 04.
             let n = app.ext.list_num.get(row).copied().unwrap_or(row + 1);
-            p.text(pos2(r.min.x + 5.5, r.center().y), Align2::LEFT_CENTER, n.to_string(), font.clone(), col);
+            p.write(pos2(r.min.x + 5.5, r.center().y), Align2::LEFT_CENTER, n.to_string(), font.clone(), col);
         }
         Col::Status => crate::ui_library_ext::status_cell(app, ui, t, r),
         Col::Preview => {
@@ -2216,7 +2217,7 @@ pub(crate) fn draw_cell(app: &mut App, ui: &mut Ui, c: Col, t: &Track, r: Rect, 
                         let x = x0 + (*start / dur) as f32 * n as f32;
                         let cr = Rect::from_min_size(pos2(x - 3.0, r.min.y + 4.0), vec2(7.0, 7.0));
                         p.rect_filled(cr, 0.0, hotcue_color(*color));
-                        p.text(cr.center() + vec2(0.0, 0.3), Align2::CENTER_CENTER, ((b'A' + *slot as u8) as char).to_string(), rb_bold(7.5), gy(0x1E1E1E));
+                        p.write(cr.center() + vec2(0.0, 0.3), Align2::CENTER_CENTER, ((b'A' + *slot as u8) as char).to_string(), rb_bold(7.5), gy(0x1E1E1E));
                     }
                 }
             }
@@ -2275,7 +2276,7 @@ pub(crate) fn draw_cell(app: &mut App, ui: &mut Ui, c: Col, t: &Track, r: Rect, 
             // the row above and below it.
             if !app.ext.in_sub && !app.traffic_now.is_empty() && app.traffic_now.contains(&t.key) {
                 ui.painter().with_clip_rect(r).rect_filled(Rect::from_min_max(pos2(r.min.x, r.min.y + 1.0), pos2(r.max.x - 1.0, r.max.y - 1.0)), 0.0, Color32::from_rgb(0x00, 0xFF, 0x00));
-                p.text(text_pos(false), Align2::LEFT_CENTER, t.key_label(app.prefs.key_alnum), font.clone(), Color32::BLACK);
+                p.write(text_pos(false), Align2::LEFT_CENTER, t.key_label(app.prefs.key_alnum), font.clone(), Color32::BLACK);
             } else {
                 txt(t.key_label(app.prefs.key_alnum))
             }

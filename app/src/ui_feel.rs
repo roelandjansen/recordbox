@@ -23,6 +23,7 @@
 //!   callbacks (`shown_pos`), so a playing deck scrolls by the same amount every frame.
 
 use crate::app::App;
+use crate::c_text::Texts;
 use crate::motion::{self, Kind};
 use crate::theme::{tc, Tc};
 use eframe::egui;
@@ -409,12 +410,12 @@ pub fn readout(ui: &Ui, id: Id, at: Pos2, active: bool, text: impl FnOnce() -> S
     let text = text();
     let lp = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, Id::new("feel_readout")));
     let font = crate::theme::rb_bold(10.0);
-    let g = lp.layout_no_wrap(text, font, motion::fade(READOUT_TX.c(), a));
+    let g = lp.measure(text, font, motion::fade(READOUT_TX.c(), a));
     let r = Rect::from_center_size(pos2(at.x, at.y - 8.0 - 2.0 * (1.0 - a)), vec2(g.size().x + 10.0, 15.0));
     lp.rect_filled(r.translate(vec2(0.0, 1.0)), 3.0, motion::fade(SHADOW.c(), 0.35 * a));
     lp.rect_filled(r, 3.0, motion::fade(READOUT_BG.c(), 0.96 * a));
     lp.rect_stroke(r, 3.0, Stroke::new(1.0_f32, motion::fade(READOUT_EDGE.c(), a)), egui::StrokeKind::Inside);
-    lp.galley(pos2(r.center().x - g.size().x / 2.0, r.center().y - g.size().y / 2.0), g, READOUT_TX.c());
+    lp.put(pos2(r.center().x - g.size().x / 2.0, r.center().y - g.size().y / 2.0), &g);
 }
 
 /// Read-out text for a 0..1 control shown as a percentage.
@@ -588,11 +589,11 @@ pub fn drag_label(ui: &Ui, pp: Pos2, label: &str) -> bool {
 fn paint_label(ctx: &egui::Context, pp: Pos2, label: &str, a: f32) {
     let lp = ctx.layer_painter(egui::LayerId::new(egui::Order::Tooltip, Id::new("dragl")));
     let font = crate::theme::rb(11.0);
-    let g = lp.layout_no_wrap(label.to_string(), font, motion::fade(crate::theme::ON_ACCENT.c(), a));
+    let g = lp.measure(label.to_string(), font, motion::fade(crate::theme::ON_ACCENT.c(), a));
     let rr = Rect::from_min_size(pp + vec2(12.0, 6.0), vec2(g.size().x + 12.0, 18.0));
     lp.rect_filled(rr.translate(vec2(0.0, 2.0)).expand(1.0), 4.0, motion::fade(SHADOW.c(), 0.30 * a));
     lp.rect_filled(rr, 3.0, motion::fade(crate::theme::ROW_SEL.c(), 0.97 * a));
-    lp.galley(pos2(rr.min.x + 6.0, rr.center().y - g.size().y / 2.0), g, crate::theme::ON_ACCENT.c());
+    lp.put(pos2(rr.min.x + 6.0, rr.center().y - g.size().y / 2.0), &g);
 }
 
 /// Once per frame after everything is drawn: a drag that ended over nothing that takes drops

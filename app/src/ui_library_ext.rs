@@ -4,6 +4,7 @@
 
 use crate::ui_kit::{self as kit};
 use crate::app::*;
+use crate::c_text::Texts;
 use crate::library_ext::*;
 use crate::model::*;
 use crate::theme::*;
@@ -77,7 +78,7 @@ pub fn status_cell(app: &mut App, ui: &mut Ui, t: &Track, r: Rect) {
         tips.push("File is missing");
     } else if let Some(deck) = loaded {
         if app.performance() {
-            p.text(right, Align2::CENTER_CENTER, (deck + 1).to_string(), rb_bold(10.5), WHITE.c());
+            p.write(right, Align2::CENTER_CENTER, (deck + 1).to_string(), rb_bold(10.5), WHITE.c());
         } else {
             p.add(egui::Shape::convex_polygon(vec![right + vec2(-3.5,-4.0),right + vec2(-3.5,4.0),right + vec2(3.5,0.0)], WHITE.c(), Stroke::NONE));
         }
@@ -90,7 +91,7 @@ pub fn status_cell(app: &mut App, ui: &mut Ui, t: &Track, r: Rect) {
         let ic = pos2(b.min.x + 7.0, cy);
         ring(&p, ic, 4.6, 0.0, std::f32::consts::TAU, Stroke::new(1.4_f32, gy(0x4A4A4A)));
         ring(&p, ic, 4.6, tt * 4.0, std::f32::consts::TAU * (0.15 + 0.85 * frac), Stroke::new(1.6_f32, BLUE));
-        p.text(pos2(b.min.x + 13.0, cy), Align2::LEFT_CENTER, format!("{}%", (frac * 100.0) as i32), FontId::proportional(8.0), DIM2.c());
+        p.write(pos2(b.min.x + 13.0, cy), Align2::LEFT_CENTER, format!("{}%", (frac * 100.0) as i32), FontId::proportional(8.0), DIM2.c());
         app.ctx.request_repaint();
         tips.push("Now Analyzing");
     } else if in_tag {
@@ -98,7 +99,7 @@ pub fn status_cell(app: &mut App, ui: &mut Ui, t: &Track, r: Rect) {
         tips.push("Track exists in the Tag List");
     } else if cued {
         let x = if paired { 12.2 } else { 4.0 };
-        p.text(pos2(b.min.x + x, cy + 0.6), Align2::LEFT_CENTER, "CUE", rb(10.2), DIM.c());
+        p.write(pos2(b.min.x + x, cy + 0.6), Align2::LEFT_CENTER, "CUE", rb(10.2), DIM.c());
         tips.push("Track has Hot Cue/Memory Cue");
     } else {
         occupied = false;
@@ -168,7 +169,7 @@ pub fn col_text(app: &App, t: &Track, c: Col) -> Option<String> {
 /// "Auto-size this column": wide enough for its header and its longest text in the list.
 pub fn autosize_column(app: &mut App, ui: &Ui, c: Col) {
     let font = list_font(app);
-    let width_of = |s: &str, f: FontId| ui.fonts(|fonts| fonts.layout_no_wrap(s.to_string(), f, WHITE.c()).size().x);
+    let width_of = |s: &str, f: FontId| ui.painter().measure(s.to_string(), f, WHITE.c()).size().x;
     let mut w = width_of(c.label(), FontId::proportional(11.0)) + 26.0;
     let mut text = false;
     for id in app.list.iter().take(5000) {
@@ -275,7 +276,7 @@ pub fn color_picker(app: &mut App, ctx: &egui::Context) {
                 } else {
                     ui.painter().rect_filled(chip, 1.0, label_color(i));
                 }
-                ui.painter().text(pos2(rr.min.x + 26.0, rr.center().y), Align2::LEFT_CENTER, COLOR_NAMES[i as usize], FontId::proportional(11.5), TEXT.c());
+                ui.painter().write(pos2(rr.min.x + 26.0, rr.center().y), Align2::LEFT_CENTER, COLOR_NAMES[i as usize], FontId::proportional(11.5), TEXT.c());
                 if resp.clicked() {
                     chosen = Some(i);
                 }
@@ -1009,7 +1010,7 @@ pub fn tree_top_rows(app: &mut App, ui: &mut Ui, drop: &mut Vec<(Rect, i64)>) {
 pub fn palette_bar(app: &mut App, ui: &mut Ui, r: Rect, drop: &mut Vec<(Rect, i64)>) {
     let p = ui.painter().clone();
     p.rect_filled(r, 0.0, BG2);
-    p.text(pos2(r.min.x + 8.0, r.center().y), Align2::LEFT_CENTER, "Playlist Palette", FontId::proportional(10.5), DIM2.c());
+    p.write(pos2(r.min.x + 8.0, r.center().y), Align2::LEFT_CENTER, "Playlist Palette", FontId::proportional(10.5), DIM2.c());
     let x0 = r.min.x + 96.0;
     let w = ((r.max.x - 6.0 - x0) / PALETTE_SLOTS as f32).max(40.0);
     app.prefs.palette.resize(PALETTE_SLOTS, 0);
@@ -1020,16 +1021,16 @@ pub fn palette_bar(app: &mut App, ui: &mut Ui, r: Rect, drop: &mut Vec<(Rect, i6
         let resp = ui.interact(sr, ui.id().with(("palette", slot)), Sense::click());
         let showing = node.as_ref().map(|n| app.view == View::Playlist(n.id)).unwrap_or(false);
         p.rect_filled(sr, 2.0, if showing { ROW_SEL.c() } else { crate::ui_feel::hl(&resp, BTN.c(), gy(0x3A3A3A)) });
-        p.text(pos2(sr.min.x + 7.0, sr.center().y), Align2::LEFT_CENTER, (slot + 1).to_string(), bold(10.0), DIM2.c());
+        p.write(pos2(sr.min.x + 7.0, sr.center().y), Align2::LEFT_CENTER, (slot + 1).to_string(), bold(10.0), DIM2.c());
         let clip = p.with_clip_rect(Rect::from_min_max(pos2(sr.min.x + 20.0, sr.min.y), pos2(sr.max.x - 30.0, sr.max.y)));
         match &node {
             Some(n) => {
-                clip.text(pos2(sr.min.x + 20.0, sr.center().y), Align2::LEFT_CENTER, &n.name, FontId::proportional(11.5), WHITE.c());
-                p.text(pos2(sr.max.x - 7.0, sr.center().y), Align2::RIGHT_CENTER, app.node_counts.get(&n.id).copied().unwrap_or(0).to_string(), FontId::proportional(11.0), WHITE.c());
+                clip.write(pos2(sr.min.x + 20.0, sr.center().y), Align2::LEFT_CENTER, &n.name, FontId::proportional(11.5), WHITE.c());
+                p.write(pos2(sr.max.x - 7.0, sr.center().y), Align2::RIGHT_CENTER, app.node_counts.get(&n.id).copied().unwrap_or(0).to_string(), FontId::proportional(11.0), WHITE.c());
                 drop.push((sr, n.id));
             }
             None => {
-                clip.text(pos2(sr.min.x + 20.0, sr.center().y), Align2::LEFT_CENTER, "not assigned", FontId::proportional(11.0), DIM.c());
+                clip.write(pos2(sr.min.x + 20.0, sr.center().y), Align2::LEFT_CENTER, "not assigned", FontId::proportional(11.0), DIM.c());
             }
         }
         // A playlist dragged from the tree lands here.
@@ -1478,12 +1479,12 @@ pub fn source_list(app: &mut App, ui: &mut Ui, kind: u8, node: &str) {
     let bar = Rect::from_min_max(pos2(r.min.x, r.min.y + 5.0), pos2(r.max.x, r.min.y + 27.0));
     ui.painter().rect_filled(bar, 0.0, BG2);
     let Some(lib) = app.ext.sources[k].lib.clone() else {
-        ui.painter().text(pos2(bar.min.x + 10.5, bar.center().y), Align2::LEFT_CENTER, source_name(kind), FontId::proportional(11.5), WHITE.c());
+        ui.painter().write(pos2(bar.min.x + 10.5, bar.center().y), Align2::LEFT_CENTER, source_name(kind), FontId::proportional(11.5), WHITE.c());
         return;
     };
     let rows = lib.tracks_of(node);
     let title = lib.node(node).map(|n| n.name.clone()).unwrap_or_else(|| "All Tracks".into());
-    ui.painter().text(pos2(bar.min.x + 10.5, bar.center().y), Align2::LEFT_CENTER, format!("{} › {title} ({} Tracks)", source_name(kind), rows.len()), FontId::proportional(11.5), WHITE.c());
+    ui.painter().write(pos2(bar.min.x + 10.5, bar.center().y), Align2::LEFT_CENTER, format!("{} › {title} ({} Tracks)", source_name(kind), rows.len()), FontId::proportional(11.5), WHITE.c());
     // Import button on the right.
     let n_sel = app.ext.sources[k].sel.len();
     let ib = Rect::from_min_max(pos2(bar.max.x - 190.0, bar.min.y + 2.0), pos2(bar.max.x - 8.0, bar.max.y - 2.0));
@@ -1504,7 +1505,7 @@ pub fn source_list(app: &mut App, ui: &mut Ui, kind: u8, node: &str) {
     bui.painter().rect_filled(hr, 0.0, BG2);
     let mut x = hr.min.x;
     for (c, w, _) in cols.iter().chain([("Location", loc_w, false)].iter()) {
-        bui.painter().text(pos2(x + 5.0, hr.center().y), Align2::LEFT_CENTER, *c, FontId::proportional(11.0), WHITE.c());
+        bui.painter().write(pos2(x + 5.0, hr.center().y), Align2::LEFT_CENTER, *c, FontId::proportional(11.0), WHITE.c());
         bui.painter().line_segment([pos2(x + w - 0.5, hr.min.y + 1.0), pos2(x + w - 0.5, hr.max.y - 1.0)], Stroke::new(1.0_f32, BG));
         x += w;
     }
@@ -1533,9 +1534,9 @@ pub fn source_list(app: &mut App, ui: &mut Ui, kind: u8, node: &str) {
                 let cr = Rect::from_min_size(pos2(x, rr.min.y), vec2(*w, rr.height()));
                 let p = ui.painter().with_clip_rect(cr.shrink2(vec2(3.0, 0.0)));
                 if *right {
-                    p.text(pos2(cr.max.x - 6.0, cr.center().y), Align2::RIGHT_CENTER, v, font.clone(), TEXT.c());
+                    p.write(pos2(cr.max.x - 6.0, cr.center().y), Align2::RIGHT_CENTER, v, font.clone(), TEXT.c());
                 } else {
-                    p.text(pos2(cr.min.x + 6.0, cr.center().y), Align2::LEFT_CENTER, v, font.clone(), TEXT.c());
+                    p.write(pos2(cr.min.x + 6.0, cr.center().y), Align2::LEFT_CENTER, v, font.clone(), TEXT.c());
                 }
                 x += w;
             }
@@ -1707,7 +1708,7 @@ fn summary_value(app: &mut App, ui: &mut Ui, r: Rect, col: Col, ids: &[i64], fon
         return;
     }
     let resp = ui.interact(r, ui.id().with(("summary_value", col)), Sense::click());
-    ui.painter().with_clip_rect(r.intersect(ui.clip_rect())).text(pos2(r.min.x, r.center().y), Align2::LEFT_CENTER, common.clone().unwrap_or_default(), font, WHITE.c());
+    ui.painter().with_clip_rect(r.intersect(ui.clip_rect())).write(pos2(r.min.x, r.center().y), Align2::LEFT_CENTER, common.clone().unwrap_or_default(), font, WHITE.c());
     if resp.clicked() && !ids.is_empty() {
         app.ext.info_edit = Some((col, common.unwrap_or_default()));
         ui.ctx().request_repaint();
@@ -1758,7 +1759,7 @@ pub fn info_panel(app: &mut App, ui: &mut Ui, r: Rect) {
         let rr = Rect::from_min_size(pos2(x0 + i as f32 * (w + gap), t + 8.5), vec2(w, 21.0));
         let resp = ui.interact(rr, ui.id().with(("info_tab", i)), Sense::click());
         p.rect_filled(rr, 0.0, if on { BLUE.c() } else { crate::ui_feel::hl(&resp, gy(0x323232), gy(0x3A3A3A)) });
-        p.text(rr.center(), Align2::CENTER_CENTER, *name, rb(INFO_TAB_FONT), if on { hex(0x00021E) } else { DIM.c() });
+        p.write(rr.center(), Align2::CENTER_CENTER, *name, rb(INFO_TAB_FONT), if on { hex(0x00021E) } else { DIM.c() });
         if resp.clicked() {
             app.ext.info_tab = i as u8;
             app.ext.info_edit = None;
@@ -1796,7 +1797,7 @@ pub fn info_panel(app: &mut App, ui: &mut Ui, r: Rect) {
             ("Location", ro(&|t| t.path.clone())),
         ];
         let font = rb(INFO_ROW_FONT);
-        let widest = rows.iter().map(|(_, v)| ui.painter().layout_no_wrap(v.clone(), font.clone(), WHITE.c()).size().x).fold(0.0, f32::max);
+        let widest = rows.iter().map(|(_, v)| ui.painter().measure(v.clone(), font.clone(), WHITE.c()).size().x).fold(0.0, f32::max);
         let content_w = (171.0 + widest + 8.0).max(body.width());
         // The horizontal scroll bar's black track: 12 pt along the body's foot (reference 13).
         bui.painter().rect_filled(Rect::from_min_max(pos2(body.min.x, body.max.y - 12.0), body.max), 0.0, gy(0x000000));
@@ -1822,7 +1823,7 @@ pub fn info_panel(app: &mut App, ui: &mut Ui, r: Rect) {
             let vx = l + 174.0;
             for (i, (label, col)) in [("Track Title", Col::Title), ("Artist", Col::Artist), ("Album", Col::Album)].into_iter().enumerate() {
                 let y = t + 49.5 + 39.0 * i as f32;
-                p.text(pos2(vx, y), Align2::LEFT_CENTER, label, rb(INFO_SMALL_FONT), INFO_LABEL.c());
+                p.write(pos2(vx, y), Align2::LEFT_CENTER, label, rb(INFO_SMALL_FONT), INFO_LABEL.c());
                 summary_value(app, ui, Rect::from_min_max(pos2(vx, y + 8.5), pos2(line_right, y + 27.0)), col, &ids, rb(INFO_VALUE_FONT));
                 if i < 2 {
                     p.rect_filled(Rect::from_min_max(pos2(vx, y + 29.0), pos2(line_right, y + 30.0)), 0.0, gy(0x313131));
@@ -1833,13 +1834,13 @@ pub fn info_panel(app: &mut App, ui: &mut Ui, r: Rect) {
                 p.rect_filled(Rect::from_min_max(pos2(l + 9.5, y), pos2(line_right, y + 1.0)), 0.0, gy(0x313131));
                 p.rect_filled(Rect::from_min_max(pos2(vx - 4.5, y + 3.5), pos2(vx - 3.5, y + 21.5)), 0.0, gy(0x313131));
                 // (Text 1.5 pt under the row's middle: reference 13.)
-                p.text(pos2(l + 9.5, y + 14.0), Align2::LEFT_CENTER, *label, rb(INFO_LABEL_FONT), INFO_LABEL.c());
-                p.text(pos2(vx, y + 14.0), Align2::LEFT_CENTER, value, font.clone(), WHITE.c());
+                p.write(pos2(l + 9.5, y + 14.0), Align2::LEFT_CENTER, *label, rb(INFO_LABEL_FONT), INFO_LABEL.c());
+                p.write(pos2(vx, y + 14.0), Align2::LEFT_CENTER, value, font.clone(), WHITE.c());
             }
             let y = t + 168.0 + 24.0 * rows.len() as f32;
             p.rect_filled(Rect::from_min_max(pos2(l + 9.5, y), pos2(line_right, y + 1.0)), 0.0, gy(0x313131));
             if multi {
-                p.text(pos2(l + 9.5, y + 14.0), Align2::LEFT_CENTER, format!("{} tracks selected", ids.len()), rb(11.0), DIM.c());
+                p.write(pos2(l + 9.5, y + 14.0), Align2::LEFT_CENTER, format!("{} tracks selected", ids.len()), rb(11.0), DIM.c());
             }
         });
         return;
@@ -1964,7 +1965,7 @@ pub fn info_panel(app: &mut App, ui: &mut Ui, r: Rect) {
                         ui.painter().image(tex.id(), Rect::from_center_size(ar.center(), ts * scale), Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
                     }
                     None => {
-                        ui.painter().text(ar.center(), Align2::CENTER_CENTER, if art.is_empty() { "No Artwork" } else { "Artwork File Not Found" }, FontId::proportional(11.5), DIM.c());
+                        ui.painter().write(ar.center(), Align2::CENTER_CENTER, if art.is_empty() { "No Artwork" } else { "Artwork File Not Found" }, FontId::proportional(11.5), DIM.c());
                     }
                 }
                 ui.add_space(6.0);
@@ -2107,7 +2108,7 @@ fn missing_file_manager(app: &mut App, ctx: &egui::Context) {
         let table = Rect::from_min_max(pos2(r.min.x + 4.0, r.min.y + 4.5), pos2(r.max.x - 4.0, r.min.y + 453.5));
         p.rect_filled(table, 0.0, BG);
         let font = rb(MFM_FONT);
-        let loc_w = missing.iter().map(|t| p.layout_no_wrap(t.path.clone(), font.clone(), WHITE.c()).size().x).fold(0.0, f32::max);
+        let loc_w = missing.iter().map(|t| p.measure(t.path.clone(), font.clone(), WHITE.c()).size().x).fold(0.0, f32::max);
         let content_w = (360.0 + loc_w + 16.0).max(table.width());
         let mut tui = ui.new_child(egui::UiBuilder::new().max_rect(table).id_salt("mfm_table"));
         tui.set_clip_rect(table);
@@ -2126,7 +2127,7 @@ fn missing_file_manager(app: &mut App, ctx: &egui::Context) {
                 if i > 0 {
                     ui.painter().rect_filled(Rect::from_min_max(pos2(x - 1.0, hr.min.y), pos2(x, hr.max.y)), 0.0, BG);
                 }
-                ui.painter().text(pos2(x + 7.0, hr.center().y), Align2::LEFT_CENTER, *label, font.clone(), DIM.c());
+                ui.painter().write(pos2(x + 7.0, hr.center().y), Align2::LEFT_CENTER, *label, font.clone(), DIM.c());
                 x += cw;
             }
             egui::ScrollArea::vertical().id_salt("mfm_rows").auto_shrink([false, false]).show_rows(ui, 25.0, missing.len(), |ui, range| {
@@ -2147,7 +2148,7 @@ fn missing_file_manager(app: &mut App, ctx: &egui::Context) {
                             ui.painter().rect_filled(Rect::from_min_max(pos2(x - 1.0, rr.min.y), pos2(x, rr.max.y)), 0.0, hex(0x1F3A52));
                         }
                         let cr = Rect::from_min_size(pos2(x, rr.min.y), vec2(*cw - 2.0, rr.height()));
-                        ui.painter().with_clip_rect(cr.intersect(ui.clip_rect())).text(pos2(cr.min.x + 5.0, cr.center().y), Align2::LEFT_CENTER, v, font.clone(), WHITE.c());
+                        ui.painter().with_clip_rect(cr.intersect(ui.clip_rect())).write(pos2(cr.min.x + 5.0, cr.center().y), Align2::LEFT_CENTER, v, font.clone(), WHITE.c());
                         x += cw;
                     }
                     if resp.clicked() {
@@ -2185,9 +2186,9 @@ fn missing_file_manager(app: &mut App, ctx: &egui::Context) {
         bg.context_menu(|ui| search_folders_menu(app, ui));
         // Count, and what is going on.
         let n = missing.len();
-        p.text(pos2(r.max.x - 15.5, r.min.y + 473.0), Align2::RIGHT_CENTER, format!("{n} Track{}", if n == 1 { "" } else { "s" }), font.clone(), gy(0xC8C8C8));
+        p.write(pos2(r.max.x - 15.5, r.min.y + 473.0), Align2::RIGHT_CENTER, format!("{n} Track{}", if n == 1 { "" } else { "s" }), font.clone(), gy(0xC8C8C8));
         if busy {
-            p.text(pos2(r.min.x + 15.0, r.min.y + 473.0), Align2::LEFT_CENTER, "Searching…", font.clone(), DIM.c());
+            p.write(pos2(r.min.x + 15.0, r.min.y + 473.0), Align2::LEFT_CENTER, "Searching…", font.clone(), DIM.c());
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(200));
         }
         let picked: Vec<i64> = missing.iter().map(|t| t.id).filter(|t| app.ext.missing_sel.contains(t)).collect();
@@ -2207,7 +2208,7 @@ fn missing_file_manager(app: &mut App, ctx: &egui::Context) {
             p.rect_filled(br, 2.0, gy(0x000000));
             let (top, foot) = (crate::ui_feel::face_if(&resp, enabled, gy(0x474747), gy(0x525252), gy(0x2E2E2E)), crate::ui_feel::face_if(&resp, enabled, gy(0x3D3D3D), gy(0x484848), gy(0x2E2E2E)));
             kit::vgrad_rect(&p, br.shrink(0.5), top, foot);
-            p.text(br.center(), Align2::CENTER_CENTER, label, font.clone(), if enabled { gy(0xC8C8C8) } else { gy(0x787878) });
+            p.write(br.center(), Align2::CENTER_CENTER, label, font.clone(), if enabled { gy(0xC8C8C8) } else { gy(0x787878) });
             if resp.clicked() {
                 match k {
                     0 => app.auto_relocate(Some(target.clone())),

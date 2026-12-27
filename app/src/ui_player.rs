@@ -4,6 +4,7 @@
 
 use eframe::egui;
 use crate::app::*;
+use crate::c_text::Texts;
 use crate::model::*;
 use crate::theme::*;
 use egui::{pos2, vec2, Align2, Color32, FontId, Pos2, Rect, Response, Sense, Shape, Stroke, Ui};
@@ -12,7 +13,7 @@ pub fn button(ui: &mut Ui, rect: Rect, id: &str, label: &str, fill: Color32, tex
     let r = ui.interact(rect, ui.id().with(id), Sense::click());
     let f = crate::ui_feel::face(&r, fill, lighten(fill), fill.gamma_multiply(0.7));
     ui.painter().rect_filled(rect, 3.0, f);
-    ui.painter().text(rect.center(), Align2::CENTER_CENTER, label, FontId::proportional(size), text);
+    ui.painter().write(rect.center(), Align2::CENTER_CENTER, label, FontId::proportional(size), text);
     r
 }
 
@@ -81,7 +82,7 @@ pub(crate) fn cue_button_face_t(p: &egui::Painter, c: Pos2, dia: f32, lit: bool,
     crate::icons_player::ring(p, c, 17.25 * k, 1.5 * k, if lit { CUE_ORANGE } else { hex(0x785C28) });
     let face = crate::motion::mix((if loaded { BTN } else { BG2 }).c(), gy(0x2E2E2E), hovered);
     p.circle_filled(c, 15.0 * k, crate::motion::mix(face, gy(0x161616), 0.6 * pressed));
-    p.text(c - vec2(0.0, 0.25), Align2::CENTER_CENTER, "CUE", caps(9.0 * k), if loaded { WHITE.c() } else { gy(0x323232) });
+    p.write(c - vec2(0.0, 0.25), Align2::CENTER_CENTER, "CUE", caps(9.0 * k), if loaded { WHITE.c() } else { gy(0x323232) });
 }
 
 /// The round PLAY button on the same grid: stopped, a 40 % green ring and a grey triangle;
@@ -140,7 +141,7 @@ pub fn player_panel(app: &mut App, ui: &mut Ui) {
     let bj_label = crate::player_ext::jump_label(bj, app.prefs.beat_jump_bars);
     let r = tip(ui.interact(bj_rect, ui.id().with("bjsize"), Sense::click()), app, "Select the beat/bar length jumping from the current position.");
     p.rect_filled(bj_rect, 0.0, crate::ui_feel::hl(&r, BTN.c(), lighten(BTN.c())));
-    p.text(pos2(bj_rect.center().x, ly + 106.2), Align2::CENTER_CENTER, bj_label, bold(9.0), WHITE.c());
+    p.write(pos2(bj_rect.center().x, ly + 106.2), Align2::CENTER_CENTER, bj_label, bold(9.0), WHITE.c());
     crate::icons_player::chevron_down(&p, pos2(lx + 40.75, ly + 118.0), 1.0, WHITE.c());
     crate::ui_browser::dropdown(ui, &r, "bjpop", |ui: &mut Ui| {
         crate::ui_player2::jump_size_menu(app, ui);
@@ -205,9 +206,9 @@ pub fn player_panel(app: &mut App, ui: &mut Ui) {
         // The title starts at x 156.5 (rekordbox puts a streaming service's mark before it,
         // which moves it to 179; local files have none).
         let clip = p.with_clip_rect(Rect::from_min_max(pos2(sx(main, 156.5), my), pos2(x_artist - 8.0, my + 21.0)));
-        clip.text(pos2(sx(main, 156.5), my + HDR_TITLE_Y), Align2::LEFT_CENTER, t.display_title(), caps(16.2), WHITE.c());
+        clip.write(pos2(sx(main, 156.5), my + HDR_TITLE_Y), Align2::LEFT_CENTER, t.display_title(), caps(16.2), WHITE.c());
         let clip = p.with_clip_rect(Rect::from_min_max(pos2(x_artist, my), pos2(x_time - 8.0, my + 21.0)));
-        clip.text(pos2(x_artist + 16.5, my + HDR_TEXT_Y), Align2::LEFT_CENTER, &t.artist, FontId::proportional(12.25), HDR_GREY.c());
+        clip.write(pos2(x_artist + 16.5, my + HDR_TEXT_Y), Align2::LEFT_CENTER, &t.artist, FontId::proportional(12.25), HDR_GREY.c());
     }
     for x in [x_artist, x_time, x_key, x_bpm] {
         div(x);
@@ -218,21 +219,21 @@ pub fn player_panel(app: &mut App, ui: &mut Ui) {
     let (big, small) = split_time(if loaded { remain } else { 0.0 });
     let (c1, c2) = if app.prefs.time_remain { (bright_t, dim_t) } else { (dim_t, bright_t) };
     // Remaining time from x = 1032, elapsed from 1100.5; tenths in a smaller size on the same baseline.
-    let tr = p.text(pos2(x_time + 20.5, my + HDR_TIME_Y), Align2::LEFT_CENTER, format!("-{big}"), FontId::proportional(15.0), c1);
-    p.text(pos2(tr.max.x, my + HDR_TIME_Y + 1.4), Align2::LEFT_CENTER, format!(".{small}"), FontId::proportional(11.5), c1);
+    let tr = p.write(pos2(x_time + 20.5, my + HDR_TIME_Y), Align2::LEFT_CENTER, format!("-{big}"), FontId::proportional(15.0), c1);
+    p.write(pos2(tr.max.x, my + HDR_TIME_Y + 1.4), Align2::LEFT_CENTER, format!(".{small}"), FontId::proportional(11.5), c1);
     let (big2, small2) = split_time(if loaded { pos } else { 0.0 });
-    let er = p.text(pos2(x_time + 89.0, my + HDR_TIME_Y), Align2::LEFT_CENTER, &big2, FontId::proportional(15.0), c2);
-    p.text(pos2(er.max.x, my + HDR_TIME_Y + 1.4), Align2::LEFT_CENTER, format!(".{small2}"), FontId::proportional(11.5), c2);
+    let er = p.write(pos2(x_time + 89.0, my + HDR_TIME_Y), Align2::LEFT_CENTER, &big2, FontId::proportional(15.0), c2);
+    p.write(pos2(er.max.x, my + HDR_TIME_Y + 1.4), Align2::LEFT_CENTER, format!(".{small2}"), FontId::proportional(11.5), c2);
     let time_hit = ui.interact(Rect::from_min_max(pos2(x_time, my), pos2(x_key, my + 21.0)), ui.id().with("timesw"), Sense::click());
     if tip(time_hit, app, "Switch Time/Remain").clicked() {
         app.prefs.time_remain = !app.prefs.time_remain;
     }
     if let Some(t) = &track {
-        p.text(pos2((x_key + x_bpm) / 2.0 + 0.5, my + HDR_TEXT_Y - 0.5), Align2::CENTER_CENTER, t.key_label(app.prefs.key_alnum), FontId::proportional(13.0), WHITE.c());
+        p.write(pos2((x_key + x_bpm) / 2.0 + 0.5, my + HDR_TEXT_Y - 0.5), Align2::CENTER_CENTER, t.key_label(app.prefs.key_alnum), FontId::proportional(13.0), WHITE.c());
     }
     if loaded {
         let b = app.current_bpm();
-        p.text(pos2(sx(main, 1263.0), my + HDR_TEXT_Y - 0.5), Align2::CENTER_CENTER, if b > 0.0 { format!("{b:.2}") } else { "--.--".into() }, FontId::proportional(13.0), WHITE.c());
+        p.write(pos2(sx(main, 1263.0), my + HDR_TEXT_Y - 0.5), Align2::CENTER_CENTER, if b > 0.0 { format!("{b:.2}") } else { "--.--".into() }, FontId::proportional(13.0), WHITE.c());
     }
 
     // ---------------- artwork: a 48 pt box at x 95, y 11; the picture keeps its shape inside it
@@ -350,7 +351,7 @@ pub(crate) fn draw_overview(app: &mut App, ui: &mut Ui, r: Rect, pos: f64) {
     if let Some(w) = app.deck.wave.as_ref() {
         crate::ui_wave::overview(&p, &app.deck, w, app.prefs.wave_color, r.min.x - 0.5, r.width() + 0.5, r.min.y + 2.0 + full_h, full_h, (pos / dur) as f32);
     } else if app.deck.track.is_some() {
-        p.text(r.center(), Align2::CENTER_CENTER, "Analyzing…", FontId::proportional(11.0), DIM.c());
+        p.write(r.center(), Align2::CENTER_CENTER, "Analyzing…", FontId::proportional(11.0), DIM.c());
     }
     // Separation progress: rekordbox's thin blue line under the overview, from the start of
     // the track to where the parts are ready.
@@ -426,7 +427,7 @@ pub(crate) fn draw_overview(app: &mut App, ui: &mut Ui, r: Rect, pos: f64) {
                 p.line_segment([pos2(x, r.min.y), pos2(x, base)], Stroke::new(1.0_f32, col));
                 let lr = Rect::from_min_size(pos2(x - 5.5, r.min.y), vec2(12.0, 11.0));
                 p.rect_filled(lr, 0.0, col);
-                p.text(lr.center() + vec2(-0.25, 0.0), Align2::CENTER_CENTER, ((b'A' + c.slot as u8) as char).to_string(), FontId::proportional(10.0), Color32::BLACK);
+                p.write(lr.center() + vec2(-0.25, 0.0), Align2::CENTER_CENTER, ((b'A' + c.slot as u8) as char).to_string(), FontId::proportional(10.0), Color32::BLACK);
             }
         }
         // playhead: a 1 pt white line from under the letters to 12 pt under the baseline
@@ -525,7 +526,7 @@ pub(crate) fn draw_detail_at(app: &mut App, ui: &mut Ui, r: Rect, pos: f64, cx_o
             p.line_segment([pos2(x, r.min.y), pos2(x, r.max.y)], Stroke::new(2.0_f32, LOOP));
             let tag = Rect::from_min_size(pos2(if adj == 1 { x } else { x - 26.0 }, r.max.y - 13.0), vec2(26.0, 13.0));
             p.rect_filled(tag, 0.0, LOOP);
-            p.text(tag.center(), Align2::CENTER_CENTER, if adj == 1 { "IN" } else { "OUT" }, bold(8.5), Color32::BLACK);
+            p.write(tag.center(), Align2::CENTER_CENTER, if adj == 1 { "IN" } else { "OUT" }, bold(8.5), Color32::BLACK);
         }
     }
     for c in &app.deck.cues {
@@ -571,7 +572,7 @@ pub(crate) fn draw_detail_at(app: &mut App, ui: &mut Ui, r: Rect, pos: f64, cx_o
             vertical: false, half: half_wave, down: flip, full, duration: dur, pps: px_per_s, zero,
         });
     } else if app.deck.track.is_some() {
-        p.text(r.center() + vec2(60.0, 0.0), Align2::LEFT_CENTER, if app.deck.loading.is_some() { "Loading…" } else { "Analyzing…" }, FontId::proportional(12.0), fixed(0x969696).c());
+        p.write(r.center() + vec2(60.0, 0.0), Align2::LEFT_CENTER, if app.deck.loading.is_some() { "Loading…" } else { "Analyzing…" }, FontId::proportional(12.0), fixed(0x969696).c());
     }
     // Preferences > View: vocal positions and phrases on the enlarged waveform. Vocals are a
     // thin band just inside the beat marks; phrases a band along the other edge, each with
@@ -613,7 +614,7 @@ pub(crate) fn draw_detail_at(app: &mut App, ui: &mut Ui, r: Rect, pos: f64, cx_o
                 let name = crate::phrase::label(st.mood, ph.kind);
                 let tag = Rect::from_min_size(pos2(x0 + 1.0, if half_mode { fy(r.max.y - 9.0) - if flip { 0.0 } else { 5.5 } } else { r.max.y - 16.0 }), vec2(name.len() as f32 * 5.2 + 7.0, 11.0));
                 p.rect_filled(tag, 1.0, col);
-                p.text(tag.center(), Align2::CENTER_CENTER, name, FontId::proportional(8.5), Color32::BLACK);
+                p.write(tag.center(), Align2::CENTER_CENTER, name, FontId::proportional(8.5), Color32::BLACK);
             }
         }
     }
@@ -671,7 +672,7 @@ pub(crate) fn draw_detail_at(app: &mut App, ui: &mut Ui, r: Rect, pos: f64, cx_o
             (mode, _) => crate::player_ext::beat_count_label(&app.deck.beats, &mem, pos, mode),
         };
         let ly = if half_mode { fy(r.min.y + 6.5) } else { r.min.y - 10.2 };
-        p.text(pos2(cx - 2.0, ly), Align2::RIGHT_CENTER, label, bold(14.0), BEAT_BLUE.c());
+        p.write(pos2(cx - 2.0, ly), Align2::RIGHT_CENTER, label, bold(14.0), BEAT_BLUE.c());
     }
     // cues
     for c in &app.deck.cues {
@@ -686,7 +687,7 @@ pub(crate) fn draw_detail_at(app: &mut App, ui: &mut Ui, r: Rect, pos: f64, cx_o
             p.line_segment([pos2(x, r.min.y), pos2(x, r.max.y)], Stroke::new(1.0_f32, col));
             let lr = if half_mode { Rect::from_center_size(pos2(x, fy(r.min.y - 6.0)), vec2(11.0, 11.0)) } else { Rect::from_min_size(pos2(x - 5.5, r.min.y - 10.5), vec2(11.0, 11.0)) };
             p.rect_filled(lr, 0.0, col);
-            p.text(lr.center(), Align2::CENTER_CENTER, ((b'A' + c.slot as u8) as char).to_string(), FontId::proportional(10.0), Color32::BLACK);
+            p.write(lr.center(), Align2::CENTER_CENTER, ((b'A' + c.slot as u8) as char).to_string(), FontId::proportional(10.0), Color32::BLACK);
         } else {
             let col = if c.color > 0 { label_color(c.color) } else { BAR_RED };
             if half_mode {
@@ -893,7 +894,7 @@ fn control_strip(app: &mut App, ui: &mut Ui, s: Rect, main: Rect) {
                 }
                 None => OFF.c(),
             };
-            p.text(r.center() + vec2(-0.3, -1.1), Align2::CENTER_CENTER, ((b'A' + slot as u8) as char).to_string(), FontId::proportional(13.0), tc);
+            p.write(r.center() + vec2(-0.3, -1.1), Align2::CENTER_CENTER, ((b'A' + slot as u8) as char).to_string(), FontId::proportional(13.0), tc);
             if crate::ui_player::press_fired(ui, &resp) {
                 if ui.input(|i| i.modifiers.shift) {
                     if let Some(c) = &cue {
@@ -1046,7 +1047,7 @@ fn stems_strip(app: &mut App, ui: &mut Ui, s: Rect, main: Rect) {
     // As rekordbox's deck strip (reference set, stems/14 and 30): the mode ("MUTE" or "SOLO")
     // in grey, then one 44 x 17 pt button per part on a 50 pt pitch. A sounding part has its
     // name and a 1 pt outline in its colour; a muted one is grey with no outline.
-    p.text(pos2(sx(main, 438.0), y), Align2::RIGHT_CENTER, if app.prefs.stem_solo { "SOLO" } else { "MUTE" }, FontId::proportional(10.0), gy(0x8C8C8C));
+    p.write(pos2(sx(main, 438.0), y), Align2::RIGHT_CENTER, if app.prefs.stem_solo { "SOLO" } else { "MUTE" }, FontId::proportional(10.0), gy(0x8C8C8C));
     for (i, (label, srcs, col)) in parts.iter().enumerate() {
         let r = at(474.0 + i as f32 * 50.0, 44.0).shrink2(vec2(0.0, 4.5));
         let resp = ui.interact(r, ui.id().with(("stem", i)), Sense::click());
@@ -1055,7 +1056,7 @@ fn stems_strip(app: &mut App, ui: &mut Ui, s: Rect, main: Rect) {
         if lit {
             p.rect_stroke(r, 1.0, Stroke::new(1.0_f32, *col), egui::StrokeKind::Inside);
         }
-        p.text(r.center(), Align2::CENTER_CENTER, *label, FontId::proportional(10.0), if lit { *col } else { gy(0x8C8C8C) });
+        p.write(r.center(), Align2::CENTER_CENTER, *label, FontId::proportional(10.0), if lit { *col } else { gy(0x8C8C8C) });
         let resp = resp.on_hover_text(format!("STEM MUTE ({label}):\nThe {label} Stem is output when set to on. The {label} Stem is muted when set to off."));
         if resp.clicked() && loaded {
             // MUTE or SOLO, as chosen in Preferences > STEMS > ACTIVE STEM Setting.
@@ -1082,7 +1083,7 @@ fn stems_strip(app: &mut App, ui: &mut Ui, s: Rect, main: Rect) {
     } else {
         format!("Not separated yet. Model: {model}.")
     };
-    p.text(pos2(sx(main, 700.0), y), Align2::LEFT_CENTER, status, FontId::proportional(11.5), if app.stem.error.is_some() { CAUTION_TX } else { DIM2.c() });
+    p.write(pos2(sx(main, 700.0), y), Align2::LEFT_CENTER, status, FontId::proportional(11.5), if app.stem.error.is_some() { CAUTION_TX } else { DIM2.c() });
     // Where the model comes from and its licence, on hover over the status line.
     if let Some(m) = app.stem.model.as_deref().and_then(crate::stems::spec) {
         let sr = Rect::from_min_size(pos2(sx(main, 700.0), y - 9.0), vec2(360.0, 18.0));
@@ -1112,7 +1113,7 @@ fn stems_strip(app: &mut App, ui: &mut Ui, s: Rect, main: Rect) {
 pub(crate) fn bold_button(ui: &mut Ui, rect: Rect, id: &str, label: &str) -> Response {
     let r = ui.interact(rect, ui.id().with(id), Sense::click());
     ui.painter().rect_filled(rect, 2.0, crate::ui_feel::face(&r, BTN.c(), lighten(BTN.c()), BG2.c()));
-    ui.painter().text(rect.center(), Align2::CENTER_CENTER, label, caps(8.8), WHITE.c());
+    ui.painter().write(rect.center(), Align2::CENTER_CENTER, label, caps(8.8), WHITE.c());
     r
 }
 
@@ -1120,7 +1121,7 @@ pub(crate) fn bold_button(ui: &mut Ui, rect: Rect, id: &str, label: &str) -> Res
 fn tab_button(ui: &mut Ui, rect: Rect, id: &str, label: &str, active: bool) -> Response {
     let r = ui.interact(rect, ui.id().with(id), Sense::click());
     ui.painter().rect_filled(rect, 0.0, if active { BG2 } else { BG });
-    ui.painter().text(rect.center() + vec2(0.0, -0.25), Align2::CENTER_CENTER, label, caps(8.8), WHITE.c());
+    ui.painter().write(rect.center() + vec2(0.0, -0.25), Align2::CENTER_CENTER, label, caps(8.8), WHITE.c());
     r
 }
 
@@ -1133,7 +1134,7 @@ pub(crate) fn seg_button(ui: &mut Ui, rect: Rect, id: &str, label: &str, on: boo
     if lit < 1.0 {
         ui.painter().rect_stroke(rect, 2.0, Stroke::new(1.0_f32, crate::motion::fade(OFF.c(), 1.0 - lit)), egui::StrokeKind::Inside);
     }
-    ui.painter().text(rect.center(), Align2::CENTER_CENTER, label, caps(8.8), WHITE.c());
+    ui.painter().write(rect.center(), Align2::CENTER_CENTER, label, caps(8.8), WHITE.c());
     r
 }
 
@@ -1210,9 +1211,9 @@ pub(crate) fn side_panel(app: &mut App, ui: &mut Ui, r: Rect, g: &PanelGeom) {
                 };
                 let col = if c.color > 0 { label_color(c.color) } else { BAR_RED };
                 tri_up(&p, pos2(rr.min.x + 9.0, rr.center().y - 4.0), 4.0, col);
-                p.text(pos2(rr.min.x + 18.0, rr.center().y), Align2::LEFT_CENTER, cue_time(c.start), FontId::proportional(10.5), WHITE.c());
+                p.write(pos2(rr.min.x + 18.0, rr.center().y), Align2::LEFT_CENTER, cue_time(c.start), FontId::proportional(10.5), WHITE.c());
                 if c.is_loop() {
-                    p.text(pos2(rr.min.x + 82.0, rr.center().y), Align2::LEFT_CENTER, "∞", FontId::proportional(11.0), if c.active_loop { LOOP } else { DIM.c() });
+                    p.write(pos2(rr.min.x + 82.0, rr.center().y), Align2::LEFT_CENTER, "∞", FontId::proportional(11.0), if c.active_loop { LOOP } else { DIM.c() });
                 }
                 let del = Rect::from_center_size(pos2(rr.max.x - 10.0, rr.center().y), vec2(16.0, row_h));
                 if app.deck.editing_comment == Some(c.id) {
@@ -1233,7 +1234,7 @@ pub(crate) fn side_panel(app: &mut App, ui: &mut Ui, r: Rect, g: &PanelGeom) {
                         app.deck.editing_comment = None;
                     }
                 } else {
-                    p.text(pos2(rr.min.x + 96.0, rr.center().y), Align2::LEFT_CENTER, &c.comment, FontId::proportional(10.5), DIM2.c());
+                    p.write(pos2(rr.min.x + 96.0, rr.center().y), Align2::LEFT_CENTER, &c.comment, FontId::proportional(10.5), DIM2.c());
                 }
                 crate::icons_player::cross(&p, pos2(rr.max.x - 10.0, rr.center().y - 0.5), 8.0, 0.9, WHITE.c());
                 let dr = child.interact(del, child.id().with(("memdel", c.id)), Sense::click());
@@ -1301,8 +1302,8 @@ pub(crate) fn side_panel(app: &mut App, ui: &mut Ui, r: Rect, g: &PanelGeom) {
                 match &c {
                     Some(c) => {
                         p.rect_filled(chip, 0.0, hotcue_color(c.color));
-                        p.text(chip.center(), Align2::CENTER_CENTER, &letter, FontId::proportional(10.0), Color32::BLACK);
-                        p.text(pos2(rr.min.x + 31.5, rr.center().y - 0.5), Align2::LEFT_CENTER, fmt_time(c.start, false), FontId::proportional(10.7), WHITE.c());
+                        p.write(chip.center(), Align2::CENTER_CENTER, &letter, FontId::proportional(10.0), Color32::BLACK);
+                        p.write(pos2(rr.min.x + 31.5, rr.center().y - 0.5), Align2::LEFT_CENTER, fmt_time(c.start, false), FontId::proportional(10.7), WHITE.c());
                         let del = Rect::from_center_size(pos2(rr.max.x - 17.0, rr.center().y), vec2(18.0, rr.height()));
                         if app.deck.editing_comment == Some(c.id) {
                             let mut txt = c.comment.clone();
@@ -1322,7 +1323,7 @@ pub(crate) fn side_panel(app: &mut App, ui: &mut Ui, r: Rect, g: &PanelGeom) {
                                 app.deck.editing_comment = None;
                             }
                         } else {
-                            p.text(pos2(rr.min.x + 67.0, rr.center().y - 0.5), Align2::LEFT_CENTER, &c.comment, FontId::proportional(10.7), WHITE.c());
+                            p.write(pos2(rr.min.x + 67.0, rr.center().y - 0.5), Align2::LEFT_CENTER, &c.comment, FontId::proportional(10.7), WHITE.c());
                         }
                         crate::icons_player::cross(&p, pos2(rr.max.x - 17.0, rr.center().y), 8.0, 1.0, WHITE.c());
                         if child.interact(del, child.id().with(("hcdel", slot)), Sense::click()).clicked() {
@@ -1344,7 +1345,7 @@ pub(crate) fn side_panel(app: &mut App, ui: &mut Ui, r: Rect, g: &PanelGeom) {
                     }
                     None => {
                         // An empty slot shows only its letter, in grey.
-                        p.text(chip.center() + vec2(0.0, -0.5), Align2::CENTER_CENTER, &letter, FontId::proportional(11.0), OFF.c());
+                        p.write(chip.center() + vec2(0.0, -0.5), Align2::CENTER_CENTER, &letter, FontId::proportional(11.0), OFF.c());
                     }
                 }
             }
@@ -1402,7 +1403,7 @@ pub(crate) fn info_panel(app: &mut App, ui: &mut Ui, r: Rect) {
         }
     } else if t.color > 0 {
         p.rect_filled(Rect::from_min_size(pos2(x0 + 10.0, y0 + 41.0), vec2(12.0, 12.0)), 2.0, label_color(t.color));
-        p.text(pos2(x0 + 28.0, y0 + 47.0), Align2::LEFT_CENTER, app.prefs.color_name(t.color), FontId::proportional(11.0), DIM2.c());
+        p.write(pos2(x0 + 28.0, y0 + 47.0), Align2::LEFT_CENTER, app.prefs.color_name(t.color), FontId::proportional(11.0), DIM2.c());
     }
     // Comment: the bubble mark and the text.
     crate::icons_player::bubble(&p, pos2(x0 + 10.0, y0 + 72.0), DIM.c());
@@ -1417,12 +1418,12 @@ pub(crate) fn info_panel(app: &mut App, ui: &mut Ui, r: Rect) {
     }
     let tags = app.tag_text(id);
     if !tags.is_empty() {
-        p.with_clip_rect(sheet).text(pos2(x0 + 10.0, y0 + 126.0), Align2::LEFT_CENTER, tags, FontId::proportional(10.5), DIM2.c());
+        p.with_clip_rect(sheet).write(pos2(x0 + 10.0, y0 + 126.0), Align2::LEFT_CENTER, tags, FontId::proportional(10.5), DIM2.c());
     }
     let fmt_a = crate::ui_feel::hover_rect(ui, ui.id().with("feel_infofmt"), sheet, true);
     if fmt_a > 0.0 {
         // The file's format, shown while the pointer is over the panel.
-        p.text(pos2(x0 + 10.0, r.max.y - 12.0), Align2::LEFT_CENTER, format!("{} · {} kbps · {} Hz", t.file_type.to_uppercase(), t.bitrate, t.sample_rate), FontId::proportional(10.0), crate::motion::fade(OFF.c(), fmt_a));
+        p.write(pos2(x0 + 10.0, r.max.y - 12.0), Align2::LEFT_CENTER, format!("{} · {} kbps · {} Hz", t.file_type.to_uppercase(), t.bitrate, t.sample_rate), FontId::proportional(10.0), crate::motion::fade(OFF.c(), fmt_a));
     }
 }
 

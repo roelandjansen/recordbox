@@ -4,6 +4,7 @@
 
 use crate::analysis::BPM_RANGES;
 use crate::app::*;
+use crate::c_text::Texts;
 use crate::export::settings::{SettingFile, DEV_OVERVIEW_TYPE, DEV_WAVEFORM_COLOR, DEV_WAVEFORM_POSITION};
 use crate::prefs_ext::{ACTIONS, ACTION_CATEGORIES};
 use crate::theme::*;
@@ -315,7 +316,7 @@ pub(crate) fn side_icon_drawn(p: &egui::Painter, o: egui::Pos2, page: u8, c: Col
         // Keyboard: a key cap with an A.
         3 => {
             p.rect_filled(Rect::from_min_max(at(7.66, 7.40), at(23.10, 22.83)), 1.29, c);
-            p.text(at(15.38, 15.3), egui::Align2::CENTER_CENTER, "A", inter_bold(10.6), bg);
+            p.write(at(15.38, 15.3), egui::Align2::CENTER_CENTER, "A", inter_bold(10.6), bg);
         }
         // PLAN: a disc with two quarter arcs cut out.
         100 => {
@@ -1150,7 +1151,7 @@ fn dual_list(app: &mut App, ui: &mut Ui, is_cat: bool) {
         if selected {
             ui.painter().rect_filled(r, 0.0, PBLUE);
         }
-        ui.painter().text(pos2(r.min.x + 6.0, r.center().y), egui::Align2::LEFT_CENTER, name.to_uppercase(), inter(13.0), if greyed { OFF.c() } else { WHITE.c() });
+        ui.painter().write(pos2(r.min.x + 6.0, r.center().y), egui::Align2::LEFT_CENTER, name.to_uppercase(), inter(13.0), if greyed { OFF.c() } else { WHITE.c() });
         resp.clicked()
     };
     // The card and everything in it at the original's coordinates (628 x 484 pt).
@@ -1160,8 +1161,8 @@ fn dual_list(app: &mut App, ui: &mut Ui, is_cat: bool) {
     let at = |x: f32, y: f32| pos2(card.min.x + x, card.min.y + y);
     let left = Rect::from_min_max(at(20.0, 54.0), at(284.0, 464.0));
     let right = Rect::from_min_max(at(344.0, 54.0), at(608.0, 441.0));
-    ui.painter().text(pos2(left.center().x, card.min.y + 29.5), egui::Align2::CENTER_CENTER, if is_cat { "Inactive Categories" } else { "Inactive Sort Options" }, inter_bold(14.0), WHITE.c());
-    ui.painter().text(pos2(right.center().x, card.min.y + 30.75), egui::Align2::CENTER_CENTER, if is_cat { "Active Categories" } else { "Active Sort Options" }, inter_bold(15.75), WHITE.c());
+    ui.painter().write(pos2(left.center().x, card.min.y + 29.5), egui::Align2::CENTER_CENTER, if is_cat { "Inactive Categories" } else { "Inactive Sort Options" }, inter_bold(14.0), WHITE.c());
+    ui.painter().write(pos2(right.center().x, card.min.y + 30.75), egui::Align2::CENTER_CENTER, if is_cat { "Active Categories" } else { "Active Sort Options" }, inter_bold(15.75), WHITE.c());
     ui.painter().rect_filled(left, 0.0, BG);
     ui.painter().rect_filled(right, 0.0, BG);
     let list = |ui: &mut Ui, r: Rect, salt: &str, add: &mut dyn FnMut(&mut Ui)| {

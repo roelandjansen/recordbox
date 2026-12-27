@@ -10,6 +10,7 @@
 //! points; "player" coordinates start just under the 28 pt top bar.
 
 use crate::app::*;
+use crate::c_text::Texts;
 use crate::model::*;
 use crate::theme::*;
 use crate::ui_player::{lighten, tip};
@@ -373,7 +374,7 @@ pub(crate) fn capture_drop(app: &mut App, ui: &mut Ui, full: Rect) {
             let g = Rect::from_center_size(pp, vec2(90.0, 22.0));
             let lp = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("capdrag")));
             lp.rect_filled(g, 2.0, Color32::from_rgba_unmultiplied(20, 115, 235, 160));
-            lp.text(g.center(), Align2::CENTER_CENTER, if slicer { "SLICER" } else { "LOOP" }, arial_b(11.0), WHITE.c());
+            lp.write(g.center(), Align2::CENTER_CENTER, if slicer { "SLICER" } else { "LOOP" }, arial_b(11.0), WHITE.c());
             if let Some(pad) = slot_at(pp) {
                 ui.ctx().set_cursor_icon(egui::CursorIcon::Copy);
                 let _ = pad;
@@ -817,7 +818,7 @@ pub(crate) fn overview(app: &mut App, ui: &mut Ui, o: Pos2, w: f32, g: &DeckGeo,
     if let Some(wv) = app.deck.wave.as_ref() {
         crate::ui_wave::overview(&p, &app.deck, wv, app.prefs.wave_color, x0, width, base, full_h, (pos / dur) as f32);
     } else if app.deck.track.is_some() {
-        p.text(pos2((x0 + x1) / 2.0, base - full_h / 2.0), Align2::CENTER_CENTER, "Analyzing…", FontId::proportional(11.0), DIM.c());
+        p.write(pos2((x0 + x1) / 2.0, base - full_h / 2.0), Align2::CENTER_CENTER, "Analyzing…", FontId::proportional(11.0), DIM.c());
     }
     // Separation progress: rekordbox's thin blue line under the waveform.
     if let (Some((sid, pr)), Some(tid)) = (app.stem.separating, app.deck.track) {
@@ -860,7 +861,7 @@ pub(crate) fn overview(app: &mut App, ui: &mut Ui, o: Pos2, w: f32, g: &DeckGeo,
                 let col = hex(crate::phrase::color(st.mood, ph.kind));
                 p.rect_filled(r, 0.0, col);
                 if phr > 10.0 && r.width() > 14.0 {
-                    p.with_clip_rect(r).text(pos2(r.min.x + 3.0, r.center().y), Align2::LEFT_CENTER, crate::phrase::label(st.mood, ph.kind), arial(11.0), Color32::BLACK);
+                    p.with_clip_rect(r).write(pos2(r.min.x + 3.0, r.center().y), Align2::LEFT_CENTER, crate::phrase::label(st.mood, ph.kind), arial(11.0), Color32::BLACK);
                 }
             }
         }
@@ -890,7 +891,7 @@ pub(crate) fn overview(app: &mut App, ui: &mut Ui, o: Pos2, w: f32, g: &DeckGeo,
                 p.line_segment([pos2(x, top), pos2(x, base)], Stroke::new(1.0_f32, col));
                 let lr = Rect::from_min_size(pos2(x - 5.0, top), vec2(10.0, 9.0));
                 p.rect_filled(lr, 0.0, col);
-                p.text(lr.center(), Align2::CENTER_CENTER, ((b'A' + c.slot as u8) as char).to_string(), arial_b(10.0), Color32::BLACK);
+                p.write(lr.center(), Align2::CENTER_CENTER, ((b'A' + c.slot as u8) as char).to_string(), arial_b(10.0), Color32::BLACK);
             }
         }
         // Playhead: a 1 pt line over the waveform's height.
@@ -973,7 +974,7 @@ pub(crate) fn grid_panel(app: &mut App, ui: &mut Ui, area: Rect, n: u8, right: b
     let at = |x: f32, y: f32, w: f32, h: f32| Rect::from_min_size(area.min + vec2(x0 + x, y0 + y), vec2(w, h));
     let grey = gy(0x969696);
     let label = |p: &Painter, r: Rect, t: &str| {
-        p.text(pos2(r.min.x, r.center().y), Align2::LEFT_CENTER, t, arial(12.0 * 0.87), grey);
+        p.write(pos2(r.min.x, r.center().y), Align2::LEFT_CENTER, t, arial(12.0 * 0.87), grey);
     };
     label(&p, at(48.0, 256.0, 80.0, 11.0), "GRID EDIT");
     let enabled = loaded && !locked;
@@ -993,7 +994,7 @@ pub(crate) fn grid_panel(app: &mut App, ui: &mut Ui, area: Rect, n: u8, right: b
     let tb = |ui: &mut Ui, p: &Painter, r: Rect, id: &str, t: &str, on: bool| -> egui::Response {
         let resp = ui.interact(r, ui.id().with(("gridt", n, id)), Sense::click());
         p.rect_filled(r, 2.0, crate::ui_feel::hl_if(&resp, on, gy(0x191919), lighten(gy(0x191919))));
-        p.text(r.center(), Align2::CENTER_CENTER, t, arial(14.0 * 0.87), if on { grey } else { gy(0x505050) });
+        p.write(r.center(), Align2::CENTER_CENTER, t, arial(14.0 * 0.87), if on { grey } else { gy(0x505050) });
         resp
     };
     if tb(ui, &p, at(50.0, 273.0, 50.0, 26.0), "set11", "Set", enabled && has_grid).on_hover_text("Set the 1.1 Bars position to the current position.").clicked() && enabled && has_grid {
@@ -1008,7 +1009,7 @@ pub(crate) fn grid_panel(app: &mut App, ui: &mut Ui, area: Rect, n: u8, right: b
             app.set_gain_db(db, true);
         }
     }
-    p.text(at(50.0, 326.0, 50.0, 9.0).center(), Align2::CENTER_CENTER, "A-GAIN", arial(9.0 * 0.87), grey);
+    p.write(at(50.0, 326.0, 50.0, 9.0).center(), Align2::CENTER_CENTER, "A-GAIN", arial(9.0 * 0.87), grey);
     let pr = at(62.0, 335.0, 26.0, 26.0);
     let playing = app.playing();
     let presp = ui.interact(pr, ui.id().with(("gridplay", n)), Sense::click());
@@ -1133,7 +1134,7 @@ pub(crate) fn grid_panel(app: &mut App, ui: &mut Ui, area: Rect, n: u8, right: b
     let lresp = ui.interact(list_r, ui.id().with(("gridphkind", n)), Sense::click());
     p.rect_filled(list_r, 2.0, gy(0x191919));
     if let Some((mood, kind)) = cur {
-        p.with_clip_rect(list_r.shrink(2.0)).text(pos2(list_r.min.x + 5.0, list_r.center().y), Align2::LEFT_CENTER, crate::phrase::label(mood, kind), arial(12.0 * 0.87), grey);
+        p.with_clip_rect(list_r.shrink(2.0)).write(pos2(list_r.min.x + 5.0, list_r.center().y), Align2::LEFT_CENTER, crate::phrase::label(mood, kind), arial(12.0 * 0.87), grey);
     }
     skin_at(&p, "pullDown.svg", Rect::from_center_size(pos2(list_r.max.x - 9.0, list_r.center().y), vec2(11.0, 10.0)), if has { grey } else { gy(0x505050) });
     if let Some((mood, kind)) = cur {
@@ -1223,7 +1224,7 @@ pub(crate) fn control_strip(app: &mut App, ui: &mut Ui, area: Rect, vertical: bo
                 zoom_step(app, -1);
             }
             let rresp = ui.interact(rst, ui.id().with(("wctl", "rst")), Sense::click());
-            p.text(rst.center(), Align2::CENTER_CENTER, "RST", arial(9.5), WHITE.c());
+            p.write(rst.center(), Align2::CENTER_CENTER, "RST", arial(9.5), WHITE.c());
             if tip(rresp, app, "Reset Zoom").clicked() {
                 zoom_step(app, 0);
             }
@@ -1364,7 +1365,7 @@ pub(crate) fn draw_detail_vertical(app: &mut App, ui: &mut Ui, lane: Rect, pos: 
             duration: dur, pps, zero: f64::from(cy) - pos * pps,
         });
     } else if app.deck.track.is_some() {
-        p.text(pos2(xc, cy + 20.0), Align2::CENTER_CENTER, if app.deck.loading.is_some() { "Loading…" } else { "Analyzing…" }, arial(11.0), DIM.c());
+        p.write(pos2(xc, cy + 20.0), Align2::CENTER_CENTER, if app.deck.loading.is_some() { "Loading…" } else { "Analyzing…" }, arial(11.0), DIM.c());
     }
     // Vocal positions: a thin band just inside the beat marks (left); phrases: a band along
     // the right edge, each with its name at its start.
@@ -1404,7 +1405,7 @@ pub(crate) fn draw_detail_vertical(app: &mut App, ui: &mut Ui, lane: Rect, pos: 
                 let tw = (name.len() as f32 * 5.2 + 7.0).min(xr - xl - 8.0);
                 let tag = Rect::from_min_size(pos2(xr - 4.0 - tw, y0 + 1.0), vec2(tw, 11.0));
                 p.rect_filled(tag, 1.0, col);
-                p.with_clip_rect(tag).text(tag.center(), Align2::CENTER_CENTER, name, FontId::proportional(8.5), Color32::BLACK);
+                p.with_clip_rect(tag).write(tag.center(), Align2::CENTER_CENTER, name, FontId::proportional(8.5), Color32::BLACK);
             }
         }
     }
@@ -1442,7 +1443,7 @@ pub(crate) fn draw_detail_vertical(app: &mut App, ui: &mut Ui, lane: Rect, pos: 
             p.line_segment([pos2(xl, y), pos2(xr, y)], Stroke::new(1.0_f32, col));
             let lr = Rect::from_center_size(pos2(xl + 5.5, y), vec2(11.0, 11.0));
             p.rect_filled(lr, 0.0, col);
-            p.text(lr.center(), Align2::CENTER_CENTER, ((b'A' + c.slot as u8) as char).to_string(), FontId::proportional(10.0), Color32::BLACK);
+            p.write(lr.center(), Align2::CENTER_CENTER, ((b'A' + c.slot as u8) as char).to_string(), FontId::proportional(10.0), Color32::BLACK);
         } else {
             let col = if c.color > 0 { label_color(c.color) } else { BAR_RED };
             p.add(egui::Shape::convex_polygon(vec![pos2(xr - 7.2, y), pos2(xr, y - 6.0), pos2(xr, y + 6.0)], col, Stroke::NONE));
@@ -1609,12 +1610,12 @@ pub(crate) fn h_lane(app: &mut App, ui: &mut Ui, lane: Rect, n: u8) {
                 }
                 let lr = Rect::from_min_size(pos2(x - 5.5, lane.min.y + 1.0), vec2(11.0, 11.0));
                 p.rect_filled(lr, 0.0, hotcue_color(c.color));
-                p.text(lr.center(), Align2::CENTER_CENTER, ((b'A' + c.slot as u8) as char).to_string(), FontId::proportional(10.0), Color32::BLACK);
+                p.write(lr.center(), Align2::CENTER_CENTER, ((b'A' + c.slot as u8) as char).to_string(), FontId::proportional(10.0), Color32::BLACK);
             }
         }
         // The beat count: ends 2 pt left of the playhead, at the top of the lane.
         let label = beat_count_text(app, pos);
-        child.painter().text(pos2(r.center().x - 2.0, lane.min.y + 8.0), Align2::RIGHT_CENTER, label, arial_b(16.4), BEAT_BLUE.c());
+        child.painter().write(pos2(r.center().x - 2.0, lane.min.y + 8.0), Align2::RIGHT_CENTER, label, arial_b(16.4), BEAT_BLUE.c());
     });
 }
 
@@ -1740,11 +1741,11 @@ fn vertical(app: &mut App, ui: &mut Ui) {
         // The beat count under the lane: rekordbox's labels are 64 pt wide at 31 and 153 pt
         // (2 decks), 55 pt wide at 0, 58, 124 and 182 pt (4 decks), 12 pt above the bottom.
         let (lx, lw) = if four { ([0.0, 58.0, 124.0, 182.0][i], 55.0) } else { ([31.0, 153.0][i], 64.0) };
-        p.text(pos2(wa.min.x + lx + lw / 2.0, wa.max.y - 6.5), Align2::CENTER_CENTER, label, arial_b(if four { 8.5 } else { 9.0 }), BEAT_BLUE.c());
+        p.write(pos2(wa.min.x + lx + lw / 2.0, wa.max.y - 6.5), Align2::CENTER_CENTER, label, arial_b(if four { 8.5 } else { 9.0 }), BEAT_BLUE.c());
         if four && (i == 0 || i == 3) {
             // Deck numbers above the outer lanes (the control strip's buttons are over the inner ones).
             let loaded = app.deck_of(*n).track.is_some();
-            p.text(pos2(wa.min.x + if i == 0 { 35.0 } else { 213.0 }, wa.min.y + 9.0), Align2::CENTER_CENTER, format!("{}", n + 1), arial_b(13.0), if loaded { hex(0x969696) } else { hex(0x323232) });
+            p.write(pos2(wa.min.x + if i == 0 { 35.0 } else { 213.0 }, wa.min.y + 9.0), Align2::CENTER_CENTER, format!("{}", n + 1), arial_b(13.0), if loaded { hex(0x969696) } else { hex(0x323232) });
         }
     }
     control_strip(app, ui, wa, true);
@@ -1816,7 +1817,7 @@ pub(crate) fn lane_numbers(app: &App, ui: &Ui, wa: Rect, lanes: &[Rect]) {
         p.rect_filled(Rect::from_min_max(pos2(wa.min.x, lane.min.y), pos2(lane.min.x, lane.max.y)), 0.0, WAVE_BG);
         p.rect_filled(Rect::from_min_max(pos2(lane.max.x, lane.min.y), pos2(wa.max.x, lane.max.y)), 0.0, WAVE_BG);
         for x in [wa.min.x + 6.0, wa.max.x - 6.0] {
-            p.text(pos2(x, lane.center().y), Align2::CENTER_CENTER, format!("{}", n + 1), arial_b(13.0), col);
+            p.write(pos2(x, lane.center().y), Align2::CENTER_CENTER, format!("{}", n + 1), arial_b(13.0), col);
         }
     }
 }
@@ -2035,7 +2036,7 @@ pub(crate) fn link_button(ui: &mut Ui, bar: Rect, last_right: f32) {
     let p = ui.painter().clone();
     let r = Rect::from_min_size(pos2(last_right + 35.0, bar.min.y + 4.0), vec2(40.0, 19.0));
     let resp = ui.interact(r, ui.id().with("ablink"), Sense::click());
-    p.text(pos2(r.center().x + 0.25, bar.min.y + 11.0), Align2::CENTER_CENTER, "LINK", arial_b(14.0), WHITE.c());
+    p.write(pos2(r.center().x + 0.25, bar.min.y + 11.0), Align2::CENTER_CENTER, "LINK", arial_b(14.0), WHITE.c());
     p.rect_filled(Rect::from_min_size(pos2(r.min.x, bar.min.y + 20.0), vec2(40.0, 2.0)), 0.0, gy(0x292929));
     let _ = resp.on_hover_text("Ableton Link: not built in recordbox yet.");
 }
@@ -2051,7 +2052,7 @@ pub(crate) fn top_right(app: &mut App, ui: &mut Ui, bar: Rect) {
         let r = Rect::from_center_size(pos2(rx - 482.0, ty + 16.0), vec2(30.0, 16.0));
         let resp = ui.interact(r, ui.id().with(("top", "PAD")), Sense::click());
         let on = app.pads.editor_open;
-        p.text(pos2(rx - 482.0, ty + 15.75), Align2::CENTER_CENTER, "PAD", arial_b(12.0), if on { WHITE.c() } else { crate::ui_feel::hl(&resp, gy(0x343434), gy(0x8C8C8C)) });
+        p.write(pos2(rx - 482.0, ty + 15.75), Align2::CENTER_CENTER, "PAD", arial_b(12.0), if on { WHITE.c() } else { crate::ui_feel::hl(&resp, gy(0x343434), gy(0x8C8C8C)) });
         if resp.on_hover_text("Open/Close the PAD EDITOR window.").clicked() {
             app.pads.editor_open = !on;
         }
@@ -2070,7 +2071,7 @@ pub(crate) fn top_right_common(app: &mut App, ui: &mut Ui, bar: Rect) {
     let iresp = ui.interact(ir.expand(5.0), ui.id().with("topinfo"), Sense::click());
     if !skin_at(&p, "globalArea_header_info.svg", ir, WHITE.c()) {
         p.circle_filled(ir.center(), 7.0, WHITE);
-        p.text(ir.center(), Align2::CENTER_CENTER, "i", bold(10.0), HEADER.c());
+        p.write(ir.center(), Align2::CENTER_CENTER, "i", bold(10.0), HEADER.c());
     }
     if iresp.on_hover_text("Display information window.").clicked() {
         app.dialogs.about = true;
@@ -2129,7 +2130,7 @@ pub(crate) fn top_right_common(app: &mut App, ui: &mut Ui, bar: Rect) {
     // PREPDECK_SHOT_CLOCK=H:MM fixes the clock so screenshots compare pixel for pixel.
     static FIXED: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
     let now = FIXED.get_or_init(|| std::env::var("PREPDECK_SHOT_CLOCK").ok()).clone().unwrap_or_else(|| chrono::Local::now().format("%-H:%M").to_string());
-    p.text(pos2(rx - 36.25, ty + 14.0), Align2::CENTER_CENTER, now, arial_b(12.5), WHITE.c());
+    p.write(pos2(rx - 36.25, ty + 14.0), Align2::CENTER_CENTER, now, arial_b(12.5), WHITE.c());
 }
 
 /// The share (0..1) of the last second's audio blocks that had to wait for the interface or

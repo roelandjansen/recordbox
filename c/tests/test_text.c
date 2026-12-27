@@ -117,7 +117,7 @@ static void test_picture(struct text *t, int f)
 	letters(t, f, 17, "q", 1);
 	CHECK(text_picture(t).width == 0);
 	// Many sizes, until it is full and starts again.
-	for (float h = 10; h < 200; h++) {
+	for (float h = 10; h < 400; h++) {
 		letters(t, f, h, "ABCDEFGHIJKLMNOPQRSTUVWXYZ", 26);
 		restarted = restarted || text_picture(t).restarted;
 		p = text_picture(t);
@@ -125,6 +125,38 @@ static void test_picture(struct text *t, int f)
 	}
 	CHECK(restarted);
 	CHECK(letters(t, f, 17, "after", 5) == 5);
+}
+
+static void test_wrap(struct text *t, int f)
+{
+	static const char s[] = "some words, and a_long_one_without_a_space\n\nend";
+	struct text_style style = { .family = f, .size = 12 };
+	const struct point one = text_extent(t, 1, &style, s, sizeof(s) - 1);
+
+	for (float w = 1; w < 400; w += 3.3f) {
+		struct point size;
+
+		style.wrap = w;
+		size = text_extent(t, 1, &style, s, sizeof(s) - 1);
+		CHECK(size.y >= one.y && (size.x <= w + 0.5f || w < 15) && size.x > 0);
+		CHECK(w < one.x || (size.x == one.x && size.y == one.y));
+	}
+}
+
+static void test_nearly_full(struct text *t, int f)
+{
+	bool restarted = false;
+	bool emptied = false;
+
+	// With text_begin before each of them the picture never gets full in the middle.
+	for (float h = 10; h < 150; h++) {
+		text_shown(t);
+		text_begin(t);
+		emptied = emptied || text_picture(t).width == TEXT_PICTURE;
+		letters(t, f, h, "ABCDEFGHIJKLM", 13);
+		restarted = restarted || text_picture(t).restarted;
+	}
+	CHECK(emptied && !restarted);
 }
 
 int main(int argc, char **argv)
@@ -145,6 +177,8 @@ int main(int argc, char **argv)
 	test_sizes(t, f);
 	test_broken(t, f);
 	test_picture(t, f);
+	test_wrap(t, f);
+	test_nearly_full(t, f);
 	text_free(t);
 	free(data);
 	printf("%s\n", failures ? "FAILED" : "text: all ok");

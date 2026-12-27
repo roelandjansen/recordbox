@@ -14,6 +14,7 @@
 //! The list's columns and the rows' glyphs are recordbox's own.
 
 use crate::app::*;
+use crate::c_text::Texts;
 use crate::sampler_lib::*;
 use crate::theme::*;
 use crate::ui_browser::{list_font, ROW_H, TREE_FONT};
@@ -97,9 +98,9 @@ fn row(ui: &mut Ui, depth: usize, text: &str, count: Option<usize>, selected: bo
         }
     }
     let right = if count.is_some() { rr.max.x - 62.0 } else { rr.max.x - 4.0 };
-    p.with_clip_rect(Rect::from_min_max(pos2(tx, rr.min.y), pos2(right.max(tx + 20.0), rr.max.y))).text(pos2(tx, cy), Align2::LEFT_CENTER, text, rb(TREE_FONT), WHITE.c());
+    p.with_clip_rect(Rect::from_min_max(pos2(tx, rr.min.y), pos2(right.max(tx + 20.0), rr.max.y))).write(pos2(tx, cy), Align2::LEFT_CENTER, text, rb(TREE_FONT), WHITE.c());
     if let Some(c) = count {
-        p.text(pos2(rr.max.x - 30.5, cy), Align2::RIGHT_CENTER, c.to_string(), rb(TREE_FONT), WHITE.c());
+        p.write(pos2(rr.max.x - 30.5, cy), Align2::RIGHT_CENTER, c.to_string(), rb(TREE_FONT), WHITE.c());
     }
     resp
 }
@@ -295,7 +296,7 @@ pub fn drag_frame(app: &mut App, ctx: &egui::Context) {
         let name = if rows.len() == 1 { rows[0].name.clone() } else { format!("{} samples", rows.len()) };
         let r = Rect::from_min_size(pp + vec2(12.0, 6.0), vec2(8.0 + name.chars().count().min(40) as f32 * 6.5, 18.0));
         lp.rect_filled(r, 3.0, gy(0x2A2A2A));
-        lp.text(r.left_center() + vec2(4.0, 0.0), Align2::LEFT_CENTER, name, FontId::proportional(10.5), WHITE.c());
+        lp.write(r.left_center() + vec2(4.0, 0.0), Align2::LEFT_CENTER, name, FontId::proportional(10.5), WHITE.c());
         ctx.request_repaint();
     }
 }
@@ -312,7 +313,7 @@ pub fn list(app: &mut App, ui: &mut Ui, id: i64) {
     let bar = Rect::from_min_max(pos2(r.min.x, r.min.y + 5.0), pos2(r.max.x, r.min.y + 27.0));
     ui.painter().rect_filled(bar, 0.0, BG2);
     if !app.performance() {
-        ui.painter().text(pos2(bar.min.x + 10.5, bar.center().y), Align2::LEFT_CENTER, "Sampler list is not available in Export mode.", FontId::proportional(11.5), WHITE.c());
+        ui.painter().write(pos2(bar.min.x + 10.5, bar.center().y), Align2::LEFT_CENTER, "Sampler list is not available in Export mode.", FontId::proportional(11.5), WHITE.c());
         return;
     }
     app.smplib_ready();
@@ -326,7 +327,7 @@ pub fn list(app: &mut App, ui: &mut Ui, id: i64) {
     }
     let rows = app.mixx.lib.rows.clone();
     let is_list = id > 0 && app.mixx.lib.lists.iter().any(|l| l.id == id && l.attribute == ATTR_LIST);
-    ui.painter().text(pos2(bar.min.x + 10.5, bar.center().y), Align2::LEFT_CENTER, format!("Sampler › {} ({} {})", view_name(app, id), rows.len(), if rows.len() == 1 { "Track" } else { "Tracks" }), FontId::proportional(11.5), WHITE.c());
+    ui.painter().write(pos2(bar.min.x + 10.5, bar.center().y), Align2::LEFT_CENTER, format!("Sampler › {} ({} {})", view_name(app, id), rows.len(), if rows.len() == 1 { "Track" } else { "Tracks" }), FontId::proportional(11.5), WHITE.c());
     let body = Rect::from_min_max(pos2(r.min.x, bar.max.y + 4.0), r.max);
     let mut bui = ui.new_child(egui::UiBuilder::new().max_rect(body));
     bui.spacing_mut().item_spacing = vec2(0.0, 0.0);
@@ -337,9 +338,9 @@ pub fn list(app: &mut App, ui: &mut Ui, id: i64) {
     let mut x = hr.min.x;
     for (c, w, right) in cols.iter() {
         if *right {
-            bui.painter().text(pos2(x + w - 6.0, hr.center().y), Align2::RIGHT_CENTER, *c, FontId::proportional(11.0), WHITE.c());
+            bui.painter().write(pos2(x + w - 6.0, hr.center().y), Align2::RIGHT_CENTER, *c, FontId::proportional(11.0), WHITE.c());
         } else {
-            bui.painter().text(pos2(x + 5.0, hr.center().y), Align2::LEFT_CENTER, *c, FontId::proportional(11.0), WHITE.c());
+            bui.painter().write(pos2(x + 5.0, hr.center().y), Align2::LEFT_CENTER, *c, FontId::proportional(11.0), WHITE.c());
         }
         bui.painter().line_segment([pos2(x + w - 0.5, hr.min.y + 1.0), pos2(x + w - 0.5, hr.max.y - 1.0)], Stroke::new(1.0_f32, BG));
         x += w;
@@ -388,9 +389,9 @@ pub fn list(app: &mut App, ui: &mut Ui, id: i64) {
                         _ => {}
                     }
                 } else if *right {
-                    p.text(pos2(cr.max.x - 6.0, cr.center().y), Align2::RIGHT_CENTER, v, font.clone(), TEXT.c());
+                    p.write(pos2(cr.max.x - 6.0, cr.center().y), Align2::RIGHT_CENTER, v, font.clone(), TEXT.c());
                 } else {
-                    p.text(pos2(cr.min.x + 6.0, cr.center().y), Align2::LEFT_CENTER, v, font.clone(), TEXT.c());
+                    p.write(pos2(cr.min.x + 6.0, cr.center().y), Align2::LEFT_CENTER, v, font.clone(), TEXT.c());
                 }
                 x += w;
             }

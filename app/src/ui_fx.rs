@@ -14,6 +14,7 @@ mod layout;
 pub(crate) mod release;
 
 use crate::app::*;
+use crate::c_text::Texts;
 use crate::fx::{self, Kind, UnitParams};
 use crate::theme::*;
 use crate::ui_player::{lighten, tip};
@@ -520,7 +521,7 @@ fn small(ui: &mut Ui, r: Rect, id: impl std::hash::Hash, label: &str, lit: bool,
     let resp = ui.interact(r, ui.id().with(id), Sense::click());
     let p = ui.painter();
     p.rect_filled(r, 2.0, if lit { BLUE.c() } else { crate::ui_feel::hl_if(&resp, enabled, gy(0x282828), lighten(BTN.c())) });
-    p.text(r.center(), Align2::CENTER_CENTER, label, caps(9.0), if enabled { WHITE.c() } else { OFF.c() });
+    p.write(r.center(), Align2::CENTER_CENTER, label, caps(9.0), if enabled { WHITE.c() } else { OFF.c() });
     resp
 }
 
@@ -532,7 +533,7 @@ fn choice(ui: &mut Ui, r: Rect, id: impl std::hash::Hash, label: &str, lit: bool
     if !lit {
         p.rect_stroke(r, 2.0, Stroke::new(1.0_f32, OUTLINE), egui::StrokeKind::Inside);
     }
-    p.text(r.center(), Align2::CENTER_CENTER, label, caps(9.0), WHITE.c());
+    p.write(r.center(), Align2::CENTER_CENTER, label, caps(9.0), WHITE.c());
     resp
 }
 
@@ -620,7 +621,7 @@ fn slot(app: &mut App, ui: &mut Ui, u: usize, s: usize, l: Lay, tall: bool) {
     let name_r = slot.name;
     let nresp = ui.interact(name_r, ui.id().with(("fxname", u, s)), Sense::click());
     p.rect_filled(name_r, 2.0, if sp.on { BLUE.c() } else { crate::ui_feel::hl(&nresp, BTN.c(), lighten(BTN.c())) });
-    p.text(name_r.center(), Align2::CENTER_CENTER, fx::name(sp.kind), caps(8.75), WHITE.c());
+    p.write(name_r.center(), Align2::CENTER_CENTER, fx::name(sp.kind), caps(8.75), WHITE.c());
     if tip(nresp, app, "Turns the effect on/off.").clicked() {
         let f = &mut app.px.fx[u].params;
         if single { f.one.on = !sp.on } else { f.slots[s].on = !sp.on }
@@ -652,8 +653,8 @@ fn slot(app: &mut App, ui: &mut Ui, u: usize, s: usize, l: Lay, tall: bool) {
     let (table, _, percent) = fx::beat_table(sp.kind);
     if let Some((level, beat)) = slot.captions {
         let text = if table.is_empty() { "" } else if percent { "%" } else { "BEAT" };
-        p.text(level.center(), Align2::CENTER_CENTER, "L/D", caps(8.0), WHITE.c());
-        p.text(beat.center(), Align2::CENTER_CENTER, text, caps(8.0), WHITE.c());
+        p.write(level.center(), Align2::CENTER_CENTER, "L/D", caps(8.0), WHITE.c());
+        p.write(beat.center(), Align2::CENTER_CENTER, text, caps(8.0), WHITE.c());
     }
     let idx = if single { app.px.fx[u].one_idx } else { app.px.fx[u].idx[s] }.min(table.len().saturating_sub(1));
     let (can_down, can_up) = (idx > 0, idx + 1 < table.len());
@@ -662,7 +663,7 @@ fn slot(app: &mut App, ui: &mut Ui, u: usize, s: usize, l: Lay, tall: bool) {
     if down.clicked() && can_down {
         app.px.fx[u].set_index(s, idx - 1);
     }
-    p.text(slot.value.center(), Align2::CENTER_CENTER, fx::value_text(sp.kind, sp.value), bold(9.0), if table.is_empty() { OFF.c() } else { WHITE.c() });
+    p.write(slot.value.center(), Align2::CENTER_CENTER, fx::value_text(sp.kind, sp.value), bold(9.0), if table.is_empty() { OFF.c() } else { WHITE.c() });
     let up = ui.interact(slot.up, ui.id().with(("fxup", u, s)), Sense::click());
     crate::icons_player::chevron_right(&p, pos2(up.rect.min.x + 6.0, up.rect.center().y), 1.15, if can_up { ARROW } else { ARROW_OFF });
     if up.clicked() && can_up {
@@ -697,7 +698,7 @@ fn single_controls(app: &mut App, ui: &mut Ui, u: usize, l: Lay, tall: bool) {
                 app.px.fx[u].params.one.knob[k] = v;
             }
             let shown = v.unwrap_or(sp.knob[k]);
-            p.text(lr.center(), Align2::CENTER_CENTER, if active { fx::single_knob_text(sp.kind, k, shown) } else { label.to_string() }, caps(8.0), WHITE.c());
+            p.write(lr.center(), Align2::CENTER_CENTER, if active { fx::single_knob_text(sp.kind, k, shown) } else { label.to_string() }, caps(8.0), WHITE.c());
         }
         let label = labels[2 + k];
         if label.is_empty() {
@@ -711,7 +712,7 @@ fn single_controls(app: &mut App, ui: &mut Ui, u: usize, l: Lay, tall: bool) {
         r.max.x -= 2.0;
         let resp = ui.interact(r, ui.id().with(("fxbtn", u, k)), Sense::click());
         p.rect_filled(r, 2.0, if sp.btn[k] { BLUE.c() } else { crate::ui_feel::hl(&resp, BTN.c(), lighten(BTN.c())) });
-        p.text(r.center(), Align2::CENTER_CENTER, label, caps(8.0), WHITE.c());
+        p.write(r.center(), Align2::CENTER_CENTER, label, caps(8.0), WHITE.c());
         if resp.clicked() {
             app.px.fx[u].params.one.btn[k] = !sp.btn[k];
         }
@@ -762,7 +763,7 @@ pub fn panel(app: &mut App, ui: &mut Ui, r: Rect) {
     }
     for (u, l) in row.units.into_iter().enumerate() {
         let title_y = if tall { 38.0 } else { 12.0 };
-        p.text(pos2(l.x0 + 10.5, l.y0 + title_y), Align2::LEFT_CENTER, format!("FX{}", u + 1), bold(12.5), gy(0x8C8C8C));
+        p.write(pos2(l.x0 + 10.5, l.y0 + title_y), Align2::LEFT_CENTER, format!("FX{}", u + 1), bold(12.5), gy(0x8C8C8C));
         // Assign: decks, the sampler (S) and the master (M alone, as in rekordbox: lighting M
         // clears the others, lighting another clears M). Decks 3 and 4 exist in the 4-deck
         // layout.
@@ -821,7 +822,7 @@ fn release_controls(ui: &mut Ui, control: &mut release::Control, u: usize, rl: L
     p.rect_filled(rel_r, 2.0, gy(0x1E1E1E));
     let pa = if held { 1.0 } else { crate::ui_feel::press(&rresp) };
     p.rect_stroke(rel_r, 2.0, Stroke::new(1.0_f32, crate::motion::mix(OUTLINE.into(), BLUE.c(), pa)), egui::StrokeKind::Inside);
-    p.text(rel_r.center(), Align2::CENTER_CENTER, fx::RELEASE[rk].0, caps(8.75), crate::motion::mix(WHITE.c(), hex(0x3C8CFF), pa));
+    p.write(rel_r.center(), Align2::CENTER_CENTER, fx::RELEASE[rk].0, caps(8.75), crate::motion::mix(WHITE.c(), hex(0x3C8CFF), pa));
     let ridx = control.index();
     let _ = rresp.on_hover_text(if master_release { "MASTER RELEASE FX: on while the button is held." } else { "RELEASE FX: on while the button is held." });
     let mut lr = rl.r(81.0, top, 16.0, 18.0).shrink2(vec2(0.0, 0.5));
@@ -842,7 +843,7 @@ fn release_controls(ui: &mut Ui, control: &mut release::Control, u: usize, rl: L
     if rd.clicked() && ridx > 0 {
         control.step(-1);
     }
-    p.text(rl.r(22.0, beat, 56.0, 16.0).center() - vec2(0.0, 0.5), Align2::CENTER_CENTER, fx::beat_text(fx::RELEASE_BEATS[ridx], false), bold(8.5), WHITE.c());
+    p.write(rl.r(22.0, beat, 56.0, 16.0).center() - vec2(0.0, 0.5), Align2::CENTER_CENTER, fx::beat_text(fx::RELEASE_BEATS[ridx], false), bold(8.5), WHITE.c());
     let ru = ui.interact(rl.r(65.0, beat, 15.0, 16.0), ui.id().with(("fxrelup", u)), Sense::click());
     crate::icons_player::chevron_right(&p, pos2(ru.rect.min.x + 6.0, ru.rect.center().y), 1.15, if ridx + 1 < fx::RELEASE_BEATS.len() { ARROW } else { ARROW_OFF });
     if ru.clicked() && ridx + 1 < fx::RELEASE_BEATS.len() {
@@ -889,7 +890,7 @@ fn cfx_row(app: &mut App, ui: &mut Ui, r: Rect) {
     p.rect_filled(r, 0.0, gy(0x1E1E1E));
     let row = layout::ColourRow::new(r, app.px.fxx.cfx_multi);
     let cy = r.center().y;
-    p.text(pos2(r.min.x + 10.5, cy - 0.5), Align2::LEFT_CENTER, "CFX", bold(12.5), gy(0x8C8C8C));
+    p.write(pos2(r.min.x + 10.5, cy - 0.5), Align2::LEFT_CENTER, "CFX", bold(12.5), gy(0x8C8C8C));
     let multi = row.multi;
     let [m1, m2] = row.modes();
     let (label_rect, param, param_rad) = row.param();
@@ -905,7 +906,7 @@ fn cfx_row(app: &mut App, ui: &mut Ui, r: Rect) {
     let four = app.deck_count() == 4;
     let smp = if app.prefs.sampler.cfx_on_sampler { Some(fx::SAMPLER) } else { None };
     let channels = [("S", smp), ("3", if four { Some(2usize) } else { None }), ("1", Some(0)), ("2", Some(1)), ("4", if four { Some(3) } else { None }), ("M", Some(4))];
-    p.text(label_rect.center(), Align2::CENTER_CENTER, "PARAM", caps(9.0), WHITE.c());
+    p.write(label_rect.center(), Align2::CENTER_CENTER, "PARAM", caps(9.0), WHITE.c());
     if multi {
         // PARAM is the shown effect's... each effect keeps its own; the knob here sets the
         // one of the effect last touched (FILTER until then).
@@ -915,7 +916,7 @@ fn cfx_row(app: &mut App, ui: &mut Ui, r: Rect) {
         }
         for (i, (label, ch)) in channels.into_iter().enumerate() {
             let c = row.channel(i);
-            p.text(c.title.center(), Align2::CENTER_CENTER, label, caps(10.0), if ch.is_some() { WHITE.c() } else { OFF.c() });
+            p.write(c.title.center(), Align2::CENTER_CENTER, label, caps(10.0), if ch.is_some() { WHITE.c() } else { OFF.c() });
             let kc = c.knob.center();
             let Some(ch) = ch else {
                 p.circle_stroke(kc, rad, Stroke::new(2.4_f32, gy(0x282828)));
@@ -926,7 +927,7 @@ fn cfx_row(app: &mut App, ui: &mut Ui, r: Rect) {
             let er = c.name.shrink2(vec2(0.5, 0.0));
             let eresp = ui.interact(er, ui.id().with(("cfxmname", ch)), Sense::click());
             p.rect_filled(er, 2.0, if on { BLUE.c() } else { crate::ui_feel::hl(&eresp, BTN.c(), lighten(BTN.c())) });
-            p.text(er.center(), Align2::CENTER_CENTER, crate::cfx::name(kind), caps(9.0), WHITE.c());
+            p.write(er.center(), Align2::CENTER_CENTER, crate::cfx::name(kind), caps(9.0), WHITE.c());
             if eresp.clicked() {
                 app.px.fxx.cfx_multi_on[ch] = !on;
                 app.px.fxx.touch_colour(ch);
@@ -965,7 +966,7 @@ fn cfx_row(app: &mut App, ui: &mut Ui, r: Rect) {
     let eresp = ui.interact(er, ui.id().with("cfxeffect"), Sense::click());
     p.rect_filled(er, 2.0, gy(0x1E1E1E));
     p.rect_stroke(er, 2.0, Stroke::new(0.75_f32, BLUE), egui::StrokeKind::Inside);
-    p.text(er.center(), Align2::CENTER_CENTER, crate::cfx::name(kind), caps(9.0), WHITE.c());
+    p.write(er.center(), Align2::CENTER_CENTER, crate::cfx::name(kind), caps(9.0), WHITE.c());
     if user {
         crate::icons_player::chevron_down(&p, list.center() + vec2(0.0, 0.5), 1.0, WHITE.c());
         let aresp = ui.interact(list, ui.id().with("cfxeffectlist"), Sense::click());
@@ -985,7 +986,7 @@ fn cfx_row(app: &mut App, ui: &mut Ui, r: Rect) {
     }
     for (i, (label, ch)) in channels.into_iter().enumerate() {
         let (title, knob) = row.single(i);
-        p.text(title.center(), Align2::CENTER_CENTER, label, caps(10.0), if ch.is_some() { WHITE.c() } else { OFF.c() });
+        p.write(title.center(), Align2::CENTER_CENTER, label, caps(10.0), if ch.is_some() { WHITE.c() } else { OFF.c() });
         let kc = knob.center();
         match ch {
             Some(c) => color_knob(app, ui, kc, c, rad),
@@ -1029,7 +1030,7 @@ pub(crate) fn mfx_row(app: &mut App, ui: &mut Ui, r: Rect) {
         p.rect_filled(unit, 0.0, tc(0x1E1E1E, 0xF0F0F0));
         let h = Lay { x0: unit.min.x, y0: unit.min.y, k: 1.0 };
         let on = app.px.fxx.mfx.units[u].on;
-        p.text(h.r(10.5, 3.0, 42.5, 24.0).left_center(), Align2::LEFT_CENTER, format!("MFX{}", u + 1), bold(12.5), tc(0x878787, 0x000000).c());
+        p.write(h.r(10.5, 3.0, 42.5, 24.0).left_center(), Align2::LEFT_CENTER, format!("MFX{}", u + 1), bold(12.5), tc(0x878787, 0x000000).c());
         for (i, upper) in [false, true].into_iter().enumerate() {
             let deck = u + if upper { 2 } else { 0 };
             let lit = app.prefs.fx.mfx.upper[u] == upper;
@@ -1046,7 +1047,7 @@ pub(crate) fn mfx_row(app: &mut App, ui: &mut Ui, r: Rect) {
         let bresp = ui.interact(button, ui.id().with(("mfxon", u)), Sense::click());
         let bg = if on { BLUE.c() } else { crate::ui_feel::hl(&bresp, BTN.c(), lighten(BTN.c())) };
         p.rect_filled(button, egui::CornerRadius { nw: 2, sw: 2, ..Default::default() }, bg);
-        p.text(button.center(), Align2::CENTER_CENTER, format!("MERGE FX {}", sel + 1), caps(9.0), if on { egui::Color32::WHITE } else { WHITE.c() });
+        p.write(button.center(), Align2::CENTER_CENTER, format!("MERGE FX {}", sel + 1), caps(9.0), if on { egui::Color32::WHITE } else { WHITE.c() });
         if tip(bresp, app, "Switch MERGE FX on or off. Shift-click to cancel.").clicked() {
             mfx::toggle(app, u, ui.input(|i| i.modifiers.shift));
         }
@@ -1078,13 +1079,13 @@ pub(crate) fn mfx_row(app: &mut App, ui: &mut Ui, r: Rect) {
 
     let v = row.volume;
     let vol = app.prefs.fx.mfx.volume;
-    p.text(v.left_center() + vec2(73.0, 0.0), Align2::RIGHT_CENTER, "SAMPLE VOL", caps(9.0), WHITE.c());
+    p.write(v.left_center() + vec2(73.0, 0.0), Align2::RIGHT_CENTER, "SAMPLE VOL", caps(9.0), WHITE.c());
     p.hline(v.min.x + 78.0..=v.min.x + 84.0, v.center().y - 0.5, Stroke::new(1.0_f32, WHITE));
     if let Some(value) = fx_knob(ui, v.left_center() + vec2(97.0, 0.0), "mfxvol", (vol + 12.0) / 24.0, 0.5, true) {
         app.prefs.fx.mfx.volume = ((value * 24.0 - 12.0) * 10.0).round() / 10.0;
         app.px.fxx.pending.get_or_insert_with(std::time::Instant::now);
     }
-    p.text(v.right_center() - vec2(22.5, 0.0), Align2::CENTER_CENTER, format!("{vol:+.1}dB"), bold(8.5), WHITE.c());
+    p.write(v.right_center() - vec2(22.5, 0.0), Align2::CENTER_CENTER, format!("{vol:+.1}dB"), bold(8.5), WHITE.c());
     let gr = row.settings;
     let gresp = ui.interact(gr, ui.id().with("mfxsettings"), Sense::click());
     let bg = crate::ui_feel::hl(&gresp, BTN.c(), lighten(BTN.c()));

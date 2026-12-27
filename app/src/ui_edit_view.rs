@@ -5,6 +5,7 @@
 //! is no capture: the timeline follows the spec's numbers and colours.
 
 use crate::app::*;
+use crate::c_text::Texts;
 use crate::edit_audio::EDIT;
 use crate::edit_model::*;
 use crate::model::*;
@@ -159,7 +160,7 @@ fn tab(ui: &Ui, p: &egui::Painter, r: Rect, text: &str, front: bool, text_dx: f3
         _ => 0.08,
     };
     let g = kit::galley(ui, text, rb(10.5), TAB_TEXT, tracking);
-    p.galley(pos2(r.min.x + text_dx, r.center().y + text_dy - g.size().y / 2.0), g, TAB_TEXT);
+    p.put(pos2(r.min.x + text_dx, r.center().y + text_dy - g.size().y / 2.0), &g);
 }
 
 // ---------------------------------------------------------------------------- header
@@ -270,7 +271,7 @@ fn project_bar(app: &mut App, ui: &mut Ui, bar: Rect) {
     let combo = Rect::from_min_size(bar.min + vec2(18.0, 4.0), vec2(400.0, 22.0));
     let name = app.edit.project.as_ref().map(|p| p.name()).unwrap_or_else(|| "New Project".into());
     let g = kit::galley(ui, &name, caps(em(16.0)), WHITE.c(), 0.0);
-    p.with_clip_rect(Rect::from_min_max(combo.min, pos2(combo.max.x - 14.0, combo.max.y))).galley(pos2(combo.min.x + 6.1, cy - g.size().y / 2.0 - 0.5), g, WHITE.c());
+    p.with_clip_rect(Rect::from_min_max(combo.min, pos2(combo.max.x - 14.0, combo.max.y))).put(pos2(combo.min.x + 6.1, cy - g.size().y / 2.0 - 0.5), &g);
     crate::icons_player::chevron_down(&p, pos2(combo.max.x - 4.25, cy + 0.5), 1.0, WHITE.c());
     let resp = ui.interact(combo, ui.id().with("edit_project"), Sense::click());
     app.edit.map.rects.insert("project".into(), combo);
@@ -312,11 +313,11 @@ fn project_bar(app: &mut App, ui: &mut Ui, bar: Rect) {
         app.edit.queue.push(Cmd::Loop);
     }
     p.rect_filled(Rect::from_min_size(pos2(c + 111.0, y + 10.0), vec2(1.0, 10.0)), 0.0, FRAME);
-    p.text(pos2(c + 141.5, cy), Align2::CENTER_CENTER, "Q", rb(em(16.0)), hex(0xFF0000));
-    p.text(pos2(c + 159.5, cy + 0.5), Align2::CENTER_CENTER, ":", rb(em(16.0)), WHITE.c());
+    p.write(pos2(c + 141.5, cy), Align2::CENTER_CENTER, "Q", rb(em(16.0)), hex(0xFF0000));
+    p.write(pos2(c + 159.5, cy + 0.5), Align2::CENTER_CENTER, ":", rb(em(16.0)), WHITE.c());
     let q = Rect::from_min_size(pos2(c + 162.0, y + 6.0), vec2(100.0, 18.0));
     let cur = app.edit.project.as_ref().map(|p| p.session.quantize).unwrap_or(Quantize::Auto);
-    p.text(pos2(q.min.x + 6.0, cy), Align2::LEFT_CENTER, cur.label(), caps(em(13.0)), WHITE.c());
+    p.write(pos2(q.min.x + 6.0, cy), Align2::LEFT_CENTER, cur.label(), caps(em(13.0)), WHITE.c());
     crate::icons_player::chevron_down(&p, pos2(q.max.x - 4.25, cy + 0.5), 1.0, WHITE.c());
     let qresp = ui.interact(q, ui.id().with("edit_quantize"), Sense::click());
     app.edit.map.rects.insert("quantize".into(), q);
@@ -393,11 +394,11 @@ fn player_panel(app: &mut App, ui: &mut Ui, r: Rect) {
         None => ("Not Loaded.".to_string(), hex(0x630000), String::new()),
     };
     if app.edit.loading.is_some() && !loaded {
-        p.text(pos2(title_clip.min.x + 5.5, cy - 0.5), Align2::LEFT_CENTER, "Loading…", caps(em(16.0)), hex(0x969696));
+        p.write(pos2(title_clip.min.x + 5.5, cy - 0.5), Align2::LEFT_CENTER, "Loading…", caps(em(16.0)), hex(0x969696));
     } else {
         // ("Not Loaded." is 1.5 pt wider in rekordbox than the plain face sets it.)
         let g = kit::galley(ui, &title, caps(em(16.0)), tcol, if loaded { 0.0 } else { 0.15 });
-        p.with_clip_rect(title_clip).galley(pos2(title_clip.min.x + 4.7, cy - 0.5 - g.size().y / 2.0), g, tcol);
+        p.with_clip_rect(title_clip).put(pos2(title_clip.min.x + 4.7, cy - 0.5 - g.size().y / 2.0), &g);
         if !tip.is_empty() && app.prefs.tooltips {
             ui.interact(title_clip, ui.id().with("edit_title"), Sense::hover()).on_hover_text(tip);
         }
@@ -412,15 +413,15 @@ fn player_panel(app: &mut App, ui: &mut Ui, r: Rect) {
     let tx = time_x + (50.0 - (gb.size().x + gs.size().x)) / 2.0 + 1.75;
     let base = cy + gb.size().y / 2.0 + 0.5;
     let (bw, sh) = (gb.size().x, gs.size().y);
-    p.galley(pos2(tx, base - gb.size().y), gb, WHITE.c());
+    p.put(pos2(tx, base - gb.size().y), &gb);
     // (The tenths sit on the same baseline as the minutes and seconds.)
-    p.galley(pos2(tx + bw, base - sh - 0.6), gs, WHITE.c());
+    p.put(pos2(tx + bw, base - sh - 0.6), &gs);
     for x in [w - 123.0, w - 72.0] {
         p.rect_filled(Rect::from_min_size(r.min + vec2(x, 5.0), vec2(1.0, 20.0)), 0.0, FRAME);
     }
     if loaded {
-        p.text(pos2(r.min.x + w - 97.0, cy - 0.5), Align2::CENTER_CENTER, key, rb(em(16.0)), WHITE.c());
-        p.text(pos2(r.min.x + w - 38.0, cy - 0.5), Align2::CENTER_CENTER, bpm, rb(em(16.0)), WHITE.c());
+        p.write(pos2(r.min.x + w - 97.0, cy - 0.5), Align2::CENTER_CENTER, key, rb(em(16.0)), WHITE.c());
+        p.write(pos2(r.min.x + w - 38.0, cy - 0.5), Align2::CENTER_CENTER, bpm, rb(em(16.0)), WHITE.c());
     }
     if !loaded {
         app.edit.map.wave = Rect::NOTHING;
@@ -558,7 +559,7 @@ fn whole_waveform(app: &mut App, ui: &mut Ui, r: Rect) {
         let tx = (pp.x + 6.0).min(r.max.x - g.size().x - 4.0);
         let lp = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("edit_hover")));
         lp.rect_filled(Rect::from_min_size(pos2(tx - 3.0, r.min.y - 15.0), g.size() + vec2(6.0, 2.0)), 2.0, Color32::from_black_alpha(200));
-        lp.galley(pos2(tx, r.min.y - 14.0), g, WHITE.c());
+        lp.put(pos2(tx, r.min.y - 14.0), &g);
     }
     if resp.clicked() || resp.dragged() {
         if let Some(pp) = resp.interact_pointer_pos() {
@@ -622,7 +623,7 @@ fn detail(app: &mut App, ui: &mut Ui, d: Rect) {
         }
         if rel.rem_euclid(label_step) == 0 && (label_step == 1 || is_bar) && (k as f64) < len {
             let (bar, beat) = s.bar_beat(k);
-            p.text(pos2(x_of(k as f64) + 3.0, ruler.min.y + 7.0), Align2::LEFT_CENTER, format!("{bar}.{beat}"), rb(em(12.0)), hex(0xAFAFAF));
+            p.write(pos2(x_of(k as f64) + 3.0, ruler.min.y + 7.0), Align2::LEFT_CENTER, format!("{bar}.{beat}"), rb(em(12.0)), hex(0xAFAFAF));
         }
     }
     lines.paint(&p);
@@ -650,7 +651,7 @@ fn detail(app: &mut App, ui: &mut Ui, d: Rect) {
         let flag = Rect::from_min_size(pos2(x, ruler.min.y + 1.0), vec2(12.0, 12.0));
         p.rect_filled(flag, 1.0, col);
         let letter = (b'A' + (c.cue_id.clamp(0, 25)) as u8) as char;
-        p.text(flag.center(), Align2::CENTER_CENTER, letter, bold(8.5), Color32::BLACK);
+        p.write(flag.center(), Align2::CENTER_CENTER, letter, bold(8.5), Color32::BLACK);
     }
     for c in &s.prepared.memory {
         let x = x_of(c.pos_in);
@@ -673,9 +674,9 @@ fn detail(app: &mut App, ui: &mut Ui, d: Rect) {
             for (text, size) in [(bars, 18.0), (beats, 14.0), (time, 14.0)] {
                 // White with a 1 pt black outline.
                 for dxy in [vec2(-1.0, 0.0), vec2(1.0, 0.0), vec2(0.0, -1.0), vec2(0.0, 1.0)] {
-                    p.text(pos2(cx, y) + dxy, Align2::CENTER_TOP, &text, rb(em(size)), Color32::BLACK);
+                    p.write(pos2(cx, y) + dxy, Align2::CENTER_TOP, &text, rb(em(size)), Color32::BLACK);
                 }
-                p.text(pos2(cx, y), Align2::CENTER_TOP, &text, rb(em(size)), WHITE.c());
+                p.write(pos2(cx, y), Align2::CENTER_TOP, &text, rb(em(size)), WHITE.c());
                 y += size + 1.0;
             }
         }
@@ -700,8 +701,8 @@ fn detail(app: &mut App, ui: &mut Ui, d: Rect) {
         let frac = format!("{:02}", ((s.bpm - s.bpm.floor()) * 100.0).round() as i64 % 100);
         let g = kit::galley(ui, &whole, rb(em(18.0)), WHITE.c(), 0.0);
         let gw = g.size().x;
-        p.galley(pos2(b.min.x + 5.0, b.center().y - g.size().y / 2.0), g, WHITE.c());
-        p.text(pos2(b.min.x + 5.0 + gw, b.center().y + 2.0), Align2::LEFT_CENTER, frac, rb(em(13.0)), WHITE.c());
+        p.put(pos2(b.min.x + 5.0, b.center().y - g.size().y / 2.0), &g);
+        p.write(pos2(b.min.x + 5.0 + gw, b.center().y + 2.0), Align2::LEFT_CENTER, frac, rb(em(13.0)), WHITE.c());
     }
     wave_input(app, ui, d, ruler, wave, &s, v0, ppb);
     zoom_control(app, ui, Rect::from_min_size(pos2(d.min.x, d.max.y - 38.0), vec2(116.0, 30.0)));
@@ -891,7 +892,7 @@ fn zoom_control(app: &mut App, ui: &mut Ui, r: Rect) {
         }
         let rst = Rect::from_min_size(r.min + vec2(35.0, 11.0), vec2(19.0, 8.0));
         let resp = ui.interact(rst.expand(4.0), ui.id().with("edit_rst"), Sense::click());
-        p.text(rst.center(), Align2::CENTER_CENTER, "RST", caps(em(10.0)), crate::ui_feel::face(&resp, ICON, ICON_OVER, ICON_DOWN));
+        p.write(rst.center(), Align2::CENTER_CENTER, "RST", caps(em(10.0)), crate::ui_feel::face(&resp, ICON, ICON_OVER, ICON_DOWN));
         app.edit.map.rects.insert("zoom_rst".into(), rst);
         if resp.on_hover_text("Reset Zoom").clicked() {
             app.edit.queue.push(Cmd::ZoomReset);
@@ -929,7 +930,7 @@ fn pad(app: &mut App, ui: &mut Ui, r: Rect, name: &str, asset: &str, label: &str
             p.rect_filled(r, 0.0, hex(0x191919).gamma_multiply(if enabled { 1.0 } else { 0.4 }));
             p.rect_filled(r.shrink(1.0), 0.0, FRAME);
             p.rect_filled(Rect::from_min_max(pos2(r.min.x + 1.0, r.min.y + 38.0), r.max - vec2(1.0, 1.0)), 0.0, hex(0x3C3C3C).gamma_multiply(if enabled { 1.0 } else { 0.4 }));
-            p.text(pos2(r.center().x, r.min.y + 52.5), Align2::CENTER_CENTER, label, rb(11.0), dim);
+            p.write(pos2(r.center().x, r.min.y + 52.5), Align2::CENTER_CENTER, label, rb(11.0), dim);
         }
     }
     if let Some(c) = crate::ui_feel::overlay(&resp, enabled, Color32::from_white_alpha(26), Color32::from_black_alpha(140)) {
@@ -1025,7 +1026,7 @@ fn tool_panel(app: &mut App, ui: &mut Ui, r: Rect, glyph_y: f32) {
     let strip = Rect::from_min_max(r.min, pos2(r.min.x + 22.0, r.max.y));
     let sresp = ui.interact(strip, ui.id().with("edit_tool_strip"), Sense::click());
     p.rect_filled(strip, 0.0, FRAME);
-    p.text(pos2(strip.center().x, glyph_y), Align2::CENTER_CENTER, if open { ">" } else { "<" }, rb(em(13.0)), crate::ui_feel::hl(&sresp, hex(0xC8C8C8), WHITE.c()));
+    p.write(pos2(strip.center().x, glyph_y), Align2::CENTER_CENTER, if open { ">" } else { "<" }, rb(em(13.0)), crate::ui_feel::hl(&sresp, hex(0xC8C8C8), WHITE.c()));
     app.edit.map.rects.insert("tool_strip".into(), strip);
     let sresp = if app.prefs.tooltips { sresp.on_hover_text("Shows/hides the tool area.") } else { sresp };
     if sresp.clicked() {
@@ -1167,7 +1168,7 @@ fn palette_row(app: &mut App, ui: &mut Ui, r: Rect, id: u32, index: usize, del: 
             app.edit.renaming = Some((rid, text));
         }
     } else {
-        p.with_clip_rect(name_r).text(pos2(name_r.min.x + 2.0, name_r.center().y), Align2::LEFT_CENTER, &clip.name, rb(em(13.0)), hex(0xC8C8C8));
+        p.with_clip_rect(name_r).write(pos2(name_r.min.x + 2.0, name_r.center().y), Align2::LEFT_CENTER, &clip.name, rb(em(13.0)), hex(0xC8C8C8));
         let nresp = ui.interact(name_r, ui.id().with(("edit_pal_name", id)), Sense::click());
         if nresp.double_clicked() {
             app.edit.renaming = Some((id, clip.name.clone()));
@@ -1198,10 +1199,10 @@ fn drag_ghost(app: &mut App, ui: &mut Ui) {
     };
     let (Some(label), Some(pp)) = (label, ui.ctx().pointer_latest_pos()) else { return };
     let lp = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("edit_drag")));
-    let g = lp.layout_no_wrap(label, rb(11.0), WHITE.c());
+    let g = lp.measure(label, rb(11.0), WHITE.c());
     let rr = Rect::from_min_size(pp + vec2(12.0, 6.0), g.size() + vec2(10.0, 6.0));
     lp.rect_filled(rr, 2.0, Color32::from_rgba_unmultiplied(0x40, 0xA0, 0xFF, 178));
-    lp.galley(rr.min + vec2(5.0, 3.0), g, WHITE.c());
+    lp.put(rr.min + vec2(5.0, 3.0), &g);
     if !ui.input(|i| i.pointer.any_down()) {
         app.edit.gesture = Gesture::None;
     }

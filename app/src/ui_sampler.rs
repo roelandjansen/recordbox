@@ -10,6 +10,7 @@
 //! `LengthRoll_Arrow*`) and the beat counter from `p13015..17_beatcounter*.png`.
 
 use crate::app::*;
+use crate::c_text::Texts;
 use crate::sampler::{self, Clip, MODE_GATE, MODE_LOOP, PADS};
 use crate::sequencer::{Pattern, PATTERNS};
 use crate::theme::*;
@@ -463,7 +464,7 @@ impl App {
 fn text_button(ui: &mut Ui, r: Rect, id: impl std::hash::Hash, label: &str, on: bool, enabled: bool) -> egui::Response {
     let resp = ui.interact(r, ui.id().with(id), Sense::click());
     let col = if !enabled { gy(0x424242) } else if on { BLUE.c() } else { crate::ui_feel::hl(&resp, gy(0x8C8C8C), WHITE.c()) };
-    ui.painter().text(r.center(), Align2::CENTER_CENTER, label, caps(9.5), col);
+    ui.painter().write(r.center(), Align2::CENTER_CENTER, label, caps(9.5), col);
     resp
 }
 
@@ -471,7 +472,7 @@ fn box_button(ui: &mut Ui, r: Rect, id: impl std::hash::Hash, label: &str, on: b
     let resp = ui.interact(r, ui.id().with(id), Sense::click());
     ui.painter().rect_filled(r, 2.0, if on { BLUE.c() } else { crate::ui_feel::hl(&resp, BTN.c(), lighten(BTN.c())) });
     if !label.is_empty() {
-        ui.painter().text(r.center(), Align2::CENTER_CENTER, label, caps(8.0), WHITE.c());
+        ui.painter().write(r.center(), Align2::CENTER_CENTER, label, caps(8.0), WHITE.c());
     }
     resp
 }
@@ -615,7 +616,7 @@ pub fn panel(app: &mut App, ui: &mut Ui, r: Rect) {
                 p.rect_filled(Rect::from_min_max(pos2(x - 0.5, wr.min.y - 1.0), pos2(x + 0.5, wr.max.y + 1.0)), 0.0, hex(0xE61E1E));
             }
         } else if loading {
-            p.text(wr.left_center(), Align2::LEFT_CENTER, "Loading…", FontId::proportional(9.5), DIM.c());
+            p.write(wr.left_center(), Align2::LEFT_CENTER, "Loading…", FontId::proportional(9.5), DIM.c());
         }
 
         // PLAY (26 x 14): fires on mouse-down; Shift + PLAY stops; the release stops gate modes.
@@ -683,7 +684,7 @@ pub fn panel(app: &mut App, ui: &mut Ui, r: Rect) {
             let tx = if tools { 74.0 } else if mute_mode { 54.0 } else { 38.0 };
             let tw = sw - 53.0 - (tx - 38.0) - if tools || erase_mode { 34.0 } else { 0.0 };
             let clip = p.with_clip_rect(s_at(tx, 24.0, tw.max(10.0), 14.0));
-            clip.text(pos2(sx + tx, sy + 31.0), Align2::LEFT_CENTER, &s.name, FontId::proportional(10.5), WHITE.c());
+            clip.write(pos2(sx + tx, sy + 31.0), Align2::LEFT_CENTER, &s.name, FontId::proportional(10.5), WHITE.c());
             if tools || mute_mode {
                 // Mute (16 x 14).
                 let muted = app.px.sampler.mute[idx];
@@ -770,7 +771,7 @@ pub fn panel(app: &mut App, ui: &mut Ui, r: Rect) {
             let lp = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("smp_dragl")));
             let rr = Rect::from_min_size(pp + vec2(12.0, 6.0), vec2(8.0 + s.name.chars().count().min(40) as f32 * 6.5, 18.0));
             lp.rect_filled(rr, 3.0, app.sampler_color(from));
-            lp.with_clip_rect(rr).text(rr.left_center() + vec2(4.0, 0.0), Align2::LEFT_CENTER, &s.name, FontId::proportional(10.5), WHITE.c());
+            lp.with_clip_rect(rr).write(rr.left_center() + vec2(4.0, 0.0), Align2::LEFT_CENTER, &s.name, FontId::proportional(10.5), WHITE.c());
             ui.ctx().request_repaint();
         }
         if released || !ui.input(|i| i.pointer.any_down()) {
@@ -794,12 +795,12 @@ pub fn panel(app: &mut App, ui: &mut Ui, r: Rect) {
         changed = true;
     }
     crate::ui_perf_layouts::ring_knob(&p, kc, 8.5, 3.0, sp.gain / 100.0, gy(0x323232), BLUE.c(), WHITE.c());
-    p.text(pos2(x0 + c + 22.0, y0 + 36.0), Align2::CENTER_CENTER, "GAIN", crate::ui_perf_layouts::arial(9.5), gy(0x969696));
+    p.write(pos2(x0 + c + 22.0, y0 + 36.0), Align2::CENTER_CENTER, "GAIN", crate::ui_perf_layouts::arial(9.5), gy(0x969696));
     let hp_on = crate::audio::HP_ACTIVE.load(std::sync::atomic::Ordering::Relaxed);
     let cr = at(c + 7.0, 47.5, 30.0, 14.0);
     let cresp = ui.interact(cr, ui.id().with("smp_cue"), Sense::click());
     p.rect_filled(cr, 2.0, if sp.cue { hex(0xFFA500) } else { crate::ui_feel::hl(&cresp, gy(0x323232), lighten(gy(0x323232))) });
-    p.text(cr.center() - vec2(0.0, 1.0), Align2::CENTER_CENTER, "CUE", crate::ui_perf_layouts::arial(9.5), if sp.cue { BG.c() } else { gy(0x969696) });
+    p.write(cr.center() - vec2(0.0, 1.0), Align2::CENTER_CENTER, "CUE", crate::ui_perf_layouts::arial(9.5), if sp.cue { BG.c() } else { gy(0x969696) });
     if cresp.on_hover_text(if hp_on { "Headphones CUE of the sampler" } else { "Headphones CUE of the sampler.\nNo headphones output is set: choose one in Preferences > Audio > Input/Output." }).clicked() {
         sp.cue = !sp.cue;
         changed = true;
@@ -852,12 +853,12 @@ pub fn panel(app: &mut App, ui: &mut Ui, r: Rect) {
     } else {
         let whole = format!("{}", shown.floor() as i32);
         let frac = format!(".{:02}", ((shown - shown.floor()) * 100.0).round().min(99.0) as i32);
-        let g1 = p.layout_no_wrap(whole, bold(16.5), WHITE.c());
-        let g2 = p.layout_no_wrap(frac, bold(12.5), WHITE.c());
+        let g1 = p.measure(whole, bold(16.5), WHITE.c());
+        let g2 = p.measure(frac, bold(12.5), WHITE.c());
         let tx = br.center().x - (g1.size().x + g2.size().x) / 2.0;
         let base = br.center().y + g1.size().y / 2.0;
-        p.galley(pos2(tx, base - g1.size().y), g1.clone(), WHITE.c());
-        p.galley(pos2(tx + g1.size().x, base - g2.size().y - 1.0), g2, WHITE.c());
+        p.put(pos2(tx, base - g1.size().y), &g1);
+        p.put(pos2(tx + g1.size().x, base - g2.size().y - 1.0), &g2);
         if bresp.double_clicked() && !synced {
             app.px.sampler.bpm_edit = Some(format!("{:.2}", sp.bpm));
         }
@@ -913,7 +914,7 @@ pub fn panel(app: &mut App, ui: &mut Ui, r: Rect) {
     }
 
     // ---- the bottom line: BANK, Q, BPM SYNC, MASTER
-    p.text(pos2(x0 + 6.0, y0 + h - 13.0), Align2::LEFT_CENTER, "BANK", caps(9.5), gy(0xC8C8C8));
+    p.write(pos2(x0 + 6.0, y0 + h - 13.0), Align2::LEFT_CENTER, "BANK", caps(9.5), gy(0xC8C8C8));
     for b in 0..4usize {
         let rr = at(43.0 + 28.0 * b as f32, h - 19.0, 22.0, 10.0);
         let resp = ui.interact(rr, ui.id().with(("smp_bank", b)), Sense::click());
@@ -1032,7 +1033,7 @@ fn sequencer_strip(app: &mut App, ui: &mut Ui, so: Pos2, sv: &SeqView, sp: &mut 
     let save = q_at(50.0, 5.0, 46.0, 20.0);
     let resp = ui.interact(save, ui.id().with("seq_save"), Sense::click());
     p.rect_filled(save, 2.0, gy(0x0A0A0A));
-    p.text(save.center(), Align2::CENTER_CENTER, "SAVE", caps(10.5), if !sv.dirty { gy(0x303030) } else { crate::ui_feel::hl(&resp, gy(0x8C8C8C), WHITE.c()) });
+    p.write(save.center(), Align2::CENTER_CENTER, "SAVE", caps(10.5), if !sv.dirty { gy(0x303030) } else { crate::ui_feel::hl(&resp, gy(0x8C8C8C), WHITE.c()) });
     if tip(resp, app, "Sequence Save:\nSave Sampler sequence").clicked() && sv.dirty {
         app.sampler_seq_save();
     }
@@ -1071,7 +1072,7 @@ fn sequencer_strip(app: &mut App, ui: &mut Ui, so: Pos2, sv: &SeqView, sp: &mut 
             let lp = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("seq_dragl")));
             let rr = Rect::from_min_size(pp + vec2(12.0, 6.0), vec2(110.0, 18.0));
             lp.rect_filled(rr, 3.0, BLUE);
-            lp.text(rr.center(), Align2::CENTER_CENTER, "Sequence Load", FontId::proportional(10.5), WHITE.c());
+            lp.write(rr.center(), Align2::CENTER_CENTER, "Sequence Load", FontId::proportional(10.5), WHITE.c());
             if let Some(d) = over {
                 lp.rect_stroke(app.px.sampler.deck_rects[d as usize].shrink(1.0), 0.0, Stroke::new(2.0_f32, BLUE), egui::StrokeKind::Inside);
             }
@@ -1124,7 +1125,7 @@ fn sequencer_strip(app: &mut App, ui: &mut Ui, so: Pos2, sv: &SeqView, sp: &mut 
             app.px.sampler.name_edit = Some((slot, text));
         }
     } else {
-        p.with_clip_rect(q_at(112.0, 4.5, 86.0, 20.0)).text(q_at(100.0, 4.5, 110.0, 20.0).center(), Align2::CENTER_CENTER, app.prefs.sampler.seq.name(name_no), caps(9.0), name_col);
+        p.with_clip_rect(q_at(112.0, 4.5, 86.0, 20.0)).write(q_at(100.0, 4.5, 110.0, 20.0).center(), Align2::CENTER_CENTER, app.prefs.sampler.seq.name(name_no), caps(9.0), name_col);
     }
     if temp && sv.reserved.is_none() {
         p.circle_filled(so + vec2(120.0, 15.0), 4.0, RED);
@@ -1151,7 +1152,7 @@ fn sequencer_strip(app: &mut App, ui: &mut Ui, so: Pos2, sv: &SeqView, sp: &mut 
     let len = q_at(213.0, 6.0, 48.0, 18.0);
     let resp = ui.interact(len, ui.id().with("seq_len"), Sense::click());
     let bars_label = |b: u8| if b == 1 { "1Bar".to_string() } else { format!("{b}Bars") };
-    p.text(len.left_center() + vec2(5.5, -0.5), Align2::LEFT_CENTER, bars_label(sv.bars), FontId::proportional(11.0), WHITE.c());
+    p.write(len.left_center() + vec2(5.5, -0.5), Align2::LEFT_CENTER, bars_label(sv.bars), FontId::proportional(11.0), WHITE.c());
     crate::icons_player::chevron_down(&p, len.right_center() + vec2(-4.0, 0.5), 1.0, WHITE.c());
     let mut new_bars = None;
     crate::ui_browser::dropdown(ui, &resp, "seq_len_pop", |ui| {
@@ -1197,7 +1198,7 @@ fn sequencer_strip(app: &mut App, ui: &mut Ui, so: Pos2, sv: &SeqView, sp: &mut 
         let mr = q_at(x, 5.0, 46.0, 20.0);
         let resp = ui.interact(mr, ui.id().with(id), Sense::click());
         let col = if !sv.playing { gy(0x484848) } else if on { BLUE.c() } else { crate::ui_feel::hl(&resp, gy(0x8C8C8C), WHITE.c()) };
-        p.text(mr.center(), Align2::CENTER_CENTER, label, caps(10.5), col);
+        p.write(mr.center(), Align2::CENTER_CENTER, label, caps(10.5), col);
         if tip(resp, app, hint).clicked() {
             if sv.playing {
                 app.px.sampler.seq_mode = if on { 0 } else { mode };
@@ -1283,7 +1284,7 @@ fn edit_panel(app: &mut App, ui: &mut Ui, er: Rect, idx: usize, slot_w: f32) {
         let rr = at(x, 8.0, 30.0, 14.0);
         let resp = ui.interact(rr, ui.id().with((id, idx)), Sense::click());
         p.rect_filled(rr, 2.0, if on && s.looped { BLUE.c() } else { crate::ui_feel::hl_if(&resp, s.looped, BTN.c(), lighten(BTN.c())) });
-        p.text(rr.center(), Align2::CENTER_CENTER, label, caps(8.0), if s.looped { WHITE.c() } else { gy(0x424242) });
+        p.write(rr.center(), Align2::CENTER_CENTER, label, caps(8.0), if s.looped { WHITE.c() } else { gy(0x424242) });
         let hint = if label == "MT" { "MASTER TEMPO: the sample keeps its pitch when its tempo changes" } else { "SYNC: the loop sample follows the sampler's BPM" };
         if tip(resp, app, hint).clicked() && s.looped {
             if label == "MT" {
@@ -1299,9 +1300,9 @@ fn edit_panel(app: &mut App, ui: &mut Ui, er: Rect, idx: usize, slot_w: f32) {
         s.gain = (g * 100.0).round();
         changed = true;
     }
-    p.text(pos2(o.x + v + 38.0, o.y + 55.5), Align2::CENTER_CENTER, "GAIN", caps(8.0), gy(0x8C8C8C));
+    p.write(pos2(o.x + v + 38.0, o.y + 55.5), Align2::CENTER_CENTER, "GAIN", caps(8.0), gy(0x8C8C8C));
     let bpm_r = at(75.0, 34.0, 64.0, 20.0);
-    p.text(bpm_r.center(), Align2::CENTER_CENTER, if s.bpm > 0.0 { format!("{:.2}", s.bpm) } else { "---.--".to_string() }, bold(13.0), if s.bpm > 0.0 { WHITE.c() } else { gy(0x646464) });
+    p.write(bpm_r.center(), Align2::CENTER_CENTER, if s.bpm > 0.0 { format!("{:.2}", s.bpm) } else { "---.--".to_string() }, bold(13.0), if s.bpm > 0.0 { WHITE.c() } else { gy(0x646464) });
     // Shift the start 1 ms earlier / later; halve / double the sample's BPM (40..499).
     let sl = box_button(ui, at(4.0, 64.0, 30.0, 14.0), ("smp_shl", idx), "", false);
     crate::icons_player::chevron_left(&p, sl.rect.center(), 0.9, WHITE.c());
