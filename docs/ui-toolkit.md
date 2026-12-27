@@ -72,7 +72,8 @@ scrolling are the ones we would miss.
 2. **Our controls in C:** drawing, text, theme and the set of controls, each compared with a picture of the Rust one.
    Done: drawing, the theme (`c/ui/theme.h`, see [theme.md](theme.md)), how the controls of Preferences and the dialogs look (`c/ui/controls.h`), and text (`c/ui/text.h`): the texts that the app places itself, in all windows, and most of those in Preferences (`c/ui/label.h`). The app uses them always, not only with SDL. Tests compare all of it with what egui made: about 15,000 drawings triangle by triangle, and 21,000 texts letter by letter and pixel by pixel. In the window, only the edges of round knobs are a little different (egui has ready pictures of small discs, C draws them), and some lines are one pixel higher or lower: egui gives sizes that come out at the same number of pixels the line height of the one that was used first, C gives each its own.
    Text needs no SDL_ttf, as was planned at first: `stb_truetype.h`, one file, reads the fonts. Joined letters, as in Arabic, are not there; egui does not have them either.
-   To do: the controls that egui still makes with their texts: buttons and labels of its own, lists to choose from, menus, tips, fields to type in (cursor, selection), and lines that end in "…". With them comes how controls react to mouse and keyboard.
+   How controls react is done too (`c/ui/react.h`): which one the mouse is for, hover, press, click, double click, dragging, and Enter or the space bar on the control that has the keyboard. The switches, radio buttons, check boxes, sliders, knobs, buttons and "?" hints of Preferences and the dialogs use it. A test plays the same random mouse and key events to egui and to C, on screens where things lie across each other, come, go and move: 90,000 pictures in each run, and once 450,000, with the same result in all. egui still keeps the places of all controls and the order of windows and menus, moves the keyboard from one control to the next, and does the rest of the app.
+   To do: the controls that egui still makes with their texts: buttons and labels of its own, lists to choose from, menus, tips, fields to type in (cursor, selection), and lines that end in "…".
 3. **Panel by panel,** in the same window. A panel in C gets a plain struct with what it shows, and gives back what the user did.
    Small ones first, the browser and the waveforms last.
 4. **When no panel uses egui,** it goes, with eframe and winit.
@@ -101,6 +102,8 @@ Not tried yet:
 - a real graphics card, and how smooth the waveforms move there
 - KDE's Wayland, and XWayland on a screen with a scale: the desktop may then make the window a little blurred
 - dropping files, and input methods for Chinese, Japanese and the like
+
+A press shorter than about 5 ms counts twice on X11, as SDL hears it from two devices. No hand is that fast, but `xdotool click` is; hold the button for 20 ms in scripts.
 
 Known differences: SDL has no hand that takes hold of something as mouse pointer, so a cross of arrows is shown, and screen readers get
 nothing.

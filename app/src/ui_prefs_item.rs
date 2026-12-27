@@ -230,7 +230,7 @@ impl Item<'_> {
         let size = pf::size(self.ui, s, t, false);
         let r = self.rect(x, y, cap_x + size.x, h);
         let id = self.id();
-        let resp = self.ui.interact(r, id, if self.en { Sense::click() } else { Sense::hover() });
+        let resp = crate::c_react::at(self.ui, r, id, if self.en { Sense::click() } else { Sense::hover() });
         crate::c_text::draw_at(self.ui.painter(), pos2(r.min.x + cap_x, r.min.y), s, t, false, c);
         self.note(kind, s, r);
         let clicked = self.en && resp.clicked();
@@ -364,7 +364,7 @@ impl Item<'_> {
         let r = self.rect(x, y, w, 20.0);
         let track = Rect::from_min_max(pos2(r.min.x + 10.0, r.min.y), pos2(r.max.x - 10.0, r.max.y));
         let id = self.id();
-        let mut resp = self.ui.interact(r, id, if self.en { Sense::click_and_drag() } else { Sense::hover() });
+        let mut resp = crate::c_react::at(self.ui, r, id, if self.en { Sense::click_and_drag() } else { Sense::hover() });
         if self.en {
             if let Some(p) = resp.interact_pointer_pos() {
                 let n = ((p.x - track.min.x - 2.5) / track.width()).clamp(0.0, 1.0);
@@ -411,7 +411,7 @@ impl Item<'_> {
         let c = if self.en { WHITE.c() } else { gy(0x878787) };
         crate::c_text::draw_at(&self.ui.painter().with_clip_rect(r.shrink2(vec2(4.0, 0.0))), pos2(r.min.x + 6.0, r.center().y - 8.0), s, 16.0, true, c);
         let id = self.id();
-        let resp = self.ui.interact(r, id, Sense::hover());
+        let resp = crate::c_react::at(self.ui, r, id, Sense::hover());
         self.hover(resp)
     }
 
@@ -421,7 +421,7 @@ impl Item<'_> {
     pub fn knob(&mut self, x: f32, y: f32, t: &mut f32) -> Response {
         let r = self.rect(x, y, 60.0, 50.0);
         let id = self.id();
-        let mut resp = self.ui.interact(r, id, if self.en { Sense::click_and_drag() } else { Sense::hover() });
+        let mut resp = crate::c_react::at(self.ui, r, id, if self.en { Sense::click_and_drag() } else { Sense::hover() });
         if self.en && resp.dragged() {
             let d = -resp.drag_delta().y / 150.0;
             if d != 0.0 {
@@ -450,7 +450,7 @@ impl Item<'_> {
         let r = self.rect(x, y, w, h);
         let id = self.id();
         self.note(kind, caption, r);
-        let resp = self.ui.interact(r, id, if self.en { Sense::click() } else { Sense::hover() });
+        let resp = crate::c_react::at(self.ui, r, id, if self.en { Sense::click() } else { Sense::hover() });
         self.hover(resp)
     }
 }

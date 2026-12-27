@@ -306,7 +306,7 @@ pub fn paint_check_at(p: &egui::Painter, min: egui::Pos2, t: f32, on: bool, enab
 pub fn toggle_raw(ui: &mut Ui, on: &mut bool, label: &str) -> bool {
     let en = ui.is_enabled();
     let size = caption_size(ui, label);
-    let (r, resp) = ui.allocate_exact_size(vec2(37.0 + size.x, size.y.max(16.0)), Sense::click());
+    let (r, resp) = crate::c_react::space(ui, vec2(37.0 + size.x, size.y.max(16.0)), Sense::click());
     if crate::motion::on() {
         // (The new state, so the knob starts sliding on the click's own frame.)
         let to = *on != resp.clicked();
@@ -340,7 +340,7 @@ pub fn toggle_off(ui: &mut Ui, label: &str, why: &str) -> bool {
 
 pub fn toggle_off_raw(ui: &mut Ui, label: &str, why: &str) -> bool {
     let size = caption_size(ui, label);
-    let (r, resp) = ui.allocate_exact_size(vec2(37.0 + size.x, size.y.max(16.0)), Sense::click());
+    let (r, resp) = crate::c_react::space(ui, vec2(37.0 + size.x, size.y.max(16.0)), Sense::click());
     paint_pill(ui.painter(), pos2(r.min.x, r.center().y - CTL / 2.0), ROW_H, false, true, false);
     crate::c_text::draw_at(ui.painter(), pos2(r.min.x + 37.0, r.center().y - size.y / 2.0), label, CTL, false, WHITE.c());
     resp.on_hover_text(why).clicked()
@@ -352,7 +352,7 @@ pub fn slider(ui: &mut Ui, t: &mut f32) -> Response {
     let handle_w = 5.0_f32;
     row_at(ui, Kind::Ctl, 20.0, 62.0, |ui| {
         let w = 516.0_f32.min(ui.available_width() - 20.0);
-        let (r, mut resp) = ui.allocate_exact_size(vec2(w, 20.0), Sense::click_and_drag());
+        let (r, mut resp) = crate::c_react::space(ui, vec2(w, 20.0), Sense::click_and_drag());
         if let Some(p) = resp.interact_pointer_pos() {
             let n = ((p.x - r.min.x - handle_w / 2.0) / (w - handle_w)).clamp(0.0, 1.0);
             if n != *t {
@@ -378,7 +378,7 @@ pub fn paint_slider_t(p: &egui::Painter, track: Rect, x: f32, enabled: bool, hot
 pub fn radio_raw(ui: &mut Ui, on: bool, label: &str) -> Response {
     let en = ui.is_enabled();
     let size = caption_size(ui, label);
-    let (r, resp) = ui.allocate_exact_size(vec2(21.0 + size.x, size.y.max(16.0)), Sense::click());
+    let (r, resp) = crate::c_react::space(ui, vec2(21.0 + size.x, size.y.max(16.0)), Sense::click());
     let to = if crate::motion::on() { on || (en && resp.clicked()) } else { on };
     paint_radio_t(ui.painter(), pos2(r.min.x, r.center().y - CTL / 2.0), ROW_H, crate::ui_feel::on_amt(resp.id, to), en);
     if en {
@@ -407,7 +407,7 @@ pub fn checkbox_raw(ui: &mut Ui, on: &mut bool, label: &str) -> Response {
     let en = ui.is_enabled();
     let size = caption_size(ui, label);
     let w = if label.is_empty() { CTL } else { 21.0 + size.x };
-    let (r, mut resp) = ui.allocate_exact_size(vec2(w, size.y.max(16.0)), Sense::click());
+    let (r, mut resp) = crate::c_react::space(ui, vec2(w, size.y.max(16.0)), Sense::click());
     if resp.clicked() {
         *on = !*on;
         resp.mark_changed();
@@ -435,7 +435,7 @@ pub fn help_x(ui: &Ui, title: &str, h: f32) -> f32 {
 /// of its 20 pt button); its text is shown on hover. The image is rekordbox's own when it is
 /// installed; otherwise the same box is drawn.
 pub fn help_in(ui: &mut Ui, r: Rect, tip: &str) -> Response {
-    let resp = ui.interact(r.expand(3.0), ui.id().with(("help", r.min.x as i32, r.min.y as i32)), Sense::hover());
+    let resp = crate::c_react::at(ui, r.expand(3.0), ui.id().with(("help", r.min.x as i32, r.min.y as i32)), Sense::hover());
     if let Some((tex, _)) = crate::prefs_font::skin(ui.ctx(), "p3005_hint.png") {
         crate::prefs_font::paint_skin(ui.painter(), &tex, r, if resp.hovered() { WHITE.c() } else { Color32::from_white_alpha(255) });
     } else {
@@ -537,7 +537,7 @@ impl egui::Widget for Btn {
         let role = crate::ui_feel::key_role(&self.text);
         let g = ui.painter().measure(self.text, inter(self.size), if en { WHITE.c() } else { OFF.c() });
         let size = self.exact.unwrap_or(vec2((g.size().x + 24.0).max(self.min.x), self.min.y));
-        let (r, resp) = ui.allocate_exact_size(size, Sense::click());
+        let (r, resp) = crate::c_react::space(ui, size, Sense::click());
         if crate::motion::on() {
             paint_button_t(ui.painter(), r, crate::ui_feel::hover_if(&resp, en), crate::ui_feel::press_if(&resp, en));
         } else {
@@ -598,7 +598,7 @@ pub struct Check<'a>(pub &'a mut bool);
 
 impl egui::Widget for Check<'_> {
     fn ui(self, ui: &mut Ui) -> Response {
-        let (r, mut resp) = ui.allocate_exact_size(vec2(16.0, 16.0), Sense::click());
+        let (r, mut resp) = crate::c_react::space(ui, vec2(16.0, 16.0), Sense::click());
         if resp.clicked() {
             *self.0 = !*self.0;
             resp.mark_changed();
