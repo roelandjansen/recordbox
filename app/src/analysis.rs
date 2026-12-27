@@ -4,7 +4,6 @@
 use crate::audio::Decoded;
 use crate::model::{BeatGrid, Waveform};
 use anyhow::Result;
-use rustfft::{num_complex::Complex, FftPlanner};
 
 #[derive(Clone, Debug)]
 pub struct AnalysisSettings {
@@ -277,103 +276,6 @@ pub fn shift_grid(g: &BeatGrid, seconds: f64) -> BeatGrid {
 }
 
 // ------------------------------------------------------------------------------------------
-// Key detection: chroma profile correlated with major/minor key templates.
-// ------------------------------------------------------------------------------------------
-
-const MAJOR: [f64; 12] = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88];
-const MINOR: [f64; 12] = [6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
-
-pub fn detect_key(mono: &[f32], sr: f64) -> i32 {
-    // Downsample by an integer factor to ~11 kHz with a simple low-pass.
-    let factor = ((sr / 11025.0).round() as usize).max(1);
-    let mut lp1 = Biquad::new("lp", 4000.0, 0.707, sr, 0.0);
-    let mut lp2 = Biquad::new("lp", 4000.0, 0.707, sr, 0.0);
-    let mut ds = Vec::with_capacity(mono.len() / factor + 1);
-    for (i, &x) in mono.iter().enumerate() {
-        let y = lp2.run(lp1.run(x as f64));
-        if i % factor == 0 {
-            ds.push(y as f32);
-        }
-    }
-    let dsr = sr / factor as f64;
-    let nfft = 8192usize;
-    let hop = 4096usize;
-    let mut planner = FftPlanner::<f32>::new();
-    let fft = planner.plan_fft_forward(nfft);
-    let win: Vec<f32> = (0..nfft).map(|i| 0.5 - 0.5 * (2.0 * std::f32::consts::PI * i as f32 / nfft as f32).cos()).collect();
-    // Bin -> pitch class weights (55 Hz .. 1760 Hz).
-    let mut map: Vec<(usize, usize, f32)> = vec![];
-    for b in 1..nfft / 2 {
-        let f = b as f64 * dsr / nfft as f64;
-        if !(55.0..=1760.0).contains(&f) {
-            continue;
-        }
-        let midi = 69.0 + 12.0 * (f / 440.0).log2();
-        let nearest = midi.round();
-        let dev = (midi - nearest).abs();
-        if dev > 0.35 {
-            continue;
-        }
-        let pc = (nearest as i64).rem_euclid(12) as usize;
-        let w = (1.0 - dev / 0.35) as f32;
-        // Emphasise bass/mid register where harmony lives.
-        let reg = if f < 220.0 { 1.4 } else if f < 900.0 { 1.0 } else { 0.6 };
-        map.push((b, pc, w * reg));
-    }
-    let mut chroma = [0f64; 12];
-    let mut buf = vec![Complex::new(0f32, 0f32); nfft];
-    let mut start = 0;
-    while start + nfft <= ds.len() {
-        for i in 0..nfft {
-            buf[i] = Complex::new(ds[start + i] * win[i], 0.0);
-        }
-        fft.process(&mut buf);
-        let mut frame = [0f64; 12];
-        let mut tot = 0.0;
-        for &(b, pc, w) in &map {
-            let m = buf[b].norm() as f64;
-            frame[pc] += (m * w as f64).sqrt();
-            tot += m;
-        }
-        if tot > 1e-3 {
-            let s: f64 = frame.iter().sum();
-            for k in 0..12 {
-                chroma[k] += frame[k] / s.max(1e-9);
-            }
-        }
-        start += hop;
-    }
-    if chroma.iter().sum::<f64>() <= 0.0 {
-        return -1;
-    }
-    let corr = |prof: &[f64; 12], root: usize| -> f64 {
-        let xm = chroma.iter().sum::<f64>() / 12.0;
-        let ym = prof.iter().sum::<f64>() / 12.0;
-        let (mut num, mut dx, mut dy) = (0.0, 0.0, 0.0);
-        for i in 0..12 {
-            let x = chroma[(i + root) % 12] - xm;
-            let y = prof[i] - ym;
-            num += x * y;
-            dx += x * x;
-            dy += y * y;
-        }
-        num / (dx * dy).sqrt().max(1e-12)
-    };
-    let mut best = (-2.0, 0usize, false);
-    for root in 0..12 {
-        let a = corr(&MAJOR, root);
-        if a > best.0 {
-            best = (a, root, false);
-        }
-        let b = corr(&MINOR, root);
-        if b > best.0 {
-            best = (b, root, true);
-        }
-    }
-    crate::model::key_from_pitch(best.1 as i32, best.2)
-}
-
-// ------------------------------------------------------------------------------------------
 // Loudness (ITU-R BS.1770 style: K-weighting, 400 ms blocks, absolute + relative gating)
 // ------------------------------------------------------------------------------------------
 
@@ -548,19 +450,6 @@ mod tests {
             let b1 = beats.iter().find(|b| (b.time - off).abs() < 0.02).unwrap();
             assert_eq!(b1.beat, 1, "downbeat for {bpm}");
         }
-    }
-
-    #[test]
-    fn detects_key_of_chord() {
-        let sr = 22050.0;
-        let n = (sr * 10.0) as usize;
-        // A minor triad: A3 C4 E4 with octaves
-        let freqs = [220.0, 261.63, 329.63, 110.0, 440.0];
-        let x: Vec<f32> = (0..n)
-            .map(|i| freqs.iter().map(|f| (2.0 * std::f64::consts::PI * f * i as f64 / sr).sin() as f32 * 0.15).sum())
-            .collect();
-        let k = detect_key(&x, sr);
-        assert_eq!(crate::model::key_name(k, false), "Am");
     }
 }
 
