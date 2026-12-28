@@ -15,6 +15,7 @@ What works moves to the second list.
 | Preview of recordings | In Recordings: a click in the Preview column plays from there, a click elsewhere or Escape stops it, Play in the right-click menu; also a recording of an hour or more | recordings-preview |
 | Tiles beside the browser | Each source at the left, the windows at the right, the sign to sync; those in the sub-browser; Automix in PERFORMANCE | tiles in C |
 | Strip below the waveform | EXPORT, while music plays: a hot cue starts at once when it is pressed, also with quick taps; with Gate Cue it plays while it is held; Shift and a click deletes it. Loops with AU and MA; IN and OUT blink while the arrow keys move that end | CUE/LOOP strip in C |
+| The tab GRID | EXPORT, with a track that is not perfect: TAP along with the music, type a BPM, move and stretch the beats, also with the button held; the metronome sounds at its three levels | GRID in C |
 | Foot of the window while something runs | Analyse or export: the text, and "Stop Analyzing" or "Stop Exporting" | footer in C |
 | Input methods | Type accents, and Chinese or Japanese if installed, in a search field, on Wayland | fields in C |
 | Files from the file manager | Drop music files on the browser | SDL windows |

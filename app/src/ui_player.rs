@@ -872,7 +872,7 @@ pub fn moved_cue(c: &Cue, t: f64, duration: f64) -> Cue {
 fn control_strip(app: &mut App, ui: &mut Ui, s: Rect, main: Rect) {
     crate::c_strip::show(app, ui, s);
     match app.deck.ctrl_tab {
-        crate::c_strip::GRID => crate::ui_player2::grid_strip(app, ui, s, main),
+        crate::c_strip::GRID => crate::c_strip_grid::show(app, ui, s),
         crate::c_strip::STEMS => stems_strip(app, ui, s, main),
         _ => {}
     }
