@@ -634,7 +634,7 @@ fn slot(app: &mut App, ui: &mut Ui, u: usize, s: usize, l: Lay, tall: bool) {
     let list_r = slot.list;
     let lresp = ui.interact(list_r, ui.id().with(("fxlist", u, s)), Sense::click());
     p.rect_filled(list_r, 2.0, crate::ui_feel::hl(&lresp, BTN.c(), lighten(BTN.c())));
-    crate::icons_player::chevron_down(&p, list_r.center() + vec2(0.0, 0.0), 0.85, WHITE.c());
+    crate::c_marks::arrow_down(&p, list_r.center() + vec2(0.0, 0.0), 0.85, WHITE.c());
     crate::ui_browser::dropdown(ui, &lresp, &format!("fxpop{u}{s}"), |ui| {
         egui::ScrollArea::vertical().max_height(420.0).show(ui, |ui| {
             // (rekordbox draws a line before the last nine, its "FX+ pack".)
@@ -834,7 +834,7 @@ fn release_controls(ui: &mut Ui, control: &mut release::Control, u: usize, rl: L
     lr.min.x += 1.5;
     let rlresp = ui.interact(lr, ui.id().with(("fxrellist", u)), if held { Sense::hover() } else { Sense::click() });
     p.rect_filled(lr, 2.0, crate::ui_feel::hl(&rlresp, BTN.c(), lighten(BTN.c())));
-    crate::icons_player::chevron_down(&p, lr.center(), 0.85, if held { OFF.c() } else { WHITE.c() });
+    crate::c_marks::arrow_down(&p, lr.center(), 0.85, if held { OFF.c() } else { WHITE.c() });
     crate::ui_browser::dropdown(ui, &rlresp, &format!("fxrelpop{u}"), |ui| {
         for (i, (name, _)) in fx::RELEASE.iter().enumerate() {
             if ui.item_on(rk == i, *name).clicked() {
@@ -941,7 +941,7 @@ fn cfx_row(app: &mut App, ui: &mut Ui, r: Rect) {
             let lr = c.list.shrink2(vec2(0.5, 0.0));
             let lresp = ui.interact(lr, ui.id().with(("cfxmlist", ch)), Sense::click());
             p.rect_filled(lr, 2.0, crate::ui_feel::hl(&lresp, BTN.c(), lighten(BTN.c())));
-            crate::icons_player::chevron_down(&p, lr.center() + vec2(0.0, 0.5), 1.0, WHITE.c());
+            crate::c_marks::arrow_down(&p, lr.center() + vec2(0.0, 0.5), 1.0, WHITE.c());
             crate::ui_browser::dropdown(ui, &lresp, &format!("cfxmpop{ch}"), |ui| {
                 for (name, kd) in crate::cfx::LIST {
                     let Some(kd) = kd else { continue };
@@ -973,7 +973,7 @@ fn cfx_row(app: &mut App, ui: &mut Ui, r: Rect) {
     p.rect_stroke(er, 2.0, Stroke::new(0.75_f32, BLUE), egui::StrokeKind::Inside);
     p.write(er.center(), Align2::CENTER_CENTER, crate::cfx::name(kind), caps(9.0), WHITE.c());
     if user {
-        crate::icons_player::chevron_down(&p, list.center() + vec2(0.0, 0.5), 1.0, WHITE.c());
+        crate::c_marks::arrow_down(&p, list.center() + vec2(0.0, 0.5), 1.0, WHITE.c());
         let aresp = ui.interact(list, ui.id().with("cfxeffectlist"), Sense::click());
         let resp = eresp.union(aresp);
         crate::ui_browser::dropdown(ui, &resp, "cfxpop", |ui| {
@@ -1059,7 +1059,7 @@ pub(crate) fn mfx_row(app: &mut App, ui: &mut Ui, r: Rect) {
         let arrow = h.r(190.0, 6.0, 16.0, 18.0);
         let resp = ui.interact(arrow, ui.id().with(("mfxsel", u)), Sense::click());
         p.rect_filled(arrow, egui::CornerRadius { ne: 2, se: 2, ..Default::default() }, crate::ui_feel::hl(&resp, BTN.c(), lighten(BTN.c())));
-        crate::icons_player::chevron_down(&p, arrow.center(), 0.85, WHITE.c());
+        crate::c_marks::arrow_down(&p, arrow.center(), 0.85, WHITE.c());
         let resp = tip(resp, app, "Select the MERGE FX type.");
         crate::ui_browser::dropdown(ui, &resp, &format!("mfxselpop{u}"), |ui| {
             for i in 0..4 {
@@ -1095,7 +1095,7 @@ pub(crate) fn mfx_row(app: &mut App, ui: &mut Ui, r: Rect) {
     let gresp = ui.interact(gr, ui.id().with("mfxsettings"), Sense::click());
     let bg = crate::ui_feel::hl(&gresp, BTN.c(), lighten(BTN.c()));
     p.rect_filled(gr, 2.0, bg);
-    crate::icons_player::gear(&p, gr.center(), 0.86, WHITE.c(), bg);
+    crate::c_marks::gear(&p, gr.center(), 0.86, WHITE.c(), bg);
     crate::ui_browser::dropdown(ui, &gresp, "mfxsettingspop", |ui| {
         // "MERGE FX Settings": for each of MERGE FX 1..4 a preset and its four parts.
         ui.set_min_width(640.0);

@@ -26,7 +26,7 @@ struct paint {
 };
 
 // The most points of a polygon or line.
-#define PAINT_POINTS 32
+#define PAINT_POINTS 48
 
 // Its edges are moved to whole pixels. `radius` of the corners is rounded to whole points.
 void paint_rect(const struct paint *p, struct rect r, float radius, struct color fill);

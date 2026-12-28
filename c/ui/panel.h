@@ -34,6 +34,13 @@ struct panel_use {
 	bool held;			// a button was pressed on it, and still is
 	bool clicked;			// with the left button or the keyboard
 	bool menu;			// clicked with the right button
+	bool double_clicked;
+	bool dragged;
+	bool has_at;			// something was done with it, at this place
+	struct point at;
+	struct point moved;		// while it is dragged: since the last picture
+	float hover;			// from 0 to 1, as it lights up under the mouse, and
+	float press;			// as it is pressed
 };
 
 // What the program does for its panels. `id` is the number that the panel gave the control; `data` is the panel's.
@@ -73,6 +80,9 @@ struct panel_text {
 //
 
 struct color panel_color(const struct panel *p, enum theme_color color);
+
+// For what paint.h and marks.h draw.
+struct paint panel_paint(struct panel *p);
 
 void panel_rect(struct panel *p, struct rect r, struct color fill);
 

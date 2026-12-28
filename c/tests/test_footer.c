@@ -1,83 +1,13 @@
 // The footer, and with it what all panels are drawn with: which texts show, that they stay in their places, and what
 // clicks give. Its argument is a font.
 
-#include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 #include "../ui/footer.h"
+#include "fake_panel.h"
 
 #define LOGO 2u
 #define PICTURE 3u
-
-static int failures;
-
-#define CHECK(ok) check((ok), #ok, __LINE__)
-
-static void check(bool ok, const char *what, int line)
-{
-	if (!ok) {
-		printf("line %d: %s\n", line, what);
-		failures++;
-	}
-}
-
-static uint8_t *read_file(const char *path)
-{
-	FILE *f = fopen(path, "rb");
-	uint8_t *data = NULL;
-	long size;
-
-	if (!f)
-		return NULL;
-	if (fseek(f, 0, SEEK_END) == 0 && (size = ftell(f)) > 0 && fseek(f, 0, SEEK_SET) == 0) {
-		data = malloc((size_t)size);
-		if (data && fread(data, 1, (size_t)size, f) != (size_t)size) {
-			free(data);
-			data = NULL;
-		}
-	}
-	fclose(f);
-	return data;
-}
-
-// What the panel asked for and told.
-struct seen {
-	struct point click;		// where the left button clicks
-	char written[512];		// all texts, with a '|' after each
-	float ends;			// the right end of the widest text that begins left of 200
-	char tip[256];
-	int controls;
-};
-
-static struct panel_use react(void *data, uint32_t id, struct rect r, uint32_t senses)
-{
-	struct seen *s = data;
-	const bool on = s->click.x >= r.x0 && s->click.x <= r.x1 && s->click.y >= r.y0 && s->click.y <= r.y1;
-
-	(void)id;
-	s->controls++;
-	return (struct panel_use){ .hovered = on, .clicked = on && (senses & REACT_CLICK) };
-}
-
-static void tip(void *data, uint32_t id, const char *text, size_t length)
-{
-	struct seen *s = data;
-
-	(void)id;
-	snprintf(s->tip, sizeof(s->tip), "%.*s", (int)length, text);
-}
-
-static void wrote(void *data, struct rect r, struct color color, const char *text, size_t length)
-{
-	struct seen *s = data;
-	const size_t used = strlen(s->written);
-
-	(void)color;
-	snprintf(s->written + used, sizeof(s->written) - used, "%.*s|", (int)length, text);
-	if (r.x0 < 1000 && r.x1 > s->ends)
-		s->ends = r.x1;
-}
 
 // Shows it once. The parts are checked, and forgotten.
 static uint32_t show(struct text *t, int family, const struct footer *f, struct point click, struct seen *s)
@@ -85,23 +15,10 @@ static uint32_t show(struct text *t, int family, const struct footer *f, struct 
 	struct panel p = { .text = t, .scale = 1.5f, .families = { family, family }, .host = { s, react, tip, wrote } };
 	const struct rect r = { 0, 100, 1512, 126 };
 	uint32_t done;
-	uint32_t from = 0;
 
 	*s = (struct seen){ .click = click };
 	done = footer_show(&p, r, f);
-	CHECK(!p.mesh.failed && p.part_count >= 3);
-	for (uint32_t i = 0; i < p.part_count; i++) {
-		CHECK(p.parts[i].start >= from && p.parts[i].start <= p.mesh.index_count);
-		CHECK(p.parts[i].start % 3 == 0 && p.parts[i].picture <= PICTURE);
-		CHECK(i == 0 || p.parts[i].picture != p.parts[i - 1].picture);
-		from = p.parts[i].start;
-	}
-	for (size_t i = 0; i < p.mesh.vertex_count; i++) {
-		const struct vertex *v = &p.mesh.vertices[i];
-
-		CHECK(v->x >= r.x0 - 1 && v->x <= r.x1 + 1 && v->y >= r.y0 - 1 && v->y <= r.y1 + 1);
-	}
-	mesh_free(&p.mesh);
+	check_panel(&p, r, PICTURE);
 	return done;
 }
 

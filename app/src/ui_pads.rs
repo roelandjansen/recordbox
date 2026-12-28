@@ -308,7 +308,7 @@ fn pull_down_at(app: &mut App, ui: &mut Ui, g: Geom, n: u8) {
     let size = 8.7 * (avail / wide.max(1.0)).clamp(0.7, 1.0);
     p.write(pos2(g.pull.min.x + 7.5, g.pull.center().y), Align2::LEFT_CENTER, label, caps(size), WHITE.c());
     // (`pullDown.svg`: an 8 x 4 chevron, 1 pt, in an 11 x 10 box at the right.)
-    crate::icons_player::chevron_down(&p, pos2(g.pull.max.x - 8.5, g.pull.center().y + 0.5), 1.35, WHITE.c());
+    crate::c_marks::arrow_down(&p, pos2(g.pull.max.x - 8.5, g.pull.center().y + 0.5), 1.35, WHITE.c());
     let resp = crate::ui_player::tip(resp, app, "Displays the PAD mode.");
     let ctx = app.pad_select_ctx();
     let stems_on = app.prefs.show_stems;
@@ -735,7 +735,7 @@ fn keyboard_controls(app: &mut App, ui: &mut Ui, g: Geom, n: u8) {
     p.rect_filled(kr, 2.0, crate::ui_feel::hl(&resp, PULL.c(), blend(PULL.c(), Color32::WHITE, 0.1)));
     let text = key_cue.map(|s| ((b'A' + s as u8) as char).to_string()).unwrap_or_else(|| "---".into());
     p.write(pos2(kr.min.x + 5.0, kr.center().y), Align2::LEFT_CENTER, text, caps(10.0), WHITE.c());
-    crate::icons_player::chevron_down(&p, pos2(kr.max.x - 8.0, kr.center().y + 0.5), 0.8, WHITE.c());
+    crate::c_marks::arrow_down(&p, pos2(kr.max.x - 8.0, kr.center().y + 0.5), 0.8, WHITE.c());
     let resp = crate::ui_player::tip(resp, app, "Select a Hot Cue used in a KEYBOARD function.\nIf no Hot Cues are displayed, click a KEYBOARD Edit button to set a Hot Cue.");
     let slots: Vec<i32> = {
         let mut v: Vec<i32> = app.deck.cues.iter().filter(|c| c.kind == CueKind::Hot && (0..16).contains(&c.slot)).map(|c| c.slot).collect();

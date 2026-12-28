@@ -16,10 +16,6 @@ fn fill(p: &Painter, pts: Vec<Pos2>, c: Color32) {
     p.add(Shape::convex_polygon(pts, c, Stroke::NONE));
 }
 
-/// Pull-down chevron: 8 × 4 units, 1 unit stroke.
-pub fn chevron_down(p: &Painter, c: Pos2, k: f32, col: Color32) {
-    p.add(Shape::line(vec![c + vec2(-4.0, -2.0) * k, c + vec2(0.0, 2.0) * k, c + vec2(4.0, -2.0) * k], Stroke::new(k * 0.9, col)));
-}
 /// Left chevron: 4 × 8 units, 1 unit stroke.
 pub fn chevron_left(p: &Painter, c: Pos2, k: f32, col: Color32) {
     p.add(Shape::line(vec![c + vec2(2.0, -4.0) * k, c + vec2(-2.0, 0.0) * k, c + vec2(2.0, 4.0) * k], Stroke::new(k * 0.9, col)));
@@ -58,31 +54,6 @@ pub fn menu(p: &Painter, c: Pos2, k: f32, col: Color32) {
     for y in [1.0, 4.25, 7.5] {
         p.rect_filled(Rect::from_min_max(g(1.0, y), g(9.0, y + 1.5)), 0.0, col);
     }
-}
-
-/// Settings gear on a 14 × 14 grid: eight square teeth around a ring; `bg` shows through the hole.
-pub fn gear(p: &Painter, c: Pos2, k: f32, col: Color32, bg: Color32) {
-    for i in 0..8 {
-        let a = i as f32 * std::f32::consts::FRAC_PI_4;
-        let (out, side) = (vec2(a.sin(), -a.cos()), vec2(a.cos(), a.sin()));
-        let (r0, r1, w) = (4.6 * k, 7.0 * k, 1.615 * k);
-        fill(p, vec![c + out * r0 - side * w, c + out * r1 - side * w, c + out * r1 + side * w, c + out * r0 + side * w], col);
-    }
-    p.circle_filled(c, 5.75 * k, col);
-    p.circle_filled(c, 3.95 * k, bg);
-}
-
-/// The header's round record-style mark: a 13 pt ring with a 7 pt dot.
-pub fn record(p: &Painter, c: Pos2, col: Color32) {
-    ring(p, c, 6.5, 1.0, col);
-    p.circle_filled(c, 3.5, col);
-}
-
-/// Layout selector mark (1 Player): an 18 × 9 frame, 1.5 pt thick, with a 3 pt block at its left.
-pub fn layout(p: &Painter, c: Pos2, col: Color32) {
-    let r = Rect::from_center_size(c, vec2(18.0, 9.0));
-    p.rect_stroke(r, 0.0, Stroke::new(1.5_f32, col), egui::StrokeKind::Inside);
-    p.rect_filled(Rect::from_min_size(r.min + vec2(3.0, 3.0), vec2(3.0, 3.0)), 0.0, col);
 }
 
 /// Call Previous / Next Memory Cue: an 8 × 8 triangle whose tip is at `tip`.
@@ -148,36 +119,6 @@ pub fn star(p: &Painter, c: Pos2, col: Color32, filled: bool) {
 pub fn bubble(p: &Painter, o: Pos2, col: Color32) {
     p.rect_filled(Rect::from_min_size(o, vec2(12.0, 7.0)), 2.0, col);
     fill(p, vec![o + vec2(2.0, 6.5), o + vec2(6.5, 6.5), o + vec2(2.0, 10.0)], col);
-}
-
-/// The header's layout mark for a layout in menu order (0 = 1 Player, 1 = 2 Players,
-/// 2 = Dual Player, 3 = Simple Player, 4 = Full Browser), centred on `c`: 1.5 pt frames.
-pub fn layout_mark(p: &Painter, c: Pos2, kind: u8, col: Color32) {
-    let frame = |r: Rect| {
-        p.rect_stroke(r, 0.0, Stroke::new(1.5_f32, col), egui::StrokeKind::Inside);
-    };
-    match kind {
-        1 => {
-            // Two decks one above the other, each with its block.
-            for dy in [-4.25f32, 4.25] {
-                let r = Rect::from_center_size(c + vec2(0.0, dy), vec2(18.0, 7.0));
-                p.rect_stroke(r, 0.0, Stroke::new(1.0_f32, col), egui::StrokeKind::Inside);
-                p.rect_filled(Rect::from_min_size(r.min + vec2(2.5, 2.5), vec2(2.0, 2.0)), 0.0, col);
-            }
-        }
-        2 => {
-            // Two frames overlapping.
-            frame(Rect::from_min_size(c + vec2(-9.0, -7.0), vec2(14.0, 10.0)));
-            frame(Rect::from_min_size(c + vec2(-5.0, -3.0), vec2(14.0, 10.0)));
-        }
-        3 => frame(Rect::from_center_size(c, vec2(18.0, 9.0))),
-        4 => {
-            let r = Rect::from_center_size(c, vec2(18.0, 13.0));
-            frame(r);
-            p.rect_filled(Rect::from_min_size(r.min + vec2(1.5, 2.5), vec2(15.0, 1.0)), 0.0, col);
-        }
-        _ => layout(p, c, col),
-    }
 }
 
 /// Grid buttons of the two-deck layouts (Grid_Export2_Button_*, 18 × 18 grid centred on

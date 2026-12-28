@@ -148,7 +148,7 @@ pub fn player_panel(app: &mut App, ui: &mut Ui) {
     let r = tip(ui.interact(bj_rect, ui.id().with("bjsize"), Sense::click()), app, "Select the beat/bar length jumping from the current position.");
     p.rect_filled(bj_rect, 0.0, crate::ui_feel::hl(&r, BTN.c(), lighten(BTN.c())));
     p.write(pos2(bj_rect.center().x, ly + 106.2), Align2::CENTER_CENTER, bj_label, bold(9.0), WHITE.c());
-    crate::icons_player::chevron_down(&p, pos2(lx + 40.75, ly + 118.0), 1.0, WHITE.c());
+    crate::c_marks::arrow_down(&p, pos2(lx + 40.75, ly + 118.0), 1.0, WHITE.c());
     crate::ui_browser::dropdown(ui, &r, "bjpop", |ui: &mut Ui| {
         crate::ui_player2::jump_size_menu(app, ui);
     });
@@ -972,7 +972,7 @@ fn control_strip(app: &mut App, ui: &mut Ui, s: Rect, main: Rect) {
             // rekordbox shows no arrow in the field: ours appears only under the pointer.
             let fa = crate::ui_feel::hover_rect(ui, dresp.id, field, true);
             if fa > 0.0 {
-                crate::icons_player::chevron_down(&p, dr.center(), 0.9, crate::motion::fade(crate::ui_feel::hl(&dresp, DIM.c(), WHITE.c()), fa));
+                crate::c_marks::arrow_down(&p, dr.center(), 0.9, crate::motion::fade(crate::ui_feel::hl(&dresp, DIM.c(), WHITE.c()), fa));
             }
             crate::ui_browser::dropdown(ui, &dresp, "lsizepop", |ui: &mut Ui| crate::ui_player2::loop_size_menu(app, ui));
             if tip(icon_button(ui, at(1046.0, 20.0), "ldouble", Some(BTN.c()), |p, r, c| crate::icons_player::chevron_right(p, r.center(), 1.25, c)), app, "Auto Beat Loop:\nMake Loop length longer.").clicked() {
