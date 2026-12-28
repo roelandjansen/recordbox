@@ -7,6 +7,7 @@
 //! platter panel, button and font sizes). Positions below are in points from the top-left of
 //! the player area (just under the 28 pt top bar).
 
+use crate::c_bar::Bars;
 use crate::c_label::Labels;
 use crate::c_field::TextField;
 use crate::c_tip::Tips;
@@ -583,7 +584,7 @@ pub(crate) fn pads(app: &mut App, ui: &mut Ui, r: Rect, n: u8, c4: bool) {
         }
         // (In rekordbox SAMPLER is a pad mode of the controllers only; recordbox has no
         // controller pads yet, so it is offered here.)
-        ui.separator();
+        ui.line();
         if ui.item_on(mode == PAD_SAMPLER, "SAMPLER").clicked() {
             app.px.pad_mode[n as usize] = PAD_SAMPLER;
             crate::c_list::close(ui.ctx());

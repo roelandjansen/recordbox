@@ -9,6 +9,7 @@
 //! and the captures `rekordbox-reference/performance/01` to `05` at 1512 pt. Positions are in
 //! points; "player" coordinates start just under the 28 pt top bar.
 
+use crate::c_bar::Bars;
 use crate::c_field::TextField;
 use crate::c_tip::Tips;
 use crate::c_menu::{Items, RightMenu};
@@ -1986,7 +1987,7 @@ pub(crate) fn layout_selector(app: &mut App, ui: &mut Ui, bar: Rect) {
                 crate::c_list::close(ui.ctx());
             }
         }
-        ui.separator();
+        ui.line();
         // rekordbox has this in its View menu ("Show / Hide Pad and Platter", setting HidePlatter).
         let hp = app.prefs.perf_lay.hide_platter;
         if ui.item_on(hp, "        Show / Hide Pad and Platter").clicked() {

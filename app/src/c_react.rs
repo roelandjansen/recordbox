@@ -215,9 +215,10 @@ pub fn row(ui: &mut egui::Ui, size: egui::Vec2, sense: Sense) -> (egui::Rect, Re
     (r, from_c(resp))
 }
 
-/// Something that can be clicked too from now on, as `Response::interact`.
+/// Something that can be clicked too from now on, as `Response::interact`. The Tab key does not stop there, unless it did
+/// before.
 pub fn clickable(resp: &Response) -> Response {
-    from_c(resp.interact(Sense::click()))
+    from_c(resp.interact(Sense::click() - Sense::FOCUSABLE))
 }
 
 /// A control at a place of its own, as `Ui::interact`.

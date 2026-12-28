@@ -3,6 +3,7 @@
 //! dropping tracks or playlists on a device. Everything that writes to a drive goes through
 //! the journaled writer in export/usb.rs.
 
+use crate::c_bar::{Bar, Bars};
 use crate::c_label::{Label, Labels};
 use crate::c_button::{Button, Buttons, Tick};
 use crate::c_field::TextField;
@@ -676,7 +677,7 @@ pub fn device_track_menu(app: &mut App, ui: &mut Ui, root: &str, ids: &[u32]) {
         app.import_from_device(root, ids, vec![]);
         ui.close_menu();
     }
-    ui.separator();
+    ui.line();
     if ui.item(if ids.len() == 1 { "Delete Track" } else { "Delete Tracks" }).tip("Remove from the device: its playlists, play histories and files.").clicked() {
         app.device_ui.confirm_delete = Some((root.to_string(), ids.to_vec()));
         ui.close_menu();
@@ -712,7 +713,7 @@ pub fn device_node_menu(app: &mut App, ui: &mut Ui, root: &str, node: &usb::DevN
             }
         }
     }
-    ui.separator();
+    ui.line();
     if ui.item(if node.folder { "Delete Folder" } else { "Delete Playlist" }).clicked() {
         app.dialogs.device_remove = Some((root.to_string(), node.id, node.name.clone()));
         ui.close_menu();
@@ -744,7 +745,7 @@ pub fn device_row_menu(app: &mut App, ui: &mut Ui, root: &str) {
         app.update_device_collection(root);
         ui.close_menu();
     }
-    ui.separator();
+    ui.line();
     let has = device_import::has_my_settings(Path::new(root));
     if ui.item_if(has, "Import My Settings").tip_disabled("My Settings file is not available.").clicked() {
         app.import_my_settings(root);
@@ -754,7 +755,7 @@ pub fn device_row_menu(app: &mut App, ui: &mut Ui, root: &str) {
         app.device_ui.confirm_delete_settings = Some(root.to_string());
         ui.close_menu();
     }
-    ui.separator();
+    ui.line();
     if ui.item("Property").clicked() {
         app.open_device_property(root);
         ui.close_menu();
@@ -789,7 +790,7 @@ fn import_progress(app: &mut App, ctx: &Context) {
     let (done, total, device) = (job.done, job.total, job.device.clone());
     egui::Window::new("Import To Collection").collapsible(false).resizable(false).show(ctx, |ui| {
         ui.put_text(format!("Copying tracks from {device}"));
-        ui.add(egui::ProgressBar::new(done as f32 / total as f32).text(format!("{done} / {total}  ({} remaining)", total - done)));
+        ui.add(Bar::new(done as f32 / total as f32).text(format!("{done} / {total}  ({} remaining)", total - done)));
     });
     ctx.request_repaint();
 }
@@ -891,7 +892,7 @@ fn property_window(app: &mut App, ctx: &Context) {
                 }
             }
         });
-        ui.separator();
+        ui.line();
         egui::ScrollArea::vertical().max_height(430.0).auto_shrink([false, false]).show(ui, |ui| {
             if st.tab == 0 {
                 ui.horizontal(|ui| {
@@ -923,7 +924,7 @@ fn property_window(app: &mut App, ctx: &Context) {
                 ui.put_text(Label::new("Written to the device's colour table; the players show these names in the COLOR category.").size(10.5).color(DIM));
             }
         });
-        ui.separator();
+        ui.line();
         let changed = (st.name.clone(), st.settings.clone(), st.browse.clone(), st.colors.clone(), st.bg) != st.opened;
         ui.horizontal(|ui| {
             if ui.add_enabled(changed, Button::new("Apply").strong()).tip_disabled("Nothing has been changed.").tip("Press to apply the customized setting to the DJ equipment").clicked() && app.apply_device_property(&st) {
@@ -1024,7 +1025,7 @@ fn sync_window(app: &mut App, ctx: &Context) {
             summary.push_str(if app.prefs.delete_device_tracks { " (with their tracks that no other playlist uses)" } else { " (their tracks stay on the device)" });
         }
         ui.put_text(Label::new(summary).size(11.0).color(DIM));
-        ui.separator();
+        ui.line();
         let dirty = st.cfg != st.saved;
         ui.horizontal(|ui| {
             let can = app.export_job.is_none() && (lists > 0 || !remove.is_empty());

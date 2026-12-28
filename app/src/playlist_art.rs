@@ -13,6 +13,7 @@
 //! Here the picture is copied into `<data folder>/playlist_artwork/<id>-<time>.<ext>` and the
 //! setting `playlist_art_<id>` names the copy.
 
+use crate::c_bar::Bars;
 use crate::c_menu::Items;
 use crate::app::*;
 use eframe::egui;
@@ -107,7 +108,7 @@ pub fn menu(app: &mut App, ui: &mut egui::Ui, id: i64) {
             }
         }
     }
-    ui.separator();
+    ui.line();
 }
 
 #[cfg(test)]

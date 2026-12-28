@@ -2,6 +2,7 @@
 //! waveforms with beat grid and cue markers, transport, hot cues, memory cues, loops,
 //! grid editing and the MEMORY / HOT CUE / INFO side panel.
 
+use crate::c_bar::Bars;
 use crate::c_label::Labels;
 use crate::c_button::Buttons;
 use crate::c_field::TextField;
@@ -1145,7 +1146,7 @@ pub(crate) fn seg_button(ui: &mut Ui, rect: Rect, id: &str, label: &str, on: boo
 
 pub(crate) fn hot_cue_menu(app: &mut App, ui: &mut Ui, c: &Cue) {
     ui.put_text(format!("Hot Cue {}", (b'A' + c.slot as u8) as char));
-    ui.separator();
+    ui.line();
     ui.horizontal_wrapped(|ui| {
         ui.set_max_width(180.0);
         for idx in HOTCUE_PICKER {

@@ -1,6 +1,8 @@
 //! Windows: Preferences, track Property editor, intelligent playlist editor, export to device,
 //! confirmations.
 
+use crate::c_slider::Slider;
+use crate::c_bar::{Bar, Bars};
 use crate::c_label::{Label, Labels};
 use crate::c_field::{NumberField, TextField};
 use crate::c_tip::Tips;
@@ -76,7 +78,7 @@ fn info_window(app: &mut App, ctx: &Context) {
             });
             ui.end_row();
             ui.put_text(Label::new("Rating").color(INFO_LBL));
-            ui.add(egui::Slider::new(&mut t.rating, 0..=5));
+            ui.add(Slider::new(&mut t.rating, 0..=5));
             ui.end_row();
             ui.put_text(Label::new("Color").color(INFO_LBL));
             kit::combo_plain("propcolor").selected_text(app.prefs.color_name(t.color)).show_ui(ui, |ui| {
@@ -144,7 +146,7 @@ fn smart_window(app: &mut App, ctx: &Context) {
             });
             ui.put_text("");
         });
-        ui.separator();
+        ui.line();
         let mut remove = None;
         let alnum = app.prefs.key_alnum;
         let tags: Vec<MyTag> = app.mytags.clone();
@@ -246,7 +248,7 @@ fn smart_window(app: &mut App, ctx: &Context) {
         if ui.add(btn("+ Add condition").small()).clicked() {
             rule.conditions.push(Condition::default());
         }
-        ui.separator();
+        ui.line();
         kit::checkbox_raw(ui, &mut rule.auto_update, "Update automatically");
         let n = app.smart_tracks(&rule).len();
         ui.put_text(Label::new(format!("{n} track(s) match now")).color(DIM));
@@ -295,7 +297,7 @@ fn export_window(app: &mut App, ctx: &Context) {
             let (d, t, txt) = job.last.clone();
             ui.put_text(Label::new("Write to the device").font(kit::inter_bold(14.0)).color(WHITE));
             ui.put_text(kit::text("Exporting", 12.0).color(DIM2));
-            ui.add(egui::ProgressBar::new(if t > 0 { d as f32 / t as f32 } else { 0.0 }).text(format!("{d} / {t}  ({} remaining)", t.saturating_sub(d))));
+            ui.add(Bar::new(if t > 0 { d as f32 / t as f32 } else { 0.0 }).text(format!("{d} / {t}  ({} remaining)", t.saturating_sub(d))));
             ui.put_text(Label::new(txt).size(11.0).color(DIM));
             if ui.add(btn("Stop")).clicked() {
                 job.cancel.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -321,7 +323,7 @@ fn export_window(app: &mut App, ctx: &Context) {
             if ui.add(btn("OK")).clicked() {
                 app.export_report = None;
             }
-            ui.separator();
+            ui.line();
         }
         ui.horizontal(|ui| {
             ui.put_text("Device");
@@ -358,7 +360,7 @@ fn export_window(app: &mut App, ctx: &Context) {
                 ui.put_text(Label::new(e).color(CAUTION_TX));
             }
         }
-        ui.separator();
+        ui.line();
         ui.horizontal(|ui| {
             ui.put_text(Label::new("Export").font(kit::inter_bold(13.0)).color(WHITE));
             if kit::radio_raw(ui, !app.device_ui.export_tracks_only, "Selected playlists with their folders").tip("The ticked playlists and folders are created on the device, with their tracks.").clicked() {

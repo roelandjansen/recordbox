@@ -2,6 +2,8 @@
 //! Track Filter, the docked Information window, Missing File Manager, Histories, Tag List,
 //! Matching, Related Tracks lists, the Playlist Palette and the iTunes / rekordbox xml sources.
 
+use crate::c_slider::Slider;
+use crate::c_bar::Bars;
 use crate::c_label::{Label, Labels};
 use crate::c_button::{Button, Buttons, Tick};
 use crate::c_field::{NumberField, TextField};
@@ -206,7 +208,7 @@ pub fn header_menu(app: &mut App, ui: &mut Ui, c: Col) {
         app.save_prefs();
         ui.close_menu();
     }
-    ui.separator();
+    ui.line();
     column_checklist(app, ui);
 }
 
@@ -333,7 +335,7 @@ pub fn filter_bar(app: &mut App, ui: &mut Ui) {
         f.bpm_on = true;
     }
     ui.spacing_mut().slider_width = 70.0;
-    let s = ui.add(egui::Slider::new(&mut f.bpm_pct, 0.0..=16.0).step_by(1.0).show_value(false));
+    let s = ui.add(Slider::new(&mut f.bpm_pct, 0.0..=16.0).step(1.0).only_slider());
     if s.changed() {
         f.bpm_on = f.bpm > 0.0;
     }
@@ -355,7 +357,7 @@ pub fn filter_bar(app: &mut App, ui: &mut Ui) {
             app.toast_err("The track loaded on MASTER PLAYER on CDJ has no BPM or KEY information.".replace(" on CDJ", ""));
         }
     }
-    ui.separator();
+    ui.line();
     // KEY: a button showing the key opens the 24 key buttons.
     tick(ui, &mut f.key_on, "KEY", tips);
     let kb = ui.add(Button::new(if f.key < 0 { "—".to_string() } else { key_name(f.key, alnum) }).size(11.0).color(WHITE).min_size(vec2(40.0, 16.0)));
@@ -388,7 +390,7 @@ pub fn filter_bar(app: &mut App, ui: &mut Ui) {
     if tips {
         rk.tip("Also show keys next to it on the key wheel and its relative major/minor.");
     }
-    ui.separator();
+    ui.line();
     // RATING
     tick(ui, &mut f.rating_on, "RATING", tips);
     let (sr, sresp) = ui.allocate_exact_size(vec2(5.0 * 13.0 + 2.0, 16.0), Sense::click());
@@ -402,7 +404,7 @@ pub fn filter_bar(app: &mut App, ui: &mut Ui) {
             f.rating_on = true;
         }
     }
-    ui.separator();
+    ui.line();
     // COLOR
     tick(ui, &mut f.color_on, "COLOR", tips);
     for i in 1..=8u8 {
@@ -418,7 +420,7 @@ pub fn filter_bar(app: &mut App, ui: &mut Ui) {
             f.color_on = f.colors != 0;
         }
     }
-    ui.separator();
+    ui.line();
     // MY TAG
     tick(ui, &mut f.tags_on, "MY TAG", tips);
     let n = app.filter_tags.len();
@@ -456,7 +458,7 @@ pub fn filter_bar(app: &mut App, ui: &mut Ui) {
             }
         });
     });
-    ui.separator();
+    ui.line();
     if ui.add(Button::new("RESET").size(10.0).min_size(vec2(0.0, 16.0))).clicked() {
         f = TrackFilter::default();
         app.filter_tags.clear();
@@ -487,7 +489,7 @@ pub fn add_to_playlist_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
         if depth > 0 && !app.nodes.iter().any(|n| n.parent == parent && n.kind != NodeKind::Smart) {
             ui.put_text(Label::new("(empty)").color(DIM));
         }
-        ui.separator();
+        ui.line();
         if ui.item("Create New Playlist").clicked() {
             let id = app.create_node(parent, NodeKind::Playlist);
             app.add_to_playlist(id, sel);
@@ -535,7 +537,7 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
     // Rows whose file is gone get rekordbox's short menu.
     if sel.iter().all(|id| app.track(*id).map(|t| t.missing).unwrap_or(false)) {
         ui.item_if(false, "File is Missing");
-        ui.separator();
+        ui.line();
         if ui.item("Auto Relocate").clicked() {
             ui.close_menu();
             app.auto_relocate(Some(sel.to_vec()));
@@ -563,7 +565,7 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
             }
         });
     });
-    ui.separator();
+    ui.line();
     // Collection rows are in the collection already.
     ui.item_if(false, "Import To Collection");
     if ui.item(if one { "Analyze Track" } else { "Analyze Tracks" }).clicked() {
@@ -585,7 +587,7 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
             }
         }
     });
-    ui.separator();
+    ui.line();
     ui.menu("Add To Playlist", |ui| add_to_playlist_menu(app, ui, sel));
     let all_tagged = sel.iter().all(|t| app.ext.tag_set.contains(t));
     if all_tagged {
@@ -617,7 +619,7 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
             }
         }
     });
-    ui.separator();
+    ui.line();
     ui.menu(if one { "Export Track" } else { "Export Tracks" }, |ui| {
         let devices: Vec<(String, String)> = app.devices.iter().map(|d| (d.root.clone(), d.name.clone())).collect();
         for (root, name) in devices {
@@ -628,14 +630,14 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
             }
         }
         if !app.devices.is_empty() {
-            ui.separator();
+            ui.line();
         }
         if ui.item("Export to USB Device…").clicked() {
             crate::ui_browser::open_export(app, vec![], sel.to_vec());
             ui.close_menu();
         }
     });
-    ui.separator();
+    ui.line();
     ui.menu("Auto Load Hot Cue", |ui| {
         let auto = sel.iter().all(|id| app.track(*id).map(|t| t.autoload_hotcue).unwrap_or(false));
         let none = sel.iter().all(|id| app.track(*id).map(|t| !t.autoload_hotcue).unwrap_or(false));
@@ -672,9 +674,9 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
         app.cue_tools.sort_ask = Some(sel.to_vec());
         ui.close_menu();
     }
-    ui.separator();
+    ui.line();
     remove_items(app, ui);
-    ui.separator();
+    ui.line();
     let info = crate::ui_browser_ext::right_panel(app) == 4;
     if ui.item(if info { "Hide information" } else { "Show information" }).clicked() {
         crate::ui_browser_ext::set_right_panel(app, if info { 0 } else { 4 });
@@ -688,11 +690,11 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
     }
     // PERFORMANCE: Add tracks to Automix playlist (ui_automix.rs).
     if app.performance() {
-        ui.separator();
+        ui.line();
         crate::ui_automix::track_menu(app, ui, sel);
     }
     // ---- recordbox's own
-    ui.separator();
+    ui.line();
     if ui.item(if one { "Analyze Key" } else { "Analyze Keys" }).clicked() {
         app.analyze_key_tracks(sel);
         ui.close_menu();
@@ -776,21 +778,21 @@ pub fn node_menu(app: &mut App, ui: &mut Ui, n: &PlaylistNode) {
             }
         }
         if !app.devices.is_empty() {
-            ui.separator();
+            ui.line();
         }
         if ui.item("Export to USB Device…").clicked() {
             crate::ui_browser::open_export(app, vec![n.id], vec![]);
             ui.close_menu();
         }
     });
-    ui.separator();
+    ui.line();
     for (label, kind) in [("Create New Playlist", NodeKind::Playlist), ("Create New Intelligent Playlist", NodeKind::Smart), ("Create New Folder", NodeKind::Folder)] {
         if ui.item(label).clicked() {
             app.create_node(parent_for_new, kind);
             ui.close_menu();
         }
     }
-    ui.separator();
+    ui.line();
     // Playlist artwork (playlist_art.rs): between the Create items and Delete Playlist.
     if n.kind == NodeKind::Playlist {
         crate::playlist_art::menu(app, ui, n.id);
@@ -799,7 +801,7 @@ pub fn node_menu(app: &mut App, ui: &mut Ui, n: &PlaylistNode) {
         app.dialogs.confirm_delete_node = Some((n.id, n.name.clone(), folder));
         ui.close_menu();
     }
-    ui.separator();
+    ui.line();
     if folder {
         if ui.item("Sort Items").clicked() {
             app.sort_node_children(n.id);
@@ -818,7 +820,7 @@ pub fn node_menu(app: &mut App, ui: &mut Ui, n: &PlaylistNode) {
             }
         });
     }
-    ui.separator();
+    ui.line();
     if app.prefs.shortcuts.contains(&n.id) {
         if ui.item("Delete Shortcut").clicked() {
             app.shortcut_remove(n.id);
@@ -829,16 +831,16 @@ pub fn node_menu(app: &mut App, ui: &mut Ui, n: &PlaylistNode) {
         ui.close_menu();
     }
     if !folder && app.performance() {
-        ui.separator();
+        ui.line();
         crate::ui_automix::node_menu(app, ui, n.id);
-        ui.separator();
+        ui.line();
         if ui.item("Load the top 16 tracks into the current sampler bank").clicked() {
             crate::app_hooks::playlist_to_sampler_bank(app, n.id);
             ui.close_menu();
         }
     }
     // ---- recordbox's own
-    ui.separator();
+    ui.line();
     if ui.item("Rename").clicked() {
         app.dialogs.rename = Some((n.id, n.name.clone()));
         ui.close_menu();
@@ -899,7 +901,7 @@ pub fn node_menu(app: &mut App, ui: &mut Ui, n: &PlaylistNode) {
 
 /// Menu of the "Playlists" root row (after the create entries).
 pub fn root_menu_extra(app: &mut App, ui: &mut Ui) {
-    ui.separator();
+    ui.line();
     if ui.item("Import Playlist").clicked() {
         ui.close_menu();
         import_playlist_dialog(app, 0);
@@ -1385,7 +1387,7 @@ pub fn source_tree(app: &mut App, ui: &mut Ui, kind: u8) {
     if loading {
         ui.add_space(8.0);
         ui.horizontal(|ui| {
-            ui.spinner();
+            ui.wait();
             ui.put_text(Label::new(if kind == SRC_ITUNES { "Loading iTunes Library." } else { "Loading XML library" }).size(11.5).color(DIM2));
         });
         return;
@@ -2183,7 +2185,7 @@ fn missing_file_manager(app: &mut App, ctx: &egui::Context) {
                             app.auto_relocate(Some(vec![id]));
                             ui.close_menu();
                         }
-                        ui.separator();
+                        ui.line();
                         search_folders_menu(app, ui);
                     });
                 }

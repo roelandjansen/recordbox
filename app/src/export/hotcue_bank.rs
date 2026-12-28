@@ -8,6 +8,7 @@
 //! all of them). Exporting a bank list therefore says so instead of guessing, and whatever
 //! those tables hold on a drive is written back unchanged (`DeviceLibrary::raw_tables`).
 
+use crate::c_bar::Bars;
 use crate::c_label::{Label, Labels};
 use crate::c_button::{Button, Buttons};
 use crate::c_field::TextField;
@@ -248,7 +249,7 @@ pub fn windows(app: &mut App, ctx: &Context) {
             Some(t) => ui.put_text(Label::new(format!("\"{}\" has no hot cues to put into the slots.", t.display_title())).size(11.0).color(DIM)),
             None => ui.put_text(Label::new("Select or load a track to put its hot cues into the slots.").size(11.0).color(DIM)),
         };
-        ui.separator();
+        ui.line();
         egui::Grid::new("bank_slots").num_columns(4).spacing([10.0, 6.0]).striped(true).show(ui, |ui| {
             for i in 0..SLOTS {
                 ui.put_text(Label::new(slot_letter(i).to_string()).strong());
@@ -286,7 +287,7 @@ pub fn windows(app: &mut App, ctx: &Context) {
                 ui.end_row();
             }
         });
-        ui.separator();
+        ui.line();
         ui.horizontal(|ui| {
             if ui.add_enabled(!source_cues.is_empty(), Button::new("Fill empty slots from this track")).tip_disabled("Select or load a track that has hot cues.").clicked() {
                 if let Some(t) = &source {

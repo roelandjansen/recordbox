@@ -4,6 +4,7 @@
 
 pub(crate) mod grid_repeat;
 
+use crate::c_bar::Bars;
 use crate::c_label::{Label, Labels};
 use crate::c_button::{Button, Buttons};
 use crate::c_field::TextField;
@@ -34,7 +35,7 @@ pub fn wave_menu(app: &mut App, ui: &mut Ui, t: f64) {
         app.set_out_at(t);
         ui.close_menu();
     }
-    ui.separator();
+    ui.line();
     for slot in 0..4 {
         if ui.item(format!("Set Hot Cue {}", (b'A' + slot as u8) as char)).clicked() {
             app.set_hot_cue_at(slot, t);
@@ -55,7 +56,7 @@ pub fn wave_menu(app: &mut App, ui: &mut Ui, t: f64) {
         ui.close_menu();
         app.export_loop_wav();
     }
-    ui.separator();
+    ui.line();
     ui.menu("Beat Count Display", |ui| {
         if beat_count_items(app, ui) {
             ui.close_menu();
@@ -104,31 +105,31 @@ fn wave_color_items(app: &mut App, ui: &mut Ui) -> bool {
 pub fn strip_menu_extra(app: &mut App, ui: &mut Ui) {
     ui.set_min_width(250.0);
     let has_loop = app.defined_loop().is_some();
-    ui.separator();
+    ui.line();
     if ui.add_enabled(has_loop, Button::new("Set Memory Loop")).clicked() {
         app.set_memory_loop();
     }
     if ui.add_enabled(has_loop, Button::new("Export Loop As Wav")).clicked() {
         app.export_loop_wav();
     }
-    ui.separator();
+    ui.line();
     ui.put_text(Label::new("Beat Count Display").size(10.5).color(DIM));
     beat_count_items(app, ui);
-    ui.separator();
+    ui.line();
     let mut on = app.prefs.wave_click_play_cue;
     if ui.tick(&mut on, "Click on the waveform for PLAY and CUE").clicked() {
         app.prefs.wave_click_play_cue = on;
         app.save_prefs();
     }
-    ui.separator();
+    ui.line();
     ui.put_text(Label::new("Change waveform color").size(10.5).color(DIM));
     wave_color_items(app, ui);
-    ui.separator();
+    ui.line();
     let mut m = app.px.muted;
     if ui.tick(&mut m, "Mute").clicked() {
         app.toggle_mute();
     }
-    ui.separator();
+    ui.line();
     ui.put_text(Label::new("recordbox extras").size(10.5).color(DIM));
     let mut changed = ui.tick(&mut app.prefs.show_stems, "STEMS button").clicked();
     changed |= ui.tick(&mut app.prefs.show_phrase_bar, "Phrase bar").clicked();
@@ -164,7 +165,7 @@ pub fn jump_size_menu(app: &mut App, ui: &mut Ui) {
             pick(app, v, false);
         }
     }
-    ui.separator();
+    ui.line();
     for v in JUMP_BARS {
         if ui.item_on(cur == (v * 4.0, true), format!("{} {}", v, if v == 1.0 { "Bar" } else { "Bars" })).clicked() {
             pick(app, v * 4.0, true);

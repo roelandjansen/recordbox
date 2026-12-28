@@ -41,3 +41,6 @@ void number_slow(struct number *n);
 
 // The mouse was dragged this far; `exact` is where it is without rounding, and starts as the value.
 double number_drag(const struct number *n, double *exact, float moved);
+
+// The number between these two that has the fewest digits, and rather one that ends in 5.
+double number_simplest(double least, double most);

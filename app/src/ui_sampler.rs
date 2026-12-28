@@ -9,6 +9,7 @@
 //! icons are drawn from the skin's SVGs (`sampler_recBtn`, `sampler_playBtn`, `metronome_*`,
 //! `LengthRoll_Arrow*`) and the beat counter from `p13015..17_beatcounter*.png`.
 
+use crate::c_bar::Bars;
 use crate::c_field::TextField;
 use crate::c_tip::Tips;
 use crate::c_menu::{Items, RightMenu};
@@ -1094,7 +1095,7 @@ fn sequencer_strip(app: &mut App, ui: &mut Ui, so: Pos2, sv: &SeqView, sp: &mut 
             app.px.sampler.name_edit = Some((sv.cur, app.prefs.sampler.seq.name(sv.cur)));
             ui.close_menu();
         }
-        ui.separator();
+        ui.line();
         for d in 0..decks {
             if ui.item(format!("Sequence Load (Deck{})", d + 1)).clicked() {
                 app.sampler_sequence_load(d);
