@@ -27,6 +27,7 @@
 //! Not traced: the slot waveform's colours (rekordbox draws the track's own waveform image
 //! in the chosen waveform colour), the small rotary knob's look, the level meter's scale.
 
+use crate::c_field::TextField;
 use crate::c_tip::Tips;
 use crate::c_menu::Items;
 use crate::app::*;
@@ -585,7 +586,7 @@ fn dialogs(app: &mut App, ctx: &egui::Context) {
         let mut done: Option<bool> = None;
         kit::dialog(ctx, "Drum Preset name").default_width(300.0).anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0)).show(ctx, |ui| {
             kit::apply_style(ui);
-            let te = ui.add(egui::TextEdit::singleline(&mut name).desired_width(280.0));
+            let te = ui.add(TextField::new(&mut name).desired_width(280.0));
             if !te.has_focus() && !te.lost_focus() {
                 te.request_focus();
             }

@@ -3,6 +3,7 @@
 //! items 166-217, 249-256). recordbox's own settings, which rekordbox has no place for, are
 //! at the end of Advanced > Others under a "recordbox" heading.
 
+use crate::c_field::TextField;
 use crate::c_tip::Tips;
 use crate::c_menu::Items;
 use crate::app::*;
@@ -212,7 +213,7 @@ fn browse(app: &mut App, ui: &mut Ui, mode: Mode) {
             it.ui.painter().rect_filled(egui::Rect::from_min_size(egui::pos2(o.x + x, o.y + y + 3.0), egui::vec2(16.0, 16.0)), 0.0, label_color(i as u8 + 1));
             let r = egui::Rect::from_min_size(egui::pos2(o.x + x + 26.0, o.y + y), egui::vec2(200.0, 22.0));
             it.ui.painter().rect_filled(r, 3.0, crate::theme::gy(0x000000));
-            let resp = it.ui.put(r.shrink2(egui::vec2(4.0, 1.0)), egui::TextEdit::singleline(&mut app.prefs.color_names[i]).frame(false).font(crate::ui_kit::pref(16.0)).text_color(WHITE.c()).hint_text(crate::model::COLOR_NAMES[i + 1]));
+            let resp = it.ui.put(r.shrink2(egui::vec2(4.0, 1.0)), TextField::new(&mut app.prefs.color_names[i]).frame(false).font(crate::ui_kit::pref(16.0)).text_color(WHITE.c()).hint_text(crate::model::COLOR_NAMES[i + 1]));
             dirty |= resp.changed();
         }
     });
@@ -290,7 +291,7 @@ fn others(app: &mut App, ui: &mut Ui, mode: Mode) {
             let host = crate::desktop::computer_name();
             let hint_id = egui::Id::new("prefs_host");
             let host = it.ui.ctx().data_mut(|d| d.get_temp_mut_or_insert_with(hint_id, || host.unwrap_or_else(|| "This computer".into())).clone());
-            it.ui.put(r.shrink2(egui::vec2(4.0, 1.0)), egui::TextEdit::singleline(&mut app.prefs.rb.export_name).frame(false).font(crate::ui_kit::pref_bold(16.0)).text_color(WHITE.c()).hint_text(host)).tip(format!("The name this computer has for players and devices. {STORED}"));
+            it.ui.put(r.shrink2(egui::vec2(4.0, 1.0)), TextField::new(&mut app.prefs.rb.export_name).frame(false).font(crate::ui_kit::pref_bold(16.0)).text_color(WHITE.c()).hint_text(host)).tip(format!("The name this computer has for players and devices. {STORED}"));
         });
         item(ui, "DetailQuantizeBeat", 98.0, |it| {
             it.title("QUANTIZE BEAT VALUE");

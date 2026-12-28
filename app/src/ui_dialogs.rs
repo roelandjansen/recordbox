@@ -1,6 +1,7 @@
 //! Windows: Preferences, track Property editor, intelligent playlist editor, export to device,
 //! confirmations.
 
+use crate::c_field::{NumberField, TextField};
 use crate::c_tip::Tips;
 use crate::c_menu::Items;
 use eframe::egui;
@@ -39,7 +40,7 @@ fn info_window(app: &mut App, ctx: &Context) {
         egui::Grid::new("prop").num_columns(2).spacing(vec2(10.0, 5.0)).show(ui, |ui| {
             let field = |ui: &mut Ui, label: &str, v: &mut String| {
                 ui.label(RichText::new(label).color(INFO_LBL));
-                ui.add(egui::TextEdit::singleline(v).desired_width(320.0));
+                ui.add(TextField::new(v).desired_width(320.0));
                 ui.end_row();
             };
             field(ui, "Track Title", &mut t.title);
@@ -59,9 +60,9 @@ fn info_window(app: &mut App, ctx: &Context) {
             field(ui, "Release Date", &mut t.release_date);
             ui.label(RichText::new("Year / Track / Disc").color(INFO_LBL));
             ui.horizontal(|ui| {
-                ui.add(egui::DragValue::new(&mut t.year).range(0..=9999));
-                ui.add(egui::DragValue::new(&mut t.track_no).range(0..=999));
-                ui.add(egui::DragValue::new(&mut t.disc_no).range(0..=99));
+                ui.add(NumberField::new(&mut t.year, 0..=9999));
+                ui.add(NumberField::new(&mut t.track_no, 0..=999));
+                ui.add(NumberField::new(&mut t.disc_no, 0..=99));
             });
             ui.end_row();
             ui.label(RichText::new("Key").color(INFO_LBL));
@@ -132,7 +133,7 @@ fn smart_window(app: &mut App, ctx: &Context) {
         kit::apply_style(ui);
         ui.horizontal(|ui| {
             ui.label("List Name");
-            ui.add(egui::TextEdit::singleline(&mut name).desired_width(300.0));
+            ui.add(TextField::new(&mut name).desired_width(300.0));
         });
         ui.horizontal(|ui| {
             ui.label("Match the following condition:");
@@ -201,13 +202,13 @@ fn smart_window(app: &mut App, ctx: &Context) {
                     }
                     FieldType::Rating => {
                         let mut v = c.value.parse::<i32>().unwrap_or(0);
-                        if ui.add(egui::DragValue::new(&mut v).range(0..=5).suffix(" ★")).changed() {
+                        if ui.add(NumberField::new(&mut v, 0..=5).suffix(" ★")).changed() {
                             c.value = v.to_string();
                         }
                         if c.op == Op::InRange {
                             ui.label("to");
                             let mut v2 = c.value2.parse::<i32>().unwrap_or(5);
-                            if ui.add(egui::DragValue::new(&mut v2).range(0..=5).suffix(" ★")).changed() {
+                            if ui.add(NumberField::new(&mut v2, 0..=5).suffix(" ★")).changed() {
                                 c.value2 = v2.to_string();
                             }
                         }
@@ -219,16 +220,16 @@ fn smart_window(app: &mut App, ctx: &Context) {
                             _ => "",
                         };
                         if matches!(c.op, Op::InLast | Op::NotInLast) {
-                            ui.add(egui::TextEdit::singleline(&mut c.value).desired_width(50.0));
+                            ui.add(TextField::new(&mut c.value).desired_width(50.0));
                             kit::combo_plain(("unit", i)).width(80.0).selected_text(if c.months { "month(s)" } else { "day(s)" }).show_ui(ui, |ui| {
                                 ui.pick(&mut c.months, false, "day(s)");
                                 ui.pick(&mut c.months, true, "month(s)");
                             });
                         } else {
-                            ui.add(egui::TextEdit::singleline(&mut c.value).desired_width(140.0).hint_text(hint));
+                            ui.add(TextField::new(&mut c.value).desired_width(140.0).hint_text(hint));
                             if c.op == Op::InRange {
                                 ui.label("to");
-                                ui.add(egui::TextEdit::singleline(&mut c.value2).desired_width(120.0).hint_text(hint));
+                                ui.add(TextField::new(&mut c.value2).desired_width(120.0).hint_text(hint));
                             }
                         }
                     }

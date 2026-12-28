@@ -328,7 +328,7 @@ static void ends(float *a, float *b, float scale)
 }
 
 // A line that runs straight down or across, moved to whole pixels.
-static void straight(const struct paint *p, struct point a, struct point b, float width, struct color color)
+void paint_straight(const struct paint *p, struct point a, struct point b, float width, struct color color)
 {
 	const float pixel = 1.0f / p->scale;
 	const bool centered = width <= pixel || odd(p->scale * width);
@@ -410,11 +410,11 @@ static void draw_rect(const struct paint *p, struct rect r, float radius, struct
 		const struct point center = { (r.x0 + r.x1) / 2.0f, (r.y0 + r.y1) / 2.0f };
 
 		if (r.x1 - r.x0 <= 2.0f * pixel) {
-			straight(p, (struct point){ center.x, r.y0 }, (struct point){ center.x, r.y1 }, r.x1 - r.x0, fill);
+			paint_straight(p, (struct point){ center.x, r.y0 }, (struct point){ center.x, r.y1 }, r.x1 - r.x0, fill);
 			return;
 		}
 		if (r.y1 - r.y0 <= 2.0f * pixel) {
-			straight(p, (struct point){ r.x0, center.y }, (struct point){ r.x1, center.y }, r.y1 - r.y0, fill);
+			paint_straight(p, (struct point){ r.x0, center.y }, (struct point){ r.x1, center.y }, r.y1 - r.y0, fill);
 			return;
 		}
 	}

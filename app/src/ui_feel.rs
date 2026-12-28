@@ -935,7 +935,7 @@ fn dialog_keys_input(ctx: &egui::Context, raw: &mut egui::RawInput) {
 /// A text field has the keyboard focus (egui's `wants_keyboard_input` is true for any focused
 /// widget, a button reached with Tab too).
 fn text_focused(ctx: &egui::Context) -> bool {
-    ctx.memory(|m| m.focused()).is_some_and(|id| egui::text_edit::TextEditState::load(ctx, id).is_some())
+    ctx.memory(|m| m.focused()).is_some_and(|id| crate::c_field::is_field(ctx, id))
 }
 
 fn keys_end_frame(ctx: &egui::Context) {

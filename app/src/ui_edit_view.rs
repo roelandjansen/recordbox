@@ -4,6 +4,7 @@
 //! read from the installed rekordbox at run time and never copied. With a track loaded there
 //! is no capture: the timeline follows the spec's numbers and colours.
 
+use crate::c_field::TextField;
 use crate::c_tip::Tips;
 use crate::c_menu::{Items, RightMenu};
 use crate::app::*;
@@ -1153,7 +1154,7 @@ fn palette_row(app: &mut App, ui: &mut Ui, r: Rect, id: u32, index: usize, del: 
     let name_r = Rect::from_min_max(pos2(r.min.x + 50.0, y + 6.0), pos2(r.max.x - 34.0, y + 22.0));
     app.edit.map.rects.insert(format!("pal_name{index}"), name_r);
     if let Some((rid, mut text)) = app.edit.renaming.clone().filter(|(rid, _)| *rid == id) {
-        let resp = ui.put(name_r, egui::TextEdit::singleline(&mut text).font(rb(em(13.0))).margin(vec2(2.0, 0.0)));
+        let resp = ui.put(name_r, TextField::new(&mut text).font(rb(em(13.0))).margin(vec2(2.0, 0.0)));
         if !resp.has_focus() && !resp.lost_focus() {
             resp.request_focus();
         }
@@ -1375,15 +1376,15 @@ fn render_dialog(app: &mut App, ctx: &egui::Context, mut dlg: RenderDlg) -> Opti
         };
         egui::Grid::new("edit_render_grid").num_columns(2).spacing(vec2(10.0, 8.0)).show(ui, |ui| {
             label(ui, "Track");
-            ui.add(egui::TextEdit::singleline(&mut dlg.track).desired_width(340.0));
+            ui.add(TextField::new(&mut dlg.track).desired_width(340.0));
             ui.end_row();
             label(ui, "Artist");
-            ui.add(egui::TextEdit::singleline(&mut dlg.artist).desired_width(340.0));
+            ui.add(TextField::new(&mut dlg.artist).desired_width(340.0));
             ui.end_row();
             label(ui, "Location of Files");
             ui.horizontal(|ui| {
                 let mut shown = dir.to_string_lossy().to_string();
-                ui.add_enabled(false, egui::TextEdit::singleline(&mut shown).desired_width(262.0));
+                ui.add_enabled(false, TextField::new(&mut shown).desired_width(262.0));
                 if ui.add(kit::btn("Browse").min_size(vec2(70.0, 22.0))).clicked() {
                     let mut d = rfd::FileDialog::new();
                     if dir.is_dir() {

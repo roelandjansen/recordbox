@@ -10,7 +10,7 @@ DB_SRC = src/database.c src/database_open.c src/database_write.c
 # The windows of the app. Need SDL 3.
 UI_SRC = ui/places.c ui/window.c ui/input.c ui/keys.c ui/draw.c
 # What the app draws with. Needs no SDL.
-PAINT_SRC = ui/mesh.c ui/color.c ui/theme.c ui/paint.c ui/controls.c ui/react.c ui/menu.c ui/list.c ui/tip.c ui/stb_truetype.c ui/font.c ui/text.c ui/label.c
+PAINT_SRC = ui/mesh.c ui/color.c ui/theme.c ui/paint.c ui/controls.c ui/react.c ui/menu.c ui/list.c ui/tip.c ui/field.c ui/number.c ui/stb_truetype.c ui/font.c ui/text.c ui/label.c
 APP_SRC = src/file.c src/rewrite.c src/export_list.c
 HDR = $(wildcard src/*.h) $(wildcard ui/*.h) $(wildcard third_party/*.h)
 LIB_OBJ = $(LIB_SRC:src/%.c=$(B)/%.o)
@@ -91,6 +91,10 @@ $(B)/test_list: tests/test_list.c $(PAINT_SRC) $(HDR)
 	@mkdir -p $(B)
 	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -lm -o $@
 
+$(B)/test_field: tests/test_field.c $(PAINT_SRC) $(HDR)
+	@mkdir -p $(B)
+	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -lm -o $@
+
 $(B)/test_tip: tests/test_tip.c $(PAINT_SRC) $(HDR)
 	@mkdir -p $(B)
 	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -lm -o $@
@@ -99,7 +103,7 @@ $(B)/test_paint: tests/test_paint.c $(PAINT_SRC) $(HDR)
 	@mkdir -p $(B)
 	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -lm -o $@
 
-test: $(B)/test_format $(B)/test_drive $(B)/test_tags $(B)/test_database $(B)/test_database_write $(B)/test_database_open $(B)/test_key $(B)/test_loudness $(B)/test_waveform $(B)/test_beats $(B)/test_places $(B)/test_paint $(B)/test_text $(B)/test_react $(B)/test_menu $(B)/test_list $(B)/test_tip
+test: $(B)/test_format $(B)/test_drive $(B)/test_tags $(B)/test_database $(B)/test_database_write $(B)/test_database_open $(B)/test_key $(B)/test_loudness $(B)/test_waveform $(B)/test_beats $(B)/test_places $(B)/test_paint $(B)/test_text $(B)/test_react $(B)/test_menu $(B)/test_list $(B)/test_tip $(B)/test_field
 	$(B)/test_format
 	$(B)/test_drive
 	$(B)/test_tags
@@ -113,6 +117,7 @@ test: $(B)/test_format $(B)/test_drive $(B)/test_tags $(B)/test_database $(B)/te
 	$(B)/test_menu
 	$(B)/test_list
 	$(B)/test_tip
+	$(B)/test_field
 	$(B)/test_text ../app/assets/fonts/Inter-Regular.ttf
 	$(B)/test_database
 	$(B)/test_database_open

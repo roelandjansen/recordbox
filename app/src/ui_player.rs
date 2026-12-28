@@ -2,6 +2,7 @@
 //! waveforms with beat grid and cue markers, transport, hot cues, memory cues, loops,
 //! grid editing and the MEMORY / HOT CUE / INFO side panel.
 
+use crate::c_field::TextField;
 use crate::c_tip::Tips;
 use eframe::egui;
 use crate::c_menu::{Items, RightMenu};
@@ -1221,7 +1222,7 @@ pub(crate) fn side_panel(app: &mut App, ui: &mut Ui, r: Rect, g: &PanelGeom) {
                 if app.deck.editing_comment == Some(c.id) {
                     let mut txt = c.comment.clone();
                     let er = Rect::from_min_max(pos2(rr.min.x + 96.0, rr.min.y + 1.0), pos2(rr.max.x - 20.0, rr.max.y - 1.0));
-                    let resp = child.put(er, egui::TextEdit::singleline(&mut txt).font(FontId::proportional(10.5)));
+                    let resp = child.put(er, TextField::new(&mut txt).font(FontId::proportional(10.5)));
                     // Whether the field just gave up focus must be read before focus is asked for again.
                     let gave_up = resp.lost_focus();
                     if !gave_up {
@@ -1310,7 +1311,7 @@ pub(crate) fn side_panel(app: &mut App, ui: &mut Ui, r: Rect, g: &PanelGeom) {
                         if app.deck.editing_comment == Some(c.id) {
                             let mut txt = c.comment.clone();
                             let er = Rect::from_min_max(pos2(rr.min.x + 66.5, rr.min.y + 3.0), pos2(rr.max.x - 26.0, rr.max.y - 3.0));
-                            let resp = child.put(er, egui::TextEdit::singleline(&mut txt).font(FontId::proportional(10.5)));
+                            let resp = child.put(er, TextField::new(&mut txt).font(FontId::proportional(10.5)));
                             // Whether the field just gave up focus must be read before focus is asked for again.
                             let gave_up = resp.lost_focus();
                             if !gave_up {
@@ -1411,7 +1412,7 @@ pub(crate) fn info_panel(app: &mut App, ui: &mut Ui, r: Rect) {
     crate::icons_player::bubble(&p, pos2(x0 + 10.0, y0 + 72.0), DIM.c());
     let mut c = t.comment.clone();
     let er = Rect::from_min_max(pos2(x0 + 28.0, y0 + 67.0), pos2(sheet.max.x - 8.0, y0 + 87.0));
-    let resp = ui.put(er, egui::TextEdit::singleline(&mut c).frame(false).font(FontId::proportional(11.0)).text_color(WHITE.c()));
+    let resp = ui.put(er, TextField::new(&mut c).frame(false).font(FontId::proportional(11.0)).text_color(WHITE.c()));
     if resp.changed() {
         if let Some(tm) = app.track_mut(id) {
             tm.comment = c;

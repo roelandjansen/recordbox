@@ -57,8 +57,20 @@ float text_size_for(const struct text *t, int family, float height);
 // The width of the longest line, and the height of all; for a screen of `scale` pixels per point.
 struct point text_extent(struct text *t, float scale, const struct text_style *style, const char *s, size_t length);
 
+// Where a letter is in its line.
+struct text_column {
+	float x;
+	float width;
+};
+
+// The size of one line without '\n', and the places of its letters: one for each code point, so at most `length`.
+struct point text_columns(struct text *t, float scale, const struct text_style *style, const char *s, size_t length, struct text_column *columns);
+
 // `at` is the left top. The triangles show the picture, not a color only.
 void text_draw(struct text *t, const struct paint *p, const struct text_style *style, struct point at, const char *s, size_t length);
 
 struct text_picture text_picture(const struct text *t);
 void text_shown(struct text *t);
+
+// The height of a line as the font has it, which text_extent rounds to whole pixels.
+float text_line_height(const struct text *t, float scale, const struct text_style *style);

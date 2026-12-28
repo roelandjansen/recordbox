@@ -61,6 +61,9 @@ extern "C" {
     fn menu_item_size(t: *mut RawText, scale: f32, item: *const RawItem, room: f32) -> Point;
     fn menu_item_face(p: *const Paint, item: *const RawItem, r: Area, hovered: f32, pressed: f32, light: bool);
     fn menu_item_text(t: *mut RawText, p: *const Paint, item: *const RawItem, r: Area, room: f32, light: bool) -> Area;
+    fn text_line_height(t: *const RawText, scale: f32, style: *const TextStyle) -> f32;
+    fn field_measure(f: *mut RawField, t: *mut RawText, scale: f32, style: *const TextStyle) -> Point;
+    fn field_draw(f: *const RawField, t: *mut RawText, p: *const Paint, style: *const TextStyle, at: Point);
     fn label_extent(t: *mut RawText, scale: f32, style: *const Style, s: *const u8, length: usize) -> Point;
     fn label_draw_at(t: *mut RawText, p: *const Paint, style: *const Style, at: Point, s: *const u8, length: usize);
     fn label_draw(t: *mut RawText, p: *const Paint, style: *const Style, r: Area, place: u32, s: *const u8, length: usize) -> Area;
@@ -270,6 +273,32 @@ impl Texts for egui::Painter {
     fn measure(&self, text: impl Into<String>, font: FontId, color: Color32) -> Line {
         Line::new(self.ctx(), text, font, color, 0.0, 0.0)
     }
+}
+
+// ---------------------------------------------------------------- fields
+
+/// See c_field.rs.
+#[repr(C)]
+pub(crate) struct RawField {
+    _private: [u8; 0],
+}
+
+/// The size of the text of `f`, whose letters then have a place.
+pub(crate) fn measure_field(ctx: &egui::Context, f: *mut RawField, font: &FontId) -> Vec2 {
+    let l = Line { text: String::new(), font: font.clone(), color: Color32::WHITE, spacing: 0.0, wrap: 0.0, size: Vec2::ZERO };
+    let s = with(ctx, |t| unsafe { field_measure(f, t.raw, ctx.pixels_per_point(), &l.style(t)) });
+    egui::vec2(s.x, s.y)
+}
+
+/// The height of a line as the font has it.
+pub(crate) fn line_height(ctx: &egui::Context, font: &FontId) -> f32 {
+    let l = Line { text: String::new(), font: font.clone(), color: Color32::WHITE, spacing: 0.0, wrap: 0.0, size: Vec2::ZERO };
+    with(ctx, |t| unsafe { text_line_height(t.raw, ctx.pixels_per_point(), &l.style(t)) })
+}
+
+pub(crate) fn draw_field(p: &egui::Painter, f: *const RawField, font: &FontId, color: Color32, at: Pos2) {
+    let l = Line { text: String::new(), font: font.clone(), color, spacing: 0.0, wrap: 0.0, size: Vec2::ZERO };
+    paint(p, |t, paint| unsafe { field_draw(f, t.raw, paint, &l.style(t), Point { x: at.x, y: at.y }) });
 }
 
 // ---------------------------------------------------------------- Preferences

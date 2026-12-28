@@ -124,6 +124,7 @@ freely, subject to the following restrictions:
 `c/ui/menu.c` opens, places and closes menus by the rules of egui as well.
 `c/ui/list.c` opens and closes lists by the rules of egui, and `control_face` in `c/ui/controls.c` draws its fields and items.
 `c/ui/tip.c` shows and places tips by the rules of egui.
+`c/ui/field.c` and `c/ui/number.c` are fields for text and numbers by the rules of egui, but for some differences.
 
 ```text
 Copyright (c) 2018-2021 Emil Ernerfeldt <emil.ernerfeldt@gmail.com>

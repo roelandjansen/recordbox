@@ -150,8 +150,12 @@ pub struct Faces {
     pub pressed: f32,
 }
 
+pub(crate) fn face_mesh(scale: f32, r: Rect, f: &Faces) -> egui::Mesh {
+    with_mesh(scale, |paint| unsafe { control_face(&paint, area(r), f) }).0
+}
+
 pub fn face(p: &egui::Painter, r: Rect, f: &Faces) {
-    let mesh = with_mesh(p.ctx().pixels_per_point(), |paint| unsafe { control_face(&paint, area(r), f) }).0;
+    let mesh = face_mesh(p.ctx().pixels_per_point(), r, f);
     if !mesh.is_empty() {
         p.add(egui::Shape::mesh(mesh));
     }

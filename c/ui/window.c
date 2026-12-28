@@ -61,6 +61,8 @@ bool win_start(const char *path)
 	// A click on a window that has no focus also does what it is for.
 	SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "1");
 	SDL_SetHint(SDL_HINT_VIDEO_ALLOW_SCREENSAVER, "1");
+	// The fields show what an input method is working on; its list of candidates is its own.
+	SDL_SetHint(SDL_HINT_IME_IMPLEMENTED_UI, "composition");
 
 	if (want_x11())
 		SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, "x11", SDL_HINT_OVERRIDE);

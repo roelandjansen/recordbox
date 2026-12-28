@@ -1,5 +1,6 @@
 //! Preferences: the sidebar's category icons, and the Keyboard page.
 
+use crate::c_field::TextField;
 use crate::c_tip::Tips;
 use crate::c_menu::Items;
 use crate::prefs_rb::{self as rb, Mode};
@@ -592,7 +593,7 @@ pub fn page(app: &mut App, ui: &mut Ui, mode: Mode) {
         crate::ui_kit::dialog(ui.ctx(), "Rename").resizable(false).anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0)).show(ui.ctx(), |ui| {
             crate::ui_kit::apply_style(ui);
             ui.set_width(320.0);
-            ui.add(egui::TextEdit::singleline(&mut text).desired_width(300.0));
+            ui.add(TextField::new(&mut text).desired_width(300.0));
             match crate::ui_kit::dialog_buttons(ui, &["OK", "Cancel"]) {
                 Some(0) => {
                     let new = text.trim().to_string();

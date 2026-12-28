@@ -3,6 +3,7 @@
 //! dropping tracks or playlists on a device. Everything that writes to a drive goes through
 //! the journaled writer in export/usb.rs.
 
+use crate::c_field::TextField;
 use crate::c_tip::Tips;
 use crate::c_menu::Items;
 use crate::app::*;
@@ -893,7 +894,7 @@ fn property_window(app: &mut App, ctx: &Context) {
             if st.tab == 0 {
                 ui.horizontal(|ui| {
                     ui.label("Device Name");
-                    ui.add(egui::TextEdit::singleline(&mut st.name).desired_width(260.0).char_limit(63));
+                    ui.add(TextField::new(&mut st.name).desired_width(260.0).char_limit(63));
                 });
                 ui.label(RichText::new("Kept as the label of the device library's synchronization record (export.pdb), where rekordbox keeps a device or backup label.").size(10.5).color(DIM));
                 ui.add_space(6.0);
@@ -913,7 +914,7 @@ fn property_window(app: &mut App, ctx: &Context) {
                 egui::Grid::new("device_color_names").num_columns(2).spacing([10.0, 4.0]).show(ui, |ui| {
                     for i in 0..8 {
                         ui.label(RichText::new(format!("■ {}", COLOR_NAMES[i + 1])).color(label_color(i as u8 + 1)));
-                        ui.add(egui::TextEdit::singleline(&mut st.colors[i]).desired_width(260.0).char_limit(63));
+                        ui.add(TextField::new(&mut st.colors[i]).desired_width(260.0).char_limit(63));
                         ui.end_row();
                     }
                 });

@@ -15,6 +15,7 @@ mod browser_ext;
 mod db;
 mod c_beats;
 mod c_controls;
+mod c_field;
 mod c_key;
 mod c_loudness;
 mod c_list;
