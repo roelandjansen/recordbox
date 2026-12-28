@@ -114,64 +114,12 @@ pub fn player_panel(app: &mut App, ui: &mut Ui) {
     let left = Rect::from_min_size(full.min, vec2(80.0, full.height()));
     let right = Rect::from_min_max(pos2(full.max.x - 202.0, full.min.y), full.max);
     let main = Rect::from_min_max(pos2(left.max.x, full.min.y), pos2(full.max.x - 212.0, full.max.y));
-    // (A 1 pt black line under the header, as across the rest of the window.)
-    p.rect_filled(Rect::from_min_max(pos2(left.min.x, left.min.y + 1.0), left.max), 0.0, BG2);
 
     let pos = crate::ui_feel::shown_pos(app);
     let playing = app.playing();
     let loaded = app.deck.track.is_some();
 
-    // ---------------- left column: 26 pt tiles at x 12–38 and 42–68; CUE and PLAY 40 pt across
-    let lx = left.min.x;
-    let ly = left.min.y;
-    let tile = |x: f32, y: f32| Rect::from_min_size(pos2(lx + x, ly + y), vec2(26.0, 26.0));
-    // Previous Track / Next Track. Previous Track first returns to the start of the track, as on a player.
-    if tip(icon_button(ui, tile(12.0, 22.0), "front", Some(BTN.c()), |p, r, c| crate::icons_player::track_jump(p, r.center(), 1.5, c, -1.0)), app, "Previous Track").clicked() {
-        app.previous_track();
-    }
-    if tip(icon_button(ui, tile(42.0, 22.0), "rear", Some(BTN.c()), |p, r, c| crate::icons_player::track_jump(p, r.center(), 1.5, c, 1.0)), app, "Next Track").clicked() {
-        app.load_adjacent(1);
-    }
-    if app.searching() != 0 {
-        app.search(0);
-    }
-    let bj = app.prefs.beat_jump;
-    if tip(icon_button(ui, tile(12.0, 68.0), "bjl", Some(BTN.c()), |p, r, c| crate::icons_player::chevron_left(p, r.center(), 1.5, c)), app, "Jump Reverse").clicked() {
-        app.beat_jump(-bj);
-    }
-    if tip(icon_button(ui, tile(42.0, 68.0), "bjr", Some(BTN.c()), |p, r, c| crate::icons_player::chevron_right(p, r.center(), 1.5, c)), app, "Jump Forward").clicked() {
-        app.beat_jump(bj);
-    }
-    // Jump length: a square-cornered 56 × 26 tile under the two arrows.
-    let bj_rect = Rect::from_min_size(pos2(lx + 12.0, ly + 98.0), vec2(56.0, 26.0));
-    let bj_label = crate::player_ext::jump_label(bj, app.prefs.beat_jump_bars);
-    let r = tip(ui.interact(bj_rect, ui.id().with("bjsize"), Sense::click()), app, "Select the beat/bar length jumping from the current position.");
-    p.rect_filled(bj_rect, 0.0, crate::ui_feel::hl(&r, BTN.c(), lighten(BTN.c())));
-    p.write(pos2(bj_rect.center().x, ly + 106.2), Align2::CENTER_CENTER, bj_label, bold(9.0), WHITE.c());
-    crate::c_marks::arrow_down(&p, pos2(lx + 40.75, ly + 118.0), 1.0, WHITE.c());
-    crate::ui_browser::dropdown(ui, &r, "bjpop", |ui: &mut Ui| {
-        crate::ui_player2::jump_size_menu(app, ui);
-    });
-    // CUE
-    let cue_c = pos2(lx + 40.0, ly + 164.0);
-    let cue_rect = Rect::from_center_size(cue_c, vec2(42.0, 42.0));
-    let cr = ui.interact(cue_rect, ui.id().with("cuebtn"), Sense::click_and_drag());
-    let cue_lit = loaded && (!playing || app.deck.cue_preview);
-    crate::ui_feel::round_face(&p, cue_c, 40.0, cue_lit, loaded, &cr, true);
-    if press_fired(ui, &cr) && !app.deck.cue_preview {
-        app.cue_down();
-    }
-    let cue_key_held = app.prefs.key_for("cue").map(|k| ui.input(|i| i.key_down(k))).unwrap_or(false);
-    if !cr.is_pointer_button_down_on() && app.deck.cue_preview && !cue_key_held {
-        app.cue_up();
-    }
-    // PLAY
-    let play_c = pos2(lx + 40.0, ly + 214.0);
-    let pr = ui.interact(Rect::from_center_size(play_c, vec2(42.0, 42.0)), ui.id().with("playbtn"), Sense::click());
-    crate::ui_feel::round_face(&p, play_c, 40.0, playing, true, &pr, false);
-    if tip(pr, app, "Play/Pause").clicked() {
-        app.play_pause();
-    }
+    crate::c_transport::show(app, ui, left);
 
     let my = main.min.y;
     // The waveform rectangle stays black in Light (`PlayerPanelL::paint`: its bottom is 48 pt

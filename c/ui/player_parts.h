@@ -1,0 +1,63 @@
+#pragma once
+
+#include "panel.h"
+
+//
+// What the panels of the players have in common: colours and buttons.
+//
+
+struct player_view {
+	struct panel *p;
+	struct rect r;			// of the panel
+	bool tips;
+	uint32_t clicked;		// the control that was
+};
+
+struct rect player_around(struct point at, float w, float h);
+struct point player_middle(struct rect r);
+
+//
+// Drawing
+//
+
+struct color player_gray(const struct player_view *v, uint32_t rgb);
+struct color player_color(const struct player_view *v, enum theme_color c);
+
+// As something shows under the mouse.
+struct color player_lighter(struct color c);
+
+void player_fill(const struct player_view *v, struct rect r, float radius, struct color c);
+
+void player_write(const struct player_view *v, struct point at, enum panel_font font, float size, struct color c, const char *s, size_t length);
+
+// In capitals. `align`: 0.5, or 0 for one that begins at `at`.
+void player_caption(const struct player_view *v, struct point at, float align, struct color c, const char *s);
+
+//
+// Controls
+//
+
+void player_tip(const struct player_view *v, uint32_t id, const char *s);
+
+struct panel_use player_react(struct player_view *v, uint32_t id, struct rect r);
+
+// The face of a button that has this colour at rest.
+void player_face(const struct player_view *v, struct rect r, float radius, const struct panel_use *a, struct color rest, struct color down);
+
+// Without its text.
+void player_button(struct player_view *v, uint32_t id, struct rect r, struct color rest);
+
+// One with a sign, which is drawn with what this returns.
+struct paint player_sign(struct player_view *v, uint32_t id, struct rect r, struct color rest, const char *what);
+
+// It stays on: blue, or only an edge.
+void player_toggle(struct player_view *v, uint32_t id, struct rect r, bool on, const char *label, const char *what);
+
+//
+// The round buttons. They are `size` across. `hover` and `press` as in struct panel_use.
+//
+
+// `lit`: its ring. `loaded`: it does something.
+void player_cue(const struct player_view *v, struct point at, float size, bool lit, bool loaded, float hover, float press);
+
+void player_play(const struct player_view *v, struct point at, float size, bool playing, float hover, float press);

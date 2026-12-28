@@ -176,3 +176,25 @@ void mark_menu(const struct paint *p, struct point at, float k, struct color col
 	for (int i = 0; i < 3; i++)
 		paint_rect(p, box(at, -4 * k, (3.25f * (float)i - 4) * k, 8 * k, 1.5f * k), 0, color);
 }
+
+void mark_track(const struct paint *p, struct point at, float k, float way, struct color color)
+{
+	const struct point head[] = { from(at, 1.5f * way * k, -2 * k), from(at, 4 * way * k, 0), from(at, 1.5f * way * k, 2 * k) };
+
+	paint_polygon(p, head, 3, color);
+	paint_rect(p, box(at, (way > 0 ? -2 : -2.5f) * k, -0.5f * k, 4.5f * k, k), 0, color);
+	paint_rect(p, box(at, (way > 0 ? -4 : 3) * k, -2 * k, k, 4 * k), 0, color);
+}
+
+void mark_play(const struct paint *p, struct point at, float k, struct color color)
+{
+	const struct point points[] = { from(at, -3 * k, -3.55f * k), from(at, 4.35f * k, 0), from(at, -3 * k, 3.55f * k) };
+
+	paint_polygon(p, points, 3, color);
+}
+
+void mark_pause(const struct paint *p, struct point at, float k, struct color color)
+{
+	paint_rect(p, box(at, -4 * k, -4 * k, 2.75f * k, 8 * k), 0.5f * k, color);
+	paint_rect(p, box(at, 1.25f * k, -4 * k, 2.75f * k, 8 * k), 0.5f * k, color);
+}

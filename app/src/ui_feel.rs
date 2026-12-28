@@ -265,7 +265,7 @@ pub fn state_amt(id: Id, on: bool) -> f32 {
 /// hover and a press that darkens the face on its own frame.
 pub fn round_face(p: &egui::Painter, c: Pos2, dia: f32, lit: bool, loaded: bool, resp: &Response, cue: bool) {
     mark(resp.id);
-    let (h, d) = if motion::on() { (hover(resp), press(resp)) } else { (resp.hovered() as u8 as f32, 0.0) };
+    let (h, d) = (hover(resp), press(resp));
     if cue {
         crate::ui_player::cue_button_face_t(p, c, dia, lit, loaded, h, d);
     } else {
