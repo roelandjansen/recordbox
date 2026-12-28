@@ -540,6 +540,17 @@ void paint_gradient(const struct paint *p, struct rect r, struct color top, stru
 	mesh_triangle(p->mesh, first, first + 2, first + 3);
 }
 
+// The triangles from `first` on show the picture that fills r.
+static void show_picture(const struct paint *p, size_t first, struct rect r)
+{
+	for (size_t i = first; i < p->mesh->vertex_count; i++) {
+		struct vertex *v = &p->mesh->vertices[i];
+
+		v->u = (v->x - r.x0) / (r.x1 - r.x0);
+		v->v = (v->y - r.y0) / (r.y1 - r.y0);
+	}
+}
+
 void paint_picture(const struct paint *p, struct rect r, struct color tint)
 {
 	const size_t first = p->mesh->vertex_count;
@@ -548,10 +559,15 @@ void paint_picture(const struct paint *p, struct rect r, struct color tint)
 	if (r.x1 <= r.x0 || r.y1 <= r.y0)
 		return;
 	paint_rect(p, r, 0, tint);
-	for (size_t i = first; i < p->mesh->vertex_count; i++) {
-		struct vertex *v = &p->mesh->vertices[i];
+	show_picture(p, first, r);
+}
 
-		v->u = (v->x - r.x0) / (r.x1 - r.x0);
-		v->v = (v->y - r.y0) / (r.y1 - r.y0);
-	}
+void paint_photo(const struct paint *p, struct rect r, struct color tint)
+{
+	const size_t first = p->mesh->vertex_count;
+
+	if (r.x1 <= r.x0 || r.y1 <= r.y0)
+		return;
+	paint_gradient(p, r, tint, tint);
+	show_picture(p, first, r);
 }

@@ -62,3 +62,6 @@ void paint_gradient(const struct paint *p, struct rect r, struct color top, stru
 
 // A whole picture, which the triangles then show; its edges are moved to whole pixels.
 void paint_picture(const struct paint *p, struct rect r, struct color tint);
+
+// The same for a photo: its edges are hard, and not moved.
+void paint_photo(const struct paint *p, struct rect r, struct color tint);

@@ -45,6 +45,15 @@ void panel_picture(struct panel *p, uint32_t picture, struct rect r, struct colo
 	}
 }
 
+void panel_photo(struct panel *p, uint32_t picture, struct rect r, struct color tint)
+{
+	if (picture != PANEL_COLORS) {
+		const struct paint paint = begin(p, picture);
+
+		paint_photo(&paint, r, tint);
+	}
+}
+
 static struct text_style style_of(const struct panel *p, const struct panel_text *t)
 {
 	return (struct text_style){ .family = p->families[t->font], .size = t->size, .color = t->color };

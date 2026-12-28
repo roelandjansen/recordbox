@@ -198,3 +198,22 @@ void mark_pause(const struct paint *p, struct point at, float k, struct color co
 	paint_rect(p, box(at, -4 * k, -4 * k, 2.75f * k, 8 * k), 0.5f * k, color);
 	paint_rect(p, box(at, 1.25f * k, -4 * k, 2.75f * k, 8 * k), 0.5f * k, color);
 }
+
+// The lines are a little under one step, as their soft edges add to them.
+void mark_zoom(const struct paint *p, struct point at, float k, bool plus, struct color color)
+{
+	paint_disc(p, from(at, -0.5f * k, -k), 4.5f * k - 0.425f * k, COLOR_NONE, 0.85f * k, color);
+	paint_straight(p, from(at, 3 * k, 2.5f * k), from(at, 5.5f * k, 5 * k), 0.9f * k, color);
+	paint_straight(p, from(at, -3 * k, -k), from(at, 2 * k, -k), 0.75f * k, color);
+	if (plus)
+		paint_straight(p, from(at, -0.5f * k, -3.5f * k), from(at, -0.5f * k, 1.5f * k), 0.75f * k, color);
+}
+
+void mark_note(const struct paint *p, struct point at, struct color color)
+{
+	const struct point top = from(at, 0.5f, -12);
+
+	paint_circle(p, from(at, -4, 8), 5, color);
+	paint_straight(p, from(at, 0.5f, 8), top, 2, color);
+	paint_straight(p, top, from(at, 9, -8), 2, color);
+}
