@@ -3,6 +3,7 @@
 //! shown at the first export, the progress line in the footer and the group on Preferences >
 //! Extensions > STEMS. Everything is drawn with the kits the surrounding screens use.
 
+use crate::c_button::Buttons;
 use crate::c_menu::Items;
 use crate::app::*;
 use crate::c_text::Texts;
@@ -94,7 +95,7 @@ pub fn strip_control(app: &mut App, ui: &mut Ui, r: Rect) {
     }
     crate::ui_browser::dropdown(ui, &resp, "stem_export_pop", |ui: &mut Ui| {
         for (part, label) in [(Part::Vocals, "Vocals"), (Part::Instrumental, "Instrumental")] {
-            let b = ui.button(label);
+            let b = ui.push(label);
             app.stemx.rects.insert(format!("strip_{}", part.key()), b.rect);
             if b.clicked() {
                 crate::c_list::close(ui.ctx());

@@ -8,6 +8,7 @@
 //! all of them). Exporting a bank list therefore says so instead of guessing, and whatever
 //! those tables hold on a drive is written back unchanged (`DeviceLibrary::raw_tables`).
 
+use crate::c_button::{Button, Buttons};
 use crate::c_field::TextField;
 use crate::c_tip::Tips;
 use crate::c_menu::{Items, RightMenu};
@@ -188,7 +189,7 @@ pub fn windows(app: &mut App, ctx: &Context) {
         egui::Window::new("Delete Hot Cue Bank List").collapsible(false).resizable(false).show(ctx, |ui| {
             ui.label("Are you sure you want to delete this hot cue bank list?");
             ui.horizontal(|ui| {
-                if ui.button("Yes").clicked() {
+                if ui.push("Yes").clicked() {
                     let mut b = load(app);
                     b.delete(id);
                     save(app, &b);
@@ -197,7 +198,7 @@ pub fn windows(app: &mut App, ctx: &Context) {
                     }
                     app.device_ui.banks.confirm_delete = None;
                 }
-                if ui.button("No").clicked() {
+                if ui.push("No").clicked() {
                     app.device_ui.banks.confirm_delete = None;
                 }
             });
@@ -219,7 +220,7 @@ pub fn windows(app: &mut App, ctx: &Context) {
             Some((rid, mut text)) if rid == id => {
                 ui.horizontal(|ui| {
                     let r = ui.add(TextField::new(&mut text).desired_width(300.0));
-                    let done = ui.button("OK").clicked() || (r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)));
+                    let done = ui.push("OK").clicked() || (r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)));
                     if done {
                         if banks.rename(id, &text) {
                             changed = true;
@@ -235,7 +236,7 @@ pub fn windows(app: &mut App, ctx: &Context) {
             _ => {
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(&bank.name).strong().size(14.0));
-                    if ui.small_button("Rename").clicked() {
+                    if ui.push_small("Rename").clicked() {
                         app.device_ui.banks.rename = Some((id, bank.name.clone()));
                     }
                 });
@@ -277,7 +278,7 @@ pub fn windows(app: &mut App, ctx: &Context) {
                         })
                         .tip_disabled("Select or load a track that has hot cues.");
                     });
-                    if ui.add_enabled(bank.slots[i].is_some(), egui::Button::new("Clear")).clicked() {
+                    if ui.add_enabled(bank.slots[i].is_some(), Button::new("Clear")).clicked() {
                         changed |= banks.clear_slot(id, i);
                     }
                 });
@@ -286,15 +287,15 @@ pub fn windows(app: &mut App, ctx: &Context) {
         });
         ui.separator();
         ui.horizontal(|ui| {
-            if ui.add_enabled(!source_cues.is_empty(), egui::Button::new("Fill empty slots from this track")).tip_disabled("Select or load a track that has hot cues.").clicked() {
+            if ui.add_enabled(!source_cues.is_empty(), Button::new("Fill empty slots from this track")).tip_disabled("Select or load a track that has hot cues.").clicked() {
                 if let Some(t) = &source {
                     changed |= banks.fill_from_track(id, t, &source_cues) > 0;
                 }
             }
-            if ui.button("Export Hot Cue Bank List").clicked() {
+            if ui.push("Export Hot Cue Bank List").clicked() {
                 app.toast_err(EXPORT_NOT_KNOWN);
             }
-            if ui.button("Delete Hot Cue Bank List").clicked() {
+            if ui.push("Delete Hot Cue Bank List").clicked() {
                 app.device_ui.banks.confirm_delete = Some(id);
             }
         });

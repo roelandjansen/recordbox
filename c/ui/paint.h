@@ -42,6 +42,9 @@ void paint_box(const struct paint *p, struct rect r, float radius, struct color 
 
 void paint_circle(const struct paint *p, struct point center, float radius, struct color fill);
 
+// With an edge around it, outside of `radius`.
+void paint_disc(const struct paint *p, struct point center, float radius, struct color fill, float width, struct color edge);
+
 // Without bends inwards.
 void paint_polygon(const struct paint *p, const struct point *points, size_t count, struct color fill);
 

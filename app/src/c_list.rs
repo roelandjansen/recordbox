@@ -120,7 +120,7 @@ pub fn show(ui: &Ui, id: Id, field: &Response, side: AboveOrBelow, closes: Close
     state(ctx, |l| unsafe { list_end(l, id.value(), &input) });
 }
 
-fn face(v: &WidgetVisuals, there: bool) -> Face {
+pub(crate) fn face(v: &WidgetVisuals, there: bool) -> Face {
     Face { there, fill: v.weak_bg_fill, edge: v.bg_stroke.color, edge_width: v.bg_stroke.width, radius: v.corner_radius.nw as f32, grow: v.expansion }
 }
 

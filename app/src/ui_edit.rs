@@ -4,6 +4,7 @@
 //! file, the audio engine and the renderer are `edit_model.rs`, `edit_project.rs`,
 //! `edit_audio.rs` and `edit_render.rs`. Spec: checks/re-7.2.19/edit-mode.md.
 
+use crate::c_button::Tick;
 use crate::app::*;
 use crate::audio::Decoded;
 use crate::edit_audio::EDIT;
@@ -1019,7 +1020,7 @@ pub fn attribute_icons(app: &mut App, p: &egui::Painter, cell: egui::Rect, id: i
 
 /// The first header cell opens the Attribute list.
 pub fn attribute_header(app: &mut App, ui: &mut egui::Ui, resp: &egui::Response, cell: egui::Rect) {
-    use egui::{vec2, RichText};
+    use egui::vec2;
     let on = app.edit.attr_filter.is_some();
     crate::icons_src::funnel(ui.painter(), egui::pos2(cell.center().x, cell.center().y - 1.0), if on { crate::theme::TILE_ON.c() } else { crate::theme::DIM.c() });
     let hit = resp.clicked() && resp.interact_pointer_pos().map(|pp| cell.contains(pp)).unwrap_or(false);
@@ -1034,12 +1035,12 @@ pub fn attribute_header(app: &mut App, ui: &mut egui::Ui, resp: &egui::Response,
                 ui.set_min_width(170.0);
                 let mut all = app.edit.attr_filter.is_none();
                 let mut filter = app.edit.attr_filter.unwrap_or(AttributeFilter::ALL);
-                if ui.checkbox(&mut all, RichText::new("Select all").size(11.5)).changed() {
+                if ui.add(Tick::new(&mut all, "Select all").size(11.5)).changed() {
                     filter = if all { AttributeFilter::ALL } else { AttributeFilter::NONE };
                 }
-                ui.checkbox(&mut filter.sampler, RichText::new("Sampler").size(11.5));
-                ui.checkbox(&mut filter.edited, RichText::new("Edited Tracks").size(11.5));
-                ui.checkbox(&mut filter.plain, RichText::new("No Attribute").size(11.5));
+                ui.add(Tick::new(&mut filter.sampler, "Sampler").size(11.5));
+                ui.add(Tick::new(&mut filter.edited, "Edited Tracks").size(11.5));
+                ui.add(Tick::new(&mut filter.plain, "No Attribute").size(11.5));
                 let next = (filter != AttributeFilter::ALL).then_some(filter);
                 if next != app.edit.attr_filter {
                     app.edit.attr_filter = next;

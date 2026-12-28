@@ -3,6 +3,7 @@
 //! CUE Analysis Playlist's [Start] button, the "+" of a selected playlist and the sub-browser
 //! (beside or under the browser). The logic is in browser_ext.rs.
 
+use crate::c_button::Buttons;
 use crate::c_field::TextField;
 use crate::c_tip::Tips;
 use crate::c_menu::{Items, RightMenu};
@@ -366,15 +367,15 @@ pub fn related_window(app: &mut App, ui: &mut Ui, r: Rect, which: usize) {
                 }
             }
             ui.separator();
-            if ui.button("Create New \"Related Tracks\"").clicked() {
+            if ui.push("Create New \"Related Tracks\"").clicked() {
                 app.related_new(false);
                 app.ext.criteria_open = true;
             }
-            if ui.button("Copy the criteria to create new \"Related Tracks\"").clicked() {
+            if ui.push("Copy the criteria to create new \"Related Tracks\"").clicked() {
                 app.related_new(true);
                 app.ext.criteria_open = true;
             }
-            if ui.button("Turn the \"Related Tracks\" into a playlist").clicked() {
+            if ui.push("Turn the \"Related Tracks\" into a playlist").clicked() {
                 if let Some(pl) = app.related_to_playlist() {
                     app.jump_to_playlist(pl);
                 }
@@ -647,7 +648,7 @@ pub fn node_row_extras(app: &mut App, ui: &mut Ui, n: &PlaylistNode, rr: Rect, s
         let parent = if n.kind == NodeKind::Folder { n.id } else { n.parent };
         dropdown(ui, &resp, "node_plus_menu", |ui| {
             for (label, kind) in [("Create New Playlist", NodeKind::Playlist), ("Create New Intelligent Playlist", NodeKind::Smart), ("Create New Folder", NodeKind::Folder)] {
-                if ui.button(label).clicked() {
+                if ui.push(label).clicked() {
                     if n.kind == NodeKind::Folder {
                         app.expanded.insert(n.id);
                     }

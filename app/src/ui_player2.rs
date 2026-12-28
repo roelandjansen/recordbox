@@ -4,6 +4,7 @@
 
 pub(crate) mod grid_repeat;
 
+use crate::c_button::{Button, Buttons};
 use crate::c_field::TextField;
 use crate::c_menu::Items;
 use crate::app::*;
@@ -60,7 +61,7 @@ pub fn wave_menu(app: &mut App, ui: &mut Ui, t: f64) {
         }
     });
     let mut on = app.prefs.wave_click_play_cue;
-    if ui.checkbox(&mut on, "Click on the waveform for PLAY and CUE").clicked() {
+    if ui.tick(&mut on, "Click on the waveform for PLAY and CUE").clicked() {
         app.prefs.wave_click_play_cue = on;
         app.save_prefs();
         ui.close_menu();
@@ -76,7 +77,7 @@ pub fn wave_menu(app: &mut App, ui: &mut Ui, t: f64) {
 fn beat_count_items(app: &mut App, ui: &mut Ui) -> bool {
     let mut picked = false;
     for (i, name) in ["Current Position (Bars)", "Count to the next MEMORY CUE (Bars)", "Count to the next MEMORY CUE (Beats)"].iter().enumerate() {
-        if ui.radio(app.prefs.beat_count_mode == i as u8, *name).clicked() {
+        if ui.choice(app.prefs.beat_count_mode == i as u8, *name).clicked() {
             app.prefs.beat_count_mode = i as u8;
             app.save_prefs();
             picked = true;
@@ -88,7 +89,7 @@ fn beat_count_items(app: &mut App, ui: &mut Ui) -> bool {
 fn wave_color_items(app: &mut App, ui: &mut Ui) -> bool {
     let mut picked = false;
     for (i, name) in ["BLUE", "RGB", "3Band"].iter().enumerate() {
-        if ui.radio(app.prefs.wave_color.min(2) == i as u8, *name).clicked() {
+        if ui.choice(app.prefs.wave_color.min(2) == i as u8, *name).clicked() {
             app.prefs.wave_color = i as u8;
             app.save_prefs();
             picked = true;
@@ -103,10 +104,10 @@ pub fn strip_menu_extra(app: &mut App, ui: &mut Ui) {
     ui.set_min_width(250.0);
     let has_loop = app.defined_loop().is_some();
     ui.separator();
-    if ui.add_enabled(has_loop, egui::Button::new("Set Memory Loop")).clicked() {
+    if ui.add_enabled(has_loop, Button::new("Set Memory Loop")).clicked() {
         app.set_memory_loop();
     }
-    if ui.add_enabled(has_loop, egui::Button::new("Export Loop As Wav")).clicked() {
+    if ui.add_enabled(has_loop, Button::new("Export Loop As Wav")).clicked() {
         app.export_loop_wav();
     }
     ui.separator();
@@ -114,7 +115,7 @@ pub fn strip_menu_extra(app: &mut App, ui: &mut Ui) {
     beat_count_items(app, ui);
     ui.separator();
     let mut on = app.prefs.wave_click_play_cue;
-    if ui.checkbox(&mut on, "Click on the waveform for PLAY and CUE").clicked() {
+    if ui.tick(&mut on, "Click on the waveform for PLAY and CUE").clicked() {
         app.prefs.wave_click_play_cue = on;
         app.save_prefs();
     }
@@ -123,14 +124,14 @@ pub fn strip_menu_extra(app: &mut App, ui: &mut Ui) {
     wave_color_items(app, ui);
     ui.separator();
     let mut m = app.px.muted;
-    if ui.checkbox(&mut m, "Mute").clicked() {
+    if ui.tick(&mut m, "Mute").clicked() {
         app.toggle_mute();
     }
     ui.separator();
     ui.label(egui::RichText::new("recordbox extras").size(10.5).color(DIM));
-    let mut changed = ui.checkbox(&mut app.prefs.show_stems, "STEMS button").clicked();
-    changed |= ui.checkbox(&mut app.prefs.show_phrase_bar, "Phrase bar").clicked();
-    changed |= ui.checkbox(&mut app.prefs.show_vocal, "Vocal positions").clicked();
+    let mut changed = ui.tick(&mut app.prefs.show_stems, "STEMS button").clicked();
+    changed |= ui.tick(&mut app.prefs.show_phrase_bar, "Phrase bar").clicked();
+    changed |= ui.tick(&mut app.prefs.show_vocal, "Vocal positions").clicked();
     if changed {
         app.save_prefs();
     }
@@ -551,7 +552,7 @@ pub fn grid_strip(app: &mut App, ui: &mut Ui, s: Rect, main: Rect) {
     }
     let menu_r = tip(icon_button(ui, Rect::from_center_size(pos2(x_of(1259.5), y - 0.5), vec2(21.0, 21.0)), "stripmenu", Some(BTN.c()), |p, r, c| crate::icons_player::menu(p, r.center(), 1.625, c)), app, "Show Menu items");
     crate::ui_browser::dropdown(ui, &menu_r, "gridpop", |ui: &mut Ui| {
-        if ui.button("Set a beat to the current position").clicked() {
+        if ui.push("Set a beat to the current position").clicked() {
             app.grid_center();
         }
         strip_menu_extra(app, ui);

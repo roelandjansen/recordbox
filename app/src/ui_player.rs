@@ -2,6 +2,7 @@
 //! waveforms with beat grid and cue markers, transport, hot cues, memory cues, loops,
 //! grid editing and the MEMORY / HOT CUE / INFO side panel.
 
+use crate::c_button::Buttons;
 use crate::c_field::TextField;
 use crate::c_tip::Tips;
 use eframe::egui;
@@ -990,19 +991,19 @@ fn control_strip(app: &mut App, ui: &mut Ui, s: Rect, main: Rect) {
         }
         let menu_r = tip(icon_button(ui, Rect::from_center_size(pos2(sx(main, 1259.5), y - 0.5), vec2(21.0, 21.0)), "stripmenu", Some(BTN.c()), |p, r, c| crate::icons_player::menu(p, r.center(), 1.625, c)), app, "Show Menu items");
         crate::ui_browser::dropdown(ui, &menu_r, "strippop", |ui: &mut Ui| {
-            if ui.button("Clear all hot cues").clicked() {
+            if ui.push("Clear all hot cues").clicked() {
                 let ids: Vec<i64> = app.deck.cues.iter().filter(|c| c.kind == CueKind::Hot).map(|c| c.id).collect();
                 for i in ids {
                     app.delete_cue(i);
                 }
             }
-            if ui.button("Clear all memory cues").clicked() {
+            if ui.push("Clear all memory cues").clicked() {
                 let ids: Vec<i64> = app.deck.cues.iter().filter(|c| c.kind == CueKind::Memory).map(|c| c.id).collect();
                 for i in ids {
                     app.delete_cue(i);
                 }
             }
-            if ui.button("Memory cues from hot cues").clicked() {
+            if ui.push("Memory cues from hot cues").clicked() {
                 let hot: Vec<Cue> = app.deck.cues.iter().filter(|c| c.kind == CueKind::Hot).cloned().collect();
                 for h in hot {
                     if !app.deck.cues.iter().any(|c| c.kind == CueKind::Memory && (c.start - h.start).abs() < 0.001) {
@@ -1272,7 +1273,7 @@ pub(crate) fn side_panel(app: &mut App, ui: &mut Ui, r: Rect, g: &PanelGeom) {
                         app.deck.editing_comment = Some(c.id);
                         ui.close_menu();
                     }
-                    if c.is_loop() && ui.checkbox(&mut c.active_loop.clone(), "Active Loop Playback").clicked() {
+                    if c.is_loop() && ui.tick(&mut c.active_loop.clone(), "Active Loop Playback").clicked() {
                         let mut n = c.clone();
                         n.active_loop = !n.active_loop;
                         app.update_cue(n);

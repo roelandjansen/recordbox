@@ -1,6 +1,7 @@
 //! Fields to type in, and those for numbers: the text, the cursor, undo and what shows, from the C library (c/ui/field.h and
 //! c/ui/number.h). egui still says which field has the keyboard.
 
+use crate::c_button::Button;
 use crate::c_controls::{self, with_mesh, Area, Face, Faces, Paint, Point};
 use crate::c_react;
 use crate::c_text::{self, Line, RawField, Texts};
@@ -551,8 +552,8 @@ impl<N: egui::emath::Numeric> egui::Widget for NumberField<'_, N> {
         } else {
             // What was typed the last time.
             ctx.data_mut(|d| d.remove::<String>(id));
-            let label = egui::RichText::new(shown(value) + self.suffix).text_style(style);
-            let button = egui::Button::new(label).wrap_mode(egui::TextWrapMode::Extend).sense(Sense::click_and_drag()).min_size(ui.spacing().interact_size);
+            let label = shown(value) + self.suffix;
+            let button = Button::new(label).in_one_line().sense(Sense::click_and_drag()).min_size(ui.spacing().interact_size);
             let icon = if value <= self.least {
                 CursorIcon::ResizeEast
             } else if value < self.most {

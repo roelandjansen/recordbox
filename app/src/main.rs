@@ -14,6 +14,7 @@ mod cfx_space;
 mod browser_ext;
 mod db;
 mod c_beats;
+mod c_button;
 mod c_controls;
 mod c_field;
 mod c_key;

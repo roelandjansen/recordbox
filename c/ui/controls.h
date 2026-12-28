@@ -56,6 +56,9 @@ struct faces {
 	float pressed;
 };
 
+// Which face that is.
+struct face control_face_now(const struct faces *f);
+
 void control_face(const struct paint *p, struct rect r, const struct faces *f);
 
 // The plain arrow of a list that opens above or below.

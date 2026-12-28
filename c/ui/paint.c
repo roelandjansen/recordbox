@@ -21,6 +21,7 @@ struct path {
 enum side {
 	INSIDE,
 	MIDDLE,
+	OUTSIDE,
 };
 
 //
@@ -260,9 +261,11 @@ static void stroke_path(const struct paint *p, struct path *path, bool closed, e
 		return;
 	if (filled)
 		clockwise(path);
-	if (side == INSIDE) {
+	if (side != MIDDLE) {
+		const float move = side == INSIDE ? -0.5f * width : 0.5f * width;
+
 		for (uint32_t i = 0; i < n; i++)
-			path->nodes[i].at = sub(path->nodes[i].at, times(path->nodes[i].out, 0.5f * width));
+			path->nodes[i].at = add(path->nodes[i].at, times(path->nodes[i].out, move));
 	}
 
 	if (width <= 0.9f * pixel) {
@@ -457,7 +460,7 @@ void paint_outline_inside(const struct paint *p, struct rect r, float radius, fl
 		draw_rect(p, r, roundf(radius), COLOR_NONE, width, INSIDE, color);
 }
 
-void paint_circle(const struct paint *p, struct point center, float radius, struct color fill)
+void paint_disc(const struct paint *p, struct point center, float radius, struct color fill, float width, struct color edge)
 {
 	const uint32_t steps = 4 * quarter(radius);
 	struct path path = { .count = 0 };
@@ -470,7 +473,15 @@ void paint_circle(const struct paint *p, struct point center, float radius, stru
 
 		put(&path, add(center, times(out, radius)), out);
 	}
-	fill_path(p, &path, fill);
+	if (width > 0 && !color_same(edge, COLOR_NONE))
+		stroke_path(p, &path, true, OUTSIDE, width, edge, fill);
+	else
+		fill_path(p, &path, fill);
+}
+
+void paint_circle(const struct paint *p, struct point center, float radius, struct color fill)
+{
+	paint_disc(p, center, radius, fill, 0, COLOR_NONE);
 }
 
 void paint_polygon(const struct paint *p, const struct point *points, size_t count, struct color fill)
