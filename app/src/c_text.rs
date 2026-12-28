@@ -32,6 +32,7 @@ struct TextStyle {
     spacing: f32,
     wrap: f32,
     color: Color32,
+    raised: f32,
 }
 
 #[repr(C)]
@@ -261,7 +262,7 @@ impl Line {
     }
 
     fn style(&self, t: &Text) -> TextStyle {
-        TextStyle { family: t.family(&self.font.family), size: self.font.size, line: 0.0, spacing: self.spacing, wrap: self.wrap, color: self.color }
+        TextStyle { family: t.family(&self.font.family), size: self.font.size, line: 0.0, spacing: self.spacing, wrap: self.wrap, color: self.color, raised: 0.0 }
     }
 
     pub fn size(&self) -> Vec2 {

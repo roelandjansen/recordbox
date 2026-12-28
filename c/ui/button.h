@@ -14,6 +14,7 @@ struct caption {
 	int family;			// of fonts
 	float size;			// of the letters
 	struct color color;
+	float raised;			// as in a text_style
 };
 
 struct button {

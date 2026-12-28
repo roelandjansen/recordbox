@@ -505,7 +505,7 @@ static void draw_line(struct text *t, struct layout *l, const struct placed *let
 		const struct letter letter = drawn(t, p->letter);
 
 		if (letter.box.width > 0) {
-			const float base = to_pixel(l->y + size->ascent + (l->row - l->height) + 0.5f * (l->sizes[0].height - size->height), l->scale);
+			const float base = to_pixel(l->y + size->ascent + (1 - l->style->raised) * (l->row - l->height) + 0.5f * (l->sizes[0].height - size->height), l->scale);
 			const float left = to_pixel(p->x - start + (float)letter.box.x / l->scale, l->scale);
 			const float top = to_pixel(base + ((float)letter.box.y / l->scale + size->shift), l->scale);
 

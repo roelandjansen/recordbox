@@ -14,6 +14,7 @@ struct RawCaption {
     family: i32,
     size: f32,
     color: Color32,
+    raised: f32,
 }
 
 #[repr(C)]
@@ -67,6 +68,12 @@ fn point(v: Vec2) -> Point {
     Point { x: v.x, y: v.y }
 }
 
+struct Font {
+    id: FontId,
+    /// In a row that is not as high as its letters say.
+    raised: f32,
+}
+
 /// The text, and how it looks where that is not as other buttons.
 struct Caption {
     text: String,
@@ -80,9 +87,10 @@ impl Caption {
         Caption { text: text.into(), size: None, color: None, strong: false }
     }
 
-    fn font(&self, ui: &Ui) -> FontId {
+    fn font(&self, ui: &Ui) -> Font {
         let font = TextStyle::Button.resolve(ui.style());
-        FontId::new(self.size.unwrap_or(font.size), font.family)
+        let id = FontId::new(self.size.unwrap_or(font.size), font.family);
+        Font { id, raised: 1.0 - ui.text_valign().to_factor() }
     }
 
     /// None: as the state of the button says.
@@ -90,8 +98,8 @@ impl Caption {
         self.color.or(self.strong.then(|| ui.visuals().strong_text_color())).or(ui.visuals().override_text_color)
     }
 
-    fn raw(&self, family: i32, size: f32, color: Color32) -> RawCaption {
-        RawCaption { s: self.text.as_ptr(), length: self.text.len(), family, size, color }
+    fn raw(&self, family: i32, font: &Font, color: Color32) -> RawCaption {
+        RawCaption { s: self.text.as_ptr(), length: self.text.len(), family, size: font.id.size, color, raised: font.raised }
     }
 
     /// For the check of what can be read.
@@ -211,8 +219,8 @@ impl Widget for Button {
         let font = self.caption.font(ui);
         // Where the caption goes when there is more room than it needs.
         let align = ui.layout().align_size_within_rect(Vec2::ZERO, Rect::from_min_size(pos2(0.0, 0.0), vec2(1.0, 1.0))).min;
-        let raw = |family, color| RawButton { caption: self.caption.raw(family, font.size, color), pad: point(pad), least: point(least), align: Point { x: align.x, y: align.y } };
-        let size = measure_with(ui.ctx(), &font.family, |t, family| unsafe { button_size(t, ui.ctx().pixels_per_point(), &raw(family, Color32::WHITE), room) });
+        let raw = |family, color| RawButton { caption: self.caption.raw(family, &font, color), pad: point(pad), least: point(least), align: Point { x: align.x, y: align.y } };
+        let size = measure_with(ui.ctx(), &font.id.family, |t, family| unsafe { button_size(t, ui.ctx().pixels_per_point(), &raw(family, Color32::WHITE), room) });
 
         let (r, resp) = c_react::row(ui, vec2(size.x, size.y), self.sense);
         let enabled = ui.is_enabled();
@@ -224,7 +232,7 @@ impl Widget for Button {
             c_controls::face(ui.painter(), r, &faces);
             if !self.caption.text.is_empty() {
                 let color = self.caption.own_color(ui).unwrap_or(ui.style().interact(&resp).text_color());
-                let at = draw_with(ui.painter(), &font.family, |t, p, family| unsafe { button_caption(t, p, &raw(family, color), area(r), room) });
+                let at = draw_with(ui.painter(), &font.id.family, |t, p, family| unsafe { button_caption(t, p, &raw(family, color), area(r), room) });
                 self.caption.note(ui, at, color);
             }
         }
@@ -283,8 +291,8 @@ impl Widget for Tick<'_> {
         let room = room(ui, None);
         let font = caption.font(ui);
         let round = matches!(what, What::Radio(_));
-        let raw = |family, color, state| RawTick { caption: caption.raw(family, font.size, color), state, round, size: width, mark, gap, least: point(least) };
-        let size = measure_with(ui.ctx(), &font.family, |t, family| unsafe { tick_size(t, ui.ctx().pixels_per_point(), &raw(family, Color32::WHITE, OFF), room) });
+        let raw = |family, color, state| RawTick { caption: caption.raw(family, &font, color), state, round, size: width, mark, gap, least: point(least) };
+        let size = measure_with(ui.ctx(), &font.id.family, |t, family| unsafe { tick_size(t, ui.ctx().pixels_per_point(), &raw(family, Color32::WHITE, OFF), room) });
 
         let (r, mut resp) = c_react::space(ui, vec2(size.x, size.y), Sense::click());
         let on = match what {
@@ -315,7 +323,7 @@ impl Widget for Tick<'_> {
             ui.painter().add(egui::Shape::mesh(mesh));
             if !caption.text.is_empty() {
                 let color = caption.own_color(ui).unwrap_or(ui.style().interact(&resp).text_color());
-                let at = draw_with(ui.painter(), &font.family, |t, p, family| unsafe { tick_caption(t, p, &raw(family, color, state), area(r), room) });
+                let at = draw_with(ui.painter(), &font.id.family, |t, p, family| unsafe { tick_caption(t, p, &raw(family, color, state), area(r), room) });
                 caption.note(ui, at, color);
             }
         }
@@ -359,7 +367,7 @@ mod tests {
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 
-    const SIZE: Vec2 = vec2(460.0, 420.0);
+    const SIZE: Vec2 = vec2(460.0, 2000.0);
     const TEXTS: [&str; 6] = ["RESET", "", "Fill empty slots from this track", "é", "Click on the waveform for PLAY and CUE", "two\nlines"];
 
     #[derive(Clone, Debug)]
@@ -486,9 +494,9 @@ mod tests {
         seen
     }
 
-    /// The triangles of all but the letters.
-    fn shapes(ctx: &Context, shapes: Vec<epaint::ClippedShape>, scale: f32) -> Vec<epaint::Vertex> {
-        let mut all = vec![];
+    /// The triangles of all but the letters, and the corners of the letters, sorted.
+    fn shapes(ctx: &Context, shapes: Vec<epaint::ClippedShape>, scale: f32) -> (Vec<epaint::Vertex>, Vec<(i32, i32, [u8; 4])>) {
+        let (mut all, mut letters) = (vec![], vec![]);
         for p in ctx.tessellate(shapes, scale) {
             let epaint::Primitive::Mesh(m) = p.primitive else { continue };
             let flat = |v: &epaint::Vertex| v.uv == epaint::WHITE_UV;
@@ -496,15 +504,19 @@ mod tests {
                 let t = [0, 1, 2].map(|i| m.vertices[t[i] as usize]);
                 if t.iter().all(flat) {
                     all.extend(t);
+                } else {
+                    letters.extend(t.map(|v| ((v.pos.x * 50.0).round() as i32, (v.pos.y * 50.0).round() as i32, v.color.to_array())));
                 }
             }
         }
-        all
+        letters.sort();
+        letters.dedup();
+        (all, letters)
     }
 
     #[test]
     fn same_as_egui() {
-        let (mut clicked, mut hovered, mut drawn) = (0, 0, 0);
+        let (mut clicked, mut hovered, mut drawn, mut letters) = (0, 0, 0, 0);
         for seed in 0..std::env::var("BUTTON_SEEDS").map_or(150, |s| s.parse().unwrap()) {
             let rng = &mut StdRng::seed_from_u64(seed);
             let mut things = [(); 2].map(|_| vec![]);
@@ -562,17 +574,24 @@ mod tests {
                         crate::motion::set(y.id.with("feel_p"), (y.is_pointer_button_down_on() || y.has_focus()) as u8 as f32);
                     }
                     if still && step > 1 {
-                        assert_eq!(a.1.len(), b.1.len(), "{}", what(0));
-                        for (x, y) in a.1.iter().zip(&b.1) {
+                        assert_eq!(a.1.0.len(), b.1.0.len(), "{}", what(0));
+                        for (x, y) in a.1.0.iter().zip(&b.1.0) {
                             assert!((x.pos - y.pos).length() < 0.05 && x.color == y.color, "{x:?} {y:?} {}", what((0..16).find(|n| a.0[*n].rect.expand(3.0).contains(x.pos)).unwrap_or(0)));
                         }
-                        drawn += a.1.len() / 3;
+                        drawn += a.1.0.len() / 3;
+                        let near = |v: &(i32, i32, [u8; 4]), l: &[(i32, i32, [u8; 4])]| l.iter().any(|w| (v.0 - w.0).abs() <= 2 && (v.1 - w.1).abs() <= 2 && v.2 == w.2);
+                        let only = |l: &[(i32, i32, [u8; 4])], o: &[(i32, i32, [u8; 4])]| l.iter().find(|v| !near(v, o)).copied();
+                        if a.1 .1 != b.1 .1 {
+                            let left = only(&a.1 .1, &b.1 .1).or(only(&b.1 .1, &a.1 .1));
+                            assert!(left.is_none(), "{left:?} {}", what(0));
+                        }
+                        letters += a.1 .1.len() / 4;
                     }
                     places = a.0.iter().map(|r| r.rect).collect();
                 }
             }
         }
-        println!("{clicked} clicks, {hovered} hovered, {drawn} triangles");
+        println!("{clicked} clicks, {hovered} hovered, {drawn} triangles, {letters} letters");
         assert!(clicked > 200 && hovered > 2000 && drawn > 1_000_000);
     }
 }

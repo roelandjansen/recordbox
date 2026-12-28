@@ -45,7 +45,7 @@ static struct caption caption(int family, const char *s)
 
 static bool inside(struct rect a, struct rect b)
 {
-	return a.x0 >= b.x0 - 0.01f && a.y0 >= b.y0 - 0.01f && a.x1 <= b.x1 + 0.01f && a.y1 <= b.y1 + 0.01f;
+	return a.x0 >= b.x0 - 0.016f && a.y0 >= b.y0 - 0.016f && a.x1 <= b.x1 + 0.016f && a.y1 <= b.y1 + 0.016f;
 }
 
 static void test_button(struct text *t, int f)
@@ -66,14 +66,14 @@ static void test_button(struct text *t, int f)
 		CHECK(inside(button_caption(t, &p, &b, r, room), r));
 	}
 
-	// More room than it needs.
+	// More room than it needs. Places are rounded to 1/32.
 	for (int i = 0; i < 3; i++) {
 		const struct rect r = { 0, 0, 300, 60 };
 		struct rect at;
 
 		b.align = (struct point){ 0.5f * (float)i, 0.5f * (float)i };
 		at = button_caption(t, &p, &b, r, 0);
-		CHECK(fabsf(at.x0 - 6 - b.align.x * (300 - one.x)) < 0.01f && inside(at, r));
+		CHECK(fabsf(at.x0 - 6 - b.align.x * (300 - one.x)) < 0.016f && inside(at, r));
 	}
 	b.caption = caption(f, "");
 	b.least = (struct point){ 40, 18 };

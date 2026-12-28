@@ -4,7 +4,7 @@
 
 static struct text_style style_of(const struct caption *c, float room)
 {
-	return (struct text_style){ .family = c->family, .size = c->size, .wrap = room, .color = c->color };
+	return (struct text_style){ .family = c->family, .size = c->size, .wrap = room, .color = c->color, .raised = c->raised };
 }
 
 static struct point extent(struct text *t, float scale, const struct caption *c, float room)
@@ -39,13 +39,20 @@ struct point button_size(struct text *t, float scale, const struct button *b, fl
 	return (struct point){ fmaxf(size.x + 2 * b->pad.x, b->least.x), fmaxf(size.y + 2 * b->pad.y, b->least.y) };
 }
 
+// Where something of this size starts between a and b: k is 0 at a, 0.5 in the middle and 1 at b. It is rounded as by
+// egui, which matters when a text is half way between two pixels.
+static float place(float a, float b, float size, float k)
+{
+	return roundf(((1 - k) * a + k * b - k * size) * 32.0f) / 32.0f;
+}
+
 struct rect button_caption(struct text *t, const struct paint *p, const struct button *b, struct rect r, float room)
 {
 	const float left = room_beside(room, 2 * b->pad.x);
 	const struct point size = extent(t, p->scale, &b->caption, left);
 	const struct point at = {
-		r.x0 + b->pad.x + b->align.x * (r.x1 - r.x0 - 2 * b->pad.x - size.x),
-		r.y0 + b->pad.y + b->align.y * (r.y1 - r.y0 - 2 * b->pad.y - size.y),
+		place(r.x0 + b->pad.x, r.x1 - b->pad.x, size.x, b->align.x),
+		place(r.y0 + b->pad.y, r.y1 - b->pad.y, size.y, b->align.y),
 	};
 
 	return draw(t, p, &b->caption, at, size, left);
