@@ -1,5 +1,5 @@
 //! The strip below the player's waveform in EXPORT, from the C library (c/ui/strip.h). Here is only what it tells, what
-//! its buttons do, and its lists and menus. (GRID is in c_strip_grid.rs. The stems are still drawn by ui_player.rs.)
+//! its buttons do, and its lists and menus. (For GRID and STEMS see c_strip_grid.rs and c_strip_stems.rs.)
 
 use crate::app::App;
 use crate::c_controls::Area;
@@ -227,14 +227,14 @@ fn menu(app: &mut App, ui: &mut Ui) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::c_button::tests::{missing, shapes};
     use crate::c_text::Texts;
     use crate::icons_player as icons;
     use crate::theme::*;
     use crate::ui_feel::{hl, hover_rect};
-    use crate::ui_player::{bold_button, button, icon_button, press_fired, seg_button, sx};
+    use crate::ui_player::{button, icon_button, press_fired, seg_button, sx};
     use eframe::egui::{self, pos2, vec2, Align2, Context, Event, FontId, Key, Modifiers, PointerButton, Pos2, RawInput, Response, Sense, Stroke, ViewportId, ViewportInfo};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
@@ -246,6 +246,14 @@ mod tests {
         let r = ui.interact(rect, ui.id().with(id), Sense::click());
         ui.painter().rect_filled(rect, 0.0, if active { BG2 } else { BG });
         ui.painter().write(rect.center() + vec2(0.0, -0.25), Align2::CENTER_CENTER, label, caps(8.8), WHITE.c());
+        r
+    }
+
+    /// MEMORY-style raised button with a bold caps label.
+    pub fn bold_button(ui: &mut Ui, rect: Rect, id: &str, label: &str) -> Response {
+        let r = ui.interact(rect, ui.id().with(id), Sense::click());
+        ui.painter().rect_filled(rect, 2.0, crate::ui_feel::face(&r, BTN.c(), crate::ui_player::lighten(BTN.c()), BG2.c()));
+        ui.painter().write(rect.center(), Align2::CENTER_CENTER, label, caps(8.8), WHITE.c());
         r
     }
 
