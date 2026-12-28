@@ -494,6 +494,31 @@ void paint_polygon(const struct paint *p, const struct point *points, size_t cou
 	fill_path(p, &path, fill);
 }
 
+void paint_ellipse(const struct paint *p, struct point center, struct point radius, struct color fill)
+{
+	const uint32_t steps = 8;	// of each quarter
+	const float ratio = fmaxf(0, fminf(1, radius.y / radius.x / 2));
+	struct point points[PAINT_POINTS];
+
+	if (!(radius.x > 0) || !(radius.y > 0))
+		return;
+	for (uint32_t i = 0; i < steps; i++) {
+		// More of them where it bends the most.
+		const float part = (float)i / (float)steps;
+		const float angle = (2 * (part - part * part) * ratio + part * part) * (3.14159265358979f / 2);
+		const float x = i ? radius.x * cosf(angle) : radius.x;
+		const float y = i ? radius.y * sinf(angle) : 0;
+
+		points[i] = (struct point){ center.x + x, center.y + y };
+		points[2 * steps + i] = (struct point){ center.x - x, center.y - y };
+		points[2 * steps - i] = (struct point){ center.x - x, center.y + y };
+		points[(4 * steps - i) % (4 * steps)] = (struct point){ center.x + x, center.y - y };
+	}
+	points[steps] = (struct point){ center.x, center.y + radius.y };
+	points[3 * steps] = (struct point){ center.x, center.y - radius.y };
+	paint_polygon(p, points, 4 * steps, fill);
+}
+
 void paint_line(const struct paint *p, const struct point *points, size_t count, float width, struct color color)
 {
 	struct path path;

@@ -13,6 +13,7 @@ What works moves to the second list.
 | REC while it waits for sound | Preferences: start recording when there is sound. Press REC: the button blinks until the music starts | recorder strip in C |
 | Menus at the top | With the mouse and with Tab, Enter and the arrow keys, on Wayland | menu bar in C |
 | Preview of recordings | In Recordings: a click in the Preview column plays from there, a click elsewhere or Escape stops it, Play in the right-click menu; also a recording of an hour or more | recordings-preview |
+| Tiles beside the browser | Each source at the left, the windows at the right, the sign to sync; those in the sub-browser; Automix in PERFORMANCE | tiles in C |
 | Foot of the window while something runs | Analyse or export: the text, and "Stop Analyzing" or "Stop Exporting" | footer in C |
 | Input methods | Type accents, and Chinese or Japanese if installed, in a search field, on Wayland | fields in C |
 | Files from the file manager | Drop music files on the browser | SDL windows |

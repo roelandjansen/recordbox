@@ -28,7 +28,7 @@ use crate::theme::*;
 use crate::ui_browser::{list_font, ROW_H};
 use crate::ui_kit as kit;
 use eframe::egui;
-use egui::{pos2, vec2, Align2, Color32, FontId, Painter, Pos2, Rect, Sense, Shape, Stroke, Ui};
+use egui::{pos2, vec2, Align2, Color32, FontId, Painter, Rect, Sense, Shape, Stroke, Ui};
 
 /// Where the pane's controls were last drawn (the scripted run aims at these).
 #[derive(Default, Clone)]
@@ -50,23 +50,12 @@ pub struct PaneMap {
     pub node_drag: Option<i64>,
 }
 
-const TIP_TILE: &str = "Display Automix window.";
 const TIP_START: &str = "Start or stop Automix";
 const TIP_CLEAR: &str = "Clear Automix playlist";
 const TIP_SAVE: &str = "Save Automix playlist";
 const TIP_SETTINGS: &str = "Change Automix settings";
 const EMPTY: &str = "Drag and drop the playlist from Tree View";
 pub const TIMING_ITEMS: [(u8, &str); 3] = [(2, "Start auto crossfade when loading a track to a standby deck."), (3, "Start auto crossfade when starting a track on a standby deck."), (1, "Disable auto crossfade manual start")];
-
-/// The Automix glyph of the strip tile: two rings that pass through each other.
-fn tile_icon(p: &Painter, r: Rect, c: Color32) {
-    let k = r.width().min(r.height()) / 18.0;
-    for dx in [-2.6f32, 2.6] {
-        let o = r.center() + vec2(dx * k, 0.0);
-        let pts: Vec<Pos2> = (0..=28).map(|i| { let a = i as f32 / 28.0 * std::f32::consts::TAU; o + vec2(a.cos() * 3.7 * k, a.sin() * 3.3 * k) }).collect();
-        p.add(Shape::line(pts, Stroke::new(1.5 * k, c)));
-    }
-}
 
 /// Start / Stop (`autoMixPlay_btn`): a ring with the Automix arrow; grey ring and glyph when
 /// stopped, rekordbox's blue (0, 125, 225) while Automix runs.
@@ -104,30 +93,6 @@ fn save_icon(p: &Painter, r: Rect, c: Color32, bg: Color32) {
     p.rect_filled(Rect::from_min_max(o + vec2(2.0, 0.0), o + vec2(11.0, 5.0)), 0.0, bg);
     p.rect_filled(Rect::from_min_max(o + vec2(6.0, 0.0), o + vec2(9.0, 3.0)), 0.0, c);
     p.rect_filled(Rect::from_min_max(o + vec2(2.0, 7.0), o + vec2(11.0, 11.0)), 0.0, bg);
-}
-
-/// The sixth tile of the right-hand strip. `y0`: centre of the strip's first tile.
-pub fn strip_tile(app: &mut App, ui: &mut Ui, r: Rect, y0: f32) {
-    if !app.performance() {
-        app.mixx.automix.ui.tile = None;
-        return;
-    }
-    let rr = Rect::from_center_size(pos2(r.min.x + 12.0, r.min.y + y0 + 34.0 * 5.0), vec2(18.0, 18.0));
-    app.mixx.automix.ui.tile = Some(rr);
-    let on = app.prefs.mixx.automix.pane;
-    let resp = ui.interact(rr, ui.id().with("ricon_automix"), Sense::click());
-    if on {
-        ui.painter().rect_filled(rr.expand(1.0), 0.0, TILE_ON);
-        ui.painter().rect_stroke(rr, 1.5, Stroke::new(1.0_f32, WHITE), egui::StrokeKind::Inside);
-    } else {
-        ui.painter().rect_filled(rr, 1.5, gy(0x212121));
-        ui.painter().rect_stroke(rr, 1.5, Stroke::new(1.0_f32, crate::ui_feel::hl(&resp, gy(0x565656), gy(0x8C8C8C))), egui::StrokeKind::Inside);
-    }
-    tile_icon(ui.painter(), rr, WHITE.c());
-    let resp = if app.prefs.tooltips { resp.tip(TIP_TILE) } else { resp };
-    if resp.clicked() {
-        toggle_pane(app);
-    }
 }
 
 /// Show or hide the pane; it is one of the windows beside the list, so the others close.

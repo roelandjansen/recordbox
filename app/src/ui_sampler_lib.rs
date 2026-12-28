@@ -23,18 +23,7 @@ use crate::theme::*;
 use crate::ui_browser::{list_font, ROW_H, TREE_FONT};
 use crate::ui_kit as kit;
 use eframe::egui;
-use egui::{pos2, vec2, Align2, Color32, FontId, Painter, Rect, Sense, Stroke, Ui};
-
-/// The strip tile's glyph: 3 x 3 squares.
-pub fn tile_icon(p: &Painter, r: Rect, c: Color32, _bg: Color32) {
-    let k = r.width().min(r.height()) / 18.0;
-    let o = r.center() - vec2(9.0, 9.0) * k;
-    for gy in 0..3 {
-        for gx in 0..3 {
-            p.rect_filled(Rect::from_min_size(o + vec2(2.0 + 5.0 * gx as f32, 2.0 + 5.0 * gy as f32) * k, vec2(4.0, 4.0) * k), 0.0, c);
-        }
-    }
-}
+use egui::{pos2, vec2, Align2, FontId, Rect, Sense, Stroke, Ui};
 
 /// The Sampler tile is shown in PERFORMANCE mode only (rekordbox's Export strip has none).
 pub fn tile_shown(app: &App, name: &str) -> bool {

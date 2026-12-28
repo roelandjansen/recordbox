@@ -155,7 +155,7 @@ pub fn browser(app: &mut App, ui: &mut Ui) {
     {
         let mut sui = ui.new_child(egui::UiBuilder::new().max_rect(strip));
         sui.set_clip_rect(strip.intersect(ui.clip_rect()));
-        icon_strip(app, &mut sui, strip);
+        crate::c_tiles::sources(app, &sui, strip);
     }
     let mut drop_targets: Vec<(Rect, i64)> = vec![];
     // Tree rows span 37 pt to 12 pt before the pane's edge (the Collection pane to 2 pt before
@@ -225,7 +225,7 @@ pub fn browser(app: &mut App, ui: &mut Ui) {
         4 => crate::ui_library_ext::info_panel(app, ui, panel),
         _ => {}
     }
-    right_icons(app, ui, right_strip);
+    crate::c_tiles::sides(app, ui, right_strip);
     let ctx = ui.ctx().clone();
     crate::ui_library_ext::windows(app, &ctx);
 
@@ -285,164 +285,6 @@ pub(crate) fn list_for_view(app: &mut App, lui: &mut Ui) {
 }
 
 type IconFn = fn(&egui::Painter, Rect, Color32);
-
-/// What a source tile opens.
-#[derive(Clone, Copy, PartialEq)]
-enum Tile {
-    Side(SideMode),
-    Suggest,
-    TagList,
-    HotCueBank,
-    Off,
-}
-
-/// Left icon strip (skins/MediaSelect): 18 pt tiles on a 20 pt pitch, centred at x = 16 pt,
-/// the first one centred 34 pt below the browser top. The selected tile has a white border on
-/// the selection colour, a 21 pt band behind it and a 2 pt bar at the window edge.
-fn icon_strip(app: &mut App, ui: &mut Ui, r: Rect) {
-    use crate::icons_src as src;
-    let items: [(src::SrcIcon, Tile, &str); 13] = [
-        (src::collection, Tile::Side(SideMode::Collection), "Collection"),
-        (src::playlist, Tile::Side(SideMode::Playlists), "Playlists"),
-        (src::related, Tile::Side(SideMode::Related), "Related Tracks"),
-        (src::matching, Tile::Suggest, "Track Suggestion"),
-        (crate::ui_sampler_lib::tile_icon, Tile::Side(SideMode::Sampler), "Sampler"),
-        (src::tag_list, Tile::TagList, "Tag List"),
-        (src::hot_cue_bank, Tile::HotCueBank, "Hot Cue Bank List"),
-        (src::itunes, Tile::Side(SideMode::Itunes), "iTunes"),
-        (src::xml, Tile::Side(SideMode::RekordboxXml), "rekordbox xml"),
-        (src::explorer, Tile::Side(SideMode::Explorer), "Explorer"),
-        (src::device, Tile::Side(SideMode::Devices), "Devices"),
-        (src::history, Tile::Side(SideMode::History), "Histories"),
-        (src::recording, Tile::Side(SideMode::Recordings), "Recordings"),
-    ];
-    // The highlight is bright while the tree side was clicked last (reference 04) and muted
-    // while the track list was, or nothing yet (references 01 and 02).
-    let hi = if app.ext.tree_focus { TILE_ON } else { ROW_SEL };
-    for (i, (draw, tile, name)) in items.iter().filter(|it| app.prefs.tree_item(it.2) && crate::ui_sampler_lib::tile_shown(app, it.2)).collect::<Vec<_>>().into_iter().enumerate() {
-        let c = pos2(r.min.x + 16.0, r.min.y + 34.0 + i as f32 * 20.0);
-        let rr = Rect::from_center_size(c, vec2(18.0, 18.0));
-        let on = match tile {
-            Tile::Side(SideMode::Related) => app.side == SideMode::Related,
-            Tile::Side(SideMode::Playlists) => app.side == SideMode::Playlists && app.view != View::TagList,
-            Tile::Side(m) => app.side == *m,
-            Tile::Suggest => app.side == SideMode::Suggest,
-            Tile::TagList => app.view == View::TagList,
-            Tile::HotCueBank | Tile::Off => false,
-        };
-        let resp = ui.interact(rr.expand(1.0), ui.id().with(("side", i)), Sense::click());
-        let p = ui.painter();
-        let bg = if on {
-            p.rect_filled(Rect::from_min_max(pos2(r.min.x + 2.0, rr.min.y), pos2(r.min.x + 4.0, rr.max.y)), 0.0, hi);
-            p.rect_filled(Rect::from_min_max(pos2(r.min.x + 6.0, rr.min.y), pos2(r.min.x + 27.0, rr.max.y)), 0.0, hi);
-            p.rect_stroke(rr, 1.5, Stroke::new(1.0_f32, WHITE), egui::StrokeKind::Inside);
-            hi.c()
-        } else {
-            src::tile_t(p, rr, false, crate::ui_feel::hover(&resp), *tile != Tile::Off, BG2.c())
-        };
-        let col = if *tile == Tile::Off { gy(0x4A4A4A) } else { WHITE.c() };
-        // iTunes is rekordbox's own colour logo (the 18 pt PNG of skins/MediaSelect, which the
-        // reference shows; the SVG is a different, newer logo).
-        let skin_icon = matches!(tile, Tile::Side(SideMode::Itunes)) && crate::ui_perf_layouts::skin_at(p, if on { "MediaSelect/brws_icon_iTunes_on.png" } else { "MediaSelect/brws_icon_iTunes_off.png" }, rr, WHITE.c());
-        if !skin_icon {
-            draw(p, rr, col, bg);
-        }
-        let tip = match tile {
-            Tile::Suggest => crate::browser_ext::SUGGEST_TIPS[0],
-            _ => name,
-        };
-        let resp = if app.prefs.tooltips { resp.tip(tip) } else { resp };
-        if resp.clicked() {
-            match *tile {
-                Tile::Off => {}
-                Tile::Suggest => {
-                    app.side = SideMode::Suggest;
-                    if !matches!(app.view, View::Suggest(_)) {
-                        app.set_view(View::Suggest(0));
-                    }
-                }
-                Tile::TagList => {
-                    app.side = SideMode::Playlists;
-                    app.set_view(View::TagList);
-                }
-                Tile::HotCueBank => app.side = SideMode::Playlists,
-                Tile::Side(m) => {
-                    app.side = m;
-                    match m {
-                        SideMode::Collection => app.set_view(View::Collection),
-                        SideMode::Devices => {
-                            app.scan_devices();
-                            app.set_view(View::Device { root: String::new(), node: None });
-                        }
-                        SideMode::Related => app.set_view(View::Related),
-                        SideMode::Explorer => {}
-                        SideMode::History => {
-                            app.scan_devices();
-                            app.set_view(View::History(0));
-                        }
-                        SideMode::Itunes => app.set_view(View::Source { kind: crate::library_ext::SRC_ITUNES, node: String::new() }),
-                        SideMode::RekordboxXml => app.set_view(View::Source { kind: crate::library_ext::SRC_RBXML, node: String::new() }),
-                        SideMode::Recordings => app.set_view(View::Explorer(crate::ui_rec::rec_dir(&app.prefs.rec).to_string_lossy().to_string())),
-                        SideMode::Playlists | SideMode::Suggest => {}
-                        SideMode::Sampler => crate::ui_sampler_lib::open(app),
-                    }
-                }
-            }
-        }
-    }
-    // Bottom of the strip: the library sync mark ("Sync rekordbox Library Now"), lit while a
-    // sync is running. (rekordbox's link-status mark above it has no counterpart here.)
-    let sr = Rect::from_center_size(pos2(r.min.x + 20.0, r.max.y - 20.0), vec2(18.0, 12.0));
-    let busy = app.rb_job.is_some();
-    let resp = ui.interact(sr.expand(3.0), ui.id().with("strip_sync"), Sense::click());
-    src::sync_arrows(ui.painter(), sr, if busy { BLUE.c() } else { crate::ui_feel::hl(&resp, gy(0xDCDCDC), WHITE.c()) });
-    let resp = if app.prefs.tooltips { resp.tip("Sync rekordbox Library Now") } else { resp };
-    if resp.clicked() && !busy {
-        app.start_rekordbox_sync();
-    }
-}
-
-/// Right icon strip (references 10-15): My Tag, Related Tracks, Track Suggestion, Information
-/// and Sub-browser, 18 pt tiles centred 12 pt into the strip on a 34 pt pitch; the first one
-/// 189 pt down a 608 pt browser and 50 pt down the 298 pt one above a sub-browser.
-fn right_icons(app: &mut App, ui: &mut Ui, r: Rect) {
-    use crate::icons_src as src;
-    let items: [(src::SrcIcon, &str); 5] = [
-        (src::mytag, "Display My Tag configuration window."),
-        (src::related, "Display related track list window."),
-        (src::matching, "Display Track Suggestion window."),
-        (src::info, "Display information window."),
-        (src::sub_browser, "Display sub-browser window."),
-    ];
-    // rekordbox's own rule (`LowerContainer::resized`): half the height (164 at least) less 114.
-    let y0 = (r.height() / 2.0).max(164.0).floor() - 114.0;
-    let now = crate::ui_browser_ext::right_panel(app);
-    for (i, (draw, tipt)) in items.iter().enumerate() {
-        let rr = Rect::from_center_size(pos2(r.min.x + 12.0, r.min.y + y0 + 34.0 * i as f32), vec2(18.0, 18.0));
-        let on = now == i as u8 + 1;
-        let resp = ui.interact(rr, ui.id().with(("ricon", i)), Sense::click());
-        // Same tiles as the source strip (skins: mytag, relatedTrack, trackInfo, subBrowse).
-        // Lit like the source tiles; otherwise a #565656 border on #212121. My Tag is dimmed
-        // on the Devices list (reference 05).
-        let dim = i == 0 && !on && matches!(app.view, View::Device { .. } | View::DeviceHistory { .. });
-        let bg = if on {
-            ui.painter().rect_filled(rr.expand(1.0), 0.0, TILE_ON);
-            ui.painter().rect_stroke(rr, 1.5, Stroke::new(1.0_f32, WHITE), egui::StrokeKind::Inside);
-            TILE_ON.c()
-        } else {
-            let fill = gy(0x212121);
-            ui.painter().rect_filled(rr, 1.5, fill);
-            ui.painter().rect_stroke(rr, 1.5, Stroke::new(1.0_f32, if dim { gy(0x2E2E2E) } else { crate::ui_feel::hl(&resp, gy(0x565656), gy(0x8C8C8C)) }), egui::StrokeKind::Inside);
-            fill
-        };
-        draw(ui.painter(), rr, if dim { gy(0x4A4A4A) } else { WHITE.c() }, bg);
-        let resp = if app.prefs.tooltips { resp.tip(*tipt) } else { resp };
-        if resp.clicked() {
-            crate::ui_browser_ext::set_right_panel(app, if on { 0 } else { i as u8 + 1 });
-        }
-    }
-    crate::ui_automix::strip_tile(app, ui, r, y0);
-}
 
 /// Kind of glyph drawn before a tree row's text.
 #[derive(Clone, Copy, PartialEq)]
