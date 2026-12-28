@@ -49,6 +49,8 @@ computer, and recovering a change that was cut short. `c_tags.rs` reads the tags
 | `ui/button.[ch]` | buttons with a text, boxes to tick and radio buttons |
 | `ui/slider.[ch]` | sliders: the value for each place, the arrow keys, and how they look |
 | `ui/bar.[ch]` | how far something is, and what turns while one waits |
+| `ui/panel.[ch]` | what a part of the window that is wholly in C is drawn with: shapes, texts, pictures and controls |
+| `ui/footer.[ch]` | the row at the foot of the window |
 | `ui/font.[ch]` | font files: sizes, and pictures of letters. `third_party/stb_truetype.h` reads the files |
 | `ui/text.[ch]` | lines of text as triangles, at the left, in the middle or at the right, where to cut one that is too long, and the picture with all letters used so far |
 | `ui/label.[ch]` | the texts of Preferences, laid out as in rekordbox |

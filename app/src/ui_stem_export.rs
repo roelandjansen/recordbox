@@ -1,19 +1,17 @@
 //! The stem export's pieces of the interface (logic in `stem_export.rs`): the EXPORT control
 //! of the deck's stem strip, the "Export Stems" items of the track menu, the explanation
-//! shown at the first export, the progress line in the footer and the group on Preferences >
+//! shown at the first export and the group on Preferences >
 //! Extensions > STEMS. Everything is drawn with the kits the surrounding screens use.
 
 use crate::c_bar::Bars;
 use crate::c_button::Buttons;
 use crate::c_menu::Items;
 use crate::app::*;
-use crate::c_text::Texts;
 use crate::stem_export::{self as sx, Part};
-use crate::theme::*;
 use crate::ui_kit as kit;
 use crate::ui_kit::Just;
 use eframe::egui;
-use egui::{pos2, vec2, Align2, Rect, Ui};
+use egui::{vec2, Align2, Rect, Ui};
 
 /// Each frame: follow the exports and show the explanation while it waits for an answer.
 pub fn frame(app: &mut App, ctx: &egui::Context) {
@@ -136,20 +134,6 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
             }
         }
     });
-}
-
-/// The footer's progress line while exports run, with "Stop Exporting" as the analysis line
-/// has "Stop Analyzing". True when it drew.
-pub fn footer(app: &mut App, ui: &mut Ui, p: &egui::Painter, mid: Rect) -> bool {
-    let Some(text) = sx::footer_text(app) else { return false };
-    p.write(pos2(mid.min.x + 8.0, mid.center().y), Align2::LEFT_CENTER, text, crate::theme::rb(11.5), TEXT.c());
-    let stop = ui.interact(Rect::from_min_size(pos2(mid.max.x - 120.0, mid.min.y), vec2(110.0, mid.height())), ui.id().with("stop_stem_export"), egui::Sense::click());
-    p.write(pos2(mid.max.x - 64.0, mid.center().y), Align2::CENTER_CENTER, "Stop Exporting", crate::theme::rb(11.0), BLUE.c());
-    if stop.clicked() {
-        sx::stop(app);
-    }
-    ui.ctx().request_repaint_after(std::time::Duration::from_millis(250));
-    true
 }
 
 /// Preferences > Extensions > STEMS, at the end under the "recordbox" heading: the playlist

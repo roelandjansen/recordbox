@@ -56,3 +56,6 @@ void paint_straight(const struct paint *p, struct point a, struct point b, float
 
 // From one colour at the top to another at the bottom. Its edges are hard, and not moved.
 void paint_gradient(const struct paint *p, struct rect r, struct color top, struct color bottom);
+
+// A whole picture, which the triangles then show; its edges are moved to whole pixels.
+void paint_picture(const struct paint *p, struct rect r, struct color tint);

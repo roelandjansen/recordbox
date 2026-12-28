@@ -1,0 +1,158 @@
+//! Parts of the window that are wholly in C (c/ui/panel.h). egui only tells what the mouse does, and draws the triangles
+//! with the rest.
+
+use crate::c_controls::{area, Area, RawMesh};
+use crate::c_react;
+use crate::c_text::RawText;
+use crate::c_tip::Tips;
+use eframe::egui::{self, epaint, pos2, Color32, Rect, Response, Sense, TextureId, Ui};
+use std::ffi::c_void;
+
+const PARTS: usize = 64;
+const LETTERS: u32 = 1;
+const OWN: u32 = 2;
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct Part {
+    picture: u32,
+    start: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct Use {
+    hovered: bool,
+    held: bool,
+    clicked: bool,
+    menu: bool,
+}
+
+#[repr(C)]
+struct RawHost {
+    data: *mut c_void,
+    react: extern "C" fn(*mut c_void, u32, Area, u32) -> Use,
+    tip: extern "C" fn(*mut c_void, u32, *const u8, usize),
+    wrote: Option<extern "C" fn(*mut c_void, Area, Color32, *const u8, usize)>,
+}
+
+/// struct panel.
+#[repr(C)]
+pub(crate) struct RawPanel {
+    text: *mut RawText,
+    scale: f32,
+    light: bool,
+    families: [i32; 2],
+    host: RawHost,
+    mesh: RawMesh,
+    parts: [Part; PARTS],
+    part_count: u32,
+}
+
+/// The pictures that a panel shows, which C knows by number.
+#[derive(Default)]
+pub(crate) struct Pictures(Vec<TextureId>);
+
+impl Pictures {
+    /// 0 stands for one that is not there.
+    pub fn add(&mut self, picture: Option<TextureId>) -> u32 {
+        picture.map_or(0, |p| {
+            self.0.push(p);
+            OWN + self.0.len() as u32 - 1
+        })
+    }
+}
+
+/// What C asks for while it draws.
+struct Host<'a> {
+    ui: &'a Ui,
+    controls: Vec<(u32, Response)>,
+    /// Shown afterwards, as their texts need the letters, which C has until then.
+    tips: Vec<(u32, String)>,
+}
+
+/// SAFETY: `data` is the Host of `show`, which nothing else uses until C returns.
+unsafe fn host<'a>(data: *mut c_void) -> &'a mut Host<'a> {
+    unsafe { &mut *data.cast() }
+}
+
+/// SAFETY: `s` has `length` bytes.
+unsafe fn string(s: *const u8, length: usize) -> String {
+    if length == 0 { String::new() } else { String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(s, length) }).into_owned() }
+}
+
+fn rect(a: Area) -> Rect {
+    Rect::from_min_max(pos2(a.x0, a.y0), pos2(a.x1, a.y1))
+}
+
+extern "C" fn react(data: *mut c_void, id: u32, a: Area, senses: u32) -> Use {
+    let h = unsafe { host(data) };
+    let sense = match senses {
+        0 => Sense::hover(),
+        1 => Sense::click(),
+        2 => Sense::drag(),
+        _ => Sense::click_and_drag(),
+    };
+    let r = c_react::at(h.ui, rect(a), h.ui.id().with(id), sense);
+    let used = Use { hovered: r.hovered(), held: r.is_pointer_button_down_on(), clicked: r.clicked(), menu: r.secondary_clicked() };
+    h.controls.push((id, r));
+    used
+}
+
+extern "C" fn tip(data: *mut c_void, id: u32, s: *const u8, length: usize) {
+    unsafe { host(data).tips.push((id, string(s, length))) };
+}
+
+extern "C" fn wrote(data: *mut c_void, a: Area, color: Color32, s: *const u8, length: usize) {
+    unsafe { crate::contrast::note(host(data).ui.painter(), rect(a), color, &string(s, length)) };
+}
+
+/// Shows a panel that fills `ui`; `draw` calls the function of C that draws it.
+pub(crate) fn show<R>(ui: &Ui, pictures: &Pictures, draw: impl FnOnce(*mut RawPanel, Area) -> R) -> R {
+    let ctx = ui.ctx();
+    let mut h = Host { ui, controls: vec![], tips: vec![] };
+    let (meshes, r) = crate::c_text::panel_with(ctx, |text, families, letters| {
+        let mut p = RawPanel {
+            text,
+            scale: ctx.pixels_per_point(),
+            light: crate::theme::is_light(),
+            families,
+            host: RawHost { data: (&raw mut h).cast(), react, tip, wrote: crate::contrast::wanted().then_some(wrote) },
+            mesh: RawMesh::default(),
+            parts: [Part { picture: 0, start: 0 }; PARTS],
+            part_count: 0,
+        };
+        let r = draw(&mut p, area(ui.max_rect()));
+        let mut meshes = vec![];
+        // SAFETY: C made the lists, of these lengths.
+        let (vertices, indices) = unsafe { p.mesh.lists() };
+        let parts = &p.parts[..p.part_count as usize];
+        for (n, part) in parts.iter().enumerate() {
+            let end = parts.get(n + 1).map_or(indices.len(), |next| next.start as usize);
+            let texture = match part.picture {
+                0 => TextureId::default(),
+                LETTERS => letters(),
+                own => pictures.0[(own - OWN) as usize],
+            };
+            meshes.extend(mesh(vertices, indices.get(part.start as usize..end).unwrap_or(&[]), texture));
+        }
+        // SAFETY: nothing uses the lists from here on.
+        unsafe { p.mesh.free() };
+        (meshes, r)
+    });
+    for m in meshes {
+        ui.painter().add(egui::Shape::mesh(m));
+    }
+    for (id, text) in h.tips {
+        if let Some((_, r)) = h.controls.iter().find(|c| c.0 == id) {
+            r.clone().tip(text);
+        }
+    }
+    r
+}
+
+/// These triangles only, with their own list of vertices.
+fn mesh(vertices: &[epaint::Vertex], indices: &[u32], texture: TextureId) -> Option<egui::Mesh> {
+    let (first, last) = (*indices.iter().min()?, *indices.iter().max()?);
+    Some(egui::Mesh { indices: indices.iter().map(|i| i - first).collect(), vertices: vertices[first as usize..=last as usize].to_vec(), texture_id: texture })
+}

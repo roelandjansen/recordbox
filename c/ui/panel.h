@@ -1,0 +1,99 @@
+#pragma once
+
+#include "react.h"
+#include "text.h"
+#include "theme.h"
+
+//
+// What a part of the window is drawn with, when all of it is in C: shapes, texts and pictures, one over the other in the
+// order in which they are made, and controls. A panel is a function that gets one of these and a plain struct with what
+// it shows, and returns what the user did.
+//
+
+// 0: no picture, only colours. Numbers from 2 on are pictures that the program has.
+#define PANEL_COLORS 0u
+#define PANEL_LETTERS 1u
+
+#define PANEL_PARTS 64
+
+enum panel_font {
+	PANEL_FONT,			// of the browser
+	PANEL_FONT_BOLD,
+	PANEL_FONT_COUNT
+};
+
+// The triangles from here to the next part show this picture.
+struct panel_part {
+	uint32_t picture;
+	uint32_t start;			// in the indices of the mesh
+};
+
+// What the user does with a control.
+struct panel_use {
+	bool hovered;
+	bool held;			// a button was pressed on it, and still is
+	bool clicked;			// with the left button or the keyboard
+	bool menu;			// clicked with the right button
+};
+
+// What the program does for its panels. `id` is the number that the panel gave the control; `data` is the panel's.
+struct panel_host {
+	void *data;
+	struct panel_use (*react)(void *data, uint32_t id, struct rect area, uint32_t senses);
+	void (*tip)(void *data, uint32_t id, const char *s, size_t length);
+	void (*wrote)(void *data, struct rect area, struct color color, const char *s, size_t length);	// can be NULL
+};
+
+struct panel {
+	//
+	// Set by the program
+	//
+	struct text *text;
+	float scale;			// pixels per point
+	bool light;			// the appearance
+	int families[PANEL_FONT_COUNT];	// as text_add_family gave them
+	struct panel_host host;
+
+	//
+	// What was drawn. Zero at first; mesh_free is for the program.
+	//
+	struct mesh mesh;
+	struct panel_part parts[PANEL_PARTS];
+	uint32_t part_count;
+};
+
+struct panel_text {
+	enum panel_font font;
+	float size;
+	struct color color;
+};
+
+//
+// Drawing
+//
+
+struct color panel_color(const struct panel *p, enum theme_color color);
+
+void panel_rect(struct panel *p, struct rect r, struct color fill);
+
+// Inside of r.
+void panel_outline(struct panel *p, struct rect r, float width, struct color color);
+
+// All of the picture; white leaves its colours as they are. PANEL_COLORS: nothing.
+void panel_picture(struct panel *p, uint32_t picture, struct rect r, struct color tint);
+
+// `align`: which place of the text is at `at`: 0 is its left or top, 0.5 its middle, 1 its right or bottom. Returns where it is.
+struct rect panel_write(struct panel *p, const struct panel_text *t, struct point at, struct point align, const char *s, size_t length);
+
+// In one line from the left of r to its right, and in the middle of its height; "…" is in place of what does not fit.
+// Returns whether something does not.
+bool panel_write_in(struct panel *p, const struct panel_text *t, struct rect r, const char *s, size_t length);
+
+//
+// Controls
+//
+
+struct panel_use panel_react(struct panel *p, uint32_t id, struct rect area, uint32_t senses);
+
+// Shows while the mouse rests on it. After panel_react for the same control.
+void panel_tip(struct panel *p, uint32_t id, const char *s, size_t length);
