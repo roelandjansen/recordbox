@@ -3,6 +3,7 @@
 //! CUE Analysis Playlist's [Start] button, the "+" of a selected playlist and the sub-browser
 //! (beside or under the browser). The logic is in browser_ext.rs.
 
+use crate::c_label::{Label, Labels};
 use crate::c_button::Buttons;
 use crate::c_field::TextField;
 use crate::c_tip::Tips;
@@ -14,7 +15,7 @@ use crate::model::*;
 use crate::theme::*;
 use crate::ui_browser::{dropdown, tree_row, TreeIcon, TREE_FONT};
 use eframe::egui;
-use egui::{pos2, vec2, Align2, Rect, RichText, Sense, Stroke, Ui};
+use egui::{pos2, vec2, Align2, Rect, Sense, Stroke, Ui};
 use std::collections::HashSet;
 
 // ------------------------------------------------------------------------------ right-hand windows
@@ -357,7 +358,7 @@ pub fn related_window(app: &mut App, ui: &mut Ui, r: Rect, which: usize) {
         }
         let tresp = if tips { tresp.tip("Change the criteria for \"Related tracks\"") } else { tresp };
         dropdown(ui, &tresp, "relwin_lists", |ui| {
-            ui.label(RichText::new("Saved \"RELATED TRACKS\"").size(11.0).color(DIM));
+            ui.put_text(Label::new("Saved \"RELATED TRACKS\"").size(11.0).color(DIM));
             let names: Vec<String> = app.prefs.related_lists.iter().map(|x| x.name.clone()).collect();
             for (i, n) in names.iter().enumerate() {
                 if ui.item_on(app.prefs.related_sel == i, n).clicked() {
@@ -395,7 +396,7 @@ pub fn related_window(app: &mut App, ui: &mut Ui, r: Rect, which: usize) {
         }
         let tresp = if tips { tresp.tip(SUGGEST_TIPS[kind as usize]) } else { tresp };
         dropdown(ui, &tresp, "sugwin_kinds", |ui| {
-            ui.label(RichText::new("Specify how tracks are suggested").size(11.0).color(DIM));
+            ui.put_text(Label::new("Specify how tracks are suggested").size(11.0).color(DIM));
             for (i, n) in SUGGEST_KINDS.iter().enumerate() {
                 let label = if i == 0 { "Track Suggestion (Rank)" } else { n };
                 let b = ui.item_on(kind as usize == i, label);
@@ -599,12 +600,12 @@ pub fn suggest_tree(app: &mut App, ui: &mut Ui) {
     }
     ui.add_space(6.0);
     let name = app.related_source().and_then(|id| app.track(id)).map(|t| t.display_title());
-    ui.horizontal_wrapped(|ui| {
+    ui.horizontal(|ui| {
         ui.add_space(8.0);
-        ui.label(RichText::new(match name {
+        ui.put_text(Label::new(match name {
             Some(n) => format!("Ranks every track in your library according to how well it matches with \"{n}\"."),
             None => "Load or select a track.".to_string(),
-        }).size(10.5).color(DIM));
+        }).size(10.5).color(DIM).wrap());
     });
 }
 

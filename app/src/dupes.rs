@@ -34,6 +34,7 @@
 //! Status, Preview, Artwork, Track Title, Artist, Location), and the second icon of the last
 //! column (`extension.svg` at half opacity, for a row flag that was not identified).
 
+use crate::c_label::Label;
 use crate::app::*;
 use crate::c_text::Texts;
 use crate::model::*;
@@ -304,7 +305,7 @@ fn track_table(app: &mut App, ui: &mut egui::Ui, table: Rect, ids: &[i64], salt:
             egui::Frame::popup(ui.style()).fill(gy(0x202020)).show(ui, |ui| {
                 ui.set_min_width(200.0);
                 for l in &list {
-                    if ui.add(egui::Label::new(egui::RichText::new(l).font(rb(11.5)).color(WHITE)).sense(Sense::click())).clicked() {
+                    if ui.add(Label::new(l).font(rb(11.5)).color(WHITE).sense(Sense::click())).clicked() {
                         close = true;
                     }
                 }

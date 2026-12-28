@@ -8,6 +8,7 @@
 //! 0x1004973cc, `drawLinearSlider` 0x10049701c, `PreferenceToggleAndColorBoxLookAndFeel::
 //! drawToggleButton` 0x10049b314) and its face and sizes (`prefs_font.rs`).
 
+use crate::c_label::Label;
 use crate::c_tip::Tips;
 use crate::theme::*;
 use crate::c_text::Texts;
@@ -31,8 +32,8 @@ pub fn inter_bold(size: f32) -> FontId {
 }
 
 /// Text in the kit's regular face.
-pub fn text(s: impl Into<String>, size: f32) -> RichText {
-    RichText::new(s).font(inter(size))
+pub fn text(s: impl Into<String>, size: f32) -> Label {
+    Label::new(s).font(inter(size))
 }
 
 /// Fonts, dropdown, text field and scroll bar looks for everything inside `ui`.
@@ -233,14 +234,14 @@ pub fn separator_col(ui: &mut Ui, col: Color32) {
 /// Small grey explanation (Recordbox's own; the original has none).
 pub fn note(ui: &mut Ui, s: &str) {
     block_kind(ui, Kind::Note, |ui| {
-        ui.add(egui::Label::new(text(s, 11.0).color(DIM)).wrap());
+        ui.add(text(s, 11.0).color(DIM).wrap());
     });
 }
 
 /// A line of body text at the current indent.
 pub fn line(ui: &mut Ui, s: &str) {
     block_kind(ui, Kind::Note, |ui| {
-        ui.add(egui::Label::new(text(s, 13.0).color(TEXT)).wrap());
+        ui.add(text(s, 13.0).color(TEXT).wrap());
     });
 }
 
@@ -565,13 +566,13 @@ pub fn dialog_buttons(ui: &mut Ui, labels: &[&str]) -> Option<usize> {
 
 /// The message of a dialog: 14 pt white, wrapped.
 pub fn message(ui: &mut Ui, s: &str) {
-    ui.add(egui::Label::new(text(s, 14.0).color(WHITE)).wrap());
+    ui.add(text(s, 14.0).color(WHITE).wrap());
 }
 
 /// Recordbox's own explanation under a dialog's message.
 pub fn message_note(ui: &mut Ui, s: &str) {
     ui.add_space(4.0);
-    ui.add(egui::Label::new(text(s, 11.0).color(DIM)).wrap());
+    ui.add(text(s, 11.0).color(DIM).wrap());
 }
 
 /// A dialog window in the kit's look: bold 13 pt title, #1E1E1E panel, not collapsible.

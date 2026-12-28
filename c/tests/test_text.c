@@ -1,5 +1,6 @@
 // Texts: sizes, broken input, a full picture. The app's tests compare the letters with egui's.
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -186,6 +187,36 @@ static void test_fit(struct text *t, int f)
 	}
 }
 
+// Lines at the left, in the middle and at the right; the spaces around them only count at the left.
+static void test_align(struct text *t, int f)
+{
+	static const char *const one[] = { "a longer line", " short  ", "", "   " };
+	static const char s[] = "a longer line\n short  \n\n   ";
+	const float widest = width(t, f, one[0]);
+
+	for (int i = 0; i < 3; i++) {
+		const float align = 0.5f * (float)i;
+		const struct text_style style = { .family = f, .size = 24, .align = align };
+		struct mesh m = { 0 };
+		const struct paint p = { &m, 1 };
+		float x0 = 1000;
+		float x1 = 0;
+
+		CHECK(text_extent(t, 1, &style, s, strlen(s)).x == text_extent(t, 1, &style, one[0], strlen(one[0])).x);
+		text_draw(t, &p, &style, (struct point){ 200, 0 }, s, strlen(s));
+		CHECK(!m.failed && m.vertex_count == 4 * (11 + 5));
+		for (size_t v = 4 * 11; v < m.vertex_count; v++) {
+			x0 = fminf(x0, m.vertices[v].x);
+			x1 = fmaxf(x1, m.vertices[v].x);
+		}
+		CHECK(i != 0 || x0 > 200 + 3);
+		CHECK(i != 1 || fabsf((x0 + x1) / 2 - 200) < 2.5f);
+		CHECK(i != 2 || (x1 <= 201 && x1 > 196));
+		mesh_free(&m);
+	}
+	CHECK(widest > 0);
+}
+
 static void test_nearly_full(struct text *t, int f)
 {
 	bool restarted = false;
@@ -222,6 +253,7 @@ int main(int argc, char **argv)
 	test_picture(t, f);
 	test_wrap(t, f);
 	test_fit(t, f);
+	test_align(t, f);
 	test_nearly_full(t, f);
 	text_free(t);
 	free(data);

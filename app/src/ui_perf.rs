@@ -7,6 +7,7 @@
 //! platter panel, button and font sizes). Positions below are in points from the top-left of
 //! the player area (just under the 28 pt top bar).
 
+use crate::c_label::Labels;
 use crate::c_field::TextField;
 use crate::c_tip::Tips;
 use crate::c_menu::{Items, RightMenu};
@@ -467,7 +468,7 @@ pub(crate) fn pads(app: &mut App, ui: &mut Ui, r: Rect, n: u8, c4: bool) {
             }
             resp.right_menu(|ui| {
                 let mut name = app.prefs.sampler.seq.name(i);
-                ui.label("Name");
+                ui.put_text("Name");
                 if ui.add(TextField::new(&mut name).char_limit(32).desired_width(140.0)).changed() {
                     let sq = &mut app.prefs.sampler.seq;
                     sq.names.resize(8, String::new());

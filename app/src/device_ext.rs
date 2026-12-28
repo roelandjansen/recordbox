@@ -3,6 +3,7 @@
 //! dropping tracks or playlists on a device. Everything that writes to a drive goes through
 //! the journaled writer in export/usb.rs.
 
+use crate::c_label::{Label, Labels};
 use crate::c_button::{Button, Buttons, Tick};
 use crate::c_field::TextField;
 use crate::c_tip::Tips;
@@ -13,7 +14,7 @@ use crate::export::usb::{self, ExportNode};
 use crate::model::*;
 use crate::theme::*;
 use eframe::egui;
-use egui::{Context, RichText, Ui};
+use egui::{Context, Ui};
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
@@ -787,7 +788,7 @@ fn import_progress(app: &mut App, ctx: &Context) {
     }
     let (done, total, device) = (job.done, job.total, job.device.clone());
     egui::Window::new("Import To Collection").collapsible(false).resizable(false).show(ctx, |ui| {
-        ui.label(format!("Copying tracks from {device}"));
+        ui.put_text(format!("Copying tracks from {device}"));
         ui.add(egui::ProgressBar::new(done as f32 / total as f32).text(format!("{done} / {total}  ({} remaining)", total - done)));
     });
     ctx.request_repaint();
@@ -796,10 +797,10 @@ fn import_progress(app: &mut App, ctx: &Context) {
 fn confirm_windows(app: &mut App, ctx: &Context) {
     if let Some((root, ids)) = app.device_ui.confirm_delete.clone() {
         egui::Window::new(if ids.len() == 1 { "Delete Track" } else { "Delete Tracks" }).collapsible(false).resizable(false).show(ctx, |ui| {
-            ui.label(format!("Delete {} track(s) from the device?", ids.len()));
-            ui.label(RichText::new("They are removed from the device's playlists and play histories, and their music, analysis and artwork files are deleted from the device. Your collection is not changed.").size(11.0).color(DIM));
+            ui.put_text(format!("Delete {} track(s) from the device?", ids.len()));
+            ui.put_text(Label::new("They are removed from the device's playlists and play histories, and their music, analysis and artwork files are deleted from the device. Your collection is not changed.").size(11.0).color(DIM));
             if usb::has_onelibrary(Path::new(&root)) {
-                ui.label(RichText::new("This drive also has a OneLibrary database that recordbox can't read: the files are left in place, only the standard device library is changed.").size(11.0).color(CAUTION_TX));
+                ui.put_text(Label::new("This drive also has a OneLibrary database that recordbox can't read: the files are left in place, only the standard device library is changed.").size(11.0).color(CAUTION_TX));
             }
             ui.horizontal(|ui| {
                 if ui.push("Delete").clicked() {
@@ -838,7 +839,7 @@ fn confirm_windows(app: &mut App, ctx: &Context) {
     }
     if let Some(root) = app.device_ui.confirm_delete_settings.clone() {
         egui::Window::new("Delete My Settings").collapsible(false).resizable(false).show(ctx, |ui| {
-            ui.label("Do you want to delete My Settings file in the device?");
+            ui.put_text("Do you want to delete My Settings file in the device?");
             ui.horizontal(|ui| {
                 if crate::ui_feel::key_button(ui, "Yes").clicked() {
                     app.device_ui.confirm_delete_settings = None;
@@ -856,9 +857,9 @@ fn confirm_windows(app: &mut App, ctx: &Context) {
     if let Some(root) = app.device_ui.auto_prompt.clone() {
         let name = app.devices.iter().find(|d| d.root == root).map(|d| d.name.clone()).unwrap_or_default();
         egui::Window::new("Synchronization").collapsible(false).resizable(false).show(ctx, |ui| {
-            ui.label(RichText::new(name).strong());
-            ui.label("The selected lists are synchronized automatically \nat each connection.");
-            ui.label("Do you want to synchronize the modifications now?");
+            ui.put_text(Label::new(name).strong());
+            ui.put_text("The selected lists are synchronized automatically \nat each connection.");
+            ui.put_text("Do you want to synchronize the modifications now?");
             ui.horizontal(|ui| {
                 if crate::ui_feel::key_button(ui, "Yes").clicked() {
                     app.device_ui.auto_prompt = None;
@@ -882,7 +883,7 @@ fn property_window(app: &mut App, ctx: &Context) {
     let mut open = true;
     let mut close = false;
     egui::Window::new("Property").id(egui::Id::new("device_property")).open(&mut open).collapsible(false).default_size([640.0, 560.0]).show(ctx, |ui| {
-        ui.label(RichText::new(format!("{}  ({})", dev.0, App::fs_label(&dev.1))).strong());
+        ui.put_text(Label::new(format!("{}  ({})", dev.0, App::fs_label(&dev.1))).strong());
         ui.horizontal(|ui| {
             for (i, t) in PROPERTY_TABS.iter().enumerate() {
                 if ui.item_on(st.tab == i, *t).clicked() {
@@ -894,10 +895,10 @@ fn property_window(app: &mut App, ctx: &Context) {
         egui::ScrollArea::vertical().max_height(430.0).auto_shrink([false, false]).show(ui, |ui| {
             if st.tab == 0 {
                 ui.horizontal(|ui| {
-                    ui.label("Device Name");
+                    ui.put_text("Device Name");
                     ui.add(TextField::new(&mut st.name).desired_width(260.0).char_limit(63));
                 });
-                ui.label(RichText::new("Kept as the label of the device library's synchronization record (export.pdb), where rekordbox keeps a device or backup label.").size(10.5).color(DIM));
+                ui.put_text(Label::new("Kept as the label of the device library's synchronization record (export.pdb), where rekordbox keeps a device or backup label.").size(10.5).color(DIM));
                 ui.add_space(6.0);
             }
             // The Preferences pages for these tabs, working on this device's values.
@@ -909,17 +910,17 @@ fn property_window(app: &mut App, ctx: &Context) {
             std::mem::swap(&mut app.prefs.usb_browse, &mut st.browse);
             std::mem::swap(&mut app.prefs.device_bg_color, &mut st.bg);
             if st.tab == 0 {
-                ui.label(RichText::new("Background Color is kept on the drive for recordbox (it colours the device's row). The standard device library has no field for it; rekordbox stores it in the OneLibrary database, which recordbox does not write.").size(10.5).color(DIM));
+                ui.put_text(Label::new("Background Color is kept on the drive for recordbox (it colours the device's row). The standard device library has no field for it; rekordbox stores it in the OneLibrary database, which recordbox does not write.").size(10.5).color(DIM));
                 ui.add_space(8.0);
-                ui.label(RichText::new("Customize Color Comments").strong());
+                ui.put_text(Label::new("Customize Color Comments").strong());
                 egui::Grid::new("device_color_names").num_columns(2).spacing([10.0, 4.0]).show(ui, |ui| {
                     for i in 0..8 {
-                        ui.label(RichText::new(format!("■ {}", COLOR_NAMES[i + 1])).color(label_color(i as u8 + 1)));
+                        ui.put_text(Label::new(format!("■ {}", COLOR_NAMES[i + 1])).color(label_color(i as u8 + 1)));
                         ui.add(TextField::new(&mut st.colors[i]).desired_width(260.0).char_limit(63));
                         ui.end_row();
                     }
                 });
-                ui.label(RichText::new("Written to the device's colour table; the players show these names in the COLOR category.").size(10.5).color(DIM));
+                ui.put_text(Label::new("Written to the device's colour table; the players show these names in the COLOR category.").size(10.5).color(DIM));
             }
         });
         ui.separator();
@@ -944,11 +945,11 @@ fn sync_window(app: &mut App, ctx: &Context) {
     let mut open = true;
     let mut close = false;
     egui::Window::new("Sync Manager").id(egui::Id::new("sync_manager")).open(&mut open).collapsible(false).default_width(520.0).show(ctx, |ui| {
-        ui.label(RichText::new(format!("Synchronize playlists with a device: {}", dev.0)).strong());
+        ui.put_text(Label::new(format!("Synchronize playlists with a device: {}", dev.0)).strong());
         if st.other_computer {
-            ui.label(RichText::new("This device is synchronized with another computer.").color(CAUTION_TX));
-            ui.label("Are you sure you want to synchronize this with this computer?");
-            ui.label(RichText::new("If you choose \"Yes\", the settings of the synchronization will be erased.").size(11.0).color(DIM));
+            ui.put_text(Label::new("This device is synchronized with another computer.").color(CAUTION_TX));
+            ui.put_text("Are you sure you want to synchronize this with this computer?");
+            ui.put_text(Label::new("If you choose \"Yes\", the settings of the synchronization will be erased.").size(11.0).color(DIM));
             ui.horizontal(|ui| {
                 if crate::ui_feel::key_button(ui, "Yes").clicked() {
                     st.cfg = SyncConfig::default();
@@ -962,7 +963,7 @@ fn sync_window(app: &mut App, ctx: &Context) {
             return;
         }
         ui.horizontal(|ui| {
-            ui.label("Synchronization");
+            ui.put_text("Synchronization");
             if ui.choice(st.cfg.all, "All playlists").clicked() {
                 st.cfg.all = true;
             }
@@ -1003,7 +1004,7 @@ fn sync_window(app: &mut App, ctx: &Context) {
             }
             rows(app, ui, &mut st.cfg, 0, 0, false);
             if app.nodes.is_empty() {
-                ui.label(RichText::new("No playlists yet.").color(DIM));
+                ui.put_text(Label::new("No playlists yet.").color(DIM));
             }
         });
         ui.tick(&mut st.cfg.cues, "including cue points").tip("Tracks that are already on the device get your collection's hot cues and memory cues again. Switched off, cues set on players stay as they are on the device.");
@@ -1022,7 +1023,7 @@ fn sync_window(app: &mut App, ctx: &Context) {
             summary.push_str(&format!("; removed from the device: {}", names.join(", ")));
             summary.push_str(if app.prefs.delete_device_tracks { " (with their tracks that no other playlist uses)" } else { " (their tracks stay on the device)" });
         }
-        ui.label(RichText::new(summary).size(11.0).color(DIM));
+        ui.put_text(Label::new(summary).size(11.0).color(DIM));
         ui.separator();
         let dirty = st.cfg != st.saved;
         ui.horizontal(|ui| {
@@ -1043,7 +1044,7 @@ fn sync_window(app: &mut App, ctx: &Context) {
                 close = true;
             }
             if dirty {
-                ui.label(RichText::new("Changes are not synchronized.").size(11.0).color(CAUTION_TX));
+                ui.put_text(Label::new("Changes are not synchronized.").size(11.0).color(CAUTION_TX));
             }
         });
     });

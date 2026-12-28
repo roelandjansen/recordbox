@@ -15,7 +15,7 @@ use crate::app::App;
 use crate::model::{key_name, Track};
 use crate::theme::*;
 use crate::ui_kit as kit;
-use eframe::egui::{self, Rect, Sense, Ui};
+use eframe::egui::{Rect, Sense, Ui};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -448,7 +448,7 @@ pub fn prefs_rows(app: &mut App, ui: &mut Ui) {
     };
     if let Some((s, col)) = status {
         let r = kit::block(ui, |ui| {
-            ui.add(egui::Label::new(kit::text(s, 11.0).color(col.c())).wrap().sense(Sense::hover()))
+            ui.add(kit::text(s, 11.0).color(col.c()).wrap())
         });
         // Where the model comes from and its licence, on hover (as for the stem models).
         r.tip(format!(

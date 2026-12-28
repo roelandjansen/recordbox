@@ -1,6 +1,7 @@
 //! Windows: Preferences, track Property editor, intelligent playlist editor, export to device,
 //! confirmations.
 
+use crate::c_label::{Label, Labels};
 use crate::c_field::{NumberField, TextField};
 use crate::c_tip::Tips;
 use crate::c_menu::Items;
@@ -10,7 +11,7 @@ use crate::model::*;
 use crate::smart::*;
 use crate::theme::*;
 use crate::ui_kit::{self as kit, btn};
-use egui::{vec2, Context, RichText, Ui};
+use egui::{vec2, Context, Ui};
 
 pub fn dialogs(app: &mut App, ctx: &Context) {
     crate::ui_prefs::prefs_window(app, ctx);
@@ -39,7 +40,7 @@ fn info_window(app: &mut App, ctx: &Context) {
         kit::apply_style(ui);
         egui::Grid::new("prop").num_columns(2).spacing(vec2(10.0, 5.0)).show(ui, |ui| {
             let field = |ui: &mut Ui, label: &str, v: &mut String| {
-                ui.label(RichText::new(label).color(INFO_LBL));
+                ui.put_text(Label::new(label).color(INFO_LBL));
                 ui.add(TextField::new(v).desired_width(320.0));
                 ui.end_row();
             };
@@ -58,14 +59,14 @@ fn info_window(app: &mut App, ctx: &Context) {
             field(ui, "Comments", &mut t.comment);
             field(ui, "Message", &mut t.message);
             field(ui, "Release Date", &mut t.release_date);
-            ui.label(RichText::new("Year / Track / Disc").color(INFO_LBL));
+            ui.put_text(Label::new("Year / Track / Disc").color(INFO_LBL));
             ui.horizontal(|ui| {
                 ui.add(NumberField::new(&mut t.year, 0..=9999));
                 ui.add(NumberField::new(&mut t.track_no, 0..=999));
                 ui.add(NumberField::new(&mut t.disc_no, 0..=99));
             });
             ui.end_row();
-            ui.label(RichText::new("Key").color(INFO_LBL));
+            ui.put_text(Label::new("Key").color(INFO_LBL));
             let alnum = app.prefs.key_alnum;
             kit::combo_plain("propkey").selected_text(if t.key < 0 { "—".to_string() } else { key_name(t.key, alnum) }).show_ui(ui, |ui| {
                 ui.pick(&mut t.key, -1, "—");
@@ -74,25 +75,25 @@ fn info_window(app: &mut App, ctx: &Context) {
                 }
             });
             ui.end_row();
-            ui.label(RichText::new("Rating").color(INFO_LBL));
+            ui.put_text(Label::new("Rating").color(INFO_LBL));
             ui.add(egui::Slider::new(&mut t.rating, 0..=5));
             ui.end_row();
-            ui.label(RichText::new("Color").color(INFO_LBL));
+            ui.put_text(Label::new("Color").color(INFO_LBL));
             kit::combo_plain("propcolor").selected_text(app.prefs.color_name(t.color)).show_ui(ui, |ui| {
                 for i in 0..9u8 {
                     ui.pick(&mut t.color, i, app.prefs.color_name(i));
                 }
             });
             ui.end_row();
-            ui.label(RichText::new("Location").color(INFO_LBL));
-            ui.label(RichText::new(&t.path).size(10.5).color(DIM));
+            ui.put_text(Label::new("Location").color(INFO_LBL));
+            ui.put_text(Label::new(&t.path).size(10.5).color(DIM));
             ui.end_row();
-            ui.label(RichText::new("File").color(INFO_LBL));
-            ui.label(RichText::new(format!("{} · {} kbps · {} Hz · {:.1} MB · {}", t.file_type.to_uppercase(), t.bitrate, t.sample_rate, t.file_size as f64 / 1e6, fmt_time(t.duration, false))).size(10.5).color(DIM));
+            ui.put_text(Label::new("File").color(INFO_LBL));
+            ui.put_text(Label::new(format!("{} · {} kbps · {} Hz · {:.1} MB · {}", t.file_type.to_uppercase(), t.bitrate, t.sample_rate, t.file_size as f64 / 1e6, fmt_time(t.duration, false))).size(10.5).color(DIM));
             ui.end_row();
         });
         ui.add_space(6.0);
-        ui.label(RichText::new("Changes are saved in your library only; the audio file is not modified.").size(10.5).color(DIM));
+        ui.put_text(Label::new("Changes are saved in your library only; the audio file is not modified.").size(10.5).color(DIM));
         match kit::dialog_buttons(ui, &["OK", "Cancel"]) {
             Some(0) => save = true,
             Some(_) => app.dialogs.info_track = None,
@@ -132,16 +133,16 @@ fn smart_window(app: &mut App, ctx: &Context) {
     kit::dialog(ctx, title).open(&mut open).default_width(640.0).show(ctx, |ui| {
         kit::apply_style(ui);
         ui.horizontal(|ui| {
-            ui.label("List Name");
+            ui.put_text("List Name");
             ui.add(TextField::new(&mut name).desired_width(300.0));
         });
         ui.horizontal(|ui| {
-            ui.label("Match the following condition:");
+            ui.put_text("Match the following condition:");
             kit::combo_plain("matchall").selected_text(if rule.match_all { "Match all of the items" } else { "Match any of the items" }).show_ui(ui, |ui| {
                 ui.pick(&mut rule.match_all, true, "Match all of the items");
                 ui.pick(&mut rule.match_all, false, "Match any of the items");
             });
-            ui.label("");
+            ui.put_text("");
         });
         ui.separator();
         let mut remove = None;
@@ -206,7 +207,7 @@ fn smart_window(app: &mut App, ctx: &Context) {
                             c.value = v.to_string();
                         }
                         if c.op == Op::InRange {
-                            ui.label("to");
+                            ui.put_text("to");
                             let mut v2 = c.value2.parse::<i32>().unwrap_or(5);
                             if ui.add(NumberField::new(&mut v2, 0..=5).suffix(" ★")).changed() {
                                 c.value2 = v2.to_string();
@@ -228,7 +229,7 @@ fn smart_window(app: &mut App, ctx: &Context) {
                         } else {
                             ui.add(TextField::new(&mut c.value).desired_width(140.0).hint_text(hint));
                             if c.op == Op::InRange {
-                                ui.label("to");
+                                ui.put_text("to");
                                 ui.add(TextField::new(&mut c.value2).desired_width(120.0).hint_text(hint));
                             }
                         }
@@ -248,7 +249,7 @@ fn smart_window(app: &mut App, ctx: &Context) {
         ui.separator();
         kit::checkbox_raw(ui, &mut rule.auto_update, "Update automatically");
         let n = app.smart_tracks(&rule).len();
-        ui.label(RichText::new(format!("{n} track(s) match now")).color(DIM));
+        ui.put_text(Label::new(format!("{n} track(s) match now")).color(DIM));
         match kit::dialog_buttons(ui, &["OK", "Cancel"]) {
             Some(0) => done = Some(true),
             Some(_) => done = Some(false),
@@ -292,10 +293,10 @@ fn export_window(app: &mut App, ctx: &Context) {
         kit::apply_style(ui);
         if let Some(job) = &app.export_job {
             let (d, t, txt) = job.last.clone();
-            ui.label(RichText::new("Write to the device").font(kit::inter_bold(14.0)).color(WHITE));
-            ui.label(kit::text("Exporting", 12.0).color(DIM2));
+            ui.put_text(Label::new("Write to the device").font(kit::inter_bold(14.0)).color(WHITE));
+            ui.put_text(kit::text("Exporting", 12.0).color(DIM2));
             ui.add(egui::ProgressBar::new(if t > 0 { d as f32 / t as f32 } else { 0.0 }).text(format!("{d} / {t}  ({} remaining)", t.saturating_sub(d))));
-            ui.label(RichText::new(txt).size(11.0).color(DIM));
+            ui.put_text(Label::new(txt).size(11.0).color(DIM));
             if ui.add(btn("Stop")).clicked() {
                 job.cancel.store(true, std::sync::atomic::Ordering::Relaxed);
             }
@@ -304,16 +305,16 @@ fn export_window(app: &mut App, ctx: &Context) {
         }
         // What the last export did, until it is dismissed.
         if let Some(rep) = app.export_report.clone() {
-            ui.label(RichText::new("Playlist export complete").font(kit::inter_bold(14.0)).color(WHITE));
-            ui.label(format!("{} track(s) copied to the device, {} already there updated. The device now has {} tracks and {} playlists.", rep.copied, rep.updated, rep.tracks_on_device, rep.playlists_on_device));
+            ui.put_text(Label::new("Playlist export complete").font(kit::inter_bold(14.0)).color(WHITE));
+            ui.put_text(format!("{} track(s) copied to the device, {} already there updated. The device now has {} tracks and {} playlists.", rep.copied, rep.updated, rep.tracks_on_device, rep.playlists_on_device));
             if rep.removed_lists > 0 || rep.removed_tracks > 0 {
-                ui.label(format!("Removed from the device: {} list(s), {} track(s).", rep.removed_lists, rep.removed_tracks));
+                ui.put_text(format!("Removed from the device: {} list(s), {} track(s).", rep.removed_lists, rep.removed_tracks));
             }
             if !rep.skipped.is_empty() {
-                ui.label(RichText::new(format!("{} track(s) were not exported:", rep.skipped.len())).color(CAUTION_TX));
+                ui.put_text(Label::new(format!("{} track(s) were not exported:", rep.skipped.len())).color(CAUTION_TX));
                 egui::ScrollArea::vertical().id_salt("export_skipped").max_height(140.0).show(ui, |ui| {
                     for s in &rep.skipped {
-                        ui.label(RichText::new(s).size(11.0));
+                        ui.put_text(Label::new(s).size(11.0));
                     }
                 });
             }
@@ -323,7 +324,7 @@ fn export_window(app: &mut App, ctx: &Context) {
             ui.separator();
         }
         ui.horizontal(|ui| {
-            ui.label("Device");
+            ui.put_text("Device");
             let cur = app.dialogs.export_root.clone().unwrap_or_default();
             let label = app.devices.iter().find(|d| d.root == cur).map(|d| format!("{} ({})", d.name, App::fs_label(&d.fs))).unwrap_or("Select a device".into());
             kit::combo_plain("exdev").width(300.0).selected_text(label).show_ui(ui, |ui| {
@@ -338,28 +339,28 @@ fn export_window(app: &mut App, ctx: &Context) {
             }
         });
         if app.devices.is_empty() {
-            ui.label(RichText::new("No USB drive or SD card found. Connect one, or add a folder as a device in the Devices view.").color(CAUTION_TX));
+            ui.put_text(Label::new("No USB drive or SD card found. Connect one, or add a folder as a device in the Devices view.").color(CAUTION_TX));
         }
         if let Some(d) = app.devices.iter().find(|d| Some(&d.root) == app.dialogs.export_root.as_ref()) {
             if let (Some(f), Some(t)) = (d.free, d.total) {
-                ui.label(RichText::new(format!("Available Space {:.1} GB of {:.1} GB", f as f64 / 1e9, t as f64 / 1e9)).size(11.0).color(DIM));
+                ui.put_text(Label::new(format!("Available Space {:.1} GB of {:.1} GB", f as f64 / 1e9, t as f64 / 1e9)).size(11.0).color(DIM));
             }
             if d.fs == "apfs" {
-                ui.label(RichText::new("This drive is formatted as APFS, which DJ players cannot read. Use FAT32 or exFAT.").color(CAUTION_TX));
+                ui.put_text(Label::new("This drive is formatted as APFS, which DJ players cannot read. Use FAT32 or exFAT.").color(CAUTION_TX));
             }
             if crate::export::usb::has_onelibrary(std::path::Path::new(&d.root)) {
-                ui.label(RichText::new("This drive also has a OneLibrary database (from rekordbox 7.2.11 or later). recordbox updates only the standard device library, so players that read OneLibrary will not show this export.").size(11.0).color(CAUTION_TX));
+                ui.put_text(Label::new("This drive also has a OneLibrary database (from rekordbox 7.2.11 or later). recordbox updates only the standard device library, so players that read OneLibrary will not show this export.").size(11.0).color(CAUTION_TX));
             }
             if let Some(l) = &d.lib {
-                ui.label(RichText::new(format!("Already on the device: {} tracks, {} playlists. New items are added; existing ones are updated.", l.tracks.len(), l.nodes.iter().filter(|n| !n.folder).count())).size(11.0).color(DIM));
+                ui.put_text(Label::new(format!("Already on the device: {} tracks, {} playlists. New items are added; existing ones are updated.", l.tracks.len(), l.nodes.iter().filter(|n| !n.folder).count())).size(11.0).color(DIM));
             }
             if let Some(e) = &d.error {
-                ui.label(RichText::new(e).color(CAUTION_TX));
+                ui.put_text(Label::new(e).color(CAUTION_TX));
             }
         }
         ui.separator();
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Export").font(kit::inter_bold(13.0)).color(WHITE));
+            ui.put_text(Label::new("Export").font(kit::inter_bold(13.0)).color(WHITE));
             if kit::radio_raw(ui, !app.device_ui.export_tracks_only, "Selected playlists with their folders").tip("The ticked playlists and folders are created on the device, with their tracks.").clicked() {
                 app.device_ui.export_tracks_only = false;
             }
@@ -367,7 +368,7 @@ fn export_window(app: &mut App, ctx: &Context) {
                 app.device_ui.export_tracks_only = true;
             }
         });
-        ui.label(RichText::new("Playlists to export").font(kit::inter_bold(13.0)).color(WHITE));
+        ui.put_text(Label::new("Playlists to export").font(kit::inter_bold(13.0)).color(WHITE));
         egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
             fn rows(app: &mut App, ui: &mut Ui, parent: i64, depth: usize) {
                 let kids: Vec<PlaylistNode> = app.nodes.iter().filter(|n| n.parent == parent).cloned().collect();
@@ -400,14 +401,14 @@ fn export_window(app: &mut App, ctx: &Context) {
             }
             rows(app, ui, 0, 0);
             if app.nodes.is_empty() {
-                ui.label(RichText::new("No playlists yet. Create playlists, or export selected tracks.").color(DIM));
+                ui.put_text(Label::new("No playlists yet. Create playlists, or export selected tracks.").color(DIM));
             }
         });
         if !app.dialogs.export_tracks.is_empty() {
-            ui.label(format!("Plus {} selected track(s) (added to the device's track list)", app.dialogs.export_tracks.len()));
+            ui.put_text(format!("Plus {} selected track(s) (added to the device's track list)", app.dialogs.export_tracks.len()));
         }
         ui.add_space(6.0);
-        ui.label(RichText::new("Music files are copied to the device; your originals are only read. Tracks that are not analysed yet are analysed first.").size(10.5).color(DIM));
+        ui.put_text(Label::new("Music files are copied to the device; your originals are only read. Tracks that are not analysed yet are analysed first.").size(10.5).color(DIM));
         ui.horizontal(|ui| {
             let can = app.dialogs.export_root.is_some() && (!app.dialogs.export_sel.is_empty() || !app.dialogs.export_tracks.is_empty());
             if ui.add_enabled(can, btn("Export").min_size(vec2(96.0, 24.0))).tip_disabled("Choose a device and at least one playlist or track to export.").clicked() {
@@ -509,15 +510,15 @@ fn confirm_windows(app: &mut App, ctx: &Context) {
         let total: u64 = files.iter().map(|f| f.1).sum();
         kit::dialog(ctx, "Clean Up Unused Files").resizable(true).default_width(560.0).show(ctx, |ui| {
             kit::apply_style(ui);
-            ui.label(format!("{} file(s) on {name} ({:.1} MB) are not used by any track in its library.", files.len(), total as f64 / 1e6));
-            ui.label(RichText::new("They were left by deleted playlists, other programs or copies made by hand. Deleting them cannot be undone.").size(11.0).color(DIM));
+            ui.put_text(format!("{} file(s) on {name} ({:.1} MB) are not used by any track in its library.", files.len(), total as f64 / 1e6));
+            ui.put_text(Label::new("They were left by deleted playlists, other programs or copies made by hand. Deleting them cannot be undone.").size(11.0).color(DIM));
             egui::ScrollArea::vertical().max_height(240.0).show(ui, |ui| {
                 for (p, sz) in files.iter().take(500) {
                     let rel = p.strip_prefix(&root).map(|r| r.to_string_lossy().to_string()).unwrap_or_default();
-                    ui.label(RichText::new(format!("{rel}  ({:.1} MB)", *sz as f64 / 1e6)).size(11.0));
+                    ui.put_text(Label::new(format!("{rel}  ({:.1} MB)", *sz as f64 / 1e6)).size(11.0));
                 }
                 if files.len() > 500 {
-                    ui.label(RichText::new(format!("… and {} more", files.len() - 500)).size(11.0).color(DIM));
+                    ui.put_text(Label::new(format!("… and {} more", files.len() - 500)).size(11.0).color(DIM));
                 }
             });
             ui.horizontal(|ui| {
@@ -556,10 +557,10 @@ fn confirm_windows(app: &mut App, ctx: &Context) {
         kit::dialog(ctx, "Restore Removed Tracks").open(&mut open).resizable(true).default_width(520.0).show(ctx, |ui| {
             kit::apply_style(ui);
             if list.is_empty() {
-                ui.label("No removed tracks. Tracks removed from the collection stay here for 30 days.");
+                ui.put_text("No removed tracks. Tracks removed from the collection stay here for 30 days.");
                 return;
             }
-            ui.label(RichText::new("Tracks removed from the collection in the last 30 days. Restoring brings back their cues, grids, tags and playlist positions.").size(11.0).color(DIM));
+            ui.put_text(Label::new("Tracks removed from the collection in the last 30 days. Restoring brings back their cues, grids, tags and playlist positions.").size(11.0).color(DIM));
             ui.horizontal(|ui| {
                 if ui.add(btn("Select All").small()).clicked() {
                     picked.extend(list.iter().map(|e| e.0));
@@ -580,9 +581,9 @@ fn confirm_windows(app: &mut App, ctx: &Context) {
                                 picked.remove(id);
                             }
                         }
-                        ui.label(if artist.is_empty() { title.clone() } else { format!("{title} – {artist}") }).tip(path);
+                        ui.put_text(if artist.is_empty() { title.clone() } else { format!("{title} – {artist}") }).tip(path);
                         let days = (now - at).max(0) / 86_400;
-                        ui.label(RichText::new(if days == 0 { "today".to_string() } else { format!("{days} day(s) ago") }).size(11.0).color(DIM));
+                        ui.put_text(Label::new(if days == 0 { "today".to_string() } else { format!("{days} day(s) ago") }).size(11.0).color(DIM));
                     });
                 }
             });
@@ -626,8 +627,8 @@ fn confirm_windows(app: &mut App, ctx: &Context) {
         let pe = app.dialogs.player_edits.as_mut().unwrap();
         kit::dialog(ctx, "Cue changes made on players").resizable(false).show(ctx, |ui| {
             kit::apply_style(ui);
-            ui.label(format!("{} track(s) on {} have cues that were changed after the last export from recordbox.", pe.items.len(), pe.device));
-            ui.label(RichText::new("Importing replaces the track's hot cues and memory cues in recordbox with the ones on the device. The device is not changed.").size(11.0).color(DIM));
+            ui.put_text(format!("{} track(s) on {} have cues that were changed after the last export from recordbox.", pe.items.len(), pe.device));
+            ui.put_text(Label::new("Importing replaces the track's hot cues and memory cues in recordbox with the ones on the device. The device is not changed.").size(11.0).color(DIM));
             ui.add_space(4.0);
             egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
                 for it in pe.items.iter_mut() {
@@ -635,10 +636,10 @@ fn confirm_windows(app: &mut App, ctx: &Context) {
                         ui.add(kit::Check(&mut it.pick));
                         let hot = it.edit.cues.iter().filter(|c| c.kind == CueKind::Hot).count();
                         let mem = it.edit.cues.len() - hot;
-                        ui.label(format!("{} – {}", it.edit.title, it.edit.artist));
-                        ui.label(RichText::new(format!("{hot} hot, {mem} memory")).size(11.0).color(DIM));
+                        ui.put_text(format!("{} – {}", it.edit.title, it.edit.artist));
+                        ui.put_text(Label::new(format!("{hot} hot, {mem} memory")).size(11.0).color(DIM));
                         if it.conflict {
-                            ui.label(RichText::new("also changed in recordbox").size(11.0).color(CAUTION_TX)).tip("The cues were edited in recordbox too since the export. Importing replaces those edits.");
+                            ui.put_text(Label::new("also changed in recordbox").size(11.0).color(CAUTION_TX)).tip("The cues were edited in recordbox too since the export. Importing replaces those edits.");
                         }
                     });
                 }
@@ -671,7 +672,7 @@ fn confirm_windows(app: &mut App, ctx: &Context) {
             // The logo (mark and wordmark) instead of the name in text.
             ui.add(crate::brand::logo_image(WHITE.c(), 22.0));
             ui.add_space(2.0);
-            ui.label(RichText::new(format!("Version {}", env!("CARGO_PKG_VERSION"))).size(11.0).color(DIM));
+            ui.put_text(Label::new(format!("Version {}", env!("CARGO_PKG_VERSION"))).size(11.0).color(DIM));
             ui.add_space(6.0);
             kit::message(ui, "Library management, track analysis, set preparation and USB export for CDJ/XDJ players.");
             kit::message_note(ui, "Everything stays on this computer. Your music files and any existing rekordbox library are never modified.");
