@@ -33,6 +33,7 @@ struct TextStyle {
     wrap: f32,
     color: Color32,
     raised: f32,
+    align: f32,
 }
 
 #[repr(C)]
@@ -230,22 +231,34 @@ pub struct Line {
     color: Color32,
     spacing: f32,
     wrap: f32,
+    align: f32,
+    raised: f32,
     size: Vec2,
 }
 
 impl Line {
     /// Lines longer than `wrap` are broken; 0: never. `spacing` is more room between letters.
     pub fn new(ctx: &egui::Context, text: impl Into<String>, font: FontId, color: Color32, spacing: f32, wrap: f32) -> Line {
-        let mut l = Line { text: text.into(), font, color, spacing, wrap, size: Vec2::ZERO };
+        Line { text: text.into(), font, color, spacing, wrap, align: 0.0, raised: 0.0, size: Vec2::ZERO }.measured(ctx)
+    }
+
+    /// Each line in the middle (0.5) or at the right (1) of all of it. `raised`: where the letters are in a row that is rounded to
+    /// more or fewer pixels: 0: at its bottom, 1: at its top.
+    pub fn placed(self, ctx: &egui::Context, align: f32, raised: f32) -> Line {
+        Line { align, raised, ..self }.measured(ctx)
+    }
+
+    fn measured(mut self, ctx: &egui::Context) -> Line {
+        let l = &mut self;
         let scale = ctx.pixels_per_point();
         let s = with(ctx, |t| unsafe { text_extent(t.raw, scale, &l.style(t), l.text.as_ptr(), l.text.len()) });
         l.size = egui::vec2(s.x, s.y);
-        l
+        self
     }
 
     /// In one line, at most `room` wide; true: "…" is in place of what did not fit.
     pub fn fit(ctx: &egui::Context, text: &str, font: FontId, color: Color32, room: f32, keep: Keep) -> (Line, bool) {
-        let l = Line { text: String::new(), font, color, spacing: 0.0, wrap: 0.0, size: Vec2::ZERO };
+        let l = Line { text: String::new(), font, color, spacing: 0.0, wrap: 0.0, align: 0.0, raised: 0.0, size: Vec2::ZERO };
         let p = with(ctx, |t| unsafe { text_fit(t.raw, ctx.pixels_per_point(), &l.style(t), text.as_ptr(), text.len(), room, keep) });
         // (Broken off within a letter it would not be a text; C does not do that.)
         let part = text.get(p.from..p.to).unwrap_or(text);
@@ -262,7 +275,7 @@ impl Line {
     }
 
     fn style(&self, t: &Text) -> TextStyle {
-        TextStyle { family: t.family(&self.font.family), size: self.font.size, line: 0.0, spacing: self.spacing, wrap: self.wrap, color: self.color, raised: 0.0 }
+        TextStyle { family: t.family(&self.font.family), size: self.font.size, line: 0.0, spacing: self.spacing, wrap: self.wrap, color: self.color, raised: self.raised, align: self.align }
     }
 
     pub fn size(&self) -> Vec2 {
@@ -276,7 +289,7 @@ impl Line {
             return;
         }
         crate::contrast::note(p, Rect::from_min_size(at, self.size), self.color, &self.text);
-        paint(p, |t, paint| unsafe { text_draw(t.raw, paint, &self.style(t), Point { x: at.x, y: at.y }, self.text.as_ptr(), self.text.len()) });
+        paint(p, |t, paint| unsafe { text_draw(t.raw, paint, &self.style(t), Point { x: at.x + self.align * self.size.x, y: at.y }, self.text.as_ptr(), self.text.len()) });
     }
 
     /// The same, made narrower or wider by `k`; its height stays.
@@ -331,19 +344,19 @@ pub(crate) struct RawField {
 
 /// The size of the text of `f`, whose letters then have a place.
 pub(crate) fn measure_field(ctx: &egui::Context, f: *mut RawField, font: &FontId) -> Vec2 {
-    let l = Line { text: String::new(), font: font.clone(), color: Color32::WHITE, spacing: 0.0, wrap: 0.0, size: Vec2::ZERO };
+    let l = Line { text: String::new(), font: font.clone(), color: Color32::WHITE, spacing: 0.0, wrap: 0.0, align: 0.0, raised: 0.0, size: Vec2::ZERO };
     let s = with(ctx, |t| unsafe { field_measure(f, t.raw, ctx.pixels_per_point(), &l.style(t)) });
     egui::vec2(s.x, s.y)
 }
 
 /// The height of a line as the font has it.
 pub(crate) fn line_height(ctx: &egui::Context, font: &FontId) -> f32 {
-    let l = Line { text: String::new(), font: font.clone(), color: Color32::WHITE, spacing: 0.0, wrap: 0.0, size: Vec2::ZERO };
+    let l = Line { text: String::new(), font: font.clone(), color: Color32::WHITE, spacing: 0.0, wrap: 0.0, align: 0.0, raised: 0.0, size: Vec2::ZERO };
     with(ctx, |t| unsafe { text_line_height(t.raw, ctx.pixels_per_point(), &l.style(t)) })
 }
 
 pub(crate) fn draw_field(p: &egui::Painter, f: *const RawField, font: &FontId, color: Color32, at: Pos2) {
-    let l = Line { text: String::new(), font: font.clone(), color, spacing: 0.0, wrap: 0.0, size: Vec2::ZERO };
+    let l = Line { text: String::new(), font: font.clone(), color, spacing: 0.0, wrap: 0.0, align: 0.0, raised: 0.0, size: Vec2::ZERO };
     paint(p, |t, paint| unsafe { field_draw(f, t.raw, paint, &l.style(t), Point { x: at.x, y: at.y }) });
 }
 

@@ -4,6 +4,7 @@
 
 pub(crate) mod grid_repeat;
 
+use crate::c_label::{Label, Labels};
 use crate::c_button::{Button, Buttons};
 use crate::c_field::TextField;
 use crate::c_menu::Items;
@@ -111,7 +112,7 @@ pub fn strip_menu_extra(app: &mut App, ui: &mut Ui) {
         app.export_loop_wav();
     }
     ui.separator();
-    ui.label(egui::RichText::new("Beat Count Display").size(10.5).color(DIM));
+    ui.put_text(Label::new("Beat Count Display").size(10.5).color(DIM));
     beat_count_items(app, ui);
     ui.separator();
     let mut on = app.prefs.wave_click_play_cue;
@@ -120,7 +121,7 @@ pub fn strip_menu_extra(app: &mut App, ui: &mut Ui) {
         app.save_prefs();
     }
     ui.separator();
-    ui.label(egui::RichText::new("Change waveform color").size(10.5).color(DIM));
+    ui.put_text(Label::new("Change waveform color").size(10.5).color(DIM));
     wave_color_items(app, ui);
     ui.separator();
     let mut m = app.px.muted;
@@ -128,7 +129,7 @@ pub fn strip_menu_extra(app: &mut App, ui: &mut Ui) {
         app.toggle_mute();
     }
     ui.separator();
-    ui.label(egui::RichText::new("recordbox extras").size(10.5).color(DIM));
+    ui.put_text(Label::new("recordbox extras").size(10.5).color(DIM));
     let mut changed = ui.tick(&mut app.prefs.show_stems, "STEMS button").clicked();
     changed |= ui.tick(&mut app.prefs.show_phrase_bar, "Phrase bar").clicked();
     changed |= ui.tick(&mut app.prefs.show_vocal, "Vocal positions").clicked();

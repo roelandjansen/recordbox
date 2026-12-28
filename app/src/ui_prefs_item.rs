@@ -14,6 +14,7 @@
 //! width its label's text has in the regular face (`ToolTipComponent::setLeftPositionByLabel`
 //! 0x101898e48) and its 14 x 11.6 pt image 3 pt further in.
 
+use crate::c_label::Labels;
 use crate::c_text::{Keep, Line};
 use crate::c_tip::Tips;
 use crate::c_menu::Items;
@@ -323,7 +324,7 @@ impl Item<'_> {
             // As rekordbox shows a disabled dropdown: the value at half strength, the arrow at 0.2.
             crate::c_list::Field::new(id).width(w).selected_text(value).font(pf::pref_bold(16.0), gy(0x878787).into()).arrow(crate::c_list::Arrow::HookDim).show_ui(&mut child, |ui| {
                 if let Some(h) = &hint {
-                    ui.label(kit::text(h.as_str(), 12.0).color(DIM));
+                    ui.put_text(kit::text(h.as_str(), 12.0).color(DIM));
                 }
             })
         };

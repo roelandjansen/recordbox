@@ -13,6 +13,7 @@
 mod layout;
 pub(crate) mod release;
 
+use crate::c_label::{Label, Labels};
 use crate::c_button::{Button, Buttons};
 use crate::c_tip::Tips;
 use crate::c_menu::Items;
@@ -1097,16 +1098,16 @@ pub(crate) fn mfx_row(app: &mut App, ui: &mut Ui, r: Rect) {
     crate::ui_browser::dropdown(ui, &gresp, "mfxsettingspop", |ui| {
         // "MERGE FX Settings": for each of MERGE FX 1..4 a preset and its four parts.
         ui.set_min_width(640.0);
-        ui.label(egui::RichText::new("MERGE FX Settings").strong());
+        ui.put_text(Label::new("MERGE FX Settings").strong());
         egui::Grid::new("mfxgrid").num_columns(6).spacing([8.0, 4.0]).show(ui, |ui| {
-            ui.label("");
-            ui.label("PRESET");
+            ui.put_text("");
+            ui.put_text("PRESET");
             for (title, _) in mfx::COLUMNS {
-                ui.label(title);
+                ui.put_text(title);
             }
             ui.end_row();
             for i in 0..4usize {
-                ui.label(format!("MERGE FX {}", i + 1));
+                ui.put_text(format!("MERGE FX {}", i + 1));
                 let cur = app.prefs.fx.mfx.preset[i].min(7) as usize;
                 let custom = app.prefs.fx.mfx.comps[i] != mfx::PRESETS[cur].1;
                 crate::c_list::Field::new(("mfxpreset", i)).width(110.0).selected_text(if custom { format!("{} *", mfx::PRESETS[cur].0) } else { mfx::PRESETS[cur].0.to_string() }).show_ui(ui, |ui| {

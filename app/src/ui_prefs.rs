@@ -2,6 +2,7 @@
 //! Analysis, DJ System, Keyboard, Advanced), tabs across the top, cards of settings. Also the
 //! Keyboard Shortcuts window and the Backup / Restore Library windows.
 
+use crate::c_label::{Label, Labels};
 use crate::c_field::TextField;
 use crate::c_tip::Tips;
 use crate::c_menu::Items;
@@ -13,7 +14,7 @@ use crate::prefs_ext::{ACTIONS, ACTION_CATEGORIES};
 use crate::theme::*;
 use eframe::egui;
 use crate::ui_kit::{self as kit, btn, card, inter, inter_bold, note, radio, separator, sub, toggle, PBLUE};
-use egui::{pos2, vec2, Color32, Context, Rect, RichText, Ui};
+use egui::{pos2, vec2, Color32, Context, Rect, Ui};
 
 // Settings another part of the app has to act on. While one is false its control is shown
 // switched off with the reason, so nothing in the window pretends to work.
@@ -621,7 +622,7 @@ fn search_results(app: &mut App, ui: &mut Ui) {
                         ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(format!("prefs_subtab_{page}")), tab));
                         app.dialogs.ext.prefs_search.clear();
                     }
-                    ui.label(kit::text(place, 12.0).color(DIM));
+                    ui.put_text(kit::text(place, 12.0).color(DIM));
                 });
             }
         });
@@ -640,7 +641,7 @@ fn reset_row(app: &mut App, ui: &mut Ui) {
         }
         Some(scope) => {
             let text = if scope == Some(3) { "Are you sure you want to reset all the key-mappings to their default state?" } else { "Do you want to reset the settings to defaults ?" };
-            ui.label(kit::text(text, 13.0).color(WHITE)).tip("Keyboard shortcuts, columns and this computer's devices and folders are kept.");
+            ui.put_text(kit::text(text, 13.0).color(WHITE)).tip("Keyboard shortcuts, columns and this computer's devices and folders are kept.");
             if ui.add(btn("OK").exact(vec2(80.0, 29.0))).clicked() {
                 if scope == Some(3) {
                     let mode = prefs_mode(app);
@@ -796,7 +797,7 @@ fn page_audio(app: &mut App, ui: &mut Ui, tab: usize) {
                     }
                 }
                 if devices.is_empty() && state.is_some() {
-                    ui.label(RichText::new("No audio device").color(DIM));
+                    ui.put_text(Label::new("No audio device").color(DIM));
                 }
             });
         });
@@ -826,7 +827,7 @@ fn page_audio(app: &mut App, ui: &mut Ui, tab: usize) {
             _ => (format!("Running at {} Hz{}.", app.player.device_rate, if dev.is_empty() { String::new() } else { format!(" on {dev}") }), false),
         };
         kit::row_at(ui, kit::Kind::Note, 18.0, 52.0, |ui| {
-            ui.label(kit::text(status, 11.0).color(if warn { CAUTION_TX } else { DIM.c() }));
+            ui.put_text(kit::text(status, 11.0).color(if warn { CAUTION_TX } else { DIM.c() }));
             ui.add_space(10.0);
             if ui.add(btn("Refresh").small()).tip("Look for audio devices again").clicked() {
                 ui.ctx().data_mut(|m| {
@@ -1242,7 +1243,7 @@ fn setting_rows(app: &mut App, ui: &mut Ui, id: &str, fields: &[crate::export::s
                 if f.file == SettingFile::My2 && f.offset == 4 {
                     continue;
                 }
-                ui.label(kit::text(f.name.to_uppercase(), 13.0).color(WHITE));
+                ui.put_text(kit::text(f.name.to_uppercase(), 13.0).color(WHITE));
                 let cur = app.prefs.usb_settings.get(f.file, f.offset);
                 let shown = f.options.iter().find(|o| o.1 == cur).map(|o| o.0).unwrap_or("—");
                 let file_tag = match f.file {
@@ -1464,27 +1465,27 @@ fn shortcuts_window(app: &mut App, ctx: &Context) {
         egui::ScrollArea::vertical().max_height(520.0).show(ui, |ui| {
             for cat in ACTION_CATEGORIES {
                 ui.add_space(4.0);
-                ui.label(RichText::new(cat).font(bold(14.0)).color(WHITE));
+                ui.put_text(Label::new(cat).font(bold(14.0)).color(WHITE));
                 egui::Grid::new(("all_keys", cat)).num_columns(2).striped(true).spacing(vec2(24.0, 3.0)).min_col_width(250.0).show(ui, |ui| {
                     for (id, label, _, c) in ACTIONS {
                         if c != cat {
                             continue;
                         }
-                        ui.label(RichText::new(label).size(12.5));
+                        ui.put_text(Label::new(label).size(12.5));
                         match app.prefs.shortcut_for(id) {
-                            Some(k) => ui.label(RichText::new(k.label()).size(12.5).color(WHITE)),
-                            None => ui.label(RichText::new("—").size(12.5).color(OFF)),
+                            Some(k) => ui.put_text(Label::new(k.label()).size(12.5).color(WHITE)),
+                            None => ui.put_text(Label::new("—").size(12.5).color(OFF)),
                         };
                         ui.end_row();
                     }
                 });
             }
             ui.add_space(4.0);
-            ui.label(RichText::new("Menus").font(bold(14.0)).color(WHITE));
+            ui.put_text(Label::new("Menus").font(bold(14.0)).color(WHITE));
             egui::Grid::new("menu_keys").num_columns(2).striped(true).spacing(vec2(24.0, 3.0)).min_col_width(250.0).show(ui, |ui| {
                 for (n, k) in [("Create New Playlist", "Ctrl+N"), ("Export to USB Device", "Ctrl+E"), ("Property", "Ctrl+I"), ("Search in the collection", "Ctrl+F"), ("Select All", "Ctrl+A"), ("Undo / Redo", "Ctrl+Z / Ctrl+Shift+Z")] {
-                    ui.label(RichText::new(n).size(12.5));
-                    ui.label(RichText::new(k).size(12.5).color(WHITE));
+                    ui.put_text(Label::new(n).size(12.5));
+                    ui.put_text(Label::new(k).size(12.5).color(WHITE));
                     ui.end_row();
                 }
             });
@@ -1560,10 +1561,10 @@ fn backup_windows(app: &mut App, ctx: &Context) {
         kit::dialog(ctx, if restore { "Library Restoration" } else { "Library Backup" }).resizable(false).anchor(center, vec2(0.0, 0.0)).show(ctx, |ui| {
             kit::apply_style(ui);
             ui.set_width(380.0);
-            ui.label(RichText::new(if total == 0 { if restore { "Preparing restore..." } else { "Preparing backup..." } } else if restore { "Restore Collection" } else { "Back up Collection" }).size(14.0).color(WHITE));
+            ui.put_text(Label::new(if total == 0 { if restore { "Preparing restore..." } else { "Preparing backup..." } } else if restore { "Restore Collection" } else { "Back up Collection" }).size(14.0).color(WHITE));
             let frac = if total > 0 { done as f32 / total as f32 } else { 0.0 };
             ui.add(egui::ProgressBar::new(frac).show_percentage());
-            ui.label(RichText::new(what).size(11.0).color(DIM));
+            ui.put_text(Label::new(what).size(11.0).color(DIM));
             let cancelling = job.cancel.load(std::sync::atomic::Ordering::Relaxed);
             if ui.add_enabled(!cancelling, btn(if cancelling { "Cancelling…" } else { "Cancel" })).clicked() {
                 cancel = true;
@@ -1580,7 +1581,7 @@ fn backup_windows(app: &mut App, ctx: &Context) {
             kit::apply_style(ui);
             ui.set_max_width(460.0);
             for (i, line) in text.lines().enumerate() {
-                ui.label(RichText::new(line).size(if i == 0 { 14.0 } else { 12.0 }).color(if i == 0 { WHITE } else { DIM2 }));
+                ui.put_text(Label::new(line).size(if i == 0 { 14.0 } else { 12.0 }).color(if i == 0 { WHITE } else { DIM2 }));
             }
             if kit::dialog_buttons(ui, &["OK"]).is_some() {
                 close = true;

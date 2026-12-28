@@ -8,6 +8,7 @@
 //! all of them). Exporting a bank list therefore says so instead of guessing, and whatever
 //! those tables hold on a drive is written back unchanged (`DeviceLibrary::raw_tables`).
 
+use crate::c_label::{Label, Labels};
 use crate::c_button::{Button, Buttons};
 use crate::c_field::TextField;
 use crate::c_tip::Tips;
@@ -17,7 +18,7 @@ use crate::model::*;
 use crate::theme::*;
 use crate::ui_browser::{tree_row, TreeIcon};
 use eframe::egui;
-use egui::{Context, RichText, Ui};
+use egui::{Context, Ui};
 use serde::{Deserialize, Serialize};
 
 pub const SLOTS: usize = 8;
@@ -187,7 +188,7 @@ fn slot_letter(i: usize) -> char {
 pub fn windows(app: &mut App, ctx: &Context) {
     if let Some(id) = app.device_ui.banks.confirm_delete {
         egui::Window::new("Delete Hot Cue Bank List").collapsible(false).resizable(false).show(ctx, |ui| {
-            ui.label("Are you sure you want to delete this hot cue bank list?");
+            ui.put_text("Are you sure you want to delete this hot cue bank list?");
             ui.horizontal(|ui| {
                 if ui.push("Yes").clicked() {
                     let mut b = load(app);
@@ -235,7 +236,7 @@ pub fn windows(app: &mut App, ctx: &Context) {
             }
             _ => {
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new(&bank.name).strong().size(14.0));
+                    ui.put_text(Label::new(&bank.name).strong().size(14.0));
                     if ui.push_small("Rename").clicked() {
                         app.device_ui.banks.rename = Some((id, bank.name.clone()));
                     }
@@ -243,24 +244,24 @@ pub fn windows(app: &mut App, ctx: &Context) {
             }
         }
         match &source {
-            Some(t) if !source_cues.is_empty() => ui.label(RichText::new(format!("Hot cues of \"{}\" can be put into the slots.", t.display_title())).size(11.0).color(DIM)),
-            Some(t) => ui.label(RichText::new(format!("\"{}\" has no hot cues to put into the slots.", t.display_title())).size(11.0).color(DIM)),
-            None => ui.label(RichText::new("Select or load a track to put its hot cues into the slots.").size(11.0).color(DIM)),
+            Some(t) if !source_cues.is_empty() => ui.put_text(Label::new(format!("Hot cues of \"{}\" can be put into the slots.", t.display_title())).size(11.0).color(DIM)),
+            Some(t) => ui.put_text(Label::new(format!("\"{}\" has no hot cues to put into the slots.", t.display_title())).size(11.0).color(DIM)),
+            None => ui.put_text(Label::new("Select or load a track to put its hot cues into the slots.").size(11.0).color(DIM)),
         };
         ui.separator();
         egui::Grid::new("bank_slots").num_columns(4).spacing([10.0, 6.0]).striped(true).show(ui, |ui| {
             for i in 0..SLOTS {
-                ui.label(RichText::new(slot_letter(i).to_string()).strong());
+                ui.put_text(Label::new(slot_letter(i).to_string()).strong());
                 match &bank.slots[i] {
                     Some(c) => {
                         let kind = if c.end.is_some() { "Loop" } else { "Cue" };
                         let name = if c.comment.is_empty() { String::new() } else { format!("  “{}”", c.comment) };
-                        ui.label(format!("{} — {}", c.title, c.artist)).tip(&c.path);
-                        ui.label(RichText::new(format!("{kind} at {}{name}", fmt_time(c.start, true))).size(11.0).color(DIM));
+                        ui.put_text(format!("{} — {}", c.title, c.artist)).tip(&c.path);
+                        ui.put_text(Label::new(format!("{kind} at {}{name}", fmt_time(c.start, true))).size(11.0).color(DIM));
                     }
                     None => {
-                        ui.label(RichText::new("Empty").color(DIM));
-                        ui.label("");
+                        ui.put_text(Label::new("Empty").color(DIM));
+                        ui.put_text("");
                     }
                 }
                 ui.horizontal(|ui| {

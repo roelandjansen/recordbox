@@ -497,8 +497,34 @@ struct layout {
 	float width;
 };
 
-static void draw_line(struct text *t, struct layout *l, const struct placed *letters, int count, float start)
+// How far a line is moved to the left; the spaces around it do not count when it is not at the left. Its width goes to `width`.
+static float line_start(const struct layout *l, const struct placed *letters, int count, float *width)
 {
+	int first = 0;
+	int last = count - 1;
+
+	if (count == 0) {
+		*width = 0;
+		return 0;
+	}
+	if (l->style->align > 0) {
+		while (first < last && is_space(letters[first].code))
+			first++;
+		if (is_space(letters[first].code))
+			first = 0;	// nothing but spaces
+		else
+			while (is_space(letters[last].code))
+				last--;
+	}
+	*width = letters[last].x + letters[last].advance - letters[first].x;
+	return letters[first].x + l->style->align * *width;
+}
+
+static void draw_line(struct text *t, struct layout *l, const struct placed *letters, int count)
+{
+	float width;
+	const float start = line_start(l, letters, count, &width);
+
 	for (int i = 0; l->mesh && i < count; i++) {
 		const struct placed *p = &letters[i];
 		const struct sized *size = &l->sizes[p->which];
@@ -506,15 +532,14 @@ static void draw_line(struct text *t, struct layout *l, const struct placed *let
 
 		if (letter.box.width > 0) {
 			const float base = to_pixel(l->y + size->ascent + (1 - l->style->raised) * (l->row - l->height) + 0.5f * (l->sizes[0].height - size->height), l->scale);
-			const float left = to_pixel(p->x - start + (float)letter.box.x / l->scale, l->scale);
+			const float left = to_pixel(p->x - start, l->scale) + (float)letter.box.x / l->scale;
 			const float top = to_pixel(base + ((float)letter.box.y / l->scale + size->shift), l->scale);
 
 			quad(l->mesh, l->at.x + left, l->at.y + top, (float)letter.box.width / l->scale, (float)letter.box.height / l->scale, &letter,
 				l->style->color);
 		}
 	}
-	if (count > 0)
-		l->width = fmaxf(l->width, letters[count - 1].x - start + letters[count - 1].advance);
+	l->width = fmaxf(l->width, width);
 	l->y = to_pixel(l->y + l->row, l->scale);
 }
 
@@ -532,14 +557,14 @@ static void draw_paragraph(struct text *t, struct layout *l, int count)
 				const int last = best_break(&b, start);
 
 				if (last >= 0) {
-					draw_line(t, l, letters + start, last + 1 - start, letters[start].x);
+					draw_line(t, l, letters + start, last + 1 - start);
 					start = last + 1;
 				}
 			}
 			note_break(&b, i, letters[i].code, i + 1 < count ? letters[i + 1].code : 0);
 		}
 	}
-	draw_line(t, l, letters + start, count - start, count > 0 ? letters[start].x : 0);
+	draw_line(t, l, letters + start, count - start);
 }
 
 static bool make_line_room(struct text *t, int count)
@@ -565,6 +590,7 @@ static struct point run(struct text *t, struct mesh *m, float scale, const struc
 	const struct family *f;
 	int count = 0;
 	float x = 0;
+	float left;			// of what lines are placed at
 	float width;
 
 	if (!known(t, style->family) || !(scale > 0) || !(style->size > 0))
@@ -615,10 +641,11 @@ static struct point run(struct text *t, struct mesh *m, float scale, const struc
 	}
 	draw_paragraph(t, &l, count);
 
-	width = to_32nd(l.width);
+	left = to_32nd(style->align * l.width);
+	width = left + to_32nd((1 - style->align) * l.width);
 	// A line of one letter can be wider than there is room; otherwise it is not said to be.
 	if (style->wrap > 0 && l.width <= roundf(style->wrap) + 1)
-		width = floorf(fminf(width, roundf(style->wrap)) * 32.0f) / 32.0f;
+		width = left + floorf((fminf(width, roundf(style->wrap)) - left) * 32.0f) / 32.0f;
 	return (struct point){ width, to_32nd(l.y) };
 }
 

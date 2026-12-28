@@ -69,6 +69,11 @@ pub fn close(ctx: &Context) {
     })
 }
 
+/// Is this in one of these lists?
+pub fn in_list(ui: &Ui) -> bool {
+    DRAWING.get() == Some(ui.layer_id().id)
+}
+
 pub fn is_open(ctx: &Context, id: Id) -> bool {
     state(ctx, |l| unsafe { list_is_open(l, id.value()) })
 }

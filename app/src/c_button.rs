@@ -361,7 +361,7 @@ impl Buttons for Ui {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use egui::{epaint, Context, Event, Key, Modifiers, PointerButton, Pos2, RichText};
     use rand::rngs::StdRng;
@@ -495,7 +495,7 @@ mod tests {
     }
 
     /// The triangles of all but the letters, and the corners of the letters, sorted.
-    fn shapes(ctx: &Context, shapes: Vec<epaint::ClippedShape>, scale: f32) -> (Vec<epaint::Vertex>, Vec<(i32, i32, [u8; 4])>) {
+    pub(crate) fn shapes(ctx: &Context, shapes: Vec<epaint::ClippedShape>, scale: f32) -> (Vec<epaint::Vertex>, Vec<(i32, i32, [u8; 4])>) {
         let (mut all, mut letters) = (vec![], vec![]);
         for p in ctx.tessellate(shapes, scale) {
             let epaint::Primitive::Mesh(m) = p.primitive else { continue };

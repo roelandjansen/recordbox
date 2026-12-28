@@ -1,5 +1,6 @@
 //! Header bar, browser (sidebar tree, track list, My Tag panel, devices) and footer.
 
+use crate::c_label::{Label, Labels};
 use crate::c_button::{Button, Buttons};
 use crate::c_field::TextField;
 use crate::c_tip::Tips;
@@ -9,7 +10,7 @@ use crate::app::*;
 use crate::c_text::Texts;
 use crate::model::*;
 use crate::theme::*;
-use egui::{pos2, vec2, Align2, Color32, FontId, Rect, RichText, Sense, Stroke, Ui};
+use egui::{pos2, vec2, Align2, Color32, FontId, Rect, Sense, Stroke, Ui};
 use std::collections::HashMap;
 
 /// Track list row pitch, as measured in the original (15 pt).
@@ -1160,10 +1161,10 @@ fn devices_tree(app: &mut App, ui: &mut Ui) {
             }
         });
         if let Some(e) = err {
-            ui.label(RichText::new(e).size(10.5).color(CAUTION_TX));
+            ui.put_text(Label::new(e).size(10.5).color(CAUTION_TX));
         }
         if fs != "folder" && crate::export::usb::has_onelibrary(std::path::Path::new(&root)) {
-            ui.label(RichText::new("Has a OneLibrary database that recordbox does not update yet.").size(10.5).color(DIM)).tip("Written by rekordbox 7.2.11 or later. Players that read OneLibrary will not show changes made by recordbox.");
+            ui.put_text(Label::new("Has a OneLibrary database that recordbox does not update yet.").size(10.5).color(DIM)).tip("Written by rekordbox 7.2.11 or later. Players that read OneLibrary will not show changes made by recordbox.");
         }
         if let Some(nodes) = nodes {
             fn rows(app: &mut App, ui: &mut Ui, root: &str, nodes: &[crate::export::usb::DevNode], parent: u32, depth: usize) {
@@ -1288,7 +1289,7 @@ fn explorer_list(app: &mut App, ui: &mut Ui, dir: &str) {
     }
     if files.is_empty() {
         body.add_space(20.0);
-        body.label(RichText::new("No audio files in this folder.").color(DIM));
+        body.put_text(Label::new("No audio files in this folder.").color(DIM));
         return;
     }
     let sel_key = egui::Id::new("explorer_sel");
@@ -1378,7 +1379,7 @@ fn device_list(app: &mut App, ui: &mut Ui, root: &str, node: Option<u32>, histor
         return;
     }
     let Some(dev) = app.devices.iter().find(|d| d.root == root) else {
-        ui.label("The device is no longer connected.");
+        ui.put_text("The device is no longer connected.");
         return;
     };
     let title = match (node, history, &dev.lib) {
@@ -1407,7 +1408,7 @@ fn device_list(app: &mut App, ui: &mut Ui, root: &str, node: Option<u32>, histor
     if dev.lib.is_none() {
         body.add_space(30.0);
         body.vertical_centered(|ui| {
-            ui.label(RichText::new("This device has no DJ library yet.").color(DIM));
+            ui.put_text(Label::new("This device has no DJ library yet.").color(DIM));
             ui.add_space(6.0);
             if ui.push("Export playlists to this device…").clicked() {
                 let r = root.to_string();

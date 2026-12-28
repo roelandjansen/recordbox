@@ -18,6 +18,7 @@
 //!   (0x30000A4) or #323232 when off (0x30000A5), a lit pad's outline #1473EB (0x30000A7).
 //!   Pad labels are Arial 12 (14 in PAD Display).
 
+use crate::c_label::Label;
 use crate::c_button::Buttons;
 use crate::c_tip::Tips;
 use crate::c_menu::{Items, RightMenu};
@@ -749,7 +750,7 @@ fn keyboard_controls(app: &mut App, ui: &mut Ui, g: Geom, n: u8) {
             }
         }
         if slots.is_empty() {
-            ui.add_enabled(false, egui::Label::new("---"));
+            ui.add_enabled(false, Label::new("---"));
         }
     });
 }

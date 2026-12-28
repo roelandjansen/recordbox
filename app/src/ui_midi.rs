@@ -9,6 +9,7 @@
 //! LookAndFeel_V4 draws them with those colours (buttons 6 pt corners, combo boxes 3 pt, tabs
 //! of LookAndFeel_V3). What that leaves unverified is listed in PARITY-GAPS.md.
 
+use crate::c_label::Label;
 use crate::c_field::TextField;
 use crate::c_tip::Tips;
 use crate::app::*;
@@ -793,7 +794,7 @@ fn add_menu(app: &mut App, ui: &mut Ui, resp: &egui::Response) {
                 }
             }
             if cats.is_empty() {
-                ui.add_enabled(false, egui::Label::new(egui::RichText::new("(no functions)").font(jf(15.0)).color(TEXT)));
+                ui.add_enabled(false, Label::new("(no functions)").font(jf(15.0)).color(TEXT));
             }
             let open_id = id.with("open_cat");
             let open: Option<String> = ui.ctx().data(|d| d.get_temp(open_id));

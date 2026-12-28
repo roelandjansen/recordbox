@@ -1,19 +1,18 @@
-//! Labels in one line that are cut to their room, with "…" in place of the rest (c/ui/text.h). A tip shows all of it.
+//! Labels: texts as they are, and those in one line that are cut to their room. Their letters come from the C library
+//! (c/ui/text.h). The right mouse button offers to copy the text; egui's own labels let the mouse select it.
 
-use crate::c_menu::{Items, RightMenu};
+use crate::c_list::in_list;
+use crate::c_menu::{in_menu, Items, RightMenu};
 use crate::c_text::{Keep, Line, Texts};
 use crate::c_tip::Tips;
-use eframe::egui::{Color32, FontId, Response, Sense, Ui, WidgetInfo, WidgetType};
+use eframe::egui::{Color32, FontId, FontSelection, Response, Sense, TextWrapMode, Ui, Widget, WidgetInfo, WidgetType};
 
-/// As wide as there is room at most. The right mouse button offers to copy the whole text.
-pub fn cut(ui: &mut Ui, text: &str, font: FontId, color: Color32) -> Response {
-    let (line, cut) = Line::fit(ui.ctx(), text, font, color, ui.available_width(), Keep::Start);
-    let (r, resp) = ui.allocate_exact_size(line.size(), Sense::click());
-    let enabled = ui.is_enabled();
-    resp.widget_info(|| WidgetInfo::labeled(WidgetType::Label, enabled, text));
-    if ui.is_rect_visible(r) {
-        ui.painter().put(r.min, &line);
-    }
+/// For the right mouse button only; the Tab key does not stop here.
+fn click() -> Sense {
+    Sense::click() - Sense::FOCUSABLE
+}
+
+fn offer_copy(resp: &Response, text: &str) {
     if !text.is_empty() {
         resp.right_menu(|ui| {
             if ui.item("Copy").clicked() {
@@ -22,6 +21,113 @@ pub fn cut(ui: &mut Ui, text: &str, font: FontId, color: Color32) -> Response {
             }
         });
     }
+}
+
+fn show(ui: &mut Ui, line: &Line, text: &str, sense: Sense) -> Response {
+    let (r, resp) = ui.allocate_exact_size(line.size(), sense);
+    let enabled = ui.is_enabled();
+    resp.widget_info(|| WidgetInfo::labeled(WidgetType::Label, enabled, text));
+    if ui.is_rect_visible(r) {
+        ui.painter().put(r.min, line);
+    }
+    resp
+}
+
+/// A text. Unless told otherwise it is in the usual font and colour, and broken into lines where there is no more room.
+#[must_use = "it shows with ui.put_text or ui.add"]
+pub struct Label {
+    text: String,
+    font: Option<FontId>,
+    size: Option<f32>,
+    color: Option<Color32>,
+    strong: bool,
+    wrap: bool,
+    sense: Option<Sense>,
+}
+
+impl Label {
+    pub fn new(text: impl Into<String>) -> Label {
+        Label { text: text.into(), font: None, size: None, color: None, strong: false, wrap: false, sense: None }
+    }
+
+    pub fn font(mut self, font: FontId) -> Label {
+        self.font = Some(font);
+        self
+    }
+
+    /// Of the letters.
+    pub fn size(mut self, size: f32) -> Label {
+        self.size = Some(size);
+        self
+    }
+
+    pub fn color(mut self, color: impl Into<Color32>) -> Label {
+        self.color = Some(color.into());
+        self
+    }
+
+    /// Letters that stand out.
+    pub fn strong(mut self) -> Label {
+        self.strong = true;
+        self
+    }
+
+    /// Broken into lines also where the texts around it are not, as beside each other or in a table.
+    pub fn wrap(mut self) -> Label {
+        self.wrap = true;
+        self
+    }
+
+    /// For something else than copying the text.
+    pub fn sense(mut self, sense: Sense) -> Label {
+        self.sense = Some(sense);
+        self
+    }
+}
+
+impl<T: Into<String>> From<T> for Label {
+    fn from(text: T) -> Label {
+        Label::new(text)
+    }
+}
+
+impl Widget for Label {
+    fn ui(self, ui: &mut Ui) -> Response {
+        let mut font = self.font.unwrap_or_else(|| FontSelection::default().resolve(ui.style()));
+        font.size = self.size.unwrap_or(font.size);
+        let v = ui.visuals();
+        let color = self.color.or(self.strong.then(|| v.strong_text_color())).unwrap_or(v.text_color());
+        let room = if self.wrap || ui.wrap_mode() != TextWrapMode::Extend { ui.available_width().max(1.0) } else { 0.0 };
+        // (In a table within something centred, egui puts them at the left. There is none in the app.)
+        let align = ui.layout().horizontal_placement().to_factor();
+        let raised = 1.0 - ui.text_valign().to_factor();
+        let line = Line::new(ui.ctx(), self.text.as_str(), font, color, 0.0, room).placed(ui.ctx(), align, raised);
+        // In a menu or a list there is nothing worth copying.
+        let copy = self.sense.is_none() && !in_menu(ui) && !in_list(ui);
+        let resp = show(ui, &line, &self.text, self.sense.unwrap_or(if copy { click() } else { Sense::hover() }));
+        if copy {
+            offer_copy(&resp, &self.text);
+        }
+        resp
+    }
+}
+
+/// The usual one, in short.
+pub trait Labels {
+    fn put_text(&mut self, text: impl Into<Label>) -> Response;
+}
+
+impl Labels for Ui {
+    fn put_text(&mut self, text: impl Into<Label>) -> Response {
+        self.add(text.into())
+    }
+}
+
+/// As wide as there is room at most, with "…" in place of the rest. A tip shows all of it.
+pub fn cut(ui: &mut Ui, text: &str, font: FontId, color: Color32) -> Response {
+    let (line, cut) = Line::fit(ui.ctx(), text, font, color, ui.available_width(), Keep::Start);
+    let resp = show(ui, &line, text, click());
+    offer_copy(&resp, text);
     if cut {
         resp.tip(text)
     } else {
@@ -35,6 +141,120 @@ mod tests {
     use eframe::egui::{self, pos2, vec2, Context, Event, Id, LayerId, Order, Rect, RichText, ViewportId, ViewportInfo};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
+
+    /// The labels that are not cut: random ones in rows, columns and tables. Their places, letters, and what the mouse and the Tab key do.
+    #[test]
+    fn plain_ones_as_egui() {
+        const TEXTS: [&str; 7] = ["", "PRESET", "Tracks you play for about a minute are listed here by day.", "Été à Zürich – l'été", "漢字かなの長い文、これは", " two \nlines ", "AVAVAVAVAVAVAVAV/AVAVAVAVAV-AVAVAV"];
+        const SIZES: [Option<f32>; 4] = [None, None, Some(6.0), Some(24.0)];
+        const FAMILIES: [Option<&str>; 3] = [None, None, Some("inter-bold")];
+        let (mut letters, mut hovered, mut rows) = (0, 0, 0);
+        for seed in 0..std::env::var("LABEL_SEEDS").map_or(400, |s| s.parse().unwrap()) {
+            let rng = &mut StdRng::seed_from_u64(seed);
+            let both = [Context::default(), Context::default()];
+            let (width, scale) = (rng.gen_range(20.0..400.0f32), [1.0, 1.25, 1.5, 2.0][rng.gen_range(0..4)]);
+            let (dialog, plain, layout, enabled) = (rng.gen(), rng.gen(), rng.gen_range(0..7), rng.gen_range(0..4) != 0);
+            let own = Color32::from_rgb(200, 90, 30);
+            let all: Vec<_> = (0..4).map(|_| (TEXTS[rng.gen_range(0..7)], SIZES[rng.gen_range(0..4)], FAMILIES[rng.gen_range(0..3)], rng.gen_range(0..3) == 0, rng.gen_range(0..4) == 0, rng.gen_range(0..4) == 0)).collect();
+            let mouse = pos2(rng.gen_range(20.0..200.0), rng.gen_range(20.0..150.0));
+            let [a, b] = [0, 1].map(|i| {
+                crate::theme::apply(&both[i]);
+                let mut seen = vec![];
+                let mut drawn = vec![];
+                for step in 0..4 {
+                    let events = match step {
+                        1 => vec![Event::PointerMoved(mouse)],
+                        2 => vec![Event::Key { key: egui::Key::Tab, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() }],
+                        _ => vec![],
+                    };
+                    let input = egui::RawInput {
+                        screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(1500.0, 3000.0))),
+                        viewports: std::iter::once((ViewportId::ROOT, ViewportInfo { native_pixels_per_point: Some(scale), ..Default::default() })).collect(),
+                        time: Some(step as f64),
+                        events,
+                        ..Default::default()
+                    };
+                    seen.clear();
+                    let out = both[i].run(input, |ctx| {
+                        egui::Area::new(Id::new("a")).fixed_pos(pos2(20.0, 20.0)).fade_in(false).show(ctx, |ui| {
+                            ui.set_max_width(width);
+                            if dialog {
+                                crate::ui_kit::apply_style(ui);
+                            }
+                            if plain {
+                                ui.visuals_mut().override_text_color = None;
+                            }
+                            if !enabled {
+                                ui.disable();
+                            }
+                            let one = |ui: &mut Ui, n: usize| {
+                                let (s, size, family, color, strong, wrap) = all[n];
+                                let font = family.map(|f| FontId::new(13.0, egui::FontFamily::Name(f.into())));
+                                if i == 1 {
+                                    let l = Label { font, size, color: color.then_some(own), strong, wrap, ..Label::new(s) };
+                                    return ui.add(l);
+                                }
+                                let mut t = RichText::new(s);
+                                if let Some(f) = font {
+                                    t = t.font(f);
+                                }
+                                if let Some(size) = size {
+                                    t = t.size(size);
+                                }
+                                if color {
+                                    t = t.color(own);
+                                }
+                                if strong {
+                                    t = t.strong();
+                                }
+                                let l = egui::Label::new(t);
+                                ui.add(if wrap { l.wrap() } else { l })
+                            };
+                            let each = |ui: &mut Ui| (0..4).map(|n| one(ui, n)).collect::<Vec<_>>();
+                            seen = match layout {
+                                0 => each(ui),
+                                1 => ui.horizontal(each).inner,
+                                2 => ui.vertical_centered(each).inner,
+                                3 => ui.with_layout(egui::Layout::top_down(egui::Align::Max), each).inner,
+                                4 => ui.horizontal_top(each).inner,
+                                5 => (0..4).map(|n| ui.add_sized([300.0, 22.0], |ui: &mut Ui| one(ui, n))).collect(),
+                                _ => egui::Grid::new("g").show(ui, |ui| {
+                                    (0..4).map(|n| {
+                                        let r = one(ui, n);
+                                        if n % 2 == 1 {
+                                            ui.end_row();
+                                        }
+                                        r
+                                    }).collect()
+                                }).inner,
+                            };
+                        });
+                    });
+                    drawn = crate::c_button::tests::shapes(&both[i], out.shapes, scale).1;
+                }
+                (seen, drawn, both[i].memory(|m| m.focused()))
+            });
+            let what = || format!("seed {seed}, layout {layout}, width {width}, scale {scale}, dialog {dialog}, plain {plain}, {all:?}");
+            assert!(a.2 == b.2, "{:?} {:?} {:?} {}", a.2, b.2, b.0.iter().map(|r| r.id).collect::<Vec<_>>(), what());
+            for (n, (a, b)) in a.0.iter().zip(&b.0).enumerate() {
+                assert!((a.rect.min - b.rect.min).length() < 0.05 && (a.rect.max - b.rect.max).length() < 0.05, "{n}: {:?} {:?} {}", a.rect, b.rect, what());
+                assert!(a.id == b.id && a.hovered() == b.hovered(), "{n}: {}", what());
+                hovered += a.hovered() as usize;
+                rows += (a.rect.height() > 30.0) as usize;
+            }
+            let near = |v: &(i32, i32, [u8; 4]), l: &[(i32, i32, [u8; 4])]| l.iter().any(|w| (v.0 - w.0).abs() <= 2 && (v.1 - w.1).abs() <= 2 && v.2 == w.2);
+            let only = |l: &[(i32, i32, [u8; 4])], o: &[(i32, i32, [u8; 4])]| l.iter().find(|v| !near(v, o)).copied();
+            // (In a layout that is filled, egui spreads the words of all but the last line. The app has only short texts there.)
+            if layout == 5 && a.0.iter().any(|r| r.rect.height() > 22.5) {
+                continue;
+            }
+            let left = [only(&a.1, &b.1), only(&b.1, &a.1)];
+            assert!(left == [None, None], "{left:?} {:?} {}", a.0.iter().map(|r| r.rect).collect::<Vec<_>>(), what());
+            letters += a.1.len() / 4;
+        }
+        println!("{letters} letters, {hovered} hovered, {rows} with more lines");
+        assert!(letters > 20_000 && hovered > 50 && rows > 300);
+    }
 
     /// The labels of egui and these: their places, those after them, and whether a tip shows.
     #[test]

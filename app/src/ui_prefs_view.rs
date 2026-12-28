@@ -1,6 +1,7 @@
 //! Preferences > View (Display Type, Layout, Color) and Audio > Input/Output, laid out by
 //! rekordbox 7.2.19's own item bounds (tree items 13-37 and 44-54) for each mode.
 
+use crate::c_label::Labels;
 use crate::c_tip::Tips;
 use crate::c_menu::Items;
 use crate::app::*;
@@ -443,7 +444,7 @@ fn pair(it: &mut Item, y: f32, title: &str, cur: Option<u16>, chans: u16, taken:
                     first += 2;
                 }
                 if chans <= 2 && dash {
-                    ui.label(crate::ui_kit::text("This device has one stereo output: choose a device with four or more outputs (an audio interface, a controller, or an Aggregate Device made in Audio MIDI Setup).", 11.0).color(DIM));
+                    ui.put_text(crate::ui_kit::text("This device has one stereo output: choose a device with four or more outputs (an audio interface, a controller, or an Aggregate Device made in Audio MIDI Setup).", 11.0).color(DIM));
                 }
             });
         }
@@ -497,7 +498,7 @@ pub fn audio_io(app: &mut App, ui: &mut Ui, mode: Mode, chans: u16, dev: &str) -
                         let yy = 34.0 + 32.0 * side as f32;
                         it.text(64.0, yy, 40.0, 22.0, label, if side == 0 { 16.0 } else { 14.0 }, Just::Left);
                         it.combo(110.0, yy, 340.0, "-", |ui| {
-                            ui.label(crate::ui_kit::text(why, 11.0).color(DIM));
+                            ui.put_text(crate::ui_kit::text(why, 11.0).color(DIM));
                         });
                     }
                     it.no_hint();

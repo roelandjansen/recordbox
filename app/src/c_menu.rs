@@ -126,6 +126,11 @@ fn inside(ui: &Ui) -> Option<(Shared, u32)> {
     DRAWING.with_borrow(|d| d.last().filter(|d| d.layer == ui.layer_id()).map(|d| (d.menu.clone(), d.level)))
 }
 
+/// Is this in one of our menus?
+pub fn in_menu(ui: &Ui) -> bool {
+    inside(ui).is_some()
+}
+
 /// Shows a menu under `title`, which was drawn already, while it is open.
 pub fn under(ui: &Ui, title: &Response, add: impl FnOnce(&mut Ui)) {
     let menu = shared(ui.ctx(), ui.id());

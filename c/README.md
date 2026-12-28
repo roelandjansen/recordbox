@@ -48,7 +48,7 @@ computer, and recovering a change that was cut short. `c_tags.rs` reads the tags
 | `ui/number.[ch]` | numbers in such fields: their text, reading them, steps and dragging |
 | `ui/button.[ch]` | buttons with a text, boxes to tick and radio buttons |
 | `ui/font.[ch]` | font files: sizes, and pictures of letters. `third_party/stb_truetype.h` reads the files |
-| `ui/text.[ch]` | lines of text as triangles, where to cut one that is too long, and the picture with all letters used so far |
+| `ui/text.[ch]` | lines of text as triangles, at the left, in the middle or at the right, where to cut one that is too long, and the picture with all letters used so far |
 | `ui/label.[ch]` | the texts of Preferences, laid out as in rekordbox |
 | `src/rbtool.c` | command-line tool |
 | `src/export_list.[ch]` | the list of `rbtool export` |

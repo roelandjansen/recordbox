@@ -4,6 +4,7 @@
 //! read from the installed rekordbox at run time and never copied. With a track loaded there
 //! is no capture: the timeline follows the spec's numbers and colours.
 
+use crate::c_label::{Label, Labels};
 use crate::c_field::TextField;
 use crate::c_tip::Tips;
 use crate::c_menu::{Items, RightMenu};
@@ -284,7 +285,7 @@ fn project_bar(app: &mut App, ui: &mut Ui, bar: Rect) {
     crate::ui_browser::dropdown(ui, &resp, "edit_recent", |ui| {
         ui.set_min_width(380.0);
         if recent.is_empty() {
-            ui.add_enabled(false, egui::Label::new("No recently used projects"));
+            ui.add_enabled(false, Label::new("No recently used projects"));
         }
         for f in &recent {
             let label = std::path::Path::new(f).file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
@@ -1369,10 +1370,10 @@ fn render_dialog(app: &mut App, ctx: &egui::Context, mut dlg: RenderDlg) -> Opti
     kit::dialog(ctx, "Render Audio").anchor(Align2::CENTER_CENTER, vec2(0.0, -40.0)).order(egui::Order::Foreground).resizable(false).show(ctx, |ui| {
         kit::apply_style(ui);
         ui.set_min_width(520.0);
-        ui.label(egui::RichText::new("Render Audio").font(kit::inter_bold(em(22.0))).color(WHITE));
+        ui.put_text(Label::new("Render Audio").font(kit::inter_bold(em(22.0))).color(WHITE));
         ui.add_space(10.0);
         let label = |ui: &mut Ui, s: &str| {
-            ui.add_sized([150.0, 22.0], egui::Label::new(kit::text(s, em(16.0)).color(hex(0xC8C8C8))).halign(egui::Align::LEFT));
+            ui.add_sized([150.0, 22.0], kit::text(s, em(16.0)).color(hex(0xC8C8C8)));
         };
         egui::Grid::new("edit_render_grid").num_columns(2).spacing(vec2(10.0, 8.0)).show(ui, |ui| {
             label(ui, "Track");
@@ -1443,7 +1444,7 @@ fn render_dialog(app: &mut App, ctx: &egui::Context, mut dlg: RenderDlg) -> Opti
         ui.add_space(8.0);
         kit::checkbox(ui, &mut app.prefs.edit.render_show, "Show track in collection after render");
         ui.add_space(6.0);
-        ui.label(kit::text("Note: It may take longer to render audio files in the EDIT mode.", 11.5).color(hex(0x969696)));
+        ui.put_text(kit::text("Note: It may take longer to render audio files in the EDIT mode.", 11.5).color(hex(0x969696)));
         ui.add_space(14.0);
         ui.horizontal(|ui| {
             ui.add_space((ui.available_width() - 208.0).max(0.0) / 2.0);

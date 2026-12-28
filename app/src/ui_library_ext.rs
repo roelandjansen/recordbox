@@ -2,6 +2,7 @@
 //! Track Filter, the docked Information window, Missing File Manager, Histories, Tag List,
 //! Matching, Related Tracks lists, the Playlist Palette and the iTunes / rekordbox xml sources.
 
+use crate::c_label::{Label, Labels};
 use crate::c_button::{Button, Buttons, Tick};
 use crate::c_field::{NumberField, TextField};
 use crate::c_tip::Tips;
@@ -15,7 +16,7 @@ use crate::theme::*;
 use crate::ui_browser::{list_font, tree_row, TreeIcon, ROW_H};
 use crate::ui_player::star;
 use eframe::egui;
-use egui::{pos2, vec2, Align2, Color32, FontId, Rect, RichText, Sense, Stroke, Ui};
+use egui::{pos2, vec2, Align2, Color32, FontId, Rect, Sense, Stroke, Ui};
 use std::collections::HashSet;
 
 // ------------------------------------------------------------------------------------ icons
@@ -336,7 +337,7 @@ pub fn filter_bar(app: &mut App, ui: &mut Ui) {
     if s.changed() {
         f.bpm_on = f.bpm > 0.0;
     }
-    ui.label(RichText::new(format!("±{}%", f.bpm_pct as i32)).size(11.0).color(if f.bpm_on { WHITE } else { DIM2 }));
+    ui.put_text(Label::new(format!("±{}%", f.bpm_pct as i32)).size(11.0).color(if f.bpm_on { WHITE } else { DIM2 }));
     // Take BPM and KEY from the loaded track.
     let src = app.deck.track.and_then(|id| app.track(id)).map(|t| (t.bpm, t.key));
     let mb = ui.add_enabled(src.is_some(), Button::new("MASTER").size(9.5).min_size(vec2(0.0, 16.0)));
@@ -439,7 +440,7 @@ pub fn filter_bar(app: &mut App, ui: &mut Ui) {
         egui::ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
             let cats: Vec<MyTag> = app.mytags.iter().filter(|t| t.parent == 0).cloned().collect();
             for c in cats {
-                ui.label(RichText::new(&c.name).size(11.0).color(DIM2).strong());
+                ui.put_text(Label::new(&c.name).size(11.0).color(DIM2).strong());
                 let tags: Vec<MyTag> = app.mytags.iter().filter(|t| t.parent == c.id).cloned().collect();
                 for tg in tags {
                     let mut on = app.filter_tags.contains(&tg.id);
@@ -484,7 +485,7 @@ pub fn add_to_playlist_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
             }
         }
         if depth > 0 && !app.nodes.iter().any(|n| n.parent == parent && n.kind != NodeKind::Smart) {
-            ui.label(RichText::new("(empty)").color(DIM));
+            ui.put_text(Label::new("(empty)").color(DIM));
         }
         ui.separator();
         if ui.item("Create New Playlist").clicked() {
@@ -509,7 +510,7 @@ fn check_item(ui: &mut Ui, on: bool, label: &str) -> egui::Response {
 /// rekordbox has no item for, come after the last separator.
 pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
     if sel.is_empty() {
-        ui.label(RichText::new("No track selected").color(DIM));
+        ui.put_text(Label::new("No track selected").color(DIM));
         return;
     }
     let one = sel.len() == 1;
@@ -1065,7 +1066,7 @@ pub fn palette_bar(app: &mut App, ui: &mut Ui, r: Rect, drop: &mut Vec<(Rect, i6
             egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
                 let pls: Vec<(i64, String)> = app.nodes.iter().filter(|n| n.kind == NodeKind::Playlist).map(|n| (n.id, n.name.clone())).collect();
                 if pls.is_empty() {
-                    ui.label(RichText::new("No playlists yet").color(DIM));
+                    ui.put_text(Label::new("No playlists yet").color(DIM));
                 }
                 for (id, name) in pls {
                     if ui.item_on(false, name).clicked() {
@@ -1189,7 +1190,7 @@ pub fn history_tree(app: &mut App, ui: &mut Ui) {
         }
         if !have && !any_dev {
             ui.add_space(8.0);
-            ui.label(RichText::new("Tracks you play for about a minute are listed here by day. Histories saved by CDJ/XDJ players appear when their USB drive is connected.").size(11.0).color(DIM));
+            ui.put_text(Label::new("Tracks you play for about a minute are listed here by day. Histories saved by CDJ/XDJ players appear when their USB drive is connected.").size(11.0).color(DIM));
         }
     });
 }
@@ -1247,8 +1248,8 @@ pub fn related_panel(app: &mut App, ui: &mut Ui) {
     let src = app.related_source();
     let src_name = src.and_then(|id| app.track(id)).map(|t| t.display_title());
     if app.view == View::Matching {
-        ui.label(RichText::new("Matching").size(12.0).color(WHITE));
-        ui.label(RichText::new(match &src_name {
+        ui.put_text(Label::new("Matching").size(12.0).color(WHITE));
+        ui.put_text(Label::new(match &src_name {
             Some(n) => format!("Good matches of \"{n}\"."),
             None => "Load or select a track to see its good matches.".to_string(),
         }).size(11.0).color(DIM2));
@@ -1263,7 +1264,7 @@ pub fn related_panel(app: &mut App, ui: &mut Ui) {
             }
         }
         ui.add_space(4.0);
-        ui.label(RichText::new("To register a match: load a track, right-click another track and choose Matching, or drag tracks onto this panel.").size(10.5).color(DIM));
+        ui.put_text(Label::new("To register a match: load a track, right-click another track and choose Matching, or drag tracks onto this panel.").size(10.5).color(DIM));
         return;
     }
     // Criteria.
@@ -1275,7 +1276,7 @@ pub fn related_panel(app: &mut App, ui: &mut Ui) {
     }
     if !app.ext.criteria_open {
         ui.add_space(4.0);
-        ui.label(RichText::new(match &src_name {
+        ui.put_text(Label::new(match &src_name {
             Some(n) => format!("\"Related tracks\" of \"{n}\" is displayed."),
             None => "Load or select a track.".to_string(),
         }).size(10.5).color(DIM));
@@ -1295,7 +1296,7 @@ pub fn related_criteria(app: &mut App, ui: &mut Ui) {
     let before = app.prefs.related.clone();
     let r = &mut app.prefs.related;
     ui.add_space(2.0);
-    ui.label(RichText::new("Key").size(12.0).color(WHITE));
+    ui.put_text(Label::new("Key").size(12.0).color(WHITE));
     crate::c_list::Field::new("rel_key").width(180.0).selected_text(["Off", "Same Key", "Related key 1", "Related key 2", "Related key 3"][r.key as usize % 5]).show_ui(ui, |ui| {
         for (i, n) in ["Off", "Same Key", "Related key 1", "Related key 2", "Related key 3"].iter().enumerate() {
             ui.pick(&mut r.key, i as u8, *n);
@@ -1306,7 +1307,7 @@ pub fn related_criteria(app: &mut App, ui: &mut Ui) {
         ui.add(Tick::new(&mut r.bpm, "BPM within ±").size(12.0));
         ui.add(NumberField::new(&mut r.bpm_pct, 1.0..=50.0).speed(0.5).suffix("%"));
     });
-    ui.label(RichText::new("Including double/half").size(10.5).color(DIM));
+    ui.put_text(Label::new("Including double/half").size(10.5).color(DIM));
     ui.add(Tick::new(&mut r.genre, "Genre").size(12.0));
     ui.add(Tick::new(&mut r.artist, "Same artist").size(12.0));
     ui.add(Tick::new(&mut r.label, "Label").size(12.0));
@@ -1385,14 +1386,14 @@ pub fn source_tree(app: &mut App, ui: &mut Ui, kind: u8) {
         ui.add_space(8.0);
         ui.horizontal(|ui| {
             ui.spinner();
-            ui.label(RichText::new(if kind == SRC_ITUNES { "Loading iTunes Library." } else { "Loading XML library" }).size(11.5).color(DIM2));
+            ui.put_text(Label::new(if kind == SRC_ITUNES { "Loading iTunes Library." } else { "Loading XML library" }).size(11.5).color(DIM2));
         });
         return;
     }
     let Some(lib) = lib else {
         ui.add_space(8.0);
         if let Some(e) = error {
-            ui.label(RichText::new(e).size(11.0).color(CAUTION_TX));
+            ui.put_text(Label::new(e).size(11.0).color(CAUTION_TX));
             ui.add_space(4.0);
         }
         // Load on its own when there is a file to read.
@@ -1412,7 +1413,7 @@ pub fn source_tree(app: &mut App, ui: &mut Ui, kind: u8) {
                 choose_source_file(app, kind);
             }
             ui.add_space(4.0);
-            ui.label(RichText::new("Choose a collection exported in xml format to browse its tracks and playlists here.").size(10.5).color(DIM));
+            ui.put_text(Label::new("Choose a collection exported in xml format to browse its tracks and playlists here.").size(10.5).color(DIM));
         }
         return;
     };
@@ -1638,7 +1639,7 @@ fn common_text(app: &App, ids: &[i64], col: Col) -> Option<String> {
 /// One editable field of the Information window. With several tracks the field is blank when
 /// their values differ; what is typed is applied to all of them.
 fn info_field(app: &mut App, ui: &mut Ui, label: &str, col: Col, ids: &[i64], width: f32) {
-    ui.label(RichText::new(label).size(11.0).color(DIM2));
+    ui.put_text(Label::new(label).size(11.0).color(DIM2));
     let common = common_text(app, ids, col);
     let editing = matches!(&app.ext.info_edit, Some((c, _)) if *c == col);
     let mut s = if editing { app.ext.info_edit.as_ref().unwrap().1.clone() } else { common.clone().unwrap_or_default() };
@@ -1679,7 +1680,7 @@ fn commit_info(app: &mut App, ids: &[i64], col: Col, text: &str) {
 }
 
 fn info_readonly(ui: &mut Ui, label: &str, value: String) {
-    ui.label(RichText::new(label).size(11.0).color(DIM2));
+    ui.put_text(Label::new(label).size(11.0).color(DIM2));
     crate::c_label::cut(ui, &value, FontId::proportional(11.5), TEXT.c());
     ui.end_row();
 }
@@ -1886,7 +1887,7 @@ pub fn info_panel(app: &mut App, ui: &mut Ui, r: Rect) {
                         info_field(app, ui, label, col, &ids, field_w);
                     }
                     // Rating
-                    ui.label(RichText::new("Rating").size(11.0).color(DIM2));
+                    ui.put_text(Label::new("Rating").size(11.0).color(DIM2));
                     let rating = common_of(app, &ids, |t| t.rating);
                     let (sr, sresp) = ui.allocate_exact_size(vec2(5.0 * 15.5 + 4.0, 16.0), Sense::click());
                     for s in 1..=5u8 {
@@ -1907,7 +1908,7 @@ pub fn info_panel(app: &mut App, ui: &mut Ui, r: Rect) {
                     }
                     ui.end_row();
                     // Colour
-                    ui.label(RichText::new("Color").size(11.0).color(DIM2));
+                    ui.put_text(Label::new("Color").size(11.0).color(DIM2));
                     let color = common_of(app, &ids, |t| t.color);
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 2.0;
@@ -1989,7 +1990,7 @@ pub fn info_panel(app: &mut App, ui: &mut Ui, r: Rect) {
                     }
                 });
                 ui.add_space(4.0);
-                ui.label(RichText::new("Artwork is kept in the recordbox library; the music files are not changed.").size(10.5).color(DIM));
+                ui.put_text(Label::new("Artwork is kept in the recordbox library; the music files are not changed.").size(10.5).color(DIM));
             }
         }
     });
@@ -2240,7 +2241,7 @@ fn search_folders_menu(app: &mut App, ui: &mut Ui) {
     ui.menu("Auto Relocate Search Folders", |ui| {
         let folders = app.prefs.relocate_folders.clone();
         if folders.is_empty() {
-            ui.label(RichText::new("none").size(11.0).color(DIM));
+            ui.put_text(Label::new("none").size(11.0).color(DIM));
         }
         for (i, f) in folders.iter().enumerate() {
             ui.horizontal(|ui| {
@@ -2248,7 +2249,7 @@ fn search_folders_menu(app: &mut App, ui: &mut Ui) {
                     app.prefs.relocate_folders.remove(i);
                     app.save_prefs();
                 }
-                ui.label(RichText::new(f).size(11.0).color(if std::path::Path::new(f).is_dir() { TEXT.c() } else { CAUTION_TX }));
+                ui.put_text(Label::new(f).size(11.0).color(if std::path::Path::new(f).is_dir() { TEXT.c() } else { CAUTION_TX }));
             });
         }
         if ui.item("Add Folder…").clicked() {
