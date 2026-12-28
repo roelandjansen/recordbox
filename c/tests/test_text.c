@@ -143,6 +143,49 @@ static void test_wrap(struct text *t, int f)
 	}
 }
 
+static void test_fit(struct text *t, int f)
+{
+	static const char s[] = "/home/someone/\xc3\xa9\xc3\xa9n long folder/with \xf0\x9f\x8e\xb5 music";
+	static const char bad[] = "ab\x80\x80\x80\x80\x80\xc3\xf0\x9f";
+	const struct text_style style = { .family = f, .size = 12 };
+	const size_t length = sizeof(s) - 1;
+	const float all = text_extent(t, 1, &style, s, length).x;
+	size_t before[2] = { 0, 0 };
+	struct text_part p;
+
+	for (float room = 0; room < all + 20; room += 0.7f) {
+		for (int keep = TEXT_KEEP_START; keep <= TEXT_KEEP_END; keep++) {
+			char shown[sizeof(s) + 3];
+			size_t n;
+
+			p = text_fit(t, 1, &style, s, length, room, (enum text_keep)keep);
+			n = p.to - p.from;
+			CHECK(p.from <= p.to && p.to <= length && n >= before[keep]);
+			CHECK(p.cut == (n < length) && (keep == TEXT_KEEP_START ? p.from == 0 : p.to == length));
+			CHECK(p.from == length || ((uint8_t)s[p.from] & 0xc0) != 0x80);
+			CHECK(p.to == length || ((uint8_t)s[p.to] & 0xc0) != 0x80);
+			before[keep] = n;
+			if (!p.cut || n == 0)
+				continue;
+			memcpy(shown + (keep == TEXT_KEEP_END ? 3 : 0), s + p.from, n);
+			memcpy(shown + (keep == TEXT_KEEP_END ? 0 : n), "\xe2\x80\xa6", 3);
+			CHECK(text_extent(t, 1, &style, shown, n + 3).x <= room + (keep == TEXT_KEEP_START ? 1.04f : 2));
+		}
+	}
+	CHECK(before[0] == length && before[1] == length);
+
+	p = text_fit(t, 1, &style, "one\ntwo", 7, 1000, TEXT_KEEP_START);
+	CHECK(p.from == 0 && p.to == 3 && p.cut);
+	p = text_fit(t, 1, &style, "", 0, 10, TEXT_KEEP_START);
+	CHECK(p.from == 0 && p.to == 0 && !p.cut);
+	for (float room = -5; room < 100; room += 0.9f) {
+		for (int keep = TEXT_KEEP_START; keep <= TEXT_KEEP_END; keep++) {
+			p = text_fit(t, 1, &style, bad, sizeof(bad) - 1, room, (enum text_keep)keep);
+			CHECK(p.from <= p.to && p.to <= sizeof(bad) - 1);
+		}
+	}
+}
+
 static void test_nearly_full(struct text *t, int f)
 {
 	bool restarted = false;
@@ -178,6 +221,7 @@ int main(int argc, char **argv)
 	test_broken(t, f);
 	test_picture(t, f);
 	test_wrap(t, f);
+	test_fit(t, f);
 	test_nearly_full(t, f);
 	text_free(t);
 	free(data);

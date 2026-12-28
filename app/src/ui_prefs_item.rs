@@ -14,6 +14,7 @@
 //! width its label's text has in the regular face (`ToolTipComponent::setLeftPositionByLabel`
 //! 0x101898e48) and its 14 x 11.6 pt image 3 pt further in.
 
+use crate::c_text::{Keep, Line};
 use crate::c_tip::Tips;
 use crate::c_menu::Items;
 use crate::prefs_font as pf;
@@ -308,34 +309,29 @@ impl Item<'_> {
         let id = self.id();
         self.note("combo", value, r);
         // A value wider than the field is cut at its end.
-        let mut shown = value.to_string();
-        if pf::width(self.ui, &shown, 16.0, true) > w - 34.0 {
-            while shown.chars().count() > 1 && pf::width(self.ui, &format!("{shown}…"), 16.0, true) > w - 34.0 {
-                shown.pop();
-            }
-            shown.push('…');
-        }
-        let value = shown.as_str();
+        let (shown, cut) = Line::fit(self.ui.ctx(), value, pf::pref_bold(16.0), WHITE.c(), w - 34.0, Keep::Start);
+        let all = value;
+        let value = shown.text();
         let en = self.en;
         let hint = self.hint.clone();
         let mut child = self.ui.new_child(egui::UiBuilder::new().max_rect(r).layout(egui::Layout::left_to_right(egui::Align::Center)));
         child.spacing_mut().interact_size.y = 22.0;
         child.spacing_mut().button_padding = vec2(6.5, 2.0);
-        if en {
-            let resp = kit::combo(id, w, value, 14.0).show_ui(&mut child, add);
-            if let Some(h) = hint.filter(|h| !h.is_empty()) {
-                resp.tip(h);
-            }
+        let mut resp = if en {
+            kit::combo(id, w, value, 14.0).show_ui(&mut child, add)
         } else {
             // As rekordbox shows a disabled dropdown: the value at half strength, the arrow at 0.2.
-            let resp = crate::c_list::Field::new(id).width(w).selected_text(value).font(pf::pref_bold(16.0), gy(0x878787).into()).arrow(crate::c_list::Arrow::HookDim).show_ui(&mut child, |ui| {
+            crate::c_list::Field::new(id).width(w).selected_text(value).font(pf::pref_bold(16.0), gy(0x878787).into()).arrow(crate::c_list::Arrow::HookDim).show_ui(&mut child, |ui| {
                 if let Some(h) = &hint {
                     ui.label(kit::text(h.as_str(), 12.0).color(DIM));
                 }
-            });
-            if let Some(h) = hint.filter(|h| !h.is_empty()) {
-                resp.tip(h);
-            }
+            })
+        };
+        if let Some(h) = hint.filter(|h| !h.is_empty()) {
+            resp = resp.tip(h);
+        }
+        if cut {
+            resp.tip(all);
         }
     }
 

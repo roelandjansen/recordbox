@@ -643,3 +643,80 @@ float text_line_height(const struct text *t, float scale, const struct text_styl
 		return 0;
 	return size_of(t, t->families[style->family].faces[0], scale, style->size).height;
 }
+
+//
+// Cut to the room
+//
+
+#define DOTS "\xe2\x80\xa6"
+
+// The room that the dots take after this letter, or alone: with their distance to it.
+static float dots_after(struct text *t, float scale, const struct text_style *style, const char *letter, size_t length)
+{
+	struct text_column c[8] = { { 0, 0 } };
+	char s[8];
+	size_t count = 0;
+
+	if (length + 3 > sizeof(s))
+		length = 0;
+	memcpy(s, letter, length);
+	memcpy(s + length, DOTS, 3);
+	for (size_t i = 0; i < length + 3; count++)
+		next_code(s, length + 3, &i);
+	text_columns(t, scale, style, s, length + 3, c);
+	if (count < 2)
+		return c[0].width;
+	return c[count - 1].x + c[count - 1].width - to_pixel(c[count - 2].x + c[count - 2].width, scale);
+}
+
+struct text_part text_fit(struct text *t, float scale, const struct text_style *style, const char *s, size_t length, float room,
+	enum text_keep keep)
+{
+	const float most = roundf(room) + 0.5f;	// as for lines that are broken
+	const char *line_end = length ? memchr(s, '\n', length) : NULL;
+	const size_t line = line_end ? (size_t)(line_end - s) : length;
+	struct text_part part = { 0, line, line < length };
+	struct text_column *columns;
+	size_t *starts;			// of the letters
+	size_t count = 0;
+	float end;
+
+	if (line == 0 || !known(t, style->family) || !(scale > 0) || !(style->size > 0))
+		return part;
+	columns = malloc(line * sizeof(*columns));
+	starts = malloc(line * sizeof(*starts));
+	if (!columns || !starts) {
+		free(columns);
+		free(starts);
+		return part;
+	}
+	text_columns(t, scale, style, s, line, columns);
+	for (size_t i = 0; i < line; count++) {
+		starts[count] = i;
+		next_code(s, line, &i);
+	}
+	end = columns[count - 1].x + columns[count - 1].width;
+	part.cut = part.cut || end > most;
+
+	if (part.cut && keep == TEXT_KEEP_START) {
+		// Letters go until the dots fit after the last one.
+		for (; count > 0; count--) {
+			const struct text_column *last = &columns[count - 1];
+			const size_t from = starts[count - 1];
+
+			if (last->x + last->width <= most && to_pixel(last->x + last->width, scale) + dots_after(t, scale, style, s + from, part.to - from) <= most)
+				break;
+			part.to = from;
+		}
+	} else if (part.cut) {
+		const float dots = dots_after(t, scale, style, "", 0);
+		size_t first = 0;
+
+		while (first < count && dots + end - columns[first].x > most)
+			first++;
+		part.from = first < count ? starts[first] : line;
+	}
+	free(columns);
+	free(starts);
+	return part;
+}

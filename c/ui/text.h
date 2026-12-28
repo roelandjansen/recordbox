@@ -74,3 +74,22 @@ void text_shown(struct text *t);
 
 // The height of a line as the font has it, which text_extent rounds to whole pixels.
 float text_line_height(const struct text *t, float scale, const struct text_style *style);
+
+//
+// A text that is cut to the room for it, with "…" in place of the rest
+//
+
+enum text_keep {
+	TEXT_KEEP_START,
+	TEXT_KEEP_END,			// for paths: the folder itself is at the end
+};
+
+// The bytes that stay; the rest is what "…" stands for. All of it, and not cut: it fits. Only one line stays.
+struct text_part {
+	size_t from;
+	size_t to;
+	bool cut;
+};
+
+struct text_part text_fit(struct text *t, float scale, const struct text_style *style, const char *s, size_t length, float room,
+	enum text_keep keep);
