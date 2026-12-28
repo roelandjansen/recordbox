@@ -61,7 +61,22 @@ static struct panel_use react(void *data, uint32_t id, struct rect r, uint32_t s
 	s->controls++;
 	if (s->use && on)
 		return *s->use;
-	return (struct panel_use){ .hovered = on, .clicked = on && (senses & REACT_CLICK) };
+	return (struct panel_use){ .hovered = on, .pressed = on, .clicked = on && (senses & REACT_CLICK) };
+}
+
+static inline float ease(void *data, uint32_t id, enum panel_ease how, bool on)
+{
+	(void)data;
+	(void)id;
+	(void)how;
+	return on ? 1 : 0;
+}
+
+static inline bool mouse_in(void *data, struct rect r)
+{
+	const struct point at = ((struct seen *)data)->click;
+
+	return at.x >= r.x0 && at.x <= r.x1 && at.y >= r.y0 && at.y <= r.y1;
 }
 
 static void tip(void *data, uint32_t id, const char *text, size_t length)

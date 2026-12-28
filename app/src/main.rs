@@ -32,6 +32,7 @@ mod c_react;
 mod c_recorder;
 mod c_slider;
 mod c_text;
+mod c_strip;
 mod c_tiles;
 mod c_tip;
 mod c_waveform;

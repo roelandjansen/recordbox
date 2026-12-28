@@ -56,7 +56,8 @@ computer, and recovering a change that was cut short. `c_tags.rs` reads the tags
 | `ui/menubar.[ch]` | the titles of the menus |
 | `ui/icons.[ch]` | the icons of the tiles beside the browser |
 | `ui/tiles.[ch]` | those tiles: the sources, and the windows beside the list |
-| `ui/marks.[ch]` | small signs: arrows, the gear, layouts, and the round knob |
+| `ui/strip.[ch]` | the strip below the waveform of the player: hot cues, memory cues and loops |
+| `ui/marks.[ch]` | small signs: arrows, crosses, the gear, layouts, and the round knob |
 | `ui/font.[ch]` | font files: sizes, and pictures of letters. `third_party/stb_truetype.h` reads the files |
 | `ui/text.[ch]` | lines of text as triangles, at the left, in the middle or at the right, where to cut one that is too long, and the picture with all letters used so far |
 | `ui/label.[ch]` | the texts of Preferences, laid out as in rekordbox |

@@ -93,6 +93,7 @@ scrolling are the ones we would miss.
    The third is the strip with which one records (`c/ui/recorder.h`, `app/src/c_recorder.rs`), in EXPORT and PERFORMANCE.
    The fourth is the titles of the menus at the top (`c/ui/menubar.h`, `app/src/c_menubar.rs`). What is in the menus is still in `app/src/menus.rs`.
    The fifth is the columns of tiles beside the browser and in the sub-browser (`c/ui/tiles.h`, `app/src/c_tiles.rs`), with their icons in `c/ui/icons.h`.
+   The sixth is the strip below the waveform of the player in EXPORT (`c/ui/strip.h`, `app/src/c_strip.rs`): its tabs, and CUE/LOOP with the hot cues, the memory cues and the loops. The program opens the menu of a hot cue and the two lists. To do: what the tab GRID shows, and the stems.
 4. **When no panel uses egui,** it goes, with eframe and winit.
 
 As with the library, each step can be merged on its own, and we can stop after any of them.
