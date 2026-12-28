@@ -23,7 +23,7 @@ static void check(bool ok, const char *what, int line)
 	}
 }
 
-static uint8_t *read_file(const char *path)
+static inline uint8_t *read_file(const char *path)
 {
 	FILE *f = fopen(path, "rb");
 	uint8_t *data = NULL;
@@ -84,7 +84,7 @@ static void wrote(void *data, struct rect r, struct color color, const char *tex
 }
 
 // After a panel was shown in r: whether its parts are in order, and all is in its place. Then forgets the drawing.
-static void check_panel(struct panel *p, struct rect r, uint32_t last_picture)
+static inline void check_panel(struct panel *p, struct rect r, uint32_t last_picture)
 {
 	uint32_t from = 0;
 

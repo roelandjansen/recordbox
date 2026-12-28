@@ -45,6 +45,9 @@ void paint_circle(const struct paint *p, struct point center, float radius, stru
 // With an edge around it, outside of `radius`.
 void paint_disc(const struct paint *p, struct point center, float radius, struct color fill, float width, struct color edge);
 
+// For small ones: epaint uses more points for one that is more than some 140 pixels wide.
+void paint_ellipse(const struct paint *p, struct point center, struct point radius, struct color fill);
+
 // Without bends inwards.
 void paint_polygon(const struct paint *p, const struct point *points, size_t count, struct color fill);
 

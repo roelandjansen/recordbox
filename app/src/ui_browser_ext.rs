@@ -346,7 +346,7 @@ pub fn related_window(app: &mut App, ui: &mut Ui, r: Rect, which: usize) {
     let tresp = ui.interact(Rect::from_min_max(tile.min, pos2(right - 62.0, tile.max.y)), ui.id().with(("relwin_tile", which)), Sense::click());
     if which == 0 {
         p.rect_filled(tile, 2.0, crate::ui_feel::hl(&tresp, BTN.c(), gy(0x3A3A3A)));
-        crate::icons_src::related(&p, tile, WHITE.c(), BTN.c());
+        crate::c_marks::related(&p, tile, WHITE.c(), BTN.c());
         let name = app.prefs.related_lists.get(app.prefs.related_sel).map(|x| x.name.clone()).unwrap_or_else(|| "Related Tracks".into());
         p.with_clip_rect(Rect::from_min_max(pos2(l, t), pos2(right - 62.0, t + 26.0))).write(pos2(l + 30.5, t + 13.0), Align2::LEFT_CENTER, name, rb(SUB_NAME_FONT), WHITE.c());
         p.rect_filled(Rect::from_min_max(pos2(right - 60.0, t), pos2(right - 59.0, t + 26.0)), 0.0, BG);
@@ -937,7 +937,6 @@ fn swap_state(app: &mut App, s: &mut SubState) {
 /// 259 pt under the browser), and track list from 5 pt further. Tracks drag from it onto
 /// playlists of either tree and into the main list's playlist; double-click loads.
 pub fn sub_browser(app: &mut App, ui: &mut Ui, r: Rect, drop: &mut Vec<(Rect, i64)>) {
-    use crate::icons_src as src;
     let below = app.prefs.bx.sub_horizontal;
     let p = ui.painter().with_clip_rect(r.intersect(ui.clip_rect()));
     p.rect_filled(r, 0.0, BG);
@@ -975,47 +974,10 @@ pub fn sub_browser(app: &mut App, ui: &mut Ui, r: Rect, drop: &mut Vec<(Rect, i6
         }
         app.set_view(v);
     }
-    // Source strip: 18 pt tiles centred 14 pt in on a 20 pt pitch from 12 pt down.
-    let tiles: [(src::SrcIcon, Option<SideMode>, &str); 6] = [
-        (src::collection, Some(SideMode::Collection), "Collection"),
-        (src::playlist, Some(SideMode::Playlists), "Playlists"),
-        (src::itunes, Some(SideMode::Itunes), "iTunes"),
-        (src::device, Some(SideMode::Devices), "Devices"),
-        (src::history, Some(SideMode::History), "Histories"),
-        (src::recording, Some(SideMode::Recordings), "Recordings"),
-    ];
-    for (i, (draw, mode, name)) in tiles.iter().enumerate() {
-        let rr = Rect::from_center_size(pos2(r.min.x + 14.5, r.min.y + 12.0 + i as f32 * 20.0), vec2(18.0, 18.0));
-        let on = *mode == Some(app.side);
-        let resp = ui.interact(rr, ui.id().with(("sub_side", i)), Sense::click());
-        // (A selected row keeps rekordbox's fixed blue and white text in Light: `ListViewer::findTextColour`.)
-        let _sel_dark = crate::theme::dark_scope(on);
-        let bg = if on {
-            p.rect_filled(Rect::from_min_max(pos2(r.min.x, rr.min.y), pos2(r.min.x + 2.0, rr.max.y)), 0.0, ROW_SEL);
-            p.rect_filled(rr, 1.5, ROW_SEL);
-            p.rect_stroke(rr, 1.5, Stroke::new(1.0_f32, WHITE), egui::StrokeKind::Inside);
-            ROW_SEL.c()
-        } else {
-            src::tile_t(&p, rr, false, crate::ui_feel::hover(&resp), mode.is_some(), BG2.c())
-        };
-        draw(&p, rr, if mode.is_none() { gy(0x4A4A4A) } else { WHITE.c() }, bg);
-        let resp = if app.prefs.tooltips { resp.tip(*name) } else { resp };
-        if resp.clicked() {
-            if let Some(m) = *mode {
-                app.side = m;
-                match m {
-                    SideMode::Collection => app.set_view(View::Collection),
-                    SideMode::Devices => {
-                        app.scan_devices();
-                        app.set_view(View::Device { root: String::new(), node: None });
-                    }
-                    SideMode::History => app.set_view(View::History(0)),
-                    SideMode::Itunes => app.set_view(View::Source { kind: crate::library_ext::SRC_ITUNES, node: String::new() }),
-                    SideMode::Recordings => app.set_view(View::Explorer(crate::ui_rec::rec_dir(&app.prefs.rec).to_string_lossy().to_string())),
-                    _ => {}
-                }
-            }
-        }
+    {
+        let mut strip = ui.new_child(egui::UiBuilder::new().max_rect(r).id_salt("sub_sources"));
+        strip.set_clip_rect(p.clip_rect());
+        crate::c_tiles::sub_sources(app, &strip, r);
     }
     // Tree pane.
     let inner = if app.side == SideMode::Collection {

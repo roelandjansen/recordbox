@@ -1,7 +1,7 @@
 //! The small signs of the header and the players, from the C library (c/ui/marks.h).
 
-use crate::c_controls::{with_mesh, Paint, Point};
-use eframe::egui::{Color32, Painter, Pos2, Shape};
+use crate::c_controls::{area, with_mesh, Area, Paint, Point};
+use eframe::egui::{Color32, Painter, Pos2, Rect, Shape};
 
 #[repr(C)]
 struct Knob {
@@ -19,6 +19,7 @@ extern "C" {
     fn mark_layout(p: *const Paint, at: Point, layout: u32, color: Color32);
     fn mark_decks(p: *const Paint, at: Point, decks: u32, color: Color32);
     fn mark_knob(p: *const Paint, at: Point, k: *const Knob);
+    fn icon_draw(p: *const Paint, r: Area, icon: u32, color: Color32, back: Color32);
 }
 
 // SAFETY, for all calls of C here: the mesh and the knob live until they return.
@@ -56,11 +57,17 @@ pub fn knob(p: &Painter, at: Pos2, radius: f32, thick: f32, value: f32, ring: Co
     draw(p, at, |p, at| unsafe { mark_knob(p, at, &Knob { radius, thick, value, ring, fill, pointer }) });
 }
 
+/// The icon of Related Tracks (c/ui/icons.h), as large as fits in `r`. `back` is behind it.
+pub fn related(p: &Painter, r: Rect, color: Color32, back: Color32) {
+    const RELATED: u32 = 2;
+    draw(p, r.min, |p, _| unsafe { icon_draw(p, area(r), RELATED, color, back) });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::c_button::tests::shapes;
-    use eframe::egui::{self, pos2, vec2, Context, Rect, Stroke, ViewportId, ViewportInfo};
+    use eframe::egui::{self, pos2, vec2, Context, Stroke, ViewportId, ViewportInfo};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 

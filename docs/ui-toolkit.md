@@ -92,6 +92,7 @@ scrolling are the ones we would miss.
    The row at the top is the second (`c/ui/header.h`, `app/src/c_header.rs`), in EXPORT, PERFORMANCE and EDIT: the mode, the layout, the tiles that show and hide panels, the volume, the levels and the clock. The program still opens the two lists. Its signs, such as the gear, the arrows and the knob, are in `c/ui/marks.h`, and the players use them too. The same kind of test compares it. New is that all its tips go when "Show Tooltips" is off in Preferences; before, only some did.
    The third is the strip with which one records (`c/ui/recorder.h`, `app/src/c_recorder.rs`), in EXPORT and PERFORMANCE.
    The fourth is the titles of the menus at the top (`c/ui/menubar.h`, `app/src/c_menubar.rs`). What is in the menus is still in `app/src/menus.rs`.
+   The fifth is the columns of tiles beside the browser and in the sub-browser (`c/ui/tiles.h`, `app/src/c_tiles.rs`), with their icons in `c/ui/icons.h`.
 4. **When no panel uses egui,** it goes, with eframe and winit.
 
 As with the library, each step can be merged on its own, and we can stop after any of them.
