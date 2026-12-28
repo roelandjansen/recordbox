@@ -30,11 +30,6 @@ const MSG_COMPLETE: &str = "Recording completed. The recorded file has been save
 const MSG_NO_FOLDER: &str = "Invalid operation. To retrieve, set location to save the recorded file in [Preferences].";
 const MSG_CANNOT_SAVE: &str = "Recording stopped. Recorded file cannot be saved.";
 const MSG_DISK_FULL: &str = "Recording stopped. Disk full.";
-const TIP_SOURCE: &str = "Recording source:\nSelect a channel to be recorded.";
-const TIP_KNOB: &str = "Recording Level knob:\nAdjust recording level.";
-const TIP_METER: &str = "Recording Level Indicator:\nShow recording level.";
-const TIP_REC: &str = "Start/Stop recording.";
-const TIP_TIME: &str = "Show recorded time and remaining time.";
 const HELP_SILENCE: &str = "You can select a threshold value to judge there is no sound.\nUse the slider bar to select a threshold.\nThis threshold is used for the following features:\n - To start recording (To detect audio input).\n - To end recording (To detect 20 sec. of silence).\n - To automatically separate files when silence continues.";
 
 /// Recording settings (rekordbox's keys in brackets) and the panel's own state.
@@ -162,7 +157,7 @@ pub struct RecUi {
     shown_db: [f32; 2],
     hold: [(usize, f64); 2],
     meter_at: f64,
-    free: Option<u64>,
+    pub free: Option<u64>,
     free_at: f64,
     posts: VecDeque<Post>,
     /// The files of the recording that finished last, its frames, and the highest level that
@@ -176,7 +171,6 @@ pub struct RecUi {
     noise: [f32; 2],
     noise_hold: [(f32, f64); 2],
     noise_at: f64,
-    colours: Option<Vec<Color32>>,
     prefs_seen: f64,
     ready: bool,
     /// Where the tag information window's title field and OK button are (the scripted run).
@@ -196,40 +190,23 @@ pub struct RecUi {
 }
 
 impl RecUi {
+    /// Of the level indicator: how many are lit, and which one is held after a peak (from 1; 0 is none).
+    pub fn segments(&self, now: f64) -> ([u32; 2], [u32; 2]) {
+        (self.shown_db.map(|db| rec::meter_segments(db) as u32), self.hold.map(|(n, until)| if now <= until { n as u32 } else { 0 }))
+    }
+
+    /// Whether the button is lit now, while the recording waits for sound.
+    pub fn blinks(&self) -> bool {
+        self.armed && self.blink
+    }
+
     pub fn recording(&self) -> bool {
         self.session.is_some()
     }
 }
 
-fn tip(resp: egui::Response, app: &App, text: &str) -> egui::Response {
-    if app.prefs.tooltips { resp.tip(text) } else { resp }
-}
-
-/// The colours of the level indicator's 88 segments: rekordbox's own strip (read from the
-/// installed rekordbox, one row per segment), or the same run from green over amber to red.
-fn segment_colours() -> Vec<Color32> {
-    let skin = Path::new("/Applications/rekordbox 7/rekordbox.app/Contents/Resources/skins/p10574_decklv.png");
-    if let Ok(img) = image::open(skin) {
-        let img = img.to_rgba8();
-        let (w, h) = (img.width(), img.height());
-        if w > 0 && h >= 88 {
-            return (0..88).map(|k| { let p = img.get_pixel(w / 2, h - 1 - (k * h / 88).min(h - 1)); Color32::from_rgb(p[0], p[1], p[2]) }).collect();
-        }
-    }
-    let stops = [(0.0, [5.0, 153.0, 66.0]), (44.0, [10.0, 153.0, 65.0]), (70.0, [224.0, 143.0, 0.0]), (78.0, [224.0, 143.0, 0.0]), (87.0, [196.0, 12.0, 10.0])];
-    (0..88)
-        .map(|k| {
-            let x = k as f32;
-            let i = stops.iter().rposition(|s| s.0 <= x).unwrap_or(0).min(stops.len() - 2);
-            let t = ((x - stops[i].0) / (stops[i + 1].0 - stops[i].0)).clamp(0.0, 1.0);
-            let c: Vec<u8> = (0..3).map(|j| (stops[i].1[j] + (stops[i + 1].1[j] - stops[i].1[j]) * t) as u8).collect();
-            Color32::from_rgb(c[0], c[1], c[2])
-        })
-        .collect()
-}
-
 impl App {
-    fn rec_level(&self) -> f32 {
+    pub(crate) fn rec_level(&self) -> f32 {
         if self.performance() { self.prefs.rec.level } else { self.prefs.rec.level_export }
     }
 
@@ -584,125 +561,8 @@ impl App {
     }
 }
 
-// ------------------------------------------------------------------------------ the panel
-
-/// The recording panel in the bottom row of the PERFORMANCE screen: 344 x 38 pt, 10 pt from
-/// the row's right end (reference performance/09).
-pub fn panel(app: &mut App, ui: &mut Ui, row: Rect) {
-    let o = pos2(row.max.x - 10.0 - 344.0, row.min.y);
-    controls(app, ui, o, false);
-}
-
-/// The recording panel of EXPORT mode, a 44 pt strip under the top bar: 438 x 44 pt.
-pub fn export_strip(app: &mut App, ui: &mut Ui) {
-    let r = ui.max_rect();
-    ui.painter().rect_filled(r, 0.0, BG2);
-    controls(app, ui, pos2(r.max.x - 10.0 - 438.0, r.min.y), true);
-}
-
 /// Height of the EXPORT mode strip.
 pub const EXPORT_H: f32 = 44.0;
-
-/// The source selector, the level knob and indicator, REC and the two times, laid out as
-/// `RecControlPanel::resized` does for the mode. `o`: the panel's top left.
-fn controls(app: &mut App, ui: &mut Ui, o: Pos2, export: bool) {
-    let p = ui.painter().clone();
-    let at = |x: f32, y: f32, w: f32, h: f32| Rect::from_min_size(pos2(o.x + x, o.y + y), vec2(w, h));
-    let now = ui.input(|i| i.time);
-    // (bounds: source, knob, indicator, REC, elapsed, slash, remaining)
-    let b: [Rect; 7] = if export {
-        [at(0.0, 14.0, 88.0, 18.0), at(112.0, 14.0, 24.0, 24.0), at(141.0, 18.0, 80.0, 11.0), at(245.0, 6.0, 32.0, 32.0), at(301.0, 12.0, 70.0, 20.0), at(373.0, 16.0, 9.0, 15.0), at(384.0, 16.0, 54.0, 15.0)]
-    } else {
-        [at(0.0, 10.0, 88.0, 18.0), at(98.0, 10.0, 24.0, 24.0), at(127.0, 15.0, 80.0, 9.0), at(217.0, 9.0, 21.0, 19.0), at(243.0, 13.0, 50.0, 14.0), at(295.0, 15.0, 7.0, 11.0), at(304.0, 15.0, 40.0, 11.0)]
-    };
-    // ---- source selector: "Master Out" is what there is to record without DJ hardware.
-    let src = ui.interact(b[0], ui.id().with("recsrc"), Sense::click());
-    p.write(pos2(b[0].min.x + 6.0, b[0].center().y + 0.25), Align2::LEFT_CENTER, "Master Out", caps(11.75), WHITE.c());
-    let cc = pos2(b[0].max.x - 4.25, b[0].center().y + 0.25);
-    p.add(egui::Shape::line(vec![cc + vec2(-3.6, -2.0), cc + vec2(0.0, 2.0), cc + vec2(3.6, -2.0)], Stroke::new(1.0_f32, WHITE)));
-    crate::ui_browser::dropdown(ui, &src, "recsrcpop", |ui| {
-        if ui.item_on(true, "Master Out").clicked() {
-            crate::c_list::close(ui.ctx());
-        }
-        // rekordbox lists these with DJ hardware that has the inputs.
-        for name in ["Channel1", "Channel2", "Channel3", "Channel4", "MIC"] {
-            ui.item_on_if(false, false, name).tip_disabled("Needs DJ hardware with this input; recordbox records its own master output.");
-        }
-    });
-    let _ = tip(src, app, TIP_SOURCE);
-    // ---- level knob
-    let level = app.rec_level();
-    let kc = b[1].center();
-    let kresp = ui.interact(b[1], ui.id().with("reclevel"), Sense::click_and_drag());
-    let mut v = level;
-    if kresp.double_clicked() {
-        v = 0.0;
-    } else if kresp.dragged() {
-        v = (level - kresp.drag_delta().y / 75.0).clamp(-1.0, 1.0);
-    }
-    let ang = |x: f32| (-225.0 + 270.0 * x).to_radians();
-    let ring: Vec<Pos2> = (0..=36).map(|i| kc + vec2(ang(i as f32 / 36.0).cos(), ang(i as f32 / 36.0).sin()) * 8.75).collect();
-    p.add(egui::Shape::line(ring, Stroke::new(2.5_f32, crate::ui_feel::hot_col(&kresp, gy(0x323232), gy(0x464646)))));
-    let a = ang((v + 1.0) / 2.0);
-    p.line_segment([kc + vec2(a.cos(), a.sin()) * 5.5, kc + vec2(a.cos(), a.sin()) * 10.0], Stroke::new(2.0_f32, WHITE));
-    if v != level {
-        if app.performance() {
-            app.prefs.rec.level = v;
-        } else {
-            app.prefs.rec.level_export = v;
-        }
-    }
-    if kresp.drag_stopped() || kresp.double_clicked() {
-        app.save_prefs();
-    }
-    let _ = tip(kresp, app, TIP_KNOB);
-    // ---- level indicator: two rows (L over R) of 88 segments.
-    if app.rec.colours.is_none() {
-        app.rec.colours = Some(segment_colours());
-    }
-    let bar_h = if export { 4.0 } else { 3.0 };
-    for c in 0..2 {
-        let br = Rect::from_min_size(pos2(b[2].min.x, if c == 0 { b[2].min.y } else { b[2].max.y - bar_h }), vec2(b[2].width(), bar_h));
-        p.rect_filled(br, 0.0, gy(0x323232));
-        let lit = rec::meter_segments(app.rec.shown_db[c]);
-        let seg = br.width() / 88.0;
-        if let Some(cols) = &app.rec.colours {
-            let mut bars = kit::Bars::new();
-            for k in 0..lit {
-                bars.rect(Rect::from_min_size(pos2(br.min.x + k as f32 * seg, br.min.y), vec2(seg, bar_h)), cols[k.min(87)]);
-            }
-            let (held, until) = app.rec.hold[c];
-            if held > lit && held >= 1 && now <= until {
-                bars.rect(Rect::from_min_size(pos2(br.min.x + (held - 1) as f32 * seg, br.min.y), vec2(seg, bar_h)), cols[(held - 1).min(87)]);
-            }
-            bars.paint(&p);
-        }
-    }
-    let _ = tip(ui.interact(b[2].expand(2.0), ui.id().with("recmeter"), Sense::hover()), app, TIP_METER);
-    // ---- REC: rekordbox's `recPanel_rec_btn_off` / `_on` (21 x 19: a rounded tile with a
-    // 5 pt disc), scaled to the button. Lit while recording; it blinks in standby.
-    let recording = app.rec.session.is_some();
-    let lit = recording || (app.rec.armed && app.rec.blink);
-    let rresp = ui.interact(b[3], ui.id().with("recbtn"), Sense::click());
-    let k = (b[3].width() / 21.0).min(b[3].height() / 19.0);
-    let tile = Rect::from_center_size(b[3].center(), vec2(21.0 * k, 19.0 * k));
-    let red = Color32::from_rgb(200, 0, 0);
-    p.rect_filled(tile, 2.0 * k, if lit { red } else { crate::ui_feel::hl(&rresp, gy(0x292929), gy(0x343434)) });
-    p.circle_filled(tile.center() + vec2(0.0, -0.5 * k), 5.0 * k, if lit { gy(0xAFAFAF) } else { red });
-    if rresp.clicked() {
-        app.rec_button();
-    }
-    let _ = tip(rresp, app, TIP_REC);
-    // ---- recorded time / time left
-    let elapsed = if recording { rec::engine().elapsed() as u64 } else { 0 };
-    let left = rec::remaining_secs(elapsed, app.rec.free);
-    let grey = gy(0x878787);
-    let (f_el, f_sl, f_re) = if export { (rb(17.0), rb(12.5), rb(13.4)) } else { (rb(9.0), rb(9.0), rb(9.0)) };
-    p.write(pos2(b[4].max.x + 0.25, b[4].center().y + 0.25), Align2::RIGHT_CENTER, rec::hms(elapsed), f_el, if export { grey } else { WHITE.c() });
-    p.write(pos2(b[5].center().x - 0.5, b[5].center().y + 0.25), Align2::CENTER_CENTER, "/", f_sl, grey);
-    p.write(pos2(b[6].min.x, b[6].center().y + 0.25), Align2::LEFT_CENTER, rec::hms(left), f_re, grey);
-    let _ = tip(ui.interact(b[4].union(b[6]), ui.id().with("rectime"), Sense::hover()), app, TIP_TIME);
-}
 
 // ---------------------------------------------------------------- windows after a recording
 
@@ -1908,10 +1768,4 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    #[test]
-    fn indicator_colours_run_from_green_to_red() {
-        let c = segment_colours();
-        assert_eq!(c.len(), 88);
-        assert!(c[0].g() > c[0].r() && c[87].r() > c[87].g(), "{:?} {:?}", c[0], c[87]);
-    }
 }

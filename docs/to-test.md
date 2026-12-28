@@ -1,0 +1,26 @@
+# To test by hand
+
+What the tests in the repository cannot check: it needs real hardware, a real desktop, or music that plays.
+What works moves to the second list.
+
+## To do
+
+| What | How | Since |
+|---|---|---|
+| MIDI button in the top row | PERFORMANCE, with a controller connected: MIDI is bright, opens its window and closes it; it closes when the controller is unplugged | header row in C |
+| New, save and render in the top row | EDIT, with a project open: each button does its work, and lights up under the mouse | header row in C |
+| Recorder strip | EXPORT and PERFORMANCE, while music plays: the indicator moves and holds its peaks, the level knob, REC starts and stops, the times run | recorder strip in C |
+| REC while it waits for sound | Preferences: start recording when there is sound. Press REC: the button blinks until the music starts | recorder strip in C |
+| Foot of the window while something runs | Analyse or export: the text, and "Stop Analyzing" or "Stop Exporting" | footer in C |
+| Input methods | Type accents, and Chinese or Japanese if installed, in a search field, on Wayland | fields in C |
+| Files from the file manager | Drop music files on the browser | SDL windows |
+| USB stick in a player | CDJ-3000X: playlists, cues, waveforms, keys, history. Later | export in C |
+
+## Works
+
+| What | When |
+|---|---|
+| Level meters of the channels, with music | 2026-12-28 |
+| Master level meter in the top row, with music | 2026-12-28 |
+| USB sticks: found and ejected | 2026 |
+| Playing with SDL windows, a second track, dragging the waveform | 2026 |

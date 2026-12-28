@@ -28,6 +28,7 @@ mod c_marks;
 mod c_menu;
 mod c_panel;
 mod c_react;
+mod c_recorder;
 mod c_slider;
 mod c_text;
 mod c_tip;
@@ -477,7 +478,7 @@ impl Gui {
         });
         // EXPORT mode's recording panel, a strip under the top bar.
         if !app.performance() && app.prefs.rec.panel_export {
-            egui::TopBottomPanel::top("recstrip").exact_height(ui_rec::EXPORT_H).show_separator_line(false).frame(egui::Frame::default().fill(theme::BG2.c())).show(ctx, |ui| ui_rec::export_strip(app, ui));
+            egui::TopBottomPanel::top("recstrip").exact_height(ui_rec::EXPORT_H).show_separator_line(false).frame(egui::Frame::default().fill(theme::BG2.c())).show(ctx, |ui| { let r = ui.max_rect(); c_recorder::strip(app, ui, r) });
         }
         if ui_edit::is_edit(app) { step!(ui_edit_view::top_panel(app, ctx)); } else
         if !app.prefs.browser_only || app.performance() {

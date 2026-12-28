@@ -514,6 +514,18 @@ pub(crate) mod tests {
         (all, letters)
     }
 
+    /// The vertices of `b` that `a` does not have.
+    pub(crate) fn missing(a: &[epaint::Vertex], b: &[epaint::Vertex]) -> Vec<epaint::Vertex> {
+        let cell = |p: Pos2| ((p.x * 8.0).floor() as i32, (p.y * 8.0).floor() as i32);
+        let mut cells = std::collections::HashMap::<(i32, i32), Vec<_>>::new();
+        a.iter().for_each(|v| cells.entry(cell(v.pos)).or_default().push(v));
+        let there = |v: &epaint::Vertex| {
+            let c = cell(v.pos);
+            (-1..=1).any(|x| (-1..=1).any(|y| cells.get(&(c.0 + x, c.1 + y)).is_some_and(|c| c.iter().any(|w| w.color == v.color && (w.pos - v.pos).length() < 0.03))))
+        };
+        b.iter().filter(|v| !there(v)).copied().collect()
+    }
+
     #[test]
     fn same_as_egui() {
         let (mut clicked, mut hovered, mut drawn, mut letters) = (0, 0, 0, 0);
