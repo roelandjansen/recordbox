@@ -1,7 +1,7 @@
 //! Parts of the window that are wholly in C (c/ui/panel.h). egui only tells what the mouse does, and draws the triangles
 //! with the rest.
 
-use crate::c_controls::{area, Area, RawMesh};
+use crate::c_controls::{area, Area, Point, RawMesh};
 use crate::c_react;
 use crate::c_text::RawText;
 use crate::c_tip::Tips;
@@ -20,12 +20,19 @@ struct Part {
 }
 
 #[repr(C)]
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy)]
 struct Use {
     hovered: bool,
     held: bool,
     clicked: bool,
     menu: bool,
+    double_clicked: bool,
+    dragged: bool,
+    has_at: bool,
+    at: Point,
+    moved: Point,
+    hover: f32,
+    press: f32,
 }
 
 #[repr(C)]
@@ -94,7 +101,21 @@ extern "C" fn react(data: *mut c_void, id: u32, a: Area, senses: u32) -> Use {
         _ => Sense::click_and_drag(),
     };
     let r = c_react::at(h.ui, rect(a), h.ui.id().with(id), sense);
-    let used = Use { hovered: r.hovered(), held: r.is_pointer_button_down_on(), clicked: r.clicked(), menu: r.secondary_clicked() };
+    let (at, moved) = (r.interact_pointer_pos(), r.drag_delta());
+    let ease = sense.interactive();
+    let used = Use {
+        hovered: r.hovered(),
+        held: r.is_pointer_button_down_on(),
+        clicked: r.clicked(),
+        menu: r.secondary_clicked(),
+        double_clicked: r.double_clicked(),
+        dragged: r.dragged(),
+        has_at: at.is_some(),
+        at: at.map_or(Point { x: 0.0, y: 0.0 }, |p| Point { x: p.x, y: p.y }),
+        moved: Point { x: moved.x, y: moved.y },
+        hover: if ease { crate::ui_feel::hover(&r) } else { 0.0 },
+        press: if ease { crate::ui_feel::press(&r) } else { 0.0 },
+    };
     h.controls.push((id, r));
     used
 }
@@ -107,8 +128,17 @@ extern "C" fn wrote(data: *mut c_void, a: Area, color: Color32, s: *const u8, le
     unsafe { crate::contrast::note(host(data).ui.painter(), rect(a), color, &string(s, length)) };
 }
 
+/// The controls that a panel had, by the numbers that it gave them.
+pub(crate) struct Controls(Vec<(u32, Response)>);
+
+impl Controls {
+    pub fn get(&self, id: u32) -> Option<&Response> {
+        self.0.iter().find(|c| c.0 == id).map(|c| &c.1)
+    }
+}
+
 /// Shows a panel that fills `ui`; `draw` calls the function of C that draws it.
-pub(crate) fn show<R>(ui: &Ui, pictures: &Pictures, draw: impl FnOnce(*mut RawPanel, Area) -> R) -> R {
+pub(crate) fn show<R>(ui: &Ui, pictures: &Pictures, draw: impl FnOnce(*mut RawPanel, Area) -> R) -> (R, Controls) {
     let ctx = ui.ctx();
     let mut h = Host { ui, controls: vec![], tips: vec![] };
     let (meshes, r) = crate::c_text::panel_with(ctx, |text, families, letters| {
@@ -143,12 +173,13 @@ pub(crate) fn show<R>(ui: &Ui, pictures: &Pictures, draw: impl FnOnce(*mut RawPa
     for m in meshes {
         ui.painter().add(egui::Shape::mesh(m));
     }
+    let controls = Controls(h.controls);
     for (id, text) in h.tips {
-        if let Some((_, r)) = h.controls.iter().find(|c| c.0 == id) {
+        if let Some(r) = controls.get(id) {
             r.clone().tip(text);
         }
     }
-    r
+    (r, controls)
 }
 
 /// These triangles only, with their own list of vertices.

@@ -131,31 +131,6 @@ fn shown_tabs() -> Vec<usize> {
 
 // ---------------------------------------------------------------------- the top bar's button
 
-/// The `MIDI` text button of the Performance top bar. rekordbox places it 88 pt left of its
-/// plan label (`MainComponent::resized`: 30 x 16 at y 8); `r` is that rectangle.
-pub fn header_button(app: &mut App, ui: &mut Ui, r: Rect) {
-    let enabled = app.midi.connected();
-    // Without a controller the window closes (rekordbox: `updateMidiLearnButton`).
-    if !enabled && app.midi.win.open {
-        close(app);
-    }
-    let resp = ui.interact(r.expand2(vec2(2.0, 4.0)), ui.id().with("midi_button"), if enabled { Sense::click() } else { Sense::hover() });
-    // Arial Bold, JUCE height 12. Disabled: #363636 as measured on the reference
-    // (performance/01); enabled: the bar's white (not captured).
-    let col = if !enabled { gy(0x363636) } else if app.midi.win.open { BLUE.c() } else { crate::ui_feel::hl(&resp, gy(0xE6E6E6), WHITE.c()) };
-    ui.painter().write(r.center() + vec2(0.0, 0.5), Align2::CENTER_CENTER, "MIDI", caps(10.7), col);
-    app.midi.win.at.insert("MIDI".into(), r.center());
-    let base = "MIDI LEARN :\nThe buttons, knobs, and faders on MIDI controllers can be mapped to perform different functions.";
-    let tip = if enabled { base.to_string() } else { format!("{base}\nThis can be used after a MIDI controller is connected.") };
-    if resp.tip(tip).clicked() && enabled {
-        if app.midi.win.open {
-            close(app);
-        } else {
-            app.midi.win.open = true;
-        }
-    }
-}
-
 // ---------------------------------------------------------------------- window logic
 
 /// Close the window: learning stops and the mapping is saved.

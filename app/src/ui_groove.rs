@@ -137,13 +137,7 @@ fn fallback_icon(p: &Painter, name: &str, r: Rect, c: Color32) {
             p.rect_stroke(Rect::from_min_max(r.min, pos2(r.max.x - 3.0, r.max.y - 3.0)), 2.0, s, egui::StrokeKind::Inside);
             p.circle_stroke(pos2(r.max.x - 2.0, r.max.y - 2.0), 1.6, s);
         }
-        _ => {
-            // The top bar's tile: two crossing lines.
-            p.rect_filled(r, 2.0, if name == "gc_on" { BLUE } else { BTN });
-            let s = Stroke::new(2.0_f32, WHITE);
-            p.line_segment([r.left_top() + vec2(4.0, 6.0), r.right_bottom() - vec2(5.0, 6.0)], s);
-            p.line_segment([r.left_bottom() + vec2(4.0, -6.0), r.right_top() + vec2(-5.0, 6.0)], s);
-        }
+        _ => {}
     }
 }
 
@@ -219,10 +213,9 @@ fn small_knob(ui: &mut Ui, r: Rect, id: impl std::hash::Hash, value: f32, enable
     (out, resp)
 }
 
-/// The top bar's GROOVE CIRCUIT tile (rekordbox's `glb_gc_ON.svg` / `glb_gc_OFF.svg`).
-pub fn header_icon(app: &mut App, ui: &Ui, tile: Rect, lit: bool) {
-    let p = ui.painter().clone();
-    icon(app, &p, if lit { "gc_on" } else { "gc_off" }, tile, WHITE.c());
+/// The picture of the top bar's GROOVE CIRCUIT tile.
+pub fn header_picture(app: &mut App, lit: bool) -> Option<egui::TextureId> {
+    texture(app, if lit { "gc_on" } else { "gc_off" }).map(|t| t.id())
 }
 
 /// The top bar's button pressed: show or hide the panel.

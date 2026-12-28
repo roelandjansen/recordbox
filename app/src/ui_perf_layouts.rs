@@ -9,7 +9,6 @@
 //! and the captures `rekordbox-reference/performance/01` to `05` at 1512 pt. Positions are in
 //! points; "player" coordinates start just under the 28 pt top bar.
 
-use crate::c_bar::Bars;
 use crate::c_field::TextField;
 use crate::c_tip::Tips;
 use crate::c_menu::{Items, RightMenu};
@@ -109,7 +108,7 @@ impl Layout {
 
 pub(crate) const LAYOUT_NAMES: [&str; 5] = ["2Deck Horizontal", "2Deck Vertical", "4Deck Horizontal", "4Deck Vertical", "Browse"];
 /// The selector's marks in rekordbox's skin folder (the misspelling is rekordbox's).
-const LAYOUT_MARKS: [&str; 5] = ["globalsection/2Deck Horizontal.svg", "globalsection/2Deck Vartical.svg", "globalsection/4Deck Horizontal.svg", "globalsection/4Deck Vartical.svg", "globalsection/BROWSER.svg"];
+pub(crate) const LAYOUT_MARKS: [&str; 5] = ["globalsection/2Deck Horizontal.svg", "globalsection/2Deck Vartical.svg", "globalsection/4Deck Horizontal.svg", "globalsection/4Deck Vartical.svg", "globalsection/BROWSER.svg"];
 
 pub(crate) fn layout_of(four: bool, l: &LayoutPrefs) -> Layout {
     match (l.browse, l.vertical, four) {
@@ -1950,80 +1949,7 @@ pub(crate) fn groove_row(app: &App) -> f32 {
     }
 }
 
-// ------------------------------------------------------------------ top bar
-
-/// The layout pull-down of the top bar (rekordbox: 40 x 20 at x 135, y 4): the current
-/// layout's mark and the list with rekordbox's names, marks and order.
-pub(crate) fn layout_selector(app: &mut App, ui: &mut Ui, bar: Rect) {
-    let p = ui.painter().clone();
-    let r = Rect::from_min_size(bar.min + vec2(130.0, 3.0), vec2(50.0, 22.0));
-    let resp = ui.interact(r, ui.id().with("perflayout"), Sense::click());
-    if let Some(c) = crate::ui_feel::hover_fill(&resp, gy(0x1E1E1E)) {
-        p.rect_filled(r, 2.0, c);
-    }
-    let row = layout(app).row();
-    let mark = |p: &Painter, row: usize, c: Pos2| {
-        if !skin_at(p, LAYOUT_MARKS[row], Rect::from_center_size(c, vec2(18.0, 18.0)), WHITE.c()) {
-            // The marks as rekordbox draws them: 2 pt bars on an 18 pt square.
-            let bar = |x: f32, y: f32, w: f32, h: f32| p.rect_filled(Rect::from_min_size(c + vec2(x - 9.0, y - 9.0), vec2(w, h)), 0.0, WHITE);
-            match row {
-                0 => { bar(0.0, 5.0, 18.0, 2.0); bar(0.0, 11.0, 18.0, 2.0); }
-                1 => { bar(4.0, 0.0, 2.0, 18.0); bar(12.0, 0.0, 2.0, 18.0); }
-                2 => { for y in [3.0, 6.6, 10.3, 14.0] { bar(0.0, y, 18.0, 1.5); } }
-                3 => { for x in [2.0, 6.2, 10.4, 14.5] { bar(x, 0.0, 1.5, 18.0); } }
-                _ => { p.rect_stroke(Rect::from_center_size(c, vec2(18.0, 11.0)), 0.0, Stroke::new(1.0_f32, WHITE), egui::StrokeKind::Inside); bar(0.0, 3.5, 18.0, 3.0); }
-            }
-        }
-    };
-    mark(&p, row, bar.min + vec2(145.0, 14.0));
-    crate::icons_player::chevron_down(&p, bar.min + vec2(170.75, 14.5), 1.0, WHITE.c());
-    let tips_on = app.prefs.tooltips;
-    crate::ui_browser::dropdown(ui, &resp, "perflayoutpop", |ui| {
-        for (i, name) in LAYOUT_NAMES.iter().enumerate() {
-            let item = ui.item_on(row == i, format!("        {name}"));
-            mark(ui.painter(), i, pos2(item.rect.min.x + 15.0, item.rect.center().y));
-            if item.clicked() {
-                set_row(app, i);
-                crate::c_list::close(ui.ctx());
-            }
-        }
-        ui.line();
-        // rekordbox has this in its View menu ("Show / Hide Pad and Platter", setting HidePlatter).
-        let hp = app.prefs.perf_lay.hide_platter;
-        if ui.item_on(hp, "        Show / Hide Pad and Platter").clicked() {
-            app.prefs.perf_lay.hide_platter = !hp;
-            app.poll_decks();
-            app.save_prefs();
-            crate::c_list::close(ui.ctx());
-        }
-    });
-    if tips_on {
-        let _ = resp.tip("Change Layout");
-    }
-}
-
-/// A panel button of the top bar drawn with rekordbox's own tile (`glb_*_ON/OFF.svg`), over
-/// what the caller drew; dimmed when the layout showing has no such panel. `i` as in
-/// `panel_enabled`.
-pub(crate) fn panel_tile(app: &App, ui: &Ui, i: usize, tr: Rect, lit: bool) {
-    let name = ["FX", "mix_point_link", "sampler", "mixer", "rec"][i.min(4)];
-    let on = lit && panel_enabled(app, i);
-    let mut file = format!("globalsection/glb_{name}_{}.svg", if on { "ON" } else { "OFF" });
-    // (Light: the OFF tile's #282828 face and white glyph become ids 0x03000005 and
-    // 0x03000006, `MainComponent::lookAndFeelChanged`.)
-    if !on && is_light() {
-        file.push_str("#swap:282828>C8C8C8,FFFFFF>000000");
-    }
-    // (Mix Point Link's tile is dim while its function is switched off in Preferences.)
-    let tint = if panel_enabled(app, i) && (i != 1 || crate::app_hooks::mpl_available(app)) { ON_ACCENT.c() } else { Color32::from_white_alpha(90) };
-    let p = ui.painter();
-    if skin(p.ctx(), &file).is_some() {
-        p.rect_filled(tr.expand(0.5), 0.0, HEADER);
-        skin_at(p, &file, tr, tint);
-    } else if !panel_enabled(app, i) {
-        p.rect_filled(tr, 2.0, HEADER.gamma_multiply(0.7));
-    }
-}
+// ------------------------------------------------------------------ the MIXER button
 
 /// The MIXER panel button was pressed.
 pub(crate) fn toggle_mixer(app: &mut App) {
@@ -2032,149 +1958,6 @@ pub(crate) fn toggle_mixer(app: &mut App) {
         app.poll_decks();
         app.save_prefs();
     }
-}
-
-/// LINK (Ableton Link), 35 pt after the last panel button: the label over its lamp line.
-/// Ableton Link is not built in recordbox: the button is there, unlit, and says so.
-pub(crate) fn link_button(ui: &mut Ui, bar: Rect, last_right: f32) {
-    let p = ui.painter().clone();
-    let r = Rect::from_min_size(pos2(last_right + 35.0, bar.min.y + 4.0), vec2(40.0, 19.0));
-    let resp = ui.interact(r, ui.id().with("ablink"), Sense::click());
-    p.write(pos2(r.center().x + 0.25, bar.min.y + 11.0), Align2::CENTER_CENTER, "LINK", arial_b(14.0), WHITE.c());
-    p.rect_filled(Rect::from_min_size(pos2(r.min.x, bar.min.y + 20.0), vec2(40.0, 2.0)), 0.0, gy(0x292929));
-    let _ = resp.tip("Ableton Link: not built in recordbox yet.");
-}
-
-/// The right-hand side of the Performance top bar, at rekordbox's places (measured from the
-/// right edge): PAD, MIDI, the information button, Preferences, the master volume knob, the
-/// master level meter, the audio dropout meter and the clock.
-pub(crate) fn top_right(app: &mut App, ui: &mut Ui, bar: Rect) {
-    let p = ui.painter().clone();
-    let (rx, ty) = (bar.max.x, bar.min.y);
-    // PAD (the Pad Editor, ui_pads.rs) and MIDI (the MIDI setting window, ui_midi.rs): 30 x 16.
-    {
-        let r = Rect::from_center_size(pos2(rx - 482.0, ty + 16.0), vec2(30.0, 16.0));
-        let resp = ui.interact(r, ui.id().with(("top", "PAD")), Sense::click());
-        let on = app.pads.editor_open;
-        p.write(pos2(rx - 482.0, ty + 15.75), Align2::CENTER_CENTER, "PAD", arial_b(12.0), if on { WHITE.c() } else { crate::ui_feel::hl(&resp, gy(0x343434), gy(0x8C8C8C)) });
-        if resp.tip("Open/Close the PAD EDITOR window.").clicked() {
-            app.pads.editor_open = !on;
-        }
-    }
-    crate::ui_midi::header_button(app, ui, Rect::from_min_size(pos2(rx - 457.0, ty + 8.0), vec2(30.0, 16.0)));
-    top_right_common(app, ui, bar);
-}
-
-/// The right-hand items EXPORT and PERFORMANCE share (EXPORT has no PAD and MIDI): information,
-/// Preferences, master volume knob, level meter, audio dropout meter, clock.
-pub(crate) fn top_right_common(app: &mut App, ui: &mut Ui, bar: Rect) {
-    let p = ui.painter().clone();
-    let (rx, ty) = (bar.max.x, bar.min.y);
-    // Information: rekordbox's hexagon (12 x 14); here it opens About.
-    let ir = Rect::from_min_size(pos2(rx - 404.0, ty + 9.0), vec2(12.0, 14.0));
-    let iresp = ui.interact(ir.expand(5.0), ui.id().with("topinfo"), Sense::click());
-    if !skin_at(&p, "globalArea_header_info.svg", ir, WHITE.c()) {
-        p.circle_filled(ir.center(), 7.0, WHITE);
-        p.write(ir.center(), Align2::CENTER_CENTER, "i", bold(10.0), HEADER.c());
-    }
-    if iresp.tip("Display information window.").clicked() {
-        app.dialogs.about = true;
-    }
-    // Preferences.
-    let gear_r = Rect::from_center_size(pos2(rx - 261.0, ty + 13.0), vec2(14.0, 14.0));
-    let gear = ui.interact(gear_r.expand(4.0), ui.id().with("gear"), Sense::click());
-    crate::icons_player::gear(&p, gear_r.center(), 1.0, WHITE.c(), HEADER.c());
-    if gear.tip("Preferences").clicked() {
-        app.dialogs.prefs_open = true;
-    }
-    // Master volume: a knob (22 pt box, 30 pt left of the meter), its ring filled in blue up
-    // to the pointer. Drag up or down; double click for full.
-    let kc = pos2(rx - 223.25, ty + 13.75);
-    let kr = Rect::from_center_size(kc, vec2(22.0, 22.0));
-    let kresp = ui.interact(kr, ui.id().with("perfvol"), Sense::click_and_drag());
-    let mut vol = app.player.state.lock().volume;
-    if kresp.double_clicked() {
-        vol = 1.0;
-        app.player.state.lock().volume = vol;
-    } else if kresp.dragged() && kresp.drag_delta().y != 0.0 {
-        vol = (vol - kresp.drag_delta().y / 100.0).clamp(0.0, 1.0);
-        app.player.state.lock().volume = vol;
-    } else if let Some(pp) = kresp.interact_pointer_pos().filter(|_| kresp.clicked()) {
-        // A click sets the level by where on the ring it lands (left = low, right = high).
-        vol = ((pp.x - kr.min.x) / kr.width()).clamp(0.0, 1.0);
-        app.player.state.lock().volume = vol;
-    }
-    ring_knob(&p, kc, 8.25, 2.5, vol, gy(0x323232), BLUE.c(), WHITE.c());
-    let _ = kresp.tip("Master Volume");
-    // Master level meter: two 80 x 3 pt bars (L over R).
-    for c in 0..2 {
-        let br = Rect::from_min_size(pos2(rx - 204.0, ty + 9.0 + 6.0 * c as f32), vec2(80.0, 3.0));
-        p.rect_filled(br, 0.0, gy(0x323232));
-        let db = app.px.master_db[c];
-        let f = ((db + 40.0) / 40.0).clamp(0.0, 1.0);
-        if f > 0.0 {
-            // (Green up to -6 dB, then orange; the last 2 pt red at full scale.)
-            let g = br.width() * f.min(34.0 / 40.0);
-            p.rect_filled(Rect::from_min_size(br.min, vec2(g, 3.0)), 0.0, hex(0x2DD728));
-            if f > 34.0 / 40.0 {
-                p.rect_filled(Rect::from_min_max(pos2(br.min.x + g, br.min.y), pos2(br.min.x + br.width() * f, br.max.y)), 0.0, if db >= -0.1 { hex(0xF00000) } else { hex(0xFF8C19) });
-            }
-        }
-    }
-    // Audio dropout meter: 35 x 3 pt. It shows how often the audio thread had to wait or
-    // dropped a block over the last second.
-    let cr = Rect::from_min_size(pos2(rx - 105.0, ty + 13.0), vec2(35.0, 3.0));
-    p.rect_filled(cr, 0.0, gy(0x323232));
-    let load = audio_load(ui);
-    if load > 0.0 {
-        p.rect_filled(Rect::from_min_size(cr.min, vec2((cr.width() * load).max(1.0), 3.0)), 0.0, if load > 0.8 { hex(0xF00000) } else { BLUE.c() });
-    }
-    let _ = ui.interact(Rect::from_min_size(pos2(rx - 121.0, ty + 7.0), vec2(52.0, 14.0)), ui.id().with("cpumeter"), Sense::hover()).tip("Audio Dropout Meter:\nAudio dropout is likely to happen as the bar approaches to maximum.");
-    // Clock.
-    // PREPDECK_SHOT_CLOCK=H:MM fixes the clock so screenshots compare pixel for pixel.
-    static FIXED: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
-    let now = FIXED.get_or_init(|| std::env::var("PREPDECK_SHOT_CLOCK").ok()).clone().unwrap_or_else(|| chrono::Local::now().format("%-H:%M").to_string());
-    p.write(pos2(rx - 36.25, ty + 14.0), Align2::CENTER_CENTER, now, arial_b(12.5), WHITE.c());
-}
-
-/// The share (0..1) of the last second's audio blocks that had to wait for the interface or
-/// were dropped (`audio::AUDIO_CONTENDED`, `AUDIO_DROPPED`); a dropped block counts ten times.
-fn audio_load(ui: &Ui) -> f32 {
-    use std::sync::atomic::Ordering::Relaxed;
-    let now = ui.input(|i| i.time);
-    let key = egui::Id::new("perf_audio_load");
-    let (t0, c0, d0, shown): (f64, u64, u64, f32) = ui.ctx().data(|d| d.get_temp(key)).unwrap_or((now, 0, 0, 0.0));
-    let (c, dr) = (crate::audio::AUDIO_CONTENDED.load(Relaxed), crate::audio::AUDIO_DROPPED.load(Relaxed));
-    if now - t0 < 1.0 {
-        if c0 == 0 && d0 == 0 && c + dr > 0 {
-            ui.ctx().data_mut(|d| d.insert_temp(key, (now, c, dr, 0.0f32)));
-        }
-        return shown;
-    }
-    // About 86 blocks a second at 512 frames and 44.1 kHz.
-    let v = (((c.saturating_sub(c0)) as f32 + 10.0 * (dr.saturating_sub(d0)) as f32) / (86.0 * (now - t0) as f32)).clamp(0.0, 1.0);
-    ui.ctx().data_mut(|d| d.insert_temp(key, (now, c, dr, v)));
-    v
-}
-
-/// A knob as rekordbox draws them: a ring open at the bottom (260 degrees), the part up to
-/// the value in `fill`, and a 2 pt pointer from the ring's outer edge inwards. `r`: the middle
-/// of the ring, `t` its thickness.
-pub(crate) fn ring_knob(p: &Painter, c: Pos2, r: f32, t: f32, v: f32, track: Color32, fill: Color32, pointer: Color32) {
-    let ang = |x: f32| (140.0 + 260.0 * x).to_radians();
-    let arc = |a: f32, b: f32, col: Color32| {
-        let n = (((b - a) * 40.0).ceil() as usize).max(2);
-        let pts: Vec<Pos2> = (0..=n).map(|i| { let g = ang(a + (b - a) * i as f32 / n as f32); c + vec2(g.cos(), g.sin()) * r }).collect();
-        p.add(egui::Shape::line(pts, Stroke::new(t, col)));
-    };
-    arc(0.0, 1.0, track);
-    if fill != track && v > 0.001 {
-        arc(0.0, v.clamp(0.0, 1.0), fill);
-    }
-    let a = ang(v.clamp(0.0, 1.0));
-    let (dir, nrm) = (vec2(a.cos(), a.sin()), vec2(-a.sin(), a.cos()));
-    let (o, i) = (r + t / 2.0, r + t / 2.0 - 5.0);
-    p.add(egui::Shape::convex_polygon(vec![c + dir * o + nrm, c + dir * i + nrm, c + dir * i - nrm, c + dir * o - nrm], pointer, Stroke::NONE));
 }
 
 // ------------------------------------------------------------------ screenshots and the scripted run

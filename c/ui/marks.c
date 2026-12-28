@@ -1,0 +1,152 @@
+#include "marks.h"
+
+#include <math.h>
+
+#include "color.h"
+
+#define PI 3.14159265358979f
+
+static struct point from(struct point at, float x, float y)
+{
+	return (struct point){ at.x + x, at.y + y };
+}
+
+static struct rect box(struct point at, float x, float y, float w, float h)
+{
+	return (struct rect){ at.x + x, at.y + y, at.x + x + w, at.y + y + h };
+}
+
+void mark_arrow_down(const struct paint *p, struct point at, float k, struct color color)
+{
+	const struct point points[] = { from(at, -4 * k, -2 * k), from(at, 0, 2 * k), from(at, 4 * k, -2 * k) };
+
+	paint_line(p, points, 3, k * 0.9f, color);
+}
+
+void mark_gear(const struct paint *p, struct point at, float k, struct color color, struct color back)
+{
+	const float in = 4.6f * k;
+	const float out = 7 * k;
+	const float half = 1.615f * k;
+
+	for (int i = 0; i < 8; i++) {
+		const float angle = (float)i * (PI / 4);
+		const float s = sinf(angle);
+		const float c = cosf(angle);
+		const struct point tooth[] = {
+			from(at, s * in - c * half, -c * in - s * half),
+			from(at, s * out - c * half, -c * out - s * half),
+			from(at, s * out + c * half, -c * out + s * half),
+			from(at, s * in + c * half, -c * in + s * half),
+		};
+
+		paint_polygon(p, tooth, 4, color);
+	}
+	paint_circle(p, at, 5.75f * k, color);
+	paint_circle(p, at, 3.95f * k, back);
+}
+
+void mark_record(const struct paint *p, struct point at, struct color color)
+{
+	paint_disc(p, at, 6, COLOR_NONE, 1, color);
+	paint_circle(p, at, 3.5f, color);
+}
+
+void mark_layout(const struct paint *p, struct point at, enum mark_layout layout, struct color color)
+{
+	switch (layout) {
+	case MARK_TWO_PLAYERS:
+		for (int i = 0; i < 2; i++) {
+			const float y = i ? 0.75f : -7.75f;
+
+			paint_outline_inside(p, box(at, -9, y, 18, 7), 0, 1, color);
+			paint_rect(p, box(at, -6.5f, y + 2.5f, 2, 2), 0, color);
+		}
+		break;
+	case MARK_DUAL_PLAYER:
+		paint_outline_inside(p, box(at, -9, -7, 14, 10), 0, 1.5f, color);
+		paint_outline_inside(p, box(at, -5, -3, 14, 10), 0, 1.5f, color);
+		break;
+	case MARK_FULL_BROWSER:
+		paint_outline_inside(p, box(at, -9, -6.5f, 18, 13), 0, 1.5f, color);
+		paint_rect(p, box(at, -7.5f, -4, 15, 1), 0, color);
+		break;
+	case MARK_ONE_PLAYER:
+	case MARK_SIMPLE_PLAYER:
+		paint_outline_inside(p, box(at, -9, -4.5f, 18, 9), 0, 1.5f, color);
+		if (layout == MARK_ONE_PLAYER)
+			paint_rect(p, box(at, -6, -1.5f, 3, 3), 0, color);
+		break;
+	}
+}
+
+void mark_decks(const struct paint *p, struct point at, enum mark_decks decks, struct color color)
+{
+	static const float two_rows[] = { 5, 11 };
+	static const float two_columns[] = { 4, 12 };
+	static const float four_rows[] = { 3, 6.6f, 10.3f, 14 };
+	static const float four_columns[] = { 2, 6.2f, 10.4f, 14.5f };
+
+	switch (decks) {
+	case MARK_TWO_ROWS:
+		for (int i = 0; i < 2; i++)
+			paint_rect(p, box(at, -9, two_rows[i] - 9, 18, 2), 0, color);
+		break;
+	case MARK_TWO_COLUMNS:
+		for (int i = 0; i < 2; i++)
+			paint_rect(p, box(at, two_columns[i] - 9, -9, 2, 18), 0, color);
+		break;
+	case MARK_FOUR_ROWS:
+		for (int i = 0; i < 4; i++)
+			paint_rect(p, box(at, -9, four_rows[i] - 9, 18, 1.5f), 0, color);
+		break;
+	case MARK_FOUR_COLUMNS:
+		for (int i = 0; i < 4; i++)
+			paint_rect(p, box(at, four_columns[i] - 9, -9, 1.5f, 18), 0, color);
+		break;
+	case MARK_BROWSE:
+		paint_outline_inside(p, box(at, -9, -5.5f, 18, 11), 0, 1, color);
+		paint_rect(p, box(at, -9, -5.5f, 18, 3), 0, color);
+		break;
+	}
+}
+
+// Where on the ring a value is: from the left bottom over the top to the right bottom.
+static float angle_of(float value)
+{
+	return (140 + 260 * value) * (PI / 180);
+}
+
+static void arc(const struct paint *p, struct point at, const struct knob *k, float to, struct color color)
+{
+	struct point points[PAINT_POINTS];
+	const int steps = (int)fmaxf(ceilf(to * 40), 2);
+
+	for (int i = 0; i <= steps; i++) {
+		const float angle = angle_of(to * (float)i / (float)steps);
+
+		points[i] = from(at, cosf(angle) * k->radius, sinf(angle) * k->radius);
+	}
+	paint_line(p, points, (size_t)steps + 1, k->thick, color);
+}
+
+void mark_knob(const struct paint *p, struct point at, const struct knob *k)
+{
+	const float value = k->value > 0 ? fminf(k->value, 1) : 0;
+	const float angle = angle_of(value);
+	const float x = cosf(angle);
+	const float y = sinf(angle);
+	const float out = k->radius + k->thick / 2;
+	const float in = out - 5;
+	const struct point pointer[] = {
+		from(at, x * out - y, y * out + x),
+		from(at, x * in - y, y * in + x),
+		from(at, x * in + y, y * in - x),
+		from(at, x * out + y, y * out - x),
+	};
+
+	arc(p, at, k, 1, k->ring);
+	if (!color_same(k->fill, k->ring) && value > 0.001f)
+		arc(p, at, k, value, k->fill);
+	paint_polygon(p, pointer, 4, k->pointer);
+}

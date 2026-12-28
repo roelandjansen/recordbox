@@ -19,10 +19,12 @@ mod c_button;
 mod c_controls;
 mod c_field;
 mod c_footer;
+mod c_header;
 mod c_key;
 mod c_label;
 mod c_loudness;
 mod c_list;
+mod c_marks;
 mod c_menu;
 mod c_panel;
 mod c_react;
@@ -456,7 +458,7 @@ impl Gui {
             step!(menus::bar(app, ui));
         });
         egui::TopBottomPanel::top("header").exact_height(28.0).show_separator_line(false).frame(egui::Frame::default().fill(theme::HEADER.c())).show(ctx, |ui| {
-            step!(ui_browser::header_bar(app, ui));
+            step!(c_header::header(app, ui));
         });
         // The browser ends 895 pt down (a 26 pt footer) in EXPORT, PERFORMANCE's Browse layouts
         // and with the recording panel open, and 893 (28 pt) in the other PERFORMANCE screens and

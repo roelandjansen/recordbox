@@ -554,7 +554,7 @@ pub(crate) fn pads(app: &mut App, ui: &mut Ui, r: Rect, n: u8, c4: bool) {
     let resp = ui.interact(mr, ui.id().with("padmode"), Sense::click());
     p.rect_filled(mr, 2.0, crate::ui_feel::hl(&resp, BTN.c(), lighten(BTN.c())));
     p.write(pos2(mr.min.x + 5.0, mr.center().y), Align2::LEFT_CENTER, label, caps(8.5), WHITE.c());
-    crate::icons_player::chevron_down(&p, pos2(mr.max.x - 9.0, mr.center().y + 0.5), 1.0, WHITE.c());
+    crate::c_marks::arrow_down(&p, pos2(mr.max.x - 9.0, mr.center().y + 0.5), 1.0, WHITE.c());
     let stems_on = app.prefs.show_stems;
     crate::ui_browser::dropdown(ui, &resp, "padmodepop", |ui| {
         if ui.item_on(mode == 0, "HOT CUE").clicked() {
@@ -704,7 +704,7 @@ pub(crate) fn platter_panel(app: &mut App, ui: &mut Ui, o: Pos2, n: u8, is_activ
     let int = ui.interact(int_r, ui.id().with("playmode"), Sense::hover());
     p.rect_filled(int_r, 2.0, BTN);
     p.write(pos2(int_r.min.x + 6.0, int_r.center().y), Align2::LEFT_CENTER, "INT", caps(8.5), WHITE.c());
-    crate::icons_player::chevron_down(&p, pos2(int_r.max.x - 9.0, int_r.center().y + 0.5), 1.0, WHITE.c());
+    crate::c_marks::arrow_down(&p, pos2(int_r.max.x - 9.0, int_r.center().y + 0.5), 1.0, WHITE.c());
     let _ = int.tip("INTERNAL: the deck plays from the software. (DVS modes are not built in recordbox.)");
     crate::ui_player2::cue_play(app, ui, o + pg.cue_c, o + pg.play_c, (pg.btn - 3.0) / 2.0, is_active);
 
@@ -906,7 +906,7 @@ pub(crate) fn knob(ui: &mut Ui, c: Pos2, id: impl std::hash::Hash, value: f32, r
     crate::ui_feel::grab_cursor(&resp);
     crate::ui_feel::knob_readout(ui, &resp, c, v, reset);
     let v = crate::ui_feel::knob_shown(&resp, v);
-    lay::ring_knob(&p, c, 8.5, 3.0, v, ring, ring, colour);
+    crate::c_marks::knob(&p, c, 8.5, 3.0, v, ring, ring, colour);
     out
 }
 
@@ -1194,7 +1194,7 @@ pub(crate) fn bottom_row(app: &mut App, ui: &mut Ui, r: Rect, cx: f32) {
         app.px.hp_level = v;
     }
     // (LEVEL's ring is blue up to its pointer.)
-    lay::ring_knob(&p, pos2(x(554.5), cy), 8.5, 3.0, app.px.hp_level, gy(0x323232), BLUE.c(), WHITE.c());
+    crate::c_marks::knob(&p, pos2(x(554.5), cy), 8.5, 3.0, app.px.hp_level, gy(0x323232), BLUE.c(), WHITE.c());
     p.write(pos2(x(584.25), cy - 0.25), Align2::CENTER_CENTER, "LEVEL", lay::arial_b(10.0), gy(0x8C8C8C));
     let _ = ui.interact(Rect::from_min_max(pos2(x(440.0), r.min.y), pos2(x(600.0), r.max.y)), ui.id().with("hpnote"), Sense::hover()).tip(note);
 

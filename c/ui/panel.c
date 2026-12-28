@@ -12,6 +12,11 @@ static struct paint begin(struct panel *p, uint32_t picture)
 	return (struct paint){ &p->mesh, p->scale };
 }
 
+struct paint panel_paint(struct panel *p)
+{
+	return begin(p, PANEL_COLORS);
+}
+
 struct color panel_color(const struct panel *p, enum theme_color color)
 {
 	return theme_color(color, p->light);

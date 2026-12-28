@@ -76,7 +76,7 @@ impl Footer {
             tips: self.tips,
         };
         // SAFETY: the texts live until it returns.
-        show(ui, &pictures, |p, r| unsafe { footer_show(p, r, &raw) })
+        show(ui, &pictures, |p, r| unsafe { footer_show(p, r, &raw) }).0
     }
 }
 

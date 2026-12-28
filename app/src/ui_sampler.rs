@@ -798,7 +798,7 @@ pub fn panel(app: &mut App, ui: &mut Ui, r: Rect) {
         sp.gain = (v * 100.0).round();
         changed = true;
     }
-    crate::ui_perf_layouts::ring_knob(&p, kc, 8.5, 3.0, sp.gain / 100.0, gy(0x323232), BLUE.c(), WHITE.c());
+    crate::c_marks::knob(&p, kc, 8.5, 3.0, sp.gain / 100.0, gy(0x323232), BLUE.c(), WHITE.c());
     p.write(pos2(x0 + c + 22.0, y0 + 36.0), Align2::CENTER_CENTER, "GAIN", crate::ui_perf_layouts::arial(9.5), gy(0x969696));
     let hp_on = crate::audio::HP_ACTIVE.load(std::sync::atomic::Ordering::Relaxed);
     let cr = at(c + 7.0, 47.5, 30.0, 14.0);
@@ -1157,7 +1157,7 @@ fn sequencer_strip(app: &mut App, ui: &mut Ui, so: Pos2, sv: &SeqView, sp: &mut 
     let resp = ui.interact(len, ui.id().with("seq_len"), Sense::click());
     let bars_label = |b: u8| if b == 1 { "1Bar".to_string() } else { format!("{b}Bars") };
     p.write(len.left_center() + vec2(5.5, -0.5), Align2::LEFT_CENTER, bars_label(sv.bars), FontId::proportional(11.0), WHITE.c());
-    crate::icons_player::chevron_down(&p, len.right_center() + vec2(-4.0, 0.5), 1.0, WHITE.c());
+    crate::c_marks::arrow_down(&p, len.right_center() + vec2(-4.0, 0.5), 1.0, WHITE.c());
     let mut new_bars = None;
     crate::ui_browser::dropdown(ui, &resp, "seq_len_pop", |ui| {
         ui.set_min_width(70.0);

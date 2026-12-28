@@ -529,7 +529,7 @@ pub fn grid_strip(app: &mut App, ui: &mut Ui, s: Rect, main: Rect) {
     if let Some((mood, kind)) = cur {
         p.with_clip_rect(lr).write(pos2(lr.min.x + 8.0, lr.center().y), Align2::LEFT_CENTER, crate::phrase::label(mood, kind), FontId::proportional(11.0), WHITE.c());
     }
-    crate::icons_player::chevron_down(&p, pos2(lr.max.x - 10.0, lr.center().y), 1.0, if has { WHITE.c() } else { gy(0x505050) });
+    crate::c_marks::arrow_down(&p, pos2(lr.max.x - 10.0, lr.center().y), 1.0, if has { WHITE.c() } else { gy(0x505050) });
     let lresp = tip(lresp, app, "Select the phrase type.");
     if let Some((mood, kind)) = cur {
         crate::ui_browser::dropdown(ui, &lresp, "phkindpop", |ui: &mut Ui| {
@@ -790,7 +790,7 @@ fn deck_rows(app: &mut App, ui: &mut Ui, g: &TwoGeom, rows: &DeckRows, n: u8, is
         let r = tip(ui.interact(bj_rect, ui.id().with("bjsize"), Sense::click()), app, "Select the beat/bar length jumping from the current position.");
         p.rect_filled(bj_rect, 0.0, crate::ui_feel::hl(&r, BTN.c(), lighten(BTN.c())));
         p.write(pos2(bj_rect.center().x, bj_rect.min.y + 8.7), Align2::CENTER_CENTER, crate::player_ext::jump_label(bj, app.prefs.beat_jump_bars), bold(9.0), WHITE.c());
-        crate::icons_player::chevron_down(&p, pos2(bj_rect.center().x + 0.75, bj_rect.min.y + 20.5), 1.0, WHITE.c());
+        crate::c_marks::arrow_down(&p, pos2(bj_rect.center().x + 0.75, bj_rect.min.y + 20.5), 1.0, WHITE.c());
         crate::ui_browser::dropdown(ui, &r, "bjpop", |ui: &mut Ui| jump_size_menu(app, ui));
     } else {
         let (cue_y, play_y) = if n == 0 { (57.0, 107.0) } else { (273.0, 323.0) };
@@ -987,7 +987,7 @@ fn deck_rows(app: &mut App, ui: &mut Ui, g: &TwoGeom, rows: &DeckRows, n: u8, is
         let dresp = tip(ui.interact(dr, ui.id().with("lsize"), Sense::click()), app, "Beat Loop");
         let fa = crate::ui_feel::hover_rect(ui, dresp.id, field, true);
         if fa > 0.0 {
-            crate::icons_player::chevron_down(&p, dr.center(), 0.9, crate::motion::fade(crate::ui_feel::hl(&dresp, DIM.c(), WHITE.c()), fa));
+            crate::c_marks::arrow_down(&p, dr.center(), 0.9, crate::motion::fade(crate::ui_feel::hl(&dresp, DIM.c(), WHITE.c()), fa));
         }
         crate::ui_browser::dropdown(ui, &dresp, "lsizepop", |ui: &mut Ui| loop_size_menu(app, ui));
         if tip(row_icon(ui, b(429.0, 20.0), "ldouble", |p, c, col, _| crate::icons_player::chevron_right(p, c, 1.25, col)), app, "Auto Beat Loop:\nMake Loop length longer.").clicked() {

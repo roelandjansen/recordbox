@@ -1,0 +1,51 @@
+#pragma once
+
+#include "paint.h"
+
+//
+// The small signs of the header and the players, drawn on the grids of rekordbox's own. `at` is the middle; `k` is how
+// many points a step of the grid is.
+//
+
+// The arrow of what opens a list, 8 x 4.
+void mark_arrow_down(const struct paint *p, struct point at, float k, struct color color);
+
+// A wheel with teeth, 14 across. `back` is what shows in its middle.
+void mark_gear(const struct paint *p, struct point at, float k, struct color color, struct color back);
+
+// A dot in a ring, 13 across.
+void mark_record(const struct paint *p, struct point at, struct color color);
+
+// The layouts of EXPORT.
+enum mark_layout {
+	MARK_ONE_PLAYER,
+	MARK_TWO_PLAYERS,
+	MARK_DUAL_PLAYER,
+	MARK_SIMPLE_PLAYER,
+	MARK_FULL_BROWSER,
+};
+
+void mark_layout(const struct paint *p, struct point at, enum mark_layout layout, struct color color);
+
+// Those of PERFORMANCE: two decks side by side in rows, in columns, four of them, or only the browser.
+enum mark_decks {
+	MARK_TWO_ROWS,
+	MARK_TWO_COLUMNS,
+	MARK_FOUR_ROWS,
+	MARK_FOUR_COLUMNS,
+	MARK_BROWSE,
+};
+
+void mark_decks(const struct paint *p, struct point at, enum mark_decks decks, struct color color);
+
+// A ring that is filled up to `value`, from 0 to 1, with a pointer there.
+struct knob {
+	float radius;			// to the middle of the ring
+	float thick;
+	float value;
+	struct color ring;
+	struct color fill;		// as `ring`: only the pointer shows the value
+	struct color pointer;
+};
+
+void mark_knob(const struct paint *p, struct point at, const struct knob *k);

@@ -64,7 +64,7 @@ impl Map {
 // ---------------------------------------------------------------------------- skin assets
 
 /// A texture from rekordbox's skin folder: an SVG as a white shape to tint, a PNG as it is.
-fn skin(app: &mut App, name: &str) -> Option<egui::TextureHandle> {
+pub(crate) fn skin(app: &mut App, name: &str) -> Option<egui::TextureHandle> {
     let key = format!("skin:{name}");
     if let Some(t) = app.textures.get(&key) {
         return t.clone();
@@ -168,47 +168,6 @@ fn tab(ui: &Ui, p: &egui::Painter, r: Rect, text: &str, front: bool, text_dx: f3
     p.put(pos2(r.min.x + text_dx, r.center().y + text_dy - g.size().y / 2.0), &g);
 }
 
-// ---------------------------------------------------------------------------- header
-
-/// The top bar in EDIT mode: New Project, Save Project and Render Audio after the mode list,
-/// and the same right-hand side as the other modes.
-pub fn header(app: &mut App, ui: &mut Ui, r: Rect) {
-    let open = app.edit.project.is_some();
-    let o = r.min + vec2(165.0, 0.0);
-    for (name, asset, x, w, h, cmd, tip) in [
-        ("new", "edit/newProject.svg", 0.0, 15.0, 17.0, Cmd::NewProject, "Create new project:\nSaves the current project and starts a new project."),
-        ("save", "edit/saveProject.svg", 35.0, 13.0, 14.0, Cmd::Save, "Save project:\nSaves edited content to the project."),
-        ("render", "edit/renderAudio.svg", 68.0, 19.0, 14.0, Cmd::Render, "Render audio files:\nRenders edit results as an audio file.\nRendered audio files are automatically imported to Collection."),
-    ] {
-        let rect = Rect::from_min_size(o + vec2(x, 7.0), vec2(w, h));
-        if icon_btn(app, ui, rect, name, asset, open, None, tip).clicked() {
-            app.edit.queue.push(cmd);
-        }
-    }
-    let p = ui.painter().clone();
-    let (rx, ty) = (r.max.x, r.min.y);
-    // The right side as in EXPORT (reference edit/01): information, Preferences, master volume
-    // knob, level meter, audio dropout meter, clock; the meter shows the editor's output.
-    crate::ui_perf_layouts::top_right_common(app, ui, r);
-    let busy = app.analysis_total > 0 || app.edit.job.is_some() || app.edit.loading.is_some() || app.importing.is_some();
-    if busy {
-        ui.ctx().request_repaint_after(std::time::Duration::from_millis(50));
-    }
-    let peak = std::mem::take(&mut EDIT.lock().peak);
-    for (c, y) in [(0usize, 9.0), (1, 15.0)] {
-        let b = Rect::from_min_max(pos2(rx - 204.0, ty + y), pos2(rx - 124.0, ty + y + 3.0));
-        let db = 20.0 * peak[c].max(1e-6).log10();
-        let f = ((db + 40.0) / 40.0).clamp(0.0, 1.0);
-        if f > 0.0 {
-            let g = b.width() * f.min(34.0 / 40.0);
-            p.rect_filled(Rect::from_min_size(b.min, vec2(g, 3.0)), 0.0, hex(0x2DD728));
-            if f > 34.0 / 40.0 {
-                p.rect_filled(Rect::from_min_max(pos2(b.min.x + g, b.min.y), pos2(b.min.x + b.width() * f, b.max.y)), 0.0, if db >= -0.1 { hex(0xF00000) } else { hex(0xFF8C19) });
-            }
-        }
-    }
-}
-
 // ---------------------------------------------------------------------------- the panel
 
 pub fn hides_browser(app: &App) -> bool {
@@ -277,7 +236,7 @@ fn project_bar(app: &mut App, ui: &mut Ui, bar: Rect) {
     let name = app.edit.project.as_ref().map(|p| p.name()).unwrap_or_else(|| "New Project".into());
     let g = kit::galley(ui, &name, caps(em(16.0)), WHITE.c(), 0.0);
     p.with_clip_rect(Rect::from_min_max(combo.min, pos2(combo.max.x - 14.0, combo.max.y))).put(pos2(combo.min.x + 6.1, cy - g.size().y / 2.0 - 0.5), &g);
-    crate::icons_player::chevron_down(&p, pos2(combo.max.x - 4.25, cy + 0.5), 1.0, WHITE.c());
+    crate::c_marks::arrow_down(&p, pos2(combo.max.x - 4.25, cy + 0.5), 1.0, WHITE.c());
     let resp = ui.interact(combo, ui.id().with("edit_project"), Sense::click());
     app.edit.map.rects.insert("project".into(), combo);
     let resp = if app.prefs.tooltips { resp.tip("Recently used projects:\nOpens a recently used project.") } else { resp };
@@ -323,7 +282,7 @@ fn project_bar(app: &mut App, ui: &mut Ui, bar: Rect) {
     let q = Rect::from_min_size(pos2(c + 162.0, y + 6.0), vec2(100.0, 18.0));
     let cur = app.edit.project.as_ref().map(|p| p.session.quantize).unwrap_or(Quantize::Auto);
     p.write(pos2(q.min.x + 6.0, cy), Align2::LEFT_CENTER, cur.label(), caps(em(13.0)), WHITE.c());
-    crate::icons_player::chevron_down(&p, pos2(q.max.x - 4.25, cy + 0.5), 1.0, WHITE.c());
+    crate::c_marks::arrow_down(&p, pos2(q.max.x - 4.25, cy + 0.5), 1.0, WHITE.c());
     let qresp = ui.interact(q, ui.id().with("edit_quantize"), Sense::click());
     app.edit.map.rects.insert("quantize".into(), q);
     let qresp = if app.prefs.tooltips {
