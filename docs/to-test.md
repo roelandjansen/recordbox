@@ -9,8 +9,9 @@ What works moves to the second list.
 |---|---|---|
 | MIDI button in the top row | PERFORMANCE, with a controller connected: MIDI is bright, opens its window and closes it; it closes when the controller is unplugged | header row in C |
 | New, save and render in the top row | EDIT, with a project open: each button does its work, and lights up under the mouse | header row in C |
-| Recorder strip | EXPORT and PERFORMANCE, while music plays: the indicator moves and holds its peaks, the level knob, REC starts and stops, the times run | recorder strip in C |
+| Recorder strip, the rest | EXPORT and PERFORMANCE, while music plays: the indicator moves and holds its peaks, the level knob, the times run | recorder strip in C |
 | REC while it waits for sound | Preferences: start recording when there is sound. Press REC: the button blinks until the music starts | recorder strip in C |
+| Menus at the top | With the mouse and with Tab, Enter and the arrow keys, on Wayland | menu bar in C |
 | Foot of the window while something runs | Analyse or export: the text, and "Stop Analyzing" or "Stop Exporting" | footer in C |
 | Input methods | Type accents, and Chinese or Japanese if installed, in a search field, on Wayland | fields in C |
 | Files from the file manager | Drop music files on the browser | SDL windows |
@@ -22,5 +23,10 @@ What works moves to the second list.
 |---|---|
 | Level meters of the channels, with music | 2026-12-28 |
 | Master level meter in the top row, with music | 2026-12-28 |
+| REC makes a recording, and it shows in Recordings | 2026-12-28 |
 | USB sticks: found and ejected | 2026 |
 | Playing with SDL windows, a second track, dragging the waveform | 2026 |
+
+## Found while testing
+
+- The list of recordings has no preview, and nothing says that a double click plays one (it goes into the collection and the player).

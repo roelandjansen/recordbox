@@ -154,21 +154,6 @@ fn draw(ui: &mut Ui, mut item: Item, wraps: bool) -> Response {
     resp
 }
 
-/// The titles of a menu bar, next to each other over the whole width.
-pub fn bar(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
-    ui.horizontal(|ui| {
-        ui.spacing_mut().button_padding = egui::vec2(2.0, 0.0);
-        ui.set_min_size(egui::vec2(ui.available_width(), ui.spacing().interact_size.y));
-        add(ui)
-    });
-}
-
-/// A title in a `bar`, and its menu.
-pub fn title(ui: &mut Ui, label: impl Into<String>, add: impl FnOnce(&mut Ui)) {
-    let resp = draw(ui, Item { label: label.into(), ..Default::default() }, false);
-    under(ui, &resp, add);
-}
-
 /// What can be put in a menu.
 pub trait Items {
     /// Something to choose. (`Ui::close_menu` closes the menu.)
@@ -277,13 +262,28 @@ impl RightMenu for Response {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use egui::{vec2, Align2, Area as Place, Event, Modifiers, PointerButton, Vec2};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 
     const SIZE: Vec2 = vec2(520.0, 330.0);
+
+    /// The bar as it was before c_menubar.rs: titles next to each other over the whole width.
+    pub(crate) fn bar(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().button_padding = egui::vec2(2.0, 0.0);
+            ui.set_min_size(egui::vec2(ui.available_width(), ui.spacing().interact_size.y));
+            add(ui)
+        });
+    }
+
+    /// A title in a `bar`, and its menu.
+    pub(crate) fn title(ui: &mut Ui, label: impl Into<String>, add: impl FnOnce(&mut Ui)) {
+        let resp = draw(ui, Item { label: label.into(), ..Default::default() }, false);
+        under(ui, &resp, add);
+    }
 
     /// Something to put in a menu.
     enum Entry {

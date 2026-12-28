@@ -87,3 +87,15 @@ void panel_tip(struct panel *p, uint32_t id, const char *s, size_t length)
 {
 	p->host.tip(p->host.data, id, s, length);
 }
+
+void panel_menu_item(struct panel *p, const struct menu_item *item, struct rect r, float hover, float active)
+{
+	struct paint paint = begin(p, PANEL_COLORS);
+	struct rect label;
+
+	menu_item_face(&paint, item, r, hover, active, p->light);
+	paint = begin(p, PANEL_LETTERS);
+	label = menu_item_text(p->text, &paint, item, r, 0, p->light);
+	if (p->host.wrote)
+		p->host.wrote(p->host.data, label, color_same(item->color, COLOR_NONE) ? theme_color(THEME_TEXT, p->light) : item->color, item->label, item->label_length);
+}

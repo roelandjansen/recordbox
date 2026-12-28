@@ -1,5 +1,6 @@
 #pragma once
 
+#include "menu.h"
 #include "react.h"
 #include "text.h"
 #include "theme.h"
@@ -41,7 +42,8 @@ struct panel_use {
 	struct point at;
 	struct point moved;		// while it is dragged: since the last picture
 	float hover;			// from 0 to 1, as it lights up under the mouse or while it is dragged, and
-	float press;			// as it is pressed
+	float press;			// as it is pressed, and
+	float active;			// as it is pressed, clicked, or has the keyboard
 };
 
 // What the program does for its panels. `id` is the number that the panel gave the control; `data` is the panel's.
@@ -86,6 +88,9 @@ struct color panel_color(const struct panel *p, enum theme_color color);
 struct paint panel_paint(struct panel *p);
 
 void panel_rect(struct panel *p, struct rect r, struct color fill);
+
+// A title or an item of a menu. `hover` and `active` as in struct panel_use.
+void panel_menu_item(struct panel *p, const struct menu_item *item, struct rect r, float hover, float active);
 
 // Inside of r.
 void panel_outline(struct panel *p, struct rect r, float width, struct color color);

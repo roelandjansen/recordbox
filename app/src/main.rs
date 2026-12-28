@@ -26,6 +26,7 @@ mod c_loudness;
 mod c_list;
 mod c_marks;
 mod c_menu;
+mod c_menubar;
 mod c_panel;
 mod c_react;
 mod c_recorder;
