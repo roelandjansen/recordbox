@@ -4,7 +4,7 @@
 
 //
 // The strip below the waveform of the player in EXPORT: the tabs at the left, and beside them hot cues, memory cues and
-// loops. What GRID has is in strip_grid.h; the stems are not here yet. The program opens the lists of STRIP_SIZES and
+// loops. What GRID has is in strip_grid.h, and STEMS in strip_stems.h. The program opens the lists of STRIP_SIZES and
 // STRIP_MENU, and the menu of a hot cue.
 //
 

@@ -11,7 +11,7 @@ use crate::stem_export::{self as sx, Part};
 use crate::ui_kit as kit;
 use crate::ui_kit::Just;
 use eframe::egui;
-use egui::{vec2, Align2, Rect, Ui};
+use egui::{vec2, Align2, Ui};
 
 /// Each frame: follow the exports and show the explanation while it waits for an answer.
 pub fn frame(app: &mut App, ctx: &egui::Context) {
@@ -81,18 +81,13 @@ fn explanation(app: &mut App, ctx: &egui::Context) {
     }
 }
 
-/// The stem strip's EXPORT control (left of the part buttons, where the strip is empty): a
-/// raised button in the strip's own style opening Vocals / Instrumental. `at` places a
-/// control by the player's measured x and width.
-pub fn strip_control(app: &mut App, ui: &mut Ui, r: Rect) {
-    let loaded = app.deck.track.is_some();
-    let resp = crate::ui_player::bold_button(ui, r, "stem_export", "EXPORT");
-    app.stemx.rects.insert("strip_export".into(), r);
-    let resp = crate::ui_player::tip(resp, app, "Export the vocals or the instrumental of this track as a new track");
-    if !loaded {
+/// The list of EXPORT in the stem strip: Vocals / Instrumental. `button` opens it.
+pub fn strip_list(app: &mut App, ui: &mut Ui, button: &egui::Response) {
+    app.stemx.rects.insert("strip_export".into(), button.rect);
+    if app.deck.track.is_none() {
         return;
     }
-    crate::ui_browser::dropdown(ui, &resp, "stem_export_pop", |ui: &mut Ui| {
+    crate::ui_browser::dropdown(ui, button, "stem_export_pop", |ui: &mut Ui| {
         for (part, label) in [(Part::Vocals, "Vocals"), (Part::Instrumental, "Instrumental")] {
             let b = ui.push(label);
             app.stemx.rects.insert(format!("strip_{}", part.key()), b.rect);

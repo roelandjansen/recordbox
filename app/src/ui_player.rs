@@ -282,7 +282,7 @@ pub fn player_panel(app: &mut App, ui: &mut Ui) {
 
     // ---------------- control strip: 48 pt tall, from y 208
     let strip = Rect::from_min_max(pos2(left.max.x, my + 208.0), pos2(main.max.x, full.max.y));
-    control_strip(app, ui, strip, main);
+    control_strip(app, ui, strip);
 
     // ---------------- right sub panel
     side_panel(app, ui, right, &PANEL_1P);
@@ -869,106 +869,13 @@ pub fn moved_cue(c: &Cue, t: f64, duration: f64) -> Cue {
     Cue { start, end: match len { Some(l) => Some(start + l), None => c.end.map(|_| start) }, ..c.clone() }
 }
 
-fn control_strip(app: &mut App, ui: &mut Ui, s: Rect, main: Rect) {
+fn control_strip(app: &mut App, ui: &mut Ui, s: Rect) {
     crate::c_strip::show(app, ui, s);
     match app.deck.ctrl_tab {
         crate::c_strip::GRID => crate::c_strip_grid::show(app, ui, s),
-        crate::c_strip::STEMS => stems_strip(app, ui, s, main),
+        crate::c_strip::STEMS => crate::c_strip_stems::show(app, ui, s),
         _ => {}
     }
-}
-
-/// Stem controls: VOCAL / INST / BASS / DRUMS (mute a part by switching it off), the model in
-/// use and separation progress.
-fn stems_strip(app: &mut App, ui: &mut Ui, s: Rect, main: Rect) {
-    let p = ui.painter().clone();
-    let y = s.min.y + 24.0;
-    let at = |x: f32, w: f32| Rect::from_center_size(pos2(sx(main, x), y), vec2(w, 26.0));
-    let have = app.player.state.lock().stems.is_some();
-    let on = app.player.state.lock().stem_on;
-    let loaded = app.deck.track.is_some();
-    // (label, source indices, colour). Three parts put bass with the instruments. Colours as
-    // measured from rekordbox 7.2.19 (reference set, stems/13).
-    const VOCAL: Color32 = Color32::from_rgb(0x02, 0xDA, 0x0C);
-    const INST: Color32 = Color32::from_rgb(0xDA, 0x1B, 0x02);
-    const BASS: Color32 = Color32::from_rgb(0xD2, 0x00, 0x90);
-    const DRUMS: Color32 = Color32::from_rgb(0x46, 0x55, 0xFF);
-    let parts: Vec<(&str, Vec<usize>, Color32)> = if app.prefs.stem_parts == 3 {
-        vec![("VOCAL", vec![3], VOCAL), ("INST", vec![2, 1], INST), ("DRUMS", vec![0], DRUMS)]
-    } else {
-        vec![("VOCAL", vec![3], VOCAL), ("INST", vec![2], INST), ("BASS", vec![1], BASS), ("DRUMS", vec![0], DRUMS)]
-    };
-    // As rekordbox's deck strip (reference set, stems/14 and 30): the mode ("MUTE" or "SOLO")
-    // in grey, then one 44 x 17 pt button per part on a 50 pt pitch. A sounding part has its
-    // name and a 1 pt outline in its colour; a muted one is grey with no outline.
-    p.write(pos2(sx(main, 438.0), y), Align2::RIGHT_CENTER, if app.prefs.stem_solo { "SOLO" } else { "MUTE" }, FontId::proportional(10.0), gy(0x8C8C8C));
-    for (i, (label, srcs, col)) in parts.iter().enumerate() {
-        let r = at(474.0 + i as f32 * 50.0, 44.0).shrink2(vec2(0.0, 4.5));
-        let resp = ui.interact(r, ui.id().with(("stem", i)), Sense::click());
-        let lit = srcs.iter().all(|s| on[*s]);
-        p.rect_filled(r, 1.0, crate::ui_feel::hl(&resp, gy(0x0F0F0F), gy(0x1E1E1E)));
-        if lit {
-            p.rect_stroke(r, 1.0, Stroke::new(1.0_f32, *col), egui::StrokeKind::Inside);
-        }
-        p.write(r.center(), Align2::CENTER_CENTER, *label, FontId::proportional(10.0), if lit { *col } else { gy(0x8C8C8C) });
-        let resp = resp.tip(format!("STEM MUTE ({label}):\nThe {label} Stem is output when set to on. The {label} Stem is muted when set to off."));
-        if resp.clicked() && loaded {
-            // MUTE or SOLO, as chosen in Preferences > STEMS > ACTIVE STEM Setting.
-            crate::prefs_ext::stem_part_click(app, srcs);
-        }
-    }
-    // Status and actions.
-    let model = app.stem.model.as_deref().and_then(crate::stems::spec).map(|m| m.name).unwrap_or("checking this computer…");
-    let status = if let Some(s) = crate::ui_stem_export::strip_status(app) {
-        s
-    } else if let Some((d, t)) = app.stem.downloading {
-        if t > 0 { format!("Downloading {model}: {:.0}%", d as f64 / t as f64 * 100.0) } else { format!("Downloading {model}…") }
-    } else if let Some((_, pr)) = app.stem.separating {
-        // (rekordbox's wording while its engine starts.)
-        if pr == 0.0 && crate::stems::warming() { "Initializing STEMS Engine…".to_string() } else { format!("Separating with {model}: {:.0}%", pr * 100.0) }
-    } else if app.stem.loading.is_some() {
-        "Loading stems…".to_string()
-    } else if let Some(e) = &app.stem.error {
-        e.clone()
-    } else if have {
-        String::new()
-    } else if !loaded {
-        "Load a track to separate it into parts.".to_string()
-    } else {
-        format!("Not separated yet. Model: {model}.")
-    };
-    p.write(pos2(sx(main, 700.0), y), Align2::LEFT_CENTER, status, FontId::proportional(11.5), if app.stem.error.is_some() { CAUTION_TX } else { DIM2.c() });
-    // Where the model comes from and its licence, on hover over the status line.
-    if let Some(m) = app.stem.model.as_deref().and_then(crate::stems::spec) {
-        let sr = Rect::from_min_size(pos2(sx(main, 700.0), y - 9.0), vec2(360.0, 18.0));
-        ui.interact(sr, ui.id().with("stem_model_info"), Sense::hover()).tip(format!("{} — {}. Licence: {}. Checked against its published checksum after download.", m.name, m.source, m.licence));
-    }
-    let busy = app.stem.separating.is_some() || app.stem.downloading.is_some() || crate::stem_export::busy_for(app, app.deck.track);
-    if busy {
-        if tip(bold_button(ui, at(1165.0, 54.0), "stem_stop", "STOP"), app, "Stop").clicked() {
-            if crate::stem_export::busy_for(app, app.deck.track) {
-                crate::stem_export::stop(app);
-            }
-            app.stop_separation();
-        }
-    } else if !have && loaded {
-        if tip(bold_button(ui, at(1150.0, 84.0), "stem_go", "SEPARATE"), app, "Split this track into vocal, instrument, bass and drum parts").clicked() {
-            app.separate_loaded();
-        }
-    }
-    // recordbox's stem export: left of the part buttons, where the strip is empty.
-    crate::ui_stem_export::strip_control(app, ui, at(370.0, 64.0).shrink2(vec2(0.0, 3.0)));
-    if tip(seg_button(ui, at(1222.5, 40.0), "stems_back", "BACK", false), app, "Back to the cue and loop controls").clicked() {
-        app.deck.ctrl_tab = 0;
-    }
-}
-
-/// MEMORY-style raised button with a bold caps label.
-pub(crate) fn bold_button(ui: &mut Ui, rect: Rect, id: &str, label: &str) -> Response {
-    let r = ui.interact(rect, ui.id().with(id), Sense::click());
-    ui.painter().rect_filled(rect, 2.0, crate::ui_feel::face(&r, BTN.c(), lighten(BTN.c()), BG2.c()));
-    ui.painter().write(rect.center(), Align2::CENTER_CENTER, label, caps(8.8), WHITE.c());
-    r
 }
 
 /// Toggle buttons (AU / MA / Q, the panel tabs): blue when on, #1E1E1E with a 1 pt #646464 outline when off.

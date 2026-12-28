@@ -49,6 +49,8 @@ pub fn zoom(p: &Painter, c: Pos2, k: f32, col: Color32, plus: bool) {
 }
 
 /// Menu: three 8 × 1.5 bars on a 10 × 10 grid.
+/// (c/ui/marks.h has it now; this is for the tests.)
+#[cfg(test)]
 pub fn menu(p: &Painter, c: Pos2, k: f32, col: Color32) {
     let g = |x: f32, y: f32| c + vec2(x - 5.0, y - 5.0) * k;
     for y in [1.0, 4.25, 7.5] {
