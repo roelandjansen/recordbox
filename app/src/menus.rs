@@ -319,17 +319,11 @@ pub fn bar(app: &mut App, ui: &mut Ui) {
     let mode = menu_mode(app);
     let lay = layout(mode);
     let mut chosen: Option<String> = None;
-    // The height is the bar's; the first title starts where the header's text does.
-    crate::c_menu::bar(ui, |ui| {
-        ui.spacing_mut().item_spacing.x = 2.0;
-        ui.spacing_mut().button_padding.x = 7.0;
-        ui.add_space(9.0);
-        for key in top_level(mode) {
-            crate::c_menu::title(ui, title(key), |ui| {
-                let st = state(app);
-                menu(app, ui, key, &lay, &st, &mut chosen);
-            });
-        }
+    let keys = top_level(mode);
+    let names: Vec<&str> = keys.iter().map(|k| title(k)).collect();
+    crate::c_menubar::bar(ui, &names, |ui, n| {
+        let st = state(app);
+        menu(app, ui, keys[n], &lay, &st, &mut chosen);
     });
     if let Some(id) = chosen {
         handle(app, &id);

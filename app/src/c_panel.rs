@@ -34,6 +34,7 @@ struct Use {
     moved: Point,
     hover: f32,
     press: f32,
+    active: f32,
 }
 
 #[repr(C)]
@@ -119,6 +120,7 @@ extern "C" fn react(data: *mut c_void, id: u32, a: Area, senses: u32) -> Use {
         moved: Point { x: moved.x, y: moved.y },
         hover: if sense.senses_drag() { crate::ui_feel::hot(&r) } else if ease { crate::ui_feel::hover(&r) } else { 0.0 },
         press: if ease { crate::ui_feel::press(&r) } else { 0.0 },
+        active: if ease { crate::ui_feel::active(&r) } else { 0.0 },
     };
     h.controls.push((id, r));
     used
