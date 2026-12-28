@@ -9,6 +9,7 @@
 //! icons are drawn from the skin's SVGs (`sampler_recBtn`, `sampler_playBtn`, `metronome_*`,
 //! `LengthRoll_Arrow*`) and the beat counter from `p13015..17_beatcounter*.png`.
 
+use crate::c_field::TextField;
 use crate::c_tip::Tips;
 use crate::c_menu::{Items, RightMenu};
 use crate::app::*;
@@ -835,7 +836,7 @@ pub fn panel(app: &mut App, ui: &mut Ui, r: Rect) {
     if let Some(mut text) = app.px.sampler.bpm_edit.take() {
         // A tempo typed in (double-click): 40 to 499, else rekordbox's range message.
         let id = ui.id().with("smp_bpm_edit");
-        let te = ui.put(br.expand2(vec2(6.0, 0.0)), egui::TextEdit::singleline(&mut text).id(id).font(bold(13.0)).horizontal_align(egui::Align::Center).margin(vec2(2.0, 2.0)));
+        let te = ui.put(br.expand2(vec2(6.0, 0.0)), TextField::new(&mut text).id(id).font(bold(13.0)).horizontal_align(egui::Align::Center).margin(vec2(2.0, 2.0)));
         if !te.has_focus() && !te.lost_focus() {
             te.request_focus();
         }
@@ -1111,7 +1112,7 @@ fn sequencer_strip(app: &mut App, ui: &mut Ui, so: Pos2, sv: &SeqView, sp: &mut 
     };
     if let Some((slot, mut text)) = app.px.sampler.name_edit.take() {
         // The pattern's name being typed (Enter keeps it; empty: back to "PATTERN n").
-        let te = ui.put(slot_r, egui::TextEdit::singleline(&mut text).id(ui.id().with("seq_name_edit")).font(FontId::proportional(10.5)).char_limit(32));
+        let te = ui.put(slot_r, TextField::new(&mut text).id(ui.id().with("seq_name_edit")).font(FontId::proportional(10.5)).char_limit(32));
         if !te.has_focus() && !te.lost_focus() {
             te.request_focus();
         }

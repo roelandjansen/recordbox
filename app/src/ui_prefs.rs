@@ -2,6 +2,7 @@
 //! Analysis, DJ System, Keyboard, Advanced), tabs across the top, cards of settings. Also the
 //! Keyboard Shortcuts window and the Backup / Restore Library windows.
 
+use crate::c_field::TextField;
 use crate::c_tip::Tips;
 use crate::c_menu::Items;
 use crate::analysis::BPM_RANGES;
@@ -485,7 +486,7 @@ fn prefs_body(app: &mut App, ui: &mut Ui, height: f32) {
     ui.painter().circle_stroke(at(12.0 + 6.857, 20.0 + 6.857), 5.214, lens);
     ui.painter().line_segment([at(12.0 + 10.64, 20.0 + 11.075), at(12.0 + 14.07, 20.0 + 14.5)], lens);
     let field = Rect::from_min_max(pos2(sr.min.x + 24.0, sr.min.y + 3.0), pos2(sr.max.x - 2.0, sr.max.y));
-    ui.put(field, egui::TextEdit::singleline(&mut app.dialogs.ext.prefs_search).frame(false).font(inter(13.0)).text_color(WHITE.c()));
+    ui.put(field, TextField::new(&mut app.dialogs.ext.prefs_search).frame(false).font(inter(13.0)).text_color(WHITE.c()));
     let mode = prefs_mode(app);
     let cats = rb::categories(mode);
     // A category the mode does not have (the mode was changed since): the first real one.

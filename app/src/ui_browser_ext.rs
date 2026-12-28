@@ -3,6 +3,7 @@
 //! CUE Analysis Playlist's [Start] button, the "+" of a selected playlist and the sub-browser
 //! (beside or under the browser). The logic is in browser_ext.rs.
 
+use crate::c_field::TextField;
 use crate::c_tip::Tips;
 use crate::c_menu::{Items, RightMenu};
 use crate::app::*;
@@ -82,7 +83,7 @@ pub const MYTAG_FONT: f32 = 14.25;
 
 /// A text field in a list row: returns the text once the field gives up focus.
 fn row_edit(ui: &mut Ui, r: Rect, text: &mut String, hint: &str) -> bool {
-    let resp = ui.put(r, egui::TextEdit::singleline(text).font(rb(12.0)).margin(egui::Margin::symmetric(3, 1)).hint_text(RichText::new(hint).color(OFF)));
+    let resp = ui.put(r, TextField::new(text).font(rb(12.0)).margin(egui::Margin::symmetric(3, 1)).hint_text(hint).hint_look(OFF.c(), None));
     // Whether the field just gave up focus must be read before focus is asked for again.
     let gave_up = resp.lost_focus();
     if !gave_up {

@@ -44,6 +44,8 @@ computer, and recovering a change that was cut short. `c_tags.rs` reads the tags
 | `ui/menu.[ch]` | menus: which one is open and where, the menus beside their items, and how the items look |
 | `ui/list.[ch]` | lists to choose from: which one is open, above or below its field, and when it closes |
 | `ui/tip.[ch]` | tips: when one shows while the mouse rests on something, and where |
+| `ui/field.[ch]` | fields to type in: text, cursor, selection, undo, input methods, and the part that shows |
+| `ui/number.[ch]` | numbers in such fields: their text, reading them, steps and dragging |
 | `ui/font.[ch]` | font files: sizes, and pictures of letters. `third_party/stb_truetype.h` reads the files |
 | `ui/text.[ch]` | lines of text as triangles, and the picture with all letters used so far |
 | `ui/label.[ch]` | the texts of Preferences, laid out as in rekordbox |

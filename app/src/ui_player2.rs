@@ -4,6 +4,7 @@
 
 pub(crate) mod grid_repeat;
 
+use crate::c_field::TextField;
 use crate::c_menu::Items;
 use crate::app::*;
 use crate::c_text::Texts;
@@ -422,7 +423,7 @@ pub fn grid_strip(app: &mut App, ui: &mut Ui, s: Rect, main: Rect) {
         app.deck.bpm_text = if loaded && b > 0.0 { format!("{b:.2}") } else { String::new() };
     }
     let mut txt = app.deck.bpm_text.clone();
-    let resp = ui.put(r.shrink2(vec2(3.0, 3.0)), egui::TextEdit::singleline(&mut txt).horizontal_align(egui::Align::Center).frame(false).font(FontId::proportional(11.5)).text_color(WHITE.c()).interactive(loaded));
+    let resp = ui.put(r.shrink2(vec2(3.0, 3.0)), TextField::new(&mut txt).horizontal_align(egui::Align::Center).frame(false).font(FontId::proportional(11.5)).text_color(WHITE.c()).interactive(loaded));
     app.deck.bpm_text = txt;
     if resp.gained_focus() || resp.has_focus() {
         app.deck.x.bpm_editing = true;
@@ -1012,7 +1013,7 @@ fn deck_rows(app: &mut App, ui: &mut Ui, g: &TwoGeom, rows: &DeckRows, n: u8, is
     p.rect_filled(field, 2.0, BTN);
     if app.deck.x.tempo_editing {
         let mut txt = app.deck.x.tempo_text.clone();
-        let resp = ui.put(field.shrink2(vec2(4.0, 0.0)), egui::TextEdit::singleline(&mut txt).horizontal_align(egui::Align::Center).frame(false).font(FontId::proportional(11.5)).text_color(WHITE.c()));
+        let resp = ui.put(field.shrink2(vec2(4.0, 0.0)), TextField::new(&mut txt).horizontal_align(egui::Align::Center).frame(false).font(FontId::proportional(11.5)).text_color(WHITE.c()));
         app.deck.x.tempo_text = txt;
         // Whether the field just gave up focus must be read before focus is asked for again.
         let gave_up = resp.lost_focus();

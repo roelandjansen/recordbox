@@ -557,8 +557,9 @@ static bool make_line_room(struct text *t, int count)
 	return true;
 }
 
-// Goes through the text, and draws it when there is a mesh. Returns its size.
-static struct point run(struct text *t, struct mesh *m, float scale, const struct text_style *style, struct point at, const char *s, size_t length)
+// Goes through the text, and draws it when there is a mesh. Returns its size. `columns`: NULL, or gets the places of the letters.
+static struct point run(struct text *t, struct mesh *m, float scale, const struct text_style *style, struct point at, const char *s, size_t length,
+	struct text_column *columns)
 {
 	struct layout l = { .mesh = m, .scale = scale, .style = style };
 	const struct family *f;
@@ -586,8 +587,12 @@ static struct point run(struct text *t, struct mesh *m, float scale, const struc
 			x = 0;
 			continue;
 		}
-		if (invisible(code) || !make_line_room(t, count) || !find_in_family(t, f, l.sizes, space ? ' ' : code, &p.letter, &p.which))
+		if (invisible(code) || !make_line_room(t, count) ||
+			!find_in_family(t, f, l.sizes, space ? ' ' : code, &p.letter, &p.which)) {
+			if (columns)
+				*columns++ = (struct text_column){ x, 0 };
 			continue;
+		}
 		if (count > 0) {
 			const struct letter *before = &t->line[count - 1].letter;
 			const struct font *font = t->faces[p.letter.face].font;
@@ -603,6 +608,8 @@ static struct point run(struct text *t, struct mesh *m, float scale, const struc
 			p.advance *= 4;
 		else if (code == 0x2009)
 			p.advance = fminf(l.sizes[p.which].height / 6.0f, p.advance * 0.5f);
+		if (columns)
+			*columns++ = (struct text_column){ x, p.advance };
 		x = to_pixel(x + p.advance, scale);
 		t->line[count++] = p;
 	}
@@ -617,10 +624,22 @@ static struct point run(struct text *t, struct mesh *m, float scale, const struc
 
 struct point text_extent(struct text *t, float scale, const struct text_style *style, const char *s, size_t length)
 {
-	return run(t, NULL, scale, style, (struct point){ 0, 0 }, s, length);
+	return run(t, NULL, scale, style, (struct point){ 0, 0 }, s, length, NULL);
+}
+
+struct point text_columns(struct text *t, float scale, const struct text_style *style, const char *s, size_t length, struct text_column *columns)
+{
+	return run(t, NULL, scale, style, (struct point){ 0, 0 }, s, length, columns);
 }
 
 void text_draw(struct text *t, const struct paint *p, const struct text_style *style, struct point at, const char *s, size_t length)
 {
-	run(t, p->mesh, p->scale, style, at, s, length);
+	run(t, p->mesh, p->scale, style, at, s, length, NULL);
+}
+
+float text_line_height(const struct text *t, float scale, const struct text_style *style)
+{
+	if (!known(t, style->family) || !(scale > 0))
+		return 0;
+	return size_of(t, t->families[style->family].faces[0], scale, style->size).height;
 }

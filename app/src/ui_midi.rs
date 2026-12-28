@@ -9,6 +9,7 @@
 //! LookAndFeel_V4 draws them with those colours (buttons 6 pt corners, combo boxes 3 pt, tabs
 //! of LookAndFeel_V3). What that leaves unverified is listed in PARITY-GAPS.md.
 
+use crate::c_field::TextField;
 use crate::c_tip::Tips;
 use crate::app::*;
 use crate::c_text::Texts;
@@ -945,7 +946,7 @@ fn table(app: &mut App, ui: &mut Ui, tr: Rect, live: bool) {
                     }
                     2 | 4 | 5 if editing => {
                         let mut t = app.midi.win.edit.as_ref().map(|e| e.2.clone()).unwrap_or_default();
-                        let te = egui::TextEdit::singleline(&mut t).font(jf(18.0)).text_color(WHITE.c()).frame(false).margin(egui::Margin::symmetric(2, 0)).char_limit(if c == 5 { 120 } else { 4 });
+                        let te = TextField::new(&mut t).font(jf(18.0)).text_color(WHITE.c()).frame(false).margin(egui::Margin::symmetric(2, 0)).char_limit(if c == 5 { 120 } else { 4 });
                         let er = ui.put(cell.shrink2(vec2(1.0, 0.0)), te);
                         if !er.has_focus() && !er.lost_focus() {
                             er.request_focus();

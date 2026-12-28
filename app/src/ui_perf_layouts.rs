@@ -9,6 +9,7 @@
 //! and the captures `rekordbox-reference/performance/01` to `05` at 1512 pt. Positions are in
 //! points; "player" coordinates start just under the 28 pt top bar.
 
+use crate::c_field::TextField;
 use crate::c_tip::Tips;
 use crate::c_menu::{Items, RightMenu};
 use crate::app::*;
@@ -1043,7 +1044,7 @@ pub(crate) fn grid_panel(app: &mut App, ui: &mut Ui, area: Rect, n: u8, right: b
         app.deck.bpm_text = if loaded && b > 0.0 { format!("{b:.2}") } else { String::new() };
     }
     let mut txt = app.deck.bpm_text.clone();
-    let resp = ui.put(br.shrink2(vec2(2.0, 5.0)), egui::TextEdit::singleline(&mut txt).horizontal_align(egui::Align::Center).frame(false).font(arial(12.0 * 0.87)).text_color(Color32::WHITE).interactive(enabled));
+    let resp = ui.put(br.shrink2(vec2(2.0, 5.0)), TextField::new(&mut txt).horizontal_align(egui::Align::Center).frame(false).font(arial(12.0 * 0.87)).text_color(Color32::WHITE).interactive(enabled));
     app.deck.bpm_text = txt;
     if resp.has_focus() {
         app.deck.x.bpm_editing = true;

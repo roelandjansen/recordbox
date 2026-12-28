@@ -2,6 +2,7 @@
 //! Track Filter, the docked Information window, Missing File Manager, Histories, Tag List,
 //! Matching, Related Tracks lists, the Playlist Palette and the iTunes / rekordbox xml sources.
 
+use crate::c_field::{NumberField, TextField};
 use crate::c_tip::Tips;
 use crate::c_menu::{Items, RightMenu};
 use crate::ui_kit::{self as kit};
@@ -237,7 +238,7 @@ pub fn inline_editor(app: &mut App, ui: &mut Ui, r: Rect) {
     let Some(mut ed) = app.ext.edit.take() else { return };
     let font = list_font(app);
     ui.painter().rect_filled(r, 0.0, BG);
-    let te = ui.put(r.shrink2(vec2(0.5, 0.0)), egui::TextEdit::singleline(&mut ed.text).font(font).margin(egui::Margin::symmetric(4, 0)).vertical_align(egui::Align::Center));
+    let te = ui.put(r.shrink2(vec2(0.5, 0.0)), TextField::new(&mut ed.text).font(font).margin(egui::Margin::symmetric(4, 0)).vertical_align(egui::Align::Center));
     ui.painter().rect_stroke(r, 0.0, Stroke::new(1.0_f32, BLUE), egui::StrokeKind::Inside);
     app.ext.edit_drawn = true;
     if !ed.focused {
@@ -324,7 +325,7 @@ pub fn filter_bar(app: &mut App, ui: &mut Ui) {
     let mut f = app.ext.filter.clone();
     // BPM
     tick(ui, &mut f.bpm_on, "BPM", tips);
-    let d = ui.add(egui::DragValue::new(&mut f.bpm).range(0.0..=499.0).speed(0.25).fixed_decimals(2));
+    let d = ui.add(NumberField::new(&mut f.bpm, 0.0..=499.0).speed(0.25).decimals(2));
     if d.changed() && f.bpm > 0.0 {
         f.bpm_on = true;
     }
@@ -931,7 +932,7 @@ pub fn tree_search_field(app: &mut App, ui: &mut Ui) {
     let fr = Rect::from_min_max(pos2(row.min.x + 2.0, row.min.y + 1.0), pos2(row.max.x - 2.0, row.max.y - 2.0));
     ui.painter().rect_filled(fr, 0.0, BG);
     let mut s = app.ext.tree_search.clone();
-    let te = ui.put(Rect::from_min_max(pos2(fr.min.x + 4.0, fr.min.y), pos2(fr.max.x - 16.0, fr.max.y)), egui::TextEdit::singleline(&mut s).frame(false).hint_text(RichText::new("Search").color(DIM)).vertical_align(egui::Align::Center).font(FontId::proportional(11.5)));
+    let te = ui.put(Rect::from_min_max(pos2(fr.min.x + 4.0, fr.min.y), pos2(fr.max.x - 16.0, fr.max.y)), TextField::new(&mut s).frame(false).hint_text("Search").hint_look(DIM.c(), None).vertical_align(egui::Align::Center).font(FontId::proportional(11.5)));
     if te.changed() {
         app.ext.tree_search = s;
     }
@@ -1204,7 +1205,7 @@ pub fn related_panel(app: &mut App, ui: &mut Ui) {
                 let mut s = text;
                 let resp = ui.horizontal(|ui| {
                     ui.add_space(36.0);
-                    ui.add(egui::TextEdit::singleline(&mut s).desired_width(150.0))
+                    ui.add(TextField::new(&mut s).desired_width(150.0))
                 }).inner;
                 // Whether the field just gave up focus must be read before focus is asked for again.
                 let gave_up = resp.lost_focus();
@@ -1301,7 +1302,7 @@ pub fn related_criteria(app: &mut App, ui: &mut Ui) {
     ui.add_space(4.0);
     ui.horizontal(|ui| {
         ui.checkbox(&mut r.bpm, RichText::new("BPM within ±").size(12.0));
-        ui.add(egui::DragValue::new(&mut r.bpm_pct).range(1.0..=50.0).speed(0.5).suffix("%"));
+        ui.add(NumberField::new(&mut r.bpm_pct, 1.0..=50.0).speed(0.5).suffix("%"));
     });
     ui.label(RichText::new("Including double/half").size(10.5).color(DIM));
     ui.checkbox(&mut r.genre, RichText::new("Genre").size(12.0));
@@ -1639,9 +1640,9 @@ fn info_field(app: &mut App, ui: &mut Ui, label: &str, col: Col, ids: &[i64], wi
     let common = common_text(app, ids, col);
     let editing = matches!(&app.ext.info_edit, Some((c, _)) if *c == col);
     let mut s = if editing { app.ext.info_edit.as_ref().unwrap().1.clone() } else { common.clone().unwrap_or_default() };
-    let mut te = egui::TextEdit::singleline(&mut s).desired_width(width).font(FontId::proportional(11.5)).margin(egui::Margin::symmetric(4, 1));
+    let mut te = TextField::new(&mut s).desired_width(width).font(FontId::proportional(11.5)).margin(egui::Margin::symmetric(4, 1));
     if common.is_none() && ids.len() > 1 {
-        te = te.hint_text(RichText::new("").color(DIM));
+        te = te.hint_text("").hint_look(DIM.c(), None);
     }
     let resp = ui.add(te);
     if resp.has_focus() || resp.changed() {
@@ -1694,7 +1695,7 @@ fn summary_value(app: &mut App, ui: &mut Ui, r: Rect, col: Col, ids: &[i64], fon
     let editing = matches!(&app.ext.info_edit, Some((c, _)) if *c == col);
     if editing {
         let mut s = app.ext.info_edit.as_ref().map(|x| x.1.clone()).unwrap_or_default();
-        let resp = ui.put(r, egui::TextEdit::singleline(&mut s).font(font).margin(egui::Margin::symmetric(2, 0)));
+        let resp = ui.put(r, TextField::new(&mut s).font(font).margin(egui::Margin::symmetric(2, 0)));
         // Whether the field just gave up focus must be read before focus is asked for again.
         let gave_up = resp.lost_focus();
         if !gave_up {

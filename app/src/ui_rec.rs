@@ -8,6 +8,7 @@
 //! panel is 344 x 38 pt, the Export one 438 x 44) and measurements of
 //! `rekordbox-reference/performance/09-recording.jpg` and `preferences/11`.
 
+use crate::c_field::TextField;
 use crate::c_tip::Tips;
 use crate::c_menu::{Items, RightMenu};
 use crate::app::*;
@@ -902,7 +903,7 @@ fn tag_window(app: &mut App, ctx: &egui::Context, post: &mut Post) {
             text(80.0, y, l, WHITE.c());
             let field = Rect::from_min_size(o + vec2(90.0, y + 24.0), vec2(400.0, 24.0));
             // (rekordbox keeps the characters a file name cannot hold out of these fields.)
-            let resp = ui.put(field, egui::TextEdit::singleline(&mut post.fields[i]).id(egui::Id::new(("rec_tag_field", i))).font(inter(13.0)));
+            let resp = ui.put(field, TextField::new(&mut post.fields[i]).id(egui::Id::new(("rec_tag_field", i))).font(inter(13.0)));
             if resp.changed() {
                 post.fields[i].retain(|c| !matches!(c, '/' | ':' | '\\' | '\0'));
             }

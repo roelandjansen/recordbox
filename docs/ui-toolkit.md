@@ -1,6 +1,6 @@
 # A toolkit for the user interface in C
 
-Date: 20261227
+Date: 20261228
 
 **Chosen: SDL 3, with our own controls on top.** Its windows are the standard ones since December 2026. No panel is rewritten yet.
 
@@ -75,7 +75,13 @@ scrolling are the ones we would miss.
    Menus are done as well (`c/ui/menu.h`): the menu bar, the menus of the right mouse button, and the menus that open beside an item. C decides which one is open and where, and draws the items. egui still has the layer of each menu, its frame and the lines between items, and the few check boxes and texts in menus. A test plays the same random mouse and Escape events to egui's menus and to these: in 24,000 pictures the same menus are open, at the same places, and the same is chosen.
    So are the lists to choose from, with the field that opens them (`c/ui/list.h`), and the items in them, also where the app uses such an item as a tab. egui still has the layer, the frame and the scrolling of the open list. A test like that of the menus gave the same in 24,000 pictures. One thing is better than in egui: a list can have fields that open another one, as the settings of MERGE FX do, and stays open meanwhile.
    Tips are done (`c/ui/tip.h`): when one shows, where, and its text. egui still has their layer and frame, and makes the tip of a cut-off label itself. In 24,000 random pictures the same tips showed at the same places as with egui.
-   To do: the controls that egui still makes with their texts: buttons and labels of its own, fields to type in (cursor, selection), and lines that end in "…".
+   Fields to type in are done (`c/ui/field.h`, `c/ui/number.h`, `app/src/c_field.rs`): text, cursor, selection, undo, input methods, which part of a long text shows, and the fields for numbers. egui still says which field has the keyboard, and passes on what is typed. A test types, clicks and drags the same at random in egui's fields and in these: 12,000 pictures in each run and once 190,000. In two of these the mouse was within 0.002 of a pixel of the middle of a letter, and the cursor came at the other side of it; in some others a text is one pixel aside, where it is half way between two. What is different on purpose:
+   - Words can have all letters: a double click on "Beyoncé" selects all of it.
+   - Line breaks that are pasted become spaces.
+   - A field that shows another item, or that opens again, does not undo to the old text.
+   - In numbers a comma is a decimal point too; the arrow keys change whole numbers by one (egui rounded the step away) and stay within the limits; and a number that is reached with the Tab key is selected, so that typing replaces it.
+   - The height at which the mouse is in the field does not matter.
+   To do: the controls that egui still makes with their texts: buttons and labels of its own, and lines that end in "…".
 3. **Panel by panel,** in the same window. A panel in C gets a plain struct with what it shows, and gives back what the user did.
    Small ones first, the browser and the waveforms last.
 4. **When no panel uses egui,** it goes, with eframe and winit.
@@ -94,6 +100,7 @@ What was seen, on displays without a graphics card:
 | Same picture | everything is at the same place. Only the edges of scaled pictures (icons, the overview waveform) differ a little in softness: eframe mixes them as light, SDL mixes the stored values |
 | Double size, for sharp screens | the same |
 | Keyboard, text, copy and paste, menus, double click, dragging, the mouse wheel | works |
+| Input methods | Korean with ibus works on X11, also what is being composed shows; so do dead keys (´ and then e) |
 | Dropping files | works on the track list and on the slots of the sampler. With eframe a file for a slot landed in the track list, as it does not tell where it was dropped |
 | Preferences, Split Screen, full screen | works |
 | Places and sizes of the windows | kept without moving over several starts, also when maximized; on X11, and on GNOME's Wayland through XWayland |
@@ -104,7 +111,8 @@ Not tried yet:
 
 - a real graphics card, and how smooth the waveforms move there
 - KDE's Wayland, and XWayland on a screen with a scale: the desktop may then make the window a little blurred
-- dropping files with a real file manager (a small test program did it as they do), and on Wayland itself; input methods for Chinese, Japanese and the like
+- dropping files with a real file manager (a small test program did it as they do), and on Wayland itself
+- input methods on Wayland, and those for Chinese and Japanese with their lists of candidates
 
 A press shorter than about 5 ms counts twice on X11, as SDL hears it from two devices. No hand is that fast, but `xdotool click` is; hold the button for 20 ms in scripts.
 

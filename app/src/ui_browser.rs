@@ -1,5 +1,6 @@
 //! Header bar, browser (sidebar tree, track list, My Tag panel, devices) and footer.
 
+use crate::c_field::TextField;
 use crate::c_tip::Tips;
 use eframe::egui;
 use crate::c_menu::{Items, RightMenu};
@@ -934,7 +935,7 @@ fn node_rows(app: &mut App, ui: &mut Ui, parent: i64, depth: usize, drop: &mut V
                 let mut name = app.dialogs.rename.as_ref().unwrap().1.clone();
                 let resp = ui.horizontal(|ui| {
                     ui.add_space(6.0 + depth as f32 * 16.0);
-                    ui.add(egui::TextEdit::singleline(&mut name).desired_width(150.0))
+                    ui.add(TextField::new(&mut name).desired_width(150.0))
                 });
                 let resp = resp.inner;
                 // Whether the field just gave up focus must be read before focus is asked for again.
@@ -1634,7 +1635,7 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
     });
     let hint = if app.prefs.search_scope == 0 { "Search within this track list".to_string() } else { format!("Search {}", crate::app::SEARCH_SCOPES[app.prefs.search_scope as usize % 8]) };
     let mut s = app.search.clone();
-    let te = ui.put(Rect::from_min_max(pos2(sr.min.x + 36.0, sr.min.y), sr.max), egui::TextEdit::singleline(&mut s).frame(false).margin(egui::Margin::ZERO).hint_text(RichText::new(hint).color(OFF).size(12.0)).vertical_align(egui::Align::Center).font(rb(12.0)));
+    let te = ui.put(Rect::from_min_max(pos2(sr.min.x + 36.0, sr.min.y), sr.max), TextField::new(&mut s).frame(false).margin(egui::Margin::ZERO).hint_text(hint).hint_look(OFF.c(), Some(12.0)).vertical_align(egui::Align::Center).font(rb(12.0)));
     if te.changed() {
         app.search = s;
         app.list_dirty = true;
