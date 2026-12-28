@@ -747,7 +747,7 @@ fn deck_rows(app: &mut App, ui: &mut Ui, g: &TwoGeom, rows: &DeckRows, n: u8, is
 
     // ---- MEMORY / HOT CUE / INFO panel
     let panel = Rect::from_min_max(pos2(g.full.max.x - 202.0, t + rows.panel.0), pos2(g.full.max.x, t + rows.panel.1));
-    crate::ui_player::side_panel(app, ui, panel, &crate::ui_player::PANEL_2P);
+    crate::c_cues::show(app, ui, panel, true);
 
     // A track dropped on this deck's half loads here.
     let half = if n == 0 { Rect::from_min_max(g.full.min, pos2(g.full.max.x, t + 188.0)) } else { Rect::from_min_max(pos2(g.full.min.x, t + 188.0), g.full.max) };

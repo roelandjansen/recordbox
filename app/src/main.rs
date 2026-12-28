@@ -17,6 +17,7 @@ mod c_bar;
 mod c_beats;
 mod c_button;
 mod c_controls;
+mod c_cues;
 mod c_field;
 mod c_footer;
 mod c_header;

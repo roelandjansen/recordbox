@@ -4,7 +4,6 @@
 
 use crate::c_bar::Bars;
 use crate::c_label::Labels;
-use crate::c_button::Buttons;
 use crate::c_field::TextField;
 use crate::c_tip::Tips;
 use eframe::egui;
@@ -144,7 +143,7 @@ pub fn player_panel(app: &mut App, ui: &mut Ui) {
     control_strip(app, ui, strip);
 
     // ---------------- right sub panel
-    side_panel(app, ui, right, &PANEL_1P);
+    crate::c_cues::show(app, ui, right, false);
 
     // A track dragged from the list and dropped on the player is loaded.
     crate::ui_player2::drop_to_load(app, ui, full);
@@ -776,192 +775,6 @@ pub(crate) fn hot_cue_menu(app: &mut App, ui: &mut Ui, c: &Cue) {
     }
 }
 
-/// Heights of the MEMORY / HOT CUE / INFO panel: the pitch of the ten memory rows and the
-/// eight hot cue rows, where the list ends and where the tabs are (from the panel's top).
-pub(crate) struct PanelGeom {
-    pub mem_pitch: f32,
-    pub hot_pitch: f32,
-    pub list_bottom: f32,
-    pub tabs_y: f32,
-}
-
-/// 1 Player: MEMORY 10 × 21 pt on a 22 pt pitch, HOT CUE 8 × 26 pt on a 27 pt pitch, tabs at y 230.
-pub(crate) const PANEL_1P: PanelGeom = PanelGeom { mem_pitch: 22.0, hot_pitch: 27.0, list_bottom: 225.0, tabs_y: 230.0 };
-/// 2 Players / Dual Player (one panel per deck, 186 pt tall): MEMORY 10 × 14 pt on a 15 pt
-/// pitch, the eight hot cues in the same height, tabs at y 161 (reference 05: 189 and 377 pt).
-pub(crate) const PANEL_2P: PanelGeom = PanelGeom { mem_pitch: 15.0, hot_pitch: 18.75, list_bottom: 155.0, tabs_y: 161.0 };
-
-pub(crate) fn side_panel(app: &mut App, ui: &mut Ui, r: Rect, g: &PanelGeom) {
-    let p = ui.painter().clone();
-    // Reference 01/03: a #1E1E1E panel (x 1303..1509, from 1 pt below the player's top) holding
-    // the list (x 1311..1501, from y 6) as separate rounded rows; three 62 × 18 pt tabs below.
-    let tabs_y = r.min.y + g.tabs_y;
-    p.rect_filled(Rect::from_min_max(pos2(r.min.x - 7.0, r.min.y + 1.0), pos2(r.max.x - 3.0, r.max.y)), 0.0, gy(0x1E1E1E));
-    let list = Rect::from_min_max(pos2(r.min.x + 1.0, r.min.y + 6.0), pos2(r.max.x - 11.0, r.min.y + g.list_bottom));
-    for (i, name) in ["MEMORY", "HOT CUE", "INFO"].iter().enumerate() {
-        let tr = Rect::from_min_size(pos2(r.min.x + 1.0 + i as f32 * 64.0, tabs_y), vec2(62.0, 18.0));
-        let tipt = ["Show MEMORY Panel", "Show HOT CUE Panel", "Show INFO Panel"][i];
-        if tip(seg_button(ui, tr, &format!("ptab{i}"), name, app.deck.panel_tab == i as u8), app, tipt).clicked() {
-            app.deck.panel_tab = i as u8;
-        }
-    }
-    let row_h = g.mem_pitch;
-    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(list));
-    match app.deck.panel_tab {
-        0 => {
-            let mems = app.memory_cues();
-            for i in 0..10 {
-                let rr = Rect::from_min_size(pos2(list.min.x, list.min.y + i as f32 * row_h), vec2(list.width(), row_h - 1.0));
-                p.rect_filled(rr, 2.0, gy(0x0F0F0F));
-                let Some(c) = mems.get(i).cloned() else {
-                    crate::icons_player::cross(&p, pos2(rr.max.x - 10.0, rr.center().y - 0.5), 8.0, 0.9, gy(0x454545));
-                    continue;
-                };
-                let col = if c.color > 0 { label_color(c.color) } else { BAR_RED };
-                tri_up(&p, pos2(rr.min.x + 9.0, rr.center().y - 4.0), 4.0, col);
-                p.write(pos2(rr.min.x + 18.0, rr.center().y), Align2::LEFT_CENTER, cue_time(c.start), FontId::proportional(10.5), WHITE.c());
-                if c.is_loop() {
-                    p.write(pos2(rr.min.x + 82.0, rr.center().y), Align2::LEFT_CENTER, "∞", FontId::proportional(11.0), if c.active_loop { LOOP } else { DIM.c() });
-                }
-                let del = Rect::from_center_size(pos2(rr.max.x - 10.0, rr.center().y), vec2(16.0, row_h));
-                if app.deck.editing_comment == Some(c.id) {
-                    let mut txt = c.comment.clone();
-                    let er = Rect::from_min_max(pos2(rr.min.x + 96.0, rr.min.y + 1.0), pos2(rr.max.x - 20.0, rr.max.y - 1.0));
-                    let resp = child.put(er, TextField::new(&mut txt).font(FontId::proportional(10.5)));
-                    // Whether the field just gave up focus must be read before focus is asked for again.
-                    let gave_up = resp.lost_focus();
-                    if !gave_up {
-                        resp.request_focus();
-                    }
-                    if txt != c.comment {
-                        let mut n = c.clone();
-                        n.comment = txt;
-                        app.update_cue(n);
-                    }
-                    if gave_up {
-                        app.deck.editing_comment = None;
-                    }
-                } else {
-                    p.write(pos2(rr.min.x + 96.0, rr.center().y), Align2::LEFT_CENTER, &c.comment, FontId::proportional(10.5), DIM2.c());
-                }
-                crate::icons_player::cross(&p, pos2(rr.max.x - 10.0, rr.center().y - 0.5), 8.0, 0.9, WHITE.c());
-                let dr = child.interact(del, child.id().with(("memdel", c.id)), Sense::click());
-                if dr.clicked() {
-                    app.delete_cue(c.id);
-                    continue;
-                }
-                let resp = child.interact(Rect::from_min_max(rr.min, pos2(del.min.x, rr.max.y)), child.id().with(("mem", c.id)), Sense::click());
-                if c.is_loop() {
-                    // The loop sign switches Active Loop Playback (the loop starts by itself
-                    // when playback reaches it on a player).
-                    let lr = Rect::from_center_size(pos2(rr.min.x + 87.0, rr.center().y), vec2(14.0, row_h - 2.0));
-                    if tip(child.interact(lr, child.id().with(("memactive", c.id)), Sense::click()), app, "Set Active Loop").clicked() {
-                        let mut n = c.clone();
-                        n.active_loop = !n.active_loop;
-                        app.update_cue(n);
-                        continue;
-                    }
-                }
-                if resp.clicked() {
-                    app.call_memory(&c);
-                }
-                if resp.double_clicked() {
-                    app.deck.editing_comment = Some(c.id);
-                }
-                resp.right_menu(|ui| {
-                    if ui.item("Call Memory Cue(Loop)").clicked() {
-                        app.call_memory(&c);
-                        ui.close_menu();
-                    }
-                    if ui.item("Add comments to the memory cue (loop)").clicked() {
-                        app.deck.editing_comment = Some(c.id);
-                        ui.close_menu();
-                    }
-                    if c.is_loop() && ui.tick(&mut c.active_loop.clone(), "Active Loop Playback").clicked() {
-                        let mut n = c.clone();
-                        n.active_loop = !n.active_loop;
-                        app.update_cue(n);
-                        ui.close_menu();
-                    }
-                    ui.menu("Color", |ui| {
-                        for i in 0..9u8 {
-                            if ui.item_colored(c.color == i, format!("■ {}", app.prefs.color_name(i)), if i == 0 { DIM.c() } else { label_color(i) }).clicked() {
-                                let mut n = c.clone();
-                                n.color = i;
-                                app.update_cue(n);
-                                ui.close_menu();
-                            }
-                        }
-                    });
-                    if ui.item("Delete Memory Cue(Loop)").clicked() {
-                        app.delete_cue(c.id);
-                        ui.close_menu();
-                    }
-                });
-            }
-        }
-        1 => {
-            for slot in 0..8 {
-                let rr = Rect::from_min_size(pos2(list.min.x, list.min.y + slot as f32 * g.hot_pitch), vec2(list.width(), g.hot_pitch - 1.0));
-                p.rect_filled(rr, 2.0, gy(0x0F0F0F));
-                let c = app.deck.cues.iter().find(|c| c.kind == CueKind::Hot && c.slot == slot).cloned();
-                let chip = Rect::from_center_size(pos2(rr.min.x + 15.5, rr.center().y - 0.5), vec2(11.0, 11.0));
-                let letter = ((b'A' + slot as u8) as char).to_string();
-                match &c {
-                    Some(c) => {
-                        p.rect_filled(chip, 0.0, hotcue_color(c.color));
-                        p.write(chip.center(), Align2::CENTER_CENTER, &letter, FontId::proportional(10.0), Color32::BLACK);
-                        p.write(pos2(rr.min.x + 31.5, rr.center().y - 0.5), Align2::LEFT_CENTER, fmt_time(c.start, false), FontId::proportional(10.7), WHITE.c());
-                        let del = Rect::from_center_size(pos2(rr.max.x - 17.0, rr.center().y), vec2(18.0, rr.height()));
-                        if app.deck.editing_comment == Some(c.id) {
-                            let mut txt = c.comment.clone();
-                            let er = Rect::from_min_max(pos2(rr.min.x + 66.5, rr.min.y + 3.0), pos2(rr.max.x - 26.0, rr.max.y - 3.0));
-                            let resp = child.put(er, TextField::new(&mut txt).font(FontId::proportional(10.5)));
-                            // Whether the field just gave up focus must be read before focus is asked for again.
-                            let gave_up = resp.lost_focus();
-                            if !gave_up {
-                                resp.request_focus();
-                            }
-                            if txt != c.comment {
-                                let mut n = c.clone();
-                                n.comment = txt;
-                                app.update_cue(n);
-                            }
-                            if gave_up {
-                                app.deck.editing_comment = None;
-                            }
-                        } else {
-                            p.write(pos2(rr.min.x + 67.0, rr.center().y - 0.5), Align2::LEFT_CENTER, &c.comment, FontId::proportional(10.7), WHITE.c());
-                        }
-                        crate::icons_player::cross(&p, pos2(rr.max.x - 17.0, rr.center().y), 8.0, 1.0, WHITE.c());
-                        if child.interact(del, child.id().with(("hcdel", slot)), Sense::click()).clicked() {
-                            app.delete_cue(c.id);
-                            continue;
-                        }
-                        let resp = child.interact(Rect::from_min_max(rr.min, pos2(del.min.x, rr.max.y)), child.id().with(("hc", slot)), Sense::click());
-                        if resp.clicked() {
-                            app.seek(c.start);
-                            if !app.playing() {
-                                app.deck.cue_point = c.start;
-                            }
-                        }
-                        if resp.double_clicked() {
-                            app.deck.editing_comment = Some(c.id);
-                        }
-                        let cc = c.clone();
-                        resp.right_menu(|ui| hot_cue_menu(app, ui, &cc));
-                    }
-                    None => {
-                        // An empty slot shows only its letter, in grey.
-                        p.write(chip.center() + vec2(0.0, -0.5), Align2::CENTER_CENTER, &letter, FontId::proportional(11.0), OFF.c());
-                    }
-                }
-            }
-        }
-        _ => info_panel(app, &mut child, list),
-    }
-}
-
 /// INFO panel (reference 04): a #0F0F0F sheet with a 3 pt scroll bar at its right and three
 /// ruled rows: rating (31 pt), colour (30 pt) and comment (47 pt). My Tag and the file's
 /// format follow underneath.
@@ -1052,11 +865,6 @@ pub fn star(p: &egui::Painter, c: Pos2, r: f32, col: Color32, filled: bool) {
         closed.push(pts[0]);
         p.add(Shape::line(closed, Stroke::new(1.0_f32, col)));
     }
-}
-
-fn cue_time(t: f64) -> String {
-    let ms = (t * 1000.0).round() as u64;
-    format!("{:02}:{:02}:{:03}", ms / 60000, (ms / 1000) % 60, ms % 1000)
 }
 
 #[cfg(test)]
