@@ -513,9 +513,13 @@ impl App {
             return self.toast_err("File can not be found at the registered location.\nSelect [Relocate] from the right-click menu to register it again.");
         }
         let gain = if t.gain_db.is_finite() { 10f32.powf(t.gain_db / 20.0).min(4.0) } else { 1.0 };
+        self.preview_file(track, &t.path, frac, gain);
+    }
+    /// The same for a file that is not in the collection; `id` is only for `preview_status`.
+    pub fn preview_file(&mut self, id: i64, path: &str, frac: f64, gain: f32) {
         let dev = self.prefs.audio_device.clone();
         let ctx = self.ctx.clone();
-        self.ext.preview.play(track, &t.path, frac, gain, dev.as_deref(), &ctx);
+        self.ext.preview.play(id, path, frac, gain, dev.as_deref(), &ctx);
         if let Some(e) = self.ext.preview.error.clone() {
             self.toast_err(format!("Audio output unavailable: {e}"));
         }

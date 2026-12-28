@@ -636,6 +636,34 @@ fn read_frames(f: &mut std::fs::File, data: u64, start: u64, frames: usize, out:
     Ok(got / 4)
 }
 
+/// The small waveform of a WAV file, in the form that the library keeps (`Waveform::preview_bytes`). The file is read
+/// a part at a time, because a recording can be hours long.
+pub fn preview_wave(path: &Path) -> std::io::Result<Vec<u8>> {
+    let (rate, ch, bits, data, bytes) = wav_info(path)?;
+    let mut wave = crate::model::Waveform::default();
+    let column = (rate as f64 / crate::model::WAVE_FPS) as u64;
+    if (ch, bits) != (2, 16) || column == 0 || column as f64 * crate::model::WAVE_FPS != rate as f64 {
+        // (Not one that REC made.)
+        let a = crate::audio::decode_file(&path.to_string_lossy()).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))?;
+        let mono: Vec<f32> = a.samples.chunks_exact(2).map(|s| 0.5 * (s[0] + s[1])).collect();
+        wave.frames = crate::c_waveform::columns(&mono, a.sr as f64);
+        return Ok(wave.preview_bytes());
+    }
+    // Each part starts a little early, for the filters that split the bands, and those columns are dropped.
+    const PART: u64 = 3000;
+    const EARLY: u64 = 30;
+    let mut f = std::fs::File::open(path)?;
+    let (total, mut at, mut buf) = (bytes / 4, 0, vec![]);
+    while at < total {
+        let early = (at / column).min(EARLY);
+        read_frames(&mut f, data, at - early * column, ((early + PART) * column) as usize, &mut buf)?;
+        let mono: Vec<f32> = buf.chunks_exact(2).map(|s| 0.5 * (s[0] + s[1])).collect();
+        wave.frames.extend(crate::c_waveform::columns(&mono, rate as f64).into_iter().skip(early as usize));
+        at += PART * column;
+    }
+    Ok(wave.preview_bytes())
+}
+
 /// `REC-YYYY-MM-DD.wav` in `dir`; when a file whose name contains that stem is there already
 /// (a finished one or one still being recorded), `REC-YYYY-MM-DD(2)`, `(3)` ...
 /// (`RecControlPanel::startRecording`).
@@ -1265,6 +1293,44 @@ mod tests {
 
     fn leak() -> &'static Engine {
         Box::leak(Box::new(Engine::new()))
+    }
+
+    /// Read in parts, the small waveform is the same as made from the whole file; and other kinds of WAV files work.
+    #[test]
+    fn preview_wave_in_parts() {
+        let d = tmp("preview");
+        for (rate, seconds) in [(44100, 0.004), (44100, 61.3), (48000, 25.0)] {
+            // Louder and softer, with a low and a high tone.
+            let n = (rate as f64 * seconds) as usize;
+            let sound: Vec<f32> = (0..n)
+                .flat_map(|i| {
+                    let t = i as f32 / rate as f32;
+                    let s = (0.5 + 0.4 * (t * 0.7).sin()) * (0.6 * (t * 345.0).sin() + 0.4 * (t * 30000.0).sin());
+                    [s, s * 0.5]
+                })
+                .collect();
+            let f = d.join("a.wav");
+            let mut w = WavWriter::create(&f, rate).unwrap();
+            w.write(&sound).unwrap();
+            w.finish().unwrap();
+            let mono: Vec<f32> = sound.iter().map(|s| (s * 32767.0).round() / 32768.0).collect::<Vec<_>>().chunks_exact(2).map(|s| 0.5 * (s[0] + s[1])).collect();
+            let whole = crate::model::Waveform { frames: crate::c_waveform::columns(&mono, rate as f64), ..Default::default() }.preview_bytes();
+            let parts = preview_wave(&f).unwrap();
+            assert_eq!(parts.len(), whole.len());
+            let worst = parts.iter().zip(&whole).map(|(a, b)| a.abs_diff(*b)).max().unwrap();
+            assert!(worst <= 1, "{rate} Hz, {seconds} s: {worst}");
+            assert!(seconds < 1.0 || parts.iter().any(|v| *v > 100));
+        }
+        // One channel of 16 bits.
+        let mut b = b"RIFF\0\0\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0\x44\xac\0\0\x88\x58\x01\0\x02\0\x10\0data".to_vec();
+        b.extend(88200u32.to_le_bytes());
+        b.extend((0..44100).flat_map(|i| (((i as f32 * 0.02).sin() * 20000.0) as i16).to_le_bytes()));
+        let size = b.len() as u32 - 8;
+        b[4..8].copy_from_slice(&size.to_le_bytes());
+        std::fs::write(d.join("mono.wav"), b).unwrap();
+        assert!(preview_wave(&d.join("mono.wav")).unwrap().iter().any(|v| *v > 100));
+        std::fs::write(d.join("no.wav"), b"nothing").unwrap();
+        assert!(preview_wave(&d.join("no.wav")).is_err());
     }
 
     fn settings() -> RecSettings {

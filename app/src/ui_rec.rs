@@ -145,6 +145,50 @@ struct Post {
     page: usize,
 }
 
+/// The small waveforms of the recordings that are not analysed, by path and size. They are made one at a time, on a
+/// thread of their own.
+#[derive(Clone, Default)]
+struct Waves(Arc<parking_lot::Mutex<WavesState>>);
+
+#[derive(Default)]
+struct WavesState {
+    /// None is a file that cannot be read.
+    done: std::collections::HashMap<(String, u64), Option<Arc<[u8]>>>,
+    busy: bool,
+}
+
+impl Waves {
+    /// That of a file, if it is there. If not, it is made, unless another one is being made: this is asked again then.
+    fn get(&self, f: &Path, size: u64, ctx: &egui::Context) -> Option<Arc<[u8]>> {
+        let key = (f.to_string_lossy().to_string(), size);
+        let mut st = self.0.lock();
+        if let Some(w) = st.done.get(&key) {
+            return w.clone();
+        }
+        if !st.busy {
+            st.busy = true;
+            let (waves, f, ctx) = (self.clone(), f.to_path_buf(), ctx.clone());
+            std::thread::spawn(move || {
+                let w = rec::preview_wave(&f).ok().map(Into::into);
+                let mut st = waves.0.lock();
+                st.done.insert(key, w);
+                st.busy = false;
+                drop(st);
+                ctx.request_repaint();
+            });
+        }
+        None
+    }
+}
+
+/// A number for a file that is not in the collection. Those of tracks are above 0.
+fn file_id(f: &Path) -> i64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    f.hash(&mut h);
+    -1 - (h.finish() >> 2) as i64
+}
+
 #[derive(Default)]
 pub struct RecUi {
     session: Option<rec::Session>,
@@ -187,6 +231,7 @@ pub struct RecUi {
     drag_file: Option<String>,
     /// Tracks made from the files of the Recordings list (their tags), by path and size.
     rows: std::collections::HashMap<(String, u64), crate::model::Track>,
+    waves: Waves,
 }
 
 impl RecUi {
@@ -967,7 +1012,7 @@ pub fn tree(app: &mut App, ui: &mut Ui) {
 /// A recording as a row of the track list: its tags, length, size and file details.
 fn row_track(f: &Path, size: u64, secs: f64) -> crate::model::Track {
     let tag = rec::read_tags(f);
-    let mut t = crate::model::Track { path: f.to_string_lossy().to_string(), key: -1, ..Default::default() };
+    let mut t = crate::model::Track { path: f.to_string_lossy().to_string(), id: file_id(f), key: -1, ..Default::default() };
     t.title = if tag.title.is_empty() { f.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default() } else { tag.title };
     t.artist = tag.artist;
     t.album = tag.album;
@@ -991,7 +1036,8 @@ pub fn rec_columns(app: &App) -> Vec<(Col, f32)> {
 }
 
 /// The recordings in a folder of the Recordings source. A double click loads one (importing
-/// it first when it is not in the collection yet); the menu has rekordbox's "Remove Recording
+/// it first when it is not in the collection yet), a click in the Preview column plays it from
+/// there without that; the menu has "Play" and rekordbox's "Remove Recording
 /// File".
 pub fn list(app: &mut App, ui: &mut Ui, dir: &str) {
     let r = ui.max_rect();
@@ -1062,7 +1108,7 @@ pub fn list(app: &mut App, ui: &mut Ui, dir: &str) {
     let mut remove = None;
     egui::ScrollArea::vertical().id_salt("rec_list").auto_shrink([false, false]).show_rows(&mut body, crate::ui_browser::ROW_H, files.len(), |ui, range| {
         for i in range {
-            let (f, _, _) = &files[i];
+            let (f, size, _) = &files[i];
             let fs = f.to_string_lossy().to_string();
             let (rr, resp) = ui.allocate_exact_size(vec2(ui.available_width(), crate::ui_browser::ROW_H), Sense::click_and_drag());
             // (A selected row keeps rekordbox's fixed blue and white text in Light: `ListViewer::findTextColour`.)
@@ -1073,11 +1119,29 @@ pub fn list(app: &mut App, ui: &mut Ui, dir: &str) {
                 ui.painter().rect_filled(rr, 0.0, gy(0x0E0E0E));
             }
             let t = &rows[i];
+            let mut preview = None;
             let mut x = rr.min.x;
             for (c, w) in &cols {
+                if *c == Col::Preview {
+                    let cell = Rect::from_min_max(pos2(x, rr.min.y), pos2(x + w, rr.max.y));
+                    // (Not while the files of the last recording are still being changed.)
+                    let wave = app.previews.get(&t.id).cloned().or_else(|| if app.rec.posts.is_empty() { app.rec.waves.get(f, *size, ui.ctx()) } else { None });
+                    crate::ui_browser::preview_cell(app, ui, t, cell, i, wave.as_ref());
+                    preview = Some(cell);
+                    x += w;
+                    continue;
+                }
                 let v = if *c == Col::Num { (i + 1).to_string() } else { crate::ui_library_ext::col_text(app, t, *c).unwrap_or_default() };
                 ui.painter().with_clip_rect(Rect::from_min_max(pos2(x, rr.min.y), pos2(x + w - 4.0, rr.max.y))).write(pos2(x + 4.0, rr.center().y), Align2::LEFT_CENTER, v, rb(10.5), WHITE.c());
                 x += w;
+            }
+            // A click in the Preview column plays from there, and one elsewhere stops it, as in the collection.
+            let on_preview = resp.interact_pointer_pos().and_then(|p| preview.filter(|c| c.x_range().contains(p.x)).map(|c| crate::ui_browser::preview_at(c, p.x)));
+            if resp.clicked() {
+                match on_preview {
+                    Some(frac) => play(app, t, frac),
+                    None => app.preview_stop(),
+                }
             }
             if resp.clicked() || resp.drag_started() {
                 sel = Some(fs.clone());
@@ -1093,7 +1157,8 @@ pub fn list(app: &mut App, ui: &mut Ui, dir: &str) {
                     }
                 }
             }
-            if resp.double_clicked() {
+            if resp.double_clicked() && on_preview.is_none() {
+                app.preview_stop();
                 match ids[i] {
                     Some(id) => app.load_track(id),
                     None => {
@@ -1103,6 +1168,15 @@ pub fn list(app: &mut App, ui: &mut Ui, dir: &str) {
                 }
             }
             resp.right_menu(|ui| {
+                let playing = app.preview_status().is_some_and(|s| s.0 == t.id);
+                if ui.item(if playing { "Stop" } else { "Play" }).clicked() {
+                    if playing {
+                        app.preview_stop();
+                    } else {
+                        play(app, t, 0.0);
+                    }
+                    ui.close_menu();
+                }
                 if ids[i].is_none() && ui.item("Import To Collection").clicked() {
                     app.import_paths(vec![f.clone()], None);
                     ui.close_menu();
@@ -1118,9 +1192,21 @@ pub fn list(app: &mut App, ui: &mut Ui, dir: &str) {
             });
         }
     });
+    if !ui.ctx().wants_keyboard_input() && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+        app.preview_stop();
+    }
     app.rec.list_sel = sel;
     if remove.is_some() {
         app.rec.remove_ask = remove;
+    }
+}
+
+/// Plays a recording from `frac` (0 to 1) without loading it.
+fn play(app: &mut App, t: &crate::model::Track, frac: f64) {
+    if t.id > 0 {
+        app.preview_play(t.id, frac);
+    } else {
+        app.preview_file(t.id, &t.path, frac, 1.0);
     }
 }
 
@@ -1137,6 +1223,7 @@ fn remove_window(app: &mut App, ctx: &egui::Context) {
     });
     match done {
         Some(0) => {
+            app.preview_stop();
             // (Moved to the Trash rather than erased, so a slip can be undone.)
             let trash = dirs::home_dir().map(|h| h.join(".Trash"));
             for p in [f.clone(), f.with_extension("cue")] {

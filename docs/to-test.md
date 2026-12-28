@@ -12,6 +12,7 @@ What works moves to the second list.
 | Recorder strip, the rest | EXPORT and PERFORMANCE, while music plays: the indicator moves and holds its peaks, the level knob, the times run | recorder strip in C |
 | REC while it waits for sound | Preferences: start recording when there is sound. Press REC: the button blinks until the music starts | recorder strip in C |
 | Menus at the top | With the mouse and with Tab, Enter and the arrow keys, on Wayland | menu bar in C |
+| Preview of recordings | In Recordings: a click in the Preview column plays from there, a click elsewhere or Escape stops it, Play in the right-click menu; also a recording of an hour or more | recordings-preview |
 | Foot of the window while something runs | Analyse or export: the text, and "Stop Analyzing" or "Stop Exporting" | footer in C |
 | Input methods | Type accents, and Chinese or Japanese if installed, in a search field, on Wayland | fields in C |
 | Files from the file manager | Drop music files on the browser | SDL windows |
@@ -26,7 +27,3 @@ What works moves to the second list.
 | REC makes a recording, and it shows in Recordings | 2026-12-28 |
 | USB sticks: found and ejected | 2026 |
 | Playing with SDL windows, a second track, dragging the waveform | 2026 |
-
-## Found while testing
-
-- The list of recordings has no preview, and nothing says that a double click plays one (it goes into the collection and the player).
