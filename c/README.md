@@ -61,6 +61,7 @@ computer, and recovering a change that was cut short. `c_tags.rs` reads the tags
 | `ui/strip_stems.[ch]` | the same strip with STEMS: which parts of the track sound |
 | `ui/strip_parts.[ch]` | what these have in common: places, Q and the menu |
 | `ui/transport.[ch]` | the buttons at the left of that player: tracks, jumps, CUE and PLAY |
+| `ui/title.[ch]` | the top of that player: artwork, title, times, key and tempo; and the zoom buttons |
 | `ui/player_parts.[ch]` | what the panels of the players have in common: colours and buttons |
 | `ui/grid_icons.[ch]` | the signs of the buttons that change the beats |
 | `ui/marks.[ch]` | small signs: arrows, crosses, the gear, layouts, and the round knob |

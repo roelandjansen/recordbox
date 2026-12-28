@@ -117,7 +117,6 @@ pub fn player_panel(app: &mut App, ui: &mut Ui) {
 
     let pos = crate::ui_feel::shown_pos(app);
     let playing = app.playing();
-    let loaded = app.deck.track.is_some();
 
     crate::c_transport::show(app, ui, left);
 
@@ -133,95 +132,7 @@ pub fn player_panel(app: &mut App, ui: &mut Ui) {
     let mode = if app.deck.ctrl_tab == 1 { DetailMode::GridEdit } else { DetailMode::Full };
     draw_detail_at(app, ui, det, pos, 0.0, mode);
 
-    // ---------------- zoom column (overlaid on the left of the enlarged waveform), on an opaque
-    // black strip so the waveform never shows through the buttons.
-    ui.painter().rect_filled(Rect::from_min_max(pos2(main.min.x, my + 100.0), pos2(main.min.x + 26.0, my + 176.0)), 0.0, ZOOM_BG.c());
-    let zc = |y: f32| Rect::from_center_size(pos2(main.min.x + 14.0, my + y), vec2(22.0, 20.0));
-    if tip(icon_button(ui, zc(113.0), "zin", None, |p, r, c| crate::icons_player::zoom(p, r.center(), 7.0 / 6.0, c, true)), app, "Zoom In").clicked() {
-        crate::ui_perf_layouts::zoom_step(app, -1);
-    }
-    if tip(button(ui, zc(137.4), "zrst", "RST", Color32::TRANSPARENT, WHITE.c(), 8.2), app, "Reset Zoom").clicked() {
-        crate::ui_perf_layouts::zoom_step(app, 0);
-    }
-    if tip(icon_button(ui, zc(163.0), "zout", None, |p, r, c| crate::icons_player::zoom(p, r.center(), 7.0 / 6.0, c, false)), app, "Zoom Out").clicked() {
-        crate::ui_perf_layouts::zoom_step(app, 1);
-    }
-
-    // ---------------- header row (title, artist, times, key, BPM)
-    let track = app.deck.track.and_then(|id| app.track(id)).cloned();
-    let dur = app.deck.duration;
-    // 1 pt dividers from y 2 to 19.
-    let div = |x: f32| p.rect_filled(Rect::from_min_max(pos2(x.floor(), my + 2.0), pos2(x.floor() + 1.0, my + 19.0)), 0.0, OFF);
-    let x_artist = sx(main, 733.0);
-    let x_time = sx(main, 1011.0);
-    let x_key = sx(main, 1168.0);
-    let x_bpm = sx(main, 1224.0);
-    if let Some(t) = &track {
-        // The title starts at x 156.5 (rekordbox puts a streaming service's mark before it,
-        // which moves it to 179; local files have none).
-        let clip = p.with_clip_rect(Rect::from_min_max(pos2(sx(main, 156.5), my), pos2(x_artist - 8.0, my + 21.0)));
-        clip.write(pos2(sx(main, 156.5), my + HDR_TITLE_Y), Align2::LEFT_CENTER, t.display_title(), caps(16.2), WHITE.c());
-        let clip = p.with_clip_rect(Rect::from_min_max(pos2(x_artist, my), pos2(x_time - 8.0, my + 21.0)));
-        clip.write(pos2(x_artist + 16.5, my + HDR_TEXT_Y), Align2::LEFT_CENTER, &t.artist, FontId::proportional(12.25), HDR_GREY.c());
-    }
-    for x in [x_artist, x_time, x_key, x_bpm] {
-        div(x);
-    }
-    let remain = (dur - pos).max(0.0);
-    let dim_t = if loaded { HDR_GREY.c() } else { OFF.c() };
-    let bright_t = if loaded { WHITE.c() } else { OFF.c() };
-    let (big, small) = split_time(if loaded { remain } else { 0.0 });
-    let (c1, c2) = if app.prefs.time_remain { (bright_t, dim_t) } else { (dim_t, bright_t) };
-    // Remaining time from x = 1032, elapsed from 1100.5; tenths in a smaller size on the same baseline.
-    let tr = p.write(pos2(x_time + 20.5, my + HDR_TIME_Y), Align2::LEFT_CENTER, format!("-{big}"), FontId::proportional(15.0), c1);
-    p.write(pos2(tr.max.x, my + HDR_TIME_Y + 1.4), Align2::LEFT_CENTER, format!(".{small}"), FontId::proportional(11.5), c1);
-    let (big2, small2) = split_time(if loaded { pos } else { 0.0 });
-    let er = p.write(pos2(x_time + 89.0, my + HDR_TIME_Y), Align2::LEFT_CENTER, &big2, FontId::proportional(15.0), c2);
-    p.write(pos2(er.max.x, my + HDR_TIME_Y + 1.4), Align2::LEFT_CENTER, format!(".{small2}"), FontId::proportional(11.5), c2);
-    let time_hit = ui.interact(Rect::from_min_max(pos2(x_time, my), pos2(x_key, my + 21.0)), ui.id().with("timesw"), Sense::click());
-    if tip(time_hit, app, "Switch Time/Remain").clicked() {
-        app.prefs.time_remain = !app.prefs.time_remain;
-    }
-    if let Some(t) = &track {
-        p.write(pos2((x_key + x_bpm) / 2.0 + 0.5, my + HDR_TEXT_Y - 0.5), Align2::CENTER_CENTER, t.key_label(app.prefs.key_alnum), FontId::proportional(13.0), WHITE.c());
-    }
-    if loaded {
-        let b = app.current_bpm();
-        p.write(pos2(sx(main, 1263.0), my + HDR_TEXT_Y - 0.5), Align2::CENTER_CENTER, if b > 0.0 { format!("{b:.2}") } else { "--.--".into() }, FontId::proportional(13.0), WHITE.c());
-    }
-
-    // ---------------- artwork: a 48 pt box at x 95, y 11; the picture keeps its shape inside it
-    // (an empty deck shows a 48 pt tile there)
-    let art = Rect::from_min_size(pos2(sx(main, 95.0), my + 11.0), vec2(48.0, 48.0));
-    match &track {
-        Some(t) => {
-            // (The cover is decoded off the frame and fades in: decoding it here took 6-7 ms.)
-            if let Some(tex) = crate::ui_feel::list_artwork(app, &t.artwork) {
-                p.image(tex.id(), fit_rect(art, tex.size_vec2()), Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), crate::ui_feel::art_tint(&t.artwork));
-            } else {
-                p.rect_filled(art, 0.0, gy(0x141414));
-                draw_note_icon(&p, art);
-            }
-        }
-        None => {
-            // Empty deck (reference 01): a dark tile with a grey disc and hub.
-            let tile = Rect::from_min_size(pos2(sx(main, 95.0), my + 11.0), vec2(48.0, 48.0));
-            p.rect_filled(tile, 0.0, gy(0x0F0F0F));
-            // The disc (radius 21.5) and its hub (radius 5.5) have soft edges.
-            for (rad, col) in [(21.5, 0x141414), (21.0, 0x181818), (20.5, 0x1D1D1D), (19.5, 0x1E1E1E), (6.5, 0x191919), (6.0, 0x141414), (5.5, 0x0F0F0F)] {
-                // (Light: `TitleView::lookAndFeelChanged` recolours rekordbox's disc to ids
-                // 0x01000700, #F0F0F0, and 0x01000900, #FFFFFF, for the hub.)
-                p.circle_filled(tile.center(), rad, Tc(hex(col), hex(if rad > 10.0 { 0xF0F0F0 } else { 0xFFFFFF })).c());
-            }
-        }
-    }
-
-    if loaded {
-        let ar = ui.interact(art, ui.id().with("artwork"), Sense::click());
-        if tip(ar, app, "Artwork:\nClick it to unload the track.").clicked() {
-            app.unload_track();
-        }
-    }
+    crate::c_title::show(app, ui, Rect::from_min_max(main.min, pos2(main.max.x, my + 208.0)), pos);
 
     // ---------------- overview waveform: track start at x 163.5, end at 1290; cue letters from
     // y 21, baseline at 51.
@@ -252,12 +163,8 @@ pub(crate) fn fit_rect(bx: Rect, size: egui::Vec2) -> Rect {
     Rect::from_center_size(bx.center(), size * k)
 }
 
-/// Vertical centres of the header row's texts (from the player's top edge).
-const HDR_TITLE_Y: f32 = 11.8;
 /// The players' grey text (artist, elapsed time): #878787 in references 01, 05, 06 and 07.
 pub(crate) const HDR_GREY: Tc = gr(0x878787);
-const HDR_TEXT_Y: f32 = 11.2;
-const HDR_TIME_Y: f32 = 9.9;
 
 pub(crate) fn split_time(t: f64) -> (String, String) {
     let tenths = ((t * 10.0).floor() as i64).max(0);

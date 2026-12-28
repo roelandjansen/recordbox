@@ -69,3 +69,9 @@ void mark_track(const struct paint *p, struct point at, float k, float way, stru
 
 void mark_play(const struct paint *p, struct point at, float k, struct color color);
 void mark_pause(const struct paint *p, struct point at, float k, struct color color);
+
+// A lens with a plus or a minus in it, 12 x 12.
+void mark_zoom(const struct paint *p, struct point at, float k, bool plus, struct color color);
+
+// A note, 18 x 25.
+void mark_note(const struct paint *p, struct point at, struct color color);

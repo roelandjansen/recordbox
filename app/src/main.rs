@@ -36,6 +36,7 @@ mod c_strip;
 mod c_strip_grid;
 mod c_strip_stems;
 mod c_tiles;
+mod c_title;
 mod c_transport;
 mod c_tip;
 mod c_waveform;
