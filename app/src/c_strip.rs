@@ -1,5 +1,5 @@
 //! The strip below the player's waveform in EXPORT, from the C library (c/ui/strip.h). Here is only what it tells, what
-//! its buttons do, and its lists and menus. (GRID and the stems are still drawn by ui_player2.rs and ui_player.rs.)
+//! its buttons do, and its lists and menus. (GRID is in c_strip_grid.rs. The stems are still drawn by ui_player.rs.)
 
 use crate::app::App;
 use crate::c_controls::Area;
@@ -8,7 +8,7 @@ use crate::c_menu::RightMenu;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::model::{Cue, CueKind};
 use crate::ui_browser::dropdown;
-use eframe::egui::{Color32, Rect, Ui};
+use eframe::egui::{Color32, Id, Rect, Ui};
 
 pub const CUE_LOOP: u8 = 0;
 pub const GRID: u8 = 1;
@@ -33,8 +33,8 @@ const IN: u32 = 13;
 const OUT: u32 = 14;
 const RELOOP: u32 = 15;
 const OPEN_STEMS: u32 = 16;
-const QUANTIZE: u32 = 17;
-const MENU: u32 = 18;
+pub const QUANTIZE: u32 = 17;
+pub const MENU: u32 = 18;
 const PAD: u32 = 32;
 const CLEAR: u32 = PAD + PADS as u32;
 const CLEAR_LAST: u32 = CLEAR + PADS as u32 - 1;
@@ -110,8 +110,13 @@ impl Strip {
             tips: self.tips,
         };
         // SAFETY: `raw` and its text live until it returns.
-        show_in(ui, ui.id().with("strip"), r, &Pictures::default(), |p, r| unsafe { strip_show(p, r, &raw) })
+        show_in(ui, panel_id(ui), r, &Pictures::default(), |p, r| unsafe { strip_show(p, r, &raw) })
     }
+}
+
+/// The same for what the tabs show, as some buttons are in more than one of them.
+pub fn panel_id(ui: &Ui) -> Id {
+    ui.id().with("strip")
 }
 
 /// `r` begins where the waveform does, and is as wide.
