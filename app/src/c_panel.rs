@@ -5,7 +5,7 @@ use crate::c_controls::{area, Area, Point, RawMesh};
 use crate::c_react;
 use crate::c_text::RawText;
 use crate::c_tip::Tips;
-use eframe::egui::{self, epaint, pos2, Color32, Rect, Response, Sense, TextureId, Ui};
+use eframe::egui::{self, epaint, pos2, Color32, Id, Rect, Response, Sense, TextureId, Ui};
 use std::ffi::c_void;
 
 const PARTS: usize = 64;
@@ -28,6 +28,7 @@ struct Use {
     menu: bool,
     double_clicked: bool,
     dragged: bool,
+    let_go: bool,
     has_at: bool,
     at: Point,
     moved: Point,
@@ -73,6 +74,8 @@ impl Pictures {
 /// What C asks for while it draws.
 struct Host<'a> {
     ui: &'a Ui,
+    /// The controls get theirs from it.
+    id: Id,
     controls: Vec<(u32, Response)>,
     /// Shown afterwards, as their texts need the letters, which C has until then.
     tips: Vec<(u32, String)>,
@@ -100,7 +103,7 @@ extern "C" fn react(data: *mut c_void, id: u32, a: Area, senses: u32) -> Use {
         2 => Sense::drag(),
         _ => Sense::click_and_drag(),
     };
-    let r = c_react::at(h.ui, rect(a), h.ui.id().with(id), sense);
+    let r = c_react::at(h.ui, rect(a), h.id.with(id), sense);
     let (at, moved) = (r.interact_pointer_pos(), r.drag_delta());
     let ease = sense.interactive();
     let used = Use {
@@ -110,10 +113,11 @@ extern "C" fn react(data: *mut c_void, id: u32, a: Area, senses: u32) -> Use {
         menu: r.secondary_clicked(),
         double_clicked: r.double_clicked(),
         dragged: r.dragged(),
+        let_go: r.drag_stopped(),
         has_at: at.is_some(),
         at: at.map_or(Point { x: 0.0, y: 0.0 }, |p| Point { x: p.x, y: p.y }),
         moved: Point { x: moved.x, y: moved.y },
-        hover: if ease { crate::ui_feel::hover(&r) } else { 0.0 },
+        hover: if sense.senses_drag() { crate::ui_feel::hot(&r) } else if ease { crate::ui_feel::hover(&r) } else { 0.0 },
         press: if ease { crate::ui_feel::press(&r) } else { 0.0 },
     };
     h.controls.push((id, r));
@@ -139,8 +143,13 @@ impl Controls {
 
 /// Shows a panel that fills `ui`; `draw` calls the function of C that draws it.
 pub(crate) fn show<R>(ui: &Ui, pictures: &Pictures, draw: impl FnOnce(*mut RawPanel, Area) -> R) -> (R, Controls) {
+    show_in(ui, ui.id(), ui.max_rect(), pictures, draw)
+}
+
+/// The same in a part of `ui`. `id`: of the panel; its controls have it with their numbers.
+pub(crate) fn show_in<R>(ui: &Ui, id: Id, place: Rect, pictures: &Pictures, draw: impl FnOnce(*mut RawPanel, Area) -> R) -> (R, Controls) {
     let ctx = ui.ctx();
-    let mut h = Host { ui, controls: vec![], tips: vec![] };
+    let mut h = Host { ui, id, controls: vec![], tips: vec![] };
     let (meshes, r) = crate::c_text::panel_with(ctx, |text, families, letters| {
         let mut p = RawPanel {
             text,
@@ -152,7 +161,7 @@ pub(crate) fn show<R>(ui: &Ui, pictures: &Pictures, draw: impl FnOnce(*mut RawPa
             parts: [Part { picture: 0, start: 0 }; PARTS],
             part_count: 0,
         };
-        let r = draw(&mut p, area(ui.max_rect()));
+        let r = draw(&mut p, area(place));
         let mut meshes = vec![];
         // SAFETY: C made the lists, of these lengths.
         let (vertices, indices) = unsafe { p.mesh.lists() };

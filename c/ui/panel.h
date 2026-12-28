@@ -36,10 +36,11 @@ struct panel_use {
 	bool menu;			// clicked with the right button
 	bool double_clicked;
 	bool dragged;
+	bool let_go;			// it was dragged until now
 	bool has_at;			// something was done with it, at this place
 	struct point at;
 	struct point moved;		// while it is dragged: since the last picture
-	float hover;			// from 0 to 1, as it lights up under the mouse, and
+	float hover;			// from 0 to 1, as it lights up under the mouse or while it is dragged, and
 	float press;			// as it is pressed
 };
 

@@ -104,7 +104,7 @@ pub fn performance(app: &mut App, ui: &mut Ui) {
     if let Some(br) = fr.bottom {
         bottom_row(app, ui, br, cx);
         if app.prefs.rec.panel {
-            crate::ui_rec::panel(app, ui, br);
+            crate::c_recorder::strip(app, ui, br);
         }
     }
     if sampler_h > 0.0 {

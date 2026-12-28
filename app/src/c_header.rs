@@ -370,7 +370,7 @@ pub fn header(app: &mut App, ui: &mut Ui) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::c_button::tests::shapes;
+    use crate::c_button::tests::{missing, shapes};
     use crate::c_marks;
     use crate::c_text::Texts;
     use crate::theme::{bold, caps, gy, hex, BLUE, BTN, HEADER};
@@ -515,18 +515,6 @@ mod tests {
             clock: ["0:00", "9:41", "23:58"][rng.gen_range(0..3)].into(),
             ..Default::default()
         }
-    }
-
-    /// The vertices of `b` that `a` does not have.
-    fn missing(a: &[egui::epaint::Vertex], b: &[egui::epaint::Vertex]) -> Vec<egui::epaint::Vertex> {
-        let cell = |p: Pos2| ((p.x * 8.0).floor() as i32, (p.y * 8.0).floor() as i32);
-        let mut cells = std::collections::HashMap::<(i32, i32), Vec<_>>::new();
-        a.iter().for_each(|v| cells.entry(cell(v.pos)).or_default().push(v));
-        let there = |v: &egui::epaint::Vertex| {
-            let c = cell(v.pos);
-            (-1..=1).any(|x| (-1..=1).any(|y| cells.get(&(c.0 + x, c.1 + y)).is_some_and(|c| c.iter().any(|w| w.color == v.color && (w.pos - v.pos).length() < 0.03))))
-        };
-        b.iter().filter(|v| !there(v)).copied().collect()
     }
 
     /// The same mouse on the old and the new one: triangles, letters, clicks, the volume.

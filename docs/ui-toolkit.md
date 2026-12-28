@@ -90,6 +90,7 @@ scrolling are the ones we would miss.
    Small ones first, the browser and the waveforms last.
    The first one is the row at the foot of the window (`c/ui/footer.h`, `app/src/c_footer.rs`). What all panels need is in `c/ui/panel.h`: shapes, texts and pictures one over the other, and controls, for which the program tells what the mouse does and shows the tips (`app/src/c_panel.rs`). A test shows random footers as they were drawn before and in C, and compares triangles, letters and clicks. New is that a message that is too long ends in "…" and has a tip with all of it, instead of running over the totals.
    The row at the top is the second (`c/ui/header.h`, `app/src/c_header.rs`), in EXPORT, PERFORMANCE and EDIT: the mode, the layout, the tiles that show and hide panels, the volume, the levels and the clock. The program still opens the two lists. Its signs, such as the gear, the arrows and the knob, are in `c/ui/marks.h`, and the players use them too. The same kind of test compares it. New is that all its tips go when "Show Tooltips" is off in Preferences; before, only some did.
+   The third is the strip with which one records (`c/ui/recorder.h`, `app/src/c_recorder.rs`), in EXPORT and PERFORMANCE.
 4. **When no panel uses egui,** it goes, with eframe and winit.
 
 As with the library, each step can be merged on its own, and we can stop after any of them.
