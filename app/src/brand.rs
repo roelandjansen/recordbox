@@ -2,7 +2,7 @@
 //! drawn wherever the app shows its name as a logo, and the mark as the app icon.
 
 use eframe::egui;
-use egui::{Color32, Rect, Ui};
+use egui::{Color32, Ui};
 
 /// Mark and wordmark, `fill="currentColor"`: the colour is set when drawing.
 pub const LOGO_SVG: &str = include_str!("../assets/brand/recordbox-logo.svg");
@@ -35,10 +35,9 @@ pub fn logo_image(c: Color32, height: f32) -> egui::Image<'static> {
     egui::Image::from_bytes(format!("bytes://recordbox-logo2-{col}.svg"), svg.into_bytes()).fit_to_exact_size(egui::vec2(height * LOGO_ASPECT, height))
 }
 
-/// Draws the logo with its view box's top-left corner at `rect.min`, `rect.height()` tall.
-pub fn paint_logo(ui: &Ui, rect: Rect, c: Color32) {
-    let r = Rect::from_min_size(rect.min, egui::vec2(rect.height() * LOGO_ASPECT, rect.height()));
-    logo_image(c, rect.height()).paint_at(ui, r);
+/// The logo as a picture for something `height` tall; none until it is ready.
+pub fn logo_texture(ui: &Ui, c: Color32, height: f32) -> Option<egui::TextureId> {
+    logo_image(c, height).load_for_size(ui.ctx(), egui::vec2(height * LOGO_ASPECT, height)).ok()?.texture_id()
 }
 
 /// The app icon as RGBA pixels, for the window icon. `dark`: the variant for the

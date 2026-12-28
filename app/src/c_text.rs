@@ -205,6 +205,16 @@ pub(crate) fn draw_with<R>(p: &egui::Painter, family: &FontFamily, f: impl FnOnc
     paint(p, |t, paint| f(t.raw, paint, t.family(family)))
 }
 
+/// For a panel that is wholly in C: the letters, the numbers of the fonts of the browser, and what gives the picture of the
+/// letters once all of it is drawn.
+pub(crate) fn panel_with<R>(ctx: &egui::Context, f: impl FnOnce(*mut RawText, [i32; 2], &mut dyn FnMut() -> egui::TextureId) -> R) -> R {
+    with(ctx, |t| {
+        let families = ["rb", "rb-bold"].map(|n| t.family(&FontFamily::Name(n.into())));
+        let mut shown = None;
+        f(t.raw, families, &mut || *shown.get_or_insert_with(|| t.show(ctx)))
+    })
+}
+
 // ---------------------------------------------------------------- all windows
 
 /// Which part of a text stays when it is cut.

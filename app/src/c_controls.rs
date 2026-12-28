@@ -14,6 +14,32 @@ pub(crate) struct RawMesh {
     failed: bool,
 }
 
+impl Default for RawMesh {
+    fn default() -> RawMesh {
+        RawMesh { vertices: std::ptr::null_mut(), indices: std::ptr::null_mut(), vertex_count: 0, index_count: 0, vertex_room: 0, index_room: 0, failed: false }
+    }
+}
+
+impl RawMesh {
+    /// What C put in it; nothing if there was no memory for all of it.
+    ///
+    /// # Safety
+    /// Only C may have changed it.
+    pub unsafe fn lists(&self) -> (&[epaint::Vertex], &[u32]) {
+        if self.failed || self.vertex_count == 0 || self.index_count == 0 {
+            return (&[], &[]);
+        }
+        // SAFETY: the lists have these lengths.
+        unsafe { (std::slice::from_raw_parts(self.vertices, self.vertex_count), std::slice::from_raw_parts(self.indices, self.index_count)) }
+    }
+
+    /// # Safety
+    /// As above.
+    pub unsafe fn free(&mut self) {
+        unsafe { mesh_free(self) }
+    }
+}
+
 // struct vertex is egui's, which is marked repr(C).
 const _: () = assert!(size_of::<epaint::Vertex>() == 20 && std::mem::offset_of!(epaint::Vertex, uv) == 8 && std::mem::offset_of!(epaint::Vertex, color) == 16);
 
@@ -78,16 +104,14 @@ pub(crate) fn area(r: Rect) -> Area {
 
 /// What `draw` makes, for a screen of `scale` pixels per point.
 pub(crate) fn with_mesh<R>(scale: f32, draw: impl FnOnce(Paint) -> R) -> (egui::Mesh, R) {
-    let mut raw = RawMesh { vertices: std::ptr::null_mut(), indices: std::ptr::null_mut(), vertex_count: 0, index_count: 0, vertex_room: 0, index_room: 0, failed: false };
+    let mut raw = RawMesh::default();
     let r = draw(Paint { mesh: &mut raw, scale });
     let mut m = egui::Mesh::default();
-    // SAFETY: the lists have these lengths, or are not there at all.
+    // SAFETY: only C changed it.
     unsafe {
-        if !raw.failed && raw.vertex_count > 0 && raw.index_count > 0 {
-            m.vertices = std::slice::from_raw_parts(raw.vertices, raw.vertex_count).to_vec();
-            m.indices = std::slice::from_raw_parts(raw.indices, raw.index_count).to_vec();
-        }
-        mesh_free(&mut raw);
+        let (vertices, indices) = raw.lists();
+        (m.vertices, m.indices) = (vertices.to_vec(), indices.to_vec());
+        raw.free();
     }
     (m, r)
 }

@@ -1,4 +1,4 @@
-//! Header bar, browser (sidebar tree, track list, My Tag panel, devices) and footer.
+//! Header bar and browser (sidebar tree, track list, My Tag panel, devices). The footer is in c_footer.rs.
 
 use crate::c_label::{Label, Labels};
 use crate::c_button::{Button, Buttons};
@@ -201,70 +201,6 @@ pub fn open_export(app: &mut App, playlists: Vec<i64>, tracks: Vec<i64>) {
     app.dialogs.export_tracks = tracks;
     if app.dialogs.export_root.as_ref().map(|r| !app.devices.iter().any(|d| &d.root == r)).unwrap_or(true) {
         app.dialogs.export_root = app.devices.first().map(|d| d.root.clone());
-    }
-}
-
-// ------------------------------------------------------------------------------------ footer
-pub fn footer(app: &mut App, ui: &mut Ui) {
-    let r = ui.max_rect();
-    let p = ui.painter().clone();
-    p.rect_filled(r, 0.0, BG);
-    // The recordbox logo where the original shows its wordmark, at the same size and place
-    // (references 01/02): the mark starts 10 pt from the left, the letters' x-height is 8.5 pt
-    // and their baseline 8 pt above the window's foot (0.169 pt per logo unit).
-    crate::brand::paint_logo(ui, Rect::from_min_size(pos2(r.min.x + 9.66, r.max.y - 19.7), vec2(104.1, 14.0)), WHITE.c());
-    // totals
-    let (n, secs, bytes) = if let View::Device { .. } = app.view {
-        (0usize, 0.0, 0u64)
-    } else {
-        crate::ui_feel::list_totals(app)
-    };
-    let h = (secs / 3600.0).floor();
-    let m = ((secs - h * 3600.0) / 60.0).floor();
-    let total = format!("{n} Tracks, {} hours {} minutes, {:.1} GB", h, m, bytes as f64 / 1e9);
-    // (Capitals from 905 pt in every mode: 16 pt above the window's foot. PERFORMANCE has the
-    // Split Screen button at the right, skin split_off / split_on, 16 pt at x 1484, y 901, and
-    // the text ends 40 pt further left: reference performance/01.)
-    let perf = app.performance();
-    p.write(pos2(r.max.x - if perf { 74.5 } else { 34.5 }, r.max.y - 11.0), Align2::RIGHT_CENTER, total, rb_bold(11.5), DIM.c());
-    if perf {
-        let br = Rect::from_min_size(pos2(r.max.x - 28.0, r.max.y - 20.0), vec2(16.0, 16.0));
-        let resp = ui.interact(br.expand(3.0), ui.id().with("split_btn"), Sense::click());
-        let name = if app.split.open { "split_on.svg" } else { "split_off.svg" };
-        if !crate::ui_perf_layouts::skin_at(&p, name, br, WHITE.c()) {
-            p.rect_stroke(Rect::from_min_max(pos2(br.min.x, br.min.y + 3.2), pos2(br.min.x + 14.4, br.max.y - 1.6)), 0.0, Stroke::new(0.8_f32, WHITE), egui::StrokeKind::Inside);
-        }
-        let resp = if app.prefs.tooltips { resp.tip("Split Screen: Open a browser screen as an independent window.") } else { resp };
-        if resp.clicked() {
-            app.split_toggle();
-        }
-    }
-    // status / messages
-    let mid = Rect::from_min_max(pos2(r.min.x + 120.0, r.min.y + 3.0), pos2(r.max.x - 300.0, r.max.y - 3.0));
-    app.toasts.retain(|t| t.until > std::time::Instant::now());
-    if let Some(t) = app.toasts.last() {
-        let a = crate::ui_feel::toast_in(&t.text);
-        if t.error {
-            p.rect_filled(mid, 0.0, crate::motion::fade(CAUTION_BG, a));
-            p.write(pos2(mid.min.x + 8.0, mid.center().y), Align2::LEFT_CENTER, &t.text, rb(11.5), crate::motion::fade(CAUTION_TX, a));
-        } else {
-            p.write(pos2(mid.min.x + 8.0, mid.center().y), Align2::LEFT_CENTER, &t.text, rb(11.5), crate::motion::fade(TEXT.c(), a));
-        }
-        ui.ctx().request_repaint_after(std::time::Duration::from_millis(500));
-    } else if crate::ui_stem_export::footer(app, ui, &p, mid) {
-    } else if let Some(job) = &app.export_job {
-        let (d, t, txt) = &job.last;
-        p.write(pos2(mid.min.x + 8.0, mid.center().y), Align2::LEFT_CENTER, format!("Exporting {}/{} · {}", d, t, txt), rb(11.5), TEXT.c());
-    } else if app.analysis_total > 0 {
-        let pending = app.pool.pending.load(std::sync::atomic::Ordering::Relaxed);
-        p.write(pos2(mid.min.x + 8.0, mid.center().y), Align2::LEFT_CENTER, format!("Analyzing… {} of {}", app.analysis_total - pending, app.analysis_total), rb(11.5), TEXT.c());
-        let stop = ui.interact(Rect::from_min_size(pos2(mid.max.x - 120.0, mid.min.y), vec2(110.0, mid.height())), ui.id().with("stopan"), Sense::click());
-        p.write(pos2(mid.max.x - 64.0, mid.center().y), Align2::CENTER_CENTER, "Stop Analyzing", rb(11.0), BLUE.c());
-        if stop.clicked() {
-            app.pool.stop();
-        }
-    } else if app.importing.is_some() {
-        p.write(pos2(mid.min.x + 8.0, mid.center().y), Align2::LEFT_CENTER, format!("Importing… {}", app.import_count), rb(11.5), TEXT.c());
     }
 }
 

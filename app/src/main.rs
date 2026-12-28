@@ -18,11 +18,13 @@ mod c_beats;
 mod c_button;
 mod c_controls;
 mod c_field;
+mod c_footer;
 mod c_key;
 mod c_label;
 mod c_loudness;
 mod c_list;
 mod c_menu;
+mod c_panel;
 mod c_react;
 mod c_slider;
 mod c_text;
@@ -469,7 +471,7 @@ impl Gui {
             26.0
         };
         egui::TopBottomPanel::bottom("footer").exact_height(foot_h).show_separator_line(false).frame(egui::Frame::default().fill(theme::BG.c())).show(ctx, |ui| {
-            ui_browser::footer(app, ui);
+            c_footer::footer(app, ui);
         });
         // EXPORT mode's recording panel, a strip under the top bar.
         if !app.performance() && app.prefs.rec.panel_export {
