@@ -159,7 +159,18 @@ pub fn overlay(resp: &Response, cond: bool, hover_c: impl Into<Color32>, down_c:
 /// pointer against a rectangle rather than a response. `id` keys it.
 pub fn hover_rect(ui: &Ui, id: Id, r: Rect, cond: bool) -> f32 {
     let on = cond && ui.rect_contains_pointer(r);
+    near_amt(id, on)
+}
+
+/// The same where it is already known whether the pointer is there.
+pub fn near_amt(id: Id, on: bool) -> f32 {
     motion::toward(id.with("feel_hr"), on as u8 as f32, motion::HOVER_IN, motion::HOVER_OUT, Kind::Fade)
+}
+
+/// `hover`, for a control that is known by its id.
+pub fn hover_amt(id: Id, on: bool) -> f32 {
+    mark(id);
+    motion::toward(id.with("feel_h"), on as u8 as f32, motion::HOVER_IN, motion::HOVER_OUT, Kind::Fade)
 }
 
 /// Content that is swapped while the pointer is over `rect` (a slot that shows its controls

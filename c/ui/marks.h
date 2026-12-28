@@ -49,3 +49,17 @@ struct knob {
 };
 
 void mark_knob(const struct paint *p, struct point at, const struct knob *k);
+
+// `way`: -1 to the left, 1 to the right.
+
+// 4 x 8.
+void mark_chevron(const struct paint *p, struct point at, float k, float way, struct color color);
+
+// 8 x 8, with its tip at `tip`.
+void mark_triangle(const struct paint *p, struct point tip, float way, struct color color);
+
+// From its middle it goes `half` to each side; its lines are `thick`.
+void mark_cross(const struct paint *p, struct point at, float half, float thick, struct color color);
+
+// What opens a menu: three bars, 8 across.
+void mark_menu(const struct paint *p, struct point at, float k, struct color color);

@@ -870,163 +870,11 @@ pub fn moved_cue(c: &Cue, t: f64, duration: f64) -> Cue {
 }
 
 fn control_strip(app: &mut App, ui: &mut Ui, s: Rect, main: Rect) {
-    let p = ui.painter().clone();
-    // The strip (#1E1E1E) runs from the tabs to the side panel; the tabs are 80 pt wide from
-    // 3 pt right of the transport column: CUE/LOOP 24 pt tall, GRID below it.
-    p.rect_filled(Rect::from_min_max(pos2(s.min.x + 83.0, s.min.y), pos2(main.max.x, s.max.y)), 0.0, BG2);
-    let tab1 = Rect::from_min_max(pos2(s.min.x + 3.0, s.min.y), pos2(s.min.x + 83.0, s.min.y + 24.0));
-    let tab2 = Rect::from_min_max(pos2(s.min.x + 3.0, s.min.y + 24.0), pos2(s.min.x + 83.0, s.max.y));
-    if tab_button(ui, tab1, "tab_cue", "CUE/LOOP", app.deck.ctrl_tab == 0).clicked() {
-        app.deck.ctrl_tab = 0;
-    }
-    if tab_button(ui, tab2, "tab_grid", "GRID", app.deck.ctrl_tab == 1).clicked() {
-        app.deck.ctrl_tab = 1;
-    }
-    // Every control is centred 24 pt below the strip's top; buttons are 20 pt tall.
-    let y = s.min.y + 24.0;
-    let at = |x: f32, w: f32| Rect::from_center_size(pos2(sx(main, x), y), vec2(w, 20.0));
-    if app.deck.ctrl_tab == 0 {
-        // hot cue pads: 28 pt #0F0F0F squares on a 33 pt pitch from x = 407; a set cue shows
-        // as a 15 pt square of its colour behind a black letter.
-        for slot in 0..8 {
-            let r = Rect::from_center_size(pos2(sx(main, 421.0 + slot as f32 * 33.0), y), vec2(28.0, 28.0));
-            let cue = app.deck.cues.iter().find(|c| c.kind == CueKind::Hot && c.slot == slot).cloned();
-            let resp = ui.interact(r, ui.id().with(("pad", slot)), Sense::click_and_drag());
-            p.rect_filled(r, 1.0, crate::ui_feel::hl(&resp, gy(0x0F0F0F), gy(0x1A1A1A)));
-            let tc = match &cue {
-                Some(c) => {
-                    p.rect_filled(Rect::from_center_size(r.center() - vec2(0.5, 0.5), vec2(15.0, 15.0)), 0.0, hotcue_color(c.color));
-                    Color32::BLACK
-                }
-                None => OFF.c(),
-            };
-            p.write(r.center() + vec2(-0.3, -1.1), Align2::CENTER_CENTER, ((b'A' + slot as u8) as char).to_string(), FontId::proportional(13.0), tc);
-            if crate::ui_player::press_fired(ui, &resp) {
-                if ui.input(|i| i.modifiers.shift) {
-                    if let Some(c) = &cue {
-                        app.delete_cue(c.id);
-                    }
-                } else {
-                    app.hot_cue_down(slot);
-                }
-            }
-            if !resp.is_pointer_button_down_on() && app.deck.hot_preview.is_some() && ui.input(|i| i.pointer.primary_released()) {
-                app.hot_cue_up();
-            }
-            let letter = (b'A' + slot as u8) as char;
-            let resp = tip(resp, app, &format!("Set/Play Hot Cue(Loop) {letter}"));
-            if let Some(c) = cue {
-                resp.right_menu(|ui| hot_cue_menu(app, ui, &c));
-                // Clear: a small cross in the pad's corner while the pointer is over the pad.
-                let xr = Rect::from_center_size(pos2(r.max.x - 4.5, r.min.y + 4.5), vec2(10.0, 10.0));
-                let xresp = ui.interact(xr, ui.id().with(("padclr", slot)), Sense::click());
-                let xa = crate::ui_feel::hover_rect(ui, xresp.id, r.expand(2.0), true);
-                if xa > 0.0 {
-                    p.rect_filled(xr, 2.0, crate::motion::fade(crate::ui_feel::hl(&xresp, gy(0x323232), gy(0x505050)), xa));
-                    close_cross(&p, xr.center(), 5.0, crate::motion::fade(WHITE.c(), xa));
-                }
-                if tip(xresp, app, &format!("Clear Hot Cue(Loop) {letter}")).clicked() {
-                    app.delete_cue(c.id);
-                }
-            }
-        }
-        // memory: MEMORY x 696..756, then 20 pt tiles at 761, 786 and 811 (◀ ▶ ✕)
-        if tip(bold_button(ui, at(726.0, 60.0), "mem", "MEMORY"), app, "Set Memory Cue(Loop)").clicked() {
-            app.memory_set();
-        }
-        if tip(icon_button(ui, at(771.0, 20.0), "memprev", Some(BTN.c()), |p, r, c| crate::icons_player::mem_tri(p, r.center() + vec2(-5.0, 0.0), -1.0, c)), app, "Call Previous Memory Cue").clicked() {
-            app.memory_jump(-1);
-        }
-        if tip(icon_button(ui, at(796.0, 20.0), "memnext", Some(BTN.c()), |p, r, c| crate::icons_player::mem_tri(p, r.center() + vec2(5.0, 0.0), 1.0, c)), app, "Call Next Memory Cue").clicked() {
-            app.memory_jump(1);
-        }
-        if tip(icon_button(ui, at(821.0, 20.0), "memdel", Some(BTN.c()), |p, r, c| crate::icons_player::cross(p, r.center(), 10.0, 1.3, c)), app, "Delete Memory Cue(Loop)").clicked() {
-            app.memory_delete_current();
-        }
-        // loop group: AU 861..898, MA 900..937, ‹ tile 942..962, field 964..1034, › tile 1036..1056
-        let au = app.prefs.loop_auto;
-        if tip(seg_button(ui, at(879.5, 37.0), "au", "AU", au), app, "Auto Beat Loop").clicked() {
-            app.prefs.loop_auto = true;
-        }
-        if tip(seg_button(ui, at(918.5, 37.0), "ma", "MA", !au), app, "Manual Loop").clicked() {
-            app.prefs.loop_auto = false;
-        }
-        if au {
-            if tip(icon_button(ui, at(952.0, 20.0), "lhalf", Some(BTN.c()), |p, r, c| crate::icons_player::chevron_left(p, r.center(), 1.25, c)), app, "Auto Beat Loop:\nMake Loop length shorter.").clicked() {
-                app.resize_loop(0.5);
-            }
-            let lb = app.prefs.loop_beats;
-            let label = crate::player_ext::beats_text(lb);
-            let active = app.loop_active().is_some();
-            let field = at(999.0, 70.0);
-            if tip(button(ui, field, "lbeat", &label, if active { LOOP.gamma_multiply(0.7) } else { BTN.c() }, WHITE.c(), 11.0), app, "Auto Beat Loop:\nSet/Reset Loop of displayed beat length.").clicked() {
-                if active {
-                    app.loop_exit();
-                } else {
-                    app.auto_loop(lb);
-                }
-            }
-            // Size list (1/64 … 512 beats): the small arrow at the field's right end.
-            let dr = Rect::from_min_max(pos2(field.max.x - 14.0, field.min.y), field.max);
-            let dresp = tip(ui.interact(dr, ui.id().with("lsize"), Sense::click()), app, "Beat Loop");
-            // rekordbox shows no arrow in the field: ours appears only under the pointer.
-            let fa = crate::ui_feel::hover_rect(ui, dresp.id, field, true);
-            if fa > 0.0 {
-                crate::c_marks::arrow_down(&p, dr.center(), 0.9, crate::motion::fade(crate::ui_feel::hl(&dresp, DIM.c(), WHITE.c()), fa));
-            }
-            crate::ui_browser::dropdown(ui, &dresp, "lsizepop", |ui: &mut Ui| crate::ui_player2::loop_size_menu(app, ui));
-            if tip(icon_button(ui, at(1046.0, 20.0), "ldouble", Some(BTN.c()), |p, r, c| crate::icons_player::chevron_right(p, r.center(), 1.25, c)), app, "Auto Beat Loop:\nMake Loop length longer.").clicked() {
-                app.resize_loop(2.0);
-            }
-        } else {
-            // Manual loop: IN 951..985, OUT 988..1022, RELOOP/EXIT 1025..1095.
-            crate::ui_player2::manual_loop_buttons(app, ui, |x, w| at(x, w));
-        }
-        // Q 1206..1239, menu: a 21 pt tile at 1249
-        let q = app.prefs.quantize;
-        if app.prefs.show_stems && tip(seg_button(ui, at(1165.0, 46.0), "stems_btn", "STEMS", false), app, "Show the stem (part) controls").clicked() {
-            app.deck.ctrl_tab = 2;
-        }
-        if tip(seg_button(ui, at(1222.5, 33.0), "quant", "Q", q), app, "Quantize ON/OFF").clicked() {
-            app.prefs.quantize = !q;
-            app.save_prefs();
-        }
-        let menu_r = tip(icon_button(ui, Rect::from_center_size(pos2(sx(main, 1259.5), y - 0.5), vec2(21.0, 21.0)), "stripmenu", Some(BTN.c()), |p, r, c| crate::icons_player::menu(p, r.center(), 1.625, c)), app, "Show Menu items");
-        crate::ui_browser::dropdown(ui, &menu_r, "strippop", |ui: &mut Ui| {
-            if ui.push("Clear all hot cues").clicked() {
-                let ids: Vec<i64> = app.deck.cues.iter().filter(|c| c.kind == CueKind::Hot).map(|c| c.id).collect();
-                for i in ids {
-                    app.delete_cue(i);
-                }
-            }
-            if ui.push("Clear all memory cues").clicked() {
-                let ids: Vec<i64> = app.deck.cues.iter().filter(|c| c.kind == CueKind::Memory).map(|c| c.id).collect();
-                for i in ids {
-                    app.delete_cue(i);
-                }
-            }
-            if ui.push("Memory cues from hot cues").clicked() {
-                let hot: Vec<Cue> = app.deck.cues.iter().filter(|c| c.kind == CueKind::Hot).cloned().collect();
-                for h in hot {
-                    if !app.deck.cues.iter().any(|c| c.kind == CueKind::Memory && (c.start - h.start).abs() < 0.001) {
-                        let mut c = Cue { id: 0, kind: CueKind::Memory, slot: -1, color: 0, ..h };
-                        app.snapshot_cues();
-                        if let Ok(id) = app.db.save_cue(&c) {
-                            c.id = id;
-                            app.deck.cues.push(c);
-                        }
-                    }
-                }
-                if let Some(t) = app.deck.track {
-                    app.refresh_cue_counts(t);
-                }
-            }
-            crate::ui_player2::strip_menu_extra(app, ui);
-        });
-    } else if app.deck.ctrl_tab == 2 {
-        stems_strip(app, ui, s, main);
-    } else {
-        crate::ui_player2::grid_strip(app, ui, s, main);
+    crate::c_strip::show(app, ui, s);
+    match app.deck.ctrl_tab {
+        crate::c_strip::GRID => crate::ui_player2::grid_strip(app, ui, s, main),
+        crate::c_strip::STEMS => stems_strip(app, ui, s, main),
+        _ => {}
     }
 }
 
@@ -1120,14 +968,6 @@ pub(crate) fn bold_button(ui: &mut Ui, rect: Rect, id: &str, label: &str) -> Res
     let r = ui.interact(rect, ui.id().with(id), Sense::click());
     ui.painter().rect_filled(rect, 2.0, crate::ui_feel::face(&r, BTN.c(), lighten(BTN.c()), BG2.c()));
     ui.painter().write(rect.center(), Align2::CENTER_CENTER, label, caps(8.8), WHITE.c());
-    r
-}
-
-/// Stacked CUE/LOOP and GRID tabs: active #1E1E1E, inactive black, bold caps.
-fn tab_button(ui: &mut Ui, rect: Rect, id: &str, label: &str, active: bool) -> Response {
-    let r = ui.interact(rect, ui.id().with(id), Sense::click());
-    ui.painter().rect_filled(rect, 0.0, if active { BG2 } else { BG });
-    ui.painter().write(rect.center() + vec2(0.0, -0.25), Align2::CENTER_CENTER, label, caps(8.8), WHITE.c());
     r
 }
 
@@ -1496,11 +1336,4 @@ mod marker_drag_tests {
         let z = cue(3, CueKind::Hot, 5.0, Some(5.0));
         assert_eq!(moved_cue(&z, 8.0, 100.0).end, Some(8.0));
     }
-}
-
-/// The list rows' close button: a cross of `size` pt with a 1.5 pt stroke.
-pub(crate) fn close_cross(p: &egui::Painter, c: Pos2, size: f32, col: Color32) {
-    let h = size / 2.0;
-    p.line_segment([c + vec2(-h, -h), c + vec2(h, h)], Stroke::new(1.5_f32, col));
-    p.line_segment([c + vec2(-h, h), c + vec2(h, -h)], Stroke::new(1.5_f32, col));
 }

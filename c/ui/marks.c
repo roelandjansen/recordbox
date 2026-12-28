@@ -150,3 +150,29 @@ void mark_knob(const struct paint *p, struct point at, const struct knob *k)
 		arc(p, at, k, value, k->fill);
 	paint_polygon(p, pointer, 4, k->pointer);
 }
+
+void mark_chevron(const struct paint *p, struct point at, float k, float way, struct color color)
+{
+	const struct point points[] = { from(at, -2 * way * k, -4 * k), from(at, 2 * way * k, 0), from(at, -2 * way * k, 4 * k) };
+
+	paint_line(p, points, 3, k * 0.9f, color);
+}
+
+void mark_triangle(const struct paint *p, struct point tip, float way, struct color color)
+{
+	const struct point points[] = { tip, from(tip, -8 * way, -4), from(tip, -8 * way, 4) };
+
+	paint_polygon(p, points, 3, color);
+}
+
+void mark_cross(const struct paint *p, struct point at, float half, float thick, struct color color)
+{
+	paint_straight(p, from(at, -half, -half), from(at, half, half), thick, color);
+	paint_straight(p, from(at, -half, half), from(at, half, -half), thick, color);
+}
+
+void mark_menu(const struct paint *p, struct point at, float k, struct color color)
+{
+	for (int i = 0; i < 3; i++)
+		paint_rect(p, box(at, -4 * k, (3.25f * (float)i - 4) * k, 8 * k, 1.5f * k), 0, color);
+}

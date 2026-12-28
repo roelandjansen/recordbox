@@ -33,6 +33,7 @@ struct panel_part {
 struct panel_use {
 	bool hovered;
 	bool held;			// a button was pressed on it, and still is
+	bool pressed;			// just now; also when it was let go in the same moment, and with the keyboard
 	bool clicked;			// with the left button or the keyboard
 	bool menu;			// clicked with the right button
 	bool double_clicked;
@@ -46,11 +47,20 @@ struct panel_use {
 	float active;			// as it is pressed, clicked, or has the keyboard
 };
 
+// What goes on and off softly, besides what is in struct panel_use.
+enum panel_ease {
+	PANEL_EASE_HOVER,		// as something lights up under the mouse, for a control that can be dragged
+	PANEL_EASE_NEAR,		// the same, for what shows while the mouse is near
+	PANEL_EASE_STATE,		// a button that stays on
+};
+
 // What the program does for its panels. `id` is the number that the panel gave the control; `data` is the panel's.
 struct panel_host {
 	void *data;
 	struct panel_use (*react)(void *data, uint32_t id, struct rect area, uint32_t senses);
 	void (*tip)(void *data, uint32_t id, const char *s, size_t length);
+	float (*ease)(void *data, uint32_t id, enum panel_ease how, bool on);
+	bool (*mouse_in)(void *data, struct rect area);
 	void (*wrote)(void *data, struct rect area, struct color color, const char *s, size_t length);	// can be NULL
 };
 
@@ -113,3 +123,9 @@ struct panel_use panel_react(struct panel *p, uint32_t id, struct rect area, uin
 
 // Shows while the mouse rests on it. After panel_react for the same control.
 void panel_tip(struct panel *p, uint32_t id, const char *s, size_t length);
+
+// From 0 to 1: how much of `on` shows now. Each control has one of each kind.
+float panel_ease(struct panel *p, uint32_t id, enum panel_ease how, bool on);
+
+// Whether the mouse is there, also if a control is in between.
+bool panel_mouse_in(struct panel *p, struct rect r);

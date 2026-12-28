@@ -99,3 +99,13 @@ void panel_menu_item(struct panel *p, const struct menu_item *item, struct rect 
 	if (p->host.wrote)
 		p->host.wrote(p->host.data, label, color_same(item->color, COLOR_NONE) ? theme_color(THEME_TEXT, p->light) : item->color, item->label, item->label_length);
 }
+
+float panel_ease(struct panel *p, uint32_t id, enum panel_ease how, bool on)
+{
+	return p->host.ease(p->host.data, id, how, on);
+}
+
+bool panel_mouse_in(struct panel *p, struct rect r)
+{
+	return p->host.mouse_in(p->host.data, r);
+}

@@ -24,6 +24,7 @@ struct Part {
 struct Use {
     hovered: bool,
     held: bool,
+    pressed: bool,
     clicked: bool,
     menu: bool,
     double_clicked: bool,
@@ -42,6 +43,8 @@ struct RawHost {
     data: *mut c_void,
     react: extern "C" fn(*mut c_void, u32, Area, u32) -> Use,
     tip: extern "C" fn(*mut c_void, u32, *const u8, usize),
+    ease: extern "C" fn(*mut c_void, u32, u32, bool) -> f32,
+    mouse_in: extern "C" fn(*mut c_void, Area) -> bool,
     wrote: Option<extern "C" fn(*mut c_void, Area, Color32, *const u8, usize)>,
 }
 
@@ -110,6 +113,7 @@ extern "C" fn react(data: *mut c_void, id: u32, a: Area, senses: u32) -> Use {
     let used = Use {
         hovered: r.hovered(),
         held: r.is_pointer_button_down_on(),
+        pressed: ease && crate::ui_player::press_fired(h.ui, &r),
         clicked: r.clicked(),
         menu: r.secondary_clicked(),
         double_clicked: r.double_clicked(),
@@ -128,6 +132,19 @@ extern "C" fn react(data: *mut c_void, id: u32, a: Area, senses: u32) -> Use {
 
 extern "C" fn tip(data: *mut c_void, id: u32, s: *const u8, length: usize) {
     unsafe { host(data).tips.push((id, string(s, length))) };
+}
+
+extern "C" fn ease(data: *mut c_void, id: u32, how: u32, on: bool) -> f32 {
+    let id = unsafe { host(data) }.id.with(id);
+    match how {
+        0 => crate::ui_feel::hover_amt(id, on),
+        1 => crate::ui_feel::near_amt(id, on),
+        _ => crate::ui_feel::state_amt(id, on),
+    }
+}
+
+extern "C" fn mouse_in(data: *mut c_void, a: Area) -> bool {
+    unsafe { host(data) }.ui.rect_contains_pointer(rect(a))
 }
 
 extern "C" fn wrote(data: *mut c_void, a: Area, color: Color32, s: *const u8, length: usize) {
@@ -158,7 +175,7 @@ pub(crate) fn show_in<R>(ui: &Ui, id: Id, place: Rect, pictures: &Pictures, draw
             scale: ctx.pixels_per_point(),
             light: crate::theme::is_light(),
             families,
-            host: RawHost { data: (&raw mut h).cast(), react, tip, wrote: crate::contrast::wanted().then_some(wrote) },
+            host: RawHost { data: (&raw mut h).cast(), react, tip, ease, mouse_in, wrote: crate::contrast::wanted().then_some(wrote) },
             mesh: RawMesh::default(),
             parts: [Part { picture: 0, start: 0 }; PARTS],
             part_count: 0,

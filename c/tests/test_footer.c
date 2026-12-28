@@ -12,7 +12,7 @@
 // Shows it once. The parts are checked, and forgotten.
 static uint32_t show(struct text *t, int family, const struct footer *f, struct point click, struct seen *s)
 {
-	struct panel p = { .text = t, .scale = 1.5f, .families = { family, family }, .host = { s, react, tip, wrote } };
+	struct panel p = { .text = t, .scale = 1.5f, .families = { family, family }, .host = { s, react, tip, ease, mouse_in, wrote } };
 	const struct rect r = { 0, 100, 1512, 126 };
 	uint32_t done;
 
