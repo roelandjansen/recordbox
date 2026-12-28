@@ -27,6 +27,8 @@ pub fn chevron_right(p: &Painter, c: Pos2, k: f32, col: Color32) {
 
 /// Previous Track: arrow head, shaft and stop bar on a 10 × 11 grid (`dir` = -1), or its
 /// mirror image, Next Track (`dir` = 1).
+/// (c/ui/marks.h has it now; this is for the tests.)
+#[cfg(test)]
 pub fn track_jump(p: &Painter, c: Pos2, k: f32, col: Color32, dir: f32) {
     // Grid coordinates of the "previous" glyph, relative to the grid centre (5, 5.5).
     let g = |x: f32, y: f32| c + vec2(dir * (5.0 - x), y - 5.5) * k;

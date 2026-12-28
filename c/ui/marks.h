@@ -63,3 +63,9 @@ void mark_cross(const struct paint *p, struct point at, float half, float thick,
 
 // What opens a menu: three bars, 8 across.
 void mark_menu(const struct paint *p, struct point at, float k, struct color color);
+
+// The previous track (`way` -1) or the next one: an arrow and a bar, 10 x 11.
+void mark_track(const struct paint *p, struct point at, float k, float way, struct color color);
+
+void mark_play(const struct paint *p, struct point at, float k, struct color color);
+void mark_pause(const struct paint *p, struct point at, float k, struct color color);

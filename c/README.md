@@ -59,7 +59,9 @@ computer, and recovering a change that was cut short. `c_tags.rs` reads the tags
 | `ui/strip.[ch]` | the strip below the waveform of the player: hot cues, memory cues and loops |
 | `ui/strip_grid.[ch]` | the same strip with the tab GRID: beats and phrases |
 | `ui/strip_stems.[ch]` | the same strip with STEMS: which parts of the track sound |
-| `ui/strip_parts.[ch]` | what these have in common: places, colours and buttons |
+| `ui/strip_parts.[ch]` | what these have in common: places, Q and the menu |
+| `ui/transport.[ch]` | the buttons at the left of that player: tracks, jumps, CUE and PLAY |
+| `ui/player_parts.[ch]` | what the panels of the players have in common: colours and buttons |
 | `ui/grid_icons.[ch]` | the signs of the buttons that change the beats |
 | `ui/marks.[ch]` | small signs: arrows, crosses, the gear, layouts, and the round knob |
 | `ui/font.[ch]` | font files: sizes, and pictures of letters. `third_party/stb_truetype.h` reads the files |

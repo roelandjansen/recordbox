@@ -94,6 +94,7 @@ scrolling are the ones we would miss.
    The fourth is the titles of the menus at the top (`c/ui/menubar.h`, `app/src/c_menubar.rs`). What is in the menus is still in `app/src/menus.rs`.
    The fifth is the columns of tiles beside the browser and in the sub-browser (`c/ui/tiles.h`, `app/src/c_tiles.rs`), with their icons in `c/ui/icons.h`.
    The sixth is the strip below the waveform of the player in EXPORT (`c/ui/strip.h`, `app/src/c_strip.rs`): its tabs, and CUE/LOOP with the hot cues, the memory cues and the loops. The program opens the menu of a hot cue and the two lists. What the tab GRID shows is in `c/ui/strip_grid.h` and `app/src/c_strip_grid.rs`; its field for the BPM is still put there by the program, as fields in panels are not there yet. What STEMS shows is in `c/ui/strip_stems.h` and `app/src/c_strip_stems.rs`. New is that a status that is too long ends in "…", with all of it in its tip, instead of running under the buttons; and its tips go with "Show Tooltips" as the others do.
+   The seventh is the column of buttons at the left of that player (`c/ui/transport.h`, `app/src/c_transport.rs`): previous and next track, the jumps, CUE and PLAY. The colours, buttons and round buttons that the panels of the players share are in `c/ui/player_parts.h`.
 4. **When no panel uses egui,** it goes, with eframe and winit.
 
 As with the library, each step can be merged on its own, and we can stop after any of them.
