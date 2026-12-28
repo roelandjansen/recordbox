@@ -154,9 +154,14 @@ static struct face face_mix(struct face a, struct face b, float t)
 	return m;
 }
 
+struct face control_face_now(const struct faces *f)
+{
+	return face_mix(face_mix(f->rest, f->over, f->hovered), f->down, f->pressed);
+}
+
 void control_face(const struct paint *p, struct rect r, const struct faces *f)
 {
-	const struct face m = face_mix(face_mix(f->rest, f->over, f->hovered), f->down, f->pressed);
+	const struct face m = control_face_now(f);
 	const struct rect grown = { r.x0 - m.grow, r.y0 - m.grow, r.x1 + m.grow, r.y1 + m.grow };
 
 	if (m.there)

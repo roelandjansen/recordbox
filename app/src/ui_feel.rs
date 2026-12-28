@@ -22,6 +22,7 @@
 //! - Waveforms: the drawn play position advances with the frame clock between audio
 //!   callbacks (`shown_pos`), so a playing deck scrolls by the same amount every frame.
 
+use crate::c_button::Buttons;
 use crate::app::App;
 use crate::c_text::Texts;
 use crate::motion::{self, Kind};
@@ -860,7 +861,7 @@ pub fn dialog_key(resp: &Response, role: Option<KeyRole>) {
 
 /// An egui button with a standard label that Return / Escape answer in a dialog.
 pub fn key_button(ui: &mut Ui, label: &str) -> Response {
-    let r = ui.button(label);
+    let r = ui.push(label);
     dialog_key(&r, key_role(label));
     r
 }

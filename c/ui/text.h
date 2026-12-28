@@ -28,6 +28,7 @@ struct text_style {
 	float spacing;			// more room between letters
 	float wrap;			// longer lines are broken, at a space if there is one; to whole points; 0: never
 	struct color color;
+	float raised;			// where letters are in a row that is rounded to more or fewer pixels: 0: at its bottom, 1: at its top
 };
 
 // The picture of the letters, and what changed in it since text_shown.

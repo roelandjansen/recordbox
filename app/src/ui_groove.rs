@@ -27,6 +27,7 @@
 //! Not traced: the slot waveform's colours (rekordbox draws the track's own waveform image
 //! in the chosen waveform colour), the small rotary knob's look, the level meter's scale.
 
+use crate::c_button::Button;
 use crate::c_field::TextField;
 use crate::c_tip::Tips;
 use crate::c_menu::Items;
@@ -515,7 +516,7 @@ fn slot(app: &mut App, ui: &mut Ui, r: Rect, deck: usize, idx: usize, st: groove
 fn preset_menu(app: &mut App, ui: &mut Ui, r: Rect, deck: usize, load: bool) {
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(r).id_salt(("gcpreset", load)));
     let presets: Vec<(i64, String)> = app.gc.set.presets.iter().map(|p| (p.id, p.name.clone())).collect();
-    let resp = child.add(egui::Button::new("").frame(false).min_size(r.size()));
+    let resp = child.add(Button::new("").frame(false).min_size(r.size()));
     crate::c_menu::under(&child, &resp, |ui| {
         ui.set_min_width(180.0);
         if load {

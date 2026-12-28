@@ -2,6 +2,7 @@
 //! Track Filter, the docked Information window, Missing File Manager, Histories, Tag List,
 //! Matching, Related Tracks lists, the Playlist Palette and the iTunes / rekordbox xml sources.
 
+use crate::c_button::{Button, Buttons, Tick};
 use crate::c_field::{NumberField, TextField};
 use crate::c_tip::Tips;
 use crate::c_menu::{Items, RightMenu};
@@ -217,7 +218,7 @@ pub fn column_checklist(app: &mut App, ui: &mut Ui) {
             }
             let mut on = app.prefs.columns.contains(&c);
             let label = if c == Col::Num { "Track Order" } else { c.label() };
-            if ui.checkbox(&mut on, label).changed() {
+            if ui.tick(&mut on, label).changed() {
                 if on {
                     if c == Col::Num {
                         app.prefs.columns.insert(0, c);
@@ -305,7 +306,8 @@ pub fn color_picker(app: &mut App, ctx: &egui::Context) {
 
 // ------------------------------------------------------------------------------------ filter
 fn tick(ui: &mut Ui, on: &mut bool, label: &str, tips: bool) -> bool {
-    let r = ui.checkbox(on, RichText::new(label).size(11.0).color(if *on { WHITE } else { DIM2 }));
+    let color = if *on { WHITE } else { DIM2 };
+    let r = ui.add(Tick::new(on, label).size(11.0).color(color));
     let changed = r.changed();
     if tips {
         r.tip("Tick/untick to enable/disable Filter");
@@ -337,7 +339,7 @@ pub fn filter_bar(app: &mut App, ui: &mut Ui) {
     ui.label(RichText::new(format!("±{}%", f.bpm_pct as i32)).size(11.0).color(if f.bpm_on { WHITE } else { DIM2 }));
     // Take BPM and KEY from the loaded track.
     let src = app.deck.track.and_then(|id| app.track(id)).map(|t| (t.bpm, t.key));
-    let mb = ui.add_enabled(src.is_some(), egui::Button::new(RichText::new("MASTER").size(9.5)).min_size(vec2(0.0, 16.0)));
+    let mb = ui.add_enabled(src.is_some(), Button::new("MASTER").size(9.5).min_size(vec2(0.0, 16.0)));
     let mb = if tips { mb.tip("Set [BPM] and [KEY] as those of the track on MASTER PLAYER") } else { mb };
     if let (true, Some((bpm, key))) = (mb.clicked(), src) {
         if bpm > 0.0 {
@@ -355,7 +357,7 @@ pub fn filter_bar(app: &mut App, ui: &mut Ui) {
     ui.separator();
     // KEY: a button showing the key opens the 24 key buttons.
     tick(ui, &mut f.key_on, "KEY", tips);
-    let kb = ui.add(egui::Button::new(RichText::new(if f.key < 0 { "—".to_string() } else { key_name(f.key, alnum) }).size(11.0).color(WHITE)).min_size(vec2(40.0, 16.0)));
+    let kb = ui.add(Button::new(if f.key < 0 { "—".to_string() } else { key_name(f.key, alnum) }).size(11.0).color(WHITE).min_size(vec2(40.0, 16.0)));
     let pid = ui.id().with("filter_keys");
     if kb.clicked() {
         crate::c_list::toggle(ui.ctx(), pid);
@@ -370,7 +372,7 @@ pub fn filter_bar(app: &mut App, ui: &mut Ui) {
                 keys.sort_by_key(|k| key_alnum(*k).trim_end_matches(['A', 'B']).parse::<i32>().unwrap_or(0));
                 for k in keys {
                     let on = f.key == k;
-                    if ui.add(egui::Button::new(RichText::new(key_name(k, alnum)).size(10.5).color(WHITE)).fill(if on { BLUE } else { BTN }).min_size(vec2(32.0, 18.0))).clicked() {
+                    if ui.add(Button::new(key_name(k, alnum)).size(10.5).color(WHITE).fill(if on { BLUE } else { BTN }).min_size(vec2(32.0, 18.0))).clicked() {
                         f.key = if on { -1 } else { k };
                         f.key_on = f.key >= 0;
                     }
@@ -378,7 +380,7 @@ pub fn filter_bar(app: &mut App, ui: &mut Ui) {
             });
         }
     });
-    let rk = ui.add(egui::Button::new(RichText::new("Related key").size(10.0).color(WHITE)).fill(if f.key_related { BLUE } else { BTN }).min_size(vec2(0.0, 16.0)));
+    let rk = ui.add(Button::new("Related key").size(10.0).color(WHITE).fill(if f.key_related { BLUE } else { BTN }).min_size(vec2(0.0, 16.0)));
     if rk.clicked() {
         f.key_related = !f.key_related;
     }
@@ -421,13 +423,13 @@ pub fn filter_bar(app: &mut App, ui: &mut Ui) {
     let n = app.filter_tags.len();
     let all = app.filter_tags_all;
     for (is_all, label, tip) in [(true, "AND", "When multiple My Tags are selected, tracks that are related to all of the selected My Tags will be displayed. "), (false, "OR", "When multiple My Tags are selected, tracks that are related to any of the selected My Tags will be displayed.")] {
-        let b = ui.add(egui::Button::new(RichText::new(label).size(10.0).color(WHITE)).fill(if all == is_all { BLUE } else { BTN }).min_size(vec2(0.0, 16.0)));
+        let b = ui.add(Button::new(label).size(10.0).color(WHITE).fill(if all == is_all { BLUE } else { BTN }).min_size(vec2(0.0, 16.0)));
         let b = if tips { b.tip(tip) } else { b };
         if b.clicked() {
             app.filter_tags_all = is_all;
         }
     }
-    let tb = ui.add(egui::Button::new(RichText::new(if n == 0 { "none".to_string() } else { format!("{n} selected") }).size(10.5).color(if n == 0 { DIM2 } else { WHITE })).min_size(vec2(0.0, 16.0)));
+    let tb = ui.add(Button::new(if n == 0 { "none".to_string() } else { format!("{n} selected") }).size(10.5).color(if n == 0 { DIM2 } else { WHITE }).min_size(vec2(0.0, 16.0)));
     let tpid = ui.id().with("filter_tags");
     if tb.clicked() {
         crate::c_list::toggle(ui.ctx(), tpid);
@@ -441,7 +443,7 @@ pub fn filter_bar(app: &mut App, ui: &mut Ui) {
                 let tags: Vec<MyTag> = app.mytags.iter().filter(|t| t.parent == c.id).cloned().collect();
                 for tg in tags {
                     let mut on = app.filter_tags.contains(&tg.id);
-                    if ui.checkbox(&mut on, &tg.name).changed() {
+                    if ui.tick(&mut on, &tg.name).changed() {
                         if on {
                             app.filter_tags.insert(tg.id);
                         } else {
@@ -454,7 +456,7 @@ pub fn filter_bar(app: &mut App, ui: &mut Ui) {
         });
     });
     ui.separator();
-    if ui.add(egui::Button::new(RichText::new("RESET").size(10.0)).min_size(vec2(0.0, 16.0))).clicked() {
+    if ui.add(Button::new("RESET").size(10.0).min_size(vec2(0.0, 16.0))).clicked() {
         f = TrackFilter::default();
         app.filter_tags.clear();
         app.list_dirty = true;
@@ -498,7 +500,7 @@ pub fn add_to_playlist_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
 /// A menu entry with a tick box (rekordbox's checkmark entries); true when clicked.
 fn check_item(ui: &mut Ui, on: bool, label: &str) -> egui::Response {
     let mut v = on;
-    ui.checkbox(&mut v, label)
+    ui.tick(&mut v, label)
 }
 
 /// The track context menu, in the order rekordbox 7.2.19 builds it for collection and
@@ -1254,7 +1256,7 @@ pub fn related_panel(app: &mut App, ui: &mut Ui) {
         // Link the selected track(s) with the source track.
         let sel: Vec<i64> = app.list.iter().copied().filter(|t| app.selected.contains(t) && Some(*t) != src).collect();
         if let (Some(s), false) = (src, sel.is_empty()) {
-            if ui.button(RichText::new("Remove the selected match").size(11.5)).clicked() {
+            if ui.add(Button::new("Remove the selected match").size(11.5)).clicked() {
                 for t in &sel {
                     app.matching_set(s, *t, false);
                 }
@@ -1266,7 +1268,7 @@ pub fn related_panel(app: &mut App, ui: &mut Ui) {
     }
     // Criteria.
     let open = app.ext.criteria_open;
-    let cr = ui.add(egui::Button::new(RichText::new("Criteria").size(11.5).color(WHITE)).fill(if open { BLUE } else { BTN }));
+    let cr = ui.add(Button::new("Criteria").size(11.5).color(WHITE).fill(if open { BLUE } else { BTN }));
     let cr = if app.prefs.tooltips { cr.tip("Customize the criteria") } else { cr };
     if cr.clicked() {
         app.ext.criteria_open = !open;
@@ -1301,16 +1303,16 @@ pub fn related_criteria(app: &mut App, ui: &mut Ui) {
     });
     ui.add_space(4.0);
     ui.horizontal(|ui| {
-        ui.checkbox(&mut r.bpm, RichText::new("BPM within ±").size(12.0));
+        ui.add(Tick::new(&mut r.bpm, "BPM within ±").size(12.0));
         ui.add(NumberField::new(&mut r.bpm_pct, 1.0..=50.0).speed(0.5).suffix("%"));
     });
     ui.label(RichText::new("Including double/half").size(10.5).color(DIM));
-    ui.checkbox(&mut r.genre, RichText::new("Genre").size(12.0));
-    ui.checkbox(&mut r.artist, RichText::new("Same artist").size(12.0));
-    ui.checkbox(&mut r.label, RichText::new("Label").size(12.0));
-    ui.checkbox(&mut r.color, RichText::new("Color").size(12.0));
-    ui.checkbox(&mut r.rating, RichText::new("Rating at least as high").size(12.0));
-    ui.checkbox(&mut r.matching, RichText::new("Matching").size(12.0)).tip("Set a combination of tracks that match well.\nMatching tracks can be shown in \"RELATED TRACKS\".\nNote: Select [Matching] as a filter in the [Criteria].");
+    ui.add(Tick::new(&mut r.genre, "Genre").size(12.0));
+    ui.add(Tick::new(&mut r.artist, "Same artist").size(12.0));
+    ui.add(Tick::new(&mut r.label, "Label").size(12.0));
+    ui.add(Tick::new(&mut r.color, "Color").size(12.0));
+    ui.add(Tick::new(&mut r.rating, "Rating at least as high").size(12.0));
+    ui.add(Tick::new(&mut r.matching, "Matching").size(12.0)).tip("Set a combination of tracks that match well.\nMatching tracks can be shown in \"RELATED TRACKS\".\nNote: Select [Matching] as a filter in the [Criteria].");
     if app.prefs.related != before {
         app.related_store();
         app.list_dirty = true;
@@ -1399,14 +1401,14 @@ pub fn source_tree(app: &mut App, ui: &mut Ui, kind: u8) {
             if has_file && app.ext.sources[k].error.is_none() {
                 app.source_reload(kind);
             }
-            if ui.button(RichText::new("iTunes Library File…").size(11.5)).clicked() {
+            if ui.add(Button::new("iTunes Library File…").size(11.5)).clicked() {
                 choose_source_file(app, kind);
             }
         } else {
             if app.prefs.rekordbox_xml_path.as_deref().map(|p| !p.is_empty()).unwrap_or(false) && app.ext.sources[k].error.is_none() {
                 app.source_reload(kind);
             }
-            if ui.button(RichText::new("rekordbox xml file…").size(11.5)).clicked() {
+            if ui.add(Button::new("rekordbox xml file…").size(11.5)).clicked() {
                 choose_source_file(app, kind);
             }
             ui.add_space(4.0);
@@ -1491,7 +1493,7 @@ pub fn source_list(app: &mut App, ui: &mut Ui, kind: u8, node: &str) {
     // Import button on the right.
     let n_sel = app.ext.sources[k].sel.len();
     let ib = Rect::from_min_max(pos2(bar.max.x - 190.0, bar.min.y + 2.0), pos2(bar.max.x - 8.0, bar.max.y - 2.0));
-    if !rows.is_empty() && ui.put(ib, egui::Button::new(RichText::new(if n_sel > 0 { format!("Import To Collection ({n_sel})") } else { "Import To Collection".to_string() }).size(11.0))).clicked() {
+    if !rows.is_empty() && ui.put(ib, Button::new(if n_sel > 0 { format!("Import To Collection ({n_sel})") } else { "Import To Collection".to_string() }).size(11.0)).clicked() {
         let idx: Vec<usize> = if n_sel > 0 { rows.iter().copied().filter(|i| app.ext.sources[k].sel.contains(i)).collect() } else { rows.clone() };
         app.source_import_tracks(kind, &idx);
     }
@@ -1947,7 +1949,7 @@ pub fn info_panel(app: &mut App, ui: &mut Ui, r: Rect) {
                 ui.add_space(4.0);
                 let auto = common_of(app, &ids, |t| t.autoload_hotcue);
                 let mut on = auto.unwrap_or(false);
-                let cb = ui.add(egui::Checkbox::new(&mut on, RichText::new("Allow to auto load HotCue on CDJ/XDJ").size(11.5)).indeterminate(auto.is_none()));
+                let cb = ui.add(Tick::new(&mut on, "Allow to auto load HotCue on CDJ/XDJ").size(11.5).partly(auto.is_none()));
                 if cb.changed() {
                     for id in &ids {
                         if let Some(t) = app.track_mut(*id) {
@@ -1973,11 +1975,11 @@ pub fn info_panel(app: &mut App, ui: &mut Ui, r: Rect) {
                 }
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
-                    if ui.button(RichText::new("Add Artwork").size(11.5)).clicked() {
+                    if ui.add(Button::new("Add Artwork").size(11.5)).clicked() {
                         add_artwork(app, &ids);
                     }
                     let any = ids.iter().any(|id| app.track(*id).map(|t| !t.artwork.is_empty()).unwrap_or(false));
-                    if ui.add_enabled(any, egui::Button::new(RichText::new("Delete Artwork").size(11.5))).clicked() {
+                    if ui.add_enabled(any, Button::new("Delete Artwork").size(11.5)).clicked() {
                         for id in &ids {
                             if let Some(t) = app.track_mut(*id) {
                                 t.artwork.clear();
@@ -2242,7 +2244,7 @@ fn search_folders_menu(app: &mut App, ui: &mut Ui) {
         }
         for (i, f) in folders.iter().enumerate() {
             ui.horizontal(|ui| {
-                if ui.small_button("Remove").clicked() {
+                if ui.push_small("Remove").clicked() {
                     app.prefs.relocate_folders.remove(i);
                     app.save_prefs();
                 }

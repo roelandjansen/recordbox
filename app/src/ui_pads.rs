@@ -18,6 +18,7 @@
 //!   (0x30000A4) or #323232 when off (0x30000A5), a lit pad's outline #1473EB (0x30000A7).
 //!   Pad labels are Arial 12 (14 in PAD Display).
 
+use crate::c_button::Buttons;
 use crate::c_tip::Tips;
 use crate::c_menu::{Items, RightMenu};
 use crate::app::*;
@@ -1204,7 +1205,7 @@ fn pad_editor(app: &mut App, ui: &mut Ui) {
         crate::c_list::show(ui, egui::Id::new("petemplpop"), &tresp, egui::AboveOrBelow::Below, crate::c_list::Closes::Click, |ui| {
             ui.set_min_width(180.0);
             for m in modes.iter().filter(|m| m.template) {
-                if ui.button(&m.text).clicked() {
+                if ui.push(&m.text).clicked() {
                     if let Some(u) = user {
                         let items = match user_of(&m.function) {
                             Some(src) => app.user_items(src),

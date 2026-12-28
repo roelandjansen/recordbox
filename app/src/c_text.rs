@@ -32,6 +32,7 @@ struct TextStyle {
     spacing: f32,
     wrap: f32,
     color: Color32,
+    raised: f32,
 }
 
 #[repr(C)]
@@ -45,7 +46,7 @@ struct Picture {
 }
 
 #[repr(C)]
-struct RawText {
+pub(crate) struct RawText {
     _private: [u8; 0],
 }
 
@@ -193,6 +194,16 @@ fn paint<R>(p: &egui::Painter, f: impl FnOnce(&Text, *const Paint) -> R) -> R {
 
 // SAFETY, for all calls of C from here on: the text, the style and the mesh live until they return.
 
+/// For what C measures with a text in it: the letters, and the number of this family of fonts.
+pub(crate) fn measure_with<R>(ctx: &egui::Context, family: &FontFamily, f: impl FnOnce(*mut RawText, i32) -> R) -> R {
+    with(ctx, |t| f(t.raw, t.family(family)))
+}
+
+/// The same for what it draws, with the mesh, which shows the letters.
+pub(crate) fn draw_with<R>(p: &egui::Painter, family: &FontFamily, f: impl FnOnce(*mut RawText, *const Paint, i32) -> R) -> R {
+    paint(p, |t, paint| f(t.raw, paint, t.family(family)))
+}
+
 // ---------------------------------------------------------------- all windows
 
 /// Which part of a text stays when it is cut.
@@ -251,7 +262,7 @@ impl Line {
     }
 
     fn style(&self, t: &Text) -> TextStyle {
-        TextStyle { family: t.family(&self.font.family), size: self.font.size, line: 0.0, spacing: self.spacing, wrap: self.wrap, color: self.color }
+        TextStyle { family: t.family(&self.font.family), size: self.font.size, line: 0.0, spacing: self.spacing, wrap: self.wrap, color: self.color, raised: 0.0 }
     }
 
     pub fn size(&self) -> Vec2 {

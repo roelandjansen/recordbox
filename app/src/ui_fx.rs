@@ -13,6 +13,7 @@
 mod layout;
 pub(crate) mod release;
 
+use crate::c_button::{Button, Buttons};
 use crate::c_tip::Tips;
 use crate::c_menu::Items;
 use crate::app::*;
@@ -1136,7 +1137,7 @@ pub(crate) fn mfx_row(app: &mut App, ui: &mut Ui, r: Rect) {
                         }
                     });
                 }
-                if ui.button("RESET").clicked() {
+                if ui.push("RESET").clicked() {
                     app.prefs.fx.mfx.comps[i] = mfx::PRESETS[cur].1;
                     app.prefs.fx.mfx.paths[i] = Default::default();
                     app.save_prefs();
@@ -1154,13 +1155,13 @@ fn mfx_sample_button(app: &mut App, ui: &mut Ui, i: usize, slot: usize, enabled:
     let path = app.prefs.fx.mfx.paths[i][slot].clone();
     let stem = |p: &str| std::path::Path::new(p).file_stem().map(|x| x.to_string_lossy().into_owned()).unwrap_or_default();
     let lit = !path.is_empty();
-    let resp = ui.add_enabled(enabled, egui::Button::new(egui::RichText::new("SAMPLE").size(9.0)).selected(lit)).tip(if lit { stem(&path) } else { "No sample selected".into() });
+    let resp = ui.add_enabled(enabled, Button::new("SAMPLE").size(9.0).selected(lit)).tip(if lit { stem(&path) } else { "No sample selected".into() });
     let banks = crate::mfx::sample_menu(&app.prefs.sampler.slots);
     let mut pick = None;
     crate::ui_browser::dropdown(ui, &resp, &format!("mfxsample{i}{slot}"), |ui| {
         ui.set_min_width(180.0);
         if lit {
-            ui.add_enabled(false, egui::Button::new(stem(&path)).frame(false));
+            ui.add_enabled(false, Button::new(stem(&path)).frame(false));
             ui.separator();
         }
         for (b, list) in banks.iter().enumerate() {

@@ -1,5 +1,6 @@
 //! Preferences: the sidebar's category icons, and the Keyboard page.
 
+use crate::c_button::Button;
 use crate::c_field::TextField;
 use crate::c_tip::Tips;
 use crate::c_menu::Items;
@@ -478,19 +479,19 @@ pub fn page(app: &mut App, ui: &mut Ui, mode: Mode) {
         crate::c_list::show(it.ui, pid, &edit, egui::AboveOrBelow::Below, crate::c_list::Closes::Click, |ui| {
             crate::ui_kit::apply_style(ui);
             ui.set_min_width(100.0);
-            if ui.add_enabled(true, egui::Button::new("Copy")).clicked() {
+            if ui.add_enabled(true, Button::new("Copy")).clicked() {
                 act = Some("copy");
             }
-            if ui.add_enabled(!preset && cur != OWN, egui::Button::new("Rename")).clicked() {
+            if ui.add_enabled(!preset && cur != OWN, Button::new("Rename")).clicked() {
                 act = Some("rename");
             }
-            if ui.add_enabled(!preset && cur != OWN, egui::Button::new("Delete")).clicked() {
+            if ui.add_enabled(!preset && cur != OWN, Button::new("Delete")).clicked() {
                 act = Some("delete");
             }
-            if ui.add_enabled(true, egui::Button::new("Export")).clicked() {
+            if ui.add_enabled(true, Button::new("Export")).clicked() {
                 act = Some("export");
             }
-            if ui.add_enabled(!preset, egui::Button::new("Reset")).clicked() {
+            if ui.add_enabled(!preset, Button::new("Reset")).clicked() {
                 act = Some("reset");
             }
         });

@@ -1,5 +1,6 @@
 //! Header bar, browser (sidebar tree, track list, My Tag panel, devices) and footer.
 
+use crate::c_button::{Button, Buttons};
 use crate::c_field::TextField;
 use crate::c_tip::Tips;
 use eframe::egui;
@@ -1272,7 +1273,7 @@ fn explorer_list(app: &mut App, ui: &mut Ui, dir: &str) {
     ui.painter().rect_filled(bar, 0.0, BG2);
     ui.painter().write(pos2(bar.min.x + 12.0, bar.center().y), Align2::LEFT_CENTER, format!("{} ({} files)", dir, files.len()), rb(12.0), WHITE.c());
     let ib = Rect::from_min_max(pos2(bar.max.x - 150.0, bar.min.y + 2.0), pos2(bar.max.x - 8.0, bar.max.y - 2.0));
-    if !files.is_empty() && ui.put(ib, egui::Button::new(RichText::new("Import this folder").size(11.5))).clicked() {
+    if !files.is_empty() && ui.put(ib, Button::new("Import this folder").size(11.5)).clicked() {
         let pl = app.is_manual_playlist();
         app.import_paths(files.clone(), pl);
     }
@@ -1408,7 +1409,7 @@ fn device_list(app: &mut App, ui: &mut Ui, root: &str, node: Option<u32>, histor
         body.vertical_centered(|ui| {
             ui.label(RichText::new("This device has no DJ library yet.").color(DIM));
             ui.add_space(6.0);
-            if ui.button("Export playlists to this device…").clicked() {
+            if ui.push("Export playlists to this device…").clicked() {
                 let r = root.to_string();
                 open_export(app, vec![], vec![]);
                 app.dialogs.export_root = Some(r);

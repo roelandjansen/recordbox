@@ -82,7 +82,8 @@ scrolling are the ones we would miss.
    - In numbers a comma is a decimal point too; the arrow keys change whole numbers by one (egui rounded the step away) and stay within the limits; and a number that is reached with the Tab key is selected, so that typing replaces it.
    - The height at which the mouse is in the field does not matter.
    So are texts that are cut to their room, with "…" for the rest (`text_fit` in `c/ui/text.h`, `app/src/c_label.rs`): the file details in the information window, and the dropdowns of Preferences. For the folder of the recordings the end stays, which says most. A tip shows the whole text. Two tests compare them with egui's. egui does not put the "…" at a whole pixel before it measures, so where a text only just fits, one letter more or less can stay. The details in the information window cannot be selected with the mouse any more; the right mouse button copies all of such a text.
-   To do: the buttons and labels that egui still makes itself.
+   So are the usual buttons, boxes to tick and radio buttons outside of Preferences (`c/ui/button.h`, `app/src/c_button.rs`), also in menus and for the fields with numbers. A test shows random ones to egui and to these, with the same mouse and keys, and compares their places, clicks, triangles and letters. In the app, buttons with letters of size 11.5 are up to 1 pixel lower than before: egui gives those letters the line height of size 12.
+   To do: the labels that egui still makes itself; then its sliders, progress bars and lines.
 3. **Panel by panel,** in the same window. A panel in C gets a plain struct with what it shows, and gives back what the user did.
    Small ones first, the browser and the waveforms last.
 4. **When no panel uses egui,** it goes, with eframe and winit.

@@ -1,6 +1,7 @@
 //! Menus: which one is open, where, and what its items look like, from the C library (c/ui/menu.h). egui still has the
 //! layer and the frame of each menu, and its lines.
 
+use crate::c_button::{Button, Buttons};
 use crate::c_controls::{Area, Point};
 use crate::c_react;
 use crate::c_text::Item;
@@ -191,7 +192,7 @@ impl Items for Ui {
     fn item_if(&mut self, enabled: bool, label: impl Into<String>) -> Response {
         if inside(self).is_none() {
             // In a list or a pane, where it looks like other buttons.
-            return self.add_enabled(enabled, egui::Button::new(label.into()));
+            return self.add_enabled(enabled, Button::new(label));
         }
         self.add_enabled(enabled, |ui: &mut Ui| draw(ui, Item { label: label.into(), ..Default::default() }, true))
     }
@@ -223,7 +224,7 @@ impl Items for Ui {
 
     fn menu(&mut self, label: impl Into<String>, add: impl FnOnce(&mut Ui)) -> Response {
         let Some((menu, level)) = inside(self) else {
-            let resp = self.button(label.into());
+            let resp = self.push(label);
             under(self, &resp, add);
             return resp;
         };
