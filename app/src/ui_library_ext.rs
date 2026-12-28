@@ -1678,7 +1678,7 @@ fn commit_info(app: &mut App, ids: &[i64], col: Col, text: &str) {
 
 fn info_readonly(ui: &mut Ui, label: &str, value: String) {
     ui.label(RichText::new(label).size(11.0).color(DIM2));
-    ui.add(egui::Label::new(RichText::new(value).size(11.5).color(TEXT)).truncate());
+    crate::c_label::cut(ui, &value, FontId::proportional(11.5), TEXT.c());
     ui.end_row();
 }
 

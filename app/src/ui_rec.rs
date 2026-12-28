@@ -12,7 +12,7 @@ use crate::c_field::TextField;
 use crate::c_tip::Tips;
 use crate::c_menu::{Items, RightMenu};
 use crate::app::*;
-use crate::c_text::Texts;
+use crate::c_text::{Keep, Line, Texts};
 use crate::recorder::{self as rec, CueHead, CueTrack, Recorded, TagInfo};
 use crate::theme::*;
 use crate::ui_kit::{self as kit, btn, card, inter, inter_bold, radio, separator, toggle};
@@ -1329,10 +1329,10 @@ pub fn prefs_page(app: &mut App, ui: &mut Ui) {
         // ---- Location of Files
         sub_t(ui, "Location of Files", 0.12);
         let dir = rec_dir(&app.prefs.rec).to_string_lossy().to_string();
-        let n = dir.chars().count();
-        let shown = if n > 38 { format!("…{}", dir.chars().skip(n - 37).collect::<String>()) } else { dir.clone() };
+        // (The end of the path says most. 356 wide, less the arrow and the edges.)
+        let (shown, cut) = Line::fit(ui.ctx(), &dir, kit::pref_bold(16.0), WHITE.c(), 356.0 - 34.0, Keep::End);
         kit::combo_row(ui, 22.0, |ui| {
-            kit::combo("rec_dir", 356.0, shown, 14.0).show_ui(ui, |ui| {
+            let field = kit::combo("rec_dir", 356.0, shown.text(), 14.0).show_ui(ui, |ui| {
                 let def = default_dir().to_string_lossy().to_string();
                 let mut list = vec![def.clone()];
                 list.extend(app.prefs.rec.dirs.iter().filter(|d| **d != def).cloned());
@@ -1343,6 +1343,9 @@ pub fn prefs_page(app: &mut App, ui: &mut Ui) {
                     }
                 }
             });
+            if cut {
+                field.tip(&dir);
+            }
             ui.add_space(4.0);
             if ui.add(btn("Browse").exact(vec2(100.0, 22.0))).clicked() {
                 if let Some(d) = rfd::FileDialog::new().set_title("Location of Files").set_directory(rec_dir(&app.prefs.rec)).pick_folder() {

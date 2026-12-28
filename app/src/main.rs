@@ -17,6 +17,7 @@ mod c_beats;
 mod c_controls;
 mod c_field;
 mod c_key;
+mod c_label;
 mod c_loudness;
 mod c_list;
 mod c_menu;

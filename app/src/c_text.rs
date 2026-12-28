@@ -61,6 +61,7 @@ extern "C" {
     fn menu_item_size(t: *mut RawText, scale: f32, item: *const RawItem, room: f32) -> Point;
     fn menu_item_face(p: *const Paint, item: *const RawItem, r: Area, hovered: f32, pressed: f32, light: bool);
     fn menu_item_text(t: *mut RawText, p: *const Paint, item: *const RawItem, r: Area, room: f32, light: bool) -> Area;
+    fn text_fit(t: *mut RawText, scale: f32, style: *const TextStyle, s: *const u8, length: usize, room: f32, keep: Keep) -> Part;
     fn text_line_height(t: *const RawText, scale: f32, style: *const TextStyle) -> f32;
     fn field_measure(f: *mut RawField, t: *mut RawText, scale: f32, style: *const TextStyle) -> Point;
     fn field_draw(f: *const RawField, t: *mut RawText, p: *const Paint, style: *const TextStyle, at: Point);
@@ -194,6 +195,22 @@ fn paint<R>(p: &egui::Painter, f: impl FnOnce(&Text, *const Paint) -> R) -> R {
 
 // ---------------------------------------------------------------- all windows
 
+/// Which part of a text stays when it is cut.
+#[repr(C)]
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Keep {
+    Start,
+    /// For paths: the folder itself is at the end.
+    End,
+}
+
+#[repr(C)]
+struct Part {
+    from: usize,
+    to: usize,
+    cut: bool,
+}
+
 /// A text in one font, and how large it is.
 #[derive(Clone)]
 pub struct Line {
@@ -213,6 +230,24 @@ impl Line {
         let s = with(ctx, |t| unsafe { text_extent(t.raw, scale, &l.style(t), l.text.as_ptr(), l.text.len()) });
         l.size = egui::vec2(s.x, s.y);
         l
+    }
+
+    /// In one line, at most `room` wide; true: "…" is in place of what did not fit.
+    pub fn fit(ctx: &egui::Context, text: &str, font: FontId, color: Color32, room: f32, keep: Keep) -> (Line, bool) {
+        let l = Line { text: String::new(), font, color, spacing: 0.0, wrap: 0.0, size: Vec2::ZERO };
+        let p = with(ctx, |t| unsafe { text_fit(t.raw, ctx.pixels_per_point(), &l.style(t), text.as_ptr(), text.len(), room, keep) });
+        // (Broken off within a letter it would not be a text; C does not do that.)
+        let part = text.get(p.from..p.to).unwrap_or(text);
+        let shown = match keep {
+            _ if !p.cut => part.to_string(),
+            Keep::Start => format!("{part}…"),
+            Keep::End => format!("…{part}"),
+        };
+        (Line::new(ctx, shown, l.font, color, 0.0, 0.0), p.cut)
+    }
+
+    pub fn text(&self) -> &str {
+        &self.text
     }
 
     fn style(&self, t: &Text) -> TextStyle {
@@ -612,6 +647,53 @@ mod tests {
                 }
             }
         }
+        all.end();
+    }
+
+    #[test]
+    fn same_cut_lines_as_egui() {
+        let mut all = Compared::default();
+        let (mut cut, mut other) = (0, 0);
+        for scale in [1.0, 1.25, 1.5, 2.0] {
+            for size in [8.0, 11.5, 13.5, 24.7] {
+                let mut screen = Screen::new();
+                let families: Vec<FontFamily> = screen.ctx.fonts(|f| f.families());
+                for family in families {
+                    let font = FontId::new(size, family);
+                    for s in TEXTS {
+                        for room in [3.0, 21.0, 47.3, 80.0, 100.0, 161.8, 400.0] {
+                            let (at, c) = (pos2(700.3, 2900.7), Color32::from_rgb(200, 100, 50));
+                            let new = screen.draw(scale, &|ui| {
+                                let l = Line::fit(ui.ctx(), s, font.clone(), c, room, Keep::Start).0;
+                                ui.painter().put(at, &l);
+                                Rect::from_min_size(at, l.size())
+                            });
+                            let before = screen.draw(scale, &|ui| {
+                                let mut job = egui::text::LayoutJob::simple(s.into(), font.clone(), c, room);
+                                job.wrap.max_rows = 1;
+                                job.wrap.break_anywhere = true;
+                                let g = ui.painter().layout_job(job);
+                                let r = Rect::from_min_size(at, g.size());
+                                ui.painter().galley(at, g, c);
+                                r
+                            });
+                            // (egui does not put the "…" at a whole pixel before it draws it.)
+                            let near = 1.0 / scale + 0.04;
+                            // So where it just fits or just does not, one letter more or less can stay.
+                            cut += 1;
+                            if (new.1.width() - before.1.width()).abs() > near || new.0.len() != before.0.len() {
+                                assert!(new.0.len().abs_diff(before.0.len()) <= 1 && new.1.width() < room + 1.04, "{s:?}, {font:?}, room {room}, scale {scale}: {} was {}", new.1, before.1);
+                                other += 1;
+                                continue;
+                            }
+                            all.add(&new, &before, 1.5 * near, near, &format!("{s:?}, {font:?}, room {room}, scale {scale}"));
+                        }
+                    }
+                }
+            }
+        }
+        println!("{other} of {cut} with another letter at the end");
+        assert!(other < cut / 50);
         all.end();
     }
 }
