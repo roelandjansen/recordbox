@@ -4,6 +4,7 @@
 //! read from the installed rekordbox at run time and never copied. With a track loaded there
 //! is no capture: the timeline follows the spec's numbers and colours.
 
+use crate::c_bar::{Bar, Bars};
 use crate::c_label::{Label, Labels};
 use crate::c_field::TextField;
 use crate::c_tip::Tips;
@@ -294,7 +295,7 @@ fn project_bar(app: &mut App, ui: &mut Ui, bar: Rect) {
                 crate::c_list::close(ui.ctx());
             }
         }
-        ui.separator();
+        ui.line();
         if ui.item_on(false, "Open project…").clicked() {
             app.edit.queue.push(Cmd::OpenProject);
             crate::c_list::close(ui.ctx());
@@ -823,7 +824,7 @@ fn wave_input(app: &mut App, ui: &mut Ui, d: Rect, ruler: Rect, wave: Rect, s: &
             ("Redo", Cmd::Edit(EditCmd::Redo)),
         ] {
             if label == "Undo" {
-                ui.separator();
+                ui.line();
             }
             if ui.item_if(can(app, &cmd), label).clicked() {
                 pick = Some(cmd);
@@ -1321,7 +1322,7 @@ fn modals(app: &mut App, ctx: &egui::Context) {
             centre(kit::dialog(ctx, "Rendering")).show(ctx, |ui| {
                 kit::apply_style(ui);
                 ui.set_min_width(340.0);
-                ui.add(egui::ProgressBar::new(progress).desired_width(340.0).show_percentage());
+                ui.add(Bar::new(progress).width(340.0).percent());
                 cancel = dialog_buttons(app, ui, &["Cancel"]).is_some();
             });
             if cancel {

@@ -3,6 +3,7 @@
 //! CUE Analysis Playlist's [Start] button, the "+" of a selected playlist and the sub-browser
 //! (beside or under the browser). The logic is in browser_ext.rs.
 
+use crate::c_bar::Bars;
 use crate::c_label::{Label, Labels};
 use crate::c_button::Buttons;
 use crate::c_field::TextField;
@@ -152,7 +153,7 @@ pub fn mytag_panel(app: &mut App, ui: &mut Ui, r: Rect) {
                     app.reload_tags();
                     ui.close_menu();
                 }
-                ui.separator();
+                ui.line();
                 panel_menu(app, ui);
             });
             let tags: Vec<MyTag> = app.mytags.iter().filter(|t| t.parent == c.id).cloned().collect();
@@ -237,7 +238,7 @@ pub fn mytag_panel(app: &mut App, ui: &mut Ui, r: Rect) {
                         app.reload_tags();
                         ui.close_menu();
                     }
-                    ui.separator();
+                    ui.line();
                     panel_menu(app, ui);
                 });
             }
@@ -367,7 +368,7 @@ pub fn related_window(app: &mut App, ui: &mut Ui, r: Rect, which: usize) {
                     app.save_prefs();
                 }
             }
-            ui.separator();
+            ui.line();
             if ui.push("Create New \"Related Tracks\"").clicked() {
                 app.related_new(false);
                 app.ext.criteria_open = true;

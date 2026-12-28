@@ -13,6 +13,7 @@
 //!   (`BrowsePopupMenuManager::addSamplerMenu` 0x1001147e4).
 //! The list's columns and the rows' glyphs are recordbox's own.
 
+use crate::c_bar::Bars;
 use crate::c_field::TextField;
 use crate::c_menu::{Items, RightMenu};
 use crate::app::*;
@@ -231,7 +232,7 @@ fn list_rows(app: &mut App, ui: &mut Ui, parent: i64, depth: usize, map: &mut Ve
                 app.smplib_load_top16(l.id);
                 ui.close_menu();
             }
-            ui.separator();
+            ui.line();
             if ui.item("Create New Sampler List").clicked() {
                 app.smplib_create(if folder { l.id } else { l.parent });
                 ui.close_menu();
@@ -484,7 +485,7 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
                 ui.close_menu();
             }
         }
-        ui.separator();
+        ui.line();
         if ui.item("Create New Sampler List").clicked() {
             let id = app.smplib_create(0);
             app.mixx.lib.rename = None;

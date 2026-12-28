@@ -2,6 +2,8 @@
 //! Analysis, DJ System, Keyboard, Advanced), tabs across the top, cards of settings. Also the
 //! Keyboard Shortcuts window and the Backup / Restore Library windows.
 
+use crate::c_slider::Slider;
+use crate::c_bar::{Bar, Bars};
 use crate::c_label::{Label, Labels};
 use crate::c_field::TextField;
 use crate::c_tip::Tips;
@@ -1107,7 +1109,7 @@ fn page_analysis(app: &mut App, ui: &mut Ui, tab: usize) {
     });
     card(ui, "Auto Gain (recordbox)", |ui| {
         kit::block(ui, |ui| {
-            ui.add(egui::Slider::new(&mut app.prefs.target_lufs, -20.0..=-5.0).suffix(" LUFS").text("Reference loudness"));
+            ui.add(Slider::new(&mut app.prefs.target_lufs, -20.0..=-5.0).suffix(" LUFS").text("Reference loudness"));
         });
         toggle(ui, &mut app.prefs.auto_gain_peak_cap, "Limit gain so the loudest peak stays below full scale");
         note(ui, "Used for the preview player's gain and stored per track when analysing.");
@@ -1490,7 +1492,7 @@ fn shortcuts_window(app: &mut App, ctx: &Context) {
                 }
             });
         });
-        ui.separator();
+        ui.line();
         if ui.add(btn("Change shortcuts…")).clicked() {
             app.dialogs.prefs_open = true;
             app.dialogs.prefs_tab = 3;
@@ -1563,7 +1565,7 @@ fn backup_windows(app: &mut App, ctx: &Context) {
             ui.set_width(380.0);
             ui.put_text(Label::new(if total == 0 { if restore { "Preparing restore..." } else { "Preparing backup..." } } else if restore { "Restore Collection" } else { "Back up Collection" }).size(14.0).color(WHITE));
             let frac = if total > 0 { done as f32 / total as f32 } else { 0.0 };
-            ui.add(egui::ProgressBar::new(frac).show_percentage());
+            ui.add(Bar::new(frac).percent());
             ui.put_text(Label::new(what).size(11.0).color(DIM));
             let cancelling = job.cancel.load(std::sync::atomic::Ordering::Relaxed);
             if ui.add_enabled(!cancelling, btn(if cancelling { "Cancelling…" } else { "Cancel" })).clicked() {

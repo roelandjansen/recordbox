@@ -262,6 +262,7 @@ pub trait RightMenu {
 impl RightMenu for Response {
     fn right_menu(&self, add: impl FnOnce(&mut Ui)) {
         let menu = shared(&self.ctx, right_id());
+        // (That alone is no reason for the Tab key to stop here.)
         let resp = c_react::clickable(self);
         unsafe { menu_right(&mut *menu.lock().unwrap(), self.id.value(), resp.hovered(), resp.secondary_clicked(), &mouse(&self.ctx)) };
         panel(self, &menu, 0, self.id, add);

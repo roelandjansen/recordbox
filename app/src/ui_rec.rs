@@ -8,6 +8,7 @@
 //! panel is 344 x 38 pt, the Export one 438 x 44) and measurements of
 //! `rekordbox-reference/performance/09-recording.jpg` and `preferences/11`.
 
+use crate::c_bar::Bar;
 use crate::c_field::TextField;
 use crate::c_tip::Tips;
 use crate::c_menu::{Items, RightMenu};
@@ -724,7 +725,7 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
                     ui.set_width(360.0);
                     kit::message(ui, job.label);
                     ui.add_space(8.0);
-                    ui.add(egui::ProgressBar::new(job.progress.load(Relaxed) as f32 / 1000.0).desired_width(360.0));
+                    ui.add(Bar::new(job.progress.load(Relaxed) as f32 / 1000.0).width(360.0));
                 });
             }
         }

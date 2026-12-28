@@ -7,6 +7,7 @@
 //! Items are enabled and ticked from the app's state each time a menu is drawn, and they show
 //! the keys of Preferences > Keyboard.
 
+use crate::c_bar::Bars;
 use crate::c_menu::Items;
 use crate::app::*;
 use crate::model::*;
@@ -377,7 +378,7 @@ fn menu(app: &App, ui: &mut Ui, key: &str, lay: &[(&'static str, Vec<It>)], st: 
     for i in items {
         match *i {
             Sep => {
-                ui.separator();
+                ui.line();
             }
             Sub(k) => {
                 let on = subs.iter().find(|s| s.0 == k).is_none_or(|s| s.1);

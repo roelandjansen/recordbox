@@ -235,7 +235,7 @@ mod tests {
                 (seen, drawn, both[i].memory(|m| m.focused()))
             });
             let what = || format!("seed {seed}, layout {layout}, width {width}, scale {scale}, dialog {dialog}, plain {plain}, {all:?}");
-            assert!(a.2 == b.2, "{:?} {:?} {:?} {}", a.2, b.2, b.0.iter().map(|r| r.id).collect::<Vec<_>>(), what());
+            assert!(a.2 == b.2 && !b.0.iter().any(|r| Some(r.id) == b.2), "{:?} {:?} {:?} {}", a.2, b.2, b.0.iter().map(|r| r.id).collect::<Vec<_>>(), what());
             for (n, (a, b)) in a.0.iter().zip(&b.0).enumerate() {
                 assert!((a.rect.min - b.rect.min).length() < 0.05 && (a.rect.max - b.rect.max).length() < 0.05, "{n}: {:?} {:?} {}", a.rect, b.rect, what());
                 assert!(a.id == b.id && a.hovered() == b.hovered(), "{n}: {}", what());

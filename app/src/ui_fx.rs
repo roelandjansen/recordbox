@@ -13,6 +13,7 @@
 mod layout;
 pub(crate) mod release;
 
+use crate::c_bar::Bars;
 use crate::c_label::{Label, Labels};
 use crate::c_button::{Button, Buttons};
 use crate::c_tip::Tips;
@@ -640,7 +641,7 @@ fn slot(app: &mut App, ui: &mut Ui, u: usize, s: usize, l: Lay, tall: bool) {
             let n = fx::list(single).count();
             for (i, info) in fx::list(single).enumerate() {
                 if i + 9 == n {
-                    ui.separator();
+                    ui.line();
                 }
                 if ui.item_on(sp.kind == info.kind, info.name).clicked() {
                     app.px.fx[u].set_kind(s, info.kind);
@@ -1163,7 +1164,7 @@ fn mfx_sample_button(app: &mut App, ui: &mut Ui, i: usize, slot: usize, enabled:
         ui.set_min_width(180.0);
         if lit {
             ui.add_enabled(false, Button::new(stem(&path)).frame(false));
-            ui.separator();
+            ui.line();
         }
         for (b, list) in banks.iter().enumerate() {
             ui.menu(format!("BANK {}", b + 1), |ui| {

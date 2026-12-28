@@ -18,6 +18,7 @@
 //! There is no picture of the pane in the reference set: the positions above are rekordbox's
 //! own numbers, the colours and the list's columns are recordbox's (they follow its other lists).
 
+use crate::c_bar::Bars;
 use crate::c_tip::Tips;
 use crate::c_menu::{Items, RightMenu};
 use crate::app::*;
@@ -332,7 +333,7 @@ pub fn pane(app: &mut App, ui: &mut Ui, list: Rect) -> Rect {
                         ui.close_menu();
                     }
                 }
-                ui.separator();
+                ui.line();
                 if ui.item("Delete tracks from the playlist").clicked() {
                     let s = &app.mixx.automix.selected;
                     remove = Some(if s.contains(&ri) { s.iter().copied().collect() } else { vec![ri] });

@@ -18,6 +18,7 @@
 //!   (0x30000A4) or #323232 when off (0x30000A5), a lit pad's outline #1473EB (0x30000A7).
 //!   Pad labels are Arial 12 (14 in PAD Display).
 
+use crate::c_bar::Bars;
 use crate::c_label::Label;
 use crate::c_button::Buttons;
 use crate::c_tip::Tips;
@@ -335,7 +336,7 @@ fn pull_down_at(app: &mut App, ui: &mut Ui, g: Geom, n: u8) {
         }
         let users: Vec<u8> = (0..8u8).filter(|u| app.prefs.pads.user_shown[*u as usize]).collect();
         if !users.is_empty() {
-            ui.separator();
+            ui.line();
             for u in users {
                 let m = PadMode::User(u);
                 let label = if mode == m { format!("✔ {}", m.label()) } else { format!("    {}", m.label()) };
@@ -347,7 +348,7 @@ fn pull_down_at(app: &mut App, ui: &mut Ui, g: Geom, n: u8) {
         // (In rekordbox SAMPLER is a pad mode of the controllers only; recordbox has no
         // controller pads, so it is offered here, and the Pad Editor with it: rekordbox
         // opens that from the PAD button of its top bar.)
-        ui.separator();
+        ui.line();
         let label = if mode == PadMode::Sampler { "✔ SAMPLER" } else { "    SAMPLER" };
         if ui.item_on(mode == PadMode::Sampler, label).clicked() {
             pick = Some(PadMode::Sampler);
@@ -1176,7 +1177,7 @@ fn pad_editor(app: &mut App, ui: &mut Ui) {
                 ui.set_min_width(160.0);
                 for m in modes.iter() {
                     if m.kind == "separator" {
-                        ui.separator();
+                        ui.line();
                         continue;
                     }
                     if !m.mode {
@@ -1256,7 +1257,7 @@ fn pad_editor(app: &mut App, ui: &mut Ui) {
                             });
                         });
                     }
-                    ui.separator();
+                    ui.line();
                     if ui.item("Reset").clicked() {
                         app.user_set_item(u, k, None);
                         ui.close_menu();

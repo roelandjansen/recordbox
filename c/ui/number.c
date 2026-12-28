@@ -107,8 +107,7 @@ static void digits_of(double v, int digits[DIGITS])
 	}
 }
 
-// The number between these two that has the fewest digits, and rather one that ends in 5.
-static double simplest(double least, double most)
+double number_simplest(double least, double most)
 {
 	const double low = log10(least);
 	const double high = log10(most);
@@ -123,7 +122,7 @@ static double simplest(double least, double most)
 	if (least <= 0 && most >= 0)
 		return 0;
 	if (least < 0)
-		return -simplest(-most, -least);
+		return -number_simplest(-most, -least);
 	if (floor(low) != floor(high))
 		return pow(10.0, round((low + high) / 2.0));
 	if (low == round(low))
@@ -155,5 +154,5 @@ double number_drag(const struct number *n, double *exact, float moved)
 	const double near = n->speed * n->pixel;
 
 	*exact += (double)moved * n->speed;
-	return number_inside(n, with_decimals(simplest(*exact - near, *exact + near), n->decimals));
+	return number_inside(n, with_decimals(number_simplest(*exact - near, *exact + near), n->decimals));
 }
