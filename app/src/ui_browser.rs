@@ -1709,7 +1709,7 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
                             // "Waveform Preview": play from the clicked position; a click in the
                             // track already previewing skips to it ("Preview : Skip").
                             Col::Preview => {
-                                let frac = ((pp.x - cr.min.x - 30.0) / (cr.width() - 35.0).max(1.0)).clamp(0.0, 1.0) as f64;
+                                let frac = preview_at(cr, pp.x);
                                 app.preview_play(id, frac);
                                 keep_preview = true;
                             }
@@ -1970,6 +1970,59 @@ pub fn list_font(app: &App) -> FontId {
     }
 }
 
+/// Where in the track a click at `x` in its Preview cell is (0 to 1).
+pub(crate) fn preview_at(cell: Rect, x: f32) -> f64 {
+    ((x - cell.min.x - 30.0) / (cell.width() - 35.0).max(1.0)).clamp(0.0, 1.0) as f64
+}
+
+/// The Preview cell: the small waveform `pv`, and how far it has played.
+pub(crate) fn preview_cell(app: &App, ui: &Ui, t: &Track, r: Rect, row: usize, pv: Option<&std::sync::Arc<[u8]>>) {
+    let p = ui.painter().with_clip_rect(r.shrink2(vec2(3.0, 0.0)));
+    // Reference 01: the cell is a darker box (black on the dark rows, #191919 on the
+    // light ones) with 1 pt of the row above and below it; the waveform starts 30 pt
+    // in and ends 5 pt before the column line. PreviewComponent::resized
+    // insets the image vertically by one fifth of the row, in whole points.
+    let (x0, x1) = (r.min.x + 30.0, r.max.x - 5.0);
+    if r.width() > 40.0 {
+        ui.painter().with_clip_rect(r).rect_filled(Rect::from_min_max(pos2(r.min.x + 1.0, r.min.y + 1.0), pos2(r.max.x - 1.0, r.max.y - 1.0)), 0.0, if row % 2 == 0 { BG.c() } else { gy(0x191919) });
+    }
+    if let Some(pv) = pv {
+        let n = (x1 - x0).max(1.0) as usize;
+        let inset = (r.height() * 0.2).floor();
+        let hh = (r.height().floor() - 2.0 * inset).max(1.0);
+        let wave = Rect::from_min_size(pos2(x0, r.min.y + inset), vec2(n as f32, hh));
+        crate::ui_wave::preview::draw(&p, wave, &app.db, t.id, pv, app.prefs.wave_color);
+        // Hot cue letters at their positions (as the original's preview shows them).
+        if let Some(hc) = app.hot_positions.get(&t.id).filter(|_| app.prefs.cue_markers_on_preview) {
+            let dur = t.duration.max(0.001);
+            for (start, slot, color) in hc {
+                // A 7 pt square straddling the cue's position, its letter dark.
+                let x = x0 + (*start / dur) as f32 * n as f32;
+                let cr = Rect::from_min_size(pos2(x - 3.0, r.min.y + 4.0), vec2(7.0, 7.0));
+                p.rect_filled(cr, 0.0, hotcue_color(*color));
+                p.write(cr.center() + vec2(0.0, 0.3), Align2::CENTER_CENTER, ((b'A' + *slot as u8) as char).to_string(), rb_bold(7.5), gy(0x1E1E1E));
+            }
+        }
+    }
+    // Preview playback: the playhead moves across the cell (a pulsing bar while the
+    // file is being read).
+    if let Some((pid, frac)) = app.preview_status() {
+        if pid == t.id {
+            match frac {
+                Some(f) => {
+                    let x = x0 + f as f32 * (x1 - x0);
+                    p.rect_filled(Rect::from_min_max(pos2(x0, r.min.y + 1.0), pos2(x, r.max.y - 1.0)), 0.0, Color32::from_black_alpha(110));
+                    p.line_segment([pos2(x, r.min.y), pos2(x, r.max.y)], Stroke::new(1.5_f32, WHITE));
+                }
+                None => {
+                    let a = (app.ctx.input(|i| i.time) * 6.0).sin() as f32 * 0.5 + 0.5;
+                    p.rect_filled(Rect::from_min_size(pos2(x0, r.max.y - 3.0), vec2(x1 - x0, 2.0)), 0.0, WHITE.gamma_multiply(0.3 + 0.6 * a));
+                }
+            }
+        }
+    }
+}
+
 pub(crate) fn draw_cell(app: &mut App, ui: &mut Ui, c: Col, t: &Track, r: Rect, row: usize) {
     let p = ui.painter().with_clip_rect(r.shrink2(vec2(3.0, 0.0)));
     let text_pos = |right: bool| if right { pos2(r.max.x - 4.5, r.center().y) } else { pos2(r.min.x + 5.0, r.center().y) };
@@ -1988,49 +2041,8 @@ pub(crate) fn draw_cell(app: &mut App, ui: &mut Ui, c: Col, t: &Track, r: Rect, 
         }
         Col::Status => crate::ui_library_ext::status_cell(app, ui, t, r),
         Col::Preview => {
-            // Reference 01: the cell is a darker box (black on the dark rows, #191919 on the
-            // light ones) with 1 pt of the row above and below it; the waveform starts 30 pt
-            // in and ends 5 pt before the column line. PreviewComponent::resized
-            // insets the image vertically by one fifth of the row, in whole points.
-            let (x0, x1) = (r.min.x + 30.0, r.max.x - 5.0);
-            if r.width() > 40.0 {
-                ui.painter().with_clip_rect(r).rect_filled(Rect::from_min_max(pos2(r.min.x + 1.0, r.min.y + 1.0), pos2(r.max.x - 1.0, r.max.y - 1.0)), 0.0, if row % 2 == 0 { BG.c() } else { gy(0x191919) });
-            }
-            if let Some(pv) = app.previews.get(&t.id) {
-                let n = (x1 - x0).max(1.0) as usize;
-                let inset = (r.height() * 0.2).floor();
-                let hh = (r.height().floor() - 2.0 * inset).max(1.0);
-                let wave = Rect::from_min_size(pos2(x0, r.min.y + inset), vec2(n as f32, hh));
-                crate::ui_wave::preview::draw(&p, wave, &app.db, t.id, pv, app.prefs.wave_color);
-                // Hot cue letters at their positions (as the original's preview shows them).
-                if let Some(hc) = app.hot_positions.get(&t.id).filter(|_| app.prefs.cue_markers_on_preview) {
-                    let dur = t.duration.max(0.001);
-                    for (start, slot, color) in hc {
-                        // A 7 pt square straddling the cue's position, its letter dark.
-                        let x = x0 + (*start / dur) as f32 * n as f32;
-                        let cr = Rect::from_min_size(pos2(x - 3.0, r.min.y + 4.0), vec2(7.0, 7.0));
-                        p.rect_filled(cr, 0.0, hotcue_color(*color));
-                        p.write(cr.center() + vec2(0.0, 0.3), Align2::CENTER_CENTER, ((b'A' + *slot as u8) as char).to_string(), rb_bold(7.5), gy(0x1E1E1E));
-                    }
-                }
-            }
-            // Preview playback: the playhead moves across the cell (a pulsing bar while the
-            // file is being read).
-            if let Some((pid, frac)) = app.preview_status() {
-                if pid == t.id {
-                    match frac {
-                        Some(f) => {
-                            let x = x0 + f as f32 * (x1 - x0);
-                            p.rect_filled(Rect::from_min_max(pos2(x0, r.min.y + 1.0), pos2(x, r.max.y - 1.0)), 0.0, Color32::from_black_alpha(110));
-                            p.line_segment([pos2(x, r.min.y), pos2(x, r.max.y)], Stroke::new(1.5_f32, WHITE));
-                        }
-                        None => {
-                            let a = (app.ctx.input(|i| i.time) * 6.0).sin() as f32 * 0.5 + 0.5;
-                            p.rect_filled(Rect::from_min_size(pos2(x0, r.max.y - 3.0), vec2(x1 - x0, 2.0)), 0.0, WHITE.gamma_multiply(0.3 + 0.6 * a));
-                        }
-                    }
-                }
-            }
+            let pv = app.previews.get(&t.id).cloned();
+            preview_cell(app, ui, t, r, row, pv.as_ref());
         }
         Col::Artwork => {
             if t.artwork.is_empty() {
