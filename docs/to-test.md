@@ -19,6 +19,7 @@ What works moves to the second list.
 | STEMS | EXPORT: STEMS in the strip, SEPARATE, the progress and STOP; then switch parts off and on while music plays, with MUTE and with SOLO; EXPORT the vocals | STEMS in C |
 | CUE and PLAY | EXPORT, with sound: PLAY; hold CUE while it stands on the cue point, and let go; CUE while it plays; the jumps while it plays | column in C |
 | Title line | EXPORT: a track with artwork, once wide and once high; the cover fades in and keeps its shape | title line in C |
+| MEMORY and HOT CUE | EXPORT, with sound: click a cue and a loop while it plays; make a loop active with its ∞ and let the track run into it; double-click for a comment | cue panel in C |
 | Foot of the window while something runs | Analyse or export: the text, and "Stop Analyzing" or "Stop Exporting" | footer in C |
 | Input methods | Type accents, and Chinese or Japanese if installed, in a search field, on Wayland | fields in C |
 | Files from the file manager | Drop music files on the browser | SDL windows |
