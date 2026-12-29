@@ -102,7 +102,7 @@ static uint32_t cue_loop(struct player_view *v, const struct strip *s)
 	const struct loops_look look = {
 		.shorter = strip_box(v, 952, 20), .field = strip_box(v, 999, 70), .longer = strip_box(v, 1046, 20),
 		.in = strip_box(v, 960.5f, 37), .out = strip_box(v, 999.5f, 37), .reloop = strip_box(v, 1055, 70),
-		.down = color_dim(player_color(v, THEME_BTN), 0.7f),
+		.down = color_dim(player_color(v, THEME_BTN), 0.7f), .size = 9.5f,
 	};
 	uint32_t pressed = 0;
 

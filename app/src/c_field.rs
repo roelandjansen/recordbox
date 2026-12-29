@@ -107,6 +107,8 @@ struct State {
     seen: u64,
     /// When the cursor moved, or something was typed.
     touched: f64,
+    /// What is typed goes in it.
+    open: bool,
 }
 
 unsafe impl Send for State {}
@@ -138,7 +140,7 @@ fn with<R>(ctx: &Context, id: Id, f: impl FnOnce(&mut State) -> R) -> R {
         all.retain(|_, s| ctx.cumulative_pass_nr_for(s.window).saturating_sub(s.seen) <= 1);
         let raw = unsafe { field_new() };
         assert!(!raw.is_null(), "no memory for a field");
-        all.insert(id, State { raw, window, seen: picture, touched: 0.0 });
+        all.insert(id, State { raw, window, seen: picture, touched: 0.0, open: false });
     }
     let s = all.get_mut(&id).unwrap();
     s.seen = picture;
@@ -218,11 +220,12 @@ pub struct TextField<'a> {
     align: Align2,
     grows: bool,
     limit: usize,
+    all: bool,
 }
 
 impl<'a> TextField<'a> {
     pub fn new(text: &'a mut String) -> TextField<'a> {
-        TextField { text, hint: String::new(), hint_color: None, hint_size: None, id: None, font: None, color: None, frame: true, margin: Margin::symmetric(4, 2), interactive: true, width: None, min_size: Vec2::ZERO, align: Align2::LEFT_TOP, grows: false, limit: 0 }
+        TextField { text, hint: String::new(), hint_color: None, hint_size: None, id: None, font: None, color: None, frame: true, margin: Margin::symmetric(4, 2), interactive: true, width: None, min_size: Vec2::ZERO, align: Align2::LEFT_TOP, grows: false, limit: 0, all: false }
     }
 
     /// Shows while the field is empty.
@@ -284,6 +287,12 @@ impl<'a> TextField<'a> {
     /// The most letters that can be typed.
     pub fn char_limit(mut self, limit: usize) -> Self {
         self.limit = limit;
+        self
+    }
+
+    /// All of it is selected as the field is opened, so that typing replaces it.
+    pub fn select_all(mut self) -> Self {
+        self.all = true;
         self
     }
 
@@ -349,6 +358,10 @@ impl<'a> TextField<'a> {
                 let filter = EventFilter { horizontal_arrows: true, vertical_arrows: true, tab: false, escape: false };
                 ctx.memory_mut(|m| m.set_focus_lock_filter(id, filter));
                 unsafe { field_open(f, time) };
+                if self.all && !s.open {
+                    unsafe { field_select(f, 0, self.text.chars().count()) };
+                }
+                s.open = true;
                 let mut changed = false;
                 for e in &ctx.input(|i| i.filtered_events(&filter)) {
                     match event(&ctx, f, e) {
@@ -370,6 +383,7 @@ impl<'a> TextField<'a> {
             }
             if !has_keys() {
                 unsafe { field_leave(f) };
+                s.open = false;
             }
 
             let moved = resp.changed() || unsafe { field_span(f) } != start;
@@ -879,5 +893,37 @@ mod tests {
         println!("{edits} edits, {selected} selections, {numbers} numbers, {copied} copies, {asides} pictures with a text or cursor a pixel aside");
         assert!(edits > 500 && selected > 2000 && numbers > 100 && copied > 30, "{edits} {selected} {numbers} {copied}");
         assert!(asides < 120, "{asides}");
+    }
+
+    #[test]
+    fn typing_replaces_all() {
+        let ctx = Context::default();
+        crate::theme::apply(&ctx);
+        let mut text = String::from("128.00");
+        // As the tempo of a deck does it: it asks for the keys itself.
+        let mut show = |events: Vec<Event>, text: &mut String| {
+            let input = egui::RawInput { events, ..Default::default() };
+            let _ = ctx.run(input, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let r = ui.add(TextField::new(text).id(Id::new("tempo")).select_all());
+                    if !r.has_focus() && !r.lost_focus() {
+                        r.request_focus();
+                    }
+                });
+            });
+        };
+        let enter = || vec![Event::Key { key: Key::Enter, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::NONE }];
+        show(vec![], &mut text);
+        show(vec![], &mut text);
+        for s in ["1", "3", "1.5"] {
+            show(vec![Event::Text(s.into())], &mut text);
+        }
+        assert_eq!(text, "131.5");
+        // And so it is the next time.
+        show(enter(), &mut text);
+        show(vec![], &mut text);
+        show(vec![Event::Text("90".into())], &mut text);
+        show(vec![Event::Text(".2".into())], &mut text);
+        assert_eq!(text, "90.2");
     }
 }

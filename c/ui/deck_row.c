@@ -54,8 +54,8 @@ static void loops(struct player_view *v, const struct loops *l)
 {
 	const struct loops_look look = {
 		.shorter = box(v->r, 335, 20), .field = box(v->r, 359, 66), .longer = box(v->r, 429, 20),
-		.in = box(v->r, 335, 26), .out = box(v->r, 363, 26), .reloop = box(v->r, 391, 58),
-		.rise = 1, .down = player_color(v, THEME_BG2),
+		.in = box(v->r, 335, 20), .out = box(v->r, 357, 26), .reloop = box(v->r, 385, 64),
+		.rise = 1, .down = player_color(v, THEME_BG2), .size = 8.7f,
 	};
 
 	player_toggle(v, DECK_ROW_AUTO, box(v->r, 241, 40), l->automatic, "AU", "Auto Beat Loop");
