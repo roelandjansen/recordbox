@@ -39,6 +39,7 @@ struct panel_use {
 	bool double_clicked;
 	bool dragged;
 	bool let_go;			// it was dragged until now
+	bool fine;			// Shift is held: what is turned or pushed goes a tenth as far
 	bool has_at;			// something was done with it, at this place
 	struct point at;
 	struct point moved;		// while it is dragged: since the last picture
@@ -62,6 +63,8 @@ struct panel_host {
 	float (*ease)(void *data, uint32_t id, enum panel_ease how, bool on);
 	bool (*mouse_in)(void *data, struct rect area);
 	void (*wrote)(void *data, struct rect area, struct color color, const char *s, size_t length);	// can be NULL
+	float (*glide)(void *data, uint32_t id, float value, float far);
+	bool (*slide)(void *data, uint32_t id, struct rect area, float from, float to, bool across, float *value);
 };
 
 struct panel {
@@ -132,3 +135,10 @@ float panel_ease(struct panel *p, uint32_t id, enum panel_ease how, bool on);
 
 // Whether the mouse is there, also if a control is in between.
 bool panel_mouse_in(struct panel *p, struct rect r);
+
+// Where the value of a control shows now: it goes softly to one that is at least so far off, and at once to a nearer one.
+float panel_glide(struct panel *p, uint32_t id, float value, float far);
+
+// For a fader, after panel_react with this area. Its value is 0 at the place `from` and 1 at `to`, from left to right if
+// `across`, otherwise from top to bottom. Returns whether the mouse has moved it.
+bool panel_slide(struct panel *p, uint32_t id, struct rect area, float from, float to, bool across, float *value);

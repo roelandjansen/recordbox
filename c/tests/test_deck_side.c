@@ -12,7 +12,7 @@ static int family;
 
 static struct deck_side_use show(const struct deck_side *d, float x, float y, struct seen *s)
 {
-	struct panel p = { .text = text, .scale = 1.5f, .families = { family, family }, .host = { s, react, tip, ease, mouse_in, wrote } };
+	struct panel p = { .text = text, .scale = 1.5f, .families = { family, family }, .host = { s, react, tip, ease, mouse_in, wrote, glide, slide } };
 	struct deck_side_use done;
 
 	*s = (struct seen){ .click = { area.x0 + x, area.y0 + y } };

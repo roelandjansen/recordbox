@@ -713,93 +713,6 @@ pub(crate) fn platter_geo(d: Dk) -> PlatterGeo {
     }
 }
 
-// ------------------------------------------------------------------ mixer geometry
-
-/// One channel strip of the mixer, relative to the mixer panel's top-left corner.
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Strip {
-    /// Deck (0 = deck 1).
-    pub deck: usize,
-    /// x of the HIGH / MID / LOW knobs, of the TRIM knob, of CUE and the fader, and the left
-    /// edge of the 2 pt level meter.
-    pub eq_x: f32,
-    pub trim_x: f32,
-    pub fader_x: f32,
-    pub meter_x: f32,
-}
-
-#[derive(Clone, Debug)]
-pub(crate) struct MixGeo {
-    pub strips: Vec<Strip>,
-    /// The deck number above each strip (4-deck layouts).
-    pub num_y: Option<f32>,
-    /// Knob centres (TRIM, then HIGH / MID / LOW) and how far under a knob its label sits.
-    pub trim_y: f32,
-    pub eq_y: [f32; 3],
-    pub label_dy: f32,
-    /// CUE: its centre line (32 x 18 pt).
-    pub cue_y: f32,
-    /// The fader's travel, and the STEM button's centre line.
-    pub fader: (f32, f32),
-    pub stem_y: f32,
-    /// The level meter's top and bottom.
-    pub meter: (f32, f32),
-}
-
-pub(crate) fn mix_geo(d: Dk) -> MixGeo {
-    match d {
-        // 2Deck Vertical (248 x 147): TRIM, CUE and the fader in an outer column, the EQ in an
-        // inner one, the meters at the panel's edges.
-        Dk::V2 => MixGeo {
-            strips: vec![Strip { deck: 0, eq_x: 82.0, trim_x: 44.0, fader_x: 44.0, meter_x: 16.0 }, Strip { deck: 1, eq_x: 167.0, trim_x: 205.0, fader_x: 205.0, meter_x: 231.0 }],
-            num_y: None,
-            trim_y: 20.0,
-            eq_y: [20.0, 55.0, 90.0],
-            label_dy: 12.75,
-            cue_y: 55.0,
-            fader: (74.0, 117.0),
-            stem_y: 131.0,
-            meter: (8.0, 117.0),
-        },
-        // 4Deck Vertical (248 x 234): four strips 62 pt apart, in rekordbox's order 3, 1, 2, 4.
-        Dk::V4 => MixGeo {
-            strips: [2usize, 0, 1, 3].iter().enumerate().map(|(i, n)| { let x = 33.0 + 62.0 * i as f32; Strip { deck: *n, eq_x: x, trim_x: x, fader_x: x, meter_x: x - 20.0 } }).collect(),
-            num_y: None,
-            trim_y: 16.0,
-            eq_y: [48.0, 80.0, 112.0],
-            label_dy: 12.75,
-            cue_y: 142.0,
-            fader: (160.0, 198.5),
-            stem_y: 215.0,
-            meter: (4.0, 144.0),
-        },
-        // 4Deck Horizontal (190 x 379): four strips 44 pt apart.
-        Dk::H4 => MixGeo {
-            strips: [2usize, 0, 1, 3].iter().enumerate().map(|(i, n)| { let x = 31.0 + 44.0 * i as f32; Strip { deck: *n, eq_x: x, trim_x: x, fader_x: x, meter_x: x - 20.0 } }).collect(),
-            num_y: Some(14.0),
-            trim_y: 42.0,
-            eq_y: [82.0, 122.0, 162.0],
-            label_dy: 13.25,
-            cue_y: 198.0,
-            fader: (226.0, 343.5),
-            stem_y: 362.0,
-            meter: (30.0, 187.0),
-        },
-        // 2Deck Horizontal (106 x 227): the two strips, the meters between them.
-        _ => MixGeo {
-            strips: vec![Strip { deck: 0, eq_x: 27.0, trim_x: 27.0, fader_x: 27.0, meter_x: 45.0 }, Strip { deck: 1, eq_x: 79.0, trim_x: 79.0, fader_x: 79.0, meter_x: 59.0 }],
-            num_y: None,
-            trim_y: 20.0,
-            eq_y: [53.0, 86.0, 119.0],
-            label_dy: 13.25,
-            cue_y: 155.0,
-            fader: (173.0, 220.5),
-            stem_y: 234.5,
-            meter: (8.0, 137.0),
-        },
-    }
-}
-
 // ------------------------------------------------------------------ overview with its rows
 
 /// The whole-track waveform of a Performance deck with the rows above and under it: the vocal
@@ -1704,7 +1617,7 @@ pub(crate) fn panels(app: &mut App, ui: &mut Ui) -> Rect {
 /// The mixer panel and its bottom row, when the layout shows them.
 pub(crate) fn mixer_parts(app: &mut App, ui: &mut Ui, fr: &Frame, cx: f32) {
     if let Some(mr) = fr.mixer {
-        with_dk(fr.dk, || if fr.count == 4 { crate::ui_perf::mixer4(app, ui, mr) } else { crate::ui_perf::mixer(app, ui, mr) });
+        crate::c_mixer::show(app, ui, mr, fr.dk);
     }
     if let Some(br) = fr.bottom {
         crate::ui_perf::bottom_row(app, ui, br, cx);
@@ -2122,13 +2035,13 @@ fn layout_steps(app: &App) -> Vec<(String, Pos2, Pos2)> {
     }
     // The mixer: fader of deck 1 dragged down, CUE of the last deck.
     if let Some(mr) = fr.mixer {
-        let mg = mix_geo(fr.dk);
-        if let Some(s) = mg.strips.iter().find(|s| s.deck == 0) {
-            v.push(("channel fader 1 down".into(), pos2(mr.min.x + s.fader_x, mr.min.y + mg.fader.0), pos2(mr.min.x + s.fader_x, mr.min.y + mg.fader.0 + (mg.fader.1 - mg.fader.0) * 0.5)));
-            v.push(("HIGH 1 to the left".into(), pos2(mr.min.x + s.eq_x, mr.min.y + mg.eq_y[0]), pos2(mr.min.x + s.eq_x, mr.min.y + mg.eq_y[0] + 80.0)));
+        let mg = crate::c_mixer::places(fr.dk);
+        if let Some(s) = mg.columns().iter().find(|s| s.deck == 0) {
+            v.push(("channel fader 1 down".into(), pos2(mr.min.x + s.fader, mr.min.y + mg.fader_top), pos2(mr.min.x + s.fader, mr.min.y + mg.fader_top + (mg.fader_bottom - mg.fader_top) * 0.5)));
+            v.push(("HIGH 1 to the left".into(), pos2(mr.min.x + s.knobs, mr.min.y + mg.knobs[0]), pos2(mr.min.x + s.knobs, mr.min.y + mg.knobs[0] + 80.0)));
         }
-        if let Some(s) = mg.strips.last() {
-            click(&mut v, format!("headphones CUE of channel {}", s.deck + 1), pos2(mr.min.x + s.fader_x, mr.min.y + mg.cue_y));
+        if let Some(s) = mg.columns().last() {
+            click(&mut v, format!("headphones CUE of channel {}", s.deck + 1), pos2(mr.min.x + s.fader, mr.min.y + mg.cue));
         }
     }
     // The control strip: zoom in twice, out once, reset; close and open it; the next page and back.

@@ -15,7 +15,7 @@ static int family;
 
 static uint32_t show(const struct title *t, float x, float y, struct seen *s)
 {
-	struct panel p = { .text = text, .scale = 1.5f, .families = { family, family }, .host = { s, react, tip, ease, mouse_in, wrote } };
+	struct panel p = { .text = text, .scale = 1.5f, .families = { family, family }, .host = { s, react, tip, ease, mouse_in, wrote, glide, slide } };
 	uint32_t clicked;
 
 	*s = (struct seen){ .click = { x, area.y0 + y } };

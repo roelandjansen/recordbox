@@ -17,7 +17,7 @@ static int family;
 
 static struct strip_use show_as_wide(const struct strip *s, float width, struct point mouse, const struct panel_use *use, struct seen *seen)
 {
-	struct panel p = { .text = text, .scale = 1.5f, .families = { family, family }, .host = { seen, react, tip, ease, mouse_in, wrote } };
+	struct panel p = { .text = text, .scale = 1.5f, .families = { family, family }, .host = { seen, react, tip, ease, mouse_in, wrote, glide, slide } };
 	const struct rect r = { LEFT, TOP, LEFT + width, TOP + 48 };
 	struct strip_use done;
 

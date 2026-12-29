@@ -79,6 +79,27 @@ static inline bool mouse_in(void *data, struct rect r)
 	return at.x >= r.x0 && at.x <= r.x1 && at.y >= r.y0 && at.y <= r.y1;
 }
 
+static inline float glide(void *data, uint32_t id, float value, float far)
+{
+	(void)data;
+	(void)id;
+	(void)far;
+	return value;
+}
+
+// The mouse moves every fader that it is on.
+static inline bool slide(void *data, uint32_t id, struct rect r, float from, float to, bool across, float *value)
+{
+	const struct point at = ((struct seen *)data)->click;
+
+	(void)id;
+	if (!mouse_in(data, r))
+		return false;
+	*value = ((across ? at.x : at.y) - from) / (to - from);
+	*value = *value < 0 ? 0 : *value > 1 ? 1 : *value;
+	return true;
+}
+
 static void tip(void *data, uint32_t id, const char *text, size_t length)
 {
 	struct seen *s = data;

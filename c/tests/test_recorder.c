@@ -13,7 +13,7 @@ static int family;
 // Shows it once, in a row of 1000 points. The parts are checked, and forgotten.
 static struct recorder_use show(const struct recorder *rec, struct point mouse, const struct panel_use *use, struct seen *s)
 {
-	struct panel p = { .text = text, .scale = 1.5f, .families = { family, family }, .host = { s, react, tip, ease, mouse_in, wrote } };
+	struct panel p = { .text = text, .scale = 1.5f, .families = { family, family }, .host = { s, react, tip, ease, mouse_in, wrote, glide, slide } };
 	const struct rect r = { 0, 50, 1000, 94 };
 	struct recorder_use done;
 

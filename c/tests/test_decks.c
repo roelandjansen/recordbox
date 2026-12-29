@@ -13,7 +13,7 @@ static int family;
 // `use`: what the mouse does there, if it is not a click.
 static struct decks_use show(const struct decks *d, float x, float y, const struct panel_use *use, struct seen *s)
 {
-	struct panel p = { .text = text, .scale = 1.5f, .families = { family, family }, .host = { s, react, tip, ease, mouse_in, wrote } };
+	struct panel p = { .text = text, .scale = 1.5f, .families = { family, family }, .host = { s, react, tip, ease, mouse_in, wrote, glide, slide } };
 	struct decks_use done;
 
 	*s = (struct seen){ .click = { area.x0 + x, area.y0 + y }, .use = use };

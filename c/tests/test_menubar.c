@@ -23,7 +23,7 @@ int main(int argc, char **argv)
 
 	// The first one is under the mouse, and then none is.
 	for (int i = 0; i < 2; i++) {
-		struct panel p = { .text = t, .scale = 1.5f, .families = { family, family }, .host = { &s, react, tip, ease, mouse_in, wrote } };
+		struct panel p = { .text = t, .scale = 1.5f, .families = { family, family }, .host = { &s, react, tip, ease, mouse_in, wrote, glide, slide } };
 
 		for (uint32_t n = 0; n < 3; n++)
 			menubar_show(&p, r, titles, n);

@@ -13,7 +13,7 @@ static int family;
 // `x` and `y` are from the left top.
 static struct transport_use show(const struct transport *t, float x, float y, const struct panel_use *use, struct seen *s)
 {
-	struct panel p = { .text = text, .scale = 1.5f, .families = { family, family }, .host = { s, react, tip, ease, mouse_in, wrote } };
+	struct panel p = { .text = text, .scale = 1.5f, .families = { family, family }, .host = { s, react, tip, ease, mouse_in, wrote, glide, slide } };
 	struct transport_use done;
 
 	*s = (struct seen){ .click = { area.x0 + x, area.y0 + y }, .use = use };

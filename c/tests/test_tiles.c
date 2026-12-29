@@ -11,7 +11,7 @@ static const struct rect column = { 0, 300, 37, 900 };
 
 static uint32_t show_sources(const struct sources *s, float x, float y, struct seen *seen)
 {
-	struct panel p = { .scale = 1.5f, .host = { seen, react, tip, ease, mouse_in, wrote } };
+	struct panel p = { .scale = 1.5f, .host = { seen, react, tip, ease, mouse_in, wrote, glide, slide } };
 	uint32_t clicked;
 
 	*seen = (struct seen){ .click = { x, y } };
@@ -24,7 +24,7 @@ static uint32_t show_sources(const struct sources *s, float x, float y, struct s
 
 static uint32_t show_sides(const struct sides *s, struct rect r, float y, struct seen *seen)
 {
-	struct panel p = { .scale = 1, .host = { seen, react, tip, ease, mouse_in, wrote } };
+	struct panel p = { .scale = 1, .host = { seen, react, tip, ease, mouse_in, wrote, glide, slide } };
 	uint32_t clicked;
 
 	*seen = (struct seen){ .click = { r.x0 + 12, y } };

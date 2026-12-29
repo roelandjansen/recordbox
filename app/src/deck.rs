@@ -1487,37 +1487,6 @@ pub fn sync_rate_hook(app: &mut App, ui: &mut egui::Ui, n: u8, sync_btn: egui::R
     }
 }
 
-/// A-GAIN on the TRIM label (`MixerControlComp::buttonClicked`): a click on the label swaps
-/// the knob between TRIM and the loaded track's auto gain, shown in rekordbox's orange with
-/// the label A-GAIN; turning it sets the track's gain (kept with the track).
-pub fn again_hook(app: &mut App, ui: &mut egui::Ui, n: u8, knob_c: egui::Pos2, label_c: egui::Pos2) {
-    use egui::{vec2, Align2, Rect, Sense};
-    let lr = Rect::from_center_size(label_c, vec2(36.0, 10.0));
-    let resp = ui.interact(lr, ui.id().with(("againl", n)), Sense::click());
-    if resp.clicked() {
-        let d = app.deck_of_mut(n);
-        d.x.dk.again = !d.x.dk.again;
-    }
-    if !app.deck_of(n).x.dk.again {
-        return;
-    }
-    let orange = crate::theme::hex(0xFFA300);
-    let p = ui.painter().clone();
-    let panel = crate::theme::gy(0x1E1E1E);
-    p.rect_filled(Rect::from_center_size(knob_c, vec2(26.0, 26.0)), 0.0, panel);
-    p.rect_filled(lr, 0.0, panel);
-    p.write(label_c, Align2::CENTER_CENTER, "A-GAIN", crate::theme::caps(8.0), orange);
-    let loaded = app.deck_of(n).track.is_some();
-    let db = app.with_deck(n, |a| a.gain_db());
-    let pos = again_pos(db);
-    let new = crate::ui_perf::knob(ui, knob_c, ("again", n), pos, again_pos(0.0), orange);
-    if let (Some(v), true) = (new, loaded) {
-        let db = again_db(v).max(-crate::player_ext::GAIN_RANGE_DB);
-        app.with_deck(n, |a| a.set_gain_db(db, true));
-    }
-    let _ = resp.tip(format!("{db:+.1}dB"));
-}
-
 /// The scripted run's calls (`perf_selftest.rs`, steps named `DECK:<what>`), on the active deck.
 pub fn selftest_call(a: &mut App, what: &str) {
     match what {

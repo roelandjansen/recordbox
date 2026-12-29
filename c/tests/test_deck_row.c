@@ -13,7 +13,7 @@ static int family;
 // `x` is from the left, or below 0 from the right.
 static uint32_t show(const struct deck_row *d, float x, struct seen *s)
 {
-	struct panel p = { .text = text, .scale = 1.5f, .families = { family, family }, .host = { s, react, tip, ease, mouse_in, wrote } };
+	struct panel p = { .text = text, .scale = 1.5f, .families = { family, family }, .host = { s, react, tip, ease, mouse_in, wrote, glide, slide } };
 	uint32_t clicked;
 
 	*s = (struct seen){ .click = { (x < 0 ? area.x1 : area.x0) + x, area.y0 + 13 } };

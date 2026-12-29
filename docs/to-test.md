@@ -25,6 +25,7 @@ What works moves to the second list.
 | Two decks: their buttons | EXPORT with 2 Players, with sound: hold the pitch bends and let go; hold − and + of the tempo; hold the two buttons that move the grid; loops, also IN and OUT; type a tempo | row of the decks in C |
 | Two decks: the rest | EXPORT with 2 Players and Dual Player, with sound: hold CUE; the crossfader while both play; in the Dual Player A-GAIN, HIGH, MID, LOW and jumps for both; scroll linked waveforms | rest of the decks in C |
 | Simple player | EXPORT with Simple Player, with sound: PLAY; the times run; a click on them switches the bright one; a click on the artwork unloads the track; a very long title | simple player in C |
+| Mixer | PERFORMANCE, with sound, 2 and 4 decks: the knobs, the faders and the meters; Shift while turning or pushing, for small steps; STEM with separated stems; CUE with headphones; a click on TRIM for A-GAIN, also in the vertical layouts | mixer in C |
 | Foot of the window while something runs | Analyse or export: the text, and "Stop Analyzing" or "Stop Exporting" | footer in C |
 | Input methods | Type accents, and Chinese or Japanese if installed, in a search field, on Wayland | fields in C |
 | Files from the file manager | Drop music files on the browser | SDL windows |

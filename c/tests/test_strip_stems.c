@@ -16,7 +16,7 @@ static int family;
 
 static uint32_t show(const struct strip_stems *g, struct point mouse, struct seen *s)
 {
-	struct panel p = { .text = text, .scale = 1.5f, .families = { family, family }, .host = { s, react, tip, ease, mouse_in, wrote } };
+	struct panel p = { .text = text, .scale = 1.5f, .families = { family, family }, .host = { s, react, tip, ease, mouse_in, wrote, glide, slide } };
 	uint32_t clicked;
 
 	*s = (struct seen){ .click = mouse };

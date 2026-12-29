@@ -118,3 +118,13 @@ bool panel_mouse_in(struct panel *p, struct rect r)
 {
 	return p->host.mouse_in(p->host.data, r);
 }
+
+float panel_glide(struct panel *p, uint32_t id, float value, float far)
+{
+	return p->host.glide(p->host.data, id, value, far);
+}
+
+bool panel_slide(struct panel *p, uint32_t id, struct rect area, float from, float to, bool across, float *value)
+{
+	return p->host.slide(p->host.data, id, area, from, to, across, value);
+}
