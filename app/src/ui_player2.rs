@@ -7,16 +7,15 @@ pub(crate) mod grid_repeat;
 use crate::c_bar::Bars;
 use crate::c_label::{Label, Labels};
 use crate::c_button::{Button, Buttons};
-use crate::c_field::TextField;
 use crate::c_menu::Items;
 use crate::app::*;
 use crate::c_text::Texts;
 use crate::model::*;
 use crate::player_ext::{beats_text, JUMP_BARS, JUMP_BEATS, LOOP_SIZES};
 use crate::theme::*;
-use crate::ui_player::{button, draw_detail_at, draw_note_icon, draw_overview, icon_button, lighten, seg_button, split_time, tip, DetailMode};
+use crate::ui_player::{button, draw_detail_at, draw_note_icon, draw_overview, icon_button, lighten, split_time, tip, DetailMode};
 use eframe::egui;
-use egui::{pos2, vec2, Align2, Color32, FontId, Painter, Pos2, Rect, Sense, Stroke, Ui};
+use egui::{pos2, vec2, Align2, Color32, FontId, Pos2, Rect, Sense, Stroke, Ui};
 
 /// Height of the Simple Player row.
 pub const SIMPLE_HEIGHT: f32 = 59.0;
@@ -170,41 +169,6 @@ pub fn jump_size_menu(app: &mut App, ui: &mut Ui) {
         if ui.item_on(cur == (v * 4.0, true), format!("{} {}", v, if v == 1.0 { "Bar" } else { "Bars" })).clicked() {
             pick(app, v * 4.0, true);
         }
-    }
-}
-
-/// Manual loop buttons IN, OUT and RELOOP/EXIT. `at(x, w)` places a button `w` wide centred
-/// on the 1 Player strip's design x (IN 968, OUT 1005, RELOOP/EXIT 1060). During a loop IN
-/// and OUT switch loop adjust for their edge on and off (the button then blinks).
-pub fn manual_loop_buttons(app: &mut App, ui: &mut Ui, at: impl Fn(f32, f32) -> Rect) {
-    let active = app.loop_active().is_some();
-    let adj = app.deck.x.loop_adjust;
-    let blink = (ui.input(|i| i.time) * 2.5) as i64 % 2 == 0;
-    let fill = |on: bool, adjusting: bool| {
-        if adjusting {
-            if blink {
-                LOOP
-            } else {
-                LOOP.gamma_multiply(0.4)
-            }
-        } else if on {
-            LOOP.gamma_multiply(0.7)
-        } else {
-            BTN.c()
-        }
-    };
-    let in_on = active || app.deck.loop_in.is_some();
-    if tip(button(ui, at(960.5, 37.0), "lin", "IN", fill(in_on, adj == 1), WHITE.c(), 9.5), app, "Manual Loop:\nSet a Loop In point.").clicked() {
-        app.loop_in_pressed();
-    }
-    if tip(button(ui, at(999.5, 37.0), "lout", "OUT", fill(active, adj == 2), WHITE.c(), 9.5), app, "Manual Loop:\nSet a Loop Out point.").clicked() {
-        app.loop_out_pressed();
-    }
-    if tip(button(ui, at(1055.0, 70.0), "lre", "RELOOP/EXIT", fill(false, false), if active || app.deck.last_loop.is_some() { WHITE.c() } else { OFF.c() }, 9.5), app, "Back to Loop playback (Reloop), or cancel Loop playback (Loop Exit).").clicked() {
-        app.exit_reloop();
-    }
-    if adj != 0 {
-        ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
     }
 }
 
@@ -388,50 +352,6 @@ pub fn two_players(app: &mut App, ui: &mut Ui) {
     }
 }
 
-/// A raised 17 pt tall button of the deck rows with a caps label; `lit`: blue (on).
-fn row_button(ui: &mut Ui, r: Rect, id: &str, label: &str, lit: bool, enabled: bool) -> egui::Response {
-    let resp = ui.interact(r, ui.id().with(id), Sense::click());
-    let fill = if lit { BLUE.c() } else { crate::ui_feel::face(&resp, BTN.c(), lighten(BTN.c()), BG2.c()) };
-    ui.painter().rect_filled(r, 2.0, fill);
-    ui.painter().write(r.center(), Align2::CENTER_CENTER, label, caps(8.8), if enabled { WHITE.c() } else { OFF.c() });
-    resp
-}
-
-/// A raised icon tile of the deck rows.
-fn row_icon(ui: &mut Ui, r: Rect, id: &str, draw: impl FnOnce(&Painter, Pos2, Color32, bool)) -> egui::Response {
-    row_icon_on(ui, r, id, true, draw)
-}
-
-/// `row_icon`; with `enabled` false the tile lies flat in the row (an empty deck).
-fn row_icon_on(ui: &mut Ui, r: Rect, id: &str, enabled: bool, draw: impl FnOnce(&Painter, Pos2, Color32, bool)) -> egui::Response {
-    let resp = ui.interact(r, ui.id().with(id), Sense::click());
-    let fill = if !enabled { gy(0x212121) } else { crate::ui_feel::face(&resp, BTN.c(), lighten(BTN.c()), BG2.c()) };
-    ui.painter().rect_filled(r, 2.0, fill);
-    draw(ui.painter(), r.center(), WHITE.c(), resp.is_pointer_button_down_on());
-    resp
-}
-
-/// True on a click, and again every 50 ms once the button has been held for 0.4 s.
-fn click_or_repeat(ui: &Ui, resp: &egui::Response) -> bool {
-    if resp.clicked() {
-        return true;
-    }
-    if resp.is_pointer_button_down_on() {
-        ui.ctx().request_repaint();
-        let key = resp.id.with("repeat");
-        let now = ui.input(|i| i.time);
-        let held = ui.input(|i| i.pointer.press_start_time()).map(|s| now - s).unwrap_or(0.0);
-        if held > 0.4 {
-            let last = ui.ctx().data(|d| d.get_temp::<f64>(key)).unwrap_or(0.0);
-            if now - last >= 0.05 {
-                ui.ctx().data_mut(|d| d.insert_temp(key, now));
-                return true;
-            }
-        }
-    }
-    false
-}
-
 /// One deck of the two-deck layouts. Returns the beats of a beat jump made on it (for the
 /// Dual Player's dual control).
 fn deck_rows(app: &mut App, ui: &mut Ui, g: &TwoGeom, rows: &DeckRows, n: u8, is_active: bool) -> Option<f64> {
@@ -526,149 +446,8 @@ fn deck_rows(app: &mut App, ui: &mut Ui, g: &TwoGeom, rows: &DeckRows, n: u8, is
     ui.painter().rect_filled(wr, 0.0, WAVE_BG);
     draw_detail_at(app, ui, wr, pos, if g.dual { 0.5 } else { 0.0 }, mode);
 
-    // ---- control row
-    let s = Rect::from_min_max(pos2(mx0, t + rows.strip), pos2(mx1, t + rows.strip + 26.0));
-    p.rect_filled(s, 0.0, BG2);
-    let cy = s.min.y + 13.5;
-    // (Buttons 18 pt tall, 4 pt under the strip's top: reference 05, 117..135 pt.)
-    let b = |x: f32, w: f32| Rect::from_min_size(pos2(mx0 + x, cy - 9.5), vec2(w, 18.0));
-    let br = |x: f32, w: f32| Rect::from_min_size(pos2(mx1 - x, cy - 9.5), vec2(w, 18.0));
-    let ink = if loaded { WHITE.c() } else { gy(0x404040) };
-    let fine = ui.input(|i| i.modifiers.shift);
-    let step = |ui: &Ui, resp: egui::Response| {
-        let n = grid_repeat::steps(ui, &resp);
-        if fine && n == 1 { 0.005 } else { n as f64 / 1000.0 }
-    };
-    let left = tip(row_icon_on(ui, b(5.0, 40.0), "g2l", loaded, |p, c, _, _| crate::icons_player::grid2_move(p, c, -1.0, ink)), app, "Shift Beatgrid left");
-    let delta = step(ui, left);
-    if loaded && delta != 0.0 {
-        app.grid_shift(-delta);
-    }
-    if tip(row_icon_on(ui, b(49.0, 30.0), "g2c", loaded, |p, c, _, _| crate::icons_player::grid2_center(p, c, ink, if loaded { BAR_RED } else { hex(0x631818) })), app, "Shift Beatgrid to the center").clicked() {
-        app.grid_center();
-    }
-    let right = tip(row_icon_on(ui, b(83.0, 40.0), "g2r", loaded, |p, c, _, _| crate::icons_player::grid2_move(p, c, 1.0, ink)), app, "Shift Beatgrid right");
-    let delta = step(ui, right);
-    if loaded && delta != 0.0 {
-        app.grid_shift(delta);
-    }
-    if tip(row_button(ui, b(147.0, 70.0), "mem", "MEMORY", false, true), app, "Set Memory Cue(Loop)").clicked() {
-        app.memory_set();
-    }
-    let au = app.prefs.loop_auto;
-    if tip(seg_button(ui, b(241.0, 40.0), "au", "AU", au), app, "Auto Beat Loop").clicked() {
-        app.prefs.loop_auto = true;
-    }
-    if tip(seg_button(ui, b(285.0, 40.0), "ma", "MA", !au), app, "Manual Loop").clicked() {
-        app.prefs.loop_auto = false;
-    }
-    if au {
-        if tip(row_icon(ui, b(335.0, 20.0), "lhalf", |p, c, col, _| crate::icons_player::chevron_left(p, c, 1.25, col)), app, "Auto Beat Loop:\nMake Loop length shorter.").clicked() {
-            app.resize_loop(0.5);
-        }
-        let lb = app.prefs.loop_beats;
-        let active = app.loop_active().is_some();
-        let field = b(359.0, 66.0);
-        let lresp = button(ui, field, "lbeat", "", if active { LOOP.gamma_multiply(0.7) } else { BTN.c() }, WHITE.c(), 11.0);
-        // (The figures sit 1 pt above the field's middle: reference 05.)
-        p.write(field.center() - vec2(0.0, 1.0), Align2::CENTER_CENTER, beats_text(lb), FontId::proportional(11.0), WHITE.c());
-        if tip(lresp, app, "Auto Beat Loop:\nSet/Reset Loop of displayed beat length.").clicked() {
-            if active {
-                app.loop_exit();
-            } else {
-                app.auto_loop(lb);
-            }
-        }
-        let dr = Rect::from_min_max(pos2(field.max.x - 14.0, field.min.y), field.max);
-        let dresp = tip(ui.interact(dr, ui.id().with("lsize"), Sense::click()), app, "Beat Loop");
-        let fa = crate::ui_feel::hover_rect(ui, dresp.id, field, true);
-        if fa > 0.0 {
-            crate::c_marks::arrow_down(&p, dr.center(), 0.9, crate::motion::fade(crate::ui_feel::hl(&dresp, DIM.c(), WHITE.c()), fa));
-        }
-        crate::ui_browser::dropdown(ui, &dresp, "lsizepop", |ui: &mut Ui| loop_size_menu(app, ui));
-        if tip(row_icon(ui, b(429.0, 20.0), "ldouble", |p, c, col, _| crate::icons_player::chevron_right(p, c, 1.25, col)), app, "Auto Beat Loop:\nMake Loop length longer.").clicked() {
-            app.resize_loop(2.0);
-        }
-    } else {
-        // IN, OUT and RELOOP/EXIT in the place of the loop length (335..449).
-        manual_loop_buttons(app, ui, |x, _| {
-            if x < 980.0 {
-                b(335.0, 26.0)
-            } else if x < 1020.0 {
-                b(363.0, 26.0)
-            } else {
-                b(391.0, 58.0)
-            }
-        });
-    }
-    // Tempo: − [BPM] +
-    let follower = app.sync_follower();
-    let minus = row_icon_on(ui, b(473.0, 30.0), "tminus", loaded, |p, c, _, _| crate::icons_player::tempo_sign(p, c, false, if loaded { WHITE.c() } else { gy(0x626262) }));
-    if click_or_repeat(ui, &minus) && loaded {
-        app.tempo_step(-1);
-    }
-    let _ = tip(minus, app, "Decrease Tempo");
-    let field = b(507.0, 65.0);
-    p.rect_filled(field, 2.0, BTN);
-    if app.deck.x.tempo_editing {
-        let mut txt = app.deck.x.tempo_text.clone();
-        let resp = ui.put(field.shrink2(vec2(4.0, 0.0)), TextField::new(&mut txt).horizontal_align(egui::Align::Center).frame(false).font(FontId::proportional(11.5)).text_color(WHITE.c()));
-        app.deck.x.tempo_text = txt;
-        // Whether the field just gave up focus must be read before focus is asked for again.
-        let gave_up = resp.lost_focus();
-        if gave_up {
-            app.deck.x.tempo_editing = false;
-            if ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                let v = app.deck.x.tempo_text.clone();
-                app.tempo_enter_bpm(&v);
-            }
-        } else if !resp.has_focus() {
-            resp.request_focus();
-        }
-    } else {
-        let bpm = app.effective_bpm();
-        if loaded && bpm > 0.0 {
-            // (2 pt left of the field's middle and 1 pt above it: reference 05.)
-            p.write(field.center() - vec2(2.0, 1.0), Align2::CENTER_CENTER, format!("{bpm:.2}"), FontId::proportional(11.0), if follower { hex(0x6FA8F5) } else { WHITE.c() });
-        }
-        let resp = ui.interact(field, ui.id().with("tempofield"), Sense::click());
-        if tip(resp, app, "Display the BPM of the track currently playing.\nClick here to enter a BPM value (within the Tempo Range) directly.").clicked() && loaded && bpm > 0.0 {
-            if follower {
-                app.toast_err("Invalid operation. In Sync mode, Tempo Slider is only available for Master Deck.");
-            } else {
-                app.deck.x.tempo_editing = true;
-                app.deck.x.tempo_text = format!("{bpm:.2}");
-                ui.ctx().request_repaint();
-            }
-        }
-    }
-    let plus = row_icon_on(ui, b(576.0, 30.0), "tplus", loaded, |p, c, _, _| crate::icons_player::tempo_sign(p, c, true, if loaded { WHITE.c() } else { gy(0x626262) }));
-    if click_or_repeat(ui, &plus) && loaded {
-        app.tempo_step(1);
-    }
-    let _ = tip(plus, app, "Increase Tempo");
-    // Pitch bend, while held.
-    let bl = row_icon(ui, b(630.0, 40.0), "bendl", |p, c, col, _| crate::icons_player::bend(p, c, 1.5, -1.0, col));
-    let brr = row_icon(ui, b(675.0, 40.0), "bendr", |p, c, col, _| crate::icons_player::bend(p, c, 1.5, 1.0, col));
-    let dir = if bl.is_pointer_button_down_on() { -1 } else if brr.is_pointer_button_down_on() { 1 } else { 0 };
-    app.pitch_bend(if loaded { dir } else { 0 });
-    if dir != 0 {
-        ui.ctx().request_repaint();
-    }
-    let _ = tip(bl, app, "Pitch bend :\nIncrease or decrease the playing speed.");
-    let _ = tip(brr, app, "Pitch bend :\nIncrease or decrease the playing speed.");
-    // MT, RST, Q
-    if tip(row_button(ui, br(193.0, 60.0), "mt", "MT", app.deck.x.master_tempo, true), app, "On/Off Master Tempo (adjusting playback speed without changing the pitch)").clicked() {
-        app.toggle_master_tempo();
-    }
-    if tip(row_button(ui, br(129.0, 60.0), "rst", "RST", false, true), app, "Tempo Reset").clicked() {
-        app.tempo_reset();
-    }
-    let q = app.prefs.quantize;
-    if tip(seg_button(ui, br(45.0, 40.0), "quant", "Q", q), app, "Quantize ON/OFF").clicked() {
-        app.prefs.quantize = !q;
-        app.save_prefs();
-    }
+    // ---- the row of buttons
+    crate::c_deck_row::show(app, ui, Rect::from_min_max(pos2(mx0, t + rows.strip), pos2(mx1, t + rows.strip + 26.0)));
 
     // ---- MEMORY / HOT CUE / INFO panel
     let panel = Rect::from_min_max(pos2(g.full.max.x - 202.0, t + rows.panel.0), pos2(g.full.max.x, t + rows.panel.1));

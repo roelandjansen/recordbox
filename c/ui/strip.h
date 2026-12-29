@@ -1,6 +1,6 @@
 #pragma once
 
-#include "panel.h"
+#include "loops.h"
 
 //
 // The strip below the waveform of the player in EXPORT: the tabs at the left, and beside them hot cues, memory cues and
@@ -27,11 +27,11 @@ enum strip_control {
 	STRIP_MEMORY_DELETE,
 	STRIP_AUTO,
 	STRIP_MANUAL,
-	STRIP_SHORTER,			// with STRIP_AUTO, up to STRIP_LONGER
+	STRIP_SHORTER,			// and the others of enum loops_control
 	STRIP_LOOP,
 	STRIP_SIZES,
 	STRIP_LONGER,
-	STRIP_IN,			// with STRIP_MANUAL, up to STRIP_RELOOP
+	STRIP_IN,
 	STRIP_OUT,
 	STRIP_RELOOP,
 	STRIP_OPEN_STEMS,
@@ -50,17 +50,7 @@ struct strip {
 	uint32_t tab;			// enum strip_tab
 	struct strip_pad pads[STRIP_PADS];
 
-	//
-	// Loops
-	//
-	bool automatic;			// a loop of so many beats; otherwise by its two ends
-	bool looping;
-	bool loop_start;		// its start is set
-	bool can_reloop;		// there was one
-	uint32_t moves;			// the arrow keys move this end: 1 the start, 2 the end, 0 none
-	bool blink;			// the button of that end is bright now
-	const char *beats;		// the length
-	size_t beats_length;
+	struct loops loops;
 
 	bool stems;			// there is a button for them
 	bool quantize;

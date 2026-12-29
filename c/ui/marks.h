@@ -81,3 +81,15 @@ void mark_star(const struct paint *p, struct point at, bool filled, struct color
 
 // Of a comment: a bubble of 12 x 7 with a tail. `at` is its left top.
 void mark_bubble(const struct paint *p, struct point at, struct color color);
+
+// Three beats and an arrow, 13 x 10: the grid moves that way.
+void mark_grid_move(const struct paint *p, struct point at, float way, struct color color);
+
+// One beat, 2 x 10, whose lower half has another colour.
+void mark_grid_here(const struct paint *p, struct point at, struct color color, struct color below);
+
+// A plus or a minus, 11 across.
+void mark_tempo(const struct paint *p, struct point at, bool plus, struct color color);
+
+// A line with a barb, 10 x 4: slower or faster for a moment.
+void mark_bend(const struct paint *p, struct point at, float k, float way, struct color color);

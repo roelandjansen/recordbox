@@ -132,6 +132,8 @@ pub fn bubble(p: &Painter, o: Pos2, col: Color32) {
 /// Grid buttons of the two-deck layouts (Grid_Export2_Button_*, 18 × 18 grid centred on
 /// `c`): three 2 × 10 beat bars with an arrow head at the side they move to (`dir` -1 left,
 /// 1 right).
+/// (c/ui/marks.h has it now; this is for the tests.)
+#[cfg(test)]
 pub fn grid2_move(p: &Painter, c: Pos2, dir: f32, col: Color32) {
     // Grid coordinates of the "move right" glyph, mirrored for left.
     let g = |x: f32, y: f32| c + vec2(dir * (x - 9.0), y - 9.0);
@@ -142,6 +144,8 @@ pub fn grid2_move(p: &Painter, c: Pos2, dir: f32, col: Color32) {
 }
 
 /// Grid_Export2_Button_Center: one beat bar, white above and red below.
+/// (c/ui/marks.h has it now; this is for the tests.)
+#[cfg(test)]
 pub fn grid2_center(p: &Painter, c: Pos2, col: Color32, red: Color32) {
     p.rect_filled(Rect::from_min_max(c + vec2(-1.0, -5.0), c + vec2(1.0, 0.0)), 0.0, col);
     p.rect_filled(Rect::from_min_max(c + vec2(-1.0, 0.0), c + vec2(1.0, 5.0)), 0.0, red);
@@ -149,6 +153,8 @@ pub fn grid2_center(p: &Painter, c: Pos2, col: Color32, red: Color32) {
 
 /// Pitch bend wedges (bendLeft / bendRight, 10 × 10 grid at `k` pt per unit): a shaft with a
 /// barb rising to the side it bends to (`dir` -1 slower, 1 faster).
+/// (c/ui/marks.h has it now; this is for the tests.)
+#[cfg(test)]
 pub fn bend(p: &Painter, c: Pos2, k: f32, dir: f32, col: Color32) {
     // bendRight: M10 6.5 L5.5 2.5 L6 5 H0 V6.5 Z
     let g = |x: f32, y: f32| c + vec2(dir * (x - 5.0), y - 4.5) * k;

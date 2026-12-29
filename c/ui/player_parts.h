@@ -53,6 +53,9 @@ struct paint player_sign(struct player_view *v, uint32_t id, struct rect r, stru
 // It stays on: blue, or only an edge.
 void player_toggle(struct player_view *v, uint32_t id, struct rect r, bool on, const char *label, const char *what);
 
+// Blue while it is lit; otherwise it is as a button.
+void player_lamp(struct player_view *v, uint32_t id, struct rect r, bool lit, const char *label, const char *what);
+
 //
 // The round buttons. They are `size` across. `hover` and `press` as in struct panel_use.
 //
