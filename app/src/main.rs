@@ -37,6 +37,7 @@ mod c_menubar;
 mod c_panel;
 mod c_react;
 mod c_recorder;
+mod c_simple;
 mod c_slider;
 mod c_text;
 mod c_strip;

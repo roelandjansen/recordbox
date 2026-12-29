@@ -9,13 +9,12 @@ use crate::c_label::{Label, Labels};
 use crate::c_button::{Button, Buttons};
 use crate::c_menu::Items;
 use crate::app::*;
-use crate::c_text::Texts;
 use crate::model::*;
 use crate::player_ext::{beats_text, JUMP_BARS, JUMP_BEATS, LOOP_SIZES};
 use crate::theme::*;
-use crate::ui_player::{draw_detail_at, draw_note_icon, draw_overview, split_time, tip, DetailMode};
+use crate::ui_player::{draw_detail_at, draw_note_icon, draw_overview, tip, DetailMode};
 use eframe::egui;
-use egui::{pos2, vec2, Align2, FontId, Pos2, Rect, Sense, Stroke, Ui};
+use egui::{pos2, vec2, Pos2, Rect, Sense, Stroke, Ui};
 
 /// Height of the Simple Player row.
 pub const SIMPLE_HEIGHT: f32 = 59.0;
@@ -392,64 +391,19 @@ fn deck_rows(app: &mut App, ui: &mut Ui, g: &TwoGeom, rows: &DeckRows, n: u8, is
 
 // ---------------------------------------------------------------------- Simple Player
 
-/// The Simple Player (59 pt): PLAY in a 58 pt column, the artwork (66..114), title, artist,
-/// times, key and BPM in one row with the overview waveform under it, and the rating /
-/// colour / comment sheet of the INFO panel at the right. No enlarged waveform. x positions
-/// are the 1 Player layout's, except the title at 120, the artist's divider at 640 and the
-/// overview from 128.
+/// The Simple Player (59 pt): one line with the overview waveform under it, and at the right the rating, the colour and the
+/// comment, the first rows of the INFO panel (scroll for the others). No enlarged waveform.
 pub fn simple_player(app: &mut App, ui: &mut Ui) {
     let full = ui.max_rect();
-    let p = ui.painter().clone();
-    p.rect_filled(full, 0.0, BG);
     let pos = crate::ui_feel::shown_pos(app);
     let (l, t, r) = (full.min.x, full.min.y, full.max.x);
-    let loaded = app.deck.track.is_some();
-    p.rect_filled(Rect::from_min_max(pos2(l, t + 1.0), pos2(l + 58.0, full.max.y)), 0.0, BG2);
-    // PLAY
-    let play_c = pos2(l + 29.0, t + 30.0);
-    let pr = ui.interact(Rect::from_center_size(play_c, vec2(42.0, 42.0)), ui.id().with("playbtn"), Sense::click());
-    crate::ui_feel::round_face(&p, play_c, 40.0, app.playing(), true, &pr, false);
-    if tip(pr, app, "Play/Pause").clicked() {
-        app.play_pause();
-    }
-    let track = app.deck.track.and_then(|id| app.track(id)).cloned();
-    artwork(app, ui, Rect::from_min_size(pos2(l + 66.0, t + 6.0), vec2(48.0, 48.0)), &track);
+    crate::c_simple::show(app, ui, full, pos);
     // The row scales with the window as the 1 Player layout's does.
     let main = Rect::from_min_max(pos2(l + 80.0, t), pos2(r - 212.0, full.max.y));
-    let x = |v: f32| crate::ui_player::sx(main, v);
-    let (x_artist, x_time, x_key, x_bpm) = (x(640.0), x(1011.0), x(1168.0), x(1224.0));
-    if let Some(tr) = &track {
-        let clip = p.with_clip_rect(Rect::from_min_max(pos2(l + 120.0, t), pos2(x_artist - 8.0, t + 27.0)));
-        clip.write(pos2(l + 119.3, t + 16.3), Align2::LEFT_CENTER, tr.display_title(), caps(16.2), WHITE.c());
-        let clip = p.with_clip_rect(Rect::from_min_max(pos2(x_artist, t), pos2(x_time - 8.0, t + 27.0)));
-        clip.write(pos2(x_artist + 16.5, t + 16.7), Align2::LEFT_CENTER, &tr.artist, FontId::proportional(12.25), crate::ui_player::HDR_GREY.c());
-        p.write(pos2((x_key + x_bpm) / 2.0 + 0.5, t + 16.2), Align2::CENTER_CENTER, tr.key_label(app.prefs.key_alnum), FontId::proportional(13.0), WHITE.c());
-        let b = app.current_bpm();
-        p.write(pos2(x(1263.0), t + 16.2), Align2::CENTER_CENTER, if b > 0.0 { format!("{b:.2}") } else { "--.--".into() }, FontId::proportional(13.0), WHITE.c());
-    }
-    for dx in [x_artist, x_time, x_key, x_bpm] {
-        p.rect_filled(Rect::from_min_max(pos2(dx.floor(), t + 8.0), pos2(dx.floor() + 1.0, t + 24.5)), 0.0, OFF);
-    }
-    // Remaining and elapsed time; tenths smaller on the same baseline.
-    let remain = (app.deck.duration - pos).max(0.0);
-    let (dim_t, bright_t) = if loaded { (crate::ui_player::HDR_GREY.c(), WHITE.c()) } else { (OFF.c(), OFF.c()) };
-    let (c1, c2) = if app.prefs.time_remain { (bright_t, dim_t) } else { (dim_t, bright_t) };
-    let ty = t + 15.4;
-    let (big, small) = split_time(if loaded { remain } else { 0.0 });
-    let tr = p.write(pos2(x_time + 20.5, ty), Align2::LEFT_CENTER, format!("-{big}"), FontId::proportional(15.0), c1);
-    p.write(pos2(tr.max.x, ty + 1.4), Align2::LEFT_CENTER, format!(".{small}"), FontId::proportional(11.5), c1);
-    let (big2, small2) = split_time(if loaded { pos } else { 0.0 });
-    let er = p.write(pos2(x_time + 89.0, ty), Align2::LEFT_CENTER, &big2, FontId::proportional(15.0), c2);
-    p.write(pos2(er.max.x, ty + 1.4), Align2::LEFT_CENTER, format!(".{small2}"), FontId::proportional(11.5), c2);
-    let hit = ui.interact(Rect::from_min_max(pos2(x_time, t + 6.0), pos2(x_key, t + 27.0)), ui.id().with("timesw"), Sense::click());
-    if tip(hit, app, "Switch Time/Remain").clicked() {
-        app.prefs.time_remain = !app.prefs.time_remain;
-    }
     // Overview: base line 47 pt below the top.
     // (Base line at 76 pt in reference 07: one point under the 1 Player's proportion.)
-    draw_overview(app, ui, Rect::from_min_max(pos2(l + 128.0, t + 18.0), pos2(x(1290.0), t + 51.0)), pos);
-    // The INFO sheet: rating, colour and comment (scroll for the rows below the first).
-    p.rect_filled(Rect::from_min_max(pos2(r - 209.0, t + 1.0), pos2(r - 3.0, full.max.y)), 0.0, BG2);
+    draw_overview(app, ui, Rect::from_min_max(pos2(l + 128.0, t + 18.0), pos2(crate::ui_player::sx(main, 1290.0), t + 51.0)), pos);
+    // The INFO sheet.
     let sheet = Rect::from_min_max(pos2(r - 201.0, t + 6.0), pos2(r - 11.0, t + 54.0));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(sheet).id_salt("simpleinfo"));
     child.set_clip_rect(sheet);

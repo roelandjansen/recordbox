@@ -1,6 +1,7 @@
 #include "player_parts.h"
 
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "marks.h"
@@ -158,6 +159,21 @@ void player_play(const struct player_view *v, struct point at, float size, bool 
 long long player_tenths(double seconds)
 {
 	return seconds > 0 ? (long long)floor(seconds * 10) : 0;
+}
+
+void player_time(const struct player_view *v, struct point at, const char *sign, double seconds, struct color c)
+{
+	static const struct point left = { 0, 0.5f };
+	const long long tenths = player_tenths(seconds);
+	const struct panel_text big = { PANEL_FONT, 15, c };
+	const struct panel_text small = { PANEL_FONT, 11.5f, c };
+	struct rect r;
+	char s[48];
+
+	snprintf(s, sizeof(s), "%s%02lld:%02lld", sign, tenths / 600, tenths / 10 % 60);
+	r = panel_write(v->p, &big, at, left, s, strlen(s));
+	snprintf(s, sizeof(s), ".%lld", tenths % 10);
+	panel_write(v->p, &small, (struct point){ r.x1, at.y + 1.4f }, left, s, strlen(s));
 }
 
 void player_long(const struct player_view *v, uint32_t id, const struct panel_text *style, struct point at, float right, const char *s, size_t length)
