@@ -75,3 +75,9 @@ void mark_zoom(const struct paint *p, struct point at, float k, bool plus, struc
 
 // A note, 18 x 25.
 void mark_note(const struct paint *p, struct point at, struct color color);
+
+// Of a rating, 11 across.
+void mark_star(const struct paint *p, struct point at, bool filled, struct color color);
+
+// Of a comment: a bubble of 12 x 7 with a tail. `at` is its left top.
+void mark_bubble(const struct paint *p, struct point at, struct color color);

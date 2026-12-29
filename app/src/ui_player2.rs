@@ -885,7 +885,7 @@ pub fn simple_player(app: &mut App, ui: &mut Ui) {
     let sheet = Rect::from_min_max(pos2(r - 201.0, t + 6.0), pos2(r - 11.0, t + 54.0));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(sheet).id_salt("simpleinfo"));
     child.set_clip_rect(sheet);
-    crate::ui_player::info_panel(app, &mut child, sheet);
+    crate::c_info::show(app, &mut child, sheet);
     drop_to_load(app, ui, full);
     if app.playing() || app.searching() != 0 || app.deck.loading.is_some() {
         ui.ctx().request_repaint();

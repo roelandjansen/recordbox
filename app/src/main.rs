@@ -22,6 +22,7 @@ mod c_field;
 mod c_footer;
 mod c_header;
 mod c_key;
+mod c_info;
 mod c_label;
 mod c_loudness;
 mod c_list;
