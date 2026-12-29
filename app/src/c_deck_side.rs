@@ -147,7 +147,7 @@ fn turn_gain(app: &mut App, knob: &Response, gain: f32) {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use crate::c_button::tests::{missing, shapes};
+    use crate::c_button::tests::{missing, shapes_in};
     use crate::c_text::Texts;
     use crate::theme::*;
     use crate::ui_player::{icon_button, lighten, press_fired};
@@ -236,6 +236,11 @@ pub(crate) mod tests {
     /// Gives both functions the same mouse and keys, near `aims`, and compares triangles, letters and what they return.
     /// (For c_decks.rs and c_simple.rs too.)
     pub fn compare<S: std::fmt::Debug, R: PartialEq + std::fmt::Debug + Clone>(seed: u64, size: Vec2, aims: &[Vec2], some: impl Fn(&mut StdRng) -> S, old: impl Fn(&S, &mut Ui, Rect) -> R, new: impl Fn(&S, &mut Ui, Rect) -> R) -> Vec<R> {
+        compare_in(seed, size, aims, false, some, old, new)
+    }
+
+    /// The same; `cut`: some parts are cut off at an edge, and only what shows counts.
+    pub fn compare_in<S: std::fmt::Debug, R: PartialEq + std::fmt::Debug + Clone>(seed: u64, size: Vec2, aims: &[Vec2], cut: bool, some: impl Fn(&mut StdRng) -> S, old: impl Fn(&S, &mut Ui, Rect) -> R, new: impl Fn(&S, &mut Ui, Rect) -> R) -> Vec<R> {
         let rng = &mut StdRng::seed_from_u64(seed);
         let mut now = some(rng);
         let mut all = Vec::new();
@@ -273,13 +278,17 @@ pub(crate) mod tests {
                     let out = both[i].run(input, |ctx| {
                         egui::CentralPanel::default().frame(egui::Frame::NONE).show(ctx, |ui| done = Some(if i == 0 { old(&now, ui, r) } else { new(&now, ui, r) }));
                     });
-                    let (flat, letters) = shapes(&both[i], out.shapes, scale);
+                    let (flat, letters) = shapes_in(&both[i], out.shapes, scale, cut);
                     (done, flat, letters)
                 });
                 let what = format!("seed {seed}, step {step}.{n}, scale {scale}, {r:?}, {at:?}, {now:?}");
                 assert_eq!(a.0, b.0, "{what}");
-                let left = missing(&a.1, &b.1);
-                assert!(!a.1.is_empty() && a.1.len() == b.1.len() && left.is_empty(), "{} {} {left:?} {what}", a.1.len(), b.1.len());
+                let mut left = missing(&a.1, &b.1);
+                if cut {
+                    // (Whether a very thin one counts as cut off depends on rounding, so their number does not.)
+                    left.extend(missing(&b.1, &a.1));
+                }
+                assert!(!a.1.is_empty() && (cut || a.1.len() == b.1.len()) && left.is_empty(), "{} {} {left:?} {what}", a.1.len(), b.1.len());
                 assert_eq!(a.2, b.2, "{what}");
                 all.extend(a.0);
             }

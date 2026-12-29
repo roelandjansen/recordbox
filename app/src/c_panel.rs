@@ -17,6 +17,8 @@ const OWN: u32 = 2;
 struct Part {
     picture: u32,
     start: u32,
+    cut: bool,
+    inside: Area,
 }
 
 #[repr(C)]
@@ -60,9 +62,12 @@ pub(crate) struct RawPanel {
     light: bool,
     families: [i32; 2],
     host: RawHost,
+    wheel: Point,
     mesh: RawMesh,
     parts: [Part; PARTS],
     part_count: u32,
+    cut: bool,
+    inside: Area,
 }
 
 /// The pictures that a panel shows, which C knows by number.
@@ -191,6 +196,8 @@ pub(crate) fn show<R>(ui: &Ui, pictures: &Pictures, draw: impl FnOnce(*mut RawPa
 /// The same in a part of `ui`. `id`: of the panel; its controls have it with their numbers.
 pub(crate) fn show_in<R>(ui: &Ui, id: Id, place: Rect, pictures: &Pictures, draw: impl FnOnce(*mut RawPanel, Area) -> R) -> (R, Controls) {
     let ctx = ui.ctx();
+    let nowhere = Area { x0: 0.0, y0: 0.0, x1: 0.0, y1: 0.0 };
+    let wheel = ui.input(|i| i.smooth_scroll_delta);
     let mut h = Host { ui, id, controls: vec![], tips: vec![] };
     let (meshes, r) = crate::c_text::panel_with(ctx, |text, families, letters| {
         let mut p = RawPanel {
@@ -199,9 +206,12 @@ pub(crate) fn show_in<R>(ui: &Ui, id: Id, place: Rect, pictures: &Pictures, draw
             light: crate::theme::is_light(),
             families,
             host: RawHost { data: (&raw mut h).cast(), react, tip, ease, mouse_in, wrote: crate::contrast::wanted().then_some(wrote), glide, slide },
+            wheel: Point { x: wheel.x, y: wheel.y },
             mesh: RawMesh::default(),
-            parts: [Part { picture: 0, start: 0 }; PARTS],
+            parts: [Part { picture: 0, start: 0, cut: false, inside: nowhere }; PARTS],
             part_count: 0,
+            cut: false,
+            inside: nowhere,
         };
         let r = draw(&mut p, area(place));
         let mut meshes = vec![];
@@ -215,14 +225,17 @@ pub(crate) fn show_in<R>(ui: &Ui, id: Id, place: Rect, pictures: &Pictures, draw
                 LETTERS => letters(),
                 own => pictures.0[(own - OWN) as usize],
             };
-            meshes.extend(mesh(vertices, indices.get(part.start as usize..end).unwrap_or(&[]), texture));
+            let inside = part.cut.then(|| rect(part.inside));
+            meshes.extend(mesh(vertices, indices.get(part.start as usize..end).unwrap_or(&[]), texture).map(|m| (m, inside)));
         }
         // SAFETY: nothing uses the lists from here on.
         unsafe { p.mesh.free() };
         (meshes, r)
     });
-    for m in meshes {
-        ui.painter().add(egui::Shape::mesh(m));
+    for (m, inside) in meshes {
+        let p = ui.painter();
+        let clip = inside.map_or(p.clip_rect(), |r| r.intersect(p.clip_rect()));
+        p.with_clip_rect(clip).add(egui::Shape::mesh(m));
     }
     let controls = Controls(h.controls);
     for (id, text) in h.tips {
