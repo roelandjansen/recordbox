@@ -289,3 +289,49 @@ void mark_bend(const struct paint *p, struct point at, float k, float way, struc
 	paint_rect(p, between(from(at, way * -5 * k, 0.5f * k), tip), 0, color);
 	paint_polygon(p, barb, 3, color);
 }
+
+// From one angle to another, in degrees from the right, in so many steps.
+static void round_line(const struct paint *p, struct point at, float radius, float from_angle, float to_angle, int steps, float width, struct color color)
+{
+	struct point points[PAINT_POINTS];
+
+	if (steps >= PAINT_POINTS)
+		steps = PAINT_POINTS - 1;
+	for (int i = 0; i <= steps; i++) {
+		const float angle = (from_angle + (to_angle - from_angle) * (float)i / (float)steps) * (PI / 180);
+
+		points[i] = from(at, cosf(angle) * radius, sinf(angle) * radius);
+	}
+	paint_line(p, points, (size_t)steps + 1, width, color);
+}
+
+void mark_link(const struct paint *p, struct point at, float k, struct color color)
+{
+	// Each is open where the other passes through it.
+	round_line(p, from(at, -2.2f * k, 1.7f * k), 3.5f * k, -10, 290, 20, 1.45f * k, color);
+	round_line(p, from(at, 2.2f * k, -1.7f * k), 3.5f * k, 170, 470, 20, 1.45f * k, color);
+}
+
+void mark_both(const struct paint *p, struct point at, bool on)
+{
+	static const struct point places[2][2] = { { { 0.75f, 0.75f }, { 9.75f, 11.75f } }, { { 2.75f, 3.75f }, { 7.75f, 8.75f } } };
+	const float k = 1.13f;
+
+	for (int i = 0; i < 2; i++) {
+		const struct point o = from(at, (places[on][i].x - 11.5f) * k, (places[on][i].y - 10.5f) * k);
+
+		paint_outline_inside(p, box(o, -0.75f, -0.75f, 12.5f * k + 1.5f, 8.5f * k + 1.5f), 0, 1.5f, color_rgb(on ? 0x1473eb : 0xffffff));
+	}
+}
+
+void mark_gain(const struct paint *p, struct point at, float angle, bool lit)
+{
+	const float up = angle - 90;
+	const float x = cosf(up * (PI / 180));
+	const float y = sinf(up * (PI / 180));
+
+	paint_circle(p, at, 10, color_rgb(0x191919));
+	if (lit && fabsf(angle) > 1)
+		round_line(p, at, 8.75f, -90, up, (int)fmaxf(ceilf(fabsf(angle) / 4), 2), 2.5f, color_rgb(0x1473eb));
+	paint_straight(p, from(at, x * 4.5f, y * 4.5f), from(at, x * 10, y * 10), 2, color_rgb(lit ? 0xffffff : 0xc8c8c8));
+}

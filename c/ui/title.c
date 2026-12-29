@@ -4,7 +4,6 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "marks.h"
 #include "player_parts.h"
 
 #define HIGH 21.0f
@@ -20,40 +19,6 @@ static float across(const struct player_view *v, float x)
 static struct point below(const struct player_view *v, float x, float y)
 {
 	return (struct point){ x, v->r.y0 + y };
-}
-
-//
-// Zoom
-//
-
-static void zoom(struct player_view *v)
-{
-	static const char reset[] = "Reset Zoom";
-	const struct color white = player_color(v, THEME_WHITE);
-	const struct rect r = v->r;
-	const float x = r.x0 + 14;
-
-	// The waveform does not show between them.
-	panel_rect(v->p, (struct rect){ r.x0, r.y0 + 100, r.x0 + 26, r.y0 + 176 }, player_color(v, THEME_ZOOM_BG));
-	for (uint32_t id = TITLE_ZOOM_IN; id <= TITLE_ZOOM_OUT; id++) {
-		const struct point at = below(v, x, id == TITLE_ZOOM_IN ? 113 : id == TITLE_ZOOM_RESET ? 137.4f : 163);
-		const struct rect b = player_around(at, 22, 20);
-		struct panel_use a;
-		struct paint paint;
-
-		if (id == TITLE_ZOOM_RESET) {
-			player_button(v, id, b, COLOR_NONE);
-			player_write(v, at, PANEL_FONT, 8.2f, white, "RST", 3);
-			player_tip(v, id, reset);
-			continue;
-		}
-		a = player_react(v, id, b);
-		if (a.hover > 0)
-			player_fill(v, b, 2, color_fade(player_gray(v, 0x1a1a1a), a.hover));
-		paint = panel_paint(v->p);
-		mark_zoom(&paint, at, 7.0f / 6, id == TITLE_ZOOM_IN, white);
-		player_tip(v, id, id == TITLE_ZOOM_IN ? "Zoom In" : "Zoom Out");
-	}
 }
 
 //
@@ -119,7 +84,7 @@ uint32_t title_show(struct panel *p, struct rect r, const struct title *t)
 	struct player_view v = { p, r, t->tips, TITLE_NOTHING };
 	const struct point art = below(&v, across(&v, 95), 11);
 
-	zoom(&v);
+	player_zoom(&v, TITLE_ZOOM_IN, (struct rect){ r.x0, r.y0 + 100, r.x0 + 26, r.y0 + 176 }, r.x0 + 14);
 	texts(&v, t);
 	player_artwork(&v, TITLE_ARTWORK, (struct rect){ art.x, art.y, art.x + 48, art.y + 48 }, t->loaded, &(struct player_photo){ t->artwork, t->artwork_size, t->artwork_tint });
 	return v.clicked;

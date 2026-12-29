@@ -93,3 +93,12 @@ void mark_tempo(const struct paint *p, struct point at, bool plus, struct color 
 
 // A line with a barb, 10 x 4: slower or faster for a moment.
 void mark_bend(const struct paint *p, struct point at, float k, float way, struct color color);
+
+// Two rings, hooked into each other, 12 x 8.
+void mark_link(const struct paint *p, struct point at, float k, struct color color);
+
+// Two frames, 26 x 24: apart, or over each other and blue.
+void mark_both(const struct paint *p, struct point at, bool on);
+
+// The knob of A-GAIN, 20 across. `angle`: of its pointer, in degrees from straight up. `lit`: it does something.
+void mark_gain(const struct paint *p, struct point at, float angle, bool lit);

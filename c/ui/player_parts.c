@@ -213,3 +213,34 @@ void player_artwork(struct player_view *v, uint32_t id, struct rect r, bool load
 	player_react(v, id, r);
 	player_tip(v, id, "Artwork:\nClick it to unload the track.");
 }
+
+void player_zoom(struct player_view *v, uint32_t first, struct rect back, float x)
+{
+	static const struct {
+		float y;
+		const char *tip;
+	} buttons[] = { { 13, "Zoom In" }, { 37.4f, "Reset Zoom" }, { 63, "Zoom Out" } };
+	const struct color white = player_color(v, THEME_WHITE);
+
+	// The waveform does not show between them.
+	panel_rect(v->p, back, player_color(v, THEME_ZOOM_BG));
+	for (uint32_t i = 0; i < 3; i++) {
+		const uint32_t id = first + i;
+		const struct point at = { x, back.y0 + buttons[i].y };
+		const struct rect r = player_around(at, 22, 20);
+
+		if (i == 1) {
+			player_button(v, id, r, COLOR_NONE);
+			player_write(v, at, PANEL_FONT, 8.2f, white, "RST", 3);
+		} else {
+			const struct panel_use a = player_react(v, id, r);
+			struct paint paint;
+
+			if (a.hover > 0)
+				player_fill(v, r, 2, color_fade(player_gray(v, 0x1a1a1a), a.hover));
+			paint = panel_paint(v->p);
+			mark_zoom(&paint, at, 7.0f / 6, i == 0, white);
+		}
+		player_tip(v, id, buttons[i].tip);
+	}
+}
