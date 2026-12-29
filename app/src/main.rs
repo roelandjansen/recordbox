@@ -37,6 +37,7 @@ mod c_menubar;
 mod c_mixer;
 mod c_mixer_row;
 mod c_panel;
+mod c_perf_title;
 mod c_react;
 mod c_recorder;
 mod c_simple;

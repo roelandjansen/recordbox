@@ -10,9 +10,7 @@
 //! (a field of `Prefs`). The functions a controller would call are the `pub fn`s of `impl App`
 //! below; each acts on the active deck (`App::with_deck` for another).
 
-use crate::c_tip::Tips;
 use crate::app::*;
-use crate::c_text::Texts;
 use crate::model::*;
 use eframe::egui;
 use serde::{Deserialize, Serialize};
@@ -1467,23 +1465,6 @@ pub fn platter_hook(app: &mut App, ui: &mut egui::Ui, n: u8, c: egui::Pos2, radi
         if let Some(dst) = (0..app.deck_count()).find(|d| *d != n && rects[*d as usize].contains(pp)) {
             app.with_deck(dst, |a| a.instant_double_from(n));
         }
-    }
-}
-
-/// The sync rate button of a follower, left of the sync button: x1/2, x1 or x2 in
-/// rekordbox's yellow; a click steps it (`TrackInfoView::updateSyncRateButtonDrawing`).
-pub fn sync_rate_hook(app: &mut App, ui: &mut egui::Ui, n: u8, sync_btn: egui::Rect) {
-    use egui::{pos2, vec2, Align2, Rect, Sense};
-    if !(app.prefs.deck.multi_bpm_sync && app.prefs.deck.show_sync_rate && app.sync_follower() && app.deck.track.is_some()) {
-        return;
-    }
-    let r = Rect::from_min_size(pos2(sync_btn.min.x - 27.0, sync_btn.max.y - 10.0), vec2(25.0, 10.0));
-    let resp = ui.interact(r, ui.id().with(("syncrate", n)), Sense::click());
-    let out = app.deck.x.dk.out_of_range;
-    ui.painter().rect_filled(r, 1.0, crate::ui_feel::hl(&resp, crate::theme::gy(0x282828), crate::theme::gy(0x323232)));
-    ui.painter().write(r.center(), Align2::CENTER_CENTER, app.sync_rate_label(), crate::theme::caps(7.5), if out { crate::theme::gy(0x646464) } else { crate::theme::hex(0xFFFF64) });
-    if resp.tip("Sync rate: follow the master at half, the same or double its tempo.").clicked() {
-        app.sync_rate_toggle();
     }
 }
 

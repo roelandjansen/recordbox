@@ -130,11 +130,10 @@ fn flat(ui: &mut Ui, r: Rect, id: &str, label: &str, size: f32, fill: Color32, t
 pub(crate) fn deck(app: &mut App, ui: &mut Ui, r: Rect, n: u8, is_active: bool, stems_row: f32, c4: bool) {
     let p = ui.painter().clone();
     let (x0, y0, w) = (r.min.x, r.min.y, r.width());
+    let rx = r.max.x;
     let at = |x: f32, y: f32, w: f32, h: f32| Rect::from_min_size(pos2(x0 + x, y0 + y), vec2(w, h));
     let pos = crate::ui_feel::shown_pos(app);
     let loaded = app.deck.track.is_some();
-    let track = app.deck.track.and_then(|id| app.track(id)).cloned();
-    let dim = gy(0x323232);
     let dk = lay::dk(c4);
     let g = lay::deck_geo(dk);
     // Rows the View preferences add to the overview: vocal (above it) and phrase (under it).
@@ -150,112 +149,9 @@ pub(crate) fn deck(app: &mut App, ui: &mut Ui, r: Rect, n: u8, is_active: bool, 
         p.rect_filled(at(0.0, info_h + 3.0, w, 1.0), 0.0, PANEL);
     }
 
-    p.write(r.min + g.num.to_vec2() + vec2(1.0, 0.0), Align2::CENTER_CENTER, format!("{}", n + 1), lay::arial_b(10.0), if is_active { WHITE.c() } else { DIM.c() });
-    // (View > "Hide Title, Artist, and Artwork": the empty artwork and no names.)
-    let hide = crate::prefs_bridge::hide_deck_info(app);
-    crate::ui_player2::artwork(app, ui, g.art.translate(r.min.to_vec2()), if hide { &None } else { &track });
-    let (title, artist) = match &track {
-        Some(_) if hide => (String::new(), String::new()),
-        Some(tr) => (tr.display_title(), tr.artist.clone()),
-        None => ("Not Loaded.".to_string(), String::new()),
-    };
-    // The deck's place (the sequencer strip can be dropped on it), and its title as a handle:
-    // dragged to a sampler slot, the deck's track loads there.
+    // The deck's place (the sequencer strip can be dropped on it).
     app.px.sampler.deck_rects[(n as usize).min(3)] = r;
-    let tx0 = g.text_x;
-    let title_w = (w - 300.0 - tx0).max(60.0);
-    crate::app_hooks::deck_title_click(app, ui, g.art.translate(r.min.to_vec2()).union(at(tx0, 0.0, title_w, g.hdr_h)), n);
-    if let Some(id) = app.deck.track {
-        let hr = at(tx0, 4.0, title_w.min(240.0), g.title_y + 8.0);
-        let hresp = ui.interact(hr, ui.id().with("deckdrag"), Sense::click_and_drag());
-        if hresp.drag_started() && app.drag.is_none() {
-            app.drag = Some(vec![id]);
-        }
-        // (A click there loads the selected track, as on the rest of the title area.)
-        if hresp.clicked() {
-            crate::app_hooks::load_selected_here(app);
-        }
-    }
-    let sub_font = if g.sub_bold { lay::arial_b(g.sub_f) } else { lay::arial(g.sub_f) };
-    let text_clip = p.with_clip_rect(at(tx0, 0.0, title_w, g.hdr_h));
-    text_clip.write(pos2(x0 + tx0, y0 + g.title_y), Align2::LEFT_CENTER, title, lay::arial_b(g.title_f), if loaded { WHITE.c() } else { dim });
-    let artist_clip = p.with_clip_rect(at(tx0, 0.0, g.bpm_right - 44.0 - 4.0 - tx0, g.hdr_h));
-    artist_clip.write(pos2(x0 + tx0, y0 + g.sub_y), Align2::LEFT_CENTER, artist, sub_font.clone(), gy(0x8C8C8C));
-    if loaded {
-        let bpm = app.effective_bpm();
-        p.write(pos2(x0 + g.bpm_right, y0 + g.sub_y), Align2::RIGHT_CENTER, format!("{bpm:.2}"), sub_font.clone(), WHITE.c());
-        p.write(pos2(x0 + g.key_x, y0 + g.sub_y), Align2::LEFT_CENTER, app.result_key_label(), sub_font.clone(), WHITE.c());
-    }
-    // Remaining and elapsed time, right-aligned before the key controls.
-    let remain = (app.deck.duration - pos).max(0.0);
-    let (b2, s2) = split_time(if loaded { pos } else { 0.0 });
-    let tcol = if loaded { WHITE.c() } else { dim };
-    let time_font = lay::arial(g.time_f);
-    // (Elapsed in colour id 0x3000076 = #878787, remaining 0x3000074 = white: `TimeView::
-    // setSongTime`.)
-    p.write(pos2(x0 + w - g.elapsed_r, y0 + g.time_y), Align2::RIGHT_CENTER, format!("{b2}.{s2}"), time_font.clone(), if loaded { gy(0x878787) } else { dim });
-    let (b1, s1) = split_time(if loaded { remain } else { 0.0 });
-    p.write(pos2(x0 + w - g.remain_r, y0 + g.time_y), Align2::RIGHT_CENTER, format!("-{b1}.{s1}"), time_font.clone(), tcol);
-    if dk == lay::Dk::Browse && loaded {
-        // Browse has no platter: the BPM and the tempo stand above the times.
-        let pct = (app.deck_speed() - 1.0) * 100.0;
-        // (Dimmed while Automix brings the tempo back: automix.rs `tempo_dimmed`.)
-        let tdim = if crate::automix::tempo_dimmed(app, n) { 0.3 } else { 1.0 };
-        let shown = ((pct.abs() + 0.005) * 10.0).floor() / 10.0;
-        let sign = if pct < -0.05 { "-" } else if pct > 0.05 { "+" } else { "" };
-        p.write(pos2(x0 + w - 248.0, y0 + 18.25), Align2::RIGHT_CENTER, format!("{:.2}", app.effective_bpm()), lay::arial(14.0), gy(0x8C8C8C));
-        p.write(pos2(x0 + w - 190.5, y0 + 18.25), Align2::RIGHT_CENTER, format!("{sign}{shown:.1}%"), lay::arial(14.0), gy(0x8C8C8C).gamma_multiply(tdim));
-    }
-
-    // KEY SYNC, key shift, BEAT SYNC and MASTER at the right (rekordbox's TrackInfoView:
-    // KEY SYNC 70 x 13 at w - 162, BEAT SYNC 44 x 23 and MASTER 70 x 13 at w - 78, the key
-    // arrows at w - 162 and w - 102, the key at w - 148, the shift at w - 121).
-    let rx = x0 + w;
-    let by = y0 + g.y0;
-    let ks = app.deck.x.key_sync;
-    if tip(flat(ui, Rect::from_min_size(pos2(rx - 162.0, by + 4.0), vec2(70.0, 13.0)), "keysync", "KEY SYNC", 8.5, if ks { hex(0x007DE1) } else { BTN.c() }, WHITE.c()), app, "KEY SYNC").clicked() {
-        app.toggle_key_sync();
-    }
-    let ky = by + 32.0;
-    let kl = ui.interact(Rect::from_center_size(pos2(rx - 157.0, ky), vec2(12.0, 14.0)), ui.id().with("keydn"), Sense::click());
-    // (#646464 on an empty deck: reference performance/05, decks 2-4.)
-    crate::icons_player::chevron_left(&p, pos2(rx - 157.0, ky), 0.9, if loaded { WHITE.c() } else { gy(0x646464) });
-    if tip(kl, app, "Key Shift Down").clicked() {
-        app.key_shift_step(-1);
-    }
-    let kr = ui.interact(Rect::from_center_size(pos2(rx - 97.0, ky), vec2(12.0, 14.0)), ui.id().with("keyup"), Sense::click());
-    crate::icons_player::chevron_right(&p, pos2(rx - 97.0, ky), 0.9, if loaded { WHITE.c() } else { gy(0x646464) });
-    if tip(kr, app, "Key Shift Up").clicked() {
-        app.key_shift_step(1);
-    }
-    if loaded {
-        let reset = ui.interact(Rect::from_min_max(pos2(rx - 150.0, ky - 7.0), pos2(rx - 104.0, ky + 7.0)), ui.id().with("keyreset"), Sense::click());
-        p.write(pos2(rx - 148.0, ky), Align2::LEFT_CENTER, app.result_key_label(), lay::arial_b(12.5), WHITE.c());
-        p.write(pos2(rx - 106.0, ky), Align2::RIGHT_CENTER, crate::player_ext::shift_text(app.deck.x.key_shift), lay::arial_b(12.5), WHITE.c());
-        if tip(reset, app, "Key Reset").clicked() {
-            app.key_reset();
-        }
-    }
-    let bs = app.deck.x.beat_sync;
-    let bsr = Rect::from_min_size(pos2(rx - 78.0, by - 0.5), vec2(44.0, 23.0));
-    let bresp = ui.interact(bsr, ui.id().with("beatsync"), Sense::click());
-    p.rect_filled(bsr, 2.0, if bs { BLUE.c() } else { crate::ui_feel::hl(&bresp, BTN.c(), lighten(BTN.c())) });
-    p.write(pos2(bsr.center().x, bsr.min.y + 6.75), Align2::CENTER_CENTER, if app.prefs.deck.beat_sync { "BEAT" } else { "BPM" }, caps(8.5), WHITE.c());
-    crate::deck::sync_rate_hook(app, ui, n, bsr);
-    p.write(pos2(bsr.center().x, bsr.min.y + 16.5), Align2::CENTER_CENTER, "SYNC", caps(8.5), WHITE.c());
-    if tip(bresp, app, "BEAT SYNC").clicked() {
-        app.toggle_beat_sync();
-    }
-    // MASTER: an outlined button, the outline blue on the master deck.
-    let is_master = app.px.master == n && !app.sampler_is_master();
-    let mrect = Rect::from_min_size(pos2(rx - 78.0, by + 26.0), vec2(70.0, 13.0));
-    let mresp = ui.interact(mrect, ui.id().with("master"), Sense::click());
-    p.rect_filled(mrect, 1.0, crate::ui_feel::hl(&mresp, PANEL.c(), lighten(PANEL.c())));
-    p.rect_stroke(mrect, 1.0, Stroke::new(1.0_f32, if is_master { BLUE.c() } else { gy(0xC8C8C8) }), egui::StrokeKind::Inside);
-    p.write(mrect.center(), Align2::CENTER_CENTER, "MASTER", caps(8.5), WHITE.c());
-    if tip(mresp, app, "MASTER").clicked() {
-        app.set_master();
-    }
+    crate::c_perf_title::show(app, ui, at(0.0, 0.0, w, g.hdr_h), n, dk, is_active, pos);
 
     // ---- stem part buttons (MUTE / SOLO): an 18 pt row under the overview, at the mixer's
     // side of the deck (right-aligned on the left decks, left-aligned on the right ones).

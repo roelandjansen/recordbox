@@ -24,12 +24,7 @@ static struct point from_right(const struct player_view *v, float x, float y)
 
 static void time_text(const struct player_view *v, struct point at, const char *sign, double seconds, struct color c)
 {
-	const long long tenths = player_tenths(seconds);
-	const struct panel_text style = { PANEL_FONT, 12, c };
-	char s[48];
-
-	snprintf(s, sizeof(s), "%s%02lld:%02lld.%lld", sign, tenths / 600, tenths / 10 % 60, tenths % 10);
-	panel_write(v->p, &style, at, LEFT, s, strlen(s));
+	player_time_plain(v, &(struct panel_text){ PANEL_FONT, 12, c }, at, LEFT, sign, seconds);
 }
 
 static void texts(struct player_view *v, const struct title *t, float space)

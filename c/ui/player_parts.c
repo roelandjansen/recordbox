@@ -176,6 +176,15 @@ void player_time(const struct player_view *v, struct point at, const char *sign,
 	panel_write(v->p, &small, (struct point){ r.x1, at.y + 1.4f }, left, s, strlen(s));
 }
 
+void player_time_plain(const struct player_view *v, const struct panel_text *style, struct point at, struct point align, const char *sign, double seconds)
+{
+	const long long tenths = player_tenths(seconds);
+	char s[48];
+
+	snprintf(s, sizeof(s), "%s%02lld:%02lld.%lld", sign, tenths / 600, tenths / 10 % 60, tenths % 10);
+	panel_write(v->p, style, at, align, s, strlen(s));
+}
+
 void player_long(const struct player_view *v, uint32_t id, const struct panel_text *style, struct point at, float right, const char *s, size_t length)
 {
 	const struct rect r = { at.x, at.y - 9, right, at.y + 9 };

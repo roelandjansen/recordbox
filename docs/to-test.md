@@ -27,6 +27,7 @@ What works moves to the second list.
 | Simple player | EXPORT with Simple Player, with sound: PLAY; the times run; a click on them switches the bright one; a click on the artwork unloads the track; a very long title | simple player in C |
 | Mixer | PERFORMANCE, with sound, 2 and 4 decks: the knobs, the faders and the meters; Shift while turning or pushing, for small steps; STEM with separated stems; CUE with headphones; a click on TRIM for A-GAIN, also in the vertical layouts | mixer in C |
 | Row below the mixer | PERFORMANCE, with sound: the crossfader while two decks play, also with Shift; Ctrl and a click puts it in the middle; a deck on the left, on the right and on both sides; MIX and LEVEL with headphones; the crossfader while Automix goes from one track to the next | row below the mixer in C |
+| Titles of the decks | PERFORMANCE, 2 and 4 decks: BEAT SYNC, MASTER and KEY SYNC while two tracks play; the arrows for the key, and a click between them to reset it; a click on the title or the artwork loads the selected track; the title dragged to the sampler; a long title ends in "…" and shows whole in its tip | titles in C |
 | Foot of the window while something runs | Analyse or export: the text, and "Stop Analyzing" or "Stop Exporting" | footer in C |
 | Input methods | Type accents, and Chinese or Japanese if installed, in a search field, on Wayland | fields in C |
 | Files from the file manager | Drop music files on the browser | SDL windows |

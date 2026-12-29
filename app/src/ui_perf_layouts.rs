@@ -523,36 +523,14 @@ pub(crate) fn arial_b(h: f32) -> FontId {
     caps(juce(h))
 }
 
-/// Header and overview of a deck (rekordbox's `TrackInfoView`), relative to the deck's
-/// top-left corner; `w` is the deck's width.
+/// Heights of the parts of a deck, and where its overview is, relative to the deck's
+/// top-left corner. (What the header shows: c/ui/perf_title.c.)
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct DeckGeo {
-    pub dk: Dk,
     /// Height of the grey header band.
     pub hdr_h: f32,
     /// Height of header and overview together, before the rows the preferences add.
     pub info_h: f32,
-    /// Top of the KEY SYNC / BEAT SYNC / MASTER block.
-    pub y0: f32,
-    /// Centre of the deck number.
-    pub num: Pos2,
-    pub art: Rect,
-    /// Left edge of title and artist, and their centre lines.
-    pub text_x: f32,
-    pub title_y: f32,
-    pub sub_y: f32,
-    /// JUCE font heights of the title, of artist / BPM / key and of the times.
-    pub title_f: f32,
-    pub sub_f: f32,
-    pub sub_bold: bool,
-    pub time_f: f32,
-    /// Right edge of the BPM, left edge of the key.
-    pub bpm_right: f32,
-    pub key_x: f32,
-    pub time_y: f32,
-    /// Right edges of the remaining and of the elapsed time, measured from the deck's right.
-    pub remain_r: f32,
-    pub elapsed_r: f32,
     /// Base line of the overview waveform and its full height.
     pub ov_base: f32,
     pub ov_h: f32,
@@ -561,14 +539,13 @@ pub(crate) struct DeckGeo {
 }
 
 pub(crate) fn deck_geo(d: Dk) -> DeckGeo {
-    let at = |x: f32, y: f32, s: f32| Rect::from_min_size(pos2(x, y), vec2(s, s));
     match d {
-        Dk::H2 | Dk::Simple2 => DeckGeo { dk: d, hdr_h: 54.0, info_h: 94.0, y0: 8.0, num: pos2(13.5, 13.75), art: at(25.0, 11.0, 34.0), text_x: 64.0, title_y: 19.0, sub_y: 38.0, title_f: 18.0, sub_f: 14.0, sub_bold: false, time_f: 16.0, bpm_right: 223.0, key_x: 228.0, time_y: 36.25, remain_r: 245.5, elapsed_r: 191.0, ov_base: 85.0, ov_h: 25.0, lower_h: if d == Dk::H2 { 130.0 } else { 0.0 } },
-        Dk::Simple4 => DeckGeo { dk: d, hdr_h: 54.0, info_h: 93.0, y0: 8.0, num: pos2(13.5, 13.75), art: at(25.0, 11.0, 34.0), text_x: 64.0, title_y: 19.0, sub_y: 37.0, title_f: 18.0, sub_f: 14.0, sub_bold: false, time_f: 16.0, bpm_right: 223.0, key_x: 228.0, time_y: 36.25, remain_r: 245.5, elapsed_r: 191.0, ov_base: 85.0, ov_h: 25.0, lower_h: 0.0 },
-        Dk::V2 => DeckGeo { dk: d, hdr_h: 50.0, info_h: 91.0, y0: 6.0, num: pos2(10.5, 10.75), art: at(25.0, 7.0, 34.0), text_x: 64.0, title_y: 15.0, sub_y: 36.0, title_f: 18.0, sub_f: 12.0, sub_bold: true, time_f: 16.0, bpm_right: 170.0, key_x: 175.0, time_y: 34.25, remain_r: 245.5, elapsed_r: 191.0, ov_base: 82.0, ov_h: 26.0, lower_h: 203.0 },
-        Dk::H4 => DeckGeo { dk: d, hdr_h: 42.0, info_h: 73.0, y0: 2.0, num: pos2(13.5, 13.75), art: at(25.0, 7.0, 30.0), text_x: 60.0, title_y: 14.0, sub_y: 32.0, title_f: 16.0, sub_f: 12.0, sub_bold: false, time_f: 14.0, bpm_right: 202.0, key_x: 207.0, time_y: 31.5, remain_r: 240.0, elapsed_r: 192.5, ov_base: 64.5, ov_h: 16.5, lower_h: 112.0 },
-        Dk::V4 => DeckGeo { dk: d, hdr_h: 50.0, info_h: 91.0, y0: 6.0, num: pos2(13.5, 13.75), art: at(25.0, 11.0, 30.0), text_x: 60.0, title_y: 18.0, sub_y: 36.0, title_f: 16.0, sub_f: 12.0, sub_bold: false, time_f: 14.0, bpm_right: 188.0, key_x: 193.0, time_y: 35.5, remain_r: 240.0, elapsed_r: 192.5, ov_base: 82.0, ov_h: 26.0, lower_h: 112.0 },
-        Dk::Browse => DeckGeo { dk: d, hdr_h: 54.0, info_h: 91.0, y0: 6.0, num: pos2(13.5, 13.75), art: at(25.0, 11.0, 34.0), text_x: 64.0, title_y: 19.0, sub_y: 37.0, title_f: 18.0, sub_f: 14.0, sub_bold: false, time_f: 16.0, bpm_right: 223.0, key_x: 228.0, time_y: 35.25, remain_r: 245.5, elapsed_r: 191.0, ov_base: 86.0, ov_h: 26.0, lower_h: 0.0 },
+        Dk::H2 | Dk::Simple2 => DeckGeo { hdr_h: 54.0, info_h: 94.0, ov_base: 85.0, ov_h: 25.0, lower_h: if d == Dk::H2 { 130.0 } else { 0.0 } },
+        Dk::Simple4 => DeckGeo { hdr_h: 54.0, info_h: 93.0, ov_base: 85.0, ov_h: 25.0, lower_h: 0.0 },
+        Dk::V2 => DeckGeo { hdr_h: 50.0, info_h: 91.0, ov_base: 82.0, ov_h: 26.0, lower_h: 203.0 },
+        Dk::H4 => DeckGeo { hdr_h: 42.0, info_h: 73.0, ov_base: 64.5, ov_h: 16.5, lower_h: 112.0 },
+        Dk::V4 => DeckGeo { hdr_h: 50.0, info_h: 91.0, ov_base: 82.0, ov_h: 26.0, lower_h: 112.0 },
+        Dk::Browse => DeckGeo { hdr_h: 54.0, info_h: 91.0, ov_base: 86.0, ov_h: 26.0, lower_h: 0.0 },
     }
 }
 
@@ -2005,15 +1982,16 @@ fn layout_steps(app: &App) -> Vec<(String, Pos2, Pos2)> {
     let mut v: Vec<(String, Pos2, Pos2)> = vec![];
     let click = |v: &mut Vec<(String, Pos2, Pos2)>, n: String, p: Pos2| v.push((n, p, p));
     let g = deck_geo(fr.dk);
+    let buttons = crate::c_perf_title::buttons(fr.dk);
     let extra = deck_extra(app);
     for n in 0..fr.count as usize {
         let dr = fr.decks[n];
         let right = n % 2 == 1;
         let d = n + 1;
         // Header: KEY SYNC, BEAT SYNC, MASTER, key shift up.
-        click(&mut v, format!("deck {d} MASTER"), pos2(dr.max.x - 78.0 + 35.0, dr.min.y + g.y0 + 26.0 + 6.5));
-        click(&mut v, format!("deck {d} BEAT SYNC"), pos2(dr.max.x - 78.0 + 22.0, dr.min.y + g.y0 + 11.0));
-        click(&mut v, format!("deck {d} key shift up"), pos2(dr.max.x - 102.0 + 5.0, dr.min.y + g.y0 + 32.0));
+        click(&mut v, format!("deck {d} MASTER"), pos2(dr.max.x - 78.0 + 35.0, dr.min.y + buttons + 26.0 + 6.5));
+        click(&mut v, format!("deck {d} BEAT SYNC"), pos2(dr.max.x - 78.0 + 22.0, dr.min.y + buttons + 11.0));
+        click(&mut v, format!("deck {d} key shift up"), pos2(dr.max.x - 102.0 + 5.0, dr.min.y + buttons + 32.0));
         if fr.dk.has_lower() {
             let lo = lower_geo(fr.dk, dr.width(), right);
             let pg = platter_geo(fr.dk);
