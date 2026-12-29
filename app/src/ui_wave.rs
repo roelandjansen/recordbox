@@ -9,7 +9,7 @@ mod overview;
 pub(crate) mod preview;
 use eframe::egui::Color32;
 pub(crate) use lane::Lane;
-pub(crate) use overview::overview;
+pub(crate) use overview::{small, Small};
 
 type Layers = [(f32, Color32); 3];
 const BLANK: (f32, Color32) = (0., Color32::TRANSPARENT);

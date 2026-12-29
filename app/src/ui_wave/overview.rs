@@ -2,8 +2,7 @@ use super::{Layers, BLANK};
 use crate::app::Deck;
 use crate::model::Waveform;
 use crate::theme::*;
-use crate::ui_kit::Bars;
-use eframe::egui::{Color32, ColorImage, Painter};
+use eframe::egui::{Color32, ColorImage, Context, TextureId};
 
 fn treble(v: u8) -> f32 {
     (0.5 - 0.5 * ((v as i8 as f64 / 128.) * 3.14159265).cos()) as f32 * 128.
@@ -36,31 +35,15 @@ fn stacked([l, m, h]: [u8; 3], peak: f32, height: f32) -> Layers {
     ]
 }
 
-pub(crate) fn overview(
-    p: &Painter,
-    deck: &Deck,
-    w: &Waveform,
-    mode: u8,
-    x0: f32,
-    width: f32,
-    base: f32,
-    height: f32,
-    progress: f32,
-) {
-    let n = width.max(1.) as usize;
-    let mut bars = Bars::new();
-    let mut put = |i: usize, layer: Layers| {
-        let x = x0 + i as f32 + 0.5;
-        let played = i as f32 / (n as f32) < progress;
-        for (h, c) in layer {
-            bars.column(
-                x,
-                base,
-                base - h,
-                if played { c.gamma_multiply(0.45) } else { c },
-            );
-        }
-    };
+/// What a waveform in small is drawn from, by c/ui/overview.h.
+#[derive(Clone, Debug)]
+pub(crate) enum Small {
+    Picture(TextureId),
+    /// For one that has no picture: columns 1 wide.
+    Columns(Vec<Layers>),
+}
+
+pub(crate) fn small(ctx: &Context, deck: &Deck, w: &Waveform, mode: u8, width: f32, height: f32) -> Small {
     let measured = w.measured.as_deref();
     let zoom = deck.zoom.get();
     let src = if mode >= 2 {
@@ -78,38 +61,33 @@ pub(crate) fn overview(
             .map(|c| Source::Colour(c, mode))
     };
     if let Some(src) = src {
-        paint(p, src, x0, width, base, height, progress);
-        return;
-    } else {
-        let cols = w.columns(n);
-        if mode >= 2 {
-            let values: Vec<_> = cols
-                .iter()
-                .map(crate::export::anlz::three_band_overview)
-                .collect();
-            let peak = band_peak(&values);
-            for (i, v) in values.into_iter().enumerate() {
-                put(i, stacked(v, peak, height));
-            }
-        } else {
-            let top = cols
-                .iter()
-                .map(|c| {
-                    let d = Waveform::disp(c);
-                    d[0].max(d[1])
-                })
-                .max()
-                .unwrap_or(255)
-                .max(1) as f32;
-            let norm = (255. / top).min(4.);
-            for (i, c) in cols.iter().enumerate() {
-                let v = Waveform::disp(c).map(|v| (v as f32 * norm).min(255.) as u8);
-                let (h, c) = crate::ui_player::wave_bars(mode, v)[0];
-                put(i, [(h * height, c), BLANK, BLANK]);
-            }
-        }
+        return Small::Picture(picture(ctx, src));
     }
-    bars.paint(p);
+    let cols = w.columns(width.max(1.) as usize);
+    if mode >= 2 {
+        let values: Vec<_> = cols
+            .iter()
+            .map(crate::export::anlz::three_band_overview)
+            .collect();
+        let peak = band_peak(&values);
+        return Small::Columns(values.into_iter().map(|v| stacked(v, peak, height)).collect());
+    }
+    let top = cols
+        .iter()
+        .map(|c| {
+            let d = Waveform::disp(c);
+            d[0].max(d[1])
+        })
+        .max()
+        .unwrap_or(255)
+        .max(1) as f32;
+    let norm = (255. / top).min(4.);
+    let column = |c: &[u8; 8]| {
+        let v = Waveform::disp(c).map(|v| (v as f32 * norm).min(255.) as u8);
+        let (h, c) = crate::ui_player::wave_bars(mode, v)[0];
+        [(h * height, c), BLANK, BLANK]
+    };
+    Small::Columns(cols.iter().map(column).collect())
 }
 
 // WidgetLoudView prepares its overview as a 1200 by 25 image. Rasterise
@@ -152,54 +130,32 @@ enum Source<'a> {
     Colour(&'a [[u8; 6]], u8),
 }
 
-fn paint(p: &Painter, src: Source<'_>, x0: f32, width: f32, base: f32, height: f32, progress: f32) {
-    use eframe::egui::{pos2, Rect, TextureHandle, TextureOptions};
+fn picture(ctx: &Context, src: Source<'_>) -> TextureId {
+    use eframe::egui::{TextureHandle, TextureOptions};
     use std::hash::{DefaultHasher, Hash, Hasher};
     thread_local! {
         static CACHE: std::cell::RefCell<Vec<(u64,TextureHandle)>>=Default::default();
     }
     let mut hash = DefaultHasher::new();
     src.hash(&mut hash);
-    let y = base - height;
-    let rect = Rect::from_min_max(pos2(x0, y), pos2(x0 + width, base + height / 24.));
-    if !p.clip_rect().intersects(rect) {
-        return;
-    }
     let key = hash.finish();
-    let texture = CACHE.with(|cell| {
+    CACHE.with(|cell| {
         let mut cache = cell.borrow_mut();
         if let Some((_, texture)) = cache.iter().find(|e| e.0 == key) {
-            return texture.clone();
+            return texture.id();
         }
         let image = match src {
             Source::Bands(src) => band_image(src),
             Source::Colour(src, mode) => colour_image(src, mode),
         };
-        let options = TextureOptions::LINEAR;
-        let texture = p.ctx().load_texture("overview", image, options);
+        let texture = ctx.load_texture("overview", image, TextureOptions::LINEAR);
         if cache.len() >= 8 {
             drop(cache.remove(0));
         }
-        cache.push((key, texture.clone()));
-        texture
-    });
-    let mut left = rect;
-    left.max.x = x0 + width * progress.clamp(0., 1.);
-    let mut right = rect;
-    right.min.x = left.max.x;
-    for (part, tint) in [
-        (left, Color32::WHITE.gamma_multiply(0.45)),
-        (right, Color32::WHITE),
-    ] {
-        if part.width() > 0. {
-            p.with_clip_rect(part).image(
-                texture.id(),
-                rect,
-                Rect::from_min_max(pos2(0., 0.), pos2(1., 1.)),
-                tint,
-            );
-        }
-    }
+        let id = texture.id();
+        cache.push((key, texture));
+        id
+    })
 }
 
 // WidgetLoudView::createWholeImage uses the white (high-frequency) part

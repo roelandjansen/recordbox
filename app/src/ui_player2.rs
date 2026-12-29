@@ -11,7 +11,7 @@ use crate::c_menu::Items;
 use crate::app::*;
 use crate::player_ext::{beats_text, JUMP_BARS, JUMP_BEATS, LOOP_SIZES};
 use crate::theme::*;
-use crate::ui_player::{draw_detail_at, draw_overview, DetailMode};
+use crate::ui_player::{draw_detail_at, DetailMode};
 use eframe::egui;
 use egui::{pos2, Rect, Stroke, Ui};
 
@@ -312,7 +312,7 @@ fn deck_rows(app: &mut App, ui: &mut Ui, g: &TwoGeom, rows: &DeckRows, n: u8, is
 
     // ---- overview
     let ov = Rect::from_min_max(pos2(mx0 + 11.5, t + rows.overview), pos2(mx1 - 9.0, t + rows.overview + 33.0));
-    draw_overview(app, ui, ov, pos);
+    crate::c_overview::show(app, ui, ov, pos);
 
     // ---- enlarged waveform (this deck's half of the shared area)
     let wr = Rect::from_min_max(pos2(mx0, t + rows.wave.0), pos2(mx1, t + rows.wave.1));
@@ -347,7 +347,7 @@ pub fn simple_player(app: &mut App, ui: &mut Ui) {
     let main = Rect::from_min_max(pos2(l + 80.0, t), pos2(r - 212.0, full.max.y));
     // Overview: base line 47 pt below the top.
     // (Base line at 76 pt in reference 07: one point under the 1 Player's proportion.)
-    draw_overview(app, ui, Rect::from_min_max(pos2(l + 128.0, t + 18.0), pos2(crate::ui_player::sx(main, 1290.0), t + 51.0)), pos);
+    crate::c_overview::show(app, ui, Rect::from_min_max(pos2(l + 128.0, t + 18.0), pos2(crate::ui_player::sx(main, 1290.0), t + 51.0)), pos);
     // The INFO sheet.
     let sheet = Rect::from_min_max(pos2(r - 201.0, t + 6.0), pos2(r - 11.0, t + 54.0));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(sheet).id_salt("simpleinfo"));

@@ -15,7 +15,7 @@
 #define PANEL_COLORS 0u
 #define PANEL_LETTERS 1u
 
-#define PANEL_PARTS 64
+#define PANEL_PARTS 192
 
 enum panel_font {
 	PANEL_FONT,			// of the browser
