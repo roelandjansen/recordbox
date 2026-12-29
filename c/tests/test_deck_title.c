@@ -17,7 +17,7 @@ static int family;
 // `x` is from the right.
 static uint32_t show(const struct deck_title *t, float x, float y, struct seen *s)
 {
-	struct panel p = { .text = text, .scale = 1.5f, .families = { family, family }, .host = { s, react, tip, ease, mouse_in, wrote } };
+	struct panel p = { .text = text, .scale = 1.5f, .families = { family, family }, .host = { s, react, tip, ease, mouse_in, wrote, glide, slide } };
 	uint32_t clicked;
 
 	s->click = (struct point){ area.x1 - x, area.y0 + y };

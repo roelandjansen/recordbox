@@ -93,3 +93,11 @@ void player_artwork(struct player_view *v, uint32_t id, struct rect r, bool load
 
 // Three controls, from `first` on: in, back, out. `back` is what is behind them, 76 high, and `x` the middle of the buttons.
 void player_zoom(struct player_view *v, uint32_t first, struct rect back, float x);
+
+//
+// Knobs
+//
+
+// 20 across; it is dragged up and down, all of its way in 150 points. The value is from 0 to 1, and `rest` after a double
+// click. Returns whether the user changed it.
+bool player_knob(struct player_view *v, uint32_t id, struct point at, float rest, struct color pointer, float *value);

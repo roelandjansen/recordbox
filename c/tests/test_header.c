@@ -16,7 +16,7 @@ static int family;
 // Shows it once. The parts are checked, and forgotten.
 static struct header_use show(const struct header *h, struct point mouse, const struct panel_use *use, struct seen *s)
 {
-	struct panel p = { .text = text, .scale = 1.5f, .families = { family, family }, .host = { s, react, tip, ease, mouse_in, wrote } };
+	struct panel p = { .text = text, .scale = 1.5f, .families = { family, family }, .host = { s, react, tip, ease, mouse_in, wrote, glide, slide } };
 	const struct rect r = { 0, 25, WIDTH, 53 };
 	struct header_use done;
 

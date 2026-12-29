@@ -333,6 +333,11 @@ pub fn fader_fine(ui: &Ui, resp: &Response, value: f32, travel: f32, along: f32)
     Some((v0 + (along - a0) / travel.max(1.0) * 0.1).clamp(0.0, 1.0))
 }
 
+/// For the controls of C, see c/ui/panel.h.
+pub fn glide(id: Id, v: f32, far: f32) -> f32 {
+    motion::glide(id.with("feel_v"), v, far, motion::GLIDE, Kind::Move)
+}
+
 /// The value a knob is drawn at: exact while dragged (and for small external steps such as
 /// a MIDI knob's), gliding for a double-click reset or a jump from elsewhere (a label click
 /// that kills the band).

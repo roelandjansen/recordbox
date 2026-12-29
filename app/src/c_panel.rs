@@ -30,6 +30,7 @@ struct Use {
     double_clicked: bool,
     dragged: bool,
     let_go: bool,
+    fine: bool,
     has_at: bool,
     at: Point,
     moved: Point,
@@ -46,6 +47,8 @@ struct RawHost {
     ease: extern "C" fn(*mut c_void, u32, u32, bool) -> f32,
     mouse_in: extern "C" fn(*mut c_void, Area) -> bool,
     wrote: Option<extern "C" fn(*mut c_void, Area, Color32, *const u8, usize)>,
+    glide: extern "C" fn(*mut c_void, u32, f32, f32) -> f32,
+    slide: extern "C" fn(*mut c_void, u32, Area, f32, f32, bool, *mut f32) -> bool,
 }
 
 /// struct panel.
@@ -119,6 +122,7 @@ extern "C" fn react(data: *mut c_void, id: u32, a: Area, senses: u32) -> Use {
         double_clicked: r.double_clicked(),
         dragged: r.dragged(),
         let_go: r.drag_stopped(),
+        fine: crate::motion::extras() && h.ui.input(|i| i.modifiers.shift),
         has_at: at.is_some(),
         at: at.map_or(Point { x: 0.0, y: 0.0 }, |p| Point { x: p.x, y: p.y }),
         moved: Point { x: moved.x, y: moved.y },
@@ -145,6 +149,23 @@ extern "C" fn ease(data: *mut c_void, id: u32, how: u32, on: bool) -> f32 {
 
 extern "C" fn mouse_in(data: *mut c_void, a: Area) -> bool {
     unsafe { host(data) }.ui.rect_contains_pointer(rect(a))
+}
+
+extern "C" fn glide(data: *mut c_void, id: u32, value: f32, far: f32) -> f32 {
+    crate::ui_feel::glide(unsafe { host(data) }.id.with(id), value, far)
+}
+
+/// For a fader that `react` was called for. SAFETY: `value` is one of C, which waits.
+extern "C" fn slide(data: *mut c_void, id: u32, a: Area, from: f32, to: f32, across: bool, value: *mut f32) -> bool {
+    let h = unsafe { host(data) };
+    let Some(r) = h.controls.iter().rev().find(|c| c.0 == id).map(|c| &c.1) else { return false };
+    // (This also covers a quick click or drag whose events are all in one picture.)
+    let Some(at) = crate::ui_kit::slider_pos(h.ui, r, rect(a)) else { return false };
+    let at = if across { at.x } else { at.y };
+    let along = if to < from { -at } else { at };
+    let value = unsafe { &mut *value };
+    *value = crate::ui_feel::fader_fine(h.ui, r, *value, (to - from).abs(), along).unwrap_or(((at - from) / (to - from)).clamp(0.0, 1.0));
+    true
 }
 
 extern "C" fn wrote(data: *mut c_void, a: Area, color: Color32, s: *const u8, length: usize) {
@@ -175,7 +196,7 @@ pub(crate) fn show_in<R>(ui: &Ui, id: Id, place: Rect, pictures: &Pictures, draw
             scale: ctx.pixels_per_point(),
             light: crate::theme::is_light(),
             families,
-            host: RawHost { data: (&raw mut h).cast(), react, tip, ease, mouse_in, wrote: crate::contrast::wanted().then_some(wrote) },
+            host: RawHost { data: (&raw mut h).cast(), react, tip, ease, mouse_in, wrote: crate::contrast::wanted().then_some(wrote), glide, slide },
             mesh: RawMesh::default(),
             parts: [Part { picture: 0, start: 0 }; PARTS],
             part_count: 0,
