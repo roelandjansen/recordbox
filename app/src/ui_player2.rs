@@ -9,10 +9,9 @@ use crate::c_label::{Label, Labels};
 use crate::c_button::{Button, Buttons};
 use crate::c_menu::Items;
 use crate::app::*;
-use crate::model::*;
 use crate::player_ext::{beats_text, JUMP_BARS, JUMP_BEATS, LOOP_SIZES};
 use crate::theme::*;
-use crate::ui_player::{draw_detail_at, draw_note_icon, draw_overview, tip, DetailMode};
+use crate::ui_player::{draw_detail_at, draw_overview, tip, DetailMode};
 use eframe::egui;
 use egui::{pos2, vec2, Pos2, Rect, Sense, Stroke, Ui};
 
@@ -221,33 +220,6 @@ pub(crate) fn cue_play(app: &mut App, ui: &mut Ui, cue_c: Pos2, play_c: Pos2, ra
     crate::ui_feel::round_face(&p, play_c, dia, playing, true, &pr, false);
     if tip(pr, app, "Play/Pause").clicked() {
         app.play_pause_synced();
-    }
-}
-
-/// Artwork tile; a click unloads the track.
-pub(crate) fn artwork(app: &mut App, ui: &mut Ui, art: Rect, track: &Option<Track>) {
-    let p = ui.painter().clone();
-    match track {
-        Some(t) => {
-            if let Some(tex) = crate::ui_feel::list_artwork(app, &t.artwork) {
-                p.image(tex.id(), crate::ui_player::fit_rect(art, tex.size_vec2()), Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), crate::ui_feel::art_tint(&t.artwork));
-            } else {
-                p.rect_filled(art, 0.0, gy(0x141414));
-                draw_note_icon(&p.with_clip_rect(art), art);
-            }
-            let ar = ui.interact(art, ui.id().with("artwork"), Sense::click());
-            if tip(ar, app, "Artwork:\nClick it to unload the track.").clicked() {
-                app.unload_track();
-            }
-        }
-        None => {
-            // Empty deck: a dark tile with a grey disc and hub, soft at the edges.
-            p.rect_filled(art, 0.0, gy(0x0F0F0F));
-            let k = art.height().min(art.width()) / 48.0;
-            for (rad, col) in [(21.5, 0x141414), (21.0, 0x181818), (20.5, 0x1D1D1D), (19.5, 0x1E1E1E), (6.5, 0x191919), (6.0, 0x141414), (5.5, 0x0F0F0F)] {
-                p.circle_filled(art.center(), rad * k, Tc(hex(col), hex(if rad > 10.0 { 0xF0F0F0 } else { 0xFFFFFF })).c());
-            }
-        }
     }
 }
 

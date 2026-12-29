@@ -67,11 +67,11 @@ static void test_clicks(void)
 {
 	struct strip_stems g = { .loaded = true, .status = "" };
 
-	for (uint32_t i = 0; i < STRIP_STEM_COUNT; i++)
+	for (uint32_t i = 0; i < STEM_COUNT; i++)
 		CHECK(clicked(&g, 474 + 50 * (float)i) == STRIP_STEMS_PART + i);
 	CHECK(clicked(&g, 370) == STRIP_STEMS_EXPORT && clicked(&g, 1150) == STRIP_STEMS_SEPARATE && clicked(&g, 1222) == STRIP_STEMS_BACK);
 	g.no_bass = true;
-	CHECK(clicked(&g, 574) == STRIP_STEMS_PART + STRIP_DRUMS && clicked(&g, 624) == 0);
+	CHECK(clicked(&g, 574) == STRIP_STEMS_PART + STEM_DRUMS && clicked(&g, 624) == 0);
 	g.busy = true;
 	CHECK(clicked(&g, 1165) == STRIP_STEMS_STOP && clicked(&g, 1115) == 0);
 	g.busy = false;

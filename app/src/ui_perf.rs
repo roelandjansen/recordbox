@@ -7,17 +7,15 @@
 //! platter panel, button and font sizes). Positions below are in points from the top-left of
 //! the player area (just under the 28 pt top bar).
 
-use crate::c_bar::Bars;
 use crate::c_label::Labels;
 use crate::c_field::TextField;
 use crate::c_tip::Tips;
-use crate::c_menu::{Items, RightMenu};
+use crate::c_menu::RightMenu;
 use crate::app::*;
 use crate::c_text::Texts;
-use crate::model::*;
 use crate::theme::*;
 use crate::ui_perf_layouts as lay;
-use crate::ui_player::{lighten, press_fired, split_time, tip};
+use crate::ui_player::{lighten, press_fired, tip};
 use eframe::egui;
 use egui::{pos2, vec2, Align2, Color32, FontId, Pos2, Rect, Sense, Stroke, Ui};
 
@@ -36,7 +34,6 @@ pub const PHRASE_ROW: f32 = 6.0;
 /// Deck panels: 0x03000061 (`PlayerPanelL::paint` 0x102282eb4 in PERFORMANCE) D #1E1E1E L #F0F0F0.
 const PANEL: Tc = tc(0x1E1E1E, 0xF0F0F0);
 const PAD: Tc = gr(0x141414);
-const PART: [(&str, usize, Color32); 4] = [("VOCAL", 3, Color32::from_rgb(0x02, 0xDA, 0x0C)), ("INST", 2, Color32::from_rgb(0xDA, 0x1B, 0x02)), ("BASS", 1, Color32::from_rgb(0xD2, 0x00, 0x90)), ("DRUMS", 0, Color32::from_rgb(0x46, 0x55, 0xFF))];
 
 pub fn performance(app: &mut App, ui: &mut Ui) {
     // (Once: the per-deck Q and BEAT SYNC rekordbox keeps, deck.rs.)
@@ -130,10 +127,8 @@ fn flat(ui: &mut Ui, r: Rect, id: &str, label: &str, size: f32, fill: Color32, t
 pub(crate) fn deck(app: &mut App, ui: &mut Ui, r: Rect, n: u8, is_active: bool, stems_row: f32, c4: bool) {
     let p = ui.painter().clone();
     let (x0, y0, w) = (r.min.x, r.min.y, r.width());
-    let rx = r.max.x;
     let at = |x: f32, y: f32, w: f32, h: f32| Rect::from_min_size(pos2(x0 + x, y0 + y), vec2(w, h));
     let pos = crate::ui_feel::shown_pos(app);
-    let loaded = app.deck.track.is_some();
     let dk = lay::dk(c4);
     let g = lay::deck_geo(dk);
     // Rows the View preferences add to the overview: vocal (above it) and phrase (under it).
@@ -153,31 +148,10 @@ pub(crate) fn deck(app: &mut App, ui: &mut Ui, r: Rect, n: u8, is_active: bool, 
     app.px.sampler.deck_rects[(n as usize).min(3)] = r;
     crate::c_perf_title::show(app, ui, at(0.0, 0.0, w, g.hdr_h), n, dk, is_active, pos);
 
-    // ---- stem part buttons (MUTE / SOLO): an 18 pt row under the overview, at the mixer's
-    // side of the deck (right-aligned on the left decks, left-aligned on the right ones).
+    // ---- stem part buttons (MUTE / SOLO): an 18 pt row under the overview
     let right = n % 2 == 1;
     if stems_row > 0.0 {
-        let sy = y0 + info_h + 3.0;
-        p.rect_filled(Rect::from_min_size(pos2(x0, sy), vec2(w, 18.0)), 0.0, PANEL);
-        let on = app.player.state.lock().stem_on;
-        let three = app.prefs.stem_parts == 3;
-        let parts: Vec<(&str, Vec<usize>, Color32)> = PART.iter().filter(|x| !(three && x.0 == "BASS")).map(|x| (x.0, if three && x.0 == "INST" { vec![2, 1] } else { vec![x.1] }, x.2)).collect();
-        let mut bx = if right { x0 + 46.0 } else { rx - 5.0 - parts.len() as f32 * 50.0 + 5.0 };
-        p.write(pos2(bx - 27.0, sy + 9.0), Align2::CENTER_CENTER, if app.prefs.stem_solo { "SOLO" } else { "MUTE" }, lay::arial(11.0), gy(0x8C8C8C));
-        for (i, (label, srcs, col)) in parts.iter().enumerate() {
-            let br = Rect::from_min_size(pos2(bx, sy + 1.0), vec2(45.0, 16.0));
-            let resp = ui.interact(br, ui.id().with(("part", i)), Sense::click());
-            let lit = srcs.iter().all(|s| on[*s]);
-            p.rect_filled(br, 1.0, crate::ui_feel::hl(&resp, gy(0x0F0F0F), gy(0x1E1E1E)));
-            if lit {
-                p.rect_stroke(br, 1.0, Stroke::new(1.0_f32, *col), egui::StrokeKind::Inside);
-            }
-            p.write(br.center(), Align2::CENTER_CENTER, *label, lay::arial(11.0), if lit { *col } else { gy(0x8C8C8C) });
-            if resp.tip(format!("STEM MUTE ({label}):\nThe {label} Stem is output when set to on. The {label} Stem is muted when set to off.")).clicked() && loaded {
-                crate::prefs_ext::stem_part_click(app, srcs);
-            }
-            bx += 50.0;
-        }
+        crate::c_perf_deck::stems(app, ui, at(0.0, info_h + 3.0, w, 18.0), right);
     }
     if !dk.has_lower() {
         return;
@@ -191,7 +165,7 @@ pub(crate) fn deck(app: &mut App, ui: &mut Ui, r: Rect, n: u8, is_active: bool, 
     let o = pos2(x0, ly);
     // Tab column: the pad view's mark and the grid view's.
     let grid_on = app.deck.x.dk.grid_tab;
-    if let Some(g) = lay::tab_column(ui, Rect::from_min_size(pos2(x0 + lo.tabs_x, ly), vec2(28.0, g.lower_h)), grid_on) {
+    if let Some(g) = crate::c_perf_deck::tabs(ui, Rect::from_min_size(pos2(x0 + lo.tabs_x, ly), vec2(28.0, g.lower_h)), grid_on) {
         app.deck.x.dk.grid_tab = g;
     }
     if grid_on {
@@ -218,71 +192,12 @@ pub(crate) fn pads(app: &mut App, ui: &mut Ui, r: Rect, n: u8, c4: bool) {
         return;
     }
     let p = ui.painter().clone();
-    let loaded = app.deck.track.is_some();
-    let mode = match app.px.pad_mode[n as usize] {
-        1 if !app.prefs.show_stems => 0,
-        m => m,
-    };
+    let mode = app.px.pad_mode[n as usize];
     let page = app.deck.x.pad_page.min(1);
-    // Where the eight pads are (two columns of four, or one column of eight in 2Deck
-    // Vertical; the STEMS pads have their own pitch): `ui_perf_layouts::PadGrid`.
-    let pg = lay::pad_grid(lay::dk(c4), r, mode == 1);
+    let pg = lay::pad_grid(lay::dk(c4), r);
     let pad = |c: usize, row: usize| pg.pad(c, row);
     if mode == 1 {
-        // STEMS: the parts on the left (sounding = outlined), their FX switches on the right.
-        let on = app.player.state.lock().stem_on;
-        let three = app.prefs.stem_parts == 3;
-        for (row, (label, src, col)) in PART.iter().enumerate() {
-            let enabled = !(three && *label == "BASS");
-            let srcs: Vec<usize> = if three && *label == "INST" { vec![2, 1] } else { vec![*src] };
-            let lit = srcs.iter().all(|s| on[*s]);
-            for c in 0..2 {
-                let pr = pad(c, row);
-                let resp = ui.interact(pr, ui.id().with(("stempad", c, row)), Sense::click());
-                let active = if c == 0 { lit } else { app.px.stem_fx[row] };
-                p.rect_filled(pr, 0.0, crate::ui_feel::hl_if(&resp, enabled, gy(0x0A0A0A), gy(0x1A1A1A)));
-                if active && enabled {
-                    p.rect_stroke(pr, 0.0, Stroke::new(1.0_f32, BLUE), egui::StrokeKind::Inside);
-                }
-                let a = if enabled && loaded { 1.0 } else { 0.5 };
-                p.rect_filled(Rect::from_min_size(pos2(pr.min.x + 3.0, pr.center().y - 4.0), vec2(8.0, 8.0)), 0.0, col.gamma_multiply(a));
-                let text = if c == 0 { label.to_string() } else { format!("FX {label}") };
-                p.write(pos2(pr.min.x + 15.0, pr.center().y), Align2::LEFT_CENTER, text, FontId::proportional(11.5), if !enabled || !loaded { OFF.c() } else if active { hex(0x3C8CFF) } else { WHITE.c() });
-                if c == 0 {
-                    if press_fired(ui, &resp) && enabled && loaded {
-                        crate::prefs_ext::stem_part_click(app, &srcs);
-                    }
-                } else if resp.tip(format!("STEM FX ({label}):\nSet when applying effects to the {label} Stem.\n(recordbox has no effects yet: the switch is kept but does nothing.)")).clicked() && enabled {
-                    app.px.stem_fx[row] = !app.px.stem_fx[row];
-                }
-            }
-        }
-    } else if mode == 2 {
-        // BEAT JUMP: one cell per length, back on its left and forward on its right. Page 1:
-        // 1 to 128 beats (the lengths rekordbox's pads default to); page 2: 1/8 to 1/2.
-        let lens: [f64; 8] = if page == 0 { [1.0, 2.0, 4.0, 8.0, 16.0, 32.0, 64.0, 128.0] } else { [0.125, 0.25, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0] };
-        for (i, b) in lens.iter().enumerate() {
-            let pr = pad(i / 4, i % 4);
-            p.rect_filled(pr, 0.0, gy(0x161616));
-            if *b <= 0.0 {
-                continue;
-            }
-            p.write(pr.center(), Align2::CENTER_CENTER, crate::player_ext::beats_text(*b), bold(10.5), if loaded { WHITE.c() } else { OFF.c() });
-            for (dir, x) in [(-1.0, pr.min.x), (1.0, pr.max.x - 30.0)] {
-                let br = Rect::from_min_size(pos2(x, pr.min.y), vec2(30.0, pr.height()));
-                let resp = ui.interact(br, ui.id().with(("bjpad", i, dir as i32)), Sense::click());
-                p.rect_filled(br, 0.0, crate::ui_feel::hl_if(&resp, loaded, BTN.c(), lighten(BTN.c())));
-                let col = if loaded { WHITE } else { OFF };
-                if dir < 0.0 {
-                    crate::icons_player::chevron_left(&p, br.center(), 1.1, col.c());
-                } else {
-                    crate::icons_player::chevron_right(&p, br.center(), 1.1, col.c());
-                }
-                if press_fired(ui, &resp) && loaded {
-                    app.beat_jump(dir * *b);
-                }
-            }
-        }
+        crate::c_perf_deck::pads(app, ui, r, lay::dk(c4));
     } else if mode == crate::ui_padfx::PAD_FX {
         let (sy, sh) = if c4 { (81.0, 15.0) } else { (91.5, 17.0) };
         let strip = Rect::from_min_max(pos2(r.min.x + if n % 2 == 0 { 76.0 } else { 0.0 }, r.min.y + sy), pos2(r.max.x - if n % 2 == 0 { 0.0 } else { 76.0 }, r.min.y + sy + sh));
@@ -374,143 +289,8 @@ pub(crate) fn pads(app: &mut App, ui: &mut Ui, r: Rect, n: u8, c4: bool) {
                 }
             });
         }
-    } else if mode == 3 {
-        // BEAT LOOP: the 16 lengths, 1/64 to 2 beats on the first page and 4 to 512 on the
-        // second; the running loop's length is lit, and pressing it again ends the loop.
-        let cur = app.loop_active().map(|(a, b)| (b - a) / app.beat_len().max(1e-9));
-        for i in 0..8usize {
-            let b = crate::player_ext::LOOP_SIZES[i + 8 * page as usize];
-            let pr = pad(i / 4, i % 4);
-            let resp = ui.interact(pr, ui.id().with(("blpad", i)), Sense::click());
-            let lit = cur.map(|c| (c / b - 1.0).abs() < 0.02).unwrap_or(false);
-            p.rect_filled(pr, 0.0, if lit { LOOP } else { crate::ui_feel::hl_if(&resp, loaded, gy(0x161616), gy(0x1E1E1E)) });
-            p.write(pr.center(), Align2::CENTER_CENTER, crate::player_ext::beats_text(b), bold(10.5), if loaded { WHITE.c() } else { OFF.c() });
-            if press_fired(ui, &resp) && loaded {
-                if lit {
-                    app.loop_exit();
-                } else {
-                    app.prefs.loop_beats = b;
-                    app.auto_loop(b);
-                }
-            }
-        }
-    } else {
-        // HOT CUE: A-D on the left, E-H on the right; the second page has I-P.
-        for slot in (8 * page as usize)..(8 * page as usize + 8) {
-            let pr = pad((slot % 8) / 4, slot % 4);
-            let resp = ui.interact(pr, ui.id().with(("hotpad", slot)), Sense::click());
-            let cue = app.deck.cues.iter().find(|c| c.kind == CueKind::Hot && c.slot == slot as i32).cloned();
-            let letter = ((b'A' + slot as u8) as char).to_string();
-            match &cue {
-                Some(c) => {
-                    let col = hotcue_color(c.color);
-                    p.rect_filled(pr, 0.0, crate::ui_feel::hl(&resp, col, lighten(col)));
-                    p.write(pos2(pr.min.x + 9.0, pr.center().y), Align2::LEFT_CENTER, letter, bold(10.5), gy(0xF4F4F4));
-                    let (m, f) = split_time(c.start);
-                    p.with_clip_rect(pr).write(pos2(pr.min.x + 26.0, pr.center().y), Align2::LEFT_CENTER, if c.comment.is_empty() { format!("{m}.{f}") } else { c.comment.clone() }, FontId::proportional(10.5), gy(0xF4F4F4));
-                }
-                None => {
-                    p.rect_filled(pr, 0.0, crate::ui_feel::hl_if(&resp, loaded, gy(0x0F0F0F), gy(0x1E1E1E)));
-                    p.write(pos2(pr.min.x + 10.0, pr.center().y), Align2::LEFT_CENTER, letter, lay::arial(13.0), gy(0x6E6E6E));
-                }
-            }
-            if press_fired(ui, &resp) && loaded {
-                app.hot_cue_down(slot as i32);
-            }
-            let held = app.deck.hot_preview.is_some() || app.player.state.lock().slip_hold;
-            if held && !ui.input(|i| i.pointer.any_down()) && !app.midi.pad_held(n) && !crate::keycmd::holding(n) {
-                app.hot_cue_up();
-            }
-            if let Some(c) = cue {
-                resp.right_menu(|ui| crate::ui_player::hot_cue_menu(app, ui, &c));
-            }
-        }
     }
-    if crate::ui_pads::pull_down(app, ui, r, n, c4) {
-        return;
-    }
-    // (2Deck Vertical shows 160 pt of the pad list: the eighth pad is cut off.)
-    if pg.cols == 1 && mode != 1 {
-        p.rect_filled(Rect::from_min_max(pos2(r.min.x, r.min.y + 160.0), pos2(r.max.x, r.min.y + 163.0)), 0.0, PANEL);
-        p.rect_filled(pg.scroll_bar(0).0.shrink2(vec2(0.5, 0.0)), 0.0, gy(0x323232));
-    }
-    // Pad mode pull-down (deck 1 at the left under the pads, deck 2 at the right).
-    let label = match mode {
-        1 => "STEMS",
-        2 => "BEAT JUMP",
-        3 => "BEAT LOOP",
-        PAD_SAMPLER => "SAMPLER",
-        PAD_SEQ_CALL => "SEQ. CALL",
-        crate::ui_padfx::PAD_FX => "PAD FX",
-        _ => "HOT CUE",
-    };
-    // (The pull-down is as wide as its label: 58.5 pt for STEMS, 68 pt for HOT CUE.)
-    let mw = (p.measure(label.to_string(), caps(8.5), WHITE.c()).size().x + 30.0).round();
-    let mr = pg.mode_rect(n % 2 == 1, mw);
-    let resp = ui.interact(mr, ui.id().with("padmode"), Sense::click());
-    p.rect_filled(mr, 2.0, crate::ui_feel::hl(&resp, BTN.c(), lighten(BTN.c())));
-    p.write(pos2(mr.min.x + 5.0, mr.center().y), Align2::LEFT_CENTER, label, caps(8.5), WHITE.c());
-    crate::c_marks::arrow_down(&p, pos2(mr.max.x - 9.0, mr.center().y + 0.5), 1.0, WHITE.c());
-    let stems_on = app.prefs.show_stems;
-    crate::ui_browser::dropdown(ui, &resp, "padmodepop", |ui| {
-        if ui.item_on(mode == 0, "HOT CUE").clicked() {
-            app.px.pad_mode[n as usize] = 0;
-            crate::c_list::close(ui.ctx());
-        }
-        if ui.item_on_if(stems_on, mode == 1, "STEMS").tip_disabled("Enable the STEMS Function in Preferences > Extensions > STEMS.").clicked() {
-            app.px.pad_mode[n as usize] = 1;
-            crate::c_list::close(ui.ctx());
-        }
-        for (m, name) in [(2u8, "BEAT JUMP"), (3, "BEAT LOOP")] {
-            if ui.item_on(mode == m, name).clicked() {
-                app.px.pad_mode[n as usize] = m;
-                crate::c_list::close(ui.ctx());
-            }
-        }
-        if ui.item_on(mode == PAD_SEQ_CALL, "SEQ. CALL").clicked() {
-            app.px.pad_mode[n as usize] = PAD_SEQ_CALL;
-            crate::c_list::close(ui.ctx());
-        }
-        if ui.item_on(mode == crate::ui_padfx::PAD_FX, "PAD FX").clicked() {
-            app.px.pad_mode[n as usize] = crate::ui_padfx::PAD_FX;
-            crate::c_list::close(ui.ctx());
-        }
-        for name in ["SLICER", "KEYBOARD", "KEY SHIFT", "ACT. CENSR", "MEMORY CUE"] {
-            ui.item_on_if(false, false, name).tip_disabled("Not built in recordbox yet.");
-        }
-        // (In rekordbox SAMPLER is a pad mode of the controllers only; recordbox has no
-        // controller pads yet, so it is offered here.)
-        ui.line();
-        if ui.item_on(mode == PAD_SAMPLER, "SAMPLER").clicked() {
-            app.px.pad_mode[n as usize] = PAD_SAMPLER;
-            crate::c_list::close(ui.ctx());
-        }
-    });
-    // The second page (HOT CUE: I-P; BEAT JUMP and BEAT LOOP: their second page): rekordbox
-    // scrolls the pads, with a 3 pt bar under them (beside them in 2Deck Vertical) whose
-    // handle covers the half showing. A click on the bar's other half, or a drag, changes it.
-    if mode != 1 && mode != PAD_SEQ_CALL && mode != crate::ui_padfx::PAD_FX {
-        let (track, thumb) = pg.scroll_bar(page);
-        let resp = ui.interact(track.expand(3.0), ui.id().with("padpage"), Sense::click_and_drag());
-        if pg.cols == 2 {
-            p.rect_filled(Rect::from_min_max(pos2(track.min.x, track.max.y - 1.0), track.max), 0.0, gy(0x323232));
-        }
-        p.rect_filled(thumb, 0.0, crate::ui_feel::hot_col(&resp, gy(0x555555), gy(0x787878)));
-        if let Some(pp) = resp.interact_pointer_pos().filter(|_| resp.clicked() || resp.dragged()) {
-            let second = if track.width() > track.height() { pp.x > track.center().x } else { pp.y > track.center().y };
-            app.deck.x.pad_page = second as u8;
-        }
-        let _ = resp.tip(match (mode, page) {
-            (2, 0) => "1 - 128",
-            (2, _) => "1/8 - 1/2",
-            (3, 0) => "1/64 - 2",
-            (3, _) => "4 - 512",
-            (PAD_SAMPLER, 0) => "1 - 8",
-            (PAD_SAMPLER, _) => "9 - 16",
-            (_, 0) => "A - H",
-            _ => "I - P",
-        });
-    }
+    crate::ui_pads::pull_down(app, ui, r, n, c4);
 }
 
 /// Loop size with halve / double, and AU (auto beat loop) or MA (manual: IN, OUT, RELOOP/EXIT).

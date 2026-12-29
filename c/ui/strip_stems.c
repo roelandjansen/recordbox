@@ -20,41 +20,16 @@ static void button(struct player_view *v, uint32_t id, struct rect r, const char
 	player_tip(v, id, what);
 }
 
-// One that sounds is in its colour.
-static void part(struct player_view *v, const struct strip_stems *s, uint32_t stem, float x)
-{
-	static const struct {
-		const char *name;
-		uint32_t color;
-	} parts[STRIP_STEM_COUNT] = { { "VOCAL", 0x02da0c }, { "INST", 0xda1b02 }, { "BASS", 0xd20090 }, { "DRUMS", 0x4655ff } };
-	const uint32_t id = STRIP_STEMS_PART + stem;
-	const char *name = parts[stem].name;
-	const struct rect r = box(v, x, 44, 17);
-	const struct color color = s->lit[stem] ? color_rgb(parts[stem].color) : player_gray(v, 0x8c8c8c);
-	const struct panel_use a = player_react(v, id, r);
-	char text[160];
-
-	player_fill(v, r, 1, color_mix(player_gray(v, 0x0f0f0f), player_gray(v, 0x1e1e1e), a.hover));
-	if (s->lit[stem]) {
-		const struct paint paint = panel_paint(v->p);
-
-		paint_outline_inside(&paint, r, 1, 1, color);
-	}
-	player_write(v, player_middle(r), PANEL_FONT, 10, color, name, strlen(name));
-	snprintf(text, sizeof(text), "STEM MUTE (%s):\nThe %s Stem is output when set to on. The %s Stem is muted when set to off.", name, name, name);
-	player_tip(v, id, text);
-}
-
 static void parts(struct player_view *v, const struct strip_stems *s)
 {
 	const struct panel_text style = { PANEL_FONT, 10, player_gray(v, 0x8c8c8c) };
 	float x = 474;
 
 	panel_write(v->p, &style, strip_place(v, 438), (struct point){ 1, 0.5f }, s->solo ? "SOLO" : "MUTE", 4);
-	for (uint32_t i = 0; i < STRIP_STEM_COUNT; i++) {
-		if (i == STRIP_BASS && s->no_bass)
+	for (uint32_t i = 0; i < STEM_COUNT; i++) {
+		if (i == STEM_BASS && s->no_bass)
 			continue;
-		part(v, s, i, x);
+		player_stem(v, STRIP_STEMS_PART + i, box(v, x, 44, 17), i, s->lit[i], 10);
 		x += 50;
 	}
 	if (!s->loaded)

@@ -292,3 +292,36 @@ bool player_knob(struct player_view *v, uint32_t id, struct point at, float rest
 		.fill = color_same(fill, COLOR_NONE) ? ring : fill, .pointer = pointer });
 	return changed;
 }
+
+static const struct {
+	const char *name;
+	uint32_t color;
+} STEMS[STEM_COUNT] = { { "VOCAL", 0x02da0c }, { "INST", 0xda1b02 }, { "BASS", 0xd20090 }, { "DRUMS", 0x4655ff } };
+
+const char *player_stem_name(uint32_t stem)
+{
+	return STEMS[stem].name;
+}
+
+struct color player_stem_color(uint32_t stem)
+{
+	return color_rgb(STEMS[stem].color);
+}
+
+void player_stem(struct player_view *v, uint32_t id, struct rect r, uint32_t stem, bool sounds, float size)
+{
+	const char *name = player_stem_name(stem);
+	const struct color color = sounds ? player_stem_color(stem) : player_gray(v, 0x8c8c8c);
+	const struct panel_use a = player_react(v, id, r);
+	char text[160];
+
+	player_fill(v, r, 1, color_mix(player_gray(v, 0x0f0f0f), player_gray(v, 0x1e1e1e), a.hover));
+	if (sounds) {
+		const struct paint paint = panel_paint(v->p);
+
+		paint_outline_inside(&paint, r, 1, 1, color);
+	}
+	player_write(v, player_middle(r), PANEL_FONT, size, color, name, strlen(name));
+	snprintf(text, sizeof(text), "STEM MUTE (%s):\nThe %s Stem is output when set to on. The %s Stem is muted when set to off.", name, name, name);
+	player_tip(v, id, text);
+}

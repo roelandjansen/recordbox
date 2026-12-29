@@ -262,7 +262,8 @@ pub fn host(app: &mut App, ui: &mut Ui, r: Rect, n: u8, c4: bool) -> bool {
     ui.painter().rect_filled(Rect::from_min_max(g.area.min, pos2(g.area.max.x, g.pull.max.y)).expand2(vec2(2.0, 1.0)), 0.0, BG2);
     let pad_layout = app.pads_pad_layout();
     match mode {
-        PadMode::HotCue => hot_cue_view(app, ui, g, n, pad_layout, false),
+        // (SP.SCRATCH, which only controllers have, has no pads of its own.)
+        PadMode::HotCue | PadMode::SamplerScratch => hot_cue_view(app, ui, g, n, pad_layout, false),
         PadMode::BeatJump => beat_jump_view(app, ui, g, n, pad_layout),
         PadMode::BeatLoop => beat_loop_view(app, ui, g, n, pad_layout),
         PadMode::KeyShift => key_view(app, ui, g, n, pad_layout, false),
@@ -273,15 +274,15 @@ pub fn host(app: &mut App, ui: &mut Ui, r: Rect, n: u8, c4: bool) -> bool {
         PadMode::MemoryCue => memory_view(app, ui, g, n),
         // --- PAD FX (the FX track): its pad view is drawn by `ui_perf::pads` for
         // `pads::PAD_FX_CODE`; see `PadMode::own_view`. Nothing to do here.
-        PadMode::PadFx | PadMode::Stems | PadMode::Sampler | PadMode::SeqCall | PadMode::SamplerScratch => {}
+        PadMode::PadFx | PadMode::Stems | PadMode::Sampler | PadMode::SeqCall => {}
     }
     pull_down_at(app, ui, g, n);
     true
 }
 
 /// Hook in `ui_perf::pads` after the pads it draws itself: the pull-down, and the page
-/// control of the SAMPLER pads. Returns true (the caller then draws no pull-down of its own).
-pub fn pull_down(app: &mut App, ui: &mut Ui, r: Rect, n: u8, c4: bool) -> bool {
+/// control of the SAMPLER pads.
+pub fn pull_down(app: &mut App, ui: &mut Ui, r: Rect, n: u8, c4: bool) {
     let g = Geom::new(r, n, c4);
     if app.pad_mode() == PadMode::Sampler {
         // Pads 1-8 or 9-16.
@@ -291,7 +292,6 @@ pub fn pull_down(app: &mut App, ui: &mut Ui, r: Rect, n: u8, c4: bool) -> bool {
         }
     }
     pull_down_at(app, ui, g, n);
-    true
 }
 
 /// The pad mode pull-down: rekordbox's eleven modes in its order, the current one ticked,

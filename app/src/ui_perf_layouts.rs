@@ -594,32 +594,22 @@ pub(crate) fn lower_geo(d: Dk, w: f32, right: bool) -> LowerGeo {
     }
 }
 
-/// Where the eight pads of a deck are inside the pad area `r`.
+/// Where the eight pads of a deck are inside the pad area `r`, for the views that `ui_perf::pads` draws.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct PadGrid {
-    pub r: Rect,
-    pub dk: Dk,
-    pub cols: usize,
-    pub pad_h: f32,
-    pub pitch: f32,
-    /// Top of the pad mode pull-down under the pads, from the pad area's top, and its height.
-    pub mode_dy: f32,
-    pub mode_h: f32,
+    r: Rect,
+    cols: usize,
+    pad_h: f32,
+    pitch: f32,
 }
 
-/// `stems`: the STEMS pads, which share the area's height evenly instead of the fixed pitch
-/// of the other pad modes (22.3 pt in 2Deck Horizontal, 20.25 pt in 2Deck Vertical, 20 pt in
-/// the 4-deck layouts; the others 21 pt, or 18 pt with four decks).
-pub(crate) fn pad_grid(d: Dk, r: Rect, stems: bool) -> PadGrid {
-    let (cols, pad_h, pitch, mode_dy, mode_h) = match (d, stems) {
-        (Dk::V2, false) => (1, 19.0, 21.0, 163.0, 20.0),
-        (Dk::V2, true) => (1, 17.5, 20.25, 163.0, 20.0),
-        (Dk::H4 | Dk::V4, false) => (2, 16.0, 18.0, 80.0, 18.0),
-        (Dk::H4 | Dk::V4, true) => (2, 17.5, 20.0, 80.0, 18.0),
-        (_, false) => (2, 19.0, 21.0, 90.0, 20.0),
-        (_, true) => (2, 20.0, 22.33, 90.0, 20.0),
+pub(crate) fn pad_grid(d: Dk, r: Rect) -> PadGrid {
+    let (cols, pad_h, pitch) = match d {
+        Dk::V2 => (1, 19.0, 21.0),
+        Dk::H4 | Dk::V4 => (2, 16.0, 18.0),
+        _ => (2, 19.0, 21.0),
     };
-    PadGrid { r, dk: d, cols, pad_h, pitch, mode_dy, mode_h }
+    PadGrid { r, cols, pad_h, pitch }
 }
 
 impl PadGrid {
@@ -631,24 +621,6 @@ impl PadGrid {
         }
         let col_w = ((self.r.width() - 2.0) / 2.0).floor();
         Rect::from_min_size(pos2(self.r.min.x + c as f32 * (col_w + 2.0), self.r.min.y + row as f32 * self.pitch), vec2(col_w, self.pad_h))
-    }
-    /// The pad mode pull-down, `w` wide: under the pads at the deck's outer side.
-    pub fn mode_rect(&self, right: bool, w: f32) -> Rect {
-        Rect::from_min_size(pos2(if right { self.r.max.x + if self.cols == 1 { 5.0 } else { 2.0 } - w } else { self.r.min.x }, self.r.min.y + self.mode_dy), vec2(w, self.mode_h))
-    }
-    /// The pads' scroll bar and its handle for `page` (0 or 1): 3 pt under the pads, half
-    /// their width; in 2Deck Vertical beside them, half their height.
-    pub fn scroll_bar(&self, page: u8) -> (Rect, Rect) {
-        if self.cols == 1 {
-            let track = Rect::from_min_size(pos2(self.r.max.x + 2.0, self.r.min.y), vec2(3.0, 160.0));
-            let thumb = Rect::from_min_size(pos2(track.min.x, track.min.y + if page == 0 { 0.0 } else { 83.0 }), vec2(3.0, 77.0));
-            return (track, thumb);
-        }
-        let col_w = ((self.r.width() - 2.0) / 2.0).floor();
-        let y = self.r.min.y + 3.0 * self.pitch + self.pad_h + 4.0;
-        let track = Rect::from_min_size(pos2(self.r.min.x, y), vec2(self.r.width(), 3.0));
-        let thumb = Rect::from_min_size(pos2(self.r.min.x + if page == 0 { 0.0 } else { self.r.width() - col_w - 2.0 }, y), vec2(col_w + 2.0, 3.0));
-        (track, thumb)
     }
 }
 
@@ -809,40 +781,6 @@ pub(crate) fn overview(app: &mut App, ui: &mut Ui, o: Pos2, w: f32, g: &DeckGeo,
             }
         }
     }
-}
-
-/// The deck's tab column (28 pt): the pad view's mark in the upper half, the grid view's in
-/// the lower one (rekordbox's `padIcon` and `gridIcon`), the half showing in the panel grey.
-/// Returns true when the grid half was clicked.
-pub(crate) fn tab_column(ui: &mut Ui, r: Rect, grid_on: bool) -> Option<bool> {
-    let p = ui.painter().clone();
-    let half = r.height() / 2.0;
-    let top = Rect::from_min_size(r.min, vec2(r.width(), half));
-    let bot = Rect::from_min_max(pos2(r.min.x, r.min.y + half), r.max);
-    p.rect_filled(top, 0.0, if grid_on { BG1 } else { BG2 });
-    p.rect_filled(bot, 0.0, if grid_on { BG2 } else { BG1 });
-    let mut out = None;
-    for (i, (rr, name)) in [(top, "padIcon.svg"), (bot, "gridIcon.svg")].into_iter().enumerate() {
-        let resp = ui.interact(rr, ui.id().with(("decktab", i)), Sense::click());
-        let on = (i == 1) == grid_on;
-        let col = if on { WHITE.c() } else { crate::ui_feel::hl(&resp, gy(0x646464), gy(0x969696)) };
-        let ir = Rect::from_center_size(rr.center() + vec2(0.0, 0.5), vec2(12.0, 13.0));
-        if !skin_at(&p, name, ir, col) {
-            if i == 0 {
-                for (dx, dy) in [(-3.5, -3.5), (3.5, -3.5), (-3.5, 3.5), (3.5, 3.5)] {
-                    p.rect_filled(Rect::from_center_size(rr.center() + vec2(dx, dy), vec2(5.0, 5.0)), 0.5, col);
-                }
-            } else {
-                for (dx, h) in [(-5.4, 9.6), (-3.0, 9.6), (0.0, 12.0), (3.0, 9.6), (5.4, 9.6)] {
-                    p.rect_filled(Rect::from_center_size(rr.center() + vec2(dx, 0.0), vec2(if dx == 0.0 { 2.4 } else { 1.2 }, h)), 0.0, col);
-                }
-            }
-        }
-        if resp.tip(if i == 0 { "PAD" } else { "GRID" }).clicked() {
-            out = Some(i == 1);
-        }
-    }
-    out
 }
 
 // ------------------------------------------------------------------ the GRID tab's panel
