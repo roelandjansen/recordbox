@@ -234,13 +234,13 @@ pub(crate) mod tests {
     }
 
     /// Gives both functions the same mouse and keys, near `aims`, and compares triangles, letters and what they return.
-    /// (For c_decks.rs too.)
-    pub fn compare<S: std::fmt::Debug, R: PartialEq + std::fmt::Debug + Clone>(seed: u64, aims: &[Vec2], some: impl Fn(&mut StdRng) -> S, old: impl Fn(&S, &mut Ui, Rect) -> R, new: impl Fn(&S, &mut Ui, Rect) -> R) -> Vec<R> {
+    /// (For c_decks.rs and c_simple.rs too.)
+    pub fn compare<S: std::fmt::Debug, R: PartialEq + std::fmt::Debug + Clone>(seed: u64, size: Vec2, aims: &[Vec2], some: impl Fn(&mut StdRng) -> S, old: impl Fn(&S, &mut Ui, Rect) -> R, new: impl Fn(&S, &mut Ui, Rect) -> R) -> Vec<R> {
         let rng = &mut StdRng::seed_from_u64(seed);
         let mut now = some(rng);
         let mut all = Vec::new();
         let scale = [1.0, 1.25, 1.5, 2.0][rng.gen_range(0..4)];
-        let r = Rect::from_min_size(pos2(rng.gen_range(0.0..20.0), rng.gen_range(0.0..30.0)), vec2(300.0, 375.0));
+        let r = Rect::from_min_size(pos2(rng.gen_range(0.0..20.0), rng.gen_range(0.0..30.0)), size);
         let both = [Context::default(), Context::default()];
         both.iter().for_each(|c| {
             crate::theme::apply(c);
@@ -263,7 +263,7 @@ pub(crate) mod tests {
             for (n, events) in events.into_iter().enumerate() {
                 let [a, b] = [0, 1].map(|i| {
                     let input = RawInput {
-                        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(330.0, 420.0))),
+                        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size + vec2(30.0, 45.0))),
                         viewports: std::iter::once((ViewportId::ROOT, ViewportInfo { native_pixels_per_point: Some(scale), ..Default::default() })).collect(),
                         time: Some(step as f64 * 2.0 + n as f64 * 0.05),
                         events: events.clone(),
@@ -298,7 +298,7 @@ pub(crate) mod tests {
                 (true, false) => [(35, 48), (35, 86), (20, 123), (50, 123), (35, 152), (97, 47), (97, 87), (97, 107), (97, 127)].map(|a| vec2(a.0 as f32, a.1 as f32)).into(),
                 (true, true) => [(35, 290), (35, 328), (20, 222), (50, 222), (35, 251), (97, 328), (97, 249), (97, 269), (97, 289)].map(|a| vec2(a.0 as f32, a.1 as f32)).into(),
             };
-            all.extend(compare(seed, &aims, |rng| some(rng, dual, lower), old, |s, ui, r| s.show(ui, r).0));
+            all.extend(compare(seed, vec2(300.0, 375.0), &aims, |rng| some(rng, dual, lower), old, |s, ui, r| s.show(ui, r).0));
         }
         let count = |f: &dyn Fn(&Use) -> bool| all.iter().filter(|u| f(u)).count();
         println!("{} pictures, CUE {}, held {}", all.len(), count(&|u| u.cue_pressed), count(&|u| u.cue_held));

@@ -72,6 +72,9 @@ void player_play(const struct player_view *v, struct point at, float size, bool 
 // For how a time is written; a time before the start is 0.
 long long player_tenths(double seconds);
 
+// Minutes and seconds after `sign`, from the middle of its left. The tenths are smaller, on the same line.
+void player_time(const struct player_view *v, struct point at, const char *sign, double seconds, struct color c);
+
 // In one line from `at`, which is the middle of its left, to `right`. One that is too long is whole in its tip.
 void player_long(const struct player_view *v, uint32_t id, const struct panel_text *style, struct point at, float right, const char *s, size_t length);
 

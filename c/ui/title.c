@@ -8,8 +8,6 @@
 
 #define HIGH 21.0f
 
-static const struct point LEFT = { 0, 0.5f };
-
 // As in the strip, see strip_parts.h: places are rekordbox's in a window of 1512 points, and move apart as it gets wider.
 static float across(const struct player_view *v, float x)
 {
@@ -24,22 +22,6 @@ static struct point below(const struct player_view *v, float x, float y)
 //
 // The line of texts
 //
-
-// The tenths are smaller, on the same line.
-static void time_text(struct player_view *v, float x, const char *sign, double seconds, struct color c)
-{
-	const long long tenths = player_tenths(seconds);
-	const struct panel_text big = { PANEL_FONT, 15, c };
-	const struct panel_text small = { PANEL_FONT, 11.5f, c };
-	const float y = 9.9f;
-	struct rect r;
-	char s[48];
-
-	snprintf(s, sizeof(s), "%s%02lld:%02lld", sign, tenths / 600, tenths / 10 % 60);
-	r = panel_write(v->p, &big, below(v, x, y), LEFT, s, strlen(s));
-	snprintf(s, sizeof(s), ".%lld", tenths % 10);
-	panel_write(v->p, &small, below(v, r.x1, y + 1.4f), LEFT, s, strlen(s));
-}
 
 static void texts(struct player_view *v, const struct title *t)
 {
@@ -66,8 +48,8 @@ static void texts(struct player_view *v, const struct title *t)
 
 		panel_rect(v->p, (struct rect){ x, v->r.y0 + 2, x + 1, v->r.y0 + 19 }, off);
 	}
-	time_text(v, time + 20.5f, "-", t->loaded ? t->remaining : 0, t->remaining_first ? bright : dim);
-	time_text(v, time + 89, "", t->loaded ? t->elapsed : 0, t->remaining_first ? dim : bright);
+	player_time(v, below(v, time + 20.5f, 9.9f), "-", t->loaded ? t->remaining : 0, t->remaining_first ? bright : dim);
+	player_time(v, below(v, time + 89, 9.9f), "", t->loaded ? t->elapsed : 0, t->remaining_first ? dim : bright);
 	player_react(v, TITLE_TIME, (struct rect){ time, v->r.y0, key, v->r.y0 + HIGH });
 	player_tip(v, TITLE_TIME, "Switch Time/Remain");
 	if (!t->loaded)

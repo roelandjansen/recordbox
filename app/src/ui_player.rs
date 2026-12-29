@@ -162,6 +162,7 @@ pub(crate) fn fit_rect(bx: Rect, size: egui::Vec2) -> Rect {
 }
 
 /// The players' grey text (artist, elapsed time): #878787 in references 01, 05, 06 and 07.
+#[cfg(test)]
 pub(crate) const HDR_GREY: Tc = gr(0x878787);
 
 pub(crate) fn split_time(t: f64) -> (String, String) {

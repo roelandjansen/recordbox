@@ -141,7 +141,7 @@ mod tests {
             let dual = seed % 2 == 0;
             let aims: [(f32, f32); 7] = if dual { [(97.0, 170.0), (97.0, 200.0), (135.0, 161.0), (135.0, 185.0), (135.0, 211.0), (285.0, 188.0), (35.0, 188.0)] } else { [(38.0, 170.0), (38.0, 200.0), (90.0, 161.0), (90.0, 185.0), (90.0, 211.0), (285.0, 188.0), (38.0, 188.0)] };
             let some = |rng: &mut StdRng| Decks { dual, fader: rng.gen(), linked: rng.gen(), both: rng.gen(), tips: false };
-            all.extend(crate::c_deck_side::tests::compare(seed, &aims.map(Vec2::from), some, old, |s, ui, r| s.show(ui, r)));
+            all.extend(crate::c_deck_side::tests::compare(seed, vec2(300.0, 375.0), &aims.map(Vec2::from), some, old, |s, ui, r| s.show(ui, r)));
         }
         let count = |f: &dyn Fn(&Use) -> bool| all.iter().filter(|u| f(u)).count();
         println!("{} pictures, moved {}, to the middle {}", all.len(), count(&|u| u.moved), count(&|u| u.moved && u.fader == 0.5));
