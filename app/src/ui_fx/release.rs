@@ -53,7 +53,7 @@ impl Control {
         self.selection.beats
     }
 
-    pub(super) fn index(&self) -> usize {
+    pub(crate) fn index(&self) -> usize {
         self.selection.beats[self.kind() as usize] as usize
     }
 
@@ -97,7 +97,7 @@ impl Control {
         self.devices.retain(|(id, _)| id != name);
     }
 
-    pub(super) fn pointer(&mut self, down: bool) {
+    pub(crate) fn pointer(&mut self, down: bool) {
         self.pointer = down;
     }
 

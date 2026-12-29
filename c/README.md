@@ -80,6 +80,10 @@ computer, and recovering a change that was cut short. `c_tags.rs` reads the tags
 | `ui/perf_grid.[ch]` | the tab GRID of a deck in PERFORMANCE: beats and phrases |
 | `ui/sampler.[ch]` | the sampler of PERFORMANCE: its slots, its controls and the panel for a sample |
 | `ui/sequencer.[ch]` | the sequencer of the sampler |
+| `ui/beat_fx.[ch]` | FX1 and FX2 of PERFORMANCE, with RELEASE FX and the tempo |
+| `ui/color_fx.[ch]` | the CFX row: a knob for each channel |
+| `ui/merge_fx.[ch]` | MERGE FX |
+| `ui/fx_parts.[ch]` | what these three have in common |
 | `ui/loops.[ch]` | the buttons for a loop, for that row and for the strip of a single player |
 | `ui/player_parts.[ch]` | what the panels of the players have in common: colours and buttons |
 | `ui/grid_icons.[ch]` | the signs of the buttons that change the beats |

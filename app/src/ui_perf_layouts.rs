@@ -1110,9 +1110,9 @@ pub(crate) fn effect_panels(app: &mut App, ui: &mut Ui, full: Rect) -> f32 {
         return full.min.y;
     }
     let (fx, merge) = crate::ui_fx::panel_rects(full, app.prefs.rb.fx_rows(), app.prefs.fx.mfx.enabled);
-    crate::ui_fx::panel(app, ui, fx);
+    crate::c_fx::panel(app, ui, fx);
     if let Some(strip) = merge {
-        crate::ui_fx::mfx_row(app, ui, strip);
+        crate::c_fx::merge(app, ui, strip);
     }
     merge.unwrap_or(fx).max.y - 1.0
 }
