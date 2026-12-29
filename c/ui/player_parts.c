@@ -261,7 +261,7 @@ void player_zoom(struct player_view *v, uint32_t first, struct rect back, float 
 	}
 }
 
-bool player_knob(struct player_view *v, uint32_t id, struct point at, float rest, struct color pointer, float *value)
+bool player_knob(struct player_view *v, uint32_t id, struct point at, float rest, struct color fill, struct color pointer, float *value)
 {
 	const struct panel_use a = panel_react(v->p, id, player_around(at, 24, 24), REACT_CLICK | REACT_DRAG);
 	const float moved = a.fine ? a.moved.y * 0.1f : a.moved.y;
@@ -279,6 +279,7 @@ bool player_knob(struct player_view *v, uint32_t id, struct point at, float rest
 	}
 	shown = panel_glide(v->p, id, *value, a.double_clicked ? 0 : a.dragged ? INFINITY : 0.12f);
 	paint = panel_paint(v->p);
-	mark_knob(&paint, at, &(struct knob){ .radius = 8.5f, .thick = 3, .value = shown, .ring = ring, .fill = ring, .pointer = pointer });
+	mark_knob(&paint, at, &(struct knob){ .radius = 8.5f, .thick = 3, .value = shown, .ring = ring,
+		.fill = color_same(fill, COLOR_NONE) ? ring : fill, .pointer = pointer });
 	return changed;
 }

@@ -1620,7 +1620,7 @@ pub(crate) fn mixer_parts(app: &mut App, ui: &mut Ui, fr: &Frame, cx: f32) {
         crate::c_mixer::show(app, ui, mr, fr.dk);
     }
     if let Some(br) = fr.bottom {
-        crate::ui_perf::bottom_row(app, ui, br, cx);
+        crate::c_mixer_row::show(app, ui, br, cx);
     }
 }
 

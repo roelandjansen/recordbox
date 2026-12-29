@@ -70,6 +70,7 @@ computer, and recovering a change that was cut short. `c_tags.rs` reads the tags
 | `ui/decks.[ch]` | what two decks share: the crossfader, zoom, the link of the waveforms, and jumps for both |
 | `ui/simple.[ch]` | the simple player: PLAY, the artwork, the texts and the times |
 | `ui/mixer.[ch]` | the mixer of PERFORMANCE: the knobs, CUE, the faders, the meters and STEM |
+| `ui/mixer_row.[ch]` | the row below the mixer: MIX and LEVEL of the headphones, the crossfader and its sides |
 | `ui/loops.[ch]` | the buttons for a loop, for that row and for the strip of a single player |
 | `ui/player_parts.[ch]` | what the panels of the players have in common: colours and buttons |
 | `ui/grid_icons.[ch]` | the signs of the buttons that change the beats |

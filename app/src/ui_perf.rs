@@ -102,7 +102,7 @@ pub fn performance(app: &mut App, ui: &mut Ui) {
         crate::c_mixer::show(app, ui, mr, if four { lay::Dk::H4 } else { lay::Dk::H2 });
     }
     if let Some(br) = fr.bottom {
-        bottom_row(app, ui, br, cx);
+        crate::c_mixer_row::show(app, ui, br, cx);
         if app.prefs.rec.panel {
             crate::c_recorder::strip(app, ui, br);
         }
@@ -940,79 +940,3 @@ pub(crate) fn read_meters(app: &mut App, ui: &Ui) {
     }
 }
 
-/// The mixer's bottom row: headphones MIX and LEVEL, the crossfader with its assign buttons.
-pub(crate) fn bottom_row(app: &mut App, ui: &mut Ui, r: Rect, cx: f32) {
-    let p = ui.painter().clone();
-    p.rect_filled(r, 0.0, PANEL);
-    let cy = r.min.y + 21.0;
-    let x = |v: f32| cx + (v - 756.0);
-    // Headphones.
-    let hc = pos2(x(450.0), cy);
-    p.add(egui::Shape::line((0..=16).map(|i| { let a = (180.0 + 180.0 * i as f32 / 16.0).to_radians(); hc + vec2(a.cos() * 7.5, a.sin() * 7.5 + 2.0) }).collect(), Stroke::new(1.8_f32, WHITE)));
-    p.rect_filled(Rect::from_min_size(hc + vec2(-9.0, 1.5), vec2(3.5, 7.0)), 1.0, WHITE);
-    p.rect_filled(Rect::from_min_size(hc + vec2(5.5, 1.5), vec2(3.5, 7.0)), 1.0, WHITE);
-    let note = if crate::audio::HP_ACTIVE.load(std::sync::atomic::Ordering::Relaxed) { "Headphones: MIX balances the cued decks (left) and the master (right); LEVEL is the headphones volume." } else { "Headphones.\nNo headphones output is set: choose one in Preferences > Audio > Input/Output (it needs a device with four or more outputs)." };
-    if let Some(v) = knob(ui, pos2(x(491.0), cy), "hpmix", app.px.hp_mix, 0.5, WHITE.c()) {
-        app.px.hp_mix = v;
-    }
-    p.write(pos2(x(513.5), cy - 0.25), Align2::CENTER_CENTER, "MIX", lay::arial_b(10.0), gy(0x8C8C8C));
-    // (The dashes rekordbox has before both knobs.)
-    for dx in [466.0, 530.0] {
-        p.rect_filled(Rect::from_min_size(pos2(x(dx), cy - 0.5), vec2(8.0, 1.0)), 0.0, gy(0x646464));
-    }
-    if let Some(v) = knob(ui, pos2(x(554.5), cy), "hplevel", app.px.hp_level, 0.5, WHITE.c()) {
-        app.px.hp_level = v;
-    }
-    // (LEVEL's ring is blue up to its pointer.)
-    crate::c_marks::knob(&p, pos2(x(554.5), cy), 8.5, 3.0, app.px.hp_level, gy(0x323232), BLUE.c(), WHITE.c());
-    p.write(pos2(x(584.25), cy - 0.25), Align2::CENTER_CENTER, "LEVEL", lay::arial_b(10.0), gy(0x8C8C8C));
-    let _ = ui.interact(Rect::from_min_max(pos2(x(440.0), r.min.y), pos2(x(600.0), r.max.y)), ui.id().with("hpnote"), Sense::hover()).tip(note);
-
-    // Crossfader assign: the left block puts a deck on side A, the right block on side B;
-    // neither = THRU. Decks 3 and 4 do not exist yet.
-    let mut changed = false;
-    for side in 1..=2u8 {
-        let bx = if side == 1 { x(629.0) } else { x(821.0) };
-        for d in 0..4usize {
-            let br = Rect::from_min_size(pos2(bx + (d % 2) as f32 * 32.0, r.min.y + 5.0 + (d / 2) as f32 * 16.0), vec2(30.0, 13.5));
-            // (rekordbox lights the assignments of decks 3 and 4 in the 2-deck layouts too.)
-            let exists = d < app.deck_count() as usize;
-            let lit = if exists { app.px.mix[d].assign == side } else { (d % 2 + 1) as u8 == side };
-            let resp = ui.interact(br, ui.id().with(("assign", side, d)), Sense::click());
-            p.rect_filled(br, 1.0, if lit { BLUE.c() } else { crate::ui_feel::hl_if(&resp, exists, BTN.c(), lighten(BTN.c())) });
-            p.write(br.center(), Align2::CENTER_CENTER, format!("{}", d + 1), lay::arial_b(10.0), WHITE.c());
-            if resp.clicked() && exists {
-                app.px.mix[d].assign = if lit { 0 } else { side };
-                changed = true;
-            }
-        }
-    }
-    // Crossfader: 96 x 24 pt; a modifier-click or double click centres it.
-    let (fl, fr) = (x(711.0), x(801.0));
-    let cy = cy + 1.0;
-    let rr = Rect::from_min_max(pos2(fl - 6.0, cy - 12.0), pos2(fr + 6.0, cy + 12.0));
-    // (Disabled while Automix crossfades: automix.rs `crossfader_locked`.)
-    let xf_locked = crate::automix::crossfader_locked(app);
-    app.mixx.automix.ui.xfader = Some(rr);
-    let resp = ui.interact(rr, ui.id().with("xfader"), if xf_locked { Sense::hover() } else { Sense::click_and_drag() });
-    let mut xf = app.px.crossfader;
-    if resp.double_clicked() || (resp.clicked() && ui.input(|i| i.modifiers.any())) {
-        xf = 0.5;
-        changed = true;
-    } else if let Some(pp) = crate::ui_kit::slider_pos(ui, &resp, rr) {
-        xf = crate::ui_feel::fader_fine(ui, &resp, xf, fr - fl, pp.x).unwrap_or(((pp.x - fl) / (fr - fl)).clamp(0.0, 1.0));
-        changed = true;
-    }
-    p.rect_filled(Rect::from_min_max(pos2(fl, cy - 0.5), pos2(fr, cy + 0.5)), 0.0, gy(0x323232));
-    p.rect_filled(Rect::from_min_max(pos2(fl, cy - 10.0), pos2(fl + 1.0, cy + 10.0)), 0.0, gy(0x323232));
-    p.rect_filled(Rect::from_min_max(pos2(fr - 1.0, cy - 10.0), pos2(fr, cy + 10.0)), 0.0, gy(0x323232));
-    let hx = fl + crate::ui_feel::fader_shown(ui, &resp, xf) * (fr - fl);
-    if !xf_locked {
-        crate::ui_feel::xfader_feel(ui, &resp, pos2(hx, cy - 12.0), xf);
-    }
-    p.rect_filled(Rect::from_center_size(pos2(hx, cy), vec2(2.0, 24.0)), 0.0, if xf_locked { gy(0x646464).gamma_multiply(0.3) } else { crate::ui_feel::hot_col(&resp, gy(0x646464), WHITE.c()) });
-    if changed {
-        app.px.crossfader = xf;
-        app.poll_decks();
-    }
-}
