@@ -99,7 +99,7 @@ impl App {
             ("DECK:hotcue|pad mode HOT CUE", o, o),
             ("GRID tab of deck 1", pos2(14.0, ly + 94.0), pos2(14.0, ly + 94.0)),
             ("GRID: beat grid right (1 ms)", pos2(28.0 - 45.0 + 295.0, ly + 34.5), pos2(28.0 - 45.0 + 295.0, ly + 34.5)),
-            ("GRID: undo", pos2(28.0 - 45.0 + 381.0 + 12.0, ly + 34.5), pos2(28.0 - 45.0 + 381.0 + 12.0, ly + 34.5)),
+            ("GRID: undo", pos2(28.0 - 45.0 + 388.0, ly + 34.5), pos2(28.0 - 45.0 + 388.0, ly + 34.5)),
             ("PAD tab of deck 1", pos2(14.0, ly + 30.0), pos2(14.0, ly + 30.0)),
             ("PLAY/PAUSE deck 1 (pause)", o + egui::vec2(20.0, 102.0), o + egui::vec2(20.0, 102.0)),
         ];
@@ -224,7 +224,7 @@ impl App {
                 // (perfrest track) Deck 3's GRID tab and a GRID button; its pad mode pull-down,
                 // which opens upwards over the pads on the lower decks.
                 st("4D GRID tab deck 3", p(14.0, ly3 + 84.0)),
-                st("4D GRID beat grid right deck 3", p(28.0 - 45.0 + 295.0, ly3 + 33.0)),
+                st("4D GRID beat grid right deck 3", p(28.0 - 45.0 + 283.0, ly3 + 33.0)),
                 st("4D PAD tab deck 3", p(14.0, ly3 + 28.0)),
                 st("4D pad mode pull-down deck 3 (opens upwards)", p(70.0, ly3 + 96.0)),
                 st("4D pad mode pull-down deck 3 (closes)", p(70.0, ly3 + 96.0)),

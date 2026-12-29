@@ -39,6 +39,7 @@ mod c_mixer_row;
 mod c_panel;
 mod c_label_pads;
 mod c_perf_deck;
+mod c_perf_grid;
 mod c_perf_pads;
 mod c_perf_title;
 mod c_overview;
