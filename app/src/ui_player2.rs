@@ -13,9 +13,9 @@ use crate::c_text::Texts;
 use crate::model::*;
 use crate::player_ext::{beats_text, JUMP_BARS, JUMP_BEATS, LOOP_SIZES};
 use crate::theme::*;
-use crate::ui_player::{button, draw_detail_at, draw_note_icon, draw_overview, icon_button, lighten, split_time, tip, DetailMode};
+use crate::ui_player::{draw_detail_at, draw_note_icon, draw_overview, split_time, tip, DetailMode};
 use eframe::egui;
-use egui::{pos2, vec2, Align2, Color32, FontId, Pos2, Rect, Sense, Stroke, Ui};
+use egui::{pos2, vec2, Align2, FontId, Pos2, Rect, Sense, Stroke, Ui};
 
 /// Height of the Simple Player row.
 pub const SIMPLE_HEIGHT: f32 = 59.0;
@@ -341,7 +341,7 @@ pub fn two_players(app: &mut App, ui: &mut Ui) {
             }
         }
     }
-    shared_controls(app, ui, &g);
+    crate::c_decks::show(app, ui, Rect::from_min_max(full.min, pos2(g.mx1, full.max.y)), dual);
     // The deck whose half was pressed becomes the active one.
     if let Some(pp) = pressed.filter(|pp| full.contains(*pp)) {
         app.activate_deck(if pp.y < mid { 0 } else { 1 });
@@ -355,81 +355,12 @@ pub fn two_players(app: &mut App, ui: &mut Ui) {
 /// One deck of the two-deck layouts. Returns the beats of a beat jump made on it (for the
 /// Dual Player's dual control).
 fn deck_rows(app: &mut App, ui: &mut Ui, g: &TwoGeom, rows: &DeckRows, n: u8, is_active: bool) -> Option<f64> {
-    let p = ui.painter().clone();
-    let (l, t) = (g.full.min.x, g.full.min.y);
+    let t = g.full.min.y;
     let (mx0, mx1) = (g.mx0, g.mx1);
     let pos = crate::ui_feel::shown_pos(app);
-    let loaded = app.deck.track.is_some();
-    let mut jumped = None;
 
-    // ---- transport column: CUE and PLAY (and, in Dual Player, beat jump)
-    if g.dual {
-        let (cue_y, play_y, jump_y) = if n == 0 { (48.0, 86.0, 112.0) } else { (290.0, 328.0, 211.0) };
-        cue_play(app, ui, pos2(l + 35.0, t + cue_y), pos2(l + 35.0, t + play_y), 14.5, is_active);
-        let bj = app.prefs.beat_jump;
-        let tile = |x: f32| Rect::from_min_size(pos2(l + x, t + jump_y), vec2(25.0, 22.0));
-        if tip(icon_button(ui, tile(8.0), "bjl", Some(BTN.c()), |p, r, c| crate::icons_player::chevron_left(p, r.center(), 1.35, c)), app, "Jump Reverse").clicked() {
-            app.beat_jump(-bj);
-            jumped = Some(-bj);
-        }
-        if tip(icon_button(ui, tile(37.0), "bjr", Some(BTN.c()), |p, r, c| crate::icons_player::chevron_right(p, r.center(), 1.35, c)), app, "Jump Forward").clicked() {
-            app.beat_jump(bj);
-            jumped = Some(bj);
-        }
-        let bj_rect = Rect::from_min_size(pos2(l + 8.0, t + jump_y + 26.0), vec2(54.0, 27.0));
-        let r = tip(ui.interact(bj_rect, ui.id().with("bjsize"), Sense::click()), app, "Select the beat/bar length jumping from the current position.");
-        p.rect_filled(bj_rect, 0.0, crate::ui_feel::hl(&r, BTN.c(), lighten(BTN.c())));
-        p.write(pos2(bj_rect.center().x, bj_rect.min.y + 8.7), Align2::CENTER_CENTER, crate::player_ext::jump_label(bj, app.prefs.beat_jump_bars), bold(9.0), WHITE.c());
-        crate::c_marks::arrow_down(&p, pos2(bj_rect.center().x + 0.75, bj_rect.min.y + 20.5), 1.0, WHITE.c());
-        crate::ui_browser::dropdown(ui, &r, "bjpop", |ui: &mut Ui| jump_size_menu(app, ui));
-    } else {
-        let (cue_y, play_y) = if n == 0 { (57.0, 107.0) } else { (273.0, 323.0) };
-        cue_play(app, ui, pos2(l + 38.0, t + cue_y), pos2(l + 38.0, t + play_y), 18.5, is_active);
-    }
-
-    // ---- Dual Player: A-GAIN and the isolator switches
-    if g.dual {
-        let cx = l + 97.0;
-        let (db_y, knob_y, name_y, eq_y) = if n == 0 { (29.8, 47.5, 64.0, 79.0) } else { (309.8, 328.0, 344.0, 241.0) };
-        let db = app.gain_db();
-        let dim = if loaded { gy(0x686868) } else { gy(0x454545) };
-        p.write(pos2(cx, t + db_y), Align2::CENTER_CENTER, format!("{db:.1}dB"), bold(9.0), dim);
-        p.write(pos2(cx, t + name_y), Align2::CENTER_CENTER, "A-GAIN", bold(9.0), dim);
-        let kc = pos2(cx, t + knob_y);
-        let kr = ui.interact(Rect::from_center_size(kc, vec2(26.0, 26.0)), ui.id().with("again"), Sense::click_and_drag());
-        crate::icons_player::gain_knob(&p, kc, crate::player_ext::gain_angle(db), loaded);
-        if loaded {
-            if kr.drag_started() {
-                app.deck.x.gain_drag = kr.interact_pointer_pos().map(|pp| (pp.y, db));
-            }
-            if let (true, Some((y0, db0)), Some(pp)) = (kr.dragged(), app.deck.x.gain_drag, kr.interact_pointer_pos()) {
-                // 100 pt of travel covers the knob's range.
-                app.set_gain_db(db0 + (y0 - pp.y) * (2.0 * crate::player_ext::GAIN_RANGE_DB / 100.0), false);
-            }
-            if kr.drag_stopped() {
-                app.deck.x.gain_drag = None;
-                let v = app.gain_db();
-                app.set_gain_db(v, true);
-            }
-            if kr.double_clicked() {
-                app.set_gain_db(0.0, true);
-            }
-        }
-        let _ = tip(kr, app, "Auto Gain knob:\nAdjusts Auto Gain value.");
-        for (i, (name, band, tipt)) in [("HIGH", 2usize, "Kill Switch (High):\nSwitches the high frequency of the audio off."), ("MID", 1, "Kill Switch (Mid):\nSwitches the mid frequency of the audio off."), ("LOW", 0, "Kill Switch (Low):\nSwitches the low frequency of the audio off.")].iter().enumerate() {
-            let r = Rect::from_min_size(pos2(l + 79.0, t + eq_y + i as f32 * 20.0), vec2(36.0, 16.0));
-            let resp = ui.interact(r, ui.id().with(("eqkill", i)), Sense::click());
-            let killed = app.deck.x.eq_kill[*band];
-            p.rect_filled(r, 2.0, crate::ui_feel::hl(&resp, BTN.c(), lighten(BTN.c())));
-            if killed {
-                p.rect_stroke(r, 2.0, Stroke::new(1.0_f32, BLUE), egui::StrokeKind::Inside);
-            }
-            p.write(r.center(), Align2::CENTER_CENTER, *name, caps(8.8), WHITE.c());
-            if tip(resp, app, tipt).clicked() {
-                app.toggle_eq_kill(*band);
-            }
-        }
-    }
+    // ---- CUE and PLAY, and in the Dual Player what is around them
+    let jumped = crate::c_deck_side::show(app, ui, g.full, n, g.dual, is_active);
 
     // ---- the texts, BEAT SYNC and MASTER
     let title = Rect::from_min_max(pos2(mx0, t + rows.title), pos2(mx1, t + rows.title + 38.0));
@@ -457,73 +388,6 @@ fn deck_rows(app: &mut App, ui: &mut Ui, g: &TwoGeom, rows: &DeckRows, n: u8, is
     let half = if n == 0 { Rect::from_min_max(g.full.min, pos2(g.full.max.x, t + 188.0)) } else { Rect::from_min_max(pos2(g.full.min.x, t + 188.0), g.full.max) };
     drop_to_load(app, ui, half);
     jumped
-}
-
-/// What the two decks share: the crossfader, the zoom buttons, the waveform link and the
-/// Dual Player's dual control.
-fn shared_controls(app: &mut App, ui: &mut Ui, g: &TwoGeom) {
-    let p = ui.painter().clone();
-    let (l, t) = (g.full.min.x, g.full.min.y);
-    // Crossfader: A at the top, B at the bottom; the fader runs from y 162 to 215.
-    let cx = l + if g.dual { 97.0 } else { 38.0 };
-    let (y0, y1) = (t + 162.0, t + 215.0);
-    // (#989898 in reference 05.)
-    let label = gy(0x989898);
-    p.write(pos2(cx, t + 150.0), Align2::CENTER_CENTER, "A", bold(10.0), label);
-    p.write(pos2(cx, t + if g.dual { 226.0 } else { 230.0 }), Align2::CENTER_CENTER, "B", bold(10.0), label);
-    let rail = gy(0x323232);
-    p.rect_filled(Rect::from_min_max(pos2(cx - 0.5, y0), pos2(cx + 0.5, y1)), 0.0, rail);
-    p.rect_filled(Rect::from_min_max(pos2(cx - 12.0, y0), pos2(cx + 12.0, y0 + 1.0)), 0.0, rail);
-    p.rect_filled(Rect::from_min_max(pos2(cx - 12.0, y1 - 1.0), pos2(cx + 12.0, y1)), 0.0, rail);
-    let area = Rect::from_min_max(pos2(cx - 16.0, y0 - 5.0), pos2(cx + 16.0, y1 + 5.0));
-    let resp = ui.interact(area, ui.id().with("crossfader"), Sense::click_and_drag());
-    if resp.dragged() || resp.clicked() {
-        if let Some(pp) = resp.interact_pointer_pos() {
-            app.set_crossfader((pp.y - y0) / (y1 - y0));
-        }
-    }
-    if resp.double_clicked() {
-        app.set_crossfader(0.5);
-    }
-    let hy = y0 + app.px.crossfader * (y1 - y0);
-    p.rect_filled(Rect::from_center_size(pos2(cx, hy), vec2(28.0, 3.0)), 0.0, crate::ui_feel::hot_col(&resp, gy(0x646464), gy(0x8C8C8C)));
-    let _ = tip(resp, app, "CROSSFADER:\nOutputs audio of each channel according to the curve characteristics set in [Preferences].");
-
-    // Zoom (both waveforms): on a black strip over the left end of the waveform area.
-    let zx = g.mx0 + 11.0;
-    p.rect_filled(Rect::from_min_max(pos2(g.mx0, t + 148.0), pos2(g.mx0 + 24.0, t + 224.0)), 0.0, ZOOM_BG.c());
-    let zc = |y: f32| Rect::from_center_size(pos2(zx, t + y), vec2(22.0, 20.0));
-    if tip(icon_button(ui, zc(161.0), "zin", None, |p, r, c| crate::icons_player::zoom(p, r.center(), 7.0 / 6.0, c, true)), app, "Zoom In").clicked() {
-        crate::ui_perf_layouts::zoom_step(app, -1);
-    }
-    if tip(button(ui, zc(185.4), "zrst", "RST", Color32::TRANSPARENT, WHITE.c(), 8.2), app, "Reset Zoom").clicked() {
-        crate::ui_perf_layouts::zoom_step(app, 0);
-    }
-    if tip(icon_button(ui, zc(211.0), "zout", None, |p, r, c| crate::icons_player::zoom(p, r.center(), 7.0 / 6.0, c, false)), app, "Zoom Out").clicked() {
-        crate::ui_perf_layouts::zoom_step(app, 1);
-    }
-
-    // Waveform link: a 30 pt tile at the right end of the waveform area.
-    let lr = Rect::from_min_max(pos2(g.mx1 - 30.0, t + 173.0), pos2(g.mx1, t + 203.0));
-    let resp = ui.interact(lr, ui.id().with("wavelink"), Sense::click());
-    p.rect_filled(lr, 0.0, crate::ui_feel::hl(&resp, gy(0x0A0A0A), gy(0x1E1E1E)));
-    crate::icons_player::link(&p, lr.center(), 1.25, if app.px.wave_link { BLUE.c() } else { gy(0x686868) });
-    if tip(resp, app, "Link the waveforms:\nScrolling one enlarged waveform moves both decks.").clicked() {
-        app.px.wave_link = !app.px.wave_link;
-    }
-
-    // Dual control (Dual Player): between the two beat jump groups.
-    if g.dual {
-        let c = pos2(l + 35.0, t + 188.0);
-        let resp = ui.interact(Rect::from_center_size(c, vec2(30.0, 26.0)), ui.id().with("dualctl"), Sense::click());
-        if let Some(c) = crate::ui_feel::hover_fill(&resp, gy(0x2A2A2A)) {
-            p.rect_filled(resp.rect, 2.0, c);
-        }
-        crate::icons_player::dual_control(&p, c, app.px.dual_control);
-        if tip(resp, app, "Dual control:\nBeat jumps move both decks together.").clicked() {
-            app.px.dual_control = !app.px.dual_control;
-        }
-    }
 }
 
 // ---------------------------------------------------------------------- Simple Player

@@ -77,7 +77,7 @@ static void manual(struct player_view *v, uint32_t first, const struct loops_loo
 		const struct rect r = buttons[i].r;
 
 		player_button(v, first + LOOPS_IN + i, r, buttons[i].face);
-		player_write(v, player_middle(r), PANEL_FONT, 9.5f, player_color(v, buttons[i].text), buttons[i].label, strlen(buttons[i].label));
+		player_write(v, player_middle(r), PANEL_FONT, look->size, player_color(v, buttons[i].text), buttons[i].label, strlen(buttons[i].label));
 		player_tip(v, first + LOOPS_IN + i, buttons[i].tip);
 	}
 }

@@ -23,6 +23,7 @@ What works moves to the second list.
 | INFO | EXPORT: give a track a rating, a colour and a comment, restart, and see them again; a track with many tags | INFO in C |
 | Two decks: their titles | EXPORT with 2 Players and Dual Player, with sound: BEAT SYNC and MASTER while both play; KEY SYNC and the shift of the key; a double click on the key takes the shift away | top of the decks in C |
 | Two decks: their buttons | EXPORT with 2 Players, with sound: hold the pitch bends and let go; hold − and + of the tempo; hold the two buttons that move the grid; loops, also IN and OUT; type a tempo | row of the decks in C |
+| Two decks: the rest | EXPORT with 2 Players and Dual Player, with sound: hold CUE; the crossfader while both play; in the Dual Player A-GAIN, HIGH, MID, LOW and jumps for both; scroll linked waveforms | rest of the decks in C |
 | Foot of the window while something runs | Analyse or export: the text, and "Stop Analyzing" or "Stop Exporting" | footer in C |
 | Input methods | Type accents, and Chinese or Japanese if installed, in a search field, on Wayland | fields in C |
 | Files from the file manager | Drop music files on the browser | SDL windows |

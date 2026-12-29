@@ -171,6 +171,8 @@ pub fn tempo_sign(p: &Painter, c: Pos2, plus: bool, col: Color32) {
 }
 
 /// The waveform link (link.svg, 12 × 8 at `k` pt per unit): two rings hooked into each other.
+/// (c/ui/marks.h has it now; this is for the tests.)
+#[cfg(test)]
 pub fn link(p: &Painter, c: Pos2, k: f32, col: Color32) {
     let arc = |o: Pos2, a0: f32, a1: f32| {
         let pts: Vec<Pos2> = (0..=20).map(|i| {
@@ -186,6 +188,8 @@ pub fn link(p: &Painter, c: Pos2, k: f32, col: Color32) {
 
 /// Dual control (dualControllOff / On, 23 × 21 grid): two 12.5 × 8.5 frames, apart and white
 /// when off, overlapping and blue when on.
+/// (c/ui/marks.h has it now; this is for the tests.)
+#[cfg(test)]
 pub fn dual_control(p: &Painter, c: Pos2, on: bool) {
     let g = |x: f32, y: f32| c + vec2(x - 11.5, y - 10.5) * 1.13;
     let (a, b, col) = if on { (g(2.75, 3.75), g(7.75, 8.75), Color32::from_rgb(0x14, 0x73, 0xEB)) } else { (g(0.75, 0.75), g(9.75, 11.75), Color32::WHITE) };
@@ -196,6 +200,8 @@ pub fn dual_control(p: &Painter, c: Pos2, on: bool) {
 
 /// The A-GAIN knob: a dark 18 pt cap, a blue arc from straight up to the pointer and a white
 /// 2 × 5 pointer mark at `deg` degrees from straight up. `lit`: a track is loaded.
+/// (c/ui/marks.h has it now; this is for the tests.)
+#[cfg(test)]
 pub fn gain_knob(p: &Painter, c: Pos2, deg: f32, lit: bool) {
     p.circle_filled(c, 10.0, Color32::from_rgb(0x19, 0x19, 0x19));
     let at = |d: f32, r: f32| {

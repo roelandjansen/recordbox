@@ -8,7 +8,7 @@ use crate::c_loops::{Loops, RawLoops};
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::theme::WHITE;
 use crate::ui_player2::grid_repeat;
-use eframe::egui::{self, pos2, vec2, FontId, Rect, Response, Ui};
+use eframe::egui::{self, pos2, vec2, FontId, Rect, Ui};
 
 // The controls.
 const GRID_LEFT: u32 = 1;
@@ -144,7 +144,7 @@ fn type_tempo(app: &mut App, ui: &mut Ui, r: Rect) {
     let field = unsafe { deck_row_field(Area { x0: r.min.x, y0: r.min.y, x1: r.max.x, y1: r.max.y }) };
     let field = Rect::from_min_max(pos2(field.x0, field.y0), pos2(field.x1, field.y1)).shrink2(vec2(4.0, 0.0));
     let mut text = std::mem::take(&mut app.deck.x.tempo_text);
-    let resp = ui.put(field, TextField::new(&mut text).horizontal_align(egui::Align::Center).frame(false).font(FontId::proportional(11.5)).text_color(WHITE.c()));
+    let resp = ui.put(field, TextField::new(&mut text).horizontal_align(egui::Align::Center).select_all().frame(false).font(FontId::proportional(11.5)).text_color(WHITE.c()));
     // Whether the field just gave up focus must be read before focus is asked for again.
     if resp.lost_focus() {
         app.deck.x.tempo_editing = false;
@@ -186,12 +186,12 @@ mod tests {
     use crate::c_text::Texts;
     use crate::theme::*;
     use crate::ui_player::{button, lighten, seg_button};
-    use eframe::egui::{Align2, Color32, Context, Event, Key, Modifiers, Painter, PointerButton, Pos2, RawInput, Sense, ViewportId, ViewportInfo};
+    use eframe::egui::{Align2, Color32, Context, Event, Key, Modifiers, Painter, PointerButton, Pos2, RawInput, Response, Sense, ViewportId, ViewportInfo};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
     use std::cell::Cell;
 
-    // As it was drawn before.
+    // As it was drawn before; but the two ends of a loop and the way back were wider than their buttons.
 
     fn row_button(ui: &mut Ui, r: Rect, id: &str, label: &str, lit: bool, enabled: bool) -> egui::Response {
         let resp = ui.interact(r, ui.id().with(id), Sense::click());
@@ -254,9 +254,9 @@ mod tests {
                 (_, _, true) => LOOP.gamma_multiply(0.7),
                 _ => BTN.c(),
             };
-            click(button(ui, b(335.0, 26.0), "lin", "IN", fill(l.looping || l.loop_start, l.moves == 1), WHITE.c(), 9.5), LOOPS + 4);
-            click(button(ui, b(363.0, 26.0), "lout", "OUT", fill(l.looping, l.moves == 2), WHITE.c(), 9.5), LOOPS + 5);
-            click(button(ui, b(391.0, 58.0), "lre", "RELOOP/EXIT", BTN.c(), if l.looping || l.can_reloop { WHITE.c() } else { OFF.c() }, 9.5), LOOPS + 6);
+            click(button(ui, b(335.0, 20.0), "lin", "IN", fill(l.looping || l.loop_start, l.moves == 1), WHITE.c(), 8.7), LOOPS + 4);
+            click(button(ui, b(357.0, 26.0), "lout", "OUT", fill(l.looping, l.moves == 2), WHITE.c(), 8.7), LOOPS + 5);
+            click(button(ui, b(385.0, 64.0), "lre", "RELOOP/EXIT", BTN.c(), if l.looping || l.can_reloop { WHITE.c() } else { OFF.c() }, 8.7), LOOPS + 6);
         }
         let ink = if loaded { WHITE.c() } else { gy(0x626262) };
         click(row_icon_on(ui, b(473.0, 30.0), "tminus", loaded, |p, c, _, _| crate::icons_player::tempo_sign(p, c, false, ink)), SLOWER);

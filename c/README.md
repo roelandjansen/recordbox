@@ -66,6 +66,8 @@ computer, and recovering a change that was cut short. `c_tags.rs` reads the tags
 | `ui/info.[ch]` | INFO in that panel, and in the simple player: the rating, the colour, the comment and the tags |
 | `ui/deck_title.[ch]` | the top of each of two decks in EXPORT: the artwork, the texts, BEAT SYNC, MASTER, KEY SYNC and the shift of the key |
 | `ui/deck_row.[ch]` | the row of buttons of each of two decks in EXPORT: the grid, MEMORY, loops, the tempo, bends, MT, RST and Q |
+| `ui/deck_side.[ch]` | CUE and PLAY of each of two decks, and in the Dual Player the jumps, A-GAIN and the switches of the bands |
+| `ui/decks.[ch]` | what two decks share: the crossfader, zoom, the link of the waveforms, and jumps for both |
 | `ui/loops.[ch]` | the buttons for a loop, for that row and for the strip of a single player |
 | `ui/player_parts.[ch]` | what the panels of the players have in common: colours and buttons |
 | `ui/grid_icons.[ch]` | the signs of the buttons that change the beats |

@@ -40,6 +40,7 @@ struct loops_look {
 	struct rect reloop;
 	float rise;			// how far the length is above the middle of its field
 	struct color down;		// of the arrows while they are pressed
+	float size;			// of the texts of the two ends and of the way back
 };
 
 void loops_show(struct player_view *v, uint32_t first, const struct loops_look *look, const struct loops *l);

@@ -83,3 +83,10 @@ struct player_photo {
 
 // It keeps its shape. A click is for unloading the track; without one it is a disc and no control.
 void player_artwork(struct player_view *v, uint32_t id, struct rect r, bool loaded, const struct player_photo *photo);
+
+//
+// Zoom, over the left of the enlarged waveform
+//
+
+// Three controls, from `first` on: in, back, out. `back` is what is behind them, 76 high, and `x` the middle of the buttons.
+void player_zoom(struct player_view *v, uint32_t first, struct rect back, float x);
