@@ -75,6 +75,9 @@ long long player_tenths(double seconds);
 // Minutes and seconds after `sign`, from the middle of its left. The tenths are smaller, on the same line.
 void player_time(const struct player_view *v, struct point at, const char *sign, double seconds, struct color c);
 
+// The same, all of it in one size; `align` as for panel_write.
+void player_time_plain(const struct player_view *v, const struct panel_text *style, struct point at, struct point align, const char *sign, double seconds);
+
 // In one line from `at`, which is the middle of its left, to `right`. One that is too long is whole in its tip.
 void player_long(const struct player_view *v, uint32_t id, const struct panel_text *style, struct point at, float right, const char *s, size_t length);
 
