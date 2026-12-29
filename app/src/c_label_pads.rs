@@ -1,4 +1,4 @@
-//! The pads for BEAT JUMP, BEAT LOOP, KEY SHIFT and KEYBOARD of a deck in PERFORMANCE, and what is below them, from the C
+//! The pads for BEAT JUMP, BEAT LOOP, KEY SHIFT, KEYBOARD and USER of a deck in PERFORMANCE, and what is below them, from the C
 //! library (c/ui/perf_pads.h). Here is only what they tell and what they do.
 
 use crate::app::App;
@@ -9,7 +9,8 @@ use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::c_perf_pads::Form;
 use crate::model::CueKind;
 use crate::pads::*;
-use eframe::egui::{Id, Rect, Ui};
+use crate::theme::hotcue_color;
+use eframe::egui::{Color32, Id, Rect, Ui};
 
 const PADS: usize = 32;
 
@@ -31,6 +32,11 @@ struct RawPad {
     length: usize,
     lit: bool,
     edge: bool,
+    off: bool,
+    arrow: i32,
+    cue: u8,
+    set: bool,
+    color: Color32,
 }
 
 #[repr(C)]
@@ -69,6 +75,14 @@ struct LabelPad {
     lit: bool,
     /// Otherwise it has a gray edge.
     edge: bool,
+    /// It does nothing, also with a track.
+    off: bool,
+    /// Beside the text: -1: on its left, back; 1: on its right, on.
+    arrow: i32,
+    /// It is for this hot cue.
+    cue: Option<u8>,
+    /// That one is set, with this colour, and the text is about it.
+    set: Option<Color32>,
 }
 
 #[derive(Clone, Debug)]
@@ -84,14 +98,25 @@ struct LabelPads {
 impl LabelPads {
     /// Returns the pad that was pressed.
     fn show(&self, ui: &Ui, id: Id, r: Rect, scrolled: &mut f32) -> Option<usize> {
-        let none = RawPad { label: std::ptr::null(), length: 0, lit: false, edge: false };
+        let raw = |p: &LabelPad| RawPad {
+            label: p.label.as_ref().map_or(std::ptr::null(), |s| s.as_ptr()),
+            length: p.label.as_ref().map_or(0, |s| s.len()),
+            lit: p.lit,
+            edge: p.edge,
+            off: p.off,
+            arrow: p.arrow,
+            cue: p.cue.map_or(0, |n| b'A' + n),
+            set: p.set.is_some(),
+            color: p.set.unwrap_or_default(),
+        };
+        let none = LabelPad::default();
         let raw = RawPads {
             form: self.form,
             page: self.page,
             loaded: self.loaded,
             size: self.size,
             count: self.pads.len().min(PADS) as u32,
-            pads: std::array::from_fn(|n| self.pads.get(n).map_or(none, |p| RawPad { label: p.label.as_ref().map_or(std::ptr::null(), |s| s.as_ptr()), length: p.label.as_ref().map_or(0, |s| s.len()), lit: p.lit, edge: p.edge })),
+            pads: std::array::from_fn(|n| raw(self.pads.get(n).unwrap_or(&none))),
         };
         // SAFETY: `raw` and its texts live until it returns.
         let (used, _) = show_in(ui, id, r, &Pictures::default(), |p, r| unsafe { label_pads_show(p, r, &raw, scrolled) });
@@ -159,7 +184,7 @@ pub(crate) fn beat_loop(app: &mut App, ui: &Ui, r: Rect, n: u8, form: Form) {
         page: false,
         loaded: app.deck.track.is_some(),
         size: if form == Form::Grid { LARGE } else { SIZE },
-        pads: LOOP_LABELS.iter().enumerate().map(|(i, s)| LabelPad { label: Some(s.to_string()), lit: lit == Some(i), edge: false }).collect(),
+        pads: LOOP_LABELS.iter().enumerate().map(|(i, s)| LabelPad { label: Some(s.to_string()), lit: lit == Some(i), ..LabelPad::default() }).collect(),
     };
     let mut at = scrolled(app, n, PadMode::BeatLoop).unwrap_or(0.0);
     let pressed = state.show(ui, ui.id().with("loop_pads"), r, &mut at);
@@ -191,7 +216,7 @@ pub(crate) fn keys(app: &mut App, ui: &Ui, r: Rect, below: Rect, n: u8, form: Fo
                     KEY_SYNC => key_sync,
                     k => key_semis(k).is_some_and(|s| s == current) && (-12..=12).contains(&k),
                 };
-                LabelPad { label: (key != KEY_NONE).then(|| key_label_in(at, !paged, s1)), lit, edge: key == 0 }
+                LabelPad { label: (key != KEY_NONE).then(|| key_label_in(at, !paged, s1)), lit, edge: key == 0, ..LabelPad::default() }
             })
             .collect(),
     };
@@ -224,6 +249,46 @@ pub(crate) fn keys(app: &mut App, ui: &Ui, r: Rect, below: Rect, n: u8, form: Fo
         if held && !ui.input(|i| i.pointer.any_down()) && !crate::keycmd::holding(n) {
             app.pad_keyboard_up();
         }
+    }
+}
+
+/// What a pad of USER shows. (Those for samples and patterns work without a track.)
+fn user_pad(app: &App, item: &PadItem) -> LabelPad {
+    let loaded = app.deck.track.is_some();
+    let named = LabelPad { label: Some(user_label(item)), off: !loaded, ..LabelPad::default() };
+    match user_act(item) {
+        UserAct::HotCue(slot) => {
+            let cue = app.deck.cues.iter().find(|c| c.kind == CueKind::Hot && c.slot == slot);
+            let about = cue.map_or(String::new(), |c| {
+                let ms = (c.start * 1000.0).round() as u64;
+                let key = item.key.as_ref().map_or(String::new(), |k| format!("  KEY {k}"));
+                format!("{:02}:{:02}:{:03}{key}", ms / 60000, (ms / 1000) % 60, ms % 1000)
+            });
+            LabelPad { label: Some(about), cue: Some(slot as u8), set: cue.map(|c| hotcue_color(c.color)), ..named }
+        }
+        UserAct::BeatJump(beats, on) => LabelPad { label: Some(beats.map_or("FINE".into(), crate::player_ext::beats_text)), arrow: if on { 1 } else { -1 }, ..named },
+        UserAct::BeatLoop(beats) => LabelPad { lit: app.beat_loop_lit().is_some_and(|n| Some(n) == loop_pad_for(beats)), ..named },
+        UserAct::Key(key) => LabelPad { lit: key_semis(key) == Some(app.pad_current_key()), ..named },
+        UserAct::Sampler(_) | UserAct::SeqCall(_) | UserAct::PadFx(..) | UserAct::SampleScratch(_) | UserAct::Transport(Transport::Track(_)) => LabelPad { off: false, ..named },
+        UserAct::Other => LabelPad { off: true, ..named },
+        _ => named,
+    }
+}
+
+/// The 16 pads of USER `which`, from 0.
+pub(crate) fn user(app: &mut App, ui: &Ui, r: Rect, n: u8, form: Form, which: u8) {
+    let n = (n as usize).min(3);
+    let mode = PadMode::User(which);
+    let items = app.user_items(which as usize);
+    let state = LabelPads { form, page: false, loaded: true, size: SIZE, pads: items.iter().take(16).map(|item| user_pad(app, item)).collect() };
+    let mut at = scrolled(app, n, mode).unwrap_or(0.0);
+    let pressed = state.show(ui, ui.id().with(("user_pads", which)), r, &mut at);
+    *scrolled(app, n, mode) = Some(at);
+    if let Some(item) = pressed.and_then(|n| items.get(n)) {
+        app.user_pad_down(item, ui.input(|i| i.modifiers.shift));
+    }
+    if !ui.input(|i| i.pointer.any_down()) {
+        app.user_pad_up();
     }
 }
 
@@ -270,7 +335,7 @@ mod tests {
     use crate::theme::*;
     use crate::ui_feel::{hl, hl_if, press_if};
     use crate::ui_player::press_fired;
-    use eframe::egui::{self, pos2, vec2, Align2, Color32, Painter, Pos2, Sense, Stroke, Vec2};
+    use eframe::egui::{self, pos2, vec2, Align2, FontId, Painter, Pos2, Sense, Stroke, Vec2};
     use rand::rngs::StdRng;
     use rand::Rng;
     use std::cell::Cell;
@@ -317,18 +382,34 @@ mod tests {
                 p.rect_filled(r, 0.0, BG1);
                 continue;
             };
-            let resp = old_body(ui, &p, r, view, ui.id().with(("pad", i)), 0.0, s.loaded, one.lit);
+            let enabled = s.loaded && !one.off;
+            let resp = old_body(ui, &p, r, view, ui.id().with(("pad", i)), 0.0, enabled, one.lit);
             if one.edge && !one.lit {
                 p.rect_stroke(r, 0.0, Stroke::new(1.0_f32, gy(0x4B4B4B)), egui::StrokeKind::Inside);
             }
-            let col = if s.loaded { WHITE.c() } else { off() };
+            let col = if enabled { WHITE.c() } else { off() };
+            if press_fired(ui, &resp) && enabled {
+                used = Some(i);
+            }
+            if let Some(cue) = one.cue {
+                let letter = ((b'A' + cue) as char).to_string();
+                if let Some(color) = one.set {
+                    let chip = Rect::from_min_size(pos2(r.min.x + 10.0, (r.center().y - 5.5).round()), vec2(11.0, 11.0));
+                    p.rect_filled(chip, 0.0, color);
+                    p.write(chip.center(), Align2::CENTER_CENTER, &letter, arial(10.5), Color32::BLACK);
+                    p.write(pos2(r.min.x + 31.0, r.center().y), Align2::LEFT_CENTER, label, FontId::proportional(10.7), gy(0xF4F4F4));
+                } else {
+                    p.write(pos2(r.min.x + 15.5, r.center().y), Align2::CENTER_CENTER, &letter, font.clone(), if enabled { gy(0x646464) } else { off() });
+                }
+                continue;
+            }
+            if one.arrow != 0 {
+                triangle(&p, pos2(r.center().x + 22.0 * one.arrow as f32, r.center().y), 6.4, 7.2, one.arrow < 0, if enabled { hex(0xE62828) } else { off() });
+            }
             let mut y = r.center().y - font.size * 0.55 * (label.lines().count() as f32 - 1.0);
             for line in label.lines() {
                 p.write(pos2(r.center().x, y), Align2::CENTER_CENTER, line, font.clone(), col);
                 y += font.size * 1.1;
-            }
-            if press_fired(ui, &resp) && s.loaded {
-                used = Some(i);
             }
         }
         used
@@ -499,11 +580,32 @@ mod tests {
                 loaded: rng.gen_bool(0.8),
                 size: if form == Form::Grid && !page { LARGE } else { SIZE },
                 pads: (0..if page { 8 } else { [16, 32][rng.gen_range(0..2)] })
-                    .map(|n| LabelPad { label: (!page || rng.gen_bool(0.9)).then(|| if page && rng.gen_bool(0.3) { "SEMITONE\nDOWN".into() } else { format!("+{n}") }), lit: rng.gen_bool(0.2), edge: rng.gen_bool(0.2) })
+                    .map(|n| LabelPad { label: (!page || rng.gen_bool(0.9)).then(|| if page && rng.gen_bool(0.3) { "SEMITONE\nDOWN".into() } else { format!("+{n}") }), lit: rng.gen_bool(0.2), edge: rng.gen_bool(0.2), ..LabelPad::default() })
                     .collect(),
             };
             let (presses, scrolls) = both(form, 0..40, some, old_labels, |s, ui, r, at| s.show(ui, ui.id().with("pads"), r, at));
             assert!(presses > 20 && (scrolls > 3) == !page);
+        }
+    }
+
+    #[test]
+    fn user_as_before() {
+        for form in [Form::List, Form::Column] {
+            let some = |rng: &mut StdRng| LabelPads {
+                form,
+                page: false,
+                loaded: true,
+                size: SIZE,
+                pads: (0..16)
+                    .map(|n| {
+                        let cue = rng.gen_bool(0.4).then_some(n as u8);
+                        let label = if cue.is_some() { "00:12:500  KEY 3" } else { "LOOP 1/2" };
+                        LabelPad { label: Some(label.into()), lit: rng.gen_bool(0.2), off: rng.gen_bool(0.2), arrow: rng.gen_range(-1..2), cue, set: cue.and_then(|_| rng.gen_bool(0.7).then(|| hotcue_color(rng.gen_range(0..63)))), ..LabelPad::default() }
+                    })
+                    .collect(),
+            };
+            let (presses, scrolls) = both(form, 0..40, some, old_labels, |s, ui, r, at| s.show(ui, ui.id().with("pads"), r, at));
+            assert!(presses > 20 && scrolls > 3);
         }
     }
 

@@ -2,10 +2,11 @@
 //! `PREPDECK_SHOT_VIEW=performance` or `perf4`), a stand-in for a hand test where the screen
 //! cannot be taken over.
 //!
-//! - `PREPDECK_SHOT_PADS=<mode>,<mode>,...[;pad][;cues][;scroll=<0..1>][;editor]`: the pad mode
+//! - `PREPDECK_SHOT_PADS=<mode>,<mode>,...[;pad][;cues][;fill][;scroll=<0..1>][;editor]`: the pad mode
 //!   of decks 1 to 4 (hotcue, padfx, slicer, beatjump, beatloop, keyboard, keyshift, seqcall,
 //!   censor, stems, memory, sampler, user1..user8) for the picture; `pad` = PAD Display,
-//!   `cues` = a few hot and memory cues and a censored region on every deck, `scroll` = where
+//!   `cues` = a few hot and memory cues and a censored region on every deck, `fill` = memory
+//!   cues with comments, and functions on the pads of USER, `scroll` = where
 //!   the pad lists stand, `editor` = the Pad Editor open.
 //! - `PREPDECK_SHOT_PLAYER=padtest` (with `PREPDECK_BENCH=<frames>` to keep the window up and
 //!   deck 1 playing): presses every pad mode's pads on deck `PREPDECK_PADTEST_DECK` (1..4,
@@ -93,6 +94,7 @@ impl App {
                 self.pads.editor_open = true;
             }
             let cues = opts.iter().any(|o| o.trim() == "cues");
+            let fill = opts.iter().any(|o| o.trim() == "fill");
             let scroll = opts.iter().find_map(|o| o.trim().strip_prefix("scroll=").and_then(|v| v.parse::<f32>().ok()));
             for n in 0..count {
                 self.with_deck(n, |a| {
@@ -113,6 +115,24 @@ impl App {
                             a.censor_set_kind(1);
                             a.censor_onoff();
                             a.seek(t0 + 8.0 * bl);
+                        }
+                    }
+                    if fill && a.deck.track.is_some() {
+                        // Memory cues, and something of each kind on the pads of USER.
+                        let bl = a.beat_len();
+                        for (i, comment) in ["", "in", "Vocal", "a comment that does not fit on its pad", "", "out"].into_iter().enumerate() {
+                            a.deck.cue_point = (4.0 + 8.0 * i as f64) * bl;
+                            a.memory_set();
+                            if let Some(c) = a.deck.cues.last().filter(|c| c.kind == CueKind::Memory).cloned() {
+                                let end = (i % 3 == 1).then_some(c.start + 4.0 * bl);
+                                a.update_cue(Cue { comment: comment.into(), color: [0, 3, 0, 5, 7, 1][i], end, ..c });
+                            }
+                        }
+                        a.deck.cue_point = 0.0;
+                        let pads = [("HotCue", "A"), ("HotCue", "B"), ("UserBeatJump", "-4"), ("UserBeatJump", "+1/2"), ("UserBeatJump", "+FINE"), ("BeatLoop", "4"), ("UserKeyShift", "+2"), ("UserKeyShift", "KEY SYNC")];
+                        let more = [("Sampler", "3"), ("SequenceCall", "2"), ("PadFx1", "5"), ("PadFx2", "9"), ("Transport", "PLAY/PAUSE"), ("Transport", "NEXT TRACK"), ("SampleScratch", "1"), ("Light", "2")];
+                        for (i, item) in pads.into_iter().chain(more).enumerate() {
+                            (0..8).for_each(|u| a.user_set_item(u, i, Some(item)));
                         }
                     }
                     if let Some(Some(m)) = modes.get(n as usize) {

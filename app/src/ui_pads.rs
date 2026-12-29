@@ -24,7 +24,6 @@ use crate::c_tip::Tips;
 use crate::c_menu::{Items, RightMenu};
 use crate::app::*;
 use crate::c_text::Texts;
-use crate::model::*;
 use crate::pads::*;
 use crate::theme::*;
 use crate::ui_player::press_fired;
@@ -37,10 +36,7 @@ const PAD_BG: Tc = tc(0x0F0F0F, 0xFFFFFF);
 const PAD_TEXT: Tc = tc(0xFFFFFF, 0x000000);
 const PAD_OFF: Tc = gr(0x323232);
 const PAD_LIT: Color32 = hex(0x1473EB);
-const BAR_TRACK: Tc = gr(0x323232);
-const BAR_THUMB: Tc = gr(0x555555);
 const GREY: Tc = gr(0x969696);
-/// The scroll bar's strip (`getDefaultScrollbarWidth`).
 const BAR: f32 = 5.0;
 
 /// Where things are in one deck's pad panel.
@@ -155,92 +151,6 @@ fn pad_text(p: &Painter, r: Rect, text: &str, font: FontId, col: Color32) {
     }
 }
 
-/// A scrolling list of pad columns (LIST Display) or rows (PAD Display).
-struct Scroll {
-    /// Where pads show (the area without the scroll bar's strip).
-    view: Rect,
-    /// Offset of the content in points along the scrolling axis.
-    off: f32,
-    vertical: bool,
-}
-
-impl Scroll {
-    fn origin(&self) -> Pos2 {
-        if self.vertical {
-            pos2(self.view.min.x, self.view.min.y - self.off)
-        } else {
-            pos2(self.view.min.x - self.off, self.view.min.y)
-        }
-    }
-}
-
-/// The viewport of a pad list with its scroll bar: `content` points long along the axis, of
-/// which the viewport shows its own length. The position is kept per deck and mode.
-fn scroll_area(app: &mut App, ui: &mut Ui, area: Rect, n: u8, mode: PadMode, content: f32, vertical: bool) -> Scroll {
-    let p = ui.painter().clone();
-    let view = if vertical { Rect::from_min_max(area.min, pos2(area.max.x - BAR, area.max.y)) } else { Rect::from_min_max(area.min, pos2(area.max.x, area.max.y - BAR)) };
-    let len = if vertical { view.height() } else { view.width() };
-    let over = (content - len).max(0.0);
-    let slot = &mut app.pads.deck[(n as usize).min(3)].scroll[(mode.value() as usize).min(20)];
-    let mut frac = slot.unwrap_or(0.0);
-    if over <= 0.5 {
-        *slot = Some(0.0);
-        return Scroll { view, off: 0.0, vertical };
-    }
-    // The strip: the track is its outer 2 pt, the thumb its outer 3 pt.
-    let strip = if vertical { Rect::from_min_max(pos2(area.max.x - BAR, area.min.y), area.max) } else { Rect::from_min_max(pos2(area.min.x, area.max.y - BAR), area.max) };
-    let full = if vertical { strip.height() } else { strip.width() };
-    let thumb = (full * len / content).max(12.0);
-    let resp = ui.interact(strip.expand(2.0), ui.id().with(("padscroll", mode.value())), Sense::click_and_drag());
-    if resp.dragged() {
-        let d = if vertical { resp.drag_delta().y } else { resp.drag_delta().x };
-        frac += d / (full - thumb).max(1.0);
-    } else if resp.clicked() {
-        if let Some(pp) = resp.interact_pointer_pos() {
-            let at = if vertical { pp.y - strip.min.y } else { pp.x - strip.min.x };
-            let t0 = frac * (full - thumb);
-            // (A click beside the thumb moves one viewport, as a scroll bar does.)
-            if at < t0 {
-                frac -= len / over;
-            } else if at > t0 + thumb {
-                frac += len / over;
-            }
-        }
-    }
-    if ui.rect_contains_pointer(area) {
-        let d = ui.input(|i| i.smooth_scroll_delta);
-        let d = if d.x.abs() > d.y.abs() { d.x } else { d.y };
-        if d != 0.0 {
-            frac -= d / over;
-        }
-    }
-    frac = frac.clamp(0.0, 1.0);
-    app.pads.deck[(n as usize).min(3)].scroll[(mode.value() as usize).min(20)] = Some(frac);
-    let t0 = frac * (full - thumb);
-    if vertical {
-        p.rect_filled(Rect::from_min_max(pos2(strip.max.x - 2.0, strip.min.y), strip.max), 0.0, BAR_TRACK);
-        p.rect_filled(Rect::from_min_size(pos2(strip.max.x - 3.0, strip.min.y + t0), vec2(3.0, thumb)), 0.0, BAR_THUMB);
-    } else {
-        p.rect_filled(Rect::from_min_max(pos2(strip.min.x, strip.max.y - 2.0), strip.max), 0.0, BAR_TRACK);
-        p.rect_filled(Rect::from_min_size(pos2(strip.min.x + t0, strip.max.y - 3.0), vec2(thumb, 3.0)), 0.0, BAR_THUMB);
-    }
-    // (Whole points, so that pads stay sharp.)
-    Scroll { view, off: (frac * over).round(), vertical }
-}
-
-/// LIST Display in 2Deck Vertical: `count` items in one column of 19 pt pads on a 21 pt
-/// pitch, the scroll bar at the right (reference 02: HOT CUE A..H, STEMS' eight rows).
-/// Returns the scroll, the pad width and a cell's rectangle by index.
-fn v2_list(app: &mut App, ui: &mut Ui, g: Geom, n: u8, mode: PadMode, count: usize) -> (Scroll, f32, f32) {
-    let sc = scroll_area(app, ui, g.area, n, mode, count as f32 * 21.0 - 2.0, true);
-    let cw = sc.view.width().floor();
-    (sc, cw, 19.0)
-}
-
-fn v2_cell(sc: &Scroll, cw: f32, i: usize) -> Rect {
-    Rect::from_min_size(sc.origin() + vec2(0.0, i as f32 * 21.0), vec2(cw, 19.0))
-}
-
 /// The pull-down's rectangle and the pads' viewport of deck `n` (for the scripted run).
 pub fn layout_of(r: Rect, n: u8, c4: bool) -> (Rect, Rect) {
     let g = Geom::new(r, n, c4);
@@ -281,8 +191,8 @@ pub fn host(app: &mut App, ui: &mut Ui, r: Rect, n: u8, c4: bool) -> bool {
         }
         PadMode::Slicer => slicer_view(app, ui, g, n, pad_layout),
         PadMode::ActiveCensor => censor_view(app, ui, g, n, pad_layout),
-        PadMode::User(u) => user_view(app, ui, g, n, u as usize),
-        PadMode::MemoryCue => memory_view(app, ui, g, n),
+        PadMode::User(u) => crate::c_label_pads::user(app, ui, g.area, n, g.form(false), u),
+        PadMode::MemoryCue => crate::c_perf_pads::memory_cues(app, ui, g.area, n, g.form(false)),
         // --- PAD FX (the FX track): its pad view is drawn by `ui_perf::pads` for
         // `pads::PAD_FX_CODE`; see `PadMode::own_view`. Nothing to do here.
         PadMode::PadFx | PadMode::Stems | PadMode::Sampler | PadMode::SeqCall => {}
@@ -632,83 +542,6 @@ fn censor_overlay(app: &mut App, ui: &mut Ui) {
     }
 }
 
-// ------------------------------------------------------------------------------- USER 1..8
-
-/// A USER mode: its sixteen pads, eight showing (the shift page is the second half).
-fn user_view(app: &mut App, ui: &mut Ui, g: Geom, n: u8, u: usize) {
-    let loaded = app.deck.track.is_some();
-    let items = app.user_items(u);
-    let (sc, cw, ch) = if g.v2 {
-        v2_list(app, ui, g, n, PadMode::User(u as u8), 16)
-    } else {
-        let cw = ((g.area.width() - 2.0) / 2.0).floor();
-        let sc = scroll_area(app, ui, g.area, n, PadMode::User(u as u8), 4.0 * (cw + 2.0) - 2.0, false);
-        let ch = ((sc.view.height() - 6.0) / 4.0).floor();
-        (sc, cw, ch)
-    };
-    let p = ui.painter().with_clip_rect(sc.view);
-    let o = sc.origin();
-    let font = arial(ui, 12.0);
-    let shift = ui.input(|i| i.modifiers.shift);
-    let lit_loop = app.beat_loop_lit();
-    let key = app.pad_current_key();
-    for (i, item) in items.iter().enumerate().take(16) {
-        let r = if g.v2 { v2_cell(&sc, cw, i) } else { Rect::from_min_size(o + vec2((i / 4) as f32 * (cw + 2.0), (i % 4) as f32 * (ch + 2.0)), vec2(cw, ch)) };
-        if !r.intersects(sc.view) {
-            continue;
-        }
-        let act = user_act(item);
-        // (Sampler and sequence pads work without a track on the deck.)
-        let enabled = match act {
-            UserAct::Sampler(_) | UserAct::SeqCall(_) | UserAct::PadFx(..) | UserAct::SampleScratch(_) | UserAct::Transport(Transport::Track(_)) => true,
-            UserAct::Other => false,
-            _ => loaded,
-        };
-        let lit = match &act {
-            UserAct::BeatLoop(b) => lit_loop.is_some() && lit_loop == loop_pad_for(*b),
-            UserAct::Key(k) => key_semis(*k).is_some_and(|s| s == key),
-            _ => false,
-        };
-        let look = Look::pad(enabled, lit);
-        let resp = pad_body(ui, &p, r, sc.view, ui.id().with(("userpad", i)), look, enabled);
-        match &act {
-            UserAct::HotCue(slot) => {
-                // As a hot cue pad: the chip when the cue is set.
-                let cue = app.deck.cues.iter().find(|c| c.kind == CueKind::Hot && c.slot == *slot).cloned();
-                let letter = ((b'A' + *slot as u8) as char).to_string();
-                match cue {
-                    Some(c) => {
-                        let chip = Rect::from_min_size(pos2(r.min.x + 10.0, (r.center().y - 5.5).round()), vec2(11.0, 11.0));
-                        p.rect_filled(chip, 0.0, hotcue_color(c.color));
-                        p.write(chip.center(), Align2::CENTER_CENTER, &letter, arial(ui, 10.5), Color32::BLACK);
-                        let ms = (c.start * 1000.0).round() as u64;
-                        let mut text = format!("{:02}:{:02}:{:03}", ms / 60000, (ms / 1000) % 60, ms % 1000);
-                        if let Some(k) = item.key {
-                            text.push_str(&format!("  KEY {k}"));
-                        }
-                        p.write(pos2(r.min.x + 31.0, r.center().y), Align2::LEFT_CENTER, text, FontId::proportional(10.7), gy(0xF4F4F4));
-                    }
-                    None => {
-                        p.write(pos2(r.min.x + 15.5, r.center().y), Align2::CENTER_CENTER, &letter, font.clone(), if loaded { gy(0x646464) } else { PAD_OFF.c() });
-                    }
-                }
-            }
-            UserAct::BeatJump(b, fwd) => {
-                let col = if loaded { hex(0xE62828) } else { PAD_OFF.c() };
-                triangle(&p, pos2(r.center().x + if *fwd { 22.0 } else { -22.0 }, r.center().y), 6.4, 7.2, !*fwd, col);
-                pad_text(&p, r, &b.map(crate::player_ext::beats_text).unwrap_or_else(|| "FINE".into()), font.clone(), look.text);
-            }
-            _ => pad_text(&p, r, &user_label(item), font.clone(), look.text),
-        }
-        if press_fired(ui, &resp) && enabled {
-            app.user_pad_down(item, shift);
-        }
-    }
-    if !ui.input(|i| i.pointer.any_down()) {
-        app.user_pad_up();
-    }
-}
-
 /// The Pad Editor (rekordbox opens it with PAD in the top bar), laid out as rekordbox's
 /// `PadEditorComponent` (`pads::editor_geo`, traced): the ASSIGN 1 / ASSIGN 2 tabs, the eight
 /// PERFORMANCE MODE buttons (the mode each of a controller's pad mode buttons selects), the
@@ -906,65 +739,6 @@ fn pad_editor(app: &mut App, ui: &mut Ui) {
 /// A small downward triangle (`pullDown.svg`).
 fn triangle_down(p: &Painter, c: Pos2, w: f32, h: f32, col: Color32) {
     p.add(egui::Shape::convex_polygon(vec![pos2(c.x - w / 2.0, c.y - h / 2.0), pos2(c.x + w / 2.0, c.y - h / 2.0), pos2(c.x, c.y + h / 2.0)], col, Stroke::NONE));
-}
-
-// ------------------------------------------------------------------------------- MEMORY CUE
-
-/// MEMORY CUE: the track's memory cues and loops as rows, two columns of four. A press calls
-/// the cue; the cross deletes it.
-fn memory_view(app: &mut App, ui: &mut Ui, g: Geom, n: u8) {
-    let cues: Vec<Cue> = {
-        let mut v: Vec<Cue> = app.deck.cues.iter().filter(|c| c.kind == CueKind::Memory).cloned().collect();
-        v.sort_by(|a, b| a.start.total_cmp(&b.start));
-        v
-    };
-    let cols = cues.len().div_ceil(4).max(2);
-    let (sc, cw, ch) = if g.v2 {
-        v2_list(app, ui, g, n, PadMode::MemoryCue, cols * 4)
-    } else {
-        let cw = ((g.area.width() - 2.0) / 2.0).floor();
-        let sc = scroll_area(app, ui, g.area, n, PadMode::MemoryCue, cols as f32 * (cw + 2.0) - 2.0, false);
-        let ch = ((sc.view.height() - 6.0) / 4.0).floor();
-        (sc, cw, ch)
-    };
-    let p = ui.painter().with_clip_rect(sc.view);
-    let o = sc.origin();
-    for i in 0..cols * 4 {
-        let r = if g.v2 { v2_cell(&sc, cw, i) } else { Rect::from_min_size(o + vec2((i / 4) as f32 * (cw + 2.0), (i % 4) as f32 * (ch + 2.0)), vec2(cw, ch)) };
-        if !r.intersects(sc.view) {
-            continue;
-        }
-        let Some(c) = cues.get(i) else {
-            p.rect_filled(r, 2.0, PAD_BG);
-            continue;
-        };
-        let resp = pad_body(ui, &p, r, sc.view, ui.id().with(("mempad", c.id)), Look { fill: PAD_BG.c(), text: PAD_TEXT.c(), outline: None, radius: 2.0 }, true);
-        let cy = r.center().y;
-        // A triangle in the cue's colour, the time, the comment.
-        let col = if c.color == 0 { hex(0xE61E1E) } else { label_color(c.color) };
-        triangle(&p, pos2(r.min.x + 14.0, cy), 7.0, 8.0, false, if c.end.is_some() { LOOP } else { col });
-        let ms = (c.start * 1000.0).round() as u64;
-        let tp = p.with_clip_rect(Rect::from_min_max(r.min, pos2(r.max.x - 26.0, r.max.y)).intersect(sc.view));
-        let tr = tp.write(pos2(r.min.x + 26.0, cy), Align2::LEFT_CENTER, format!("{:02}:{:02}:{:03}", ms / 60000, (ms / 1000) % 60, ms % 1000), FontId::proportional(10.7), gy(0xF4F4F4));
-        tp.write(pos2(tr.max.x + 8.0, cy), Align2::LEFT_CENTER, &c.comment, FontId::proportional(10.7), gy(0xF4F4F4));
-        let dr = Rect::from_min_size(pos2(r.max.x - 24.0, cy - 7.0), vec2(14.0, 14.0));
-        let dresp = ui.interact(dr.intersect(sc.view), ui.id().with(("memdel", c.id)), Sense::click());
-        crate::icons_player::cross(&p, dr.center(), 8.0, 1.0, crate::ui_feel::hl(&dresp, GREY.c(), WHITE.c()));
-        if dresp.clicked() {
-            app.delete_cue(c.id);
-            continue;
-        }
-        if press_fired(ui, &resp) && !dresp.hovered() {
-            app.seek(c.start);
-            if let Some(e) = c.end.filter(|e| *e > c.start) {
-                app.player.state.lock().loop_range = Some((c.start, e));
-                app.deck.last_loop = Some((c.start, e));
-            }
-            if !app.playing() {
-                app.deck.cue_point = c.start;
-            }
-        }
-    }
 }
 
 // ------------------------------------------------------------------------------- Preferences

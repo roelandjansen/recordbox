@@ -105,8 +105,9 @@ pub fn status_cell(app: &mut App, ui: &mut Ui, t: &Track, r: Rect) {
         icon_tag_list(&p, right, gy(0xA0A0A0));
         tips.push("Track exists in the Tag List");
     } else if cued {
-        let x = if paired { 12.2 } else { 4.0 };
-        p.write(pos2(b.min.x + x, cy + 0.6), Align2::LEFT_CENTER, "CUE", rb(10.2), DIM.c());
+        // (Smaller beside a star or lock: at full size its end does not fit in the cell.)
+        let (x, size) = if paired { (13.0, 7.8) } else { (4.0, 10.2) };
+        p.write(pos2(b.min.x + x, cy + 0.6), Align2::LEFT_CENTER, "CUE", rb(size), DIM.c());
         tips.push("Track has Hot Cue/Memory Cue");
     } else {
         occupied = false;

@@ -152,6 +152,39 @@ static void test_below(void)
 	check_panel(&p, r, PANEL_LETTERS);
 }
 
+static void test_user(void)
+{
+	struct label_pads l = { .form = PADS_LIST, .loaded = true, .size = 10, .count = 16 };
+
+	for (int i = 0; i < 16; i++)
+		l.pads[i] = (struct label_pad){ .label = "4", .length = 1, .arrow = i == 1 ? -1 : 0, .off = i == 2 };
+	l.pads[0] = (struct label_pad){ .label = "00:01:500", .length = 9, .cue = 'C', .set = true };
+	l.pads[3] = (struct label_pad){ .label = "", .cue = 'D' };
+	scrolled = 0;
+	CHECK(labels(&l, 50, 10) == PADS_PAD && strcmp(s.written, "C|00:01:500|4|4|D|4|4|4|4|") == 0);
+	CHECK(labels(&l, 50, 50) == PADS_NOTHING && labels(&l, 50, 70) == PADS_PAD + 3);
+}
+
+static uint32_t memory(const struct memory_pads *m, float x, float y)
+{
+	struct panel p = begin(x, y);
+	const uint32_t done = memory_pads_show(&p, area, m, &scrolled);
+
+	check_panel(&p, area, PANEL_LETTERS);
+	return done;
+}
+
+static void test_memory(void)
+{
+	struct memory_pads m = { .form = PADS_LIST, .count = 8 };
+
+	m.pads[0] = (struct hot_pad){ .set = true, .start = 61.2345, .comment = "in", .comment_length = 2 };
+	m.pads[4] = (struct hot_pad){ .set = true, .loop = true, .comment = "a rather long comment for this pad", .comment_length = 34 };
+	scrolled = 0;
+	CHECK(memory(&m, 50, 10) == PADS_PAD && strncmp(s.written, "01:01:235|in|00:00:000|a", 24) == 0 && strstr(s.written, "|…|"));
+	CHECK(memory(&m, 161, 10) == PADS_DELETE && memory(&m, 341, 10) == PADS_DELETE + 4 && memory(&m, 50, 30) == PADS_NOTHING);
+}
+
 int main(int argc, char **argv)
 {
 	uint8_t *data = argc > 1 ? read_file(argv[1]) : NULL;
@@ -166,6 +199,8 @@ int main(int argc, char **argv)
 	test_forms();
 	test_mode();
 	test_labels();
+	test_user();
+	test_memory();
 	test_jumps();
 	test_below();
 	text_free(text);

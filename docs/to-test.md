@@ -32,6 +32,7 @@ What works moves to the second list.
 | HOT CUE pads of the decks | PERFORMANCE, with a track: press an empty pad and a set one, also while paused (it plays until let go), the cross, the menu of the right button, the wheel and the bar below the pads, a long comment; PAD Display; the edit view of KEYBOARD, where a pad chooses the cue | HOT CUE pads in C |
 | Comment on a pad | PERFORMANCE, right click on a set HOT CUE pad, "Add comments": the field is on the pad; type, Enter. Also in PAD Display and in 2Deck Vertical | comment field on the pads |
 | BEAT JUMP, BEAT LOOP and key pads | PERFORMANCE, with a track that plays: jumps while a loop runs (orange arrows), a loop on and off, KEY SHIFT, KEYBOARD with a hot cue chosen by the cog and from the list; in PAD Display the buttons for the pages, with Shift for BEAT JUMP | these pads in C |
+| USER and MEMORY CUE pads | PERFORMANCE: MEMORY CUE in the list of modes, with a track that has memory cues and loops: call one while the track plays and while it does not, delete one with its cross. USER: give pads something in the pad editor, press them, also with Shift | these pads in C |
 | Foot of the window while something runs | Analyse or export: the text, and "Stop Analyzing" or "Stop Exporting" | footer in C |
 | Input methods | Type accents, and Chinese or Japanese if installed, in a search field, on Wayland | fields in C |
 | Files from the file manager | Drop music files on the browser | SDL windows |
