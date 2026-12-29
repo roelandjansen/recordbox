@@ -238,7 +238,11 @@ pub(crate) mod tests {
         p.rect_filled(r, 2.0, hl(&resp, gy(0x282828), blend(gy(0x282828), Color32::WHITE, 0.1)));
         let avail = r.width() - 7.5 - 17.5;
         let wide = p.measure(mode.to_string(), caps(8.7), WHITE.c()).size().x;
-        let size = 8.7 * (avail / wide.max(1.0)).clamp(0.7, 1.0);
+        let mut size = 8.7 * (avail / wide.max(1.0)).clamp(0.7, 1.0);
+        // (It did this only once, and then some names touched the arrow.)
+        while size > 6.3 && p.measure(mode.to_string(), caps(size), WHITE.c()).size().x > avail {
+            size -= 0.2;
+        }
         p.write(pos2(r.min.x + 7.5, r.center().y), Align2::LEFT_CENTER, mode, caps(size), WHITE.c());
         crate::c_marks::arrow_down(&p, pos2(r.max.x - 8.5, r.center().y + 0.5), 1.35, WHITE.c());
         resp.tip("Displays the PAD mode.").clicked()
@@ -284,8 +288,13 @@ pub(crate) mod tests {
     }
 
     pub(crate) fn old_body(ui: &mut Ui, p: &Painter, r: Rect, clip: Rect, id: egui::Id, radius: f32, enabled: bool, lit: bool) -> egui::Response {
+        old_body_of(ui, p, r, clip, id, radius, enabled, lit, BG1.c())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn old_body_of(ui: &mut Ui, p: &Painter, r: Rect, clip: Rect, id: egui::Id, radius: f32, enabled: bool, lit: bool, face: Color32) -> egui::Response {
         let resp = ui.interact(r.intersect(clip), id, Sense::click());
-        let mut fill = hl_if(&resp, enabled, BG1.c(), blend(BG1.c(), Color32::WHITE, 0.1));
+        let mut fill = hl_if(&resp, enabled, face, blend(face, Color32::WHITE, 0.1));
         let dn = press_if(&resp, enabled);
         if dn > 0.0 {
             fill = crate::motion::mix(fill, blend(BG2.c(), fill, 0.7), dn);
@@ -547,7 +556,7 @@ pub(crate) mod tests {
 
     #[test]
     fn mode_as_before() {
-        let names = ["HOT CUE", "SLICER", "ACT. CENSOR", "MEMORY CUE", "KEY SHIFT", "A LONG NAME OF A USER"];
+        let names = ["HOT CUE", "SLICER", "ACT. CENSR", "KEYBOARD", "MEMORY CUE", "KEY SHIFT", "A LONG NAME OF A USER"];
         let clicks: usize = (0..40).map(|seed| compare(seed, vec2(70.0, 20.0), &[vec2(35.0, 10.0)], |rng| names[rng.gen_range(0..names.len())], |s, ui, r| old_mode(s, ui, r), |s, ui, r| mode_button(ui, r, s, true).is_some_and(|b| b.clicked())).into_iter().filter(|c| *c).count()).sum();
         assert!(clicks > 20);
     }

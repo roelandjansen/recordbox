@@ -41,8 +41,10 @@ bool pads_mode_show(struct panel *p, struct rect r, const char *mode, size_t len
 	struct paint paint;
 
 	player_fill(&v, r, 2, color_mix(rest, hovered(rest), a.hover));
-	// A long name is in smaller letters.
+	// A long name is in smaller letters. (How wide they are goes in steps, so one time may not be enough.)
 	style.size *= fminf(fmaxf(room / fmaxf(width, 1), 0.7f), 1);
+	while (style.size > 6.3f && panel_width(p, &style, mode, length) > room)
+		style.size -= 0.2f;
 	panel_write(p, &style, (struct point){ r.x0 + 7.5f, y }, LEFT, mode, length);
 	paint = panel_paint(p);
 	mark_arrow_down(&paint, (struct point){ r.x1 - 8.5f, y + 0.5f }, 1.35f, style.color);
@@ -152,11 +154,10 @@ static bool can_see(const struct cells *c, struct rect r)
 	return r.x1 > c->view.x0 && r.x0 < c->view.x1 && r.y1 > c->view.y0 && r.y0 < c->view.y1;
 }
 
-// The control of a pad, and its face.
-static struct panel_use pad(const struct player_view *v, uint32_t id, struct rect r, float radius, bool enabled, bool lit)
+// The control of a pad, and its face, which has the colour `rest`.
+static struct panel_use pad_of(const struct player_view *v, uint32_t id, struct rect r, float radius, bool enabled, bool lit, struct color rest)
 {
 	const struct panel_use a = panel_react(v->p, id, r, REACT_CLICK);
-	const struct color rest = player_color(v, THEME_BG1);
 	const struct color face = color_mix(rest, hovered(rest), enabled ? a.hover : 0);
 
 	player_fill(v, r, radius, color_mix(face, blend(player_color(v, THEME_BG2), face, 0.7f), enabled ? a.press : 0));
@@ -166,6 +167,11 @@ static struct panel_use pad(const struct player_view *v, uint32_t id, struct rec
 		paint_outline_inside(&paint, r, radius, 1, color_rgb(0x1473eb));
 	}
 	return a;
+}
+
+static struct panel_use pad(const struct player_view *v, uint32_t id, struct rect r, float radius, bool enabled, bool lit)
+{
+	return pad_of(v, id, r, radius, enabled, lit, player_color(v, THEME_BG1));
 }
 
 //
@@ -293,14 +299,24 @@ uint32_t hot_pads_show(struct panel *p, struct rect r, const struct hot_pads *h,
 // Pads with a text
 //
 
-// Eight that do not scroll, in two rows, or as many as there are.
+// Eight that do not scroll and fill the place, or as many as there are.
 static struct cells label_cells(const struct player_view *v, const struct label_pads *l, float *scrolled)
 {
 	const struct rect r = v->r;
 	struct cells c;
 
 	if (l->page) {
-		c = (struct cells){ PADS_GRID, r, { r.x0, r.y0 }, floorf((r.x1 - r.x0 - 3 * GAP) / 4), half(r.y1 - r.y0) };
+		const float w = r.x1 - r.x0;
+		const float h = r.y1 - r.y0;
+
+		c = (struct cells){ l->form, r, { r.x0, r.y0 }, floorf(w), floorf((h - 7 * GAP) / 8) };
+		if (l->form == PADS_GRID) {
+			c.w = floorf((w - 3 * GAP) / 4);
+			c.h = half(h);
+		} else if (l->form == PADS_LIST) {
+			c.w = half(w);
+			c.h = floorf((h - 3 * GAP) / 4);
+		}
 		panel_cut(v->p, &c.view);
 		return c;
 	}
@@ -344,14 +360,16 @@ uint32_t label_pads_show(struct panel *p, struct rect r, const struct label_pads
 		const struct rect at = cell(&c, i);
 		const bool enabled = l->loaded && !one->off;
 		const struct point middle = player_middle(at);
+		const struct color rest = player_color(&v, THEME_BG1);
+		const struct color color = enabled ? player_color(&v, THEME_WHITE) : player_gray(&v, 0x323232);
 
 		if (!can_see(&c, at))
 			continue;
 		if (!one->label) {
-			panel_rect(p, at, player_color(&v, THEME_BG1));
+			panel_rect(p, at, rest);
 			continue;
 		}
-		if (pad(&v, PADS_PAD + i, at, 0, enabled, one->lit).pressed && enabled)
+		if (pad_of(&v, PADS_PAD + i, at, 0, enabled, one->lit, one->held ? blend(player_color(&v, THEME_BG2), rest, 0.7f) : rest).pressed && enabled)
 			pressed = PADS_PAD + i;
 		if (one->edge && !one->lit)
 			panel_outline(p, at, 1, player_gray(&v, 0x4b4b4b));
@@ -364,7 +382,12 @@ uint32_t label_pads_show(struct panel *p, struct rect r, const struct label_pads
 
 			triangle(&v, (struct point){ middle.x + side * 22, middle.y }, side * 6.4f, 7.2f, enabled ? color_rgb(0xe62828) : player_gray(&v, 0x323232));
 		}
-		label(&v, one, l->size, middle, enabled ? player_color(&v, THEME_WHITE) : player_gray(&v, 0x323232));
+		label(&v, one, l->size, middle, color);
+		if (one->corner) {
+			const struct panel_text style = { PANEL_FONT, l->size, color };
+
+			panel_write(p, &style, (struct point){ at.x1 - 5, at.y1 - 7 }, (struct point){ 1, 0.5f }, one->corner, one->corner_length);
+		}
 	}
 	panel_cut(p, NULL);
 	return pressed;
@@ -546,5 +569,85 @@ uint32_t pads_keys_show(struct panel *p, struct rect r, bool right, bool editing
 	mark_arrow_down(&paint, (struct point){ list.x1 - 8, y + 0.5f }, 0.8f, style.color);
 	player_tip(&v, PADS_CUE, "Select a Hot Cue used in a KEYBOARD function.\n"
 		"If no Hot Cues are displayed, click a KEYBOARD Edit button to set a Hot Cue.");
+	return v.clicked;
+}
+
+// A sign without a face, lighter under the mouse. Its colour, when it can be clicked.
+static struct color sign(struct player_view *v, uint32_t id, struct rect r, const char *what)
+{
+	const struct panel_use a = player_react(v, id, r);
+
+	player_tip(v, id, what);
+	return color_mix(player_gray(v, 0x969696), player_color(v, THEME_WHITE), a.hover);
+}
+
+static void shift(struct player_view *v, uint32_t id, struct rect r, float way, const char *what)
+{
+	const struct color color = sign(v, id, r, what);
+
+	triangle(v, player_middle(r), way * 6, 8, color);
+}
+
+// Its two controls are `first` and the one after it. `what`: their tips.
+static void value(struct player_view *v, uint32_t first, struct rect r, const struct pads_value *l, const char *const what[2])
+{
+	const struct color gray = player_gray(v, 0x969696);
+
+	r.y0 += 1;
+	r.y1 = r.y0 + 16;
+	panel_rect(v->p, r, player_gray(v, 0x282828));
+	player_write(v, player_middle(r), PANEL_FONT, 10.44f, gray, l->text, l->length);
+	for (uint32_t i = 0; i < 2; i++) {
+		const struct rect at = { i ? r.x1 - 21 : r.x0, r.y0, i ? r.x1 : r.x0 + 21, r.y1 };
+		const bool enabled = i ? l->more : l->less;
+		const uint32_t before = v->clicked;
+		const struct color color = sign(v, first + i, at, what[i]);
+		const struct paint paint = panel_paint(v->p);
+
+		mark_chevron(&paint, player_middle(at), 0.9f, i ? 1 : -1, enabled ? color : player_gray(v, 0x424242));
+		if (!enabled)
+			v->clicked = before;
+	}
+}
+
+uint32_t slicer_row_show(struct panel *p, struct rect r, const struct slicer_row *s, bool tips)
+{
+	static const char *const lengths[] = { "Shrink the Slicer range (beat length).", "Expand the Slicer range (beat length)." };
+	static const char *const rolls[] = { "Shorten the roll.", "Lengthen the roll." };
+	struct player_view v = { p, r, tips, PADS_NOTHING };
+	const struct rect loop = { r.x0, r.y0, r.x0 + 24, r.y1 };
+	const struct point at = { player_middle(loop).x + 1, player_middle(loop).y };
+	const struct color color = s->looping ? color_rgb(0x007de1) : player_gray(&v, 0x969696);
+	const float left = at.x - 5.5f;
+	const struct paint paint = panel_paint(p);
+
+	player_react(&v, PADS_LOOP, loop);
+	// A ring with an arrow in a gap.
+	paint_outline(&paint, player_around(at, 11, 7), 2.5f, 1.8f, color);
+	panel_rect(p, player_around((struct point){ left, at.y + 0.5f }, 4, 4), player_color(&v, THEME_BG2));
+	triangle(&v, (struct point){ left, at.y - 0.5f }, 5, 6, color);
+	player_tip(&v, PADS_LOOP, "Slicer Loop:\nFix the position of Slicer for Loop playback.");
+
+	shift(&v, PADS_SHIFT_BACK, (struct rect){ r.x0 + 29, r.y0, r.x0 + 45, r.y1 }, -1, "Shift range of the Slicer backward.");
+	shift(&v, PADS_SHIFT_ON, (struct rect){ r.x0 + 50, r.y0, r.x0 + 66, r.y1 }, 1, "Shift range of the Slicer forward.");
+	value(&v, PADS_SHORTER, (struct rect){ r.x0 + 71, r.y0, r.x0 + 132, r.y1 }, &s->length, lengths);
+	value(&v, PADS_ROLL_SHORTER, (struct rect){ r.x0 + 133, r.y0, r.x0 + 194, r.y1 }, &s->roll, rolls);
+	return v.clicked;
+}
+
+uint32_t censor_row_show(struct panel *p, struct rect r, bool tips)
+{
+	struct player_view v = { p, r, tips, PADS_NOTHING };
+
+	shift(&v, PADS_BACK, (struct rect){ r.x0, r.y0, r.x0 + 30, r.y1 }, -1, "To the start of the region before.");
+	shift(&v, PADS_ON, (struct rect){ r.x0 + 35, r.y0, r.x0 + 65, r.y1 }, 1, "To the start of the next region.");
+	for (uint32_t i = 0; i < 2; i++) {
+		const float x = r.x0 + (i ? 95 : 70);
+		const struct rect at = { x, r.y0, x + 24, r.y1 };
+		const struct color color = sign(&v, PADS_SHORTER + i, at, i ? "Lengthen the beat of TRANS or V.BRAKE in this region." : "Shorten the beat of TRANS or V.BRAKE in this region.");
+		const struct paint paint = panel_paint(p);
+
+		mark_chevron(&paint, player_middle(at), 0.9f, i ? 1 : -1, color);
+	}
 	return v.clicked;
 }

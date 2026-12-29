@@ -185,6 +185,53 @@ static void test_memory(void)
 	CHECK(memory(&m, 161, 10) == PADS_DELETE && memory(&m, 341, 10) == PADS_DELETE + 4 && memory(&m, 50, 30) == PADS_NOTHING);
 }
 
+static void test_eight(void)
+{
+	struct label_pads l = { .form = PADS_LIST, .page = true, .loaded = true, .size = 10, .count = 8 };
+
+	for (int i = 0; i < 8; i++)
+		l.pads[i] = (struct label_pad){ .label = "12345678" + i, .length = 1, .held = i == 2 };
+	l.pads[1].corner = "1/2";
+	l.pads[1].corner_length = 3;
+	CHECK(labels(&l, 250, 75) == PADS_PAD + 7 && strcmp(s.written, "1|2|1/2|3|4|5|6|7|8|") == 0);
+	// All of the last one shows.
+	l.form = PADS_COLUMN;
+	CHECK(labels(&l, 250, 76) == PADS_NOTHING && labels(&l, 250, 84) == PADS_PAD + 7);
+}
+
+static uint32_t slicer(const struct slicer_row *l, float x)
+{
+	const struct rect r = { area.x0, area.y0, area.x0 + 194, area.y0 + 18 };
+	struct panel p = begin(x, 9);
+	const uint32_t done = slicer_row_show(&p, r, l, true);
+
+	check_panel(&p, r, PANEL_LETTERS);
+	return done;
+}
+
+static uint32_t censor(float x)
+{
+	const struct rect r = { area.x0, area.y0, area.x0 + 120, area.y0 + 18 };
+	struct panel p = begin(x, 9);
+	const uint32_t done = censor_row_show(&p, r, true);
+
+	// (It has no text, so check_panel is not for it.)
+	CHECK(!p.mesh.failed && p.part_count == 1);
+	mesh_free(&p.mesh);
+	return done;
+}
+
+static void test_rows(void)
+{
+	const struct slicer_row l = { .length = { "8", 1, false, true }, .roll = { "1/2", 3, true, false } };
+
+	CHECK(slicer(&l, 10) == PADS_LOOP && strcmp(s.written, "8|1/2|") == 0 && s.controls == 7);
+	CHECK(slicer(&l, 37) == PADS_SHIFT_BACK && slicer(&l, 58) == PADS_SHIFT_ON);
+	CHECK(slicer(&l, 80) == PADS_NOTHING && slicer(&l, 120) == PADS_LONGER && slicer(&l, 100) == PADS_NOTHING);
+	CHECK(slicer(&l, 140) == PADS_ROLL_SHORTER && slicer(&l, 185) == PADS_NOTHING);
+	CHECK(censor(10) == PADS_BACK && censor(50) == PADS_ON && censor(80) == PADS_SHORTER && censor(107) == PADS_LONGER && censor(68) == PADS_NOTHING);
+}
+
 int main(int argc, char **argv)
 {
 	uint8_t *data = argc > 1 ? read_file(argv[1]) : NULL;
@@ -199,6 +246,8 @@ int main(int argc, char **argv)
 	test_forms();
 	test_mode();
 	test_labels();
+	test_eight();
+	test_rows();
 	test_user();
 	test_memory();
 	test_jumps();

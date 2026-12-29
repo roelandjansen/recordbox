@@ -109,6 +109,7 @@ scrolling are the ones we would miss.
    The nineteenth are the pads for HOT CUE and the button for the list of pad modes (`c/ui/perf_pads.h`, `app/src/c_perf_pads.rs`). They scroll, so a panel can now cut off what is outside of a place (`panel_cut`) and knows how far the mouse wheel was turned; the browser needs both later. A comment that is too long ends with "…" and is whole in its tip, and the sign of a loop always shows.
    The twentieth are the pads for BEAT JUMP, BEAT LOOP, KEY SHIFT and KEYBOARD, the buttons for their pages, and the two controls of KEYBOARD (also in `c/ui/perf_pads.h`, with `app/src/c_label_pads.rs`). "Add comments" in the menu of a HOT CUE pad now opens a field on that pad; before, it only showed in EXPORT.
    The twenty-first are the pads for USER and MEMORY CUE (same files). A long comment of a memory cue now ends in "…" and shows whole as its tip; before, it ran under the cross. "CUE" beside the star in the track list is a little smaller, so that all of it shows.
+   The twenty-second are the pads for SLICER and ACT. CENSOR and the rows below them (same files). In 2Deck Vertical the last pad is no longer cut off, the arrows for ROLL and all of ACT. CENSOR have tips, and a long name of a mode no longer touches the arrow of its button. What these modes show on the enlarged waveform stays in Rust until the waveforms.
 4. **When no panel uses egui,** it goes, with eframe and winit.
 
 As with the library, each step can be merged on its own, and we can stop after any of them.
