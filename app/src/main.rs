@@ -18,6 +18,7 @@ mod c_beats;
 mod c_button;
 mod c_controls;
 mod c_cues;
+mod c_deck_title;
 mod c_field;
 mod c_footer;
 mod c_header;

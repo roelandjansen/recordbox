@@ -14,7 +14,7 @@ const TIME: u32 = 4;
 const ARTWORK: u32 = 5;
 
 #[repr(C)]
-struct RawText {
+pub(crate) struct RawText {
     s: *const u8,
     length: usize,
 }
@@ -26,7 +26,7 @@ impl From<&String> for RawText {
 }
 
 #[repr(C)]
-struct RawTitle {
+pub(crate) struct RawTitle {
     loaded: bool,
     name: RawText,
     artist: RawText,
@@ -46,27 +46,46 @@ extern "C" {
 }
 
 #[derive(Clone, Debug)]
-struct Title {
-    loaded: bool,
-    name: String,
-    artist: String,
-    key: String,
+pub(crate) struct Title {
+    pub loaded: bool,
+    pub name: String,
+    pub artist: String,
+    pub key: String,
     /// 0: not known.
-    bpm: f64,
-    elapsed: f64,
-    remaining: f64,
+    pub bpm: f64,
+    pub elapsed: f64,
+    pub remaining: f64,
     /// That is the bright one of the times.
-    remaining_first: bool,
+    pub remaining_first: bool,
     /// Its size, and what its colours are multiplied by.
-    artwork: Option<(TextureId, Vec2, Color32)>,
-    tips: bool,
+    pub artwork: Option<(TextureId, Vec2, Color32)>,
+    pub tips: bool,
 }
 
 impl Title {
-    /// Returns the control that was clicked.
-    fn show(&self, ui: &Ui, r: Rect) -> u32 {
-        let mut pictures = Pictures::default();
-        let raw = RawTitle {
+    /// `pos`: where the track of the deck is, in seconds.
+    pub fn of(app: &mut App, pos: f64) -> Self {
+        let alnum = app.prefs.key_alnum;
+        let (name, artist, key, cover) = app.deck.track.and_then(|id| app.track(id)).map(|t| (t.display_title().to_string(), t.artist.clone(), t.key_label(alnum).to_string(), t.artwork.clone())).unwrap_or_default();
+        // (The cover is decoded off the frame and fades in: decoding it here took 6-7 ms.)
+        let artwork = crate::ui_feel::list_artwork(app, &cover).map(|t| (t.id(), t.size_vec2(), crate::ui_feel::art_tint(&cover)));
+        Title {
+            loaded: app.deck.track.is_some(),
+            name,
+            artist,
+            key,
+            bpm: app.current_bpm(),
+            elapsed: pos,
+            remaining: (app.deck.duration - pos).max(0.0),
+            remaining_first: app.prefs.time_remain,
+            artwork,
+            tips: app.prefs.tooltips,
+        }
+    }
+
+    /// It has pointers to the texts.
+    pub fn raw(&self, pictures: &mut Pictures) -> RawTitle {
+        RawTitle {
             loaded: self.loaded,
             name: (&self.name).into(),
             artist: (&self.artist).into(),
@@ -79,7 +98,13 @@ impl Title {
             artwork_size: self.artwork.map_or([0.0; 2], |a| a.1.into()),
             artwork_tint: self.artwork.map_or(Color32::WHITE, |a| a.2),
             tips: self.tips,
-        };
+        }
+    }
+
+    /// Returns the control that was clicked.
+    fn show(&self, ui: &Ui, r: Rect) -> u32 {
+        let mut pictures = Pictures::default();
+        let raw = self.raw(&mut pictures);
         // SAFETY: `raw` and its texts live until it returns.
         show_in(ui, ui.id().with("title"), r, &pictures, |p, r| unsafe { title_show(p, r, &raw) }).0
     }
@@ -87,22 +112,7 @@ impl Title {
 
 /// `pos`: where the track is, in seconds.
 pub fn show(app: &mut App, ui: &Ui, r: Rect, pos: f64) {
-    let alnum = app.prefs.key_alnum;
-    let (name, artist, key, cover) = app.deck.track.and_then(|id| app.track(id)).map(|t| (t.display_title().to_string(), t.artist.clone(), t.key_label(alnum).to_string(), t.artwork.clone())).unwrap_or_default();
-    // (The cover is decoded off the frame and fades in: decoding it here took 6-7 ms.)
-    let artwork = crate::ui_feel::list_artwork(app, &cover).map(|t| (t.id(), t.size_vec2(), crate::ui_feel::art_tint(&cover)));
-    let state = Title {
-        loaded: app.deck.track.is_some(),
-        name,
-        artist,
-        key,
-        bpm: app.current_bpm(),
-        elapsed: pos,
-        remaining: (app.deck.duration - pos).max(0.0),
-        remaining_first: app.prefs.time_remain,
-        artwork,
-        tips: app.prefs.tooltips,
-    };
+    let state = Title::of(app, pos);
     match state.show(ui, r) {
         n @ ZOOM_IN..=ZOOM_OUT => {
             crate::ui_perf_layouts::zoom_step(app, n as i32 - ZOOM_RESET as i32);
@@ -114,7 +124,7 @@ pub fn show(app: &mut App, ui: &Ui, r: Rect, pos: f64) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::c_button::tests::{missing, shapes};
     use crate::c_text::Texts;
@@ -188,7 +198,7 @@ mod tests {
         done
     }
 
-    fn some(rng: &mut StdRng) -> Title {
+    pub fn some(rng: &mut StdRng) -> Title {
         let pick = |rng: &mut StdRng, texts: &[&str]| texts[rng.gen_range(0..texts.len())].to_string();
         let size = vec2(rng.gen_range(1.0..900.0), rng.gen_range(1.0..900.0));
         let mut time = || if rng.gen_bool(0.2) { rng.gen_range(-9.0..9000.0) } else { rng.gen_range(0.0..600.0) };
