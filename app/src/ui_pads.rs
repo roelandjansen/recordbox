@@ -79,6 +79,11 @@ impl Geom {
         let pull = Rect::from_min_size(pos2(if left { area.min.x - 2.0 } else { area.max.x + 2.0 - 70.0 }, area.max.y + 3.0), vec2(70.0, 20.0));
         Geom { area, pull, ctrl_y: area.max.y + 5.0, left, c4, v2: false }
     }
+    /// How HOT CUE is placed. `grid`: PAD Display.
+    fn form(&self, grid: bool) -> crate::c_perf_pads::Form {
+        use crate::c_perf_pads::Form;
+        if grid { Form::Grid } else if self.v2 { Form::Column } else { Form::List }
+    }
     /// A control strip `w` wide at the end opposite the pull-down.
     fn ctrl(&self, w: f32) -> Rect {
         let x = if self.left { self.area.max.x - w } else { self.area.min.x };
@@ -263,7 +268,7 @@ pub fn host(app: &mut App, ui: &mut Ui, r: Rect, n: u8, c4: bool) -> bool {
     let pad_layout = app.pads_pad_layout();
     match mode {
         // (SP.SCRATCH, which only controllers have, has no pads of its own.)
-        PadMode::HotCue | PadMode::SamplerScratch => hot_cue_view(app, ui, g, n, pad_layout, false),
+        PadMode::HotCue | PadMode::SamplerScratch => crate::c_perf_pads::hot_cues(app, ui, g.area, n, g.form(pad_layout), false),
         PadMode::BeatJump => beat_jump_view(app, ui, g, n, pad_layout),
         PadMode::BeatLoop => beat_loop_view(app, ui, g, n, pad_layout),
         PadMode::KeyShift => key_view(app, ui, g, n, pad_layout, false),
@@ -297,19 +302,8 @@ pub fn pull_down(app: &mut App, ui: &mut Ui, r: Rect, n: u8, c4: bool) {
 /// The pad mode pull-down: rekordbox's eleven modes in its order, the current one ticked,
 /// then the USER modes the Pad Editor lists.
 fn pull_down_at(app: &mut App, ui: &mut Ui, g: Geom, n: u8) {
-    let p = ui.painter().clone();
     let mode = app.pad_mode();
-    let resp = ui.interact(g.pull, ui.id().with("padmode"), Sense::click());
-    p.rect_filled(g.pull, 2.0, crate::ui_feel::hl(&resp, PULL.c(), blend(PULL.c(), Color32::WHITE, 0.1)));
-    // (rekordbox fits the caption into the button: a long one is drawn narrower, down to 0.7.)
-    let avail = g.pull.width() - 7.5 - 17.5;
-    let label = mode.label();
-    let wide = p.measure(label.clone(), caps(8.7), WHITE.c()).size().x;
-    let size = 8.7 * (avail / wide.max(1.0)).clamp(0.7, 1.0);
-    p.write(pos2(g.pull.min.x + 7.5, g.pull.center().y), Align2::LEFT_CENTER, label, caps(size), WHITE.c());
-    // (`pullDown.svg`: an 8 x 4 chevron, 1 pt, in an 11 x 10 box at the right.)
-    crate::c_marks::arrow_down(&p, pos2(g.pull.max.x - 8.5, g.pull.center().y + 0.5), 1.35, WHITE.c());
-    let resp = crate::ui_player::tip(resp, app, "Displays the PAD mode.");
+    let Some(resp) = crate::c_perf_pads::mode_button(ui, g.pull, &mode.label(), app.prefs.tooltips) else { return };
     let ctx = app.pad_select_ctx();
     let stems_on = app.prefs.show_stems;
     // (The lower decks of the 4-deck layouts open the menu upwards, over their pads: below
@@ -393,105 +387,6 @@ fn page_buttons(app: &App, ui: &mut Ui, r: Rect, id: &str, can_down: bool, can_u
 fn triangle(p: &Painter, c: Pos2, w: f32, h: f32, left: bool, col: Color32) {
     let s = if left { -1.0 } else { 1.0 };
     p.add(egui::Shape::convex_polygon(vec![c + vec2(s * w / 2.0, 0.0), c + vec2(-s * w / 2.0, -h / 2.0), c + vec2(-s * w / 2.0, h / 2.0)], col, Stroke::NONE));
-}
-
-// ------------------------------------------------------------------------------- HOT CUE
-
-/// HOT CUE: sixteen pads A-P. LIST Display: four columns of four, A-H showing. `pick`: the
-/// KEYBOARD edit view, where a pad chooses the key cue.
-fn hot_cue_view(app: &mut App, ui: &mut Ui, g: Geom, n: u8, pad_layout: bool, pick: bool) {
-    let loaded = app.deck.track.is_some();
-    let (w, h) = (g.area.width(), g.area.height());
-    // (`HotCueTab` is twice the viewport plus one along the scrolling axis.)
-    let (cw, ch, sc) = if pad_layout {
-        let ch = ((2.0 * h + 1.0 - 6.0) / 4.0).floor();
-        let sc = scroll_area(app, ui, g.area, n, PadMode::HotCue, 4.0 * (ch + 2.0) - 2.0, true);
-        (((sc.view.width() - 6.0) / 4.0).floor(), ch, sc)
-    } else if g.v2 {
-        let (sc, cw, ch) = v2_list(app, ui, g, n, PadMode::HotCue, 16);
-        (cw, ch, sc)
-    } else {
-        let cw = ((2.0 * w + 1.0 - 6.0) / 4.0).floor();
-        let sc = scroll_area(app, ui, g.area, n, PadMode::HotCue, 4.0 * (cw + 2.0) - 2.0, false);
-        (cw, ((sc.view.height() - 6.0) / 4.0).floor(), sc)
-    };
-    let p = ui.painter().with_clip_rect(sc.view);
-    let o = sc.origin();
-    let font = arial(ui, if pad_layout { 15.0 } else { 12.0 });
-    let key_cue = app.pads.deck[(n as usize).min(3)].key_cue;
-    for slot in 0..16usize {
-        let (col, row) = if pad_layout { (slot % 4, slot / 4) } else if g.v2 { (0, slot) } else { (slot / 4, slot % 4) };
-        let pr = if g.v2 && !pad_layout { v2_cell(&sc, cw, slot) } else { Rect::from_min_size(o + vec2(col as f32 * (cw + 2.0), row as f32 * (ch + 2.0)), vec2(cw, ch)) };
-        if !pr.intersects(sc.view) {
-            continue;
-        }
-        let cue = app.deck.cues.iter().find(|c| c.kind == CueKind::Hot && c.slot == slot as i32).cloned();
-        let letter = ((b'A' + slot as u8) as char).to_string();
-        let lit = pick && key_cue == Some(slot as i32) && cue.is_some();
-        let look = Look { fill: PAD_BG.c(), text: PAD_TEXT.c(), outline: if lit { Some(PAD_LIT) } else { None }, radius: 2.0 };
-        let resp = pad_body(ui, &p, pr, sc.view, ui.id().with(("hotpad", slot)), look, loaded);
-        let cy = pr.center().y;
-        let mut over_delete = false;
-        match &cue {
-            Some(c) if pad_layout => {
-                // A 15 pt chip in the middle of the pad.
-                let chip = Rect::from_center_size(pr.center(), vec2(15.0, 15.0));
-                p.rect_filled(chip, 0.0, hotcue_color(c.color));
-                p.write(chip.center(), Align2::CENTER_CENTER, &letter, font.clone(), Color32::BLACK);
-            }
-            Some(c) => {
-                // The 11 pt chip with the letter, the time, the comment, a loop's mark and the
-                // delete cross (`HotCueComp::resized` 0x100688fe8).
-                let chip = Rect::from_min_size(pos2(pr.min.x + 10.0, (cy - 5.5).round()), vec2(11.0, 11.0));
-                p.rect_filled(chip, 0.0, hotcue_color(c.color));
-                p.write(chip.center(), Align2::CENTER_CENTER, &letter, arial(ui, 10.5), Color32::BLACK);
-                let tp = p.with_clip_rect(Rect::from_min_max(pr.min, pos2(pr.max.x - 26.0, pr.max.y)).intersect(sc.view));
-                let tr = tp.write(pos2(pr.min.x + 31.0, cy), Align2::LEFT_CENTER, fmt_time(c.start, false), FontId::proportional(10.7), gy(0xF4F4F4));
-                let mut x = tr.max.x.max(pr.min.x + 60.0) + 7.0;
-                if !c.comment.is_empty() {
-                    let cr = tp.write(pos2(x, cy), Align2::LEFT_CENTER, &c.comment, FontId::proportional(10.7), gy(0xF4F4F4));
-                    x = cr.max.x + 4.0;
-                }
-                if c.end.is_some() {
-                    // (`cueLoopIcon.svg`, 11 x 6.6, #FF8205.)
-                    tp.rect_stroke(Rect::from_min_size(pos2(x, cy - 3.3), vec2(11.0, 6.6)), 3.0, Stroke::new(1.4_f32, LOOP), egui::StrokeKind::Inside);
-                }
-                if !pick {
-                    let dr = Rect::from_min_size(pos2(pr.max.x - 24.0, cy - 7.0), vec2(14.0, 14.0));
-                    let dresp = ui.interact(dr.intersect(sc.view), ui.id().with(("hotdel", slot)), Sense::click());
-                    over_delete = dresp.hovered() || dresp.is_pointer_button_down_on();
-                    crate::icons_player::cross(&p, dr.center(), 8.0, 1.0, crate::ui_feel::hl(&dresp, GREY.c(), WHITE.c()));
-                    if dresp.tip("Clear a Hot Cue.").clicked() {
-                        app.delete_cue(c.id);
-                        continue;
-                    }
-                }
-            }
-            None => {
-                // An empty pad: its letter in #646464 where the chip would be (also on a deck with
-                // nothing loaded: deck 2 of reference performance/01).
-                let at = if pad_layout { pr.center() } else { pos2(pr.min.x + 15.5, cy) };
-                p.write(at, Align2::CENTER_CENTER, &letter, font.clone(), gy(0x646464));
-            }
-        }
-        if press_fired(ui, &resp) && loaded && !over_delete {
-            if pick {
-                app.pad_key_cue(slot as i32);
-            } else {
-                app.hot_cue_down(slot as i32);
-            }
-        }
-        if !pick {
-            if let Some(c) = cue {
-                resp.right_menu(|ui| crate::ui_player::hot_cue_menu(app, ui, &c));
-            }
-        }
-    }
-    // A pad held while paused plays until it is let go (and SLIP comes back).
-    let held = app.deck.hot_preview.is_some() || app.player.state.lock().slip_hold;
-    if held && !ui.input(|i| i.pointer.any_down()) && !crate::keycmd::holding(n) {
-        app.hot_cue_up();
-    }
 }
 
 // ------------------------------------------------------------------------------- BEAT JUMP
@@ -621,7 +516,7 @@ fn key_view(app: &mut App, ui: &mut Ui, g: Geom, n: u8, pad_layout: bool, keyboa
     }
     if edit {
         // The edit view: the hot cue pads, to choose or set the key cue.
-        hot_cue_view(app, ui, g, n, pad_layout, true);
+        crate::c_perf_pads::hot_cues(app, ui, g.area, n, g.form(pad_layout), true);
         return;
     }
     let current = app.pad_current_key();

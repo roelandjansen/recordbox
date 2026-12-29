@@ -23,10 +23,12 @@ enum panel_font {
 	PANEL_FONT_COUNT
 };
 
-// The triangles from here to the next part show this picture.
+// The triangles from here to the next part show this picture, and if `cut` nothing outside of `inside`.
 struct panel_part {
 	uint32_t picture;
 	uint32_t start;			// in the indices of the mesh
+	bool cut;
+	struct rect inside;
 };
 
 // What the user does with a control.
@@ -77,6 +79,7 @@ struct panel {
 	bool light;			// the appearance
 	int families[PANEL_FONT_COUNT];	// as text_add_family gave them
 	struct panel_host host;
+	struct point wheel;		// how far the mouse wheel has turned since the last picture, in points
 
 	//
 	// What was drawn. Zero at first; mesh_free is for the program.
@@ -84,6 +87,12 @@ struct panel {
 	struct mesh mesh;
 	struct panel_part parts[PANEL_PARTS];
 	uint32_t part_count;
+
+	//
+	// See panel_cut
+	//
+	bool cut;
+	struct rect inside;
 };
 
 struct panel_text {
@@ -97,6 +106,9 @@ struct panel_text {
 //
 
 struct color panel_color(const struct panel *p, enum theme_color color);
+
+// From here on only what is inside of r shows, and only that of a control can be used. NULL: all of it again.
+void panel_cut(struct panel *p, const struct rect *r);
 
 // For what paint.h and marks.h draw.
 struct paint panel_paint(struct panel *p);
@@ -117,6 +129,8 @@ void panel_photo(struct panel *p, uint32_t picture, struct rect r, struct color 
 
 // `align`: which place of the text is at `at`: 0 is its left or top, 0.5 its middle, 1 its right or bottom. Returns where it is.
 struct rect panel_write(struct panel *p, const struct panel_text *t, struct point at, struct point align, const char *s, size_t length);
+
+float panel_width(struct panel *p, const struct panel_text *t, const char *s, size_t length);
 
 // In one line from the left of r to its right, and in the middle of its height; "…" is in place of what does not fit.
 // Returns whether something does not.

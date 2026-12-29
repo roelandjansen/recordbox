@@ -1,15 +1,36 @@
 #include "panel.h"
 
+#include <math.h>
+
+static bool same_place(struct rect a, struct rect b)
+{
+	return a.x0 == b.x0 && a.y0 == b.y0 && a.x1 == b.x1 && a.y1 == b.y1;
+}
+
+// Whether what is drawn now goes on with the last part.
+static bool goes_on(const struct panel *p, uint32_t picture)
+{
+	const struct panel_part *last = p->part_count ? &p->parts[p->part_count - 1] : NULL;
+
+	return last && last->picture == picture && last->cut == p->cut && (!p->cut || same_place(last->inside, p->inside));
+}
+
 // Before something with this picture is drawn.
 static struct paint begin(struct panel *p, uint32_t picture)
 {
-	if (p->part_count == 0 || p->parts[p->part_count - 1].picture != picture) {
+	if (!goes_on(p, picture)) {
 		if (p->part_count == PANEL_PARTS)
 			p->mesh.failed = true;
 		else
-			p->parts[p->part_count++] = (struct panel_part){ picture, (uint32_t)p->mesh.index_count };
+			p->parts[p->part_count++] = (struct panel_part){ picture, (uint32_t)p->mesh.index_count, p->cut, p->inside };
 	}
 	return (struct paint){ &p->mesh, p->scale };
+}
+
+void panel_cut(struct panel *p, const struct rect *r)
+{
+	p->cut = r;
+	p->inside = r ? *r : (struct rect){ 0 };
 }
 
 struct paint panel_paint(struct panel *p)
@@ -73,6 +94,13 @@ struct rect panel_write(struct panel *p, const struct panel_text *t, struct poin
 	return area;
 }
 
+float panel_width(struct panel *p, const struct panel_text *t, const char *s, size_t length)
+{
+	const struct text_style style = style_of(p, t);
+
+	return text_extent(p->text, p->scale, &style, s, length).x;
+}
+
 bool panel_write_in(struct panel *p, const struct panel_text *t, struct rect r, const char *s, size_t length)
 {
 	static const char dots[] = "…";
@@ -89,6 +117,14 @@ bool panel_write_in(struct panel *p, const struct panel_text *t, struct rect r, 
 
 struct panel_use panel_react(struct panel *p, uint32_t id, struct rect area, uint32_t senses)
 {
+	if (p->cut) {
+		area.x0 = fmaxf(area.x0, p->inside.x0);
+		area.y0 = fmaxf(area.y0, p->inside.y0);
+		area.x1 = fminf(area.x1, p->inside.x1);
+		area.y1 = fminf(area.y1, p->inside.y1);
+		if (area.x0 >= area.x1 || area.y0 >= area.y1)
+			return (struct panel_use){ 0 };
+	}
 	return p->host.react(p->host.data, id, area, senses);
 }
 

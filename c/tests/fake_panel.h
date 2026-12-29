@@ -61,7 +61,7 @@ static struct panel_use react(void *data, uint32_t id, struct rect r, uint32_t s
 	s->controls++;
 	if (s->use && on)
 		return *s->use;
-	return (struct panel_use){ .hovered = on, .pressed = on, .clicked = on && (senses & REACT_CLICK) };
+	return (struct panel_use){ .hovered = on, .pressed = on, .clicked = on && (senses & REACT_CLICK), .has_at = on, .at = s->click };
 }
 
 static inline float ease(void *data, uint32_t id, enum panel_ease how, bool on)
@@ -128,12 +128,16 @@ static inline void check_panel(struct panel *p, struct rect r, uint32_t last_pic
 	for (uint32_t i = 0; i < p->part_count; i++) {
 		CHECK(p->parts[i].start >= from && p->parts[i].start <= p->mesh.index_count);
 		CHECK(p->parts[i].start % 3 == 0 && p->parts[i].picture <= last_picture);
-		CHECK(i == 0 || p->parts[i].picture != p->parts[i - 1].picture);
+		CHECK(i == 0 || p->parts[i].picture != p->parts[i - 1].picture || p->parts[i].cut || p->parts[i - 1].cut);
 		from = p->parts[i].start;
 	}
-	for (size_t i = 0; i < p->mesh.vertex_count; i++) {
-		const struct vertex *v = &p->mesh.vertices[i];
+	for (size_t i = 0, part = 0; i < p->mesh.index_count; i++) {
+		const struct vertex *v = &p->mesh.vertices[p->mesh.indices[i]];
 
+		while (part + 1 < p->part_count && p->parts[part + 1].start <= i)
+			part++;
+		if (p->parts[part].cut)
+			continue;
 		CHECK(v->x >= r.x0 - 1 && v->x <= r.x1 + 1 && v->y >= r.y0 - 1 && v->y <= r.y1 + 1);
 	}
 	mesh_free(&p->mesh);

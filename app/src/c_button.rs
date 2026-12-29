@@ -495,13 +495,28 @@ pub(crate) mod tests {
     }
 
     /// The triangles of all but the letters, and the corners of the letters, sorted.
+    /// Triangles without a picture, and the corners of letters.
     pub(crate) fn shapes(ctx: &Context, shapes: Vec<epaint::ClippedShape>, scale: f32) -> (Vec<epaint::Vertex>, Vec<(i32, i32, [u8; 4])>) {
+        shapes_in(ctx, shapes, scale, false)
+    }
+
+    /// The same; `cut`: only what shows, as some of them are cut off at an edge.
+    pub(crate) fn shapes_in(ctx: &Context, shapes: Vec<epaint::ClippedShape>, scale: f32, cut: bool) -> (Vec<epaint::Vertex>, Vec<(i32, i32, [u8; 4])>) {
         let (mut all, mut letters) = (vec![], vec![]);
         for p in ctx.tessellate(shapes, scale) {
             let epaint::Primitive::Mesh(m) = p.primitive else { continue };
             let flat = |v: &epaint::Vertex| v.uv == epaint::WHITE_UV;
             for t in m.indices.chunks(3) {
-                let t = [0, 1, 2].map(|i| m.vertices[t[i] as usize]);
+                let mut t = [0, 1, 2].map(|i| m.vertices[t[i] as usize]);
+                if cut {
+                    // (egui leaves out what is outside but for its soft edge.)
+                    let all = Rect::from_points(&t.map(|v| v.pos));
+                    let least = if p.clip_rect.contains_rect(all) { 0.0 } else { 0.5 / scale + 0.05 };
+                    if all.intersect(p.clip_rect).size().min_elem() < least {
+                        continue;
+                    }
+                    t.iter_mut().for_each(|v| v.pos = p.clip_rect.clamp(v.pos));
+                }
                 if t.iter().all(flat) {
                     all.extend(t);
                 } else {
