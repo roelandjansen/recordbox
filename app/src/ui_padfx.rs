@@ -24,18 +24,13 @@
 
 use crate::c_bar::Bars;
 use crate::c_label::Labels;
-use crate::c_tip::Tips;
 use crate::c_menu::Items;
 use crate::app::*;
-use crate::c_text::Texts;
 use crate::fx::{Kind, PadSet, SlotParams};
 use crate::theme::*;
-use crate::ui_player::{lighten, press_fired};
 use eframe::egui;
-use egui::{pos2, vec2, Align2, FontId, Rect, Sense, Stroke, Ui};
+use egui::{Rect, Ui};
 use serde::{Deserialize, Serialize};
-
-const PANEL: egui::Color32 = hex(0x1E1E1E);
 
 /// `PlayerExt::pad_mode` value of PAD FX (100 + rekordbox's PadMode 1).
 pub const PAD_FX: u8 = 101;
@@ -497,7 +492,7 @@ pub struct PadFxState {
     /// The slip switch as it was before a SLIP LOOP pad turned it on.
     slip_was: [Option<bool>; 4],
     /// Decks whose PAD FX unit has been made.
-    made: [bool; 4],
+    pub made: [bool; 4],
     /// Where each deck's eight pads and its bank 1, bank 2, edit and page buttons were last
     /// drawn (for the scripted run).
     pub rects: [[Rect; 12]; 4],
@@ -584,116 +579,7 @@ pub fn stop_deck(app: &mut App, n: usize) {
     deck_ask(app, n, ask);
 }
 
-/// The pads of deck `n`: eight of the bank's sixteen (the second page is rekordbox's Shift
-/// page), drawn as rekordbox's list layout draws a PAD FX pad. `pad(column, row)` gives a
-/// pad's rectangle; `strip` is the row under the pads beside the pad mode pull-down.
-pub fn pads(app: &mut App, ui: &mut Ui, n: u8, pad: &dyn Fn(usize, usize) -> Rect, strip: Rect) {
-    let p = ui.painter().clone();
-    let d = (n as usize).min(3);
-    app.px.fxx.pad.made[d] = true;
-    let bank = app.prefs.fx.padfx.bank[d].min(1) as usize;
-    let page = app.deck.x.pad_page.min(1) as usize;
-    let edit = app.px.fxx.pad.decks[d].edit;
-    let released = ui.input(|i| i.pointer.any_released());
-    let held_key = egui::Id::new(("padfx_held", n));
-    for i in 0..8usize {
-        let idx = (bank * 16 + page * 8 + i) as u8;
-        let pr = pad(i / 4, i % 4);
-        app.px.fxx.pad.rects[d][i] = pr;
-        let mut info = app.prefs.fx.padfx.pad(d, idx as usize);
-        if let Some(s) = app.px.fxx.pad.decks[d].shift.iter().find(|s| s.0 == idx) {
-            // (A shifted beat shows while the pad is held.)
-            (info.num, info.den) = (s.1, s.2);
-        }
-        let lit = app.px.fxx.pad.decks[d].lit(idx);
-        let resp = ui.interact(pr, ui.id().with(("padfx", n, i)), Sense::click_and_drag());
-        p.rect_filled(pr, 0.0, if lit { gy(0x2C2C2C) } else { crate::ui_feel::hl(&resp, gy(0x161616), gy(0x1E1E1E)) });
-        if lit {
-            p.rect_stroke(pr, 0.0, Stroke::new(1.0_f32, BLUE), egui::StrokeKind::Inside);
-        }
-        // The effect's colour: an 8 x 8 square, 6 in from the left.
-        let col = pad_fx_color(&app.prefs.rb.pad_fx_colors, info.fx);
-        p.rect_filled(Rect::from_min_size(pos2(pr.min.x + 6.0, (pr.center().y - 4.0).round()), vec2(8.0, 8.0)), 0.0, if lit { lighten(col) } else { col });
-        let text = gy(0xF4F4F4);
-        let mut x = pr.min.x + 20.0;
-        if group(info.fx) == 3 {
-            // RELEASE FX pads: an "R" in a box.
-            let b = Rect::from_min_size(pos2(x, (pr.center().y - 5.5).round()), vec2(11.0, 11.0));
-            p.rect_filled(b, 0.0, text);
-            p.write(b.center(), Align2::CENTER_CENTER, "R", bold(8.5), gy(0x161616));
-            x += 14.0;
-        }
-        let [p1, p2] = params_of(info.fx);
-        let value = match (p1, p2) {
-            (Some(Param::Beat), _) | (Some(Param::RoomSize), _) | (Some(Param::PitchShift), _) | (Some(Param::Color), _) => info.text(p1.unwrap()),
-            (Some(other), _) => info.text(other),
-            _ => String::new(),
-        };
-        p.with_clip_rect(pr).write(pos2(x, pr.center().y), Align2::LEFT_CENTER, NAMES[info.fx.min(40) as usize], FontId::proportional(10.5), text);
-        p.write(pos2(pr.max.x - 6.0, pr.center().y), Align2::RIGHT_CENTER, value, FontId::proportional(10.5), if lit { hex(0x3C8CFF) } else { text });
-        if edit {
-            // Edit mode: a click opens the pad's settings.
-            crate::ui_browser::dropdown(ui, &resp, &format!("padfxedit{n}{i}"), |ui| edit_menu(app, ui, d, idx));
-            continue;
-        }
-        if press_fired(ui, &resp) {
-            pad_down(app, d, idx);
-            ui.ctx().data_mut(|m| m.insert_temp(held_key, idx));
-        }
-        let _ = resp.tip(pad_tip(&info));
-    }
-    if released {
-        if let Some(h) = ui.ctx().data_mut(|m| m.remove_temp::<u8>(held_key)) {
-            pad_up(app, d, h);
-        }
-    }
-    // The strip: bank "1" / "2", the edit button, and the page (pads 9 to 16 are the
-    // controller's Shift page in rekordbox).
-    let left = n % 2 == 0;
-    let mut x = if left { strip.min.x } else { strip.max.x };
-    let mut cell = |w: f32| {
-        let r = if left { Rect::from_min_size(pos2(x, strip.min.y), vec2(w, strip.height())) } else { Rect::from_min_size(pos2(x - w, strip.min.y), vec2(w, strip.height())) };
-        x += if left { w + 2.0 } else { -(w + 2.0) };
-        r
-    };
-    for b in 0..2usize {
-        let r = cell(30.0);
-        app.px.fxx.pad.rects[d][8 + b] = r;
-        let resp = ui.interact(r, ui.id().with(("padfxbank", n, b)), Sense::click());
-        p.rect_filled(r, 2.0, if bank == b { BLUE.c() } else { crate::ui_feel::hl(&resp, PANEL, lighten(BTN.c())) });
-        p.write(r.center(), Align2::CENTER_CENTER, format!("{}", b + 1), bold(9.5), WHITE.c());
-        if resp.tip(format!("PAD FX{}", b + 1)).clicked() && bank != b {
-            stop_deck(app, d);
-            app.prefs.fx.padfx.bank[d] = b as u8;
-            app.save_prefs();
-        }
-    }
-    let r = cell(20.0);
-    app.px.fxx.pad.rects[d][10] = r;
-    let resp = ui.interact(r, ui.id().with(("padfxedit", n)), Sense::click());
-    p.rect_filled(r, 2.0, if edit { BLUE.c() } else { crate::ui_feel::hl(&resp, PANEL, lighten(BTN.c())) });
-    // (A small gear: a ring with six teeth.)
-    let c = r.center();
-    p.circle_stroke(c, 3.2, Stroke::new(1.6_f32, WHITE));
-    for k in 0..6 {
-        let a = k as f32 * std::f32::consts::TAU / 6.0;
-        p.line_segment([c + vec2(a.cos(), a.sin()) * 4.0, c + vec2(a.cos(), a.sin()) * 5.6], Stroke::new(1.6_f32, WHITE));
-    }
-    if resp.tip("Edit the PAD FX pads").clicked() {
-        stop_deck(app, d);
-        app.px.fxx.pad.decks[d].edit = !edit;
-    }
-    let r = cell(40.0);
-    app.px.fxx.pad.rects[d][11] = r;
-    let resp = ui.interact(r, ui.id().with(("padfxpage", n)), Sense::click());
-    p.rect_filled(r, 2.0, crate::ui_feel::hl(&resp, PANEL, lighten(BTN.c())));
-    p.write(r.center(), Align2::CENTER_CENTER, if page == 0 { "1 - 8" } else { "9 - 16" }, FontId::proportional(9.0), DIM2.c());
-    if resp.tip("Page").clicked() {
-        app.deck.x.pad_page = 1 - page as u8;
-    }
-}
-
-fn pad_tip(pad: &Pad) -> String {
+pub(crate) fn pad_tip(pad: &Pad) -> String {
     let mut s = NAMES[pad.fx.min(40) as usize].to_string();
     for q in params_of(pad.fx).into_iter().flatten() {
         s.push_str(&format!("\n{} {}", q.caption(), pad.text(q)));
@@ -702,7 +588,7 @@ fn pad_tip(pad: &Pad) -> String {
 }
 
 /// Edit mode's menu for one pad: the effect (rekordbox's four sections) and its parameters.
-fn edit_menu(app: &mut App, ui: &mut Ui, d: usize, idx: u8) {
+pub(crate) fn edit_menu(app: &mut App, ui: &mut Ui, d: usize, idx: u8) {
     let cur = app.prefs.fx.padfx.pad(d, idx as usize);
     let mut next = cur;
     for (title, list) in SECTIONS {

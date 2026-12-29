@@ -7,17 +7,14 @@
 //! platter panel, button and font sizes). Positions below are in points from the top-left of
 //! the player area (just under the 28 pt top bar).
 
-use crate::c_label::Labels;
-use crate::c_field::TextField;
 use crate::c_tip::Tips;
-use crate::c_menu::RightMenu;
 use crate::app::*;
 use crate::c_text::Texts;
 use crate::theme::*;
 use crate::ui_perf_layouts as lay;
-use crate::ui_player::{lighten, press_fired, tip};
+use crate::ui_player::{lighten, tip};
 use eframe::egui;
-use egui::{pos2, vec2, Align2, Color32, FontId, Pos2, Rect, Sense, Stroke, Ui};
+use egui::{pos2, vec2, Align2, Color32, Pos2, Rect, Sense, Stroke, Ui};
 
 /// Height of the stacked waveforms.
 const WAVES_H: f32 = 143.0;
@@ -191,104 +188,19 @@ pub(crate) fn pads(app: &mut App, ui: &mut Ui, r: Rect, n: u8, c4: bool) {
     if crate::ui_pads::host(app, ui, r, n, c4) {
         return;
     }
-    let p = ui.painter().clone();
-    let mode = app.px.pad_mode[n as usize];
-    let page = app.deck.x.pad_page.min(1);
-    let pg = lay::pad_grid(lay::dk(c4), r);
-    let pad = |c: usize, row: usize| pg.pad(c, row);
-    if mode == 1 {
-        crate::c_perf_deck::pads(app, ui, r, lay::dk(c4));
-    } else if mode == crate::ui_padfx::PAD_FX {
-        let (sy, sh) = if c4 { (81.0, 15.0) } else { (91.5, 17.0) };
-        let strip = Rect::from_min_max(pos2(r.min.x + if n % 2 == 0 { 76.0 } else { 0.0 }, r.min.y + sy), pos2(r.max.x - if n % 2 == 0 { 0.0 } else { 76.0 }, r.min.y + sy + sh));
-        crate::ui_padfx::pads(app, ui, n, &pad, strip);
-    } else if mode == PAD_SAMPLER {
-        // SAMPLER: the pads play the slots of the sampler's bank (1-8; the second page 9-16),
-        // in the slot's colour with its sample's name. They follow the sequencer's MUTE /
-        // ERASE modes, Shift stops, and an empty pad pressed while this deck loops captures
-        // the loop (`Sampler.pad.csv`, `deviceSamplerPadSelectedSlot`).
-        let bank = app.prefs.sampler.bank.min(3) as usize;
-        let shift = ui.input(|i| i.modifiers.shift);
-        let released = ui.input(|i| i.pointer.any_released());
-        let pads_on = app.sampler_pads();
-        for i in 0..8usize {
-            let slot = i + 8 * page as usize;
-            let idx = bank * 16 + slot;
-            let pr = pad(i / 4, i % 4);
-            let resp = ui.interact(pr, ui.id().with(("smppad", i)), Sense::click_and_drag());
-            let used = slot < pads_on;
-            let name = app.prefs.sampler.slots.get(idx).and_then(|s| s.as_ref()).map(|s| s.name.clone()).filter(|_| used);
-            let ready = name.is_some() && app.px.sampler.ready(idx);
-            let playing = ready && crate::sampler::SAMPLER.lock().as_ref().is_some_and(|e| e.slot_state(slot, bank).0);
-            let muted = app.px.sampler.is_muted(idx);
-            match &name {
-                Some(nm) => {
-                    let code = app.sampler_color_code(idx);
-                    let col = if playing { hex(crate::sampler_ext::PAD_COLORS[code as usize]) } else { crate::sampler_ext::pad_color(code) };
-                    let col = if muted || !ready { col.gamma_multiply(0.45) } else { col };
-                    p.rect_filled(pr, 0.0, crate::ui_feel::hl(&resp, col, lighten(col)));
-                    p.write(pos2(pr.min.x + 9.0, pr.center().y), Align2::LEFT_CENTER, format!("{}", slot + 1), bold(10.5), gy(0xF4F4F4));
-                    p.with_clip_rect(pr).write(pos2(pr.min.x + 26.0, pr.center().y), Align2::LEFT_CENTER, nm, FontId::proportional(10.5), gy(0xF4F4F4));
-                }
-                None => {
-                    p.rect_filled(pr, 0.0, crate::ui_feel::hl_if(&resp, used, gy(0x161616), gy(0x1E1E1E)));
-                    p.write(pos2(pr.min.x + 9.0, pr.center().y), Align2::LEFT_CENTER, format!("{}", slot + 1), FontId::proportional(10.5), if used { gy(0x8C8C8C) } else { gy(0x3C3C3C) });
-                }
-            }
-            if press_fired(ui, &resp) && used {
-                app.sampler_deck_pad_down(n, slot, shift);
-                ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(("smppad_held", n)), slot));
-            }
-            if released {
-                if let Some(h) = ui.ctx().data_mut(|d| d.remove_temp::<usize>(egui::Id::new(("smppad_held", n)))) {
-                    app.sampler_pad_up(h);
-                }
-            }
+    let dk = lay::dk(c4);
+    let form = crate::c_play_pads::Form::of(dk);
+    match app.px.pad_mode[n as usize] {
+        1 => crate::c_perf_deck::pads(app, ui, r, dk),
+        crate::ui_padfx::PAD_FX => {
+            // Beside the button for the modes.
+            let (y, h) = if dk == lay::Dk::V2 { (164.5, 17.0) } else if c4 { (81.0, 15.0) } else { (91.5, 17.0) };
+            let x = if n % 2 == 0 { r.min.x + 76.0 } else { r.max.x - 76.0 - 126.0 };
+            crate::c_play_pads::pad_fx(app, ui, r, Rect::from_min_size(pos2(x, r.min.y + y), vec2(126.0, h)), n, form);
         }
-    } else if mode == PAD_SEQ_CALL {
-        // SEQ. CALL: the eight patterns ("P1".."P8", the name, "<n>Bars"). A press starts the
-        // pattern, Shift + press stops it; right-click names it; the cross clears a saved one.
-        let shift = ui.input(|i| i.modifiers.shift);
-        let (cur, reserved, playing, bars) = match crate::sampler::SAMPLER.lock().as_ref() {
-            Some(e) => (e.seq.current(), e.seq.reserved(), e.seq.playing, std::array::from_fn::<u8, 8, _>(|k| e.seq.pattern(k).bars)),
-            None => (0, None, false, [1; 8]),
-        };
-        let blink = (ui.input(|i| i.time) / 0.3) as i64 % 2 == 0;
-        for i in 0..8usize {
-            let pr = pad(i / 4, i % 4);
-            let resp = ui.interact(pr, ui.id().with(("seqpad", i)), Sense::click());
-            let saved = app.prefs.sampler.seq.patterns.get(i).is_some_and(|x| x.is_some());
-            let lit = (playing && cur == i && reserved.is_none()) || (reserved == Some(i) && blink);
-            p.rect_filled(pr, 0.0, if lit { BLUE.c() } else { crate::ui_feel::hl(&resp, gy(0x161616), gy(0x1E1E1E)) });
-            let tc = if saved || lit { gy(0xF4F4F4) } else { gy(0x8C8C8C) };
-            p.write(pos2(pr.min.x + 9.0, pr.center().y), Align2::LEFT_CENTER, format!("P{}", i + 1), bold(10.5), tc);
-            p.with_clip_rect(Rect::from_min_max(pr.min, pos2(pr.max.x - 56.0, pr.max.y))).write(pos2(pr.min.x + 30.0, pr.center().y), Align2::LEFT_CENTER, app.prefs.sampler.seq.name(i), FontId::proportional(10.5), tc);
-            p.write(pos2(pr.max.x - 20.0, pr.center().y), Align2::RIGHT_CENTER, if bars[i] == 1 { "1Bar".to_string() } else { format!("{}Bars", bars[i]) }, FontId::proportional(9.5), tc);
-            if saved {
-                let dr = Rect::from_center_size(pos2(pr.max.x - 9.0, pr.center().y), vec2(12.0, 12.0));
-                let dresp = ui.interact(dr, ui.id().with(("seqpad_del", i)), Sense::click());
-                let (c, col) = (dr.center(), crate::ui_feel::hl(&dresp, gy(0xA0A0A0), WHITE.c()));
-                p.line_segment([c + vec2(-3.0, -3.0), c + vec2(3.0, 3.0)], Stroke::new(1.2_f32, col));
-                p.line_segment([c + vec2(-3.0, 3.0), c + vec2(3.0, -3.0)], Stroke::new(1.2_f32, col));
-                if dresp.tip("Delete selected sequence").clicked() {
-                    app.sampler_seq_delete(i);
-                    continue;
-                }
-            }
-            if press_fired(ui, &resp) {
-                app.sampler_seq_call(i, shift);
-            }
-            resp.right_menu(|ui| {
-                let mut name = app.prefs.sampler.seq.name(i);
-                ui.put_text("Name");
-                if ui.add(TextField::new(&mut name).char_limit(32).desired_width(140.0)).changed() {
-                    let sq = &mut app.prefs.sampler.seq;
-                    sq.names.resize(8, String::new());
-                    sq.names[i] = if name.trim() == format!("PATTERN {}", i + 1) { String::new() } else { name.trim().to_string() };
-                    app.save_prefs();
-                }
-            });
-        }
+        PAD_SAMPLER => crate::c_play_pads::sampler(app, ui, r, n, form),
+        PAD_SEQ_CALL => crate::c_play_pads::sequence_call(app, ui, r, form),
+        _ => {}
     }
     crate::ui_pads::pull_down(app, ui, r, n, c4);
 }
