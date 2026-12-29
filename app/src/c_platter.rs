@@ -450,7 +450,7 @@ mod tests {
         p.write(pos2(rr.min.x + 1.0, tr.center().y), Align2::LEFT_CENTER, rl, small, if t.loaded { hex(0xE6461E).gamma_multiply(tdim) } else { gy(0x3C3C3C) });
         click(rresp.clicked(), RANGE);
         tips.push((rresp, "Tempo Range"));
-        let inside = t.loaded && (plat.hovered() || ui.rect_contains_pointer(Rect::from_center_size(c, vec2(0.8 * d, 0.8 * d))));
+        let inside = t.loaded && (plat.hovered() || crate::c_panel::mouse_near(ui, Rect::from_center_size(c, vec2(0.8 * d, 0.8 * d))));
         let shown = crate::ui_feel::state_amt(ui.id().with("tsigns"), inside);
         // (A tip can cover the platter, so they come after this, as they do now.)
         for (r, text) in tips {
