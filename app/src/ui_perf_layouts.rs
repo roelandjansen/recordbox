@@ -594,44 +594,6 @@ pub(crate) fn lower_geo(d: Dk, w: f32, right: bool) -> LowerGeo {
     }
 }
 
-/// rekordbox's `VirtualDeckPanel` numbers (its `resized` and `setDeckPanelLayout`), relative
-/// to the panel's top-left corner.
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct PlatterGeo {
-    /// The platter's square and the diameter its rings are fractions of (size - 10).
-    pub plat: Rect,
-    pub d: f32,
-    /// CUE and PLAY/PAUSE: their centres and their size.
-    pub cue_c: egui::Vec2,
-    pub play_c: egui::Vec2,
-    pub btn: f32,
-    /// SLIP, Q and MT: left edge and the three tops (30 x 18 each).
-    pub col_x: f32,
-    pub ys: [f32; 3],
-    /// The play mode pull-down (INT): its top.
-    pub int_y: f32,
-    /// Inside the platter, relative to its square: BPM value, tempo %, tempo range, the tempo
-    /// - / + buttons and RESET; JUCE font heights of the BPM and of the small texts.
-    pub bpm: Rect,
-    pub tempo: Rect,
-    pub pct_w: f32,
-    pub range_w: f32,
-    pub minus: Rect,
-    pub plus: Rect,
-    pub reset: Rect,
-    pub bpm_f: f32,
-    pub small_f: f32,
-}
-
-pub(crate) fn platter_geo(d: Dk) -> PlatterGeo {
-    let r = |x: f32, y: f32, w: f32, h: f32| Rect::from_min_size(pos2(x, y), vec2(w, h));
-    match d {
-        Dk::V2 => PlatterGeo { plat: r(40.0, 26.0, 150.0, 150.0), d: 140.0, cue_c: vec2(20.0, 107.0), play_c: vec2(20.0, 153.0), btn: 36.0, col_x: 190.0, ys: [31.0, 59.0, 153.0], int_y: 31.0, bpm: r(40.0, 53.0, 70.0, 26.0), tempo: r(20.0, 81.0, 42.0, 15.0), pct_w: 16.0, range_w: 40.0, minus: r(55.0, 102.0, 15.0, 15.0), plus: r(80.0, 102.0, 15.0, 15.0), reset: r(55.0, 102.0, 40.0, 15.0), bpm_f: 26.0, small_f: 14.0 },
-        Dk::H4 | Dk::V4 => PlatterGeo { plat: r(45.0, 2.0, 108.0, 108.0), d: 98.0, cue_c: vec2(20.0, 48.0), play_c: vec2(20.0, 84.0), btn: 30.0, col_x: 158.0, ys: [7.0, 35.0, 87.0], int_y: 7.0, bpm: r(28.0, 36.0, 54.0, 23.0), tempo: r(18.0, 57.0, 26.0, 11.0), pct_w: 8.0, range_w: 32.0, minus: r(37.0, 70.0, 13.0, 13.0), plus: r(58.0, 70.0, 13.0, 13.0), reset: r(37.0, 70.0, 34.0, 13.0), bpm_f: 20.0, small_f: 10.0 },
-        _ => PlatterGeo { plat: r(45.0, 5.0, 120.0, 120.0), d: 110.0, cue_c: vec2(20.0, 56.0), play_c: vec2(20.0, 102.0), btn: 36.0, col_x: 170.0, ys: [10.0, 38.0, 102.0], int_y: 10.0, bpm: r(33.0, 41.0, 54.0, 23.0), tempo: r(23.0, 64.0, 26.0, 11.0), pct_w: 8.0, range_w: 32.0, minus: r(43.0, 80.0, 13.0, 13.0), plus: r(64.0, 80.0, 13.0, 13.0), reset: r(43.0, 80.0, 34.0, 13.0), bpm_f: 20.0, small_f: 10.0 },
-    }
-}
-
 // ------------------------------------------------------------------ overview with its rows
 
 /// The whole-track waveform of a Performance deck with the rows above and under it: the vocal
@@ -1902,21 +1864,21 @@ fn layout_steps(app: &App) -> Vec<(String, Pos2, Pos2)> {
         click(&mut v, format!("deck {d} key shift up"), pos2(dr.max.x - 102.0 + 5.0, dr.min.y + buttons + 32.0));
         if fr.dk.has_lower() {
             let lo = lower_geo(fr.dk, dr.width(), right);
-            let pg = platter_geo(fr.dk);
+            let pg = crate::c_platter::places(fr.dk);
             let o = pos2(dr.min.x, dr.min.y + g.info_h + 3.0 + extra);
             let po = o + lo.panel_o.to_vec2();
-            click(&mut v, format!("deck {d} PLAY/PAUSE (play)"), po + pg.play_c);
-            click(&mut v, format!("deck {d} SLIP"), po + vec2(pg.col_x + 15.0, pg.ys[0] + 9.0));
-            click(&mut v, format!("deck {d} Q"), po + vec2(pg.col_x + 15.0, pg.ys[1] + 9.0));
-            click(&mut v, format!("deck {d} MT"), po + vec2(pg.col_x + 15.0, pg.ys[2] + 9.0));
+            click(&mut v, format!("deck {d} PLAY/PAUSE (play)"), po + pg.play);
+            click(&mut v, format!("deck {d} SLIP"), po + pg.slip);
+            click(&mut v, format!("deck {d} Q"), po + pg.quantize);
+            click(&mut v, format!("deck {d} MT"), po + pg.master_tempo);
             click(&mut v, format!("deck {d} loop size (start loop)"), o + lo.loop_o.to_vec2() + vec2(34.0, 16.0));
             click(&mut v, format!("deck {d} loop size (end loop)"), o + lo.loop_o.to_vec2() + vec2(34.0, 16.0));
             click(&mut v, format!("deck {d} loop double"), o + lo.loop_o.to_vec2() + vec2(51.0, 50.0));
             click(&mut v, format!("deck {d} pad 2"), o + lo.pads.min.to_vec2() + vec2(40.0, lo.pitch + lo.pad_h / 2.0));
-            click(&mut v, format!("deck {d} tempo range"), po + pg.plat.min.to_vec2() + vec2(pg.tempo.max.x + pg.pct_w + 4.0 + 10.0, pg.tempo.center().y));
-            click(&mut v, format!("deck {d} CUE"), po + pg.cue_c);
-            click(&mut v, format!("deck {d} PLAY/PAUSE (play again)"), po + pg.play_c);
-            click(&mut v, format!("deck {d} PLAY/PAUSE (pause)"), po + pg.play_c);
+            click(&mut v, format!("deck {d} tempo range"), po + pg.range);
+            click(&mut v, format!("deck {d} CUE"), po + pg.cue);
+            click(&mut v, format!("deck {d} PLAY/PAUSE (play again)"), po + pg.play);
+            click(&mut v, format!("deck {d} PLAY/PAUSE (pause)"), po + pg.play);
         }
     }
     // The mixer: fader of deck 1 dragged down, CUE of the last deck.

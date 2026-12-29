@@ -158,7 +158,7 @@ fn type_tempo(app: &mut App, ui: &mut Ui, r: Rect) {
 }
 
 /// True on a click, and again every 50 ms once the button has been held for 0.4 s.
-fn click_or_repeat(ui: &Ui, resp: &egui::Response) -> bool {
+pub(crate) fn click_or_repeat(ui: &Ui, resp: &egui::Response) -> bool {
     if resp.clicked() {
         return true;
     }
