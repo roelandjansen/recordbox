@@ -4,7 +4,6 @@
 
 use crate::c_bar::Bars;
 use crate::c_label::Labels;
-use crate::c_field::TextField;
 use crate::c_tip::Tips;
 use eframe::egui;
 use crate::c_menu::{Items, RightMenu};
@@ -772,79 +771,6 @@ pub(crate) fn hot_cue_menu(app: &mut App, ui: &mut Ui, c: &Cue) {
     if ui.item("Delete").clicked() {
         app.delete_cue(c.id);
         ui.close_menu();
-    }
-}
-
-/// INFO panel (reference 04): a #0F0F0F sheet with a 3 pt scroll bar at its right and three
-/// ruled rows: rating (31 pt), colour (30 pt) and comment (47 pt). My Tag and the file's
-/// format follow underneath.
-pub(crate) fn info_panel(app: &mut App, ui: &mut Ui, r: Rect) {
-    let p = ui.painter().clone();
-    let sheet = Rect::from_min_max(r.min, pos2(r.max.x - 5.0, r.max.y));
-    p.rect_filled(sheet, 0.0, gy(0x0F0F0F));
-    p.rect_filled(Rect::from_min_max(pos2(r.max.x - 3.0, r.min.y), pos2(r.max.x, r.max.y - 25.0)), 0.0, gy(0x555555));
-    let (x0, y0) = (r.min.x, r.min.y);
-    for (y, x1) in [(31.0, 179.0), (62.0, 179.0), (110.0, 170.0)] {
-        p.rect_filled(Rect::from_min_max(pos2(x0 + 10.0, y0 + y), pos2(x0 + x1, y0 + y + 1.0)), 0.0, BG2);
-    }
-    let Some(id) = app.deck.track else {
-        return;
-    };
-    let Some(t) = app.track(id).cloned() else { return };
-    // Rating: five 10.5 pt stars on a 16 pt pitch.
-    for s in 1..=5u8 {
-        let c = pos2(x0 + 15.75 + (s - 1) as f32 * 16.0, y0 + 15.75);
-        let resp = ui.interact(Rect::from_center_size(c, vec2(16.0, 20.0)), ui.id().with(("infostar", s)), Sense::click());
-        crate::icons_player::star(&p, c, if t.rating >= s { WHITE.c() } else { DIM.c() }, t.rating >= s);
-        if resp.clicked() {
-            let nr = if t.rating == s { 0 } else { s };
-            if let Some(tm) = app.track_mut(id) {
-                tm.rating = nr;
-            }
-            app.save_track(id);
-        }
-    }
-    // Colour: the track's colour and its name; the choices appear under the pointer.
-    let crow = Rect::from_min_max(pos2(x0, y0 + 32.0), pos2(sheet.max.x, y0 + 62.0));
-    crate::ui_feel::swap_veil(ui.id().with("feel_infocol"), ui.rect_contains_pointer(crow), crow, gy(0x0F0F0F));
-    if ui.rect_contains_pointer(crow) {
-        for i in 0..9u8 {
-            let rr = Rect::from_min_size(pos2(x0 + 10.0 + i as f32 * 18.0, y0 + 40.0), vec2(14.0, 14.0));
-            let resp = ui.interact(rr, ui.id().with(("infocol", i)), Sense::click());
-            p.rect_filled(rr, 2.0, if i == 0 { BG2.c() } else { label_color(i) });
-            if t.color == i {
-                p.rect_stroke(rr, 2.0, Stroke::new(1.5_f32, WHITE), egui::StrokeKind::Inside);
-            }
-            if resp.tip(app.prefs.color_name(i)).clicked() {
-                if let Some(tm) = app.track_mut(id) {
-                    tm.color = i;
-                }
-                app.save_track(id);
-            }
-        }
-    } else if t.color > 0 {
-        p.rect_filled(Rect::from_min_size(pos2(x0 + 10.0, y0 + 41.0), vec2(12.0, 12.0)), 2.0, label_color(t.color));
-        p.write(pos2(x0 + 28.0, y0 + 47.0), Align2::LEFT_CENTER, app.prefs.color_name(t.color), FontId::proportional(11.0), DIM2.c());
-    }
-    // Comment: the bubble mark and the text.
-    crate::icons_player::bubble(&p, pos2(x0 + 10.0, y0 + 72.0), DIM.c());
-    let mut c = t.comment.clone();
-    let er = Rect::from_min_max(pos2(x0 + 28.0, y0 + 67.0), pos2(sheet.max.x - 8.0, y0 + 87.0));
-    let resp = ui.put(er, TextField::new(&mut c).frame(false).font(FontId::proportional(11.0)).text_color(WHITE.c()));
-    if resp.changed() {
-        if let Some(tm) = app.track_mut(id) {
-            tm.comment = c;
-        }
-        app.save_track(id);
-    }
-    let tags = app.tag_text(id);
-    if !tags.is_empty() {
-        p.with_clip_rect(sheet).write(pos2(x0 + 10.0, y0 + 126.0), Align2::LEFT_CENTER, tags, FontId::proportional(10.5), DIM2.c());
-    }
-    let fmt_a = crate::ui_feel::hover_rect(ui, ui.id().with("feel_infofmt"), sheet, true);
-    if fmt_a > 0.0 {
-        // The file's format, shown while the pointer is over the panel.
-        p.write(pos2(x0 + 10.0, r.max.y - 12.0), Align2::LEFT_CENTER, format!("{} · {} kbps · {} Hz", t.file_type.to_uppercase(), t.bitrate, t.sample_rate), FontId::proportional(10.0), crate::motion::fade(OFF.c(), fmt_a));
     }
 }
 

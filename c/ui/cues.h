@@ -3,8 +3,8 @@
 #include "panel.h"
 
 //
-// The panel at the right of a player in EXPORT, with the tabs MEMORY, HOT CUE and INFO. What INFO shows, the menus of the
-// cues and the field for a comment are not here: the program draws them over it.
+// The panel at the right of a player in EXPORT, with the tabs MEMORY, HOT CUE and INFO. What INFO shows is in info.h. The
+// menus of the cues and the field for a comment are not here: the program draws them over it.
 //
 
 #define CUES_MEMORY 10

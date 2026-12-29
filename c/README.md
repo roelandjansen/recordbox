@@ -63,6 +63,7 @@ computer, and recovering a change that was cut short. `c_tags.rs` reads the tags
 | `ui/transport.[ch]` | the buttons at the left of that player: tracks, jumps, CUE and PLAY |
 | `ui/title.[ch]` | the top of that player: artwork, title, times, key and tempo; and the zoom buttons |
 | `ui/cues.[ch]` | the panel at the right of the players in EXPORT: MEMORY, HOT CUE and the tabs |
+| `ui/info.[ch]` | INFO in that panel, and in the simple player: the rating, the colour, the comment and the tags |
 | `ui/player_parts.[ch]` | what the panels of the players have in common: colours and buttons |
 | `ui/grid_icons.[ch]` | the signs of the buttons that change the beats |
 | `ui/marks.[ch]` | small signs: arrows, crosses, the gear, layouts, and the round knob |

@@ -103,6 +103,8 @@ pub fn pause_bars(p: &Painter, c: Pos2, k: f32, col: Color32) {
 }
 
 /// Rating star outline, 10.5 pt across.
+/// (c/ui/marks.h has it now; this is for the tests.)
+#[cfg(test)]
 pub fn star(p: &Painter, c: Pos2, col: Color32, filled: bool) {
     let c = c + vec2(0.0, 0.4);
     let pts: Vec<Pos2> = (0..10).map(|i| {
@@ -120,6 +122,8 @@ pub fn star(p: &Painter, c: Pos2, col: Color32, filled: bool) {
 }
 
 /// Comment mark: a 12 × 7 rounded bubble with a tail (12 × 10 grid), top-left at `o`.
+/// (c/ui/marks.h has it now; this is for the tests.)
+#[cfg(test)]
 pub fn bubble(p: &Painter, o: Pos2, col: Color32) {
     p.rect_filled(Rect::from_min_size(o, vec2(12.0, 7.0)), 2.0, col);
     fill(p, vec![o + vec2(2.0, 6.5), o + vec2(6.5, 6.5), o + vec2(2.0, 10.0)], col);

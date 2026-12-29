@@ -1,5 +1,5 @@
 //! The panel at the right of a player in EXPORT, from the C library (c/ui/cues.h): MEMORY and HOT CUE. Here is only what
-//! it tells, what its buttons do, the menus and the field for a comment. (INFO is still drawn by ui_player.rs.)
+//! it tells, what its buttons do, the menus and the field for a comment. (For INFO see c_info.rs.)
 
 use crate::app::App;
 use crate::c_button::Buttons;
@@ -126,7 +126,7 @@ pub fn show(app: &mut App, ui: &mut Ui, space: Rect, low: bool) {
     let list = rect(unsafe { cues_list(area(r), low) });
     let mut inside = ui.new_child(UiBuilder::new().max_rect(list));
     if tab >= INFO {
-        crate::ui_player::info_panel(app, &mut inside, list);
+        crate::c_info::show(app, &mut inside, list);
     }
     if let (Some(n), Some(c)) = (writing, writing.and_then(|n| state.cues[n].as_ref())) {
         write_comment(app, &mut inside, rect(unsafe { cues_field(area(r), tab, low, n as u32) }), c);

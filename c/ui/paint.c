@@ -529,6 +529,16 @@ void paint_line(const struct paint *p, const struct point *points, size_t count,
 	stroke_path(p, &path, false, MIDDLE, width, color, COLOR_NONE);
 }
 
+void paint_loop(const struct paint *p, const struct point *points, size_t count, float width, struct color color)
+{
+	struct path path;
+
+	if (count < 3 || count > PAINT_POINTS)
+		return;
+	close_loop(&path, points, (uint32_t)count);
+	stroke_path(p, &path, true, MIDDLE, width, color, COLOR_NONE);
+}
+
 void paint_gradient(const struct paint *p, struct rect r, struct color top, struct color bottom)
 {
 	const uint32_t first = mesh_vertex(p->mesh, r.x0, r.y0, top);

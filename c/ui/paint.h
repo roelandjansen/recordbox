@@ -54,6 +54,9 @@ void paint_polygon(const struct paint *p, const struct point *points, size_t cou
 // An open line through at least two points.
 void paint_line(const struct paint *p, const struct point *points, size_t count, float width, struct color color);
 
+// The same through at least three, and back to the first.
+void paint_loop(const struct paint *p, const struct point *points, size_t count, float width, struct color color);
+
 // One straight line, moved to whole pixels if it goes across or down.
 void paint_straight(const struct paint *p, struct point a, struct point b, float width, struct color color);
 

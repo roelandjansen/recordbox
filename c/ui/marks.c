@@ -217,3 +217,33 @@ void mark_note(const struct paint *p, struct point at, struct color color)
 	paint_straight(p, from(at, 0.5f, 8), top, 2, color);
 	paint_straight(p, top, from(at, 9, -8), 2, color);
 }
+
+void mark_star(const struct paint *p, struct point at, bool filled, struct color color)
+{
+	const struct point middle = from(at, 0, 0.4f);
+	struct point points[10];
+
+	for (int i = 0; i < 10; i++) {
+		const float angle = PI / 5 * (float)i - PI / 2;
+		const float radius = i % 2 ? 2.3f : 5.6f;
+
+		points[i] = from(middle, cosf(angle) * radius, sinf(angle) * radius);
+	}
+	if (!filled) {
+		paint_loop(p, points, 10, 0.8f, color);
+		return;
+	}
+	for (int i = 0; i < 10; i++) {
+		const struct point part[] = { middle, points[i], points[(i + 1) % 10] };
+
+		paint_polygon(p, part, 3, color);
+	}
+}
+
+void mark_bubble(const struct paint *p, struct point at, struct color color)
+{
+	const struct point tail[] = { from(at, 2, 6.5f), from(at, 6.5f, 6.5f), from(at, 2, 10) };
+
+	paint_rect(p, box(at, 0, 0, 12, 7), 2, color);
+	paint_polygon(p, tail, 3, color);
+}
