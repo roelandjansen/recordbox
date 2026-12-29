@@ -353,8 +353,7 @@ pub(crate) fn capture_pick(app: &mut App, ui: &mut Ui, lane: Rect, n: u8, vertic
 }
 
 /// The capture being dragged: drawn under the pointer, and dropped on a sampler slot when the
-/// button is let go there (the sampler panel is the last row; slots as `ui_sampler::panel`
-/// lays them out: 16 of 44 pt height, pads 1-8 on the left, 9-16 on the right).
+/// button is let go there (the sampler panel is the last row).
 pub(crate) fn capture_drop(app: &mut App, ui: &mut Ui, full: Rect) {
     let sampler = if app.prefs.perf_sampler { Some(Rect::from_min_max(pos2(full.min.x, full.max.y - crate::ui_sampler::SAMPLER_H), full.max)) } else { None };
     LAST_SAMPLER.with(|c| c.set(sampler));
@@ -363,13 +362,7 @@ pub(crate) fn capture_drop(app: &mut App, ui: &mut Ui, full: Rect) {
     let down = ui.input(|i| i.pointer.primary_down());
     let slot_at = |pp: Pos2| -> Option<usize> {
         let s = sampler?;
-        let w = s.width();
-        let slot_w = ((w - 80.0) / 8.0).floor().max(146.0);
-        (0..app.sampler_pads()).find(|pad| {
-            let (col, row) = (pad & 3, (pad & 7) >> 2);
-            let x = if *pad < 8 { col as f32 * slot_w + 4.0 } else { w + (col as f32 - 4.0) * slot_w - 4.0 };
-            Rect::from_min_size(pos2(s.min.x + x, s.min.y + 44.0 * row as f32 + 4.0), vec2(slot_w, 44.0)).contains(pp)
-        })
+        (0..app.sampler_pads()).find(|pad| crate::c_sampler::slot_place(s, *pad).contains(pp))
     };
     if down {
         if let Some(pp) = ptr {
@@ -1133,7 +1126,7 @@ pub(crate) fn panels(app: &mut App, ui: &mut Ui) -> Rect {
     let sampler_h = if app.prefs.perf_sampler && panel_enabled(app, 2) { crate::ui_sampler::SAMPLER_H } else { 0.0 };
     app.sampler_poll();
     if sampler_h > 0.0 {
-        crate::ui_sampler::panel(app, ui, Rect::from_min_max(pos2(full.min.x, full.max.y - sampler_h), full.max));
+        crate::c_sampler::panel(app, ui, Rect::from_min_max(pos2(full.min.x, full.max.y - sampler_h), full.max));
     }
     Rect::from_min_max(pos2(full.min.x, t), pos2(full.max.x, full.max.y - sampler_h))
 }
@@ -1613,8 +1606,8 @@ fn layout_steps(app: &App) -> Vec<(String, Pos2, Pos2)> {
         }
         let lane_pt = if l.vertical() { pos2(wa.min.x + if fr.count == 4 { 93.0 } else { 62.0 }, wa.center().y + 6.0) } else { pos2(wa.center().x + 8.0, wa.min.y + if fr.count == 4 { 25.0 } else { 30.0 }) };
         if let Some(s) = LAST_SAMPLER.with(|c| c.get()).or(Some(Rect::from_min_max(pos2(0.0, 917.0 - crate::ui_sampler::SAMPLER_H), pos2(1512.0, 917.0)))) {
-            let slot_w = ((s.width() - 80.0) / 8.0).floor().max(146.0);
-            v.push(("capture drag: deck 1's loop onto sampler slot 1".into(), lane_pt, pos2(s.min.x + 4.0 + slot_w / 2.0, s.min.y + 4.0 + 22.0)));
+            let slot = crate::c_sampler::slot_place(s, 0);
+            v.push(("capture drag: deck 1's loop onto sampler slot 1".into(), lane_pt, slot.center()));
         }
         click(&mut v, "strip: Cut (capture mode off)".into(), cut_at);
         click(&mut v, "control strip: previous page".into(), prev);

@@ -155,7 +155,14 @@ extern "C" fn ease(data: *mut c_void, id: u32, how: u32, on: bool) -> f32 {
 }
 
 extern "C" fn mouse_in(data: *mut c_void, a: Area) -> bool {
-    unsafe { host(data) }.ui.rect_contains_pointer(rect(a))
+    mouse_near(unsafe { host(data) }.ui, rect(a))
+}
+
+/// Whether the mouse is there and nothing else covers it, except a tip: what shows while the mouse is near stays then.
+pub(crate) fn mouse_near(ui: &Ui, r: Rect) -> bool {
+    let Some(at) = ui.input(|i| i.pointer.interact_pos()) else { return false };
+    let top = ui.ctx().layer_id_at(at);
+    r.intersect(ui.clip_rect()).contains(at) && top.is_some_and(|top| top == ui.layer_id() || top.order == egui::Order::Tooltip)
 }
 
 extern "C" fn glide(data: *mut c_void, id: u32, value: f32, far: f32) -> f32 {

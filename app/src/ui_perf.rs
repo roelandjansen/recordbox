@@ -99,7 +99,7 @@ pub fn performance(app: &mut App, ui: &mut Ui) {
         }
     }
     if sampler_h > 0.0 {
-        crate::ui_sampler::panel(app, ui, Rect::from_min_max(pos2(l, full.max.y - sampler_h), full.max));
+        crate::c_sampler::panel(app, ui, Rect::from_min_max(pos2(l, full.max.y - sampler_h), full.max));
     }
 
     // The deck that was pressed becomes the active one (keyboard shortcuts follow it); the

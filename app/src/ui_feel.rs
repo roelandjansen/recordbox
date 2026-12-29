@@ -158,7 +158,7 @@ pub fn overlay(resp: &Response, cond: bool, hover_c: impl Into<Color32>, down_c:
 /// How much the pointer is over `r` (0..1, eased like a hover), for places that test the
 /// pointer against a rectangle rather than a response. `id` keys it.
 pub fn hover_rect(ui: &Ui, id: Id, r: Rect, cond: bool) -> f32 {
-    let on = cond && ui.rect_contains_pointer(r);
+    let on = cond && crate::c_panel::mouse_near(ui, r);
     near_amt(id, on)
 }
 
