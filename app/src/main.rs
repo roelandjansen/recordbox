@@ -41,6 +41,7 @@ mod c_label_pads;
 mod c_perf_deck;
 mod c_perf_pads;
 mod c_perf_title;
+mod c_play_pads;
 mod c_react;
 mod c_recorder;
 mod c_simple;

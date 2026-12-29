@@ -594,36 +594,6 @@ pub(crate) fn lower_geo(d: Dk, w: f32, right: bool) -> LowerGeo {
     }
 }
 
-/// Where the eight pads of a deck are inside the pad area `r`, for the views that `ui_perf::pads` draws.
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct PadGrid {
-    r: Rect,
-    cols: usize,
-    pad_h: f32,
-    pitch: f32,
-}
-
-pub(crate) fn pad_grid(d: Dk, r: Rect) -> PadGrid {
-    let (cols, pad_h, pitch) = match d {
-        Dk::V2 => (1, 19.0, 21.0),
-        Dk::H4 | Dk::V4 => (2, 16.0, 18.0),
-        _ => (2, 19.0, 21.0),
-    };
-    PadGrid { r, cols, pad_h, pitch }
-}
-
-impl PadGrid {
-    /// Pad `row` (0 to 3) of column `c` (0 or 1); with one column the second four follow the
-    /// first four.
-    pub fn pad(&self, c: usize, row: usize) -> Rect {
-        if self.cols == 1 {
-            return Rect::from_min_size(pos2(self.r.min.x, self.r.min.y + (c * 4 + row) as f32 * self.pitch), vec2(self.r.width(), self.pad_h));
-        }
-        let col_w = ((self.r.width() - 2.0) / 2.0).floor();
-        Rect::from_min_size(pos2(self.r.min.x + c as f32 * (col_w + 2.0), self.r.min.y + row as f32 * self.pitch), vec2(col_w, self.pad_h))
-    }
-}
-
 /// rekordbox's `VirtualDeckPanel` numbers (its `resized` and `setDeckPanelLayout`), relative
 /// to the panel's top-left corner.
 #[derive(Clone, Copy, Debug)]
