@@ -19,7 +19,6 @@
 //!   Pad labels are Arial 12 (14 in PAD Display).
 
 use crate::c_bar::Bars;
-use crate::c_label::Label;
 use crate::c_button::Buttons;
 use crate::c_tip::Tips;
 use crate::c_menu::{Items, RightMenu};
@@ -40,7 +39,6 @@ const PAD_OFF: Tc = gr(0x323232);
 const PAD_LIT: Color32 = hex(0x1473EB);
 const BAR_TRACK: Tc = gr(0x323232);
 const BAR_THUMB: Tc = gr(0x555555);
-const PULL: Tc = gr(0x282828);
 const GREY: Tc = gr(0x969696);
 /// The scroll bar's strip (`getDefaultScrollbarWidth`).
 const BAR: f32 = 5.0;
@@ -79,7 +77,7 @@ impl Geom {
         let pull = Rect::from_min_size(pos2(if left { area.min.x - 2.0 } else { area.max.x + 2.0 - 70.0 }, area.max.y + 3.0), vec2(70.0, 20.0));
         Geom { area, pull, ctrl_y: area.max.y + 5.0, left, c4, v2: false }
     }
-    /// How HOT CUE is placed. `grid`: PAD Display.
+    /// How the pads are placed. `grid`: PAD Display.
     fn form(&self, grid: bool) -> crate::c_perf_pads::Form {
         use crate::c_perf_pads::Form;
         if grid { Form::Grid } else if self.v2 { Form::Column } else { Form::List }
@@ -89,7 +87,7 @@ impl Geom {
         let x = if self.left { self.area.max.x - w } else { self.area.min.x };
         Rect::from_min_size(pos2(x, self.ctrl_y), vec2(w, 18.0))
     }
-    /// A control `w` wide `off` pt after the pull-down's outer edge (KEYBOARD's two).
+    /// A control `w` wide `off` pt after the pull-down's outer edge (for KEYBOARD).
     fn beside_pull(&self, off: f32, w: f32) -> Rect {
         let x = if self.left { self.area.min.x + off } else { self.area.max.x - off - w };
         Rect::from_min_size(pos2(x, self.ctrl_y), vec2(w, 18.0))
@@ -269,10 +267,18 @@ pub fn host(app: &mut App, ui: &mut Ui, r: Rect, n: u8, c4: bool) -> bool {
     match mode {
         // (SP.SCRATCH, which only controllers have, has no pads of its own.)
         PadMode::HotCue | PadMode::SamplerScratch => crate::c_perf_pads::hot_cues(app, ui, g.area, n, g.form(pad_layout), false),
-        PadMode::BeatJump => beat_jump_view(app, ui, g, n, pad_layout),
-        PadMode::BeatLoop => beat_loop_view(app, ui, g, n, pad_layout),
-        PadMode::KeyShift => key_view(app, ui, g, n, pad_layout, false),
-        PadMode::Keyboard => key_view(app, ui, g, n, pad_layout, true),
+        PadMode::BeatJump => crate::c_label_pads::beat_jump(app, ui, g.area, g.ctrl(50.0), n, g.form(pad_layout)),
+        PadMode::BeatLoop => crate::c_label_pads::beat_loop(app, ui, g.area, n, g.form(pad_layout)),
+        PadMode::KeyShift => crate::c_label_pads::keys(app, ui, g.area, g.ctrl(50.0), n, g.form(pad_layout), false),
+        PadMode::Keyboard => {
+            crate::c_label_pads::keyboard_cue(app, ui, g.beside_pull(84.0, 65.0), n);
+            // While it is edited, the pads for HOT CUE choose the cue.
+            if app.pads.deck[(n as usize).min(3)].key_edit {
+                crate::c_perf_pads::hot_cues(app, ui, g.area, n, g.form(pad_layout), true);
+            } else {
+                crate::c_label_pads::keys(app, ui, g.area, g.ctrl(50.0), n, g.form(pad_layout), true);
+            }
+        }
         PadMode::Slicer => slicer_view(app, ui, g, n, pad_layout),
         PadMode::ActiveCensor => censor_view(app, ui, g, n, pad_layout),
         PadMode::User(u) => user_view(app, ui, g, n, u as usize),
@@ -292,7 +298,7 @@ pub fn pull_down(app: &mut App, ui: &mut Ui, r: Rect, n: u8, c4: bool) {
     if app.pad_mode() == PadMode::Sampler {
         // Pads 1-8 or 9-16.
         let page = app.deck.x.pad_page.min(1);
-        if let Some(up) = page_buttons(app, ui, g.ctrl(50.0), "smppage", page > 0, page < 1, "Page") {
+        if let Some(up) = crate::c_label_pads::pages(ui, g.ctrl(50.0), page > 0, page < 1, "Page", app.prefs.tooltips) {
             app.deck.x.pad_page = if up { 1 } else { 0 };
         }
     }
@@ -360,295 +366,11 @@ fn pull_down_at(app: &mut App, ui: &mut Ui, g: Geom, n: u8) {
     pad_editor(app, ui);
 }
 
-/// Two 24 x 18 buttons side by side (`PageSelector`): previous and next. Returns Some(up).
-fn page_buttons(app: &App, ui: &mut Ui, r: Rect, id: &str, can_down: bool, can_up: bool, tip: &str) -> Option<bool> {
-    let p = ui.painter().clone();
-    let mut out = None;
-    for (i, (en, up)) in [(can_down, false), (can_up, true)].into_iter().enumerate() {
-        let br = Rect::from_min_size(pos2(r.min.x + i as f32 * 26.0, r.min.y), vec2(24.0, 18.0));
-        let resp = ui.interact(br, ui.id().with((id, i)), Sense::click());
-        p.rect_filled(br, 0.0, crate::ui_feel::hl_if(&resp, en, PAD_BG.c(), blend(PAD_BG.c(), Color32::WHITE, 0.1)));
-        // (`keyUpBtn.svg` / `keyDownBtn.svg`: a 6 x 10 chevron in #646464.)
-        let col = if en { gy(0x646464) } else { gy(0x323232) };
-        if up {
-            crate::icons_player::chevron_right(&p, br.center(), 1.1, col);
-        } else {
-            crate::icons_player::chevron_left(&p, br.center(), 1.1, col);
-        }
-        if crate::ui_player::tip(resp, app, tip).clicked() && en {
-            out = Some(up);
-        }
-    }
-    out
-}
-
 /// A filled triangle pointing left or right in an 8 x 9 box (`beatjump_left_a.svg`, the shift
 /// buttons).
 fn triangle(p: &Painter, c: Pos2, w: f32, h: f32, left: bool, col: Color32) {
     let s = if left { -1.0 } else { 1.0 };
     p.add(egui::Shape::convex_polygon(vec![c + vec2(s * w / 2.0, 0.0), c + vec2(-s * w / 2.0, -h / 2.0), c + vec2(-s * w / 2.0, h / 2.0)], col, Stroke::NONE));
-}
-
-// ------------------------------------------------------------------------------- BEAT JUMP
-
-/// One BEAT JUMP cell (`BeatJumpPad::resized` 0x101ddbab8): back and forward buttons side by
-/// side, 2 pt apart, each with an 8 x 9 arrow in its middle, and the length on a label over
-/// the gap.
-fn jump_cell(app: &mut App, ui: &mut Ui, p: &Painter, r: Rect, clip: Rect, n: u8, cell: usize, pad_layout: bool) {
-    let loaded = app.deck.track.is_some();
-    let looping = app.loop_active().is_some();
-    let half = ((r.width() - 2.0) / 2.0).floor();
-    let down_now = app.pads.deck[(n as usize).min(3)].jump_down;
-    for dir in 0..2u8 {
-        let id = (cell * 2) as u8 + dir;
-        let br = Rect::from_min_size(pos2(r.min.x + dir as f32 * (half + 2.0), r.min.y), vec2(half, r.height()));
-        let resp = pad_body(ui, p, br, clip, ui.id().with(("bjpad", id)), Look::pad(loaded, false), loaded);
-        // (`beatjump_*_a.svg` red, `_b` orange while a loop runs, `_on` blue while pressed.)
-        let col = if !loaded {
-            PAD_OFF.c()
-        } else if down_now == Some(id) {
-            hex(0x0178D7)
-        } else {
-            crate::motion::mix(if looping { hex(0xE0641B) } else { hex(0xE62828) }, hex(0x0178D7), crate::ui_feel::press_if(&resp, loaded))
-        };
-        triangle(p, pos2(br.min.x + (r.width() / 4.0).floor(), br.center().y), 6.4, 7.2, dir == 0, col);
-        if press_fired(ui, &resp) && loaded {
-            app.pad_beat_jump(id);
-            app.pads.deck[(n as usize).min(3)].jump_down = Some(id);
-        }
-    }
-    if down_now.is_some() && !ui.input(|i| i.pointer.any_down()) {
-        app.pads.deck[(n as usize).min(3)].jump_down = None;
-    }
-    let font = arial(ui, 12.0);
-    let label = JUMP_LABELS[cell.min(11)];
-    let tw = p.measure(label.to_string(), font.clone(), PAD_TEXT.c()).size().x + 2.0;
-    let lh = if pad_layout { 16.0 } else { 10.0 };
-    let lr = Rect::from_center_size(pos2((r.center().x).round(), r.center().y), vec2(tw + if pad_layout { 4.0 } else { 0.0 }, lh));
-    p.rect_filled(lr, 0.0, PAD_BG);
-    p.write(lr.center(), Align2::CENTER_CENTER, label, font, if loaded { PAD_TEXT.c() } else { PAD_OFF.c() });
-}
-
-fn beat_jump_view(app: &mut App, ui: &mut Ui, g: Geom, n: u8, pad_layout: bool) {
-    let ni = (n as usize).min(3);
-    if pad_layout {
-        // Four cells of the page, 2 x 2, and the page buttons.
-        let page = app.prefs.pads.beat_jump_page[ni].clamp(1, 9);
-        let (cw, ch) = (((g.area.width() - 2.0) / 2.0).floor(), ((g.area.height() - 2.0) / 2.0).floor());
-        let p = ui.painter().with_clip_rect(g.area);
-        for (k, cell) in jump_page_cells(page).into_iter().enumerate() {
-            if cell >= 12 {
-                continue;
-            }
-            let r = Rect::from_min_size(g.area.min + vec2((k % 2) as f32 * (cw + 2.0), (k / 2) as f32 * (ch + 2.0)), vec2(cw, ch));
-            jump_cell(app, ui, &p, r, g.area, n, cell, true);
-        }
-        let shift = ui.input(|i| i.modifiers.shift);
-        if let Some(up) = page_buttons(app, ui, g.ctrl(50.0), "bjpage", page > 1, page < 9, &format!("PAGE {page}")) {
-            app.prefs.pads.beat_jump_page[ni] = jump_page_step(page, up, shift);
-            app.save_prefs();
-        }
-        return;
-    }
-    // LIST Display: twelve cells in three columns of four (one column in 2Deck Vertical).
-    let (sc, cw, ch) = if g.v2 {
-        v2_list(app, ui, g, n, PadMode::BeatJump, 12)
-    } else {
-        let cw = ((g.area.width() - 2.0) / 2.0).floor();
-        let sc = scroll_area(app, ui, g.area, n, PadMode::BeatJump, 3.0 * (cw + 2.0) - 2.0, false);
-        let ch = ((sc.view.height() - 6.0) / 4.0).floor();
-        (sc, cw, ch)
-    };
-    let p = ui.painter().with_clip_rect(sc.view);
-    let o = sc.origin();
-    for cell in 0..12usize {
-        let r = if g.v2 { v2_cell(&sc, cw, cell) } else { Rect::from_min_size(o + vec2((cell / 4) as f32 * (cw + 2.0), (cell % 4) as f32 * (ch + 2.0)), vec2(cw, ch)) };
-        if r.intersects(sc.view) {
-            jump_cell(app, ui, &p, r, sc.view, n, cell, false);
-        }
-    }
-}
-
-// ------------------------------------------------------------------------------- BEAT LOOP
-
-fn beat_loop_view(app: &mut App, ui: &mut Ui, g: Geom, n: u8, pad_layout: bool) {
-    let loaded = app.deck.track.is_some();
-    let lit = app.beat_loop_lit();
-    let (cw, ch, sc) = if pad_layout {
-        let ch = ((g.area.height() - 2.0) / 2.0).floor();
-        let sc = scroll_area(app, ui, g.area, n, PadMode::BeatLoop, 4.0 * (ch + 2.0) - 2.0, true);
-        (((sc.view.width() - 6.0) / 4.0).floor(), ch, sc)
-    } else if g.v2 {
-        let (sc, cw, ch) = v2_list(app, ui, g, n, PadMode::BeatLoop, 16);
-        (cw, ch, sc)
-    } else {
-        let cw = ((g.area.width() - 2.0) / 2.0).floor();
-        let sc = scroll_area(app, ui, g.area, n, PadMode::BeatLoop, 4.0 * (cw + 2.0) - 2.0, false);
-        (cw, ((sc.view.height() - 6.0) / 4.0).floor(), sc)
-    };
-    let p = ui.painter().with_clip_rect(sc.view);
-    let o = sc.origin();
-    let font = arial(ui, if pad_layout { 14.0 } else { 12.0 });
-    for i in 0..16usize {
-        let (col, row) = if pad_layout { (i % 4, i / 4) } else { (i / 4, i % 4) };
-        let r = if g.v2 && !pad_layout { v2_cell(&sc, cw, i) } else { Rect::from_min_size(o + vec2(col as f32 * (cw + 2.0), row as f32 * (ch + 2.0)), vec2(cw, ch)) };
-        if !r.intersects(sc.view) {
-            continue;
-        }
-        let look = Look::pad(loaded, lit == Some(i));
-        let resp = pad_body(ui, &p, r, sc.view, ui.id().with(("blpad", i)), look, loaded);
-        pad_text(&p, r, LOOP_LABELS[i], font.clone(), look.text);
-        if press_fired(ui, &resp) && loaded {
-            app.pad_beat_loop(i);
-        }
-    }
-}
-
-// ------------------------------------------------------------------------------- KEYBOARD / KEY SHIFT
-
-fn key_view(app: &mut App, ui: &mut Ui, g: Geom, n: u8, pad_layout: bool, keyboard: bool) {
-    let ni = (n as usize).min(3);
-    let loaded = app.deck.track.is_some();
-    let mode = if keyboard { PadMode::Keyboard } else { PadMode::KeyShift };
-    let edit = keyboard && app.pads.deck[ni].key_edit;
-    if keyboard {
-        keyboard_controls(app, ui, g, n);
-    }
-    if edit {
-        // The edit view: the hot cue pads, to choose or set the key cue.
-        crate::c_perf_pads::hot_cues(app, ui, g.area, n, g.form(pad_layout), true);
-        return;
-    }
-    let current = app.pad_current_key();
-    let key_sync = app.deck.x.key_sync;
-    let s1 = app.key_scale1();
-    let look_of = |pos: usize| -> Look {
-        let key = key_at_in(pos, s1);
-        let lit = match key {
-            KEY_SYNC => key_sync,
-            k => key_semis(k).is_some_and(|s| s == current) && (-12..=12).contains(&k),
-        };
-        let mut look = Look::pad(loaded, lit);
-        // (The 0 pad keeps a #4B4B4B outline while it is not the key in use.)
-        if key == 0 && !lit {
-            look.outline = Some(gy(0x4B4B4B));
-        }
-        look
-    };
-    let press = |app: &mut App, ui: &Ui, resp: &egui::Response, pos: usize| {
-        if press_fired(ui, resp) && loaded {
-            if keyboard {
-                app.pad_keyboard_down(pos);
-            } else {
-                app.pad_key(pos);
-            }
-        }
-    };
-    if pad_layout {
-        let page = if keyboard { app.prefs.pads.keyboard_page[ni] } else { app.prefs.pads.key_shift_page[ni] }.clamp(1, 5);
-        let (cw, ch) = (((g.area.width() - 6.0) / 4.0).floor(), ((g.area.height() - 2.0) / 2.0).floor());
-        let p = ui.painter().with_clip_rect(g.area);
-        let font = arial(ui, 12.0);
-        for k in 0..8usize {
-            let pos = (page as usize - 1) * 8 + k;
-            let r = Rect::from_min_size(g.area.min + vec2((k % 4) as f32 * (cw + 2.0), (k / 4) as f32 * (ch + 2.0)), vec2(cw, ch));
-            if key_at_in(pos, s1) == KEY_NONE {
-                p.rect_filled(r, 0.0, PAD_BG);
-                continue;
-            }
-            let look = look_of(pos);
-            let resp = pad_body(ui, &p, r, g.area, ui.id().with(("keypad", pos)), look, loaded);
-            pad_text(&p, r, &key_label_in(pos, false, s1), font.clone(), look.text);
-            press(app, ui, &resp, pos);
-        }
-        let tip = if keyboard { "Change the page of the KEYBOARD mode." } else { "Change the page of the KEY SHIFT mode." };
-        if let Some(up) = page_buttons(app, ui, g.ctrl(50.0), "keypage", page > 1, page < 5, tip) {
-            let np = if up { page + 1 } else { page - 1 }.clamp(1, 5);
-            if keyboard {
-                app.prefs.pads.keyboard_page[ni] = np;
-            } else {
-                app.prefs.pads.key_shift_page[ni] = np;
-            }
-            app.save_prefs();
-        }
-    } else {
-        // LIST Display: the 32 listed keys in columns of four, from +12 down.
-        let list = key_list_in(s1);
-        let cols = list.len().div_ceil(4);
-        let (sc, cw, ch) = if g.v2 {
-            v2_list(app, ui, g, n, mode, list.len())
-        } else {
-            let cw = ((g.area.width() - 2.0) / 2.0).floor();
-            let sc = scroll_area(app, ui, g.area, n, mode, cols as f32 * (cw + 2.0) - 2.0, false);
-            let ch = ((sc.view.height() - 6.0) / 4.0).floor();
-            (sc, cw, ch)
-        };
-        let p = ui.painter().with_clip_rect(sc.view);
-        let o = sc.origin();
-        let font = arial(ui, 12.0);
-        for (li, pos) in list.iter().enumerate() {
-            let r = if g.v2 { v2_cell(&sc, cw, li) } else { Rect::from_min_size(o + vec2((li / 4) as f32 * (cw + 2.0), (li % 4) as f32 * (ch + 2.0)), vec2(cw, ch)) };
-            if !r.intersects(sc.view) {
-                continue;
-            }
-            let look = look_of(*pos);
-            let resp = pad_body(ui, &p, r, sc.view, ui.id().with(("keypad", *pos)), look, loaded);
-            pad_text(&p, r, &key_label_in(*pos, true, s1), font.clone(), look.text);
-            press(app, ui, &resp, *pos);
-        }
-    }
-    if keyboard {
-        let held = app.deck.hot_preview.is_some() || app.player.state.lock().slip_hold;
-        if held && !ui.input(|i| i.pointer.any_down()) && !crate::keycmd::holding(n) {
-            app.pad_keyboard_up();
-        }
-    }
-}
-
-/// KEYBOARD's two controls beside the pull-down (`KeyboardView::resized` 0x101463f90): the
-/// edit button, 20 x 18 at 84 pt, and the key cue pull-down, 35 x 18, 10 pt after it.
-fn keyboard_controls(app: &mut App, ui: &mut Ui, g: Geom, n: u8) {
-    let ni = (n as usize).min(3);
-    let p = ui.painter().clone();
-    let er = g.beside_pull(84.0, 20.0);
-    let edit = app.pads.deck[ni].key_edit;
-    let resp = ui.interact(er, ui.id().with("kbedit"), Sense::click());
-    // (`settingBtn.svg` / `settingOnBtn.svg`: a cog, white, or #007DE1 while editing.)
-    let col = if edit { hex(0x007DE1) } else { WHITE.c() };
-    p.circle_stroke(er.center(), 4.2, Stroke::new(2.2_f32, col));
-    for k in 0..8 {
-        let a = k as f32 * std::f32::consts::TAU / 8.0;
-        let d = vec2(a.cos(), a.sin());
-        p.line_segment([er.center() + d * 4.6, er.center() + d * 7.0], Stroke::new(2.0_f32, col));
-    }
-    if crate::ui_player::tip(resp, app, "KEYBOARD Edit button:\nSet or select a Hot Cue to use in a KEYBOARD function.\nIf you click a Hot Cue already set, you can use it in a KEYBOARD function.").clicked() {
-        app.pads.deck[ni].key_edit = !edit;
-    }
-    let kr = g.beside_pull(114.0, 35.0);
-    let key_cue = app.pads.deck[ni].key_cue.filter(|s| app.deck.cues.iter().any(|c| c.kind == CueKind::Hot && c.slot == *s));
-    let resp = ui.interact(kr, ui.id().with("kbcue"), Sense::click());
-    p.rect_filled(kr, 2.0, crate::ui_feel::hl(&resp, PULL.c(), blend(PULL.c(), Color32::WHITE, 0.1)));
-    let text = key_cue.map(|s| ((b'A' + s as u8) as char).to_string()).unwrap_or_else(|| "---".into());
-    p.write(pos2(kr.min.x + 5.0, kr.center().y), Align2::LEFT_CENTER, text, caps(10.0), WHITE.c());
-    crate::c_marks::arrow_down(&p, pos2(kr.max.x - 8.0, kr.center().y + 0.5), 0.8, WHITE.c());
-    let resp = crate::ui_player::tip(resp, app, "Select a Hot Cue used in a KEYBOARD function.\nIf no Hot Cues are displayed, click a KEYBOARD Edit button to set a Hot Cue.");
-    let slots: Vec<i32> = {
-        let mut v: Vec<i32> = app.deck.cues.iter().filter(|c| c.kind == CueKind::Hot && (0..16).contains(&c.slot)).map(|c| c.slot).collect();
-        v.sort();
-        v
-    };
-    crate::ui_browser::dropdown(ui, &resp, "kbcuepop", |ui| {
-        ui.set_min_width(110.0);
-        for s in &slots {
-            if ui.item_on(key_cue == Some(*s), format!("HOT CUE {}", (b'A' + *s as u8) as char)).clicked() {
-                app.pads.deck[ni].key_cue = Some(*s);
-                crate::c_list::close(ui.ctx());
-            }
-        }
-        if slots.is_empty() {
-            ui.add_enabled(false, Label::new("---"));
-        }
-    });
 }
 
 // ------------------------------------------------------------------------------- SLICER

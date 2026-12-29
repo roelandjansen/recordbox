@@ -54,11 +54,11 @@ extern "C" {
     fn cues_field(r: Area, tab: u32, low: bool, row: u32) -> Area;
 }
 
-fn area(r: Rect) -> Area {
+pub(crate) fn area(r: Rect) -> Area {
     Area { x0: r.min.x, y0: r.min.y, x1: r.max.x, y1: r.max.y }
 }
 
-fn rect(a: Area) -> Rect {
+pub(crate) fn rect(a: Area) -> Rect {
     Rect::from_min_max(pos2(a.x0, a.y0), pos2(a.x1, a.y1))
 }
 
@@ -174,7 +174,7 @@ fn use_row(app: &mut App, row: &Response, c: &Cue) {
     row.right_menu(|ui| if hot { crate::ui_player::hot_cue_menu(app, ui, c) } else { memory_menu(app, ui, c) });
 }
 
-fn write_comment(app: &mut App, ui: &mut Ui, r: Rect, c: &Cue) {
+pub(crate) fn write_comment(app: &mut App, ui: &mut Ui, r: Rect, c: &Cue) {
     let mut text = c.comment.clone();
     let field = ui.put(r, TextField::new(&mut text).font(FontId::proportional(10.5)));
     // Whether the field just gave up focus must be read before focus is asked for again.

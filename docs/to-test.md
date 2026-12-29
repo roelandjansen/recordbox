@@ -30,6 +30,8 @@ What works moves to the second list.
 | Titles of the decks | PERFORMANCE, 2 and 4 decks: BEAT SYNC, MASTER and KEY SYNC while two tracks play; the arrows for the key, and a click between them to reset it; a click on the title or the artwork loads the selected track; the title dragged to the sampler; a long title ends in "…" and shows whole in its tip | titles in C |
 | Stems of the decks | PERFORMANCE, with a separated track that plays: VOCAL, INST, BASS and DRUMS in the row and as pads (choose STEMS in the list below the pads), with MUTE and with SOLO, and with 3 stems instead of 4 (Preferences) | stems in C |
 | HOT CUE pads of the decks | PERFORMANCE, with a track: press an empty pad and a set one, also while paused (it plays until let go), the cross, the menu of the right button, the wheel and the bar below the pads, a long comment; PAD Display; the edit view of KEYBOARD, where a pad chooses the cue | HOT CUE pads in C |
+| Comment on a pad | PERFORMANCE, right click on a set HOT CUE pad, "Add comments": the field is on the pad; type, Enter. Also in PAD Display and in 2Deck Vertical | comment field on the pads |
+| BEAT JUMP, BEAT LOOP and key pads | PERFORMANCE, with a track that plays: jumps while a loop runs (orange arrows), a loop on and off, KEY SHIFT, KEYBOARD with a hot cue chosen by the cog and from the list; in PAD Display the buttons for the pages, with Shift for BEAT JUMP | these pads in C |
 | Foot of the window while something runs | Analyse or export: the text, and "Stop Analyzing" or "Stop Exporting" | footer in C |
 | Input methods | Type accents, and Chinese or Japanese if installed, in a search field, on Wayland | fields in C |
 | Files from the file manager | Drop music files on the browser | SDL windows |
