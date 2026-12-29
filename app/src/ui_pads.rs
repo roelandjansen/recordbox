@@ -21,22 +21,15 @@
 use crate::c_bar::Bars;
 use crate::c_button::Buttons;
 use crate::c_tip::Tips;
-use crate::c_menu::{Items, RightMenu};
+use crate::c_menu::Items;
 use crate::app::*;
 use crate::c_text::Texts;
 use crate::pads::*;
 use crate::theme::*;
-use crate::ui_player::press_fired;
 use eframe::egui;
 use egui::{pos2, vec2, Align2, Color32, FontId, Painter, Pos2, Rect, Sense, Stroke, Ui};
 
-/// Pad face: 0x030000A6 (`HotCuePad::paint`, `BeatJumpPad`) D #0F0F0F L #FFFFFF.
-const PAD_BG: Tc = tc(0x0F0F0F, 0xFFFFFF);
-/// Pad text: 0x030000A4 (`HotCueComp::lookAndFeelChanged`) D #FFFFFF L #000000.
-const PAD_TEXT: Tc = tc(0xFFFFFF, 0x000000);
-const PAD_OFF: Tc = gr(0x323232);
-const PAD_LIT: Color32 = hex(0x1473EB);
-const GREY: Tc = gr(0x969696);
+/// How wide the place of the scroll bar is.
 const BAR: f32 = 5.0;
 
 /// Where things are in one deck's pad panel.
@@ -99,58 +92,6 @@ fn arial(ui: &Ui, size: f32) -> FontId {
     if ui.ctx().fonts(|f| f.families().contains(&fam)) { FontId::new(size, fam) } else { FontId::proportional(size) }
 }
 
-/// How a pad looks: rekordbox's `CustomTextButton` with a fill, a text colour and an outline
-/// that shows while it is lit. Hover adds white at 10 %, a press draws at 70 %.
-#[derive(Clone, Copy)]
-struct Look {
-    fill: Color32,
-    text: Color32,
-    outline: Option<Color32>,
-    radius: f32,
-}
-
-impl Look {
-    fn pad(enabled: bool, lit: bool) -> Look {
-        Look { fill: PAD_BG.c(), text: if enabled { PAD_TEXT.c() } else { PAD_OFF.c() }, outline: if lit { Some(PAD_LIT) } else { None }, radius: 0.0 }
-    }
-}
-
-fn blend(a: Color32, b: Color32, t: f32) -> Color32 {
-    let m = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t).round() as u8;
-    Color32::from_rgb(m(a.r(), b.r()), m(a.g(), b.g()), m(a.b(), b.b()))
-}
-
-/// Draw a pad's body in `r` (clipped by the painter) and return its response. `clip`: the
-/// part of the panel the pad may be pressed in.
-fn pad_body(ui: &mut Ui, p: &Painter, r: Rect, clip: Rect, id: egui::Id, look: Look, enabled: bool) -> egui::Response {
-    let hit = r.intersect(clip);
-    let resp = ui.interact(if hit.is_positive() { hit } else { Rect::NOTHING }, id, Sense::click());
-    let mut fill = look.fill;
-    fill = crate::ui_feel::hl_if(&resp, enabled, fill, blend(fill, Color32::WHITE, 0.1));
-    // (recordbox: the press shows on its frame and lets go softly.)
-    let dn = crate::ui_feel::press_if(&resp, enabled);
-    if dn > 0.0 {
-        fill = crate::motion::mix(fill, blend(BG2.c(), fill, 0.7), dn);
-    }
-    p.rect_filled(r, look.radius, fill);
-    if let Some(c) = look.outline {
-        p.rect_stroke(r, look.radius, Stroke::new(1.0_f32, c), egui::StrokeKind::Inside);
-    }
-    resp
-}
-
-fn pad_text(p: &Painter, r: Rect, text: &str, font: FontId, col: Color32) {
-    if text.contains('\n') {
-        let mut y = r.center().y - font.size * 0.55 * (text.lines().count() as f32 - 1.0);
-        for line in text.lines() {
-            p.write(pos2(r.center().x, y), Align2::CENTER_CENTER, line, font.clone(), col);
-            y += font.size * 1.1;
-        }
-    } else {
-        p.write(r.center(), Align2::CENTER_CENTER, text, font, col);
-    }
-}
-
 /// The pull-down's rectangle and the pads' viewport of deck `n` (for the scripted run).
 pub fn layout_of(r: Rect, n: u8, c4: bool) -> (Rect, Rect) {
     let g = Geom::new(r, n, c4);
@@ -189,8 +130,8 @@ pub fn host(app: &mut App, ui: &mut Ui, r: Rect, n: u8, c4: bool) -> bool {
                 crate::c_label_pads::keys(app, ui, g.area, g.ctrl(50.0), n, g.form(pad_layout), true);
             }
         }
-        PadMode::Slicer => slicer_view(app, ui, g, n, pad_layout),
-        PadMode::ActiveCensor => censor_view(app, ui, g, n, pad_layout),
+        PadMode::Slicer => crate::c_label_pads::slicer(app, ui, g.area, g.ctrl(194.0), n, g.form(pad_layout)),
+        PadMode::ActiveCensor => crate::c_label_pads::censor(app, ui, g.area, g.ctrl(120.0), n, g.form(pad_layout)),
         PadMode::User(u) => crate::c_label_pads::user(app, ui, g.area, n, g.form(false), u),
         PadMode::MemoryCue => crate::c_perf_pads::memory_cues(app, ui, g.area, n, g.form(false)),
         // --- PAD FX (the FX track): its pad view is drawn by `ui_perf::pads` for
@@ -276,116 +217,7 @@ fn pull_down_at(app: &mut App, ui: &mut Ui, g: Geom, n: u8) {
     pad_editor(app, ui);
 }
 
-/// A filled triangle pointing left or right in an 8 x 9 box (`beatjump_left_a.svg`, the shift
-/// buttons).
-fn triangle(p: &Painter, c: Pos2, w: f32, h: f32, left: bool, col: Color32) {
-    let s = if left { -1.0 } else { 1.0 };
-    p.add(egui::Shape::convex_polygon(vec![c + vec2(s * w / 2.0, 0.0), c + vec2(-s * w / 2.0, -h / 2.0), c + vec2(-s * w / 2.0, h / 2.0)], col, Stroke::NONE));
-}
-
 // ------------------------------------------------------------------------------- SLICER
-
-/// Eight pads in two columns of four, 2 pt apart (PAD Display: four by two), and the
-/// controller strip: loop, shift back / forward, LENGTH, ROLL (`Controller::resized`
-/// 0x100746224: 24, 16, 16, 61 and 61 pt wide; 5, 5, 5 and 1 pt apart).
-fn slicer_view(app: &mut App, ui: &mut Ui, g: Geom, n: u8, pad_layout: bool) {
-    let ni = (n as usize).min(3);
-    let active = app.pads.deck[ni].slicer.active;
-    let (now, _) = app.slicer_now();
-    let p = ui.painter().with_clip_rect(g.area);
-    let (cols, rows) = if pad_layout { (4usize, 2usize) } else if g.v2 { (1, 8) } else { (2, 4) };
-    let _ = rows;
-    let cw = ((g.area.width() - 2.0 * (cols as f32 - 1.0)) / cols as f32).floor();
-    // (The view is the pad area and the 23 pt row under it: (h - 29) / 4, or (h - 25) / 2.)
-    let ch = if pad_layout { ((g.area.height() + 23.0 - 25.0) / 2.0).floor() } else if g.v2 { 19.0 } else { ((g.area.height() + 23.0 - 29.0) / 4.0).floor() };
-    let font = arial(ui, 12.0);
-    let released = ui.input(|i| i.pointer.any_released()) || !ui.input(|i| i.pointer.any_down());
-    for i in 0..8usize {
-        let (col, row) = if pad_layout { (i % 4, i / 4) } else if g.v2 { (0, i) } else { (i / 4, i % 4) };
-        let r = Rect::from_min_size(g.area.min + vec2(col as f32 * (cw + 2.0), row as f32 * (ch + 2.0)), vec2(cw, ch));
-        let held = app.pads.deck[ni].slicer.held.contains(&(i as u8));
-        let mut look = Look::pad(active, now == Some(i));
-        if held {
-            look.fill = blend(BG2.c(), PAD_BG.c(), 0.7);
-        }
-        let resp = pad_body(ui, &p, r, g.area, ui.id().with(("slpad", i)), look, active);
-        pad_text(&p, r, &format!("{}", i + 1), font.clone(), look.text);
-        if press_fired(ui, &resp) && active {
-            app.slicer_pad(i as u8, true);
-            ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(("slpad_held", n)), i as u8));
-        }
-        resp.right_menu(|ui| {
-            if ui.item_if(active, format!("Slicer Capture (Bank{})", app.prefs.sampler.slicer_bank.clamp(1, 4))).tip_disabled(MSG_CAPTURE).clicked() {
-                app.slicer_capture();
-                ui.close_menu();
-            }
-        });
-    }
-    if released {
-        if let Some(h) = ui.ctx().data_mut(|d| d.remove_temp::<u8>(egui::Id::new(("slpad_held", n)))) {
-            app.slicer_pad(h, false);
-        }
-    }
-    // The controller strip.
-    let s = g.ctrl(194.0);
-    let cp = ui.painter().clone();
-    let at = |x: f32, w: f32| Rect::from_min_size(pos2(s.min.x + x, s.min.y), vec2(w, 18.0));
-    let loop_mode = app.pads.deck[ni].slicer.loop_mode;
-    let lr = at(0.0, 24.0);
-    let resp = ui.interact(lr, ui.id().with("slloop"), Sense::click());
-    // (`Loop_2DeckHorizontal.svg`: a loop arrow, #969696, #007DE1 when on.)
-    let lc = if loop_mode { hex(0x007DE1) } else { GREY.c() };
-    let body = Rect::from_center_size(lr.center() + vec2(1.0, 0.0), vec2(11.0, 7.0));
-    cp.rect_stroke(body, 2.5, Stroke::new(1.8_f32, lc), egui::StrokeKind::Middle);
-    cp.rect_filled(Rect::from_center_size(pos2(body.min.x, body.center().y + 0.5), vec2(4.0, 4.0)), 0.0, BG2);
-    triangle(&cp, pos2(body.min.x, body.center().y - 0.5), 5.0, 6.0, false, lc);
-    if crate::ui_player::tip(resp, app, "Slicer Loop:\nFix the position of Slicer for Loop playback.").clicked() {
-        app.slicer_toggle_loop();
-    }
-    for (x, fwd, tip) in [(29.0, false, "Shift range of the Slicer backward."), (50.0, true, "Shift range of the Slicer forward.")] {
-        let br = at(x, 16.0);
-        let resp = ui.interact(br, ui.id().with(("slshift", fwd)), Sense::click());
-        // (`ShiftL_2DeckHorizontal.svg`: a 6 x 8 triangle, #969696.)
-        triangle(&cp, br.center(), 6.0, 8.0, !fwd, crate::ui_feel::hl(&resp, GREY.c(), WHITE.c()));
-        if crate::ui_player::tip(resp, app, tip).clicked() {
-            app.slicer_shift(fwd);
-        }
-    }
-    let li = (app.prefs.pads.slicer_length[ni] as usize).min(3);
-    let ri = (app.prefs.pads.slicer_roll[ni] as usize).min(7);
-    if let Some(up) = selector(app, ui, at(71.0, 61.0), "sllen", &format!("{}", SLICER_LENGTHS[li]), li > 0, li < 3, ["Shrink the Slicer range (beat length).", "Expand the Slicer range (beat length)."]) {
-        app.slicer_set_length(if up { li + 1 } else { li.saturating_sub(1) });
-    }
-    let (lo, hi) = (slicer_clamp_roll(li, 0), slicer_clamp_roll(li, 7));
-    if let Some(up) = selector(app, ui, at(133.0, 61.0), "slroll", &slicer_roll_label(ri), ri > lo, ri < hi, ["ROLL", "ROLL"]) {
-        app.slicer_set_roll(if up { ri + 1 } else { ri.saturating_sub(1) });
-    }
-}
-
-/// rekordbox's `SelectorComponent`: a #282828 box, 16 pt tall, with a 21 pt arrow button at
-/// each end and the value (Arial 14, #969696) between them. Returns Some(up) on a press.
-fn selector(app: &App, ui: &mut Ui, r: Rect, id: &str, value: &str, can_down: bool, can_up: bool, tips: [&str; 2]) -> Option<bool> {
-    let p = ui.painter().clone();
-    let r = Rect::from_min_size(pos2(r.min.x, r.min.y + 1.0), vec2(r.width(), 16.0));
-    p.rect_filled(r, 0.0, gy(0x282828));
-    p.write(r.center(), Align2::CENTER_CENTER, value, arial(ui, 12.0), GREY.c());
-    let mut out = None;
-    for (i, (en, up)) in [(can_down, false), (can_up, true)].into_iter().enumerate() {
-        let br = Rect::from_min_size(pos2(if up { r.max.x - 21.0 } else { r.min.x }, r.min.y), vec2(21.0, 16.0));
-        let resp = ui.interact(br, ui.id().with((id, i)), Sense::click());
-        // (`LengthRoll_ArrowL.svg`: a 5 x 8 chevron, #969696.)
-        let col = if !en { gy(0x424242) } else { crate::ui_feel::hl(&resp, GREY.c(), WHITE.c()) };
-        if up {
-            crate::icons_player::chevron_right(&p, br.center(), 0.9, col);
-        } else {
-            crate::icons_player::chevron_left(&p, br.center(), 0.9, col);
-        }
-        if crate::ui_player::tip(resp, app, tips[i]).clicked() && en {
-            out = Some(up);
-        }
-    }
-    out
-}
 
 /// The slicer on the enlarged waveform: the domain's eight sections, the one sounding, and
 /// the background position while a section is held.
@@ -426,92 +258,6 @@ fn slicer_overlay(app: &mut App, ui: &mut Ui) {
 }
 
 // ------------------------------------------------------------------------------- ACT. CENSR
-
-/// REV ROLL, TRANS, ECHO, V.BRAKE in the first column, IN, OUT, CLEAR, ON/OFF in the second
-/// (`ActiveCensorPad::paintButton` 0x1010868d8), and the strip of four buttons: previous and
-/// next in point (30 pt each), beat down and up (24 pt each).
-fn censor_view(app: &mut App, ui: &mut Ui, g: Geom, n: u8, pad_layout: bool) {
-    let ni = (n as usize).min(3);
-    let loaded = app.deck.track.is_some();
-    let (kind, on, pending) = {
-        let c = &app.pads.deck[ni].censor;
-        (c.kind as usize, c.on, c.pending_in.is_some())
-    };
-    let (inside, adjust) = app.censor_adjust_state();
-    let p = ui.painter().with_clip_rect(g.area);
-    let (cols, rows) = if pad_layout { (4usize, 2usize) } else if g.v2 { (1, 8) } else { (2, 4) };
-    let _ = rows;
-    let cw = ((g.area.width() - 2.0 * (cols as f32 - 1.0)) / cols as f32).floor();
-    let ch = if pad_layout { ((g.area.height() + 23.0 - 25.0) / 2.0).floor() } else if g.v2 { 19.0 } else { ((g.area.height() + 23.0 - 29.0) / 4.0).floor() };
-    let font = arial(ui, 12.0);
-    let beat = app.censor_beat_text();
-    for i in 0..8usize {
-        let (col, row) = if pad_layout { (i % 4, i / 4) } else if g.v2 { (0, i) } else { (i / 4, i % 4) };
-        let r = Rect::from_min_size(g.area.min + vec2(col as f32 * (cw + 2.0), row as f32 * (ch + 2.0)), vec2(cw, ch));
-        let lit = match i {
-            0..=3 => kind == i,
-            4 => pending || adjust == 1,
-            5 => adjust == 2,
-            7 => on,
-            _ => false,
-        };
-        let look = Look::pad(loaded, lit);
-        let resp = pad_body(ui, &p, r, g.area, ui.id().with(("acpad", i)), look, loaded);
-        let label = match i {
-            0..=3 => CENSOR_FX[i],
-            4 if inside => "IN ADJ",
-            4 => "IN",
-            5 if inside => "OUT ADJ",
-            5 => "OUT",
-            6 => "CLEAR",
-            _ => "ON/OFF",
-        };
-        pad_text(&p, r, label, font.clone(), look.text);
-        // TRANS and V.BRAKE show their beat at the lower right (28 x 10 at w - 33, h - 12).
-        if (i == 1 || i == 3) && kind == i {
-            p.write(pos2(r.max.x - 5.0, r.max.y - 7.0), Align2::RIGHT_CENTER, &beat, font.clone(), look.text);
-        }
-        if press_fired(ui, &resp) && loaded {
-            match i {
-                0..=3 => app.censor_set_kind(i as u8),
-                4 => app.censor_in(),
-                5 => {
-                    app.censor_out();
-                }
-                6 => {
-                    app.censor_clear();
-                }
-                _ => app.censor_onoff(),
-            }
-        }
-    }
-    let _ = inside;
-    let s = g.ctrl(120.0);
-    let cp = ui.painter().clone();
-    let at = |x: f32, w: f32| Rect::from_min_size(pos2(s.min.x + x, s.min.y), vec2(w, 18.0));
-    for (x, next) in [(0.0, false), (35.0, true)] {
-        let br = at(x, 30.0);
-        let resp = ui.interact(br, ui.id().with(("accall", next)), Sense::click());
-        // (`p10651_shiftl.svg`: a 6 x 8 triangle in a 30 x 16 box, #969696.)
-        triangle(&cp, br.center(), 6.0, 8.0, !next, crate::ui_feel::hl(&resp, GREY.c(), WHITE.c()));
-        if resp.clicked() {
-            app.censor_call(next);
-        }
-    }
-    for (x, right) in [(70.0, false), (95.0, true)] {
-        let br = at(x, 24.0);
-        let resp = ui.interact(br, ui.id().with(("acbeat", right)), Sense::click());
-        let col = crate::ui_feel::hl(&resp, GREY.c(), WHITE.c());
-        if right {
-            crate::icons_player::chevron_right(&cp, br.center(), 0.9, col);
-        } else {
-            crate::icons_player::chevron_left(&cp, br.center(), 0.9, col);
-        }
-        if resp.clicked() {
-            app.censor_beat(right);
-        }
-    }
-}
 
 /// The censored regions on the enlarged waveform, and an in point that waits for its OUT.
 fn censor_overlay(app: &mut App, ui: &mut Ui) {

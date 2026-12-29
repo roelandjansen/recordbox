@@ -21,6 +21,13 @@ enum pads_control {
 	PADS_ON,			// to the next page
 	PADS_EDIT,			// for KEYBOARD: which hot cue the keys play
 	PADS_CUE,			// the same, from a list
+	PADS_LOOP,			// for SLICER: it stays where it is, and repeats
+	PADS_SHIFT_BACK,
+	PADS_SHIFT_ON,
+	PADS_SHORTER,			// also for ACT. CENSOR
+	PADS_LONGER,
+	PADS_ROLL_SHORTER,
+	PADS_ROLL_LONGER,
 	PADS_PAD = 16,			// and one more for each
 	PADS_DELETE = 48,		// the same
 };
@@ -33,6 +40,30 @@ uint32_t pads_pages_show(struct panel *p, struct rect r, bool back, bool on, con
 
 // For KEYBOARD, in a place 65 wide. `cue`: the letter of the chosen one; 0: none. `right`: a deck on the right of the mixer.
 uint32_t pads_keys_show(struct panel *p, struct rect r, bool right, bool editing, char cue, bool tips);
+
+//
+// Below SLICER and ACT. CENSOR
+//
+
+// One of a row of values, with an arrow to each side.
+struct pads_value {
+	const char *text;
+	size_t length;
+	bool less;			// there is one before it
+	bool more;			// and after it
+};
+
+struct slicer_row {
+	bool looping;
+	struct pads_value length;
+	struct pads_value roll;
+};
+
+// In a place 194 wide. Returns the button that was clicked, if there is.
+uint32_t slicer_row_show(struct panel *p, struct rect r, const struct slicer_row *s, bool tips);
+
+// The same, 120 wide: PADS_BACK and PADS_ON for the regions, PADS_SHORTER and PADS_LONGER for what sounds there.
+uint32_t censor_row_show(struct panel *p, struct rect r, bool tips);
 
 //
 // HOT CUE
@@ -66,7 +97,7 @@ uint32_t hot_pads_show(struct panel *p, struct rect r, const struct hot_pads *h,
 struct rect hot_pads_field(struct rect pad, enum pads_form form);
 
 //
-// Pads with a text: BEAT LOOP, KEY SHIFT, KEYBOARD, and those of USER, which can be for anything
+// Pads with a text: BEAT LOOP, KEY SHIFT, KEYBOARD, SLICER, ACT. CENSOR, and those of USER, which can be for anything
 //
 
 #define LABEL_PADS 32
@@ -77,6 +108,9 @@ struct label_pad {
 	bool lit;
 	bool edge;			// otherwise it has a gray edge
 	bool off;			// it does nothing, also with a track
+	bool held;			// it was pressed before, and still is
+	const char *corner;		// a second text, on its right below; NULL: none
+	size_t corner_length;
 	int32_t arrow;			// beside the text: -1: on its left, back; 1: on its right, on; 0: none
 	char cue;			// the letter of a hot cue; 0: it is not for one
 	bool set;			// that one is, with this color, and the text is about it
@@ -85,7 +119,7 @@ struct label_pad {
 
 struct label_pads {
 	enum pads_form form;
-	bool page;			// they are all there is on this page, and do not scroll
+	bool page;			// these eight are all there is, and do not scroll
 	bool loaded;
 	float size;			// of the letters
 	uint32_t count;

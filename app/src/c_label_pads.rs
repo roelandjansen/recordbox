@@ -1,10 +1,11 @@
-//! The pads for BEAT JUMP, BEAT LOOP, KEY SHIFT, KEYBOARD and USER of a deck in PERFORMANCE, and what is below them, from the C
+//! The pads for BEAT JUMP, BEAT LOOP, KEY SHIFT, KEYBOARD, SLICER, ACT. CENSOR and USER of a deck in PERFORMANCE, and what is below them, from the C
 //! library (c/ui/perf_pads.h). Here is only what they tell and what they do.
 
 use crate::app::App;
 use crate::c_controls::Area;
 use crate::c_label::Label;
-use crate::c_menu::Items;
+use crate::c_menu::{Items, RightMenu};
+use crate::c_tip::Tips;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::c_perf_pads::Form;
 use crate::model::CueKind;
@@ -19,11 +20,34 @@ const BACK: u32 = 3;
 const ON: u32 = 4;
 const EDIT: u32 = 5;
 const CUE: u32 = 6;
+const LOOP: u32 = 7;
+const SHIFT_BACK: u32 = 8;
+const SHIFT_ON: u32 = 9;
+const SHORTER: u32 = 10;
+const LONGER: u32 = 11;
+const ROLL_SHORTER: u32 = 12;
+const ROLL_LONGER: u32 = 13;
 const PAD: u32 = 16;
 
 /// How large the letters are, also those of BEAT LOOP in PAD Display.
 const SIZE: f32 = 10.44;
 const LARGE: f32 = 12.18;
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct RawValue {
+    text: *const u8,
+    length: usize,
+    less: bool,
+    more: bool,
+}
+
+#[repr(C)]
+struct RawSlicer {
+    looping: bool,
+    length: RawValue,
+    roll: RawValue,
+}
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -33,6 +57,9 @@ struct RawPad {
     lit: bool,
     edge: bool,
     off: bool,
+    held: bool,
+    corner: *const u8,
+    corner_length: usize,
     arrow: i32,
     cue: u8,
     set: bool,
@@ -66,6 +93,8 @@ extern "C" {
     fn jump_pads_show(p: *mut RawPanel, r: Area, j: *const Jumps, scrolled: *mut f32) -> u32;
     fn pads_pages_show(p: *mut RawPanel, r: Area, back: bool, on: bool, what: *const u8, length: usize, tips: bool) -> u32;
     fn pads_keys_show(p: *mut RawPanel, r: Area, right: bool, editing: bool, cue: u8, tips: bool) -> u32;
+    fn slicer_row_show(p: *mut RawPanel, r: Area, s: *const RawSlicer, tips: bool) -> u32;
+    fn censor_row_show(p: *mut RawPanel, r: Area, tips: bool) -> u32;
 }
 
 #[derive(Clone, Debug, Default)]
@@ -77,6 +106,10 @@ struct LabelPad {
     edge: bool,
     /// It does nothing, also with a track.
     off: bool,
+    /// It was pressed before, and still is.
+    held: bool,
+    /// A second text, on its right below.
+    corner: Option<String>,
     /// Beside the text: -1: on its left, back; 1: on its right, on.
     arrow: i32,
     /// It is for this hot cue.
@@ -88,7 +121,7 @@ struct LabelPad {
 #[derive(Clone, Debug)]
 struct LabelPads {
     form: Form,
-    /// They are all there is on this page, and do not scroll.
+    /// These eight are all there is, and do not scroll.
     page: bool,
     loaded: bool,
     size: f32,
@@ -96,14 +129,17 @@ struct LabelPads {
 }
 
 impl LabelPads {
-    /// Returns the pad that was pressed.
-    fn show(&self, ui: &Ui, id: Id, r: Rect, scrolled: &mut f32) -> Option<usize> {
+    /// Returns the pad that was pressed, and the controls: PAD and one more for each.
+    fn show_all(&self, ui: &Ui, id: Id, r: Rect, scrolled: &mut f32) -> (Option<usize>, Controls) {
         let raw = |p: &LabelPad| RawPad {
             label: p.label.as_ref().map_or(std::ptr::null(), |s| s.as_ptr()),
             length: p.label.as_ref().map_or(0, |s| s.len()),
             lit: p.lit,
             edge: p.edge,
             off: p.off,
+            held: p.held,
+            corner: p.corner.as_ref().map_or(std::ptr::null(), |s| s.as_ptr()),
+            corner_length: p.corner.as_ref().map_or(0, |s| s.len()),
             arrow: p.arrow,
             cue: p.cue.map_or(0, |n| b'A' + n),
             set: p.set.is_some(),
@@ -119,8 +155,12 @@ impl LabelPads {
             pads: std::array::from_fn(|n| raw(self.pads.get(n).unwrap_or(&none))),
         };
         // SAFETY: `raw` and its texts live until it returns.
-        let (used, _) = show_in(ui, id, r, &Pictures::default(), |p, r| unsafe { label_pads_show(p, r, &raw, scrolled) });
-        used.checked_sub(PAD).map(|n| n as usize)
+        let (used, controls) = show_in(ui, id, r, &Pictures::default(), |p, r| unsafe { label_pads_show(p, r, &raw, scrolled) });
+        (used.checked_sub(PAD).map(|n| n as usize), controls)
+    }
+
+    fn show(&self, ui: &Ui, id: Id, r: Rect, scrolled: &mut f32) -> Option<usize> {
+        self.show_all(ui, id, r, scrolled).0
     }
 }
 
@@ -325,13 +365,118 @@ pub(crate) fn keyboard_cue(app: &mut App, ui: &mut Ui, r: Rect, n: u8) {
     });
 }
 
+/// One of a row of values: its text, and whether there is one before and after it.
+#[derive(Clone, Debug)]
+struct Value(String, bool, bool);
+
+impl Value {
+    fn raw(&self) -> RawValue {
+        RawValue { text: self.0.as_ptr(), length: self.0.len(), less: self.1, more: self.2 }
+    }
+}
+
+/// Below the pads of SLICER. Returns the button that was clicked, or 0. `r` is 194 wide.
+fn slicer_row(ui: &Ui, r: Rect, looping: bool, length: &Value, roll: &Value, tips: bool) -> u32 {
+    let raw = RawSlicer { looping, length: length.raw(), roll: roll.raw() };
+    // SAFETY: `raw` and its texts live until it returns.
+    show_in(ui, ui.id().with("slicer_row"), r, &Pictures::default(), |p, r| unsafe { slicer_row_show(p, r, &raw, tips) }).0
+}
+
+/// The same for ACT. CENSOR, 120 wide.
+fn censor_row(ui: &Ui, r: Rect, tips: bool) -> u32 {
+    // SAFETY: it only draws.
+    show_in(ui, ui.id().with("censor_row"), r, &Pictures::default(), |p, r| unsafe { censor_row_show(p, r, tips) }).0
+}
+
+/// `r`: for the pads; `below`: for the row, 194 wide.
+pub(crate) fn slicer(app: &mut App, ui: &mut Ui, r: Rect, below: Rect, n: u8, form: Form) {
+    let deck = (n as usize).min(3);
+    let now = app.slicer_now().0;
+    let state = {
+        let s = &app.pads.deck[deck].slicer;
+        let pads = (0..8).map(|i| LabelPad { label: Some(format!("{}", i + 1)), lit: now == Some(i), held: s.held.contains(&(i as u8)), ..LabelPad::default() });
+        LabelPads { form, page: true, loaded: s.active, size: SIZE, pads: pads.collect() }
+    };
+    let (pressed, controls) = state.show_all(ui, ui.id().with("slicer_pads"), r, &mut 0.0);
+    // The one that the mouse holds. (Keys and controllers can hold others.)
+    let held = Id::new(("slicer_pad_held", n));
+    if let Some(i) = pressed {
+        app.slicer_pad(i as u8, true);
+        ui.data_mut(|d| d.insert_temp(held, i as u8));
+    }
+    if ui.input(|i| i.pointer.any_released() || !i.pointer.any_down()) {
+        if let Some(i) = ui.data_mut(|d| d.remove_temp::<u8>(held)) {
+            app.slicer_pad(i, false);
+        }
+    }
+    for pad in (0..8).filter_map(|i| controls.get(PAD + i)) {
+        pad.right_menu(|ui| {
+            if ui.item_if(state.loaded, format!("Slicer Capture (Bank{})", app.prefs.sampler.slicer_bank.clamp(1, 4))).tip_disabled(MSG_CAPTURE).clicked() {
+                app.slicer_capture();
+                ui.close_menu();
+            }
+        });
+    }
+
+    let length = (app.prefs.pads.slicer_length[deck] as usize).min(3);
+    let roll = (app.prefs.pads.slicer_roll[deck] as usize).min(7);
+    let lengths = Value(format!("{}", SLICER_LENGTHS[length]), length > 0, length < 3);
+    let rolls = Value(slicer_roll_label(roll), roll > slicer_clamp_roll(length, 0), roll < slicer_clamp_roll(length, 7));
+    match slicer_row(ui, below, app.pads.deck[deck].slicer.loop_mode, &lengths, &rolls, app.prefs.tooltips) {
+        LOOP => app.slicer_toggle_loop(),
+        SHIFT_BACK => app.slicer_shift(false),
+        SHIFT_ON => app.slicer_shift(true),
+        SHORTER => app.slicer_set_length(length - 1),
+        LONGER => app.slicer_set_length(length + 1),
+        ROLL_SHORTER => app.slicer_set_roll(roll - 1),
+        ROLL_LONGER => app.slicer_set_roll(roll + 1),
+        _ => {}
+    }
+}
+
+/// ACT. CENSOR: four effects, then what sets their regions. `below` is 120 wide.
+pub(crate) fn censor(app: &mut App, ui: &Ui, r: Rect, below: Rect, n: u8, form: Form) {
+    let state = {
+        let c = &app.pads.deck[(n as usize).min(3)].censor;
+        let kind = c.kind as usize;
+        let (inside, adjust) = app.censor_adjust_state();
+        let named = |label: &str, lit| LabelPad { label: Some(label.into()), lit, ..LabelPad::default() };
+        // (Only TRANS and V.BRAKE have a beat that can be changed.)
+        let mut pads: Vec<LabelPad> = CENSOR_FX.iter().enumerate().map(|(i, s)| LabelPad { corner: (kind == i && matches!(i, 1 | 3)).then(|| app.censor_beat_text()), ..named(s, kind == i) }).collect();
+        pads.push(named(if inside { "IN ADJ" } else { "IN" }, c.pending_in.is_some() || adjust == 1));
+        pads.push(named(if inside { "OUT ADJ" } else { "OUT" }, adjust == 2));
+        pads.push(named("CLEAR", false));
+        pads.push(named("ON/OFF", c.on));
+        LabelPads { form, page: true, loaded: app.deck.track.is_some(), size: SIZE, pads }
+    };
+    match state.show(ui, ui.id().with("censor_pads"), r, &mut 0.0) {
+        Some(i @ 0..=3) => app.censor_set_kind(i as u8),
+        Some(4) => app.censor_in(),
+        Some(5) => {
+            app.censor_out();
+        }
+        Some(6) => {
+            app.censor_clear();
+        }
+        Some(_) => app.censor_onoff(),
+        None => {}
+    }
+    match censor_row(ui, below, app.prefs.tooltips) {
+        BACK => app.censor_call(false),
+        ON => app.censor_call(true),
+        SHORTER => app.censor_beat(false),
+        LONGER => app.censor_beat(true),
+        _ => {}
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use super::LOOP;
     use crate::c_deck_side::tests::{compare, compare_in};
-    use crate::c_perf_pads::tests::{arial, blend, old_body, old_scroll, BAR};
+    use crate::c_perf_pads::tests::{arial, blend, old_body_of, old_body, old_scroll, BAR};
     use crate::c_text::Texts;
-    use crate::c_tip::Tips;
     use crate::theme::*;
     use crate::ui_feel::{hl, hl_if, press_if};
     use crate::ui_player::press_fired;
@@ -350,7 +495,10 @@ mod tests {
         let half = |x: f32| ((x - 2.0) / 2.0).floor();
         let lines = s.pads.len().div_ceil(4) as f32;
         let (cw, ch, view, o) = match (s.form, s.page) {
-            (_, true) => (((area.width() - 6.0) / 4.0).floor(), half(area.height()), area, area.min),
+            (Form::Grid, true) => (((area.width() - 6.0) / 4.0).floor(), half(area.height()), area, area.min),
+            // (The pads were 19 high, so that the last one was cut off.)
+            (Form::Column, true) => (area.width().floor(), 18.0, area, area.min),
+            (Form::List, true) => (half(area.width()), ((area.height() - 6.0) / 4.0).floor(), area, area.min),
             (Form::Grid, _) => {
                 let ch = half(area.height());
                 let (view, off) = old_scroll(ui, area, frac, lines * (ch + 2.0) - 2.0, true);
@@ -383,7 +531,8 @@ mod tests {
                 continue;
             };
             let enabled = s.loaded && !one.off;
-            let resp = old_body(ui, &p, r, view, ui.id().with(("pad", i)), 0.0, enabled, one.lit);
+            let face = if one.held { blend(BG2.c(), BG1.c(), 0.7) } else { BG1.c() };
+            let resp = old_body_of(ui, &p, r, view, ui.id().with(("pad", i)), 0.0, enabled, one.lit, face);
             if one.edge && !one.lit {
                 p.rect_stroke(r, 0.0, Stroke::new(1.0_f32, gy(0x4B4B4B)), egui::StrokeKind::Inside);
             }
@@ -410,6 +559,9 @@ mod tests {
             for line in label.lines() {
                 p.write(pos2(r.center().x, y), Align2::CENTER_CENTER, line, font.clone(), col);
                 y += font.size * 1.1;
+            }
+            if let Some(corner) = &one.corner {
+                p.write(pos2(r.max.x - 5.0, r.max.y - 7.0), Align2::RIGHT_CENTER, corner, font.clone(), col);
             }
         }
         used
@@ -499,6 +651,76 @@ mod tests {
         out
     }
 
+    fn old_shift(ui: &mut Ui, r: Rect, id: u32, left: bool, what: &str) -> bool {
+        let resp = ui.interact(r, ui.id().with(id), Sense::click());
+        triangle(ui.painter(), r.center(), 6.0, 8.0, left, hl(&resp, gy(0x969696), WHITE.c()));
+        resp.tip(what).clicked()
+    }
+
+    fn old_chevron(ui: &mut Ui, r: Rect, id: u32, right: bool, enabled: bool, what: &str) -> bool {
+        let resp = ui.interact(r, ui.id().with(id), Sense::click());
+        let col = if enabled { hl(&resp, gy(0x969696), WHITE.c()) } else { gy(0x424242) };
+        if right {
+            crate::icons_player::chevron_right(ui.painter(), r.center(), 0.9, col);
+        } else {
+            crate::icons_player::chevron_left(ui.painter(), r.center(), 0.9, col);
+        }
+        resp.tip(what).clicked() && enabled
+    }
+
+    /// The row of SLICER as it was drawn before.
+    fn old_slicer_row(ui: &mut Ui, s: Rect, looping: bool, values: [&Value; 2]) -> u32 {
+        let mut used = 0;
+        let p = ui.painter().clone();
+        let at = |x: f32, w: f32| Rect::from_min_size(pos2(s.min.x + x, s.min.y), vec2(w, 18.0));
+        let lr = at(0.0, 24.0);
+        let resp = ui.interact(lr, ui.id().with(LOOP), Sense::click());
+        let lc = if looping { hex(0x007DE1) } else { gy(0x969696) };
+        let body = Rect::from_center_size(lr.center() + vec2(1.0, 0.0), vec2(11.0, 7.0));
+        p.rect_stroke(body, 2.5, Stroke::new(1.8_f32, lc), egui::StrokeKind::Middle);
+        p.rect_filled(Rect::from_center_size(pos2(body.min.x, body.center().y + 0.5), vec2(4.0, 4.0)), 0.0, BG2);
+        triangle(&p, pos2(body.min.x, body.center().y - 0.5), 5.0, 6.0, false, lc);
+        if resp.tip("Slicer Loop:\nFix the position of Slicer for Loop playback.").clicked() {
+            used = LOOP;
+        }
+        for (x, id) in [(29.0, SHIFT_BACK), (50.0, SHIFT_ON)] {
+            if old_shift(ui, at(x, 16.0), id, id == SHIFT_BACK, if id == SHIFT_BACK { "Shift range of the Slicer backward." } else { "Shift range of the Slicer forward." }) {
+                used = id;
+            }
+        }
+        // (The tips of the last two were "ROLL", and the row of ACT. CENSOR had none.)
+        let tips = ["Shrink the Slicer range (beat length).", "Expand the Slicer range (beat length).", "Shorten the roll.", "Lengthen the roll."];
+        for (x, first, value) in [(71.0, SHORTER, values[0]), (133.0, ROLL_SHORTER, values[1])] {
+            let r = Rect::from_min_size(pos2(s.min.x + x, s.min.y + 1.0), vec2(61.0, 16.0));
+            p.rect_filled(r, 0.0, gy(0x282828));
+            p.write(r.center(), Align2::CENTER_CENTER, &value.0, arial(12.0), gy(0x969696));
+            for (i, enabled) in [value.1, value.2].into_iter().enumerate() {
+                let br = Rect::from_min_size(pos2(if i == 1 { r.max.x - 21.0 } else { r.min.x }, r.min.y), vec2(21.0, 16.0));
+                if old_chevron(ui, br, first + i as u32, i == 1, enabled, tips[(first - SHORTER) as usize + i]) {
+                    used = first + i as u32;
+                }
+            }
+        }
+        used
+    }
+
+    /// The row of ACT. CENSOR as it was drawn before.
+    fn old_censor_row(ui: &mut Ui, s: Rect) -> u32 {
+        let mut used = 0;
+        let at = |x: f32, w: f32| Rect::from_min_size(pos2(s.min.x + x, s.min.y), vec2(w, 18.0));
+        for (x, id) in [(0.0, BACK), (35.0, ON)] {
+            if old_shift(ui, at(x, 30.0), id, id == BACK, if id == BACK { "To the start of the region before." } else { "To the start of the next region." }) {
+                used = id;
+            }
+        }
+        for (x, id) in [(70.0, SHORTER), (95.0, LONGER)] {
+            if old_chevron(ui, at(x, 24.0), id, id == LONGER, true, if id == LONGER { "Lengthen the beat of TRANS or V.BRAKE in this region." } else { "Shorten the beat of TRANS or V.BRAKE in this region." }) {
+                used = id;
+            }
+        }
+        used
+    }
+
     fn old_key_controls(ui: &mut Ui, r: Rect, right: bool, edit: bool, cue: Option<i32>) -> u32 {
         let mut used = 0;
         let p = ui.painter().clone();
@@ -586,6 +808,41 @@ mod tests {
             let (presses, scrolls) = both(form, 0..40, some, old_labels, |s, ui, r, at| s.show(ui, ui.id().with("pads"), r, at));
             assert!(presses > 20 && (scrolls > 3) == !page);
         }
+    }
+
+    #[test]
+    fn eight_as_before() {
+        for form in [Form::List, Form::Column, Form::Grid] {
+            let some = |rng: &mut StdRng| LabelPads {
+                form,
+                page: true,
+                loaded: rng.gen_bool(0.8),
+                size: SIZE,
+                pads: (0..8)
+                    .map(|n| LabelPad { label: Some(CENSOR_FX[n % 4].into()), lit: rng.gen_bool(0.2), held: rng.gen_bool(0.2), corner: rng.gen_bool(0.3).then(|| "1/16".into()), ..LabelPad::default() })
+                    .collect(),
+            };
+            let (presses, _) = both(form, 0..40, some, old_labels, |s, ui, r, at| s.show(ui, ui.id().with("pads"), r, at));
+            assert!(presses > 20);
+        }
+    }
+
+    #[test]
+    fn rows_as_before() {
+        let mut used = [0; 16];
+        for seed in 0..60 {
+            let aims = [12.0, 37.0, 58.0, 81.0, 121.0, 143.0, 184.0].map(|x| vec2(x, 9.0));
+            let some = |rng: &mut StdRng| (rng.gen::<bool>(), Value("8".into(), rng.gen(), rng.gen()), Value("1/16".into(), rng.gen(), rng.gen()));
+            for n in compare(seed, vec2(194.0, 18.0), &aims, some, |s, ui, r| old_slicer_row(ui, r, s.0, [&s.1, &s.2]), |s, ui, r| slicer_row(ui, r, s.0, &s.1, &s.2, true)) {
+                used[n as usize] += 1;
+            }
+            let aims = [15.0, 50.0, 82.0, 107.0].map(|x| vec2(x, 9.0));
+            for n in compare(seed, vec2(120.0, 18.0), &aims, |_| (), |_, ui, r| old_censor_row(ui, r), |_, ui, r| censor_row(ui, r, true)) {
+                used[n as usize] += 1;
+            }
+        }
+        println!("{used:?}");
+        assert!([BACK, ON, LOOP, SHIFT_BACK, SHIFT_ON, SHORTER, LONGER, ROLL_SHORTER, ROLL_LONGER].iter().all(|n| used[*n as usize] > 5));
     }
 
     #[test]
