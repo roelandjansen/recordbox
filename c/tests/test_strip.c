@@ -41,7 +41,7 @@ static uint32_t clicked(const struct strip *s, float x)
 
 static struct strip strip(void)
 {
-	return (struct strip){ .automatic = true, .beats = "1/64", .beats_length = 4, .stems = true, .tips = true };
+	return (struct strip){ .loops = { .automatic = true, .beats = "1/64", .beats_length = 4 }, .stems = true, .tips = true };
 }
 
 static void test_tabs(void)
@@ -107,7 +107,7 @@ static void test_buttons(void)
 	struct seen seen;
 
 	for (int i = 0; i < 2; i++) {
-		s.automatic = i == 0;
+		s.loops.automatic = i == 0;
 		for (size_t n = 0; n < sizeof(always) / sizeof(always[0]); n++)
 			CHECK(clicked(&s, always[n].x) == always[n].id);
 	}
@@ -115,12 +115,12 @@ static void test_buttons(void)
 	show(&s, nowhere, NULL, &seen);
 	CHECK(strstr(seen.written, "|IN|OUT|RELOOP/EXIT|") && !strstr(seen.written, "1/64"));
 	for (uint32_t i = 0; i < 4; i++) {
-		s.moves = i;
-		s.blink = !s.blink;
-		s.looping = !s.looping;
+		s.loops.moves = i;
+		s.loops.blink = !s.loops.blink;
+		s.loops.looping = !s.loops.looping;
 		show(&s, nowhere, NULL, &seen);
 	}
-	s.automatic = true;
+	s.loops.automatic = true;
 	CHECK(clicked(&s, 952) == STRIP_SHORTER && clicked(&s, 980) == STRIP_LOOP && clicked(&s, 1027) == STRIP_SIZES);
 	CHECK(clicked(&s, 1046) == STRIP_LONGER);
 }

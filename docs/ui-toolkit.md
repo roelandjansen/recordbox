@@ -99,6 +99,7 @@ scrolling are the ones we would miss.
    The ninth is the panel at the right of the players in EXPORT, for one and for two of them (`c/ui/cues.h`, `app/src/c_cues.rs`): its tabs, MEMORY and HOT CUE. The program draws the menus and the field for a comment over it. New is that a comment that is too long ends in "…", with all of it in its tip, instead of running through the cross.
    The tenth is INFO in that panel, which the simple player has too (`c/ui/info.h`, `app/src/c_info.rs`): the rating, the colour, the comment and the tags. The program draws the field for the comment over it. New is that tags that are too long end in "…", with all of them in their tip.
    The eleventh is the top of each deck when EXPORT has two (`c/ui/deck_title.h`, `app/src/c_deck_title.rs`): the artwork, the texts, BEAT SYNC and MASTER, and in the Dual Player KEY SYNC and the shift of the key. New is that a title or an artist that is too long ends in "…", with all of it in its tip. The artwork is now in `c/ui/player_parts.h`, for this and for the top of a single player.
+   The twelfth is the row of buttons of each of these decks (`c/ui/deck_row.h`, `app/src/c_deck_row.rs`): the grid, MEMORY, loops, the tempo, bends, MT, RST and Q. The buttons for loops are the same as in the strip of a single player, so both now have them from `c/ui/loops.h` and `app/src/c_loops.rs`. The program draws the field for the tempo over it.
 4. **When no panel uses egui,** it goes, with eframe and winit.
 
 As with the library, each step can be merged on its own, and we can stop after any of them.

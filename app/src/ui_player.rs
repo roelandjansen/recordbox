@@ -732,6 +732,8 @@ fn control_strip(app: &mut App, ui: &mut Ui, s: Rect) {
 }
 
 /// Toggle buttons (AU / MA / Q, the panel tabs): blue when on, #1E1E1E with a 1 pt #646464 outline when off.
+/// (c/ui/player_parts.h has it now; this is for the tests.)
+#[cfg(test)]
 pub(crate) fn seg_button(ui: &mut Ui, rect: Rect, id: &str, label: &str, on: bool) -> Response {
     let r = ui.interact(rect, ui.id().with(id), Sense::click());
     let lit = crate::ui_feel::state_amt(r.id, on);

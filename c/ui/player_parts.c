@@ -110,6 +110,18 @@ void player_toggle(struct player_view *v, uint32_t id, struct rect r, bool on, c
 	player_tip(v, id, what);
 }
 
+void player_lamp(struct player_view *v, uint32_t id, struct rect r, bool lit, const char *label, const char *what)
+{
+	const struct panel_use a = player_react(v, id, r);
+
+	if (lit)
+		player_fill(v, r, 2, player_color(v, THEME_BLUE));
+	else
+		player_face(v, r, 2, &a, player_color(v, THEME_BTN), player_color(v, THEME_BG2));
+	player_caption(v, player_middle(r), 0.5f, player_color(v, THEME_WHITE), label);
+	player_tip(v, id, what);
+}
+
 // The ring, and the face inside it.
 static struct paint disc(const struct player_view *v, struct point at, float k, struct color ring, struct color face)
 {

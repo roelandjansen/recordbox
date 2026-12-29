@@ -4,6 +4,7 @@
 use crate::app::App;
 use crate::c_controls::Area;
 use crate::c_button::Buttons;
+use crate::c_loops::{Loops, RawLoops};
 use crate::c_menu::RightMenu;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::model::{Cue, CueKind};
@@ -25,13 +26,7 @@ const NEXT: u32 = 5;
 const DELETE: u32 = 6;
 const AUTO: u32 = 7;
 const MANUAL: u32 = 8;
-const SHORTER: u32 = 9;
-const LOOP_FIELD: u32 = 10;
-const SIZES: u32 = 11;
-const LONGER: u32 = 12;
-const IN: u32 = 13;
-const OUT: u32 = 14;
-const RELOOP: u32 = 15;
+const LOOPS: u32 = 9;
 const OPEN_STEMS: u32 = 16;
 pub const QUANTIZE: u32 = 17;
 pub const MENU: u32 = 18;
@@ -50,14 +45,7 @@ struct RawPad {
 struct RawStrip {
     tab: u32,
     pads: [RawPad; PADS],
-    automatic: bool,
-    looping: bool,
-    loop_start: bool,
-    can_reloop: bool,
-    moves: u32,
-    blink: bool,
-    beats: *const u8,
-    beats_length: usize,
+    loops: RawLoops,
     stems: bool,
     quantize: bool,
     tips: bool,
@@ -78,14 +66,7 @@ extern "C" {
 struct Strip {
     tab: u8,
     pads: [RawPad; PADS],
-    automatic: bool,
-    looping: bool,
-    loop_start: bool,
-    can_reloop: bool,
-    /// The end of the loop that the arrow keys move: 1 the start, 2 the end.
-    moves: u8,
-    blink: bool,
-    beats: f64,
+    loops: Loops,
     stems: bool,
     quantize: bool,
     tips: bool,
@@ -93,18 +74,10 @@ struct Strip {
 
 impl Strip {
     fn show(&self, ui: &Ui, r: Rect) -> (Use, Controls) {
-        let beats = crate::player_ext::beats_text(self.beats);
         let raw = RawStrip {
             tab: self.tab as u32,
             pads: self.pads,
-            automatic: self.automatic,
-            looping: self.looping,
-            loop_start: self.loop_start,
-            can_reloop: self.can_reloop,
-            moves: self.moves as u32,
-            blink: self.blink,
-            beats: beats.as_ptr(),
-            beats_length: beats.len(),
+            loops: self.loops.raw(),
             stems: self.stems,
             quantize: self.quantize,
             tips: self.tips,
@@ -123,25 +96,15 @@ pub fn panel_id(ui: &Ui) -> Id {
 pub fn show(app: &mut App, ui: &mut Ui, r: Rect) {
     let cue = |slot: usize| app.deck.cues.iter().find(|c| c.kind == CueKind::Hot && c.slot == slot as i32).cloned();
     let cues: [Option<Cue>; PADS] = std::array::from_fn(cue);
-    let looping = app.loop_active().is_some();
     let state = Strip {
         tab: app.deck.ctrl_tab,
         pads: std::array::from_fn(|n| cues[n].as_ref().map_or_else(RawPad::default, |c| RawPad { color: crate::theme::hotcue_color(c.color), set: true })),
-        automatic: app.prefs.loop_auto,
-        looping,
-        loop_start: app.deck.loop_in.is_some(),
-        can_reloop: app.deck.last_loop.is_some(),
-        moves: app.deck.x.loop_adjust,
-        blink: (ui.input(|i| i.time) * 2.5) as i64 % 2 == 0,
-        beats: app.prefs.loop_beats,
+        loops: Loops::of(app, ui),
         stems: app.prefs.show_stems,
         quantize: app.prefs.quantize,
         tips: app.prefs.tooltips,
     };
     let (done, controls) = state.show(ui, r);
-    if state.tab == CUE_LOOP && !state.automatic && state.moves != 0 {
-        ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
-    }
 
     if done.pressed > 0 {
         let slot = done.pressed as usize - 1;
@@ -154,6 +117,7 @@ pub fn show(app: &mut App, ui: &mut Ui, r: Rect) {
     if controls.get(PAD).is_some() && app.deck.hot_preview.is_some() && ui.input(|i| i.pointer.primary_released()) {
         app.hot_cue_up();
     }
+    state.loops.done(app, ui, &controls, done.clicked, LOOPS);
     match done.clicked {
         TAB_CUE_LOOP => app.deck.ctrl_tab = CUE_LOOP,
         TAB_GRID => app.deck.ctrl_tab = GRID,
@@ -163,13 +127,6 @@ pub fn show(app: &mut App, ui: &mut Ui, r: Rect) {
         DELETE => app.memory_delete_current(),
         AUTO => app.prefs.loop_auto = true,
         MANUAL => app.prefs.loop_auto = false,
-        SHORTER => app.resize_loop(0.5),
-        LOOP_FIELD if looping => app.loop_exit(),
-        LOOP_FIELD => app.auto_loop(state.beats),
-        LONGER => app.resize_loop(2.0),
-        IN => app.loop_in_pressed(),
-        OUT => app.loop_out_pressed(),
-        RELOOP => app.exit_reloop(),
         OPEN_STEMS => app.deck.ctrl_tab = STEMS,
         QUANTIZE => {
             app.prefs.quantize = !state.quantize;
@@ -187,9 +144,6 @@ pub fn show(app: &mut App, ui: &mut Ui, r: Rect) {
         if let (Some(pad), Some(c)) = (controls.get(pad), c) {
             pad.right_menu(|ui| crate::ui_player::hot_cue_menu(app, ui, c));
         }
-    }
-    if let Some(sizes) = controls.get(SIZES) {
-        dropdown(ui, sizes, "lsizepop", |ui| crate::ui_player2::loop_size_menu(app, ui));
     }
     if let Some(button) = controls.get(MENU) {
         dropdown(ui, button, "strippop", |ui| menu(app, ui));
@@ -239,6 +193,14 @@ pub(crate) mod tests {
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
     use std::cell::RefCell;
+
+    const SHORTER: u32 = LOOPS;
+    const LOOP_FIELD: u32 = LOOPS + 1;
+    const SIZES: u32 = LOOPS + 2;
+    const LONGER: u32 = LOOPS + 3;
+    const IN: u32 = LOOPS + 4;
+    const OUT: u32 = LOOPS + 5;
+    const RELOOP: u32 = LOOPS + 6;
 
     // As it was drawn before.
 
@@ -321,14 +283,13 @@ pub(crate) mod tests {
         click(icon_button(ui, at(771.0, 20.0), "memprev", Some(btn), |p, r, c| icons::mem_tri(p, r.center() + vec2(-5.0, 0.0), -1.0, c)), PREVIOUS);
         click(icon_button(ui, at(796.0, 20.0), "memnext", Some(btn), |p, r, c| icons::mem_tri(p, r.center() + vec2(5.0, 0.0), 1.0, c)), NEXT);
         click(icon_button(ui, at(821.0, 20.0), "memdel", Some(btn), |p, r, c| icons::cross(p, r.center(), 10.0, 1.3, c)), DELETE);
-        click(seg_button(ui, at(879.5, 37.0), "au", "AU", st.automatic), AUTO);
-        click(seg_button(ui, at(918.5, 37.0), "ma", "MA", !st.automatic), MANUAL);
+        click(seg_button(ui, at(879.5, 37.0), "au", "AU", st.loops.automatic), AUTO);
+        click(seg_button(ui, at(918.5, 37.0), "ma", "MA", !st.loops.automatic), MANUAL);
         let orange = LOOP;
-        if st.automatic {
+        if st.loops.automatic {
             click(icon_button(ui, at(952.0, 20.0), "lhalf", Some(btn), |p, r, c| icons::chevron_left(p, r.center(), 1.25, c)), SHORTER);
             let field = at(999.0, 70.0);
-            let label = crate::player_ext::beats_text(st.beats);
-            click(button(ui, field, "lbeat", &label, if st.looping { orange.gamma_multiply(0.7) } else { btn }, WHITE.c(), 11.0), LOOP_FIELD);
+            click(button(ui, field, "lbeat", &st.loops.beats, if st.loops.looping { orange.gamma_multiply(0.7) } else { btn }, WHITE.c(), 11.0), LOOP_FIELD);
             let dr = Rect::from_min_max(pos2(field.max.x - 14.0, field.min.y), field.max);
             let dresp = ui.interact(dr, ui.id().with("lsize"), Sense::click());
             let fa = hover_rect(ui, dresp.id, field, true);
@@ -338,15 +299,15 @@ pub(crate) mod tests {
             click(dresp, SIZES);
             click(icon_button(ui, at(1046.0, 20.0), "ldouble", Some(btn), |p, r, c| icons::chevron_right(p, r.center(), 1.25, c)), LONGER);
         } else {
-            let fill = |on: bool, moves: bool| match (moves, st.blink, on) {
+            let fill = |on: bool, moves: bool| match (moves, st.loops.blink, on) {
                 (true, true, _) => orange,
                 (true, false, _) => orange.gamma_multiply(0.4),
                 (_, _, true) => orange.gamma_multiply(0.7),
                 _ => btn,
             };
-            click(button(ui, at(960.5, 37.0), "lin", "IN", fill(st.looping || st.loop_start, st.moves == 1), WHITE.c(), 9.5), IN);
-            click(button(ui, at(999.5, 37.0), "lout", "OUT", fill(st.looping, st.moves == 2), WHITE.c(), 9.5), OUT);
-            click(button(ui, at(1055.0, 70.0), "lre", "RELOOP/EXIT", btn, if st.looping || st.can_reloop { WHITE.c() } else { OFF.c() }, 9.5), RELOOP);
+            click(button(ui, at(960.5, 37.0), "lin", "IN", fill(st.loops.looping || st.loops.loop_start, st.loops.moves == 1), WHITE.c(), 9.5), IN);
+            click(button(ui, at(999.5, 37.0), "lout", "OUT", fill(st.loops.looping, st.loops.moves == 2), WHITE.c(), 9.5), OUT);
+            click(button(ui, at(1055.0, 70.0), "lre", "RELOOP/EXIT", btn, if st.loops.looping || st.loops.can_reloop { WHITE.c() } else { OFF.c() }, 9.5), RELOOP);
         }
         if st.stems {
             click(seg_button(ui, at(1165.0, 46.0), "stems_btn", "STEMS", false), OPEN_STEMS);
@@ -357,17 +318,23 @@ pub(crate) mod tests {
         done.into_inner()
     }
 
-    fn some(rng: &mut StdRng) -> Strip {
-        Strip {
-            tab: [CUE_LOOP, CUE_LOOP, CUE_LOOP, CUE_LOOP, GRID, STEMS][rng.gen_range(0..6)],
-            pads: std::array::from_fn(|_| RawPad { color: hotcue_color(rng.gen_range(0..64)), set: rng.gen() }),
+    pub fn some_loops(rng: &mut StdRng) -> Loops {
+        Loops {
             automatic: rng.gen(),
             looping: rng.gen(),
             loop_start: rng.gen(),
             can_reloop: rng.gen(),
             moves: rng.gen_range(0..3),
             blink: rng.gen(),
-            beats: crate::player_ext::LOOP_SIZES[rng.gen_range(0..crate::player_ext::LOOP_SIZES.len())],
+            beats: crate::player_ext::beats_text(crate::player_ext::LOOP_SIZES[rng.gen_range(0..crate::player_ext::LOOP_SIZES.len())]),
+        }
+    }
+
+    fn some(rng: &mut StdRng) -> Strip {
+        Strip {
+            tab: [CUE_LOOP, CUE_LOOP, CUE_LOOP, CUE_LOOP, GRID, STEMS][rng.gen_range(0..6)],
+            pads: std::array::from_fn(|_| RawPad { color: hotcue_color(rng.gen_range(0..64)), set: rng.gen() }),
+            loops: some_loops(rng),
             stems: rng.gen(),
             quantize: rng.gen(),
             tips: false,

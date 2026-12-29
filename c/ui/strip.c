@@ -93,85 +93,17 @@ static void memory(struct player_view *v)
 }
 
 //
-// Loops
-//
-
-static struct color loop_face(const struct player_view *v, bool on)
-{
-	return on ? color_dim(player_color(v, THEME_LOOP), 0.7f) : player_color(v, THEME_BTN);
-}
-
-// So many beats, and what makes that half or double.
-static void automatic(struct player_view *v, const struct strip *s)
-{
-	const struct color white = player_color(v, THEME_WHITE);
-	const struct rect field = strip_box(v, 999, 70);
-	const struct rect arrow = { field.x1 - 14, field.y0, field.x1, field.y1 };
-	struct rect r = strip_box(v, 952, 20);
-	struct paint paint = player_sign(v, STRIP_SHORTER, r, player_color(v, THEME_BTN), "Auto Beat Loop:\nMake Loop length shorter.");
-	struct panel_use a;
-	float shown;
-
-	mark_chevron(&paint, player_middle(r), 1.25f, -1, white);
-
-	player_button(v, STRIP_LOOP, field, loop_face(v, s->looping));
-	player_write(v, player_middle(field), PANEL_FONT, 11, white, s->beats, s->beats_length);
-	player_tip(v, STRIP_LOOP, "Auto Beat Loop:\nSet/Reset Loop of displayed beat length.");
-
-	// The list of lengths. rekordbox shows no arrow; this one is only there under the mouse.
-	a = player_react(v, STRIP_SIZES, arrow);
-	shown = panel_ease(v->p, STRIP_SIZES, PANEL_EASE_NEAR, panel_mouse_in(v->p, field));
-	if (shown > 0) {
-		paint = panel_paint(v->p);
-		mark_arrow_down(&paint, player_middle(arrow), 0.9f, color_fade(color_mix(player_color(v, THEME_DIM), white, a.hover), shown));
-	}
-	player_tip(v, STRIP_SIZES, "Beat Loop");
-
-	r = strip_box(v, 1046, 20);
-	paint = player_sign(v, STRIP_LONGER, r, player_color(v, THEME_BTN), "Auto Beat Loop:\nMake Loop length longer.");
-	mark_chevron(&paint, player_middle(r), 1.25f, 1, white);
-}
-
-// The button of an end that moves blinks.
-static struct color end_face(const struct player_view *v, bool on, bool moves, bool blink)
-{
-	if (moves)
-		return blink ? player_color(v, THEME_LOOP) : color_dim(player_color(v, THEME_LOOP), 0.4f);
-	return loop_face(v, on);
-}
-
-static void manual(struct player_view *v, const struct strip *s)
-{
-	const struct {
-		float x;
-		float w;
-		struct color face;
-		enum theme_color text;
-		const char *label;
-		const char *tip;
-	} buttons[] = {
-		{ 960.5f, 37, end_face(v, s->looping || s->loop_start, s->moves == 1, s->blink), THEME_WHITE, "IN", "Manual Loop:\nSet a Loop In point." },
-		{ 999.5f, 37, end_face(v, s->looping, s->moves == 2, s->blink), THEME_WHITE, "OUT", "Manual Loop:\nSet a Loop Out point." },
-		{ 1055, 70, player_color(v, THEME_BTN), s->looping || s->can_reloop ? THEME_WHITE : THEME_OFF, "RELOOP/EXIT",
-			"Back to Loop playback (Reloop), or cancel Loop playback (Loop Exit)." },
-	};
-
-	for (uint32_t i = 0; i < 3; i++) {
-		const struct rect r = strip_box(v, buttons[i].x, buttons[i].w);
-
-		player_button(v, STRIP_IN + i, r, buttons[i].face);
-		player_write(v, player_middle(r), PANEL_FONT, 9.5f, player_color(v, buttons[i].text), buttons[i].label, strlen(buttons[i].label));
-		player_tip(v, STRIP_IN + i, buttons[i].tip);
-	}
-}
-
-//
 // All of it
 //
 
 // Returns the pad that was pressed, or 0.
 static uint32_t cue_loop(struct player_view *v, const struct strip *s)
 {
+	const struct loops_look look = {
+		.shorter = strip_box(v, 952, 20), .field = strip_box(v, 999, 70), .longer = strip_box(v, 1046, 20),
+		.in = strip_box(v, 960.5f, 37), .out = strip_box(v, 999.5f, 37), .reloop = strip_box(v, 1055, 70),
+		.down = color_dim(player_color(v, THEME_BTN), 0.7f),
+	};
 	uint32_t pressed = 0;
 
 	for (uint32_t slot = 0; slot < STRIP_PADS; slot++) {
@@ -179,12 +111,9 @@ static uint32_t cue_loop(struct player_view *v, const struct strip *s)
 			pressed = slot + 1;
 	}
 	memory(v);
-	player_toggle(v, STRIP_AUTO, strip_box(v, 879.5f, 37), s->automatic, "AU", "Auto Beat Loop");
-	player_toggle(v, STRIP_MANUAL, strip_box(v, 918.5f, 37), !s->automatic, "MA", "Manual Loop");
-	if (s->automatic)
-		automatic(v, s);
-	else
-		manual(v, s);
+	player_toggle(v, STRIP_AUTO, strip_box(v, 879.5f, 37), s->loops.automatic, "AU", "Auto Beat Loop");
+	player_toggle(v, STRIP_MANUAL, strip_box(v, 918.5f, 37), !s->loops.automatic, "MA", "Manual Loop");
+	loops_show(v, STRIP_SHORTER, &look, &s->loops);
 	if (s->stems)
 		player_toggle(v, STRIP_OPEN_STEMS, strip_box(v, 1165, 46), false, "STEMS", "Show the stem (part) controls");
 	strip_quantize_and_menu(v, s->quantize);

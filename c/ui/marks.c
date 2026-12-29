@@ -247,3 +247,45 @@ void mark_bubble(const struct paint *p, struct point at, struct color color)
 	paint_rect(p, box(at, 0, 0, 12, 7), 2, color);
 	paint_polygon(p, tail, 3, color);
 }
+
+// Between two opposite corners.
+static struct rect between(struct point a, struct point b)
+{
+	return (struct rect){ fminf(a.x, b.x), fminf(a.y, b.y), fmaxf(a.x, b.x), fmaxf(a.y, b.y) };
+}
+
+void mark_grid_move(const struct paint *p, struct point at, float way, struct color color)
+{
+	const struct point head[] = { from(at, way * 3.75f, -2), from(at, way * 6.75f, 0), from(at, way * 3.75f, 2) };
+
+	for (int i = 0; i < 3; i++) {
+		const float x = -5.25f + 3 * (float)i;
+
+		paint_rect(p, between(from(at, way * x, -5), from(at, way * (x + 2), 5)), 0, color);
+	}
+	paint_polygon(p, head, 3, color);
+}
+
+void mark_grid_here(const struct paint *p, struct point at, struct color color, struct color below)
+{
+	paint_rect(p, box(at, -1, -5, 2, 5), 0, color);
+	paint_rect(p, box(at, -1, 0, 2, 5), 0, below);
+}
+
+void mark_tempo(const struct paint *p, struct point at, bool plus, struct color color)
+{
+	const struct point half = plus ? (struct point){ 5.5f, 0.75f } : (struct point){ 5, 1 };
+
+	paint_rect(p, between(from(at, -half.x, -half.y), from(at, half.x, half.y)), 0, color);
+	if (plus)
+		paint_rect(p, between(from(at, -half.y, -half.x), from(at, half.y, half.x)), 0, color);
+}
+
+void mark_bend(const struct paint *p, struct point at, float k, float way, struct color color)
+{
+	const struct point tip = from(at, way * 5 * k, 2 * k);
+	const struct point barb[] = { tip, from(at, way * 0.5f * k, -2 * k), from(at, way * k, 0.5f * k) };
+
+	paint_rect(p, between(from(at, way * -5 * k, 0.5f * k), tip), 0, color);
+	paint_polygon(p, barb, 3, color);
+}

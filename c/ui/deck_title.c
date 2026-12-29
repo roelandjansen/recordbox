@@ -78,19 +78,6 @@ static struct rect place(const struct player_view *v, float x, float y)
 	return (struct rect){ at.x, at.y, at.x + 70, at.y + 16 };
 }
 
-// Blue while it is on.
-static void sync(struct player_view *v, uint32_t id, struct rect r, bool on, const char *label, const char *what)
-{
-	const struct panel_use a = player_react(v, id, r);
-
-	if (on)
-		player_fill(v, r, 2, player_color(v, THEME_BLUE));
-	else
-		player_face(v, r, 2, &a, player_color(v, THEME_BTN), player_color(v, THEME_BG2));
-	player_caption(v, player_middle(r), 0.5f, player_color(v, THEME_WHITE), label);
-	player_tip(v, id, what);
-}
-
 // Only an edge, which is blue while this deck is it.
 static void master(struct player_view *v, bool on)
 {
@@ -139,10 +126,10 @@ uint32_t deck_title_show(struct panel *p, struct rect r, const struct deck_title
 	player_artwork(&v, DECK_TITLE_ARTWORK, (struct rect){ art.x, art.y, art.x + 36, art.y + 36 }, track->loaded,
 		&(struct player_photo){ track->artwork, track->artwork_size, track->artwork_tint });
 	texts(&v, track, t->dual ? KEY_SHIFT : 0);
-	sync(&v, DECK_TITLE_SYNC, place(&v, 75, 0), t->sync, "BEAT SYNC", "On/Off Sync.");
+	player_lamp(&v, DECK_TITLE_SYNC, place(&v, 75, 0), t->sync, "BEAT SYNC", "On/Off Sync.");
 	master(&v, t->master);
 	if (t->dual) {
-		sync(&v, DECK_TITLE_KEY_SYNC, place(&v, 159, 0), t->key_sync, "KEY SYNC", "On/Off Key Sync.");
+		player_lamp(&v, DECK_TITLE_KEY_SYNC, place(&v, 159, 0), t->key_sync, "KEY SYNC", "On/Off Key Sync.");
 		key_shift(&v, t);
 	}
 	return v.clicked;
