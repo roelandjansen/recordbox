@@ -105,16 +105,18 @@ impl Grid {
 }
 
 fn bpm_field(ui: &mut Ui, r: Rect, text: &mut String, enabled: bool) -> Response {
-    ui.put(r.shrink2(vec2(3.0, 3.0)), TextField::new(text).horizontal_align(Align::Center).frame(false).font(FontId::proportional(11.5)).text_color(WHITE.c()).interactive(enabled))
+    // (In a narrow deck of PERFORMANCE the field is less wide.)
+    let (size, margin) = if r.width() < 46.0 { (11.5 * r.width() / 46.0, 0.0) } else { (11.5, 3.0) };
+    ui.put(r.shrink2(vec2(margin, (r.height() - 18.0 * size / 11.5) / 2.0)), TextField::new(text).horizontal_align(Align::Center).frame(false).font(FontId::proportional(size)).text_color(WHITE.c()).interactive(enabled))
 }
 
-/// The tempo where the track is now. Another one (40 to 499) can be typed, with Enter.
-fn bpm(app: &mut App, ui: &mut Ui, r: Rect, loaded: bool) {
+/// The tempo where the track of this deck is now (for c_perf_grid.rs too). Another one (40 to 499) can be typed, with Enter.
+pub(crate) fn bpm(app: &mut App, ui: &mut Ui, r: Rect, enabled: bool) {
     if !app.deck.x.bpm_editing {
         let b = app.current_bpm();
-        app.deck.bpm_text = if loaded && b > 0.0 { format!("{b:.2}") } else { String::new() };
+        app.deck.bpm_text = if app.deck.track.is_some() && b > 0.0 { format!("{b:.2}") } else { String::new() };
     }
-    let resp = bpm_field(ui, r, &mut app.deck.bpm_text, loaded);
+    let resp = bpm_field(ui, r, &mut app.deck.bpm_text, enabled);
     if resp.gained_focus() || resp.has_focus() {
         app.deck.x.bpm_editing = true;
     }

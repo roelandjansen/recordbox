@@ -159,7 +159,7 @@ pub(crate) fn deck(app: &mut App, ui: &mut Ui, r: Rect, n: u8, is_active: bool, 
         let pr = lo.pads.translate(o.to_vec2());
         let (x_a, x_b) = if right { (o.x + lo.loop_o.x, pr.max.x + 10.0) } else { (pr.min.x - 10.0, o.x + lo.loop_o.x + 78.0) };
         let mcp = Rect::from_min_max(pos2(x_a, ly), pos2(x_b, ly + g.lower_h));
-        lay::grid_panel(app, ui, mcp, n, right, dk);
+        crate::c_perf_grid::show(app, ui, mcp, right, dk);
     } else {
         pads(app, ui, lo.pads.translate(o.to_vec2()), n, c4);
         crate::c_platter::loop_box(app, ui, o + lo.loop_o.to_vec2(), n);

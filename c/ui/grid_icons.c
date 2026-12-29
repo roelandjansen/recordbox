@@ -37,6 +37,14 @@ static void arrow(const struct pen *n, float x, float y, float way)
 	paint_polygon(&n->paint, points, 3, n->color);
 }
 
+// With one more behind it if `fast`.
+static void arrows(const struct pen *n, float x, float way, bool fast)
+{
+	arrow(n, x, 15, way);
+	if (fast)
+		arrow(n, x + 5 * way, 15, way);
+}
+
 // Three beats.
 static void beats(const struct pen *n, float x, float y0, float y1, struct color c)
 {
@@ -179,21 +187,25 @@ void grid_icon_draw(struct panel *p, struct point at, float k, enum grid_icon ic
 
 	switch (icon) {
 	case GRID_ICON_LEFT:
-		arrow(&n, 5, 15, -1);
+		arrows(&n, 5, -1, state);
 		beats(&n, 15, 9, 21, n.gray);
 		break;
 	case GRID_ICON_RIGHT:
-		arrow(&n, 25, 15, 1);
+		arrows(&n, 25, 1, state);
 		beats(&n, 8, 9, 21, n.gray);
 		break;
 	case GRID_ICON_EXPAND:
-		arrow(&n, 4, 15, -1);
-		arrow(&n, 27, 15, 1);
+		arrows(&n, 4, -1, state);
+		arrows(&n, 27, 1, state);
 		beats(&n, 12, 9, 21, n.gray);
 		break;
 	case GRID_ICON_SHRINK:
 		arrow(&n, 9, 15, 1);
+		if (state)
+			arrow(&n, 4, 15, 1);
 		arrow(&n, 22, 15, -1);
+		if (state)
+			arrow(&n, 27, 15, -1);
 		beats(&n, 12, 9, 21, n.gray);
 		break;
 	case GRID_ICON_DOUBLE:
@@ -203,6 +215,11 @@ void grid_icon_draw(struct panel *p, struct point at, float k, enum grid_icon ic
 	case GRID_ICON_FIRST_BEAT:
 		box(&n, 14, 7, 16, 15, 0, n.color);
 		box(&n, 14, 15, 16, 23, 0, color_rgb(0xfa0000));
+		break;
+	case GRID_ICON_CENTER:
+		arrow(&n, 12, 15, 1);
+		arrow(&n, 18, 15, -1);
+		box(&n, 14.4f, 7, 15.6f, 23, 0, n.color);
 		break;
 	case GRID_ICON_WHOLE:
 	case GRID_ICON_PARTIAL:
