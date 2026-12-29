@@ -48,6 +48,11 @@ static void test_list(void)
 	CHECK(scrolled == 0);
 	hot(&h, 50, -20, -100);
 	CHECK(scrolled == 0);
+	// Its comment is in a field.
+	h.writing = 2;
+	CHECK(hot(&h, 50, 10, 0) == PADS_PAD && strcmp(s.written, "A|B|01:15|C|D|E|F|G|H|") == 0);
+	CHECK(hot_pads_field((struct rect){ 0, 0, 178, 19 }, PADS_LIST).x0 == 66 && hot_pads_field((struct rect){ 0, 0, 90, 19 }, PADS_LIST).x0 == 2);
+	h.writing = 0;
 	// Without a track nothing happens, and one that is chosen cannot be deleted.
 	h.choose = true;
 	h.chosen = 2;
@@ -80,6 +85,73 @@ static void test_mode(void)
 	check_panel(&p, r, PANEL_LETTERS);
 }
 
+static uint32_t labels(const struct label_pads *l, float x, float y)
+{
+	struct panel p = begin(x, y);
+	const uint32_t done = label_pads_show(&p, area, l, &scrolled);
+
+	check_panel(&p, area, PANEL_LETTERS);
+	return done;
+}
+
+static void test_labels(void)
+{
+	struct label_pads l = { .form = PADS_LIST, .loaded = true, .size = 10, .count = 10 };
+
+	for (int i = 0; i < 10; i++)
+		l.pads[i] = (struct label_pad){ .label = "0123456789" + i, .length = 1, .lit = i == 2, .edge = i == 3 };
+	scrolled = 0;
+	CHECK(labels(&l, 250, 30) == PADS_PAD + 5 && strcmp(s.written, "0|1|2|3|4|5|6|7|") == 0);
+	l.form = PADS_GRID;
+	l.page = true;
+	l.count = 8;
+	l.pads[6].label = NULL;
+	l.pads[7] = (struct label_pad){ .label = "KEY\nSYNC", .length = 8 };
+	CHECK(labels(&l, 350, 70) == PADS_PAD + 7 && strcmp(s.written, "0|1|2|3|4|5|SYNC|KEY|") == 0);
+	CHECK(labels(&l, 230, 70) == PADS_NOTHING && s.controls == 7);
+	l.loaded = false;
+	CHECK(labels(&l, 350, 70) == PADS_NOTHING);
+}
+
+static uint32_t jumps(const struct jump_pads *j, float x, float y)
+{
+	struct panel p = begin(x, y);
+	const uint32_t done = jump_pads_show(&p, area, j, &scrolled);
+
+	check_panel(&p, area, PANEL_LETTERS);
+	return done;
+}
+
+static void test_jumps(void)
+{
+	struct jump_pads j = { .form = PADS_LIST, .loaded = true };
+
+	scrolled = 0;
+	CHECK(jumps(&j, 30, 10) == PADS_PAD && jumps(&j, 130, 10) == PADS_PAD + 1 && jumps(&j, 330, 70) == PADS_PAD + 15);
+	CHECK(strcmp(s.written, "FINE|1/8|1/4|1/2|1|2|4|8|") == 0);
+	j.form = PADS_GRID;
+	j.first = 10;
+	CHECK(jumps(&j, 230, 10) == PADS_PAD + 22 && strcmp(s.written, "64|128|") == 0 && jumps(&j, 30, 70) == PADS_NOTHING);
+}
+
+static void test_below(void)
+{
+	const struct rect r = { area.x0, area.y0, area.x0 + 65, area.y0 + 18 };
+	struct panel p = begin(10, 10);
+
+	CHECK(pads_pages_show(&p, r, false, true, "PAGE 1", 6, true) == PADS_NOTHING && strcmp(s.tip, "PAGE 1") == 0);
+	mesh_free(&p.mesh);
+	p = begin(36, 10);
+	CHECK(pads_pages_show(&p, r, false, true, "PAGE 1", 6, false) == PADS_ON && s.tip[0] == 0);
+	mesh_free(&p.mesh);
+	p = begin(10, 10);
+	CHECK(pads_keys_show(&p, r, false, false, 'C', true) == PADS_EDIT && strcmp(s.written, "C|") == 0);
+	check_panel(&p, r, PANEL_LETTERS);
+	p = begin(10, 10);
+	CHECK(pads_keys_show(&p, r, true, true, 0, true) == PADS_CUE && strcmp(s.written, "---|") == 0);
+	check_panel(&p, r, PANEL_LETTERS);
+}
+
 int main(int argc, char **argv)
 {
 	uint8_t *data = argc > 1 ? read_file(argv[1]) : NULL;
@@ -93,6 +165,9 @@ int main(int argc, char **argv)
 	test_list();
 	test_forms();
 	test_mode();
+	test_labels();
+	test_jumps();
+	test_below();
 	text_free(text);
 	free(data);
 	printf("%s\n", failures ? "FAILED" : "perf pads: all ok");

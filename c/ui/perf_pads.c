@@ -104,9 +104,15 @@ static float scroll(const struct player_view *v, bool down, float length, float 
 	return roundf(at * over);
 }
 
+// One of two that share this length.
+static float half(float length)
+{
+	return floorf((length - GAP) / 2);
+}
+
 // For `count` pads; two columns of a list show at once, and a bit more than two rows of a grid. What is drawn after this is
-// cut off at the edge of the view.
-static struct cells cells(const struct player_view *v, enum pads_form form, uint32_t count, float *scrolled)
+// cut off at the edge of the view. Those of HOT CUE (`hot`) are up to a point smaller.
+static struct cells cells(const struct player_view *v, enum pads_form form, uint32_t count, bool hot, float *scrolled)
 {
 	const struct rect r = v->r;
 	const bool down = form != PADS_LIST;
@@ -120,10 +126,10 @@ static struct cells cells(const struct player_view *v, enum pads_form form, uint
 		c.first.y -= scroll(v, true, (float)count * (c.h + GAP) - GAP, h, scrolled);
 	} else if (form == PADS_GRID) {
 		c.w = floorf((w - 3 * GAP) / 4);
-		c.h = floorf((2 * h + 1 - 3 * GAP) / 4);
+		c.h = hot ? floorf((2 * h + 1 - 3 * GAP) / 4) : half(h);
 		c.first.y -= scroll(v, true, (float)((count + 3) / 4) * (c.h + GAP) - GAP, h, scrolled);
 	} else {
-		c.w = floorf((2 * w + 1 - 3 * GAP) / 4);
+		c.w = hot ? floorf((2 * w + 1 - 3 * GAP) / 4) : half(w);
 		c.h = floorf((h - 3 * GAP) / 4);
 		c.first.x -= scroll(v, false, (float)((count + 3) / 4) * (c.w + GAP) - GAP, w, scrolled);
 	}
@@ -166,8 +172,8 @@ static struct panel_use pad(const struct player_view *v, uint32_t id, struct rec
 // HOT CUE
 //
 
-// Its time, its comment and the sign of a loop, all left of `right`. Returns whether the comment is too long.
-static bool about(const struct player_view *v, const struct hot_pad *c, struct rect r, float right)
+// Its time, its comment and the sign of a loop, all left of `right`; `writing`: only its time. Returns whether the comment is too long.
+static bool about(const struct player_view *v, const struct hot_pad *c, struct rect r, float right, bool writing)
 {
 	const struct panel_text style = { PANEL_FONT, 10.7f, player_gray(v, 0xf4f4f4) };
 	const long long seconds = c->start > 0 ? (long long)floor(c->start) : 0;
@@ -179,6 +185,8 @@ static bool about(const struct player_view *v, const struct hot_pad *c, struct r
 
 	snprintf(time, sizeof(time), "%02lld:%02lld", seconds / 60, seconds % 60);
 	x = fmaxf(panel_write(v->p, &style, (struct point){ r.x0 + 31, y }, LEFT, time, strlen(time)).x1, r.x0 + 60) + 7;
+	if (writing)
+		return false;
 	if (c->comment_length) {
 		const float width = panel_width(v->p, &style, c->comment, c->comment_length);
 
@@ -231,17 +239,28 @@ static bool hot_pad(struct player_view *v, const struct hot_pads *h, uint32_t n,
 
 		panel_rect(v->p, chip, c->color);
 		player_write(v, player_middle(chip), PANEL_FONT, 9.135f, color_rgb(0), &letter, 1);
-		if (about(v, c, r, r.x1 - 26))
+		if (about(v, c, r, r.x1 - 26, h->writing == n + 1))
 			panel_tip(v->p, PADS_PAD + n, c->comment, c->comment_length);
 		other = !h->choose && delete(v, n, r);
 	}
 	return a.pressed && h->loaded && !other;
 }
 
+struct rect hot_pads_field(struct rect pad, enum pads_form form)
+{
+	const float y = player_middle(pad).y;
+	const struct rect beside = { pad.x0 + 66, y - 8, pad.x1 - 26, y + 8 };
+
+	// Over all of it if comments do not show there, or if the pad is cut off.
+	if (form == PADS_GRID || beside.x1 - beside.x0 < 60)
+		return (struct rect){ pad.x0 + 2, y - 8, pad.x1 - 2, y + 8 };
+	return beside;
+}
+
 uint32_t hot_pads_show(struct panel *p, struct rect r, const struct hot_pads *h, float *scrolled)
 {
 	struct player_view v = { p, r, true, PADS_NOTHING };
-	const struct cells c = cells(&v, h->form, HOT_PADS, scrolled);
+	const struct cells c = cells(&v, h->form, HOT_PADS, true, scrolled);
 	uint32_t pressed = PADS_NOTHING;
 
 	for (uint32_t i = 0; i < HOT_PADS; i++) {
@@ -252,4 +271,197 @@ uint32_t hot_pads_show(struct panel *p, struct rect r, const struct hot_pads *h,
 	}
 	panel_cut(p, NULL);
 	return v.clicked ? v.clicked : pressed;
+}
+
+//
+// Pads with only a text
+//
+
+// Eight that do not scroll, in two rows, or as many as there are.
+static struct cells label_cells(const struct player_view *v, const struct label_pads *l, float *scrolled)
+{
+	const struct rect r = v->r;
+	struct cells c;
+
+	if (l->page) {
+		c = (struct cells){ PADS_GRID, r, { r.x0, r.y0 }, floorf((r.x1 - r.x0 - 3 * GAP) / 4), half(r.y1 - r.y0) };
+		panel_cut(v->p, &c.view);
+		return c;
+	}
+	return cells(v, l->form, l->count, false, scrolled);
+}
+
+static void label(const struct player_view *v, const struct label_pad *l, float size, struct point at, struct color color)
+{
+	const char *second = memchr(l->label, '\n', l->length);
+	const size_t first = second ? (size_t)(second - l->label) : l->length;
+
+	if (second) {
+		at.y -= size * 0.55f;
+		player_write(v, (struct point){ at.x, at.y + size * 1.1f }, PANEL_FONT, size, color, second + 1, l->length - first - 1);
+	}
+	player_write(v, at, PANEL_FONT, size, color, l->label, first);
+}
+
+uint32_t label_pads_show(struct panel *p, struct rect r, const struct label_pads *l, float *scrolled)
+{
+	const struct player_view v = { p, r, false, PADS_NOTHING };
+	const struct cells c = label_cells(&v, l, scrolled);
+	const struct color color = l->loaded ? player_color(&v, THEME_WHITE) : player_gray(&v, 0x323232);
+	uint32_t pressed = PADS_NOTHING;
+
+	for (uint32_t i = 0; i < l->count; i++) {
+		const struct label_pad *one = &l->pads[i];
+		const struct rect at = cell(&c, i);
+
+		if (!can_see(&c, at))
+			continue;
+		if (!one->label) {
+			panel_rect(p, at, player_color(&v, THEME_BG1));
+			continue;
+		}
+		if (pad(&v, PADS_PAD + i, at, 0, l->loaded, one->lit).pressed && l->loaded)
+			pressed = PADS_PAD + i;
+		if (one->edge && !one->lit)
+			panel_outline(p, at, 1, player_gray(&v, 0x4b4b4b));
+		label(&v, one, l->size, player_middle(at), color);
+	}
+	panel_cut(p, NULL);
+	return pressed;
+}
+
+//
+// BEAT JUMP
+//
+
+// The arrows are red, or orange while a loop runs, and blue while they are pressed. Returns whether it was.
+static bool arrow(const struct player_view *v, const struct jump_pads *j, uint32_t n, struct rect r, float x)
+{
+	const struct color blue = color_rgb(0x0178d7);
+	const struct panel_use a = pad(v, PADS_PAD + n, r, 0, j->loaded, false);
+	const struct color rest = color_rgb(j->looping ? 0xe0641b : 0xe62828);
+	const struct color color = !j->loaded ? player_gray(v, 0x323232) : j->held == n + 1 ? blue : color_mix(rest, blue, a.press);
+	const struct point at = { r.x0 + x, player_middle(r).y };
+	const float way = n % 2 ? 3.2f : -3.2f;
+	const struct point points[] = { { at.x + way, at.y }, { at.x - way, at.y - 3.6f }, { at.x - way, at.y + 3.6f } };
+	const struct paint paint = panel_paint(v->p);
+
+	paint_polygon(&paint, points, 3, color);
+	return a.pressed && j->loaded;
+}
+
+// The length is over the gap between its arrows.
+static uint32_t jump(const struct player_view *v, const struct jump_pads *j, uint32_t n, struct rect r)
+{
+	static const char *const labels[JUMP_PADS] = { "FINE", "1/8", "1/4", "1/2", "1", "2", "4", "8", "16", "32", "64", "128" };
+	const bool grid = j->form == PADS_GRID;
+	const float w = r.x1 - r.x0;
+	const float one = half(w);
+	const struct panel_text style = { PANEL_FONT, 10.44f, j->loaded ? player_color(v, THEME_WHITE) : player_gray(v, 0x323232) };
+	const char *text = labels[n];
+	const float width = panel_width(v->p, &style, text, strlen(text)) + (grid ? 6 : 2);
+	const struct point middle = { roundf(player_middle(r).x), player_middle(r).y };
+	uint32_t pressed = PADS_NOTHING;
+
+	for (uint32_t i = 0; i < 2; i++) {
+		const float x = r.x0 + (float)i * (one + GAP);
+
+		if (arrow(v, j, 2 * n + i, (struct rect){ x, r.y0, x + one, r.y1 }, floorf(w / 4)))
+			pressed = PADS_PAD + 2 * n + i;
+	}
+	panel_rect(v->p, player_around(middle, width, grid ? 16 : 10), player_color(v, THEME_BG1));
+	player_write(v, middle, style.font, style.size, style.color, text, strlen(text));
+	return pressed;
+}
+
+uint32_t jump_pads_show(struct panel *p, struct rect r, const struct jump_pads *j, float *scrolled)
+{
+	const struct player_view v = { p, r, false, PADS_NOTHING };
+	const bool grid = j->form == PADS_GRID;
+	const struct cells c = grid ? (struct cells){ PADS_GRID, r, { r.x0, r.y0 }, half(r.x1 - r.x0), half(r.y1 - r.y0) } :
+		cells(&v, j->form, JUMP_PADS, false, scrolled);
+	uint32_t pressed = PADS_NOTHING;
+
+	panel_cut(p, &c.view);
+	for (uint32_t i = 0; i < (grid ? 4 : JUMP_PADS); i++) {
+		const uint32_t n = grid ? j->first + i : i;
+		const float x = r.x0 + (float)(i % 2) * (c.w + GAP);
+		const float y = r.y0 + (float)(i / 2) * (c.h + GAP);
+		const struct rect at = grid ? (struct rect){ x, y, x + c.w, y + c.h } : cell(&c, i);
+		uint32_t used;
+
+		if (n >= JUMP_PADS || !can_see(&c, at))
+			continue;
+		used = jump(&v, j, n, at);
+		if (used)
+			pressed = used;
+	}
+	panel_cut(p, NULL);
+	return pressed;
+}
+
+//
+// Below the pads
+//
+
+uint32_t pads_pages_show(struct panel *p, struct rect r, bool back, bool on, const char *what, size_t length, bool tips)
+{
+	struct player_view v = { p, r, tips, PADS_NOTHING };
+	const struct color rest = player_color(&v, THEME_BG1);
+
+	for (uint32_t i = 0; i < 2; i++) {
+		const bool enabled = i ? on : back;
+		const float x = r.x0 + (float)i * 26;
+		const struct rect at = { x, r.y0, x + 24, r.y0 + 18 };
+		const struct panel_use a = panel_react(p, PADS_BACK + i, at, REACT_CLICK);
+		struct paint paint;
+
+		panel_rect(p, at, color_mix(rest, hovered(rest), enabled ? a.hover : 0));
+		paint = panel_paint(p);
+		mark_chevron(&paint, player_middle(at), 1.1f, i ? 1 : -1, player_gray(&v, enabled ? 0x646464 : 0x323232));
+		if (tips)
+			panel_tip(p, PADS_BACK + i, what, length);
+		if (a.clicked && enabled)
+			v.clicked = PADS_BACK + i;
+	}
+	return v.clicked;
+}
+
+static void cog(const struct player_view *v, struct point at, struct color color)
+{
+	const struct paint paint = panel_paint(v->p);
+
+	paint_disc(&paint, at, 4.2f, COLOR_NONE, 2.2f, color);
+	for (int i = 0; i < 8; i++) {
+		const float turn = (float)i * 0.785398163f;
+		const struct point d = { cosf(turn), sinf(turn) };
+
+		paint_straight(&paint, (struct point){ at.x + d.x * 4.6f, at.y + d.y * 4.6f }, (struct point){ at.x + d.x * 7, at.y + d.y * 7 }, 2, color);
+	}
+}
+
+uint32_t pads_keys_show(struct panel *p, struct rect r, bool right, bool editing, char cue, bool tips)
+{
+	struct player_view v = { p, r, tips, PADS_NOTHING };
+	const struct rect edit = right ? (struct rect){ r.x1 - 20, r.y0, r.x1, r.y1 } : (struct rect){ r.x0, r.y0, r.x0 + 20, r.y1 };
+	const struct rect list = right ? (struct rect){ r.x0, r.y0, r.x0 + 35, r.y1 } : (struct rect){ r.x1 - 35, r.y0, r.x1, r.y1 };
+	const float y = player_middle(r).y;
+	const struct panel_text style = { PANEL_FONT_BOLD, 10, player_color(&v, THEME_WHITE) };
+	const struct color rest = player_gray(&v, 0x282828);
+	struct panel_use a;
+	struct paint paint;
+
+	player_react(&v, PADS_EDIT, edit);
+	cog(&v, player_middle(edit), editing ? color_rgb(0x007de1) : style.color);
+	player_tip(&v, PADS_EDIT, "KEYBOARD Edit button:\nSet or select a Hot Cue to use in a KEYBOARD function.\n"
+		"If you click a Hot Cue already set, you can use it in a KEYBOARD function.");
+
+	a = player_react(&v, PADS_CUE, list);
+	player_fill(&v, list, 2, color_mix(rest, hovered(rest), a.hover));
+	panel_write(p, &style, (struct point){ list.x0 + 5, y }, LEFT, cue ? &cue : "---", cue ? 1 : 3);
+	paint = panel_paint(p);
+	mark_arrow_down(&paint, (struct point){ list.x1 - 8, y + 0.5f }, 0.8f, style.color);
+	player_tip(&v, PADS_CUE, "Select a Hot Cue used in a KEYBOARD function.\n"
+		"If no Hot Cues are displayed, click a KEYBOARD Edit button to set a Hot Cue.");
+	return v.clicked;
 }

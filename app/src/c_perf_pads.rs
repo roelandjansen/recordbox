@@ -1,5 +1,5 @@
 //! The pads of a deck in PERFORMANCE, from the C library (c/ui/perf_pads.h): those for HOT CUE, and the button for the list
-//! of modes. Here is only what they tell and what they do. (The other modes are still in ui_pads.rs.)
+//! of modes. Here is only what they tell and what they do. (For BEAT JUMP, BEAT LOOP and the keys see c_label_pads.rs.)
 
 use crate::app::App;
 use crate::c_controls::Area;
@@ -47,12 +47,14 @@ struct RawPads {
     loaded: bool,
     choose: bool,
     chosen: u32,
+    writing: u32,
     pads: [RawPad; PADS],
 }
 
 extern "C" {
     fn pads_mode_show(p: *mut RawPanel, r: Area, mode: *const u8, length: usize, tips: bool) -> bool;
     fn hot_pads_show(p: *mut RawPanel, r: Area, h: *const RawPads, scrolled: *mut f32) -> u32;
+    fn hot_pads_field(pad: Area, form: Form) -> Area;
 }
 
 #[derive(Clone, Debug)]
@@ -62,6 +64,8 @@ struct HotPads {
     /// Only one of them is wanted, and which one is.
     choose: bool,
     chosen: Option<i32>,
+    /// The one whose comment is in a field.
+    writing: Option<usize>,
     cues: [Option<Cue>; PADS],
 }
 
@@ -73,6 +77,7 @@ impl HotPads {
             loaded: self.loaded,
             choose: self.choose,
             chosen: self.chosen.map_or(0, |n| n as u32 + 1),
+            writing: self.writing.map_or(0, |n| n as u32 + 1),
             pads: std::array::from_fn(|n| {
                 let c = self.cues[n].as_ref();
                 RawPad {
@@ -102,12 +107,14 @@ pub(crate) fn mode_button(ui: &Ui, r: Rect, mode: &str, tips: bool) -> Option<Re
 pub(crate) fn hot_cues(app: &mut App, ui: &mut Ui, r: Rect, n: u8, form: Form, choose: bool) {
     let deck = (n as usize).min(3);
     let slot = PadMode::HotCue.value() as usize;
+    let cues: [Option<Cue>; PADS] = std::array::from_fn(|n| app.deck.cues.iter().find(|c| c.kind == CueKind::Hot && c.slot == n as i32).cloned());
     let state = HotPads {
         form,
         loaded: app.deck.track.is_some(),
         choose,
         chosen: app.pads.deck[deck].key_cue,
-        cues: std::array::from_fn(|n| app.deck.cues.iter().find(|c| c.kind == CueKind::Hot && c.slot == n as i32).cloned()),
+        writing: app.deck.editing_comment.filter(|_| !choose).and_then(|id| cues.iter().position(|c| c.as_ref().is_some_and(|c| c.id == id))),
+        cues,
     };
     let (used, scrolled, controls) = state.show(ui, r, app.pads.deck[deck].scroll[slot].unwrap_or(0.0));
     app.pads.deck[deck].scroll[slot] = Some(scrolled);
@@ -130,6 +137,13 @@ pub(crate) fn hot_cues(app: &mut App, ui: &mut Ui, r: Rect, n: u8, form: Form, c
             }
         }
     }
+    if let Some((n, c)) = state.writing.and_then(|n| Some((n, state.cues[n].as_ref()?))) {
+        if let Some(pad) = controls.get(PAD + n as u32) {
+            // SAFETY: it only computes.
+            let field = crate::c_cues::rect(unsafe { hot_pads_field(crate::c_cues::area(pad.rect), form) });
+            crate::c_cues::write_comment(app, ui, field, c);
+        }
+    }
     // A pad held while paused plays until it is let go (and SLIP comes back).
     let held = app.deck.hot_preview.is_some() || app.player.state.lock().slip_hold;
     if held && !ui.input(|i| i.pointer.any_down()) && !crate::keycmd::holding(n) {
@@ -138,7 +152,7 @@ pub(crate) fn hot_cues(app: &mut App, ui: &mut Ui, r: Rect, n: u8, form: Form, c
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::app::fmt_time;
     use crate::c_deck_side::tests::{compare, compare_in};
@@ -151,13 +165,13 @@ mod tests {
     use rand::rngs::StdRng;
     use rand::Rng;
 
-    const BAR: f32 = 5.0;
+    pub(crate) const BAR: f32 = 5.0;
 
-    fn arial(size: f32) -> FontId {
+    pub(crate) fn arial(size: f32) -> FontId {
         FontId::new(size * 0.87, egui::FontFamily::Name("arial".into()))
     }
 
-    fn blend(a: Color32, b: Color32, t: f32) -> Color32 {
+    pub(crate) fn blend(a: Color32, b: Color32, t: f32) -> Color32 {
         let m = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t).round() as u8;
         Color32::from_rgb(m(a.r(), b.r()), m(a.g(), b.g()), m(a.b(), b.b()))
     }
@@ -176,7 +190,7 @@ mod tests {
     }
 
     /// The view, and how far the pads are moved, as it was before.
-    fn old_scroll(ui: &mut Ui, area: Rect, frac: &mut f32, content: f32, vertical: bool) -> (Rect, f32) {
+    pub(crate) fn old_scroll(ui: &mut Ui, area: Rect, frac: &mut f32, content: f32, vertical: bool) -> (Rect, f32) {
         let p = ui.painter().clone();
         let view = if vertical { Rect::from_min_max(area.min, pos2(area.max.x - BAR, area.max.y)) } else { Rect::from_min_max(area.min, pos2(area.max.x, area.max.y - BAR)) };
         let len = if vertical { view.height() } else { view.width() };
@@ -210,16 +224,16 @@ mod tests {
         (view, (*frac * over).round())
     }
 
-    fn old_body(ui: &mut Ui, p: &Painter, r: Rect, clip: Rect, id: egui::Id, enabled: bool, lit: bool) -> egui::Response {
+    pub(crate) fn old_body(ui: &mut Ui, p: &Painter, r: Rect, clip: Rect, id: egui::Id, radius: f32, enabled: bool, lit: bool) -> egui::Response {
         let resp = ui.interact(r.intersect(clip), id, Sense::click());
         let mut fill = hl_if(&resp, enabled, BG1.c(), blend(BG1.c(), Color32::WHITE, 0.1));
         let dn = press_if(&resp, enabled);
         if dn > 0.0 {
             fill = crate::motion::mix(fill, blend(BG2.c(), fill, 0.7), dn);
         }
-        p.rect_filled(r, 2.0, fill);
+        p.rect_filled(r, radius, fill);
         if lit {
-            p.rect_stroke(r, 2.0, Stroke::new(1.0_f32, hex(0x1473EB)), egui::StrokeKind::Inside);
+            p.rect_stroke(r, radius, Stroke::new(1.0_f32, hex(0x1473EB)), egui::StrokeKind::Inside);
         }
         resp
     }
@@ -255,7 +269,7 @@ mod tests {
             let letter = ((b'A' + slot as u8) as char).to_string();
             let cue = &s.cues[slot];
             let lit = s.choose && s.chosen == Some(slot as i32) && cue.is_some();
-            let resp = old_body(ui, &p, pr, view, ui.id().with(("hotpad", slot)), s.loaded, lit);
+            let resp = old_body(ui, &p, pr, view, ui.id().with(("hotpad", slot)), 2.0, s.loaded, lit);
             let cy = pr.center().y;
             let mut over_delete = false;
             match cue {
@@ -308,6 +322,7 @@ mod tests {
             loaded: rng.gen_bool(0.8),
             choose: rng.gen_bool(0.2),
             chosen: rng.gen_bool(0.7).then(|| rng.gen_range(0..PADS as i32)),
+            writing: None,
             cues: std::array::from_fn(|n| {
                 let start = rng.gen_range(0.0..800.0);
                 rng.gen_bool(0.6).then(|| Cue {
