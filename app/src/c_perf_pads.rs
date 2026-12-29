@@ -1,5 +1,5 @@
-//! The pads of a deck in PERFORMANCE, from the C library (c/ui/perf_pads.h): those for HOT CUE, and the button for the list
-//! of modes. Here is only what they tell and what they do. (For BEAT JUMP, BEAT LOOP and the keys see c_label_pads.rs.)
+//! The pads of a deck in PERFORMANCE, from the C library (c/ui/perf_pads.h): those for HOT CUE and MEMORY CUE, and the button for the list
+//! of modes. Here is only what they tell and what they do. (For the other modes see c_label_pads.rs.)
 
 use crate::app::App;
 use crate::c_controls::Area;
@@ -7,10 +7,11 @@ use crate::c_menu::RightMenu;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::model::{Cue, CueKind};
 use crate::pads::PadMode;
-use crate::theme::hotcue_color;
+use crate::theme::{hex, hotcue_color, label_color};
 use eframe::egui::{Color32, Rect, Response, Ui};
 
 const PADS: usize = 16;
+const MEMORY_PADS: usize = 32;
 
 // The controls.
 const MODE: u32 = 1;
@@ -41,6 +42,26 @@ struct RawPad {
     comment_length: usize,
 }
 
+impl RawPad {
+    fn of(c: Option<&Cue>, color: impl Fn(&Cue) -> Color32) -> Self {
+        RawPad {
+            set: c.is_some(),
+            loop_: c.is_some_and(|c| c.end.is_some()),
+            color: c.map_or(Color32::BLACK, color),
+            start: c.map_or(0.0, |c| c.start),
+            comment: c.map_or(std::ptr::null(), |c| c.comment.as_ptr()),
+            comment_length: c.map_or(0, |c| c.comment.len()),
+        }
+    }
+}
+
+#[repr(C)]
+struct RawMemory {
+    form: Form,
+    count: u32,
+    pads: [RawPad; MEMORY_PADS],
+}
+
 #[repr(C)]
 struct RawPads {
     form: Form,
@@ -55,6 +76,7 @@ extern "C" {
     fn pads_mode_show(p: *mut RawPanel, r: Area, mode: *const u8, length: usize, tips: bool) -> bool;
     fn hot_pads_show(p: *mut RawPanel, r: Area, h: *const RawPads, scrolled: *mut f32) -> u32;
     fn hot_pads_field(pad: Area, form: Form) -> Area;
+    fn memory_pads_show(p: *mut RawPanel, r: Area, m: *const RawMemory, scrolled: *mut f32) -> u32;
 }
 
 #[derive(Clone, Debug)]
@@ -78,17 +100,7 @@ impl HotPads {
             choose: self.choose,
             chosen: self.chosen.map_or(0, |n| n as u32 + 1),
             writing: self.writing.map_or(0, |n| n as u32 + 1),
-            pads: std::array::from_fn(|n| {
-                let c = self.cues[n].as_ref();
-                RawPad {
-                    set: c.is_some(),
-                    loop_: c.is_some_and(|c| c.end.is_some()),
-                    color: c.map_or(Color32::BLACK, |c| hotcue_color(c.color)),
-                    start: c.map_or(0.0, |c| c.start),
-                    comment: c.map_or(std::ptr::null(), |c| c.comment.as_ptr()),
-                    comment_length: c.map_or(0, |c| c.comment.len()),
-                }
-            }),
+            pads: std::array::from_fn(|n| RawPad::of(self.cues[n].as_ref(), |c| hotcue_color(c.color))),
         };
         // SAFETY: `raw` and its texts live until it returns.
         let (used, controls) = show_in(ui, ui.id().with("hot_pads"), r, &Pictures::default(), |p, r| unsafe { hot_pads_show(p, r, &raw, &mut scrolled) });
@@ -151,6 +163,49 @@ pub(crate) fn hot_cues(app: &mut App, ui: &mut Ui, r: Rect, n: u8, form: Form, c
     }
 }
 
+#[derive(Clone, Debug)]
+struct MemoryPads {
+    form: Form,
+    cues: Vec<Cue>,
+}
+
+impl MemoryPads {
+    /// As for HotPads.
+    fn show(&self, ui: &Ui, r: Rect, scrolled: &mut f32) -> u32 {
+        // Two columns at least.
+        let count = (self.cues.len().div_ceil(4).max(2) * 4).min(MEMORY_PADS);
+        let color = |c: &Cue| if c.color == 0 { hex(0xE61E1E) } else { label_color(c.color) };
+        let raw = RawMemory { form: self.form, count: count as u32, pads: std::array::from_fn(|n| RawPad::of(self.cues.get(n), color)) };
+        // SAFETY: `raw` and its texts live until it returns.
+        show_in(ui, ui.id().with("memory_pads"), r, &Pictures::default(), |p, r| unsafe { memory_pads_show(p, r, &raw, scrolled) }).0
+    }
+}
+
+pub(crate) fn memory_cues(app: &mut App, ui: &Ui, r: Rect, n: u8, form: Form) {
+    let deck = (n as usize).min(3);
+    let slot = PadMode::MemoryCue.value() as usize;
+    let state = MemoryPads { form, cues: app.memory_cues() };
+    let mut scrolled = app.pads.deck[deck].scroll[slot].unwrap_or(0.0);
+    let used = state.show(ui, r, &mut scrolled);
+    app.pads.deck[deck].scroll[slot] = Some(scrolled);
+    let cue = |first: u32| used.checked_sub(first).and_then(|n| state.cues.get(n as usize));
+    if let Some(c) = cue(DELETE) {
+        app.delete_cue(c.id);
+    } else if let Some(c) = cue(PAD) {
+        if crate::prefs_bridge::memory_call_locked(app) {
+            return;
+        }
+        app.seek(c.start);
+        if let Some(e) = c.end.filter(|e| *e > c.start) {
+            app.player.state.lock().loop_range = Some((c.start, e));
+            app.deck.last_loop = Some((c.start, e));
+        }
+        if !app.playing() {
+            app.deck.cue_point = c.start;
+        }
+    }
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
@@ -195,6 +250,10 @@ pub(crate) mod tests {
         let view = if vertical { Rect::from_min_max(area.min, pos2(area.max.x - BAR, area.max.y)) } else { Rect::from_min_max(area.min, pos2(area.max.x, area.max.y - BAR)) };
         let len = if vertical { view.height() } else { view.width() };
         let over = (content - len).max(0.0);
+        if over <= 0.5 {
+            *frac = 0.0;
+            return (view, 0.0);
+        }
         let strip = if vertical { Rect::from_min_max(pos2(area.max.x - BAR, area.min.y), area.max) } else { Rect::from_min_max(pos2(area.min.x, area.max.y - BAR), area.max) };
         let full = if vertical { strip.height() } else { strip.width() };
         let thumb = (full * len / content).max(12.0);
@@ -391,6 +450,99 @@ pub(crate) mod tests {
     #[test]
     fn grid_as_before() {
         pads(Form::Grid, vec2(359.0, 87.0), 0..60);
+    }
+
+    /// MEMORY CUE as it was drawn before. (Here too only with short comments.)
+    fn old_memory(s: &MemoryPads, ui: &mut Ui, area: Rect, frac: &mut f32) -> u32 {
+        let mut used = 0;
+        let count = s.cues.len().div_ceil(4).max(2) * 4;
+        let column = s.form == Form::Column;
+        let cw = if column { (area.width() - BAR).floor() } else { ((area.width() - 2.0) / 2.0).floor() };
+        let ch = if column { 19.0 } else { ((area.height() - BAR - 6.0) / 4.0).floor() };
+        let (view, off) = if column { old_scroll(ui, area, frac, count as f32 * 21.0 - 2.0, true) } else { old_scroll(ui, area, frac, (count / 4) as f32 * (cw + 2.0) - 2.0, false) };
+        let o = if column { view.min - vec2(0.0, off) } else { view.min - vec2(off, 0.0) };
+        let p = ui.painter().with_clip_rect(view);
+        for i in 0..count {
+            let (col, row) = if column { (0, i) } else { (i / 4, i % 4) };
+            let r = Rect::from_min_size(o + vec2(col as f32 * (cw + 2.0), row as f32 * (ch + 2.0)), vec2(cw, ch));
+            if !r.intersect(view).is_positive() {
+                continue;
+            }
+            let Some(c) = s.cues.get(i) else {
+                p.rect_filled(r, 2.0, BG1);
+                continue;
+            };
+            let resp = old_body(ui, &p, r, view, ui.id().with(("mempad", i)), 2.0, true, false);
+            let cy = r.center().y;
+            let col = if c.end.is_some() { LOOP } else if c.color == 0 { hex(0xE61E1E) } else { label_color(c.color) };
+            let at = pos2(r.min.x + 14.0, cy);
+            p.add(egui::Shape::convex_polygon(vec![at + vec2(3.5, 0.0), at + vec2(-3.5, -4.0), at + vec2(-3.5, 4.0)], col, Stroke::NONE));
+            let ms = (c.start * 1000.0).round() as u64;
+            let tr = p.write(pos2(r.min.x + 26.0, cy), Align2::LEFT_CENTER, format!("{:02}:{:02}:{:03}", ms / 60000, (ms / 1000) % 60, ms % 1000), FontId::proportional(10.7), gy(0xF4F4F4));
+            if !c.comment.is_empty() {
+                p.write(pos2(tr.max.x + 8.0, cy), Align2::LEFT_CENTER, &c.comment, FontId::proportional(10.7), gy(0xF4F4F4));
+            }
+            let dr = Rect::from_min_size(pos2(r.max.x - 24.0, cy - 7.0), vec2(14.0, 14.0));
+            let part = dr.intersect(view);
+            let dresp = part.is_positive().then(|| ui.interact(part, ui.id().with(("memdel", i)), Sense::click()));
+            crate::icons_player::cross(&p, dr.center(), 8.0, 1.0, dresp.as_ref().map_or(gy(0x969696), |d| hl(d, gy(0x969696), WHITE.c())));
+            let over = dresp.as_ref().is_some_and(|d| d.hovered() || d.is_pointer_button_down_on());
+            if dresp.is_some_and(|d| d.clicked()) {
+                used = DELETE + i as u32;
+            } else if press_fired(ui, &resp) && !over && used == 0 {
+                used = PAD + i as u32;
+            }
+        }
+        used
+    }
+
+    #[test]
+    fn memory_as_before() {
+        for form in [Form::List, Form::Column] {
+            let (size, aims) = if form == Form::List {
+                (vec2(334.0, 77.0), [(80.0, 10.0), (80.0, 60.0), (150.0, 10.0), (150.0, 45.0), (260.0, 30.0), (318.0, 28.0), (20.0, 74.0), (300.0, 75.0)].map(|a| vec2(a.0, a.1)).to_vec())
+            } else {
+                (vec2(269.0, 160.0), (0..8).flat_map(|n| [vec2(100.0, 10.0 + n as f32 * 20.0), vec2(247.0, 10.0 + n as f32 * 20.0)]).chain([vec2(267.0, 20.0), vec2(267.0, 140.0)]).collect())
+            };
+            let (mut presses, mut deletes, mut scrolls) = (0, 0, 0);
+            for seed in 0..60 {
+                let at = [0.0_f32, 0.37, 1.0][seed as usize % 3];
+                let (one, two) = (std::cell::Cell::new(at), std::cell::Cell::new(at));
+                let end = |at: &std::cell::Cell<f32>, now: f32, used: u32| {
+                    at.set(now);
+                    (used, (now * 1e4).round() as i32)
+                };
+                let some = |rng: &mut StdRng| {
+                    let cues = (0..rng.gen_range(0..11)).map(|n| {
+                        let start = rng.gen_range(0.0..800.0);
+                        Cue { id: n, track_id: 1, kind: CueKind::Memory, slot: -1, start, end: rng.gen_bool(0.3).then_some(start + 4.0), color: rng.gen_range(0..9), comment: ["", "in", "Vocal"][rng.gen_range(0..3)].into(), active_loop: false }
+                    });
+                    MemoryPads { form, cues: cues.collect() }
+                };
+                let all = compare_in(
+                    seed,
+                    size,
+                    &aims,
+                    true,
+                    some,
+                    |s, ui, r| {
+                        let mut now = one.get();
+                        let used = old_memory(s, ui, r, &mut now);
+                        end(&one, now, used)
+                    },
+                    |s, ui, r| {
+                        let mut now = two.get();
+                        let used = s.show(ui, r, &mut now);
+                        end(&two, now, used)
+                    },
+                );
+                presses += all.iter().filter(|u| (PAD..DELETE).contains(&u.0)).count();
+                deletes += all.iter().filter(|u| u.0 >= DELETE).count();
+                scrolls += all.windows(2).filter(|w| w[0].1 != w[1].1).count();
+            }
+            println!("{form:?}: {presses} pressed, {deletes} deleted, {scrolls} scrolled");
+            assert!(presses > 20 && deletes > 5 && scrolls > 3);
+        }
     }
 
     #[test]

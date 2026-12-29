@@ -66,7 +66,7 @@ uint32_t hot_pads_show(struct panel *p, struct rect r, const struct hot_pads *h,
 struct rect hot_pads_field(struct rect pad, enum pads_form form);
 
 //
-// Pads with only a text: BEAT LOOP, KEY SHIFT, KEYBOARD
+// Pads with a text: BEAT LOOP, KEY SHIFT, KEYBOARD, and those of USER, which can be for anything
 //
 
 #define LABEL_PADS 32
@@ -76,6 +76,11 @@ struct label_pad {
 	size_t length;
 	bool lit;
 	bool edge;			// otherwise it has a gray edge
+	bool off;			// it does nothing, also with a track
+	int32_t arrow;			// beside the text: -1: on its left, back; 1: on its right, on; 0: none
+	char cue;			// the letter of a hot cue; 0: it is not for one
+	bool set;			// that one is, with this color, and the text is about it
+	struct color color;
 };
 
 struct label_pads {
@@ -106,3 +111,16 @@ struct jump_pads {
 
 // Returns PADS_PAD and twice the number of the length, and one more for the arrow on its right.
 uint32_t jump_pads_show(struct panel *p, struct rect r, const struct jump_pads *j, float *scrolled);
+
+//
+// MEMORY CUE
+//
+
+struct memory_pads {
+	enum pads_form form;		// not PADS_GRID
+	uint32_t count;			// also of the empty ones after the cues
+	struct hot_pad pads[LABEL_PADS];
+};
+
+// As hot_pads_show.
+uint32_t memory_pads_show(struct panel *p, struct rect r, const struct memory_pads *m, float *scrolled);

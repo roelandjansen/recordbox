@@ -66,6 +66,8 @@ pub fn mem_tri(p: &Painter, tip: Pos2, dir: f32, col: Color32) {
 }
 
 /// A diagonal cross spanning `size` pt, with stroke `w`.
+/// (c/ui/marks.h has it now; this is for the tests.)
+#[cfg(test)]
 pub fn cross(p: &Painter, c: Pos2, size: f32, w: f32, col: Color32) {
     let h = size / 2.0 - w * 0.354;
     p.line_segment([c + vec2(-h, -h), c + vec2(h, h)], Stroke::new(w, col));
