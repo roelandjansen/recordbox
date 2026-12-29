@@ -28,6 +28,7 @@ What works moves to the second list.
 | Mixer | PERFORMANCE, with sound, 2 and 4 decks: the knobs, the faders and the meters; Shift while turning or pushing, for small steps; STEM with separated stems; CUE with headphones; a click on TRIM for A-GAIN, also in the vertical layouts | mixer in C |
 | Row below the mixer | PERFORMANCE, with sound: the crossfader while two decks play, also with Shift; Ctrl and a click puts it in the middle; a deck on the left, on the right and on both sides; MIX and LEVEL with headphones; the crossfader while Automix goes from one track to the next | row below the mixer in C |
 | Titles of the decks | PERFORMANCE, 2 and 4 decks: BEAT SYNC, MASTER and KEY SYNC while two tracks play; the arrows for the key, and a click between them to reset it; a click on the title or the artwork loads the selected track; the title dragged to the sampler; a long title ends in "…" and shows whole in its tip | titles in C |
+| Stems of the decks | PERFORMANCE, with a separated track that plays: VOCAL, INST, BASS and DRUMS in the row and as pads (choose STEMS in the list below the pads), with MUTE and with SOLO, and with 3 stems instead of 4 (Preferences) | stems in C |
 | Foot of the window while something runs | Analyse or export: the text, and "Stop Analyzing" or "Stop Exporting" | footer in C |
 | Input methods | Type accents, and Chinese or Japanese if installed, in a search field, on Wayland | fields in C |
 | Files from the file manager | Drop music files on the browser | SDL windows |

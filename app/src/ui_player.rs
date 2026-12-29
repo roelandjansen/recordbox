@@ -13,6 +13,7 @@ use crate::model::*;
 use crate::theme::*;
 use egui::{pos2, vec2, Align2, Color32, FontId, Pos2, Rect, Response, Sense, Shape, Stroke, Ui};
 
+#[cfg(test)]
 pub fn button(ui: &mut Ui, rect: Rect, id: &str, label: &str, fill: Color32, text: Color32, size: f32) -> Response {
     let r = ui.interact(rect, ui.id().with(id), Sense::click());
     let f = crate::ui_feel::face(&r, fill, lighten(fill), fill.gamma_multiply(0.7));
@@ -34,6 +35,7 @@ pub(crate) fn tip(r: Response, app: &App, t: &str) -> Response {
 }
 
 /// An icon button: a box (optional) with a vector icon drawn by `draw`.
+#[cfg(test)]
 pub fn icon_button(ui: &mut Ui, rect: Rect, id: &str, fill: Option<Color32>, draw: impl FnOnce(&egui::Painter, Rect, Color32)) -> Response {
     let r = ui.interact(rect, ui.id().with(id), Sense::click());
     if let Some(f) = fill {
@@ -153,6 +155,7 @@ pub fn player_panel(app: &mut App, ui: &mut Ui) {
 }
 
 /// The largest rectangle of a picture's proportions centred in `bx`.
+#[cfg(test)]
 pub(crate) fn fit_rect(bx: Rect, size: egui::Vec2) -> Rect {
     if size.x <= 0.0 || size.y <= 0.0 {
         return bx;
@@ -165,12 +168,15 @@ pub(crate) fn fit_rect(bx: Rect, size: egui::Vec2) -> Rect {
 #[cfg(test)]
 pub(crate) const HDR_GREY: Tc = gr(0x878787);
 
+#[cfg(test)]
 pub(crate) fn split_time(t: f64) -> (String, String) {
     let tenths = ((t * 10.0).floor() as i64).max(0);
     let secs = tenths / 10;
     (format!("{:02}:{:02}", secs / 60, secs % 60), format!("{}", tenths % 10))
 }
 
+/// (c/ui/marks.h has it now; this is for the tests.)
+#[cfg(test)]
 pub(crate) fn draw_note_icon(p: &egui::Painter, r: Rect) {
     let c = r.center();
     p.circle_filled(c + vec2(-4.0, 8.0), 5.0, OFF);

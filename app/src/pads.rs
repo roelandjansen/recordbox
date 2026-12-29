@@ -130,7 +130,7 @@ impl PadMode {
     /// The pad views this file's host draws itself. The others (STEMS, SAMPLER, SEQ. CALL and
     /// PAD FX) are drawn by `ui_perf::pads`, which then calls the host for the pull-down.
     pub fn own_view(self) -> bool {
-        !matches!(self, PadMode::Stems | PadMode::Sampler | PadMode::SeqCall | PadMode::PadFx | PadMode::SamplerScratch)
+        !matches!(self, PadMode::Stems | PadMode::Sampler | PadMode::SeqCall | PadMode::PadFx)
     }
 }
 
@@ -1082,6 +1082,9 @@ mod tests {
             assert_eq!(PadMode::from_code(m.code()), m, "{m:?}");
         }
         assert!(PadMode::from_value(21).is_none());
+        // Those that `ui_perf::pads` draws; all others have a view in ui_pads.rs.
+        let others: Vec<u8> = (0..=20).filter(|v| !PadMode::from_value(*v).unwrap().own_view()).collect();
+        assert_eq!(others, [PadMode::PadFx.value(), PadMode::Sampler.value(), PadMode::SeqCall.value(), PadMode::Stems.value()]);
         // The bytes other code already uses keep their meaning.
         assert_eq!(PadMode::HotCue.code(), 0);
         assert_eq!(PadMode::Stems.code(), 1);
