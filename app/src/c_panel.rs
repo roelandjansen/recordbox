@@ -8,7 +8,7 @@ use crate::c_tip::Tips;
 use eframe::egui::{self, epaint, pos2, Color32, Id, Rect, Response, Sense, TextureId, Ui};
 use std::ffi::c_void;
 
-const PARTS: usize = 64;
+const PARTS: usize = 192;
 const LETTERS: u32 = 1;
 const OWN: u32 = 2;
 

@@ -124,7 +124,7 @@ pub(crate) fn deck(app: &mut App, ui: &mut Ui, r: Rect, n: u8, is_active: bool, 
     p.rect_filled(at(0.0, 0.0, w, info_h), 0.0, PANEL);
     // ---- overview (the whole track), laid out before the header's buttons so that they win
     // the click where its top reaches under them.
-    lay::overview(app, ui, r.min, w, &g, pos);
+    crate::c_overview::deck(app, ui, r.min, w, &g, pos);
     if dk == lay::Dk::Browse {
         // (Browse: the header's grey closes the box at the bottom.)
         p.rect_filled(at(0.0, info_h + 3.0, w, 1.0), 0.0, PANEL);

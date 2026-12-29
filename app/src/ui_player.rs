@@ -137,7 +137,7 @@ pub fn player_panel(app: &mut App, ui: &mut Ui) {
     // ---------------- overview waveform: track start at x 163.5, end at 1290; cue letters from
     // y 21, baseline at 51.
     let ov = Rect::from_min_max(pos2(sx(main, 163.5), my + 21.0), pos2(sx(main, 1290.0), my + 54.0));
-    draw_overview(app, ui, ov, pos);
+    crate::c_overview::show(app, ui, ov, pos);
 
     // ---------------- control strip: 48 pt tall, from y 208
     let strip = Rect::from_min_max(pos2(left.max.x, my + 208.0), pos2(main.max.x, full.max.y));
@@ -202,120 +202,6 @@ pub fn wave_bars(mode: u8, v: [u8; 4]) -> Vec<(f32, Color32)> {
         // 3Band from display levels (track-list previews): blue body as the envelope, then
         // smaller orange and white layers, matching the original's balance of colours.
         _ => vec![(f(v[0]), WAVE_LOW), (f(v[2]) * 0.6, WAVE_MID), (f(v[3]) * 0.35, WAVE_HIGH)],
-    }
-}
-
-pub(crate) fn draw_overview(app: &mut App, ui: &mut Ui, r: Rect, pos: f64) {
-    let p = ui.painter().clone();
-    let dur = app.deck.duration.max(0.001);
-    // Baseline 30 pt below the top. The 25-row image includes an
-    // empty final row. Its display area starts two points down.
-    let base = r.min.y + 30.0;
-    let full_h = 29.0 * 24.0 / 25.0;
-    // The overview always shows the whole mix, as in rekordbox: only the enlarged waveform
-    // follows the parts that sound.
-    if let Some(w) = app.deck.wave.as_ref() {
-        crate::ui_wave::overview(&p, &app.deck, w, app.prefs.wave_color, r.min.x - 0.5, r.width() + 0.5, r.min.y + 2.0 + full_h, full_h, (pos / dur) as f32);
-    } else if app.deck.track.is_some() {
-        p.write(r.center(), Align2::CENTER_CENTER, "Analyzing…", FontId::proportional(11.0), DIM.c());
-    }
-    // Separation progress: rekordbox's thin blue line under the overview, from the start of
-    // the track to where the parts are ready.
-    if let (Some((sid, pr)), Some(tid)) = (app.stem.separating, app.deck.track) {
-        if sid == tid && pr > 0.0 {
-            for (a, b) in app.stem_ready_ranges(tid, pr) {
-                p.rect_filled(Rect::from_min_max(pos2(r.min.x + r.width() * a, base + 1.5), pos2(r.min.x + r.width() * b, base + 2.5)), 0.0, hex(0x077DE1));
-            }
-        }
-    }
-    // Vocal positions (rekordbox's vocal detection): a band along the top, brighter where the
-    // vocal level is higher.
-    if let (true, Some(v)) = (app.prefs.show_vocal, &app.deck.vocal) {
-        let (step, levels) = (v.0, &v.1);
-        let w = r.width().max(1.0) as usize;
-        let mut bars = crate::ui_kit::Bars::new();
-        for i in 0..w {
-            let t0 = i as f64 / w as f64 * dur;
-            let t1 = (i + 1) as f64 / w as f64 * dur;
-            let (a, b) = ((t0 / step) as usize, ((t1 / step) as usize).max((t0 / step) as usize + 1));
-            let lvl = levels.get(a.min(levels.len())..b.min(levels.len())).and_then(|s| s.iter().max().copied()).unwrap_or(0);
-            if lvl > 0 {
-                let x = r.min.x + i as f32 + 0.5;
-                let col = hex(0x4FC3D9).gamma_multiply(0.35 + 0.65 * (lvl.min(4) as f32 / 4.0));
-                bars.column(x, r.min.y + 1.0, r.min.y + 3.5, col);
-            }
-        }
-        bars.paint(&p);
-    }
-    // Phrase bar (as rekordbox shows phrase analysis): one coloured block per phrase.
-    if let (Some(st), false, true) = (&app.deck.phrases, app.deck.beats.is_empty(), app.prefs.show_phrase_bar) {
-        let y0 = base + 12.5;
-        let beat_t = |b: u16| app.deck.beats.get((b.max(1) - 1) as usize).map(|x| x.time).unwrap_or(dur);
-        for (k, ph) in st.phrases.iter().enumerate() {
-            let t0 = beat_t(ph.beat);
-            let t1 = st.phrases.get(k + 1).map(|n| beat_t(n.beat)).unwrap_or_else(|| beat_t(st.end_beat));
-            let x0 = r.min.x + (t0 / dur) as f32 * r.width();
-            let x1 = r.min.x + (t1 / dur) as f32 * r.width();
-            let col = hex(crate::phrase::color(st.mood, ph.kind));
-            p.rect_filled(Rect::from_min_max(pos2(x0 + 0.5, y0), pos2((x1 - 0.5).max(x0 + 1.0), y0 + 3.0)), 0.0, col);
-        }
-    }
-    // progress frame and minute ticks (nothing at all on an empty deck, as in reference 01)
-    if app.deck.track.is_some() {
-        // The frame: #6B6B6B outside, #515151 inside, half a point each, around a 1 pt gap.
-        let fr = Rect::from_min_max(pos2(r.min.x - 1.0, base + 3.0), pos2(r.max.x, base + 6.0));
-        p.rect_filled(fr, 0.0, gy(0x6B6B6B));
-        p.rect_filled(fr.shrink(0.5), 0.0, gy(0x515151));
-        p.rect_filled(fr.shrink(1.0), 0.0, gy(0x020202));
-        let minute = 60.0 / dur * r.width() as f64;
-        let mut k = 1.0;
-        while k * minute < r.width() as f64 + 0.5 {
-            let x = (r.min.x + (k * minute) as f32 - 0.5).round();
-            p.rect_filled(Rect::from_min_max(pos2(x, base + 8.0), pos2(x + 1.0, base + 10.0)), 0.0, WHITE);
-            k += 1.0;
-        }
-        let x_of = |t: f64| r.min.x + (t / dur) as f32 * r.width();
-        // loops
-        for c in &app.deck.cues {
-            if let Some(e) = c.end.filter(|e| *e > c.start) {
-                p.rect_filled(Rect::from_min_max(pos2(x_of(c.start), r.min.y), pos2(x_of(e).max(x_of(c.start) + 1.0), base)), 0.0, LOOP.gamma_multiply(0.25));
-            }
-        }
-        // memory cues (below) and hot cues (above)
-        for c in &app.deck.cues {
-            let x = x_of(c.start);
-            if c.kind == CueKind::Memory {
-                let col = if c.color > 0 { label_color(c.color) } else { BAR_RED };
-                tri_up(&p, pos2(x, base + 0.5), 5.0, col);
-            } else {
-                let col = hotcue_color(c.color);
-                // A 12 × 11 pt box around the cue line, with a black letter (reference 02).
-                p.line_segment([pos2(x, r.min.y), pos2(x, base)], Stroke::new(1.0_f32, col));
-                let lr = Rect::from_min_size(pos2(x - 5.5, r.min.y), vec2(12.0, 11.0));
-                p.rect_filled(lr, 0.0, col);
-                p.write(lr.center() + vec2(-0.25, 0.0), Align2::CENTER_CENTER, ((b'A' + c.slot as u8) as char).to_string(), FontId::proportional(10.0), Color32::BLACK);
-            }
-        }
-        // playhead: a 1 pt white line from under the letters to 12 pt under the baseline
-        let px = x_of(pos);
-        p.rect_filled(Rect::from_min_max(pos2(px - 0.5, r.min.y + 11.0), pos2(px + 0.5, base + 12.0)), 0.0, WHITE);
-        // cue point: the current-cue triangle, 9.5 pt tall, its apex just above the baseline
-        crate::icons_player::cue_tri(&p, pos2(x_of(app.deck.cue_point), base - 0.5), 9.5, CUE_MARK);
-    }
-    let resp = ui.interact(r.expand2(vec2(0.0, 4.0)), ui.id().with("overview"), Sense::click_and_drag());
-    if (resp.clicked() || resp.dragged()) && app.deck.audio.is_some() {
-        if let Some(pp) = resp.interact_pointer_pos() {
-            // Performance: needle search by rekordbox's rules (Needle Lock, 400 steps).
-            if app.needle_search(((pp.x - r.min.x) / r.width()) as f64) {
-                return;
-            }
-            let t = ((pp.x - r.min.x) / r.width()).clamp(0.0, 1.0) as f64 * dur;
-            app.seek(t);
-            if !app.playing() {
-                app.deck.cue_point = app.quantized(t);
-                app.seek(app.deck.cue_point);
-            }
-        }
     }
 }
 
