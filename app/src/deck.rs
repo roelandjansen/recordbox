@@ -1393,26 +1393,11 @@ impl App {
 
 // ---------------------------------------------------------------------- interface hooks
 
-/// The platter under the pointer (called from `ui_perf::platter_panel` with the platter's
-/// centre and outer radius): pressing it is a touch, dragging around the centre scratches,
-/// letting go over another deck's area makes that deck an instant double of this one.
-/// Draws the hot cue countdown arc.
-pub fn platter_hook(app: &mut App, ui: &mut egui::Ui, n: u8, c: egui::Pos2, radius: f32) {
-    use egui::{vec2, Rect, Sense, Stroke};
-    // Countdown: an arc ahead of the position marker, as long as the way to the next hot cue.
-    if let Some((deg, col)) = app.hot_cue_countdown() {
-        // (From the position mark on, `drawHotCueCountDown`.)
-        let a0 = platter_angle_deg(app.pos(), app.platter_rps() * 60.0).to_radians();
-        let steps = (deg / 6.0).ceil().max(1.0) as usize;
-        let pts: Vec<egui::Pos2> = (0..=steps).map(|i| a0 + (deg.to_radians() * i as f32 / steps as f32)).map(|a| c + vec2(a.cos(), a.sin()) * (radius - 1.5)).collect();
-        ui.painter().add(egui::Shape::line(pts, Stroke::new(2.0_f32, col)));
-    }
-    if app.deck.audio.is_none() {
-        return;
-    }
+/// The platter under the pointer, `resp` (from c_platter.rs, with its centre and outer radius): pressing it is a touch,
+/// dragging around the centre scratches, letting go over another deck's area makes that deck an instant double of this one.
+pub fn platter_jog(app: &mut App, ui: &egui::Ui, n: u8, resp: &egui::Response, c: egui::Pos2, radius: f32) {
     // The ring between the inner disc (where the BPM and tempo buttons are) and the edge.
     let inner = 0.78 * radius;
-    let resp = ui.interact(Rect::from_center_size(c, vec2(radius * 2.0, radius * 2.0)), ui.id().with(("platterjog", n)), Sense::drag());
     let Some(pp) = ui.input(|i| i.pointer.latest_pos()) else { return };
     let now = ui.input(|i| i.time);
     if resp.drag_started() {

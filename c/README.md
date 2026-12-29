@@ -75,6 +75,7 @@ computer, and recovering a change that was cut short. `c_tags.rs` reads the tags
 | `ui/perf_deck.[ch]` | small parts of a deck in PERFORMANCE: the row of its stems, the pads for STEMS, the tabs PAD and GRID |
 | `ui/perf_pads.[ch]` | the pads of a deck in PERFORMANCE: HOT CUE, BEAT JUMP, BEAT LOOP, KEY SHIFT, KEYBOARD, SLICER, ACT. CENSOR, USER and MEMORY CUE, the button for the list of modes, scrolling |
 | `ui/perf_play.[ch]` | the same for PAD FX, SAMPLER and SEQ. CALL |
+| `ui/platter.[ch]` | beside the pads: the box for loops, and the platter with CUE, PLAY and the tempo |
 | `ui/loops.[ch]` | the buttons for a loop, for that row and for the strip of a single player |
 | `ui/player_parts.[ch]` | what the panels of the players have in common: colours and buttons |
 | `ui/grid_icons.[ch]` | the signs of the buttons that change the beats |

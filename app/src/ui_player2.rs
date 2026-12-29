@@ -11,9 +11,9 @@ use crate::c_menu::Items;
 use crate::app::*;
 use crate::player_ext::{beats_text, JUMP_BARS, JUMP_BEATS, LOOP_SIZES};
 use crate::theme::*;
-use crate::ui_player::{draw_detail_at, draw_overview, tip, DetailMode};
+use crate::ui_player::{draw_detail_at, draw_overview, DetailMode};
 use eframe::egui;
-use egui::{pos2, vec2, Pos2, Rect, Sense, Stroke, Ui};
+use egui::{pos2, Rect, Stroke, Ui};
 
 /// Height of the Simple Player row.
 pub const SIMPLE_HEIGHT: f32 = 59.0;
@@ -195,33 +195,6 @@ pub fn drop_to_load(app: &mut App, ui: &mut Ui, rect: Rect) {
 }
 
 // ---------------------------------------------------------------------- transport pieces
-
-/// CUE and PLAY/PAUSE as round buttons of radius `rad` (18.5 pt in the 1 Player layout).
-/// `keys`: this deck is the one the keyboard operates.
-pub(crate) fn cue_play(app: &mut App, ui: &mut Ui, cue_c: Pos2, play_c: Pos2, rad: f32, keys: bool) {
-    let p = ui.painter().clone();
-    let loaded = app.deck.track.is_some();
-    let playing = app.playing();
-    let size = vec2(rad * 2.0 + 5.0, rad * 2.0 + 5.0);
-    let cr = ui.interact(Rect::from_center_size(cue_c, size), ui.id().with("cuebtn"), Sense::click_and_drag());
-    let cue_lit = loaded && (!playing || app.deck.cue_preview);
-    // The same button faces as the 1 Player layout, scaled to this layout's size.
-    let dia = rad * 2.0 + 3.0;
-    crate::ui_feel::round_face(&p, cue_c, dia, cue_lit, loaded, &cr, true);
-    if crate::ui_player::press_fired(ui, &cr) && !app.deck.cue_preview {
-        app.cue_down();
-    }
-    let cue_key_held = keys && app.prefs.key_for("cue").map(|k| ui.input(|i| i.key_down(k))).unwrap_or(false);
-    if !cr.is_pointer_button_down_on() && app.deck.cue_preview && !cue_key_held && !app.deck.x.wave_cue_held {
-        app.cue_up();
-    }
-    let _ = tip(cr, app, "Set a Cue point if you click during pause. \nMove to the Cue point if you click during playback.");
-    let pr = ui.interact(Rect::from_center_size(play_c, size), ui.id().with("playbtn"), Sense::click());
-    crate::ui_feel::round_face(&p, play_c, dia, playing, true, &pr, false);
-    if tip(pr, app, "Play/Pause").clicked() {
-        app.play_pause_synced();
-    }
-}
 
 // ---------------------------------------------------------------------- 2 Players / Dual Player
 
