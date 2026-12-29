@@ -81,12 +81,12 @@ static bool trim(const struct strip *s)
 	bool changed;
 
 	if (s->d->gain_shows) {
-		changed = player_knob(s->v, s->first + MIXER_GAIN, at, s->m->gain_rest, orange, &gain) && s->d->loaded;
+		changed = player_knob(s->v, s->first + MIXER_GAIN, at, s->m->gain_rest, COLOR_NONE, orange, &gain) && s->d->loaded;
 		if (changed)
 			s->d->gain = gain;
 		player_write(s->v, below, PANEL_FONT_BOLD, 8, orange, "A-GAIN", 6);
 	} else {
-		changed = player_knob(s->v, s->first + MIXER_TRIM, at, 0.5f, white(s), &s->d->trim);
+		changed = player_knob(s->v, s->first + MIXER_TRIM, at, 0.5f, COLOR_NONE, white(s), &s->d->trim);
 		label(s, below, 10, white(s), "TRIM");
 	}
 	if (panel_react(s->v->p, name, player_around(below, 36, 10), REACT_CLICK).clicked) {
@@ -112,7 +112,7 @@ static bool knobs(const struct strip *s)
 		const struct point below = { at.x, at.y + s->y->label };
 		const bool zero = s->d->knobs[i] < ZERO;
 
-		changed |= player_knob(s->v, s->first + MIXER_KNOB + i, at, 0.5f, stem ? color_rgb(colors[i]) : white(s), &s->d->knobs[i]);
+		changed |= player_knob(s->v, s->first + MIXER_KNOB + i, at, 0.5f, COLOR_NONE, stem ? color_rgb(colors[i]) : white(s), &s->d->knobs[i]);
 		if (panel_react(s->v->p, name, player_around(below, 40, 10), REACT_CLICK).clicked) {
 			s->d->knobs[i] = zero ? 0.5f : 0;
 			changed = true;

@@ -315,22 +315,24 @@ pub fn knob_dy(ui: &Ui, resp: &Response) -> f32 {
 /// fader in points; `along` is the pointer's coordinate along it (y up = larger value: pass
 /// -y). Returns None when the plain absolute rule should be used (no Shift, or Off).
 pub fn fader_fine(ui: &Ui, resp: &Response, value: f32, travel: f32, along: f32) -> Option<f32> {
-    if !motion::extras() {
-        return None;
-    }
+    motion::extras().then(|| small_steps(ui, resp, value, travel, along)).flatten()
+}
+
+fn small_steps(ui: &Ui, resp: &Response, value: f32, travel: f32, along: f32) -> Option<f32> {
     let key = resp.id.with("feel_fine");
     let shift = ui.input(|i| i.modifiers.shift);
     let held = resp.is_pointer_button_down_on() || resp.dragged();
+    let small = |(v0, a0): (f32, f32)| (v0 + (along - a0) / travel.max(1.0) * 0.1).clamp(0.0, 1.0);
     if !held {
-        ui.data_mut(|d| d.remove::<(f32, f32)>(key));
-        return None;
+        // It was let go just now, and stays where the last small step put it.
+        let from = ui.data_mut(|d| d.remove_temp::<(f32, f32)>(key));
+        return from.filter(|_| shift).map(small);
     }
     if !shift {
         ui.data_mut(|d| d.remove::<(f32, f32)>(key));
         return None;
     }
-    let (v0, a0) = ui.data_mut(|d| *d.get_temp_mut_or_insert_with(key, || (value, along)));
-    Some((v0 + (along - a0) / travel.max(1.0) * 0.1).clamp(0.0, 1.0))
+    Some(small(ui.data_mut(|d| *d.get_temp_mut_or_insert_with(key, || (value, along)))))
 }
 
 /// For the controls of C, see c/ui/panel.h.
@@ -1726,5 +1728,32 @@ mod tests {
         assert_eq!(key_role("Cancel"), Some(KeyRole::Escape));
         assert_eq!(key_role("No"), Some(KeyRole::Escape));
         assert_eq!(key_role("Delete"), None);
+    }
+
+    /// With Shift a fader goes a tenth as far as the mouse, and it stays there when it is let go.
+    #[test]
+    fn small_steps_stay() {
+        let ctx = egui::Context::default();
+        crate::theme::apply(&ctx);
+        let mut value = 0.5;
+        let mut show = |x: f32, pressed: Option<bool>| {
+            let modifiers = egui::Modifiers::SHIFT;
+            let mut events = vec![egui::Event::PointerMoved(pos2(x, 20.0))];
+            events.extend(pressed.map(|pressed| egui::Event::PointerButton { pos: pos2(x, 20.0), button: egui::PointerButton::Primary, pressed, modifiers }));
+            let _ = ctx.run(egui::RawInput { events, modifiers, ..Default::default() }, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let r = Rect::from_min_size(pos2(10.0, 10.0), vec2(100.0, 20.0));
+                    let fader = ui.interact(r, Id::new("fader"), egui::Sense::click_and_drag());
+                    if let Some(at) = crate::ui_kit::slider_pos(ui, &fader, r) {
+                        value = small_steps(ui, &fader, value, 100.0, at.x).unwrap_or((at.x - 10.0) / 100.0);
+                    }
+                });
+            });
+            value
+        };
+        for (x, pressed, wanted) in [(60.0, None, 0.5), (60.0, Some(true), 0.5), (70.0, None, 0.51), (100.0, None, 0.54), (100.0, Some(false), 0.54), (100.0, None, 0.54)] {
+            let now = show(x, pressed);
+            assert!((now - wanted).abs() < 1e-4, "{x} {pressed:?}: {now}, not {wanted}");
+        }
     }
 }

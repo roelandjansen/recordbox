@@ -40,6 +40,7 @@ struct panel_use {
 	bool dragged;
 	bool let_go;			// it was dragged until now
 	bool fine;			// Shift is held: what is turned or pushed goes a tenth as far
+	bool with_key;			// Shift, Ctrl or Alt is held
 	bool has_at;			// something was done with it, at this place
 	struct point at;
 	struct point moved;		// while it is dragged: since the last picture

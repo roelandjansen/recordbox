@@ -335,3 +335,10 @@ void mark_gain(const struct paint *p, struct point at, float angle, bool lit)
 		round_line(p, at, 8.75f, -90, up, (int)fmaxf(ceilf(fabsf(angle) / 4), 2), 2.5f, color_rgb(0x1473eb));
 	paint_straight(p, from(at, x * 4.5f, y * 4.5f), from(at, x * 10, y * 10), 2, color_rgb(lit ? 0xffffff : 0xc8c8c8));
 }
+
+void mark_headphones(const struct paint *p, struct point at, struct color color)
+{
+	round_line(p, from(at, 0, 2), 7.5f, 180, 360, 16, 1.8f, color);
+	paint_rect(p, box(at, -9, 1.5f, 3.5f, 7), 1, color);
+	paint_rect(p, box(at, 5.5f, 1.5f, 3.5f, 7), 1, color);
+}

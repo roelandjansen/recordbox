@@ -102,3 +102,6 @@ void mark_both(const struct paint *p, struct point at, bool on);
 
 // The knob of A-GAIN, 20 across. `angle`: of its pointer, in degrees from straight up. `lit`: it does something.
 void mark_gain(const struct paint *p, struct point at, float angle, bool lit);
+
+// Headphones, 18 x 16.
+void mark_headphones(const struct paint *p, struct point at, struct color color);

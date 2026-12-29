@@ -99,5 +99,5 @@ void player_zoom(struct player_view *v, uint32_t first, struct rect back, float 
 //
 
 // 20 across; it is dragged up and down, all of its way in 150 points. The value is from 0 to 1, and `rest` after a double
-// click. Returns whether the user changed it.
-bool player_knob(struct player_view *v, uint32_t id, struct point at, float rest, struct color pointer, float *value);
+// click. `fill`: of its ring up to the pointer; COLOR_NONE: as the rest. Returns whether the user changed it.
+bool player_knob(struct player_view *v, uint32_t id, struct point at, float rest, struct color fill, struct color pointer, float *value);
