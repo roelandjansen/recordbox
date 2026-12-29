@@ -60,23 +60,10 @@ static void zoom(struct player_view *v)
 // The line of texts
 //
 
-// One that is too long is whole in its tip.
-static void text(struct player_view *v, uint32_t id, const struct panel_text *style, struct point at, float right, struct title_text t)
-{
-	const struct rect r = { at.x, at.y - 9, right, at.y + 9 };
-
-	if (!t.length || r.x1 <= r.x0)
-		return;
-	if (panel_write_in(v->p, style, r, t.s, t.length)) {
-		panel_react(v->p, id, r, 0);
-		panel_tip(v->p, id, t.s, t.length);
-	}
-}
-
 // The tenths are smaller, on the same line.
 static void time_text(struct player_view *v, float x, const char *sign, double seconds, struct color c)
 {
-	const long long tenths = seconds > 0 ? (long long)floor(seconds * 10) : 0;
+	const long long tenths = player_tenths(seconds);
 	const struct panel_text big = { PANEL_FONT, 15, c };
 	const struct panel_text small = { PANEL_FONT, 11.5f, c };
 	const float y = 9.9f;
@@ -106,8 +93,8 @@ static void texts(struct player_view *v, const struct title *t)
 		const struct panel_text bold = { PANEL_FONT_BOLD, 16.2f, white };
 		const struct panel_text plain = { PANEL_FONT, 12.25f, gray };
 
-		text(v, TITLE_NAME, &bold, below(v, across(v, 156.5f), 11.8f), artist - 8, t->name);
-		text(v, TITLE_ARTIST, &plain, below(v, artist + 16.5f, 11.2f), time - 8, t->artist);
+		player_long(v, TITLE_NAME, &bold, below(v, across(v, 156.5f), 11.8f), artist - 8, t->name.s, t->name.length);
+		player_long(v, TITLE_ARTIST, &plain, below(v, artist + 16.5f, 11.2f), time - 8, t->artist.s, t->artist.length);
 	}
 	for (int i = 0; i < 4; i++) {
 		const float x = floorf(lines[i]);
@@ -127,60 +114,13 @@ static void texts(struct player_view *v, const struct title *t)
 	player_write(v, below(v, across(v, 1263), 10.7f), PANEL_FONT, 13, white, bpm, strlen(bpm));
 }
 
-//
-// The artwork
-//
-
-// A disc with soft edges, and its hub.
-static void no_track(struct player_view *v, struct rect r)
-{
-	static const struct {
-		float radius;
-		uint32_t dark;
-	} rings[] = { { 21.5f, 0x141414 }, { 21, 0x181818 }, { 20.5f, 0x1d1d1d }, { 19.5f, 0x1e1e1e }, { 6.5f, 0x191919 }, { 6, 0x141414 }, { 5.5f, 0x0f0f0f } };
-	struct paint paint;
-
-	panel_rect(v->p, r, player_gray(v, 0x0f0f0f));
-	paint = panel_paint(v->p);
-	for (int i = 0; i < 7; i++) {
-		const uint32_t light = rings[i].radius > 10 ? 0xf0f0f0 : 0xffffff;
-
-		paint_circle(&paint, player_middle(r), rings[i].radius, color_rgb(v->p->light ? light : rings[i].dark));
-	}
-}
-
-// It keeps its shape.
-static void artwork(struct player_view *v, const struct title *t)
-{
-	const struct point at = below(v, across(v, 95), 11);
-	const struct rect r = { at.x, at.y, at.x + 48, at.y + 48 };
-	const struct point size = t->artwork_size;
-
-	if (!t->loaded) {
-		no_track(v, r);
-		return;
-	}
-	if (t->artwork && size.x > 0 && size.y > 0) {
-		const float k = fminf(48 / size.x, 48 / size.y);
-
-		panel_photo(v->p, t->artwork, player_around(player_middle(r), size.x * k, size.y * k), t->artwork_tint);
-	} else {
-		struct paint paint;
-
-		panel_rect(v->p, r, player_gray(v, 0x141414));
-		paint = panel_paint(v->p);
-		mark_note(&paint, player_middle(r), player_color(v, THEME_OFF));
-	}
-	player_react(v, TITLE_ARTWORK, r);
-	player_tip(v, TITLE_ARTWORK, "Artwork:\nClick it to unload the track.");
-}
-
 uint32_t title_show(struct panel *p, struct rect r, const struct title *t)
 {
 	struct player_view v = { p, r, t->tips, TITLE_NOTHING };
+	const struct point art = below(&v, across(&v, 95), 11);
 
 	zoom(&v);
 	texts(&v, t);
-	artwork(&v, t);
+	player_artwork(&v, TITLE_ARTWORK, (struct rect){ art.x, art.y, art.x + 48, art.y + 48 }, t->loaded, &(struct player_photo){ t->artwork, t->artwork_size, t->artwork_tint });
 	return v.clicked;
 }

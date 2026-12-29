@@ -61,3 +61,22 @@ void player_toggle(struct player_view *v, uint32_t id, struct rect r, bool on, c
 void player_cue(const struct player_view *v, struct point at, float size, bool lit, bool loaded, float hover, float press);
 
 void player_play(const struct player_view *v, struct point at, float size, bool playing, float hover, float press);
+
+//
+// What is known of a track
+//
+
+// For how a time is written; a time before the start is 0.
+long long player_tenths(double seconds);
+
+// In one line from `at`, which is the middle of its left, to `right`. One that is too long is whole in its tip.
+void player_long(const struct player_view *v, uint32_t id, const struct panel_text *style, struct point at, float right, const char *s, size_t length);
+
+struct player_photo {
+	uint32_t picture;		// 0: none
+	struct point size;
+	struct color tint;
+};
+
+// It keeps its shape. A click is for unloading the track; without one it is a disc and no control.
+void player_artwork(struct player_view *v, uint32_t id, struct rect r, bool loaded, const struct player_photo *photo);

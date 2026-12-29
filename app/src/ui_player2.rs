@@ -440,7 +440,6 @@ fn deck_rows(app: &mut App, ui: &mut Ui, g: &TwoGeom, rows: &DeckRows, n: u8, is
     let (mx0, mx1) = (g.mx0, g.mx1);
     let pos = crate::ui_feel::shown_pos(app);
     let loaded = app.deck.track.is_some();
-    let track = app.deck.track.and_then(|id| app.track(id)).cloned();
     let mut jumped = None;
 
     // ---- transport column: CUE and PLAY (and, in Dual Player, beat jump)
@@ -512,83 +511,9 @@ fn deck_rows(app: &mut App, ui: &mut Ui, g: &TwoGeom, rows: &DeckRows, n: u8, is
         }
     }
 
-    // ---- title block: artwork, title, artist; time, key, BPM; BEAT SYNC / MASTER
-    let y0 = t + rows.title;
-    artwork(app, ui, Rect::from_min_size(pos2(mx0 + 5.0, y0), vec2(36.0, 36.0)), &track);
-    let shift = if g.dual { 84.0 } else { 0.0 };
-    let (d1, d2, d3) = (mx1 - 372.5 - shift, mx1 - 231.5 - shift, mx1 - 175.5 - shift);
-    if let Some(tr) = &track {
-        let clip = p.with_clip_rect(Rect::from_min_max(pos2(mx0 + 49.0, y0 - 4.0), pos2(d1 - 8.0, y0 + 38.0)));
-        clip.write(pos2(mx0 + 49.5, y0 + 8.3), Align2::LEFT_CENTER, tr.display_title(), caps(16.2), WHITE.c());
-        clip.write(pos2(mx0 + 49.5, y0 + 28.7), Align2::LEFT_CENTER, &tr.artist, FontId::proportional(12.25), crate::ui_player::HDR_GREY.c());
-    }
-    let ty = y0 + 28.0;
-    for x in [d1, d2, d3] {
-        p.rect_filled(Rect::from_min_max(pos2(x.floor(), y0 + 21.0), pos2(x.floor() + 1.0, y0 + 36.0)), 0.0, OFF);
-    }
-    // Remaining and elapsed time; a click switches which one is bright.
-    {
-        let remain = (app.deck.duration - pos).max(0.0);
-        let (dim_t, bright_t) = if loaded { (crate::ui_player::HDR_GREY.c(), WHITE.c()) } else { (gy(0x323232), gy(0x323232)) };
-        let (c1, c2) = if app.prefs.time_remain { (bright_t, dim_t) } else { (dim_t, bright_t) };
-        let (big, small) = split_time(if loaded { remain } else { 0.0 });
-        p.write(pos2(d1 + 22.0, ty), Align2::LEFT_CENTER, format!("-{big}.{small}"), FontId::proportional(12.0), c1);
-        let (big2, small2) = split_time(if loaded { pos } else { 0.0 });
-        p.write(pos2(d1 + 79.5, ty), Align2::LEFT_CENTER, format!("{big2}.{small2}"), FontId::proportional(12.0), c2);
-        let hit = ui.interact(Rect::from_min_max(pos2(d1 + 4.0, y0 + 19.0), pos2(d2 - 4.0, y0 + 38.0)), ui.id().with("timesw"), Sense::click());
-        if tip(hit, app, "Switch Time/Remain").clicked() {
-            app.prefs.time_remain = !app.prefs.time_remain;
-        }
-    }
-    if loaded {
-        p.write(pos2((d2 + d3) / 2.0, ty), Align2::CENTER_CENTER, app.result_key_label(), FontId::proportional(12.0), WHITE.c());
-        let b = app.effective_bpm();
-        p.write(pos2(d3 + 38.5, ty), Align2::CENTER_CENTER, if b > 0.0 { format!("{b:.2}") } else { "--.--".into() }, FontId::proportional(12.0), WHITE.c());
-    }
-    let is_master = app.px.master == n;
-    let sync_on = app.deck.x.beat_sync;
-    let top_btn = |x: f32, row: f32| Rect::from_min_size(pos2(mx1 - x, y0 + row), vec2(70.0, 16.0));
-    if tip(row_button(ui, top_btn(75.0, 0.0), "beatsync", "BEAT SYNC", sync_on, true), app, "On/Off Sync.").clicked() {
-        app.toggle_beat_sync();
-    }
-    {
-        // MASTER: outlined; blue while this deck is the master.
-        let r = top_btn(75.0, 20.0);
-        let resp = ui.interact(r, ui.id().with("master"), Sense::click());
-        p.rect_filled(r, 2.0, crate::ui_feel::hl(&resp, BG.c(), gy(0x1A1A1A)));
-        p.rect_stroke(r, 2.0, Stroke::new(1.0_f32, if is_master { BLUE } else { OFF }), egui::StrokeKind::Inside);
-        p.write(r.center(), Align2::CENTER_CENTER, "MASTER", caps(8.8), WHITE.c());
-        if tip(resp, app, "Click here to set this deck as a master for Sync.").clicked() {
-            app.set_master();
-        }
-    }
-    if g.dual {
-        if tip(row_button(ui, top_btn(159.0, 0.0), "keysync", "KEY SYNC", app.deck.x.key_sync, true), app, "On/Off Key Sync.").clicked() {
-            app.toggle_key_sync();
-        }
-        // Key shift: ‹ key ±n ›
-        let col = if loaded { WHITE.c() } else { gy(0x3C3C3C) };
-        let lr = Rect::from_center_size(pos2(mx1 - 154.0, ty), vec2(14.0, 16.0));
-        let rr = Rect::from_center_size(pos2(mx1 - 94.0, ty), vec2(14.0, 16.0));
-        let lresp = ui.interact(lr, ui.id().with("keydn"), Sense::click());
-        let rresp = ui.interact(rr, ui.id().with("keyup"), Sense::click());
-        crate::icons_player::chevron_left(&p, lr.center(), 1.0, col);
-        crate::icons_player::chevron_right(&p, rr.center(), 1.0, col);
-        if tip(lresp, app, "Key Shift:\nLower the key by a semitone.").clicked() {
-            app.key_shift_step(-1);
-        }
-        if tip(rresp, app, "Key Shift:\nRaise the key by a semitone.").clicked() {
-            app.key_shift_step(1);
-        }
-        if loaded {
-            p.write(pos2(mx1 - 136.5, ty), Align2::CENTER_CENTER, app.result_key_label(), bold(10.5), WHITE.c());
-            p.write(pos2(mx1 - 109.0, ty), Align2::CENTER_CENTER, crate::player_ext::shift_text(app.deck.x.key_shift), bold(10.5), WHITE.c());
-            let mid = ui.interact(Rect::from_min_max(pos2(mx1 - 146.0, ty - 8.0), pos2(mx1 - 101.0, ty + 8.0)), ui.id().with("keyreset"), Sense::click());
-            if tip(mid, app, "Key Reset:\nDouble click here to reset the key.").double_clicked() {
-                app.key_reset();
-            }
-        }
-    }
+    // ---- the texts, BEAT SYNC and MASTER
+    let title = Rect::from_min_max(pos2(mx0, t + rows.title), pos2(mx1, t + rows.title + 38.0));
+    crate::c_deck_title::show(app, ui, title, n, g.dual, pos);
 
     // ---- overview
     let ov = Rect::from_min_max(pos2(mx0 + 11.5, t + rows.overview), pos2(mx1 - 9.0, t + rows.overview + 33.0));

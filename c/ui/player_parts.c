@@ -1,5 +1,6 @@
 #include "player_parts.h"
 
+#include <math.h>
 #include <string.h>
 
 #include "marks.h"
@@ -140,4 +141,63 @@ void player_play(const struct player_view *v, struct point at, float size, bool 
 		mark_pause(&paint, at, k, player_color(v, THEME_WHITE));
 	else
 		mark_play(&paint, (struct point){ at.x + 0.4f, at.y }, k, player_gray(v, 0x646464));
+}
+
+long long player_tenths(double seconds)
+{
+	return seconds > 0 ? (long long)floor(seconds * 10) : 0;
+}
+
+void player_long(const struct player_view *v, uint32_t id, const struct panel_text *style, struct point at, float right, const char *s, size_t length)
+{
+	const struct rect r = { at.x, at.y - 9, right, at.y + 9 };
+
+	if (!length || r.x1 <= r.x0)
+		return;
+	if (panel_write_in(v->p, style, r, s, length)) {
+		panel_react(v->p, id, r, 0);
+		panel_tip(v->p, id, s, length);
+	}
+}
+
+// A disc with soft edges, and its hub.
+static void no_track(const struct player_view *v, struct rect r)
+{
+	static const struct {
+		float radius;
+		uint32_t dark;
+	} rings[] = { { 21.5f, 0x141414 }, { 21, 0x181818 }, { 20.5f, 0x1d1d1d }, { 19.5f, 0x1e1e1e }, { 6.5f, 0x191919 }, { 6, 0x141414 }, { 5.5f, 0x0f0f0f } };
+	const float k = (r.y1 - r.y0) / 48;
+	struct paint paint;
+
+	panel_rect(v->p, r, player_gray(v, 0x0f0f0f));
+	paint = panel_paint(v->p);
+	for (int i = 0; i < 7; i++) {
+		const uint32_t light = rings[i].radius > 10 ? 0xf0f0f0 : 0xffffff;
+
+		paint_circle(&paint, player_middle(r), rings[i].radius * k, color_rgb(v->p->light ? light : rings[i].dark));
+	}
+}
+
+void player_artwork(struct player_view *v, uint32_t id, struct rect r, bool loaded, const struct player_photo *photo)
+{
+	const struct point size = photo->size;
+
+	if (!loaded) {
+		no_track(v, r);
+		return;
+	}
+	if (photo->picture && size.x > 0 && size.y > 0) {
+		const float k = fminf((r.x1 - r.x0) / size.x, (r.y1 - r.y0) / size.y);
+
+		panel_photo(v->p, photo->picture, player_around(player_middle(r), size.x * k, size.y * k), photo->tint);
+	} else {
+		struct paint paint;
+
+		panel_rect(v->p, r, player_gray(v, 0x141414));
+		paint = panel_paint(v->p);
+		mark_note(&paint, player_middle(r), player_color(v, THEME_OFF));
+	}
+	player_react(v, id, r);
+	player_tip(v, id, "Artwork:\nClick it to unload the track.");
 }
