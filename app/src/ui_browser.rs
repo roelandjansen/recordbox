@@ -8,6 +8,7 @@ use eframe::egui;
 use crate::c_menu::{Items, RightMenu};
 use crate::app::*;
 pub(crate) use crate::c_tree::{collection_row, tree_row, TreeIcon};
+use crate::c_list_title;
 use crate::c_table;
 use crate::c_text::Texts;
 use crate::model::*;
@@ -286,7 +287,6 @@ pub(crate) fn list_for_view(app: &mut App, lui: &mut Ui) {
     }
 }
 
-type IconFn = fn(&egui::Painter, Rect, Color32);
 
 /// Text size of tree rows.
 pub const TREE_FONT: f32 = 10.5;
@@ -857,32 +857,10 @@ fn explorer_list(app: &mut App, ui: &mut Ui, dir: &str) {
 fn device_list(app: &mut App, ui: &mut Ui, root: &str, node: Option<u32>, history: Option<u32>) {
     if root.is_empty() {
         // The "Devices" / "Histories" item itself: an empty list, as in the original.
-        // Reference 05: the usual title bar (title, divider, the view-mode icons greyed out).
         let r = ui.max_rect();
-        // The bar is the first 26 pt; the four tiles keep their places with #2E2E2E borders
-        // (the lit one a dim blue) and #616161 glyphs; the column-menu tile stays in the right
-        // strip; an idle horizontal scroll bar lies along the bottom.
-        let bar = Rect::from_min_max(r.min, pos2(r.max.x, r.min.y + 26.0));
-        let p = ui.painter().clone();
-        p.rect_filled(bar, 0.0, BG2);
-        p.write(pos2(bar.min.x + 10.0, bar.center().y), Align2::LEFT_CENTER, if history.is_some() { "Histories" } else { "Devices" }, rb(TITLE_FONT), WHITE.c());
-        p.rect_filled(Rect::from_min_max(pos2(bar.min.x + 340.0, bar.min.y), pos2(bar.min.x + 341.0, bar.max.y)), 0.0, BG);
-        let with_art = app.prefs.columns.contains(&Col::Artwork);
-        let icons: [(f32, IconFn, bool); 4] = [
-            (396.0, crate::icons_src::bullet_rows4, with_art && !app.prefs.artwork_full),
-            (358.0, crate::icons_src::bullet_rows, with_art && app.prefs.artwork_full),
-            (299.0, crate::icons_src::columns3, app.prefs.column_browser),
-            (261.0, crate::icons_src::side_pane, app.prefs.sub_browser),
-        ];
-        for (dx, draw, on) in icons {
-            let vr = Rect::from_center_size(pos2(bar.max.x - dx, bar.center().y), vec2(18.0, 18.0));
-            p.rect_stroke(vr, 1.5, Stroke::new(1.0_f32, if on { hex(0x1B385B) } else { gy(0x2E2E2E) }), egui::StrokeKind::Inside);
-            draw(&p, vr, gy(0x616161));
-        }
-        let wide = p.with_clip_rect(ui.ctx().screen_rect());
-        let cmr = Rect::from_center_size(pos2(ui.ctx().screen_rect().max.x - 12.5, bar.min.y + 14.0), vec2(18.0, 18.0));
-        wide.rect_filled(cmr, 2.0, BTN);
-        crate::icons_src::bullet_rows(&wide, cmr, WHITE.c());
+        c_list_title::idle(app, ui, r, if history.is_some() { "Histories" } else { "Devices" });
+        // An idle horizontal scroll bar lies along the bottom.
+        let p = ui.painter();
         p.rect_filled(Rect::from_min_max(pos2(r.min.x, r.max.y - 10.0), pos2(r.min.x + 1121.0_f32.min(r.width() - 113.0), r.max.y - 2.0)), 0.0, SCROLL);
         return;
     }
@@ -1014,151 +992,7 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
         app.rebuild_list();
     }
     let r = ui.max_rect();
-    // Title bar: the first 26 pt of the list. References 08/10/11/13/14: the title area is
-    // 340 pt wide with a 1 pt divider after it; PLAYER A starts 49 pt further, the four
-    // view-mode tiles follow (the group is 253 pt wide), then 20 pt on the search box, which
-    // ends 20 pt from the list's edge and is up to 212 pt wide. With less room the group moves
-    // left, then the search box narrows to 98 pt, then the title area narrows to 125 pt.
-    // The sub-browser's bar has two tiles and a 183 pt search box ending 24 pt from the edge.
-    let bar = Rect::from_min_max(r.min, pos2(r.max.x, r.min.y + 26.0));
-    let p = ui.painter().with_clip_rect(bar.intersect(ui.clip_rect()));
-    p.rect_filled(bar, 0.0, BG2);
-    let in_sub = app.ext.in_sub;
-    let rx = bar.max.x;
-    let (lead, group, tail, smin, smax) = if in_sub { (36.0, 55.5, 24.0, 183.0, 216.0) } else { (49.0, 253.0, 20.0, 98.0, 212.0) };
-    let title_w = (bar.width() - (lead + group + 20.0 + smin + tail)).clamp(125.0, 340.0);
-    let search_w = (bar.width() - title_w - lead - group - 20.0 - tail).clamp(smin, smax);
-    let gx = if search_w >= smax { rx - tail - smax - 20.0 - group } else { bar.min.x + title_w + lead };
-    let path_menu = !in_sub && matches!(app.view, View::Playlist(_));
-    let title_clip = Rect::from_min_max(bar.min, pos2(bar.min.x + title_w - if path_menu { 71.0 } else if in_sub { 22.0 } else { 6.0 }, bar.max.y));
-    p.with_clip_rect(title_clip.intersect(ui.clip_rect())).write(pos2(bar.min.x + 10.0, bar.center().y), Align2::LEFT_CENTER, format!("{} ({} Tracks)", view_title(app), app.list.len()), rb(TITLE_FONT), WHITE.c());
-    p.rect_filled(Rect::from_min_max(pos2(bar.min.x + title_w, bar.min.y), pos2(bar.min.x + title_w + 1.0, bar.max.y)), 0.0, BG);
-    if path_menu {
-        // Skin brws_list_pathsystem_pulldown (10 x 16, #646464): the folders the playlist is in.
-        let ar = Rect::from_center_size(pos2(bar.min.x + title_w - 51.0, bar.center().y), vec2(10.0, 16.0));
-        let aresp = ui.interact(ar.expand(4.0), ui.id().with("path_pulldown"), Sense::click());
-        crate::icons_src::path_pulldown(&p, ar, crate::ui_feel::hl(&aresp, OFF.c(), DIM.c()));
-        dropdown(ui, &aresp, "path_pulldown_menu", |ui| crate::ui_browser_ext::path_menu(app, ui));
-    }
-    let _two = app.two_players();
-    if !in_sub {
-        // Traffic Light (traffic.rs): a 16 pt high #282828 box 80 pt wide. Its first 63.5 pt
-        // switch the feature on and off and name the target; the last 16 pt are a separate
-        // pull-down part that picks the target.
-        let pa = Rect::from_min_max(pos2(gx, bar.min.y + 5.0), pos2(gx + 80.0, bar.min.y + 21.0));
-        let on = app.prefs.traffic.on;
-        let target = app.traffic_target();
-        let (label, tip_target) = crate::traffic::target_label(target);
-        let left = Rect::from_min_max(pa.min, pos2(pa.max.x - 16.5, pa.max.y));
-        let right = Rect::from_min_max(pos2(pa.max.x - 16.0, pa.min.y), pa.max);
-        crate::traffic::paint_button(&p, left, right, on);
-        p.write(pos2(pa.min.x + 7.0, pa.center().y), Align2::LEFT_CENTER, label, rb_bold(9.75), WHITE.c());
-        {
-            let c = pos2(pa.max.x - 8.0, pa.center().y + 0.5);
-            p.add(egui::Shape::line(vec![c + vec2(-3.6, -1.8), c + vec2(0.0, 1.8), c + vec2(3.6, -1.8)], Stroke::new(1.0_f32, WHITE)));
-        }
-        let tl = ui.interact(left.intersect(bar), ui.id().with("traffic_on"), Sense::click());
-        let tl = if app.prefs.tooltips { tl.tip(format!("{tip_target}\n{}", crate::traffic::TIP_ENABLE)) } else { tl };
-        if tl.clicked() {
-            app.prefs.traffic.on = !on;
-            app.save_prefs();
-        }
-        let par = ui.interact(right.intersect(bar), ui.id().with("playera"), Sense::click());
-        let par = if app.prefs.tooltips { par.tip(crate::traffic::TIP_TARGET) } else { par };
-        dropdown(ui, &par, "playera_menu", |ui| {
-            for t in app.traffic_targets() {
-                if ui.item_on(t == target, crate::traffic::target_label(t).0).clicked() {
-                    app.set_traffic_target(t);
-                    crate::c_list::close(ui.ctx());
-                }
-            }
-        });
-    }
-    // View-mode icons: track list with artwork, track list without artwork, column browser and
-    // sub-browser.
-    let with_art = app.prefs.columns.contains(&Col::Artwork);
-    let vic: [(f32, IconFn, Option<bool>, &str); 4] = [
-        (if in_sub { 9.0 } else { 109.0 }, crate::icons_src::bullet_rows4, Some(with_art && !app.prefs.artwork_full), "Show the upper part of the artwork."),
-        (if in_sub { 46.5 } else { 147.0 }, crate::icons_src::bullet_rows, Some(with_art && app.prefs.artwork_full), "Show the entire artwork."),
-        (206.0, crate::icons_src::columns3, Some(app.prefs.column_browser), "Column browser"),
-        (244.0, crate::icons_src::side_pane, Some(app.prefs.sub_browser), "Display sub-browser window."),
-    ];
-    for (i, (dx, draw, on, tipt)) in vic.into_iter().enumerate().take(if in_sub { 2 } else { 4 }) {
-        // Skins artworkPart / artworkAll / subBrowse: 18 pt tiles, 1.5 pt corners, a 1 pt
-        // border that is #646464, or blue when lit; the glyph stays white.
-        let vr = Rect::from_center_size(pos2(gx + dx, bar.center().y), vec2(18.0, 18.0));
-        if vr.max.x > bar.max.x {
-            continue;
-        }
-        let resp = ui.interact(vr, ui.id().with(("viewmode", i)), if on.is_some() { Sense::click() } else { Sense::hover() });
-        p.rect_stroke(vr, 1.5, Stroke::new(1.0_f32, if on == Some(true) { TILE_ON.c() } else { crate::ui_feel::hl(&resp, OFF.c(), gy(0x8C8C8C)) }), egui::StrokeKind::Inside);
-        draw(&p, vr, WHITE.c());
-        let resp = if app.prefs.tooltips || on.is_none() { resp.tip(tipt) } else { resp };
-        if resp.clicked() && i == 3 {
-            crate::ui_browser_ext::set_right_panel(app, if app.prefs.sub_browser { 0 } else { 5 });
-        } else if resp.clicked() && i == 2 {
-            app.prefs.column_browser = !app.prefs.column_browser;
-            app.colbrowse = Default::default();
-            app.list_dirty = true;
-            app.save_prefs();
-        } else if resp.clicked() && i < 2 {
-            // The lit mode again hides the Artwork column; the other one shows it that way.
-            if on == Some(true) {
-                app.prefs.columns.retain(|c| *c != Col::Artwork);
-            } else {
-                if !with_art {
-                    let at = app.prefs.columns.iter().position(|c| *c == Col::Title).unwrap_or(0);
-                    app.prefs.columns.insert(at, Col::Artwork);
-                }
-                app.prefs.artwork_full = i == 1;
-            }
-            app.save_prefs();
-        }
-    }
-    // search box
-    let sx0 = gx + group + 20.0;
-    let sr = Rect::from_min_max(pos2(sx0, bar.min.y + 1.0), pos2((sx0 + search_w).min(bar.max.x), bar.max.y - 1.0));
-    let sr = if sr.width() < 40.0 { Rect::from_min_size(pos2(bar.max.x + 50.0, bar.min.y + 1.0), vec2(60.0, 24.0)) } else { sr };
-    p.rect_filled(sr, 0.0, BG);
-    // Skin searchSelect: a 25 x 14 pt magnifier with its scope triangle, #646464.
-    crate::icons_src::search_select(&p, Rect::from_min_size(pos2(sr.min.x + 9.0, sr.min.y + 5.5), vec2(25.0, 14.0)), OFF.c());
-    let scope_btn = ui.interact(Rect::from_min_max(sr.min, pos2(sr.min.x + 35.0, sr.max.y)).intersect(bar), ui.id().with("search_scope"), Sense::click());
-    dropdown(ui, &scope_btn, "search_scope_menu", |ui| {
-        for (i, name) in crate::app::SEARCH_SCOPES.iter().enumerate() {
-            if ui.item_on(app.prefs.search_scope as usize == i, *name).clicked() {
-                app.prefs.search_scope = i as u8;
-                app.list_dirty = true;
-                app.save_prefs();
-            }
-        }
-    });
-    let hint = if app.prefs.search_scope == 0 { "Search within this track list".to_string() } else { format!("Search {}", crate::app::SEARCH_SCOPES[app.prefs.search_scope as usize % 8]) };
-    let mut s = app.search.clone();
-    let te = ui.put(Rect::from_min_max(pos2(sr.min.x + 36.0, sr.min.y), sr.max), TextField::new(&mut s).frame(false).margin(egui::Margin::ZERO).hint_text(hint).hint_look(OFF.c(), Some(12.0)).vertical_align(egui::Align::Center).font(rb(12.0)));
-    if te.changed() {
-        app.search = s;
-        app.list_dirty = true;
-    }
-    if app.ext.sub_focus == in_sub && (ui.input(|i| i.modifiers.command && i.key_pressed(egui::Key::F)) || ui.ctx().data_mut(|d| d.remove_temp::<bool>(egui::Id::new("kc_search_focus"))).unwrap_or(false)) {
-        te.request_focus();
-    }
-    // The tile above the right icon strip (skin brows_tagListPalette / playListPalette: 18 pt,
-    // 2 pt corners, #282828, centred 12.5 pt into the strip) shows and hides the Playlist
-    // Palette. The columns are chosen from a column header's menu.
-    if !in_sub {
-        let clip = ui.clip_rect();
-        ui.set_clip_rect(ui.ctx().screen_rect());
-        let cmr = Rect::from_center_size(pos2(ui.ctx().screen_rect().max.x - 12.5, bar.min.y + 14.0), vec2(18.0, 18.0));
-        let cm = ui.interact(cmr, ui.id().with("palette_toggle"), Sense::click());
-        ui.painter().rect_filled(cmr, 2.0, if app.prefs.palette_open { BLUE.c() } else { crate::ui_feel::hl(&cm, BTN.c(), gy(0x3A3A3A)) });
-        crate::icons_src::bullet_rows(ui.painter(), cmr, WHITE.c());
-        ui.set_clip_rect(clip);
-        let cm = if app.prefs.tooltips { cm.tip("Show/Hide Playlist Palette") } else { cm };
-        if cm.clicked() {
-            app.prefs.palette_open = !app.prefs.palette_open;
-            app.save_prefs();
-        }
-    }
+    let bar = c_list_title::show(app, ui, r);
     let mut top = bar.max.y;
     if app.filter_open {
         let fr = Rect::from_min_size(pos2(r.min.x, top), vec2(r.width(), 28.0));

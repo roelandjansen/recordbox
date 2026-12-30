@@ -6,28 +6,6 @@
 use eframe::egui;
 use egui::{vec2, Color32, Painter, Pos2, Rect, Shape, Stroke};
 
-struct T {
-    o: Pos2,
-    k: f32,
-}
-
-impl T {
-    fn new(r: Rect) -> T {
-        // Glyphs are laid out on an 18-unit square centred in the tile.
-        let k = r.width().min(r.height()) / 18.0;
-        T { o: r.center() - vec2(9.0, 9.0) * k, k }
-    }
-    fn p(&self, x: f32, y: f32) -> Pos2 {
-        self.o + vec2(x, y) * self.k
-    }
-    fn rect(&self, x0: f32, y0: f32, x1: f32, y1: f32) -> Rect {
-        Rect::from_min_max(self.p(x0, y0), self.p(x1, y1))
-    }
-    fn fill(&self, p: &Painter, x0: f32, y0: f32, x1: f32, y1: f32, c: Color32) {
-        p.rect_filled(self.rect(x0, y0, x1, y1), 0.0, c);
-    }
-}
-
 /// Collapse chevron of the tree area (skin: 6 x 10, a 2.4 pt thick angle).
 pub fn chevron(p: &Painter, r: Rect, c: Color32) {
     let (kx, ky) = (r.width() / 6.0, r.height() / 10.0);
@@ -46,33 +24,6 @@ pub fn window_split(p: &Painter, r: Rect, c: Color32, bg: Color32) {
     p.rect_filled(Rect::from_min_max(q(3.17, 7.0), q(12.83, 11.67)), 0.0, bg.lerp_to_gamma(c, 0.245));
 }
 
-/// List glyph of the column-menu and palette tiles (skin: 10 x 10 at 4,4 of an 18 pt tile):
-/// three bullets with their rows.
-pub fn bullet_rows(p: &Painter, r: Rect, c: Color32) {
-    let t = T::new(r);
-    for y in [4.0, 7.89, 11.78] {
-        t.fill(p, 4.0, y, 6.0, y + 2.22, c);
-        t.fill(p, 7.0, y, 14.0, y + 2.22, c);
-    }
-}
-
-/// "Show the upper part of the artwork" (skin: artworkPart): four bullets with their rows.
-pub fn bullet_rows4(p: &Painter, r: Rect, c: Color32) {
-    let t = T::new(r);
-    for y in [4.0, 6.79, 9.58, 12.37] {
-        t.fill(p, 4.0, y, 6.03, y + 1.63, c);
-        t.fill(p, 6.88, y, 14.0, y + 1.63, c);
-    }
-}
-
-/// Column browser: three upright bars.
-pub fn columns3(p: &Painter, r: Rect, c: Color32) {
-    let t = T::new(r);
-    for x in [4.0, 7.75, 11.5] {
-        t.fill(p, x, 4.0, x + 2.5, 14.0, c);
-    }
-}
-
 /// Playlist search tile glyph (skin: playlist_search, 23 x 23): a sheet of rows behind a magnifier.
 pub fn playlist_search(p: &Painter, r: Rect, c: Color32, bg: Color32) {
     let q = |x: f32, y: f32| r.min + vec2(x * r.width() / 23.0, y * r.height() / 23.0);
@@ -83,13 +34,6 @@ pub fn playlist_search(p: &Painter, r: Rect, c: Color32, bg: Color32) {
     p.circle_filled(q(12.44, 13.44), 5.5, bg);
     p.circle_stroke(q(12.44, 13.44), 3.9, Stroke::new(1.1_f32, c));
     p.line_segment([q(15.4, 16.4), q(17.6, 18.6)], Stroke::new(1.2_f32, c));
-}
-
-/// Sub-browser tile glyph as the references show it: a narrow pane beside a wide one.
-pub fn side_pane(p: &Painter, r: Rect, c: Color32) {
-    let t = T::new(r);
-    t.fill(p, 4.0, 4.0, 6.5, 14.0, c);
-    t.fill(p, 8.25, 4.0, 14.0, 14.0, c);
 }
 
 // ---------------------------------------------------------------- tree glyphs (skins: brows_treeicon_*)
@@ -152,25 +96,7 @@ pub fn sort_arrow(p: &Painter, c: Pos2, up: bool, col: Color32) {
     p.add(Shape::line(vec![c + vec2(-3.6, -1.2 * s), c + vec2(0.0, -4.8 * s), c + vec2(3.6, -1.2 * s)], st));
 }
 
-/// Magnifier with its scope triangle (skin: searchSelect, 25 x 14).
-pub fn search_select(p: &Painter, r: Rect, col: Color32) {
-    let k = r.width() / 25.0;
-    let q = |x: f32, y: f32| r.min + vec2(x, y) * k;
-    p.circle_stroke(q(4.98, 5.5), 4.25 * k, Stroke::new(1.7 * k, col));
-    p.line_segment([q(8.3, 8.8), q(12.0, 12.5)], Stroke::new(2.1 * k, col));
-    p.add(Shape::convex_polygon(vec![q(17.58, 4.98), q(24.4, 4.98), q(21.0, 9.37)], col, Stroke::NONE));
-}
-
 // ---------------------------------------------------------------- 7.2.19 browser glyphs
-/// Skin brws_list_pathsystem_pulldown (10 x 16): an up and a down angle.
-pub fn path_pulldown(p: &Painter, r: Rect, c: Color32) {
-    let q = |x: f32, y: f32| r.min + vec2(x * r.width() / 10.0, y * r.height() / 16.0);
-    p.add(Shape::convex_polygon(vec![q(5.09, 0.0), q(10.0, 6.0), q(7.82, 6.0), q(5.09, 2.79)], c, Stroke::NONE));
-    p.add(Shape::convex_polygon(vec![q(5.09, 0.0), q(5.09, 2.79), q(2.37, 6.0), q(0.0, 6.0)], c, Stroke::NONE));
-    p.add(Shape::convex_polygon(vec![q(4.91, 16.0), q(0.0, 10.0), q(2.18, 10.0), q(4.91, 13.21)], c, Stroke::NONE));
-    p.add(Shape::convex_polygon(vec![q(4.91, 16.0), q(4.91, 13.21), q(7.63, 10.0), q(10.0, 10.0)], c, Stroke::NONE));
-}
-
 /// Skin brows_treeicon_add_btn (12 x 12): a disc with a plus cut out.
 pub fn plus_disc(p: &Painter, c: Pos2, col: Color32, bg: Color32) {
     p.circle_filled(c, 6.0, col);
