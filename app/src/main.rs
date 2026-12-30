@@ -48,6 +48,7 @@ mod c_play_pads;
 mod c_react;
 mod c_recorder;
 mod c_fx;
+mod c_groove;
 mod c_sampler;
 mod c_simple;
 mod c_slider;

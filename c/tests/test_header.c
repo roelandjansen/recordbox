@@ -80,7 +80,7 @@ static void test_performance(void)
 	for (uint32_t i = 0; i < 5; i++) {
 		h.layout = i;
 		show(&h, nowhere, NULL, &s);
-		CHECK(strcmp(s.written, "PERFORMANCE|LINK|PAD|MIDI|i|9:41|") == 0);
+		CHECK(strcmp(s.written, "PERFORMANCE|FX|LINK|PAD|MIDI|i|9:41|") == 0);
 	}
 	for (uint32_t i = 0; i < HEADER_PANELS; i++)
 		CHECK(clicked(&h, 205 + 37 * (float)i) == HEADER_PANEL + i);

@@ -704,7 +704,7 @@ pub(crate) fn control_strip(app: &mut App, ui: &mut Ui, area: Rect, vertical: bo
         _ => {
             // DRUM CAPTURE (Groove Circuit, ui_groove.rs): a button per deck and the length.
             if !vertical && app.groove_visible() {
-                crate::ui_groove::capture_buttons(app, ui, r.min, h);
+                crate::c_groove::capture_buttons(app, ui, r);
             } else {
                 let c = if vertical { at((w - 14.0) / 2.0, 2.0, 14.0, 14.0) } else { at(4.0, ((h - 14.0) / 2.0).floor(), 14.0, 14.0) };
                 let _ = icon(ui, c, "cap", "groovecircuit/gc_capture_length.svg", "DRUM CAPTURE: show the GROOVE CIRCUIT panel in a horizontal layout to use it.");

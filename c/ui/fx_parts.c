@@ -193,3 +193,15 @@ void fx_knob_none(const struct player_view *v, struct point at, float radius)
 
 	paint_disc(&paint, at, radius, COLOR_NONE, 2.4f, player_gray(v, 0x282828));
 }
+
+void fx_half(const struct player_view *v, struct rect r, bool left, struct color c)
+{
+	struct rect inner = r;
+
+	if (left)
+		inner.x0 = r.x1 - 3;
+	else
+		inner.x1 = r.x0 + 3;
+	player_fill(v, r, 2, c);
+	panel_rect(v->p, inner, c);
+}

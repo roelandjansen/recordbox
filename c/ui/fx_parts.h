@@ -46,6 +46,9 @@ bool fx_choice(struct player_view *v, uint32_t id, struct rect r, struct fx_text
 // The same with this many dots.
 void fx_mode(struct player_view *v, uint32_t id, struct rect r, int dots, bool lit, const char *what);
 
+// The two parts of a button with a list: only their outer corners are round. `left`: the first one.
+void fx_half(const struct player_view *v, struct rect r, bool left, struct color c);
+
 // Opens a list.
 void fx_list(struct player_view *v, uint32_t id, struct rect r, struct point sign, float k, const char *what);
 

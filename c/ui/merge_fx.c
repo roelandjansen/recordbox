@@ -10,19 +10,6 @@ static struct rect at(struct rect unit, float x, float y, float w, float h)
 	return (struct rect){ unit.x0 + x, unit.y0 + y, unit.x0 + x + w, unit.y0 + y + h };
 }
 
-// The two parts of a button with a list: only their outer corners are round.
-static void half(const struct player_view *v, struct rect r, bool left, struct color c)
-{
-	struct rect inner = r;
-
-	if (left)
-		inner.x0 = r.x1 - 3;
-	else
-		inner.x1 = r.x0 + 3;
-	player_fill(v, r, 2, c);
-	panel_rect(v->p, inner, c);
-}
-
 // Returns whether the knob was turned.
 static bool unit(struct player_view *v, struct rect r, uint32_t n, struct merge_fx_unit *u, bool four_decks)
 {
@@ -48,11 +35,11 @@ static bool unit(struct player_view *v, struct rect r, uint32_t n, struct merge_
 	}
 
 	a = player_react(v, first + MERGE_FX_SWITCH, button);
-	half(v, button, true, u->on ? player_color(v, THEME_BLUE) : color_mix(rest, player_lighter(rest), a.hover));
+	fx_half(v, button, true, u->on ? player_color(v, THEME_BLUE) : color_mix(rest, player_lighter(rest), a.hover));
 	fx_write(v, button, 9, u->on ? color_rgb(0xffffff) : player_color(v, THEME_WHITE), (struct fx_text){ text, sizeof(text) });
 	player_tip(v, first + MERGE_FX_SWITCH, "Switch MERGE FX on or off. Shift-click to cancel.");
 	a = player_react(v, first + MERGE_FX_LIST, list);
-	half(v, list, false, color_mix(rest, player_lighter(rest), a.hover));
+	fx_half(v, list, false, color_mix(rest, player_lighter(rest), a.hover));
 	paint = panel_paint(v->p);
 	mark_arrow_down(&paint, player_middle(list), 0.85f, player_color(v, THEME_WHITE));
 	player_tip(v, first + MERGE_FX_LIST, "Select the MERGE FX type.");

@@ -19,6 +19,10 @@ extern "C" {
     fn mark_layout(p: *const Paint, at: Point, layout: u32, color: Color32);
     fn mark_decks(p: *const Paint, at: Point, decks: u32, color: Color32);
     fn mark_knob(p: *const Paint, at: Point, k: *const Knob);
+    #[cfg(test)]
+    fn mark_link(p: *const Paint, at: Point, k: f32, color: Color32);
+    #[cfg(test)]
+    fn mark_record(p: *const Paint, at: Point, color: Color32);
     fn icon_draw(p: *const Paint, r: Area, icon: u32, color: Color32, back: Color32);
 }
 
@@ -201,4 +205,14 @@ mod tests {
         }
         println!("{count} triangles");
     }
+}
+
+#[cfg(test)]
+pub fn link(p: &Painter, at: Pos2, color: Color32) {
+    draw(p, at, |p, at| unsafe { mark_link(p, at, 1.0, color) });
+}
+
+#[cfg(test)]
+pub fn record(p: &Painter, at: Pos2, color: Color32) {
+    draw(p, at, |p, at| unsafe { mark_record(p, at, color) });
 }

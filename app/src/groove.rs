@@ -987,6 +987,11 @@ impl Settings {
 
 pub(crate) mod kits;
 
+/// rekordbox is installed here, with its factory kit.
+pub fn factory_pack_there() -> bool {
+    std::path::Path::new(FACTORY_PACK).is_file()
+}
+
 /// Where the factory kit is unpacked (rekordbox: `Music/rekordbox/Sampler/GROOVE CIRCUIT/
 /// PRESET`; here the same folders under recordbox's data folder).
 pub fn factory_dir() -> std::path::PathBuf {
@@ -1016,6 +1021,8 @@ pub struct GrooveUi {
     restored: bool,
     /// DRUM SWAP GAIN per deck, 0..100 (not kept between sessions, as in rekordbox).
     pub gain: [f32; DECKS],
+    /// How far a knob of the deck is turned past a step.
+    pub rest: [f32; DECKS],
     /// Mini waveform of each loaded slot (peak per column), once its file has been read.
     pub wave: [[Option<Vec<u8>>; SLOTS]; DECKS],
     loading: Vec<(usize, usize, std::sync::mpsc::Receiver<Loaded>)>,
@@ -1045,7 +1052,6 @@ pub struct GrooveUi {
     pub was_visible: bool,
     /// The panel is hidden and something is still fading out or being read.
     winding: bool,
-    pub textures: std::collections::HashMap<&'static str, Option<egui::TextureHandle>>,
     /// The DRUM CAPTURE area is being dragged from this deck's waveform onto a slot
     /// (`DrumSwapSlot::itemDroppedFromWave` 0x1008508c8: the slot captures that range).
     pub(crate) drag_capture: Option<Capture>,
@@ -1059,6 +1065,7 @@ impl Default for GrooveUi {
             set: Settings::default(),
             restored: false,
             gain: [50.0; DECKS],
+            rest: [0.0; DECKS],
             wave: Default::default(),
             loading: Vec::new(),
             auto: [AutoMute::default(); DECKS],
@@ -1080,7 +1087,6 @@ impl Default for GrooveUi {
             frames: 0,
             was_visible: false,
             winding: false,
-            textures: Default::default(),
         }
     }
 }
@@ -1506,7 +1512,8 @@ impl App {
             }
             // The first time the panel is shown, the factory kit goes onto all four decks
             // ("Drum Loop Audio" > "Automatically import audio files").
-            if !self.prefs.groove.bundled_loaded && self.prefs.groove.auto_import {
+            // (Without rekordbox there is none, until a pack is imported.)
+            if !self.prefs.groove.bundled_loaded && self.prefs.groove.auto_import && factory_pack_there() {
                 self.prefs.groove.bundled_loaded = true;
                 self.save_prefs();
                 let empty: Vec<usize> = (0..DECKS).filter(|d| self.gc.set.decks[*d].slots.iter().all(|s| s.is_none())).collect();

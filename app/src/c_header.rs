@@ -193,7 +193,7 @@ fn tiles(app: &mut App, ui: &Ui) -> Vec<Tile> {
     ] {
         if kind == GROOVE {
             if app.prefs.groove.enable {
-                tiles.push(Tile { kind, picture: crate::ui_groove::header_picture(app, lit), lit, there: true, dim: false });
+                tiles.push(Tile { kind, picture: None, lit, there: true, dim: false });
             }
             continue;
         }
@@ -435,13 +435,30 @@ mod tests {
                 button(b, PANEL + t.kind);
                 let c = if t.lit { BLUE } else { BTN };
                 p.rect_filled(b, 2.0, c);
-                if t.kind == GROOVE {
-                    p.rect_filled(b, 2.0, c);
-                    let s = Stroke::new(2.0_f32, WHITE);
-                    p.line_segment([b.left_top() + vec2(4.0, 6.0), b.right_bottom() - vec2(5.0, 6.0)], s);
-                    p.line_segment([b.left_bottom() + vec2(4.0, -6.0), b.right_top() + vec2(-5.0, 6.0)], s);
-                } else if !t.there {
+                if !t.there {
                     p.rect_filled(b, 2.0, HEADER.gamma_multiply(0.7));
+                }
+                let c = if !t.there || t.dim { crate::theme::OFF.c() } else if t.lit { crate::theme::ON_ACCENT.c() } else { WHITE.c() };
+                let line = |x0, y0, x1, y1, width: f32| p.line_segment([b.min + vec2(x0, y0), b.min + vec2(x1, y1)], Stroke::new(width, c));
+                let block = |x, y, w, h| p.rect_filled(Rect::from_min_size(b.min + vec2(x, y), vec2(w, h)), 0.0, c);
+                match t.kind {
+                    FX => {
+                        p.write(b.center(), Align2::CENTER_CENTER, "FX", arial_b(10.0), c);
+                    }
+                    MIX_POINT => c_marks::link(p, b.center(), c),
+                    SAMPLER => (0..9).for_each(|i| {
+                        block(4.0 + 4.5 * (i % 3) as f32, 4.0 + 4.5 * (i / 3) as f32, 3.0, 3.0);
+                    }),
+                    MIXER => (0..3).for_each(|i| {
+                        let x = 5.0 + 5.0 * i as f32;
+                        line(x, 4.0, x, 16.0, 1.0);
+                        block(x - 2.0, if i == 1 { 11.0 } else { 6.0 }, 4.0, 3.0);
+                    }),
+                    REC => c_marks::record(p, b.center(), c),
+                    _ => {
+                        line(4.0, 6.0, 15.0, 14.0, 2.0);
+                        line(4.0, 14.0, 15.0, 6.0, 2.0);
+                    }
                 }
             }
             let b = Rect::from_min_size(pos2(last_right + 35.0, ty + 4.0), vec2(40.0, 19.0));

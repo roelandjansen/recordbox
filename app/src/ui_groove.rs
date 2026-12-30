@@ -1,222 +1,20 @@
-//! The GROOVE CIRCUIT panel of PERFORMANCE mode and the DRUM CAPTURE buttons, after rekordbox
-//! 7.2.19. rekordbox has no reference picture of this panel in `rekordbox-reference/`, so
-//! the layout is the one its code sets:
+//! GROOVE CIRCUIT of PERFORMANCE and DRUM CAPTURE, after rekordbox 7.2.19: what is around the panels, which are in
+//! c_groove.rs. `DJDeck::setBounds` (0x1022893a8, its two layout lambdas 0x1022930dc / 0x102293768) puts each deck's
+//! `GrooveCircuitView` under the deck's pads, 1 pt in from the deck's sides and 52 pt high, and
+//! `PlayerPanelL::getPlayerHeight` (0x10228a2d0) makes the player 53 pt taller per row of decks.
 //!
-//! - where the panel sits: `DJDeck::setBounds` (0x1022893a8, its two layout lambdas
-//!   0x1022930dc / 0x102293768) puts each deck's `GrooveCircuitView` under the deck's pads,
-//!   1 pt in from the deck's sides, 52 pt high, and `PlayerPanelL::getPlayerHeight`
-//!   (0x10228a2d0) makes the player 53 pt taller per row of decks;
-//! - the panel: `GrooveCircuitView::resized` 0x100f17294 (every rectangle below), its
-//!   constructor 0x100f15530 (labels, fonts, icon files and where each icon sits in its
-//!   button), `paint` 0x100f17260 (background, colour id 50331657);
-//! - a slot: `DrumSwapSlot::resized` 0x10084e8fc, `paint` 0x10084d8f4, its constructor
-//!   0x10084c078, `mouseEnter` / `mouseExit` 0x10084fe78 / 0x10084ff64 (the waveform and the
-//!   title give way to Play, Eject, the GAIN knob, BPM and beats while the pointer is over
-//!   it), `setWaveViewImage` 0x10084e648 (beat marks, the 30 % shade), `PlayPosition::draw`;
-//! - the buttons' look: `CustomTextButton::paintButton` 0x1002d0e20 (2 pt corners, 1 pt
-//!   outline, 10 % white while hovered, 70 % while pressed, 30 % when disabled) and
-//!   `SelectorButton` 0x100f03ad4 / `resized` 0x100f03f64;
-//! - the DRUM CAPTURE buttons: `WaveViewArea::ControlView` (constructor 0x100c98420,
-//!   `resized` 0x100c9992c, `showView` 0x100c94ca8): the third page of the column at the left
-//!   of the waveforms; the capture area on the waveform: `drawDrumCaptureAreaGL` 0x102126b20.
-//!
-//! Colours are those the code names: the colour table's dark values for the ids it looks up
-//! and the constants of its palette (#000000, #323232, #969696, #646464, #FFFFFF, #1473EB,
-//! #00FF00, #8214EB at 40 %). Icons are rekordbox's own SVG files, read from the installed
-//! rekordbox when the panel is drawn (plain shapes stand in when rekordbox is not there).
-//! Not traced: the slot waveform's colours (rekordbox draws the track's own waveform image
-//! in the chosen waveform colour), the small rotary knob's look, the level meter's scale.
+//! The capture area on the waveform: `drawDrumCaptureAreaGL` 0x102126b20.
 
-use crate::c_button::Button;
-use crate::c_field::TextField;
-use crate::c_tip::Tips;
-use crate::c_menu::Items;
 use crate::app::*;
-use crate::c_text::Texts;
+use crate::c_field::TextField;
 use crate::groove::{self, DECKS, ROWS, SLOTS};
 use crate::theme::*;
 use crate::ui_kit as kit;
-use crate::ui_player::tip;
 use eframe::egui;
-use egui::{pos2, vec2, Align2, Color32, FontId, Painter, Pos2, Rect, Sense, Stroke, Ui};
+use egui::{pos2, vec2, Align2, Color32, Pos2, Rect, Sense, Stroke, Ui};
 
-/// The panel's height (the player grows by one point more).
-pub const PANEL_H: f32 = 52.0;
-/// GROOVE CIRCUIT panel face: id not traced; the #1E1E1E pane colour 0x03000009 (D #1E1E1E L #F0F0F0).
-const PANEL: Tc = tc(0x1E1E1E, 0xF0F0F0);
-const BTN_FILL: Tc = gr(0x323232);
-const OUTLINE: Tc = gr(0x969696);
-const GREEN: Color32 = hex(0x00FF00);
-const SKINS: &str = "/Applications/rekordbox 7/rekordbox.app/Contents/Resources/skins";
-
-/// rekordbox's icon files: (name, file under its skins folder, the SVG's size, the box its
-/// shapes fill). JUCE fits that box, not the whole SVG, into the place a button gives its icon.
-const ICONS: [(&str, &str, (f32, f32), [f32; 4]); 14] = [
-    ("play", "groovecircuit/gc_play.svg", (11.0, 10.0), [2.0, 1.36, 8.49, 8.64]),
-    ("stop", "groovecircuit/gc_stop.svg", (11.0, 10.0), [2.0, 1.5, 9.0, 8.5]),
-    ("eject", "groovecircuit/gc_eject.svg", (10.0, 10.0), [1.0, 1.0, 9.0, 9.0]),
-    ("left", "groovecircuit/gc_left.svg", (13.0, 12.0), [2.65, 0.4, 8.85, 11.6]),
-    ("right", "groovecircuit/gc_right.svg", (13.0, 12.0), [3.65, 0.4, 9.85, 11.6]),
-    ("load", "groovecircuit/gc_load.svg", (15.0, 12.0), [0.25, 0.0, 14.25, 12.0]),
-    ("save", "groovecircuit/gc_save.svg", (13.0, 12.0), [0.25, 0.0, 12.25, 12.0]),
-    ("capture", "groovecircuit/gc_capture.svg", (14.0, 13.0), [0.27, 0.0, 13.72, 12.5]),
-    ("caplen", "groovecircuit/gc_capture_length.svg", (3.0, 3.0), [0.0, 0.5, 3.0, 2.5]),
-    ("pulldown", "pullDown.svg", (11.0, 10.0), [1.33, 3.0, 10.33, 8.0]),
-    ("up", "wave_up.svg", (10.0, 10.0), [0.5, 2.0, 9.5, 7.0]),
-    ("down", "wave_down.svg", (10.0, 10.0), [0.5, 3.0, 9.5, 8.0]),
-    ("gc_on", "globalsection/glb_gc_ON.svg", (20.0, 20.0), [0.0, 0.0, 20.0, 20.0]),
-    ("gc_off", "globalsection/glb_gc_OFF.svg", (20.0, 20.0), [0.0, 0.0, 20.0, 20.0]),
-];
-
-fn texture(app: &mut App, name: &'static str) -> Option<egui::TextureHandle> {
-    if let Some(t) = app.gc.textures.get(name) {
-        return t.clone();
-    }
-    let tex = ICONS.iter().find(|i| i.0 == name).and_then(|(_, file, _, _)| {
-        let bytes = std::fs::read(std::path::Path::new(SKINS).join(file)).ok()?;
-        // Four pixels per point: sharp on a high-density screen at any of the sizes used.
-        let img = egui_extras::image::load_svg_bytes_with_size(&bytes, Some(egui::SizeHint::Scale(4.0.into()))).ok()?;
-        Some(app.ctx.load_texture(format!("gc_{name}"), img, egui::TextureOptions::LINEAR))
-    });
-    app.gc.textures.insert(name, tex.clone());
-    tex
-}
-
-/// Draw an icon so that its shapes fit `dest` (centred, in proportion), tinted `tint`.
-fn icon(app: &mut App, p: &Painter, name: &'static str, dest: Rect, tint: Color32) {
-    let Some((_, _, vb, bb)) = ICONS.iter().find(|i| i.0 == name).copied() else { return };
-    let (bw, bh) = (bb[2] - bb[0], bb[3] - bb[1]);
-    let k = (dest.width() / bw).min(dest.height() / bh);
-    let o = dest.center() - vec2(bw, bh) * k / 2.0 - vec2(bb[0], bb[1]) * k;
-    match texture(app, name) {
-        Some(t) => {
-            p.image(t.id(), Rect::from_min_size(o, vec2(vb.0, vb.1) * k), Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), tint);
-        }
-        None => fallback_icon(p, name, Rect::from_center_size(dest.center(), vec2(bw, bh) * k), tint),
-    }
-}
-
-/// Plain shapes for when rekordbox's skin files are not installed.
-fn fallback_icon(p: &Painter, name: &str, r: Rect, c: Color32) {
-    let s = Stroke::new(1.2_f32, c);
-    match name {
-        "play" => {
-            p.add(egui::Shape::convex_polygon(vec![r.left_top(), pos2(r.max.x, r.center().y), r.left_bottom()], c, Stroke::NONE));
-        }
-        "stop" => {
-            p.rect_filled(r, 0.5, c);
-        }
-        "eject" => {
-            p.add(egui::Shape::convex_polygon(vec![pos2(r.center().x, r.min.y), pos2(r.max.x, r.min.y + r.height() * 0.62), pos2(r.min.x, r.min.y + r.height() * 0.62)], c, Stroke::NONE));
-            p.rect_filled(Rect::from_min_max(pos2(r.min.x, r.max.y - r.height() * 0.19), r.max), 0.0, c);
-        }
-        "left" => {
-            p.add(egui::Shape::line(vec![r.right_top(), pos2(r.min.x, r.center().y), r.right_bottom()], s));
-        }
-        "right" => {
-            p.add(egui::Shape::line(vec![r.left_top(), pos2(r.max.x, r.center().y), r.left_bottom()], s));
-        }
-        "pulldown" | "down" => {
-            p.add(egui::Shape::line(vec![r.left_top(), pos2(r.center().x, r.max.y), r.right_top()], Stroke::new(1.0_f32, c)));
-        }
-        "up" => {
-            p.add(egui::Shape::line(vec![r.left_bottom(), pos2(r.center().x, r.min.y), r.right_bottom()], Stroke::new(1.0_f32, c)));
-        }
-        "caplen" => {
-            p.add(egui::Shape::convex_polygon(vec![r.left_top(), r.right_top(), pos2(r.center().x, r.max.y)], c, Stroke::NONE));
-        }
-        "load" => {
-            p.rect_stroke(Rect::from_min_max(pos2(r.min.x, r.min.y + 2.0), r.max), 0.0, s, egui::StrokeKind::Inside);
-            p.line_segment([r.left_top(), pos2(r.min.x + r.width() * 0.4, r.min.y)], s);
-        }
-        "save" => {
-            p.rect_stroke(r, 0.0, s, egui::StrokeKind::Inside);
-            p.rect_stroke(Rect::from_min_max(pos2(r.min.x + 3.0, r.min.y), pos2(r.max.x - 3.0, r.center().y)), 0.0, s, egui::StrokeKind::Inside);
-        }
-        "capture" => {
-            p.rect_stroke(Rect::from_min_max(r.min, pos2(r.max.x - 3.0, r.max.y - 3.0)), 2.0, s, egui::StrokeKind::Inside);
-            p.circle_stroke(pos2(r.max.x - 2.0, r.max.y - 2.0), 1.6, s);
-        }
-        _ => {}
-    }
-}
-
-/// How a `CustomTextButton` shows hover, press and disabled: (opacity, hover highlight).
-fn feedback(resp: &egui::Response, enabled: bool) -> (f32, f32) {
-    if !enabled {
-        (0.3, 0.0)
-    } else {
-        // (recordbox: the press dims on its own frame and lets go softly, the hover fades.)
-        let down = resp.is_pointer_button_down_on();
-        (1.0 - 0.3 * crate::ui_feel::press(resp), crate::ui_feel::hover_if(resp, !down))
-    }
-}
-
-fn fade(c: Color32, a: f32) -> Color32 {
-    c.gamma_multiply(a)
-}
-
-/// A, B, SINGLE, MULTI: a 1 pt outline (#969696, blue when on), white bold text.
-fn outline_button(ui: &mut Ui, r: Rect, id: impl std::hash::Hash, label: &str, on: bool, font: FontId) -> egui::Response {
-    let resp = ui.interact(r, ui.id().with(id), Sense::click());
-    let (a, hot) = feedback(&resp, true);
-    let p = ui.painter();
-    p.rect_stroke(r, 2.0, Stroke::new(1.0_f32, fade(if on { BLUE.c() } else { OUTLINE.c() }, a)), egui::StrokeKind::Inside);
-    p.write(r.center(), Align2::CENTER_CENTER, label, font, fade(WHITE.c(), a));
-    if hot > 0.0 {
-        p.rect_filled(r, 2.0, crate::motion::fade(Color32::from_white_alpha(26), hot));
-    }
-    resp
-}
-
-/// A filled icon button (Load, Save, Eject).
-fn icon_button(app: &mut App, ui: &mut Ui, r: Rect, id: impl std::hash::Hash, name: &'static str, at: Rect, enabled: bool, sense: Sense) -> egui::Response {
-    let resp = ui.interact(r, ui.id().with(id), if enabled { sense } else { Sense::hover() });
-    let (a, hot) = feedback(&resp, enabled);
-    let p = ui.painter().clone();
-    p.rect_filled(r, 2.0, fade(BTN_FILL.c(), a));
-    icon(app, &p, name, at.translate(r.min.to_vec2()), fade(WHITE.c(), a));
-    if hot > 0.0 {
-        p.rect_filled(r, 2.0, crate::motion::fade(Color32::from_white_alpha(26), hot));
-    }
-    resp
-}
-
-/// An 18 pt rotary knob for a value 0..100 (step 1): drag up or down, double click for 50.
-fn small_knob(ui: &mut Ui, r: Rect, id: impl std::hash::Hash, value: f32, enabled: bool) -> (Option<f32>, egui::Response) {
-    let resp = ui.interact(r, ui.id().with(id), if enabled { Sense::click_and_drag() } else { Sense::hover() });
-    let mut out = None;
-    let acc = resp.id.with("acc");
-    if resp.double_clicked() {
-        out = Some(50.0);
-    } else if resp.dragged() {
-        // (The fraction of a step a slow drag leaves is kept for the next frame.)
-        let mut v: f32 = ui.ctx().data_mut(|d| d.get_temp(acc)).unwrap_or(value);
-        v = (v - resp.drag_delta().y * 100.0 / 150.0).clamp(0.0, 100.0);
-        ui.ctx().data_mut(|d| d.insert_temp(acc, v));
-        if v.round() != value {
-            out = Some(v.round());
-        }
-    } else if resp.drag_started() || !resp.is_pointer_button_down_on() {
-        ui.ctx().data_mut(|d| d.insert_temp(acc, value));
-    }
-    let v = out.unwrap_or(value) / 100.0;
-    let a = if enabled { 1.0 } else { 0.3 };
-    let p = ui.painter();
-    let c = r.center();
-    // 3.927 to 8.639 rad from 12 o'clock, clockwise (the slot knob's rotary range): 270 degrees.
-    let ang = |x: f32| (-225.0 + 270.0 * x).to_radians();
-    let pts: Vec<Pos2> = (0..=30).map(|i| c + vec2(ang(i as f32 / 30.0).cos(), ang(i as f32 / 30.0).sin()) * 7.0).collect();
-    p.add(egui::Shape::line(pts, Stroke::new(2.0_f32, fade(crate::ui_feel::hot_col(&resp, BTN_FILL.c(), gy(0x464646)), a))));
-    let t = ang(v);
-    p.line_segment([c + vec2(t.cos(), t.sin()) * 3.5, c + vec2(t.cos(), t.sin()) * 8.0], Stroke::new(1.6_f32, fade(WHITE.c(), a)));
-    (out, resp)
-}
-
-/// The picture of the top bar's GROOVE CIRCUIT tile.
-pub fn header_picture(app: &mut App, lit: bool) -> Option<egui::TextureId> {
-    texture(app, if lit { "gc_on" } else { "gc_off" }).map(|t| t.id())
-}
+/// The panel's height.
+const PANEL_H: f32 = 53.0;
 
 /// The top bar's button pressed: show or hide the panel.
 pub fn toggle_panel(app: &mut App) {
@@ -228,7 +26,7 @@ pub fn toggle_panel(app: &mut App) {
     app.save_prefs();
 }
 
-/// All decks' panels (each in the last 52 pt of its deck's rectangle), the capture area on
+/// All decks' panels (each at the bottom of its deck's rectangle), the capture area on
 /// the waveforms, drops from the file manager and the preset windows. Called once per frame after the
 /// decks are drawn.
 pub fn row(app: &mut App, ui: &mut Ui, decks: &[Rect]) {
@@ -236,12 +34,12 @@ pub fn row(app: &mut App, ui: &mut Ui, decks: &[Rect]) {
         return;
     }
     for (n, dr) in decks.iter().enumerate().take(DECKS) {
-        let r = Rect::from_min_max(pos2(dr.min.x + 1.0, dr.max.y - PANEL_H), pos2(dr.max.x - 1.0, dr.max.y));
-        // (The strip above the panel belongs to the deck: its pad area's colour.)
-        ui.painter().rect_filled(Rect::from_min_max(pos2(dr.min.x, r.min.y - 1.0), dr.max), 0.0, gy(0x141414));
+        let r = Rect::from_min_max(pos2(dr.min.x, dr.max.y - PANEL_H), dr.max);
+        app.gc.panel_rects[n] = Rect::from_min_max(pos2(r.min.x + 1.0, r.min.y + 1.0), pos2(r.max.x - 1.0, r.max.y));
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(r).id_salt(("groove", n)));
         child.set_clip_rect(r.intersect(ui.clip_rect()));
-        panel(app, &mut child, r, n);
+        crate::c_groove::panel(app, &mut child, r, n);
+        dropped_on_slots(app, &child, r, n);
     }
     // No slot accepted the release. A later click must not replay that drag.
     if !ui.input(|i| i.pointer.primary_down()) {
@@ -255,322 +53,26 @@ pub fn row(app: &mut App, ui: &mut Ui, decks: &[Rect]) {
     }
 }
 
-/// One deck's panel.
-fn panel(app: &mut App, ui: &mut Ui, r: Rect, deck: usize) {
-    let p = ui.painter().clone();
-    p.rect_filled(r, 0.0, PANEL);
-    app.gc.panel_rects[deck] = r;
-    let w = r.width().floor() as i32;
-    let at = |x: i32, y: i32, w: i32, h: i32| Rect::from_min_size(pos2(r.min.x + x as f32, r.min.y + y as f32), vec2(w as f32, h as f32));
-    let set = app.gc.set.decks[deck].clone();
-    let bank = set.bank.min(1) as usize;
-
-    // ---- row 1: DRUM LOOP BANK A / B and the four slots of the bank
-    let bank_tip = "DRUM LOOP BANK switching:\nSwitches Banks of DRUM SWAP.";
-    if tip(outline_button(ui, at(10, 4, 18, 18), "bankA", "A", bank == 0, caps(9.0)), app, bank_tip).clicked() {
-        app.groove_set_bank(deck, 0);
-    }
-    if tip(outline_button(ui, at(30, 4, 18, 18), "bankB", "B", bank == 1, caps(9.0)), app, bank_tip).clicked() {
-        app.groove_set_bank(deck, 1);
-    }
-    let slot_w = ((w - 98) / 4).max(40);
-    let states: [groove::RowState; ROWS] = {
-        let g = groove::ENGINES[deck].lock();
-        std::array::from_fn(|i| g.as_deref().map(|e| e.row_state(i)).unwrap_or_default())
-    };
+/// The capture area, or a track from the browser or a deck, let go over a slot of deck `deck`.
+fn dropped_on_slots(app: &mut App, ui: &Ui, panel: Rect, deck: usize) {
+    let bank = app.gc.set.decks[deck].bank.min(1) as usize;
     for row in 0..ROWS {
-        let sr = at(58 + row as i32 * (slot_w + 10), 4, slot_w, 18);
-        app.gc.slot_rects[deck][row] = sr;
-        slot(app, ui, sr, deck, row + ROWS * bank, states[row]);
-    }
-
-    // ---- row 2
-    let v9 = (w - 377) / 3;
-    if tip(outline_button(ui, at(10, 30, 60, 18), "single", "SINGLE", !set.multi, caps(9.0)), app, "DRUM SWAP SINGLE MODE:\nPlays one DRUM SWAP SLOT.\nPlaying DRUM SWAP mutes ACTIVE STEM(DRUMS) of DECK.").clicked() {
-        app.groove_set_multi(deck, false);
-    }
-    if tip(outline_button(ui, at(72, 30, 60, 18), "multi", "MULTI", set.multi, caps(9.0)), app, "DRUM SWAP MULTI MODE:\nPlays multiple DRUM SWAP SLOTs.").clicked() {
-        app.groove_set_multi(deck, true);
-    }
-    p.write(at(v9 + 132, 30, 33, 18).left_center(), Align2::LEFT_CENTER, "GAIN", caps(9.0), WHITE.c());
-    let (gv, gresp) = small_knob(ui, at(v9 + 165, 30, 18, 18), "gain", app.gc.gain[deck], true);
-    if let Some(v) = gv {
-        app.gc.gain[deck] = v;
-    }
-    tip(gresp, app, "DRUM SWAP GAIN:\nAdjusts volume of all DRUM SWAP SLOTs of the entire DECK.");
-
-    // Load / Save Drum Preset: the menus.
-    let (lr, sv) = (at(2 * v9 + 183, 30, 18, 18), at(2 * v9 + 206, 30, 18, 18));
-    let icon_at = Rect::from_min_size(pos2(2.0, 3.0), vec2(14.0, 12.0));
-    preset_menu(app, ui, lr, deck, true);
-    preset_menu(app, ui, sv, deck, false);
-    for (rr, name) in [(lr, "load"), (sv, "save")] {
-        let hovered = crate::ui_feel::hover_rect(ui, ui.id().with(("feel_gcls", name)), rr, true);
-        p.rect_filled(rr, 2.0, BTN_FILL);
-        icon(app, &p, name, icon_at.translate(rr.min.to_vec2()), WHITE.c());
-        if hovered > 0.0 {
-            p.rect_filled(rr, 2.0, crate::motion::fade(Color32::from_white_alpha(26), hovered));
-        }
-    }
-
-    // DRUM RELEASE FX: the name (on while it is held), the pull-down, and the beat.
-    let fr = at(3 * v9 + 224, 30, 90, 18);
-    let name_r = Rect::from_min_size(fr.min, vec2(73.0, 18.0));
-    let arrow_r = Rect::from_min_size(pos2(fr.max.x - 16.0, fr.min.y), vec2(16.0, 18.0));
-    let kind = set.fx_type.min(2) as usize;
-    let nresp = ui.interact(name_r, ui.id().with("rfx"), Sense::click_and_drag());
-    let held = nresp.is_pointer_button_down_on();
-    app.groove_release_fx(deck, held || app.gc.rfx_held[deck] && scripted_hold(deck));
-    let lit = app.gc.rfx_held[deck];
-    let round_l = egui::CornerRadius { nw: 2, sw: 2, ne: 0, se: 0 };
-    let round_r = egui::CornerRadius { nw: 0, sw: 0, ne: 2, se: 2 };
-    p.rect_filled(name_r, round_l, BTN_FILL);
-    if lit {
-        p.rect_stroke(name_r, round_l, Stroke::new(1.0_f32, BLUE), egui::StrokeKind::Inside);
-    }
-    p.with_clip_rect(name_r).write(name_r.center(), Align2::CENTER_CENTER, groove::RFX_NAMES[kind], caps(9.0), WHITE.c());
-    if let Some(c) = crate::ui_feel::hover_fill_if(&nresp, !lit, Color32::from_white_alpha(26)) {
-        p.rect_filled(name_r, round_l, c);
-    }
-    tip(nresp, app, "DRUM RELEASE FX On/Off button:\nEffects are applied on DRUMS Stem.");
-    let aresp = ui.interact(arrow_r, ui.id().with("rfxsel"), Sense::click());
-    p.rect_filled(arrow_r, round_r, BTN_FILL);
-    icon(app, &p, "pulldown", Rect::from_min_size(arrow_r.min + vec2(4.0, 7.0), vec2(8.0, 4.0)), WHITE.c());
-    if let Some(c) = crate::ui_feel::hover_fill(&aresp, Color32::from_white_alpha(26)) {
-        p.rect_filled(arrow_r, round_r, c);
-    }
-    crate::ui_browser::dropdown(ui, &aresp, "rfxpop", |ui| {
-        ui.set_min_width(110.0);
-        for (i, name) in groove::RFX_NAMES.iter().enumerate() {
-            if ui.item_on(i == kind, *name).clicked() {
-                app.groove_select_fx(deck, i as u8);
-                crate::c_list::close(ui.ctx());
+        let r = crate::c_groove::slot_place(panel, row);
+        let (over, idx) = (ui.rect_contains_pointer(r), row + ROWS * bank);
+        if over && ui.input(|i| i.pointer.primary_released()) {
+            if let Some(clip) = app.gc.drag_capture.take() {
+                app.capture_clip(deck, idx, clip);
             }
         }
-    });
-    tip(aresp, app, "DRUM RELEASE FX drop-down menu:\nSelect FX to apply.");
-    let beat = set.fx_beats[kind];
-    let (dn, up) = (at(3 * v9 + 323, 30, 12, 18), at(3 * v9 + 355, 30, 12, 18));
-    let chev = Rect::from_min_size(pos2(3.0, 4.0), vec2(6.0, 10.0));
-    for (rr, name, dir, text) in [(dn, "left", -1, "DRUM RELEASE FX Beat Down button:\nChange the beat value to sync the effect sound with."), (up, "right", 1, "DRUM RELEASE FX Beat Up button:\nChange the beat value to sync the effect sound with.")] {
-        let resp = ui.interact(rr, ui.id().with(("rfxbeat", dir)), Sense::click());
-        let (a, hot) = feedback(&resp, true);
-        icon(app, &p, name, chev.translate(rr.min.to_vec2()), fade(WHITE.c(), a));
-        if hot > 0.0 {
-            p.rect_filled(rr, 2.0, crate::motion::fade(Color32::from_white_alpha(26), hot));
+        let Some(ids) = app.drag.clone() else { continue };
+        if crate::ui_feel::drop_glow(ui, egui::Id::new(("feel_tgt", r.min.x as i32, r.min.y as i32)), r, over, 0.0) {
+            ui.painter().rect_stroke(r, 0.0, Stroke::new(2.0_f32, BLUE), egui::StrokeKind::Inside);
         }
-        if tip(resp, app, text).clicked() {
-            app.groove_fx_beat_step(deck, dir);
-        }
-    }
-    p.write(Rect::from_min_max(dn.right_top(), up.left_bottom()).center(), Align2::CENTER_CENTER, groove::beat_text(beat), caps(10.0), WHITE.c());
-}
-
-/// The scripted run holds the release FX without a pointer on it (see `shot_events`).
-fn scripted_hold(deck: usize) -> bool {
-    SCRIPT_HOLD.load(std::sync::atomic::Ordering::Relaxed) == deck as i32
-}
-static SCRIPT_HOLD: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(-1);
-
-/// One DRUM SWAP slot. `idx`: row + 4 * bank.
-fn slot(app: &mut App, ui: &mut Ui, r: Rect, deck: usize, idx: usize, st: groove::RowState) {
-    let p = ui.painter().clone();
-    let (row, bank) = (idx % ROWS, idx / ROWS);
-    let info = app.groove_slot(deck, idx).cloned();
-    let loaded = info.is_some() && app.groove_ready(deck, idx);
-    let playing = st.playing == Some(bank);
-    let waiting = st.pending == Some(bank);
-    let capture = app.gc.capture_on.is_some();
-    let (w, h) = (r.width(), r.height());
-    let body = Rect::from_min_max(r.min, pos2(r.max.x - 2.0, r.max.y));
-    p.rect_filled(r, 0.0, BG);
-    let resp = ui.interact(r, ui.id().with(("slot", idx)), Sense::click());
-    // The capture area dropped here: this slot captures it.
-    let cap_a = crate::ui_feel::appear(ui.id().with(("feel_gccap", idx)), app.gc.drag_capture.is_some() && ui.rect_contains_pointer(r));
-    if cap_a > 0.0 {
-        p.rect_stroke(r, 0.0, egui::Stroke::new(2.0_f32, crate::motion::fade(hex(0x8214EB), cap_a)), egui::StrokeKind::Inside);
-    }
-    if ui.rect_contains_pointer(r) && ui.input(|i| i.pointer.primary_released()) {
-        if let Some(clip) = app.gc.drag_capture.take() {
-            app.capture_clip(deck, idx, clip);
-        }
-    }
-    let over = ui.rect_contains_pointer(r) && app.drag.is_none();
-    let controls = over && !capture;
-    crate::ui_feel::swap_veil(ui.id().with(("feel_gcslot", idx)), controls, r, BG.c());
-
-    // The level meter: the 2 pt at the right.
-    let db = app.gc.meter[deck][row];
-    if playing && db > -60.0 {
-        let k = ((db + 40.0) / 40.0).clamp(0.0, 1.0);
-        p.rect_filled(Rect::from_min_max(pos2(r.max.x - 2.0, r.max.y - h * k), r.max), 0.0, if db > -1.0 { hex(0xE63737) } else { GREEN });
-    }
-
-    if !controls {
-        // The waveform over the top 15 pt, beat marks under it, a 30 % black shade over both.
-        if let (Some(wave), Some(s)) = (app.gc.wave[deck][idx].as_ref(), info.as_ref()) {
-            let wr = Rect::from_min_max(body.min, pos2(body.max.x, body.max.y - 3.0));
-            let n = wave.len().max(1);
-            let mut mesh = kit::Bars::new();
-            let cols = wr.width().floor().max(1.0) as usize;
-            for x in 0..cols {
-                let v = wave[(x * n / cols).min(n - 1)] as f32 / 255.0;
-                let hh = (v * wr.height()).max(1.0);
-                mesh.column(wr.min.x + x as f32 + 0.5, wr.center().y - hh / 2.0, wr.center().y + hh / 2.0, hex(0x1E8CFF));
-            }
-            mesh.paint(&p);
-            let beats = groove::loop_beats(s.length.max(0) as usize, s.samplingrate, s.bpm);
-            if (1..=32).contains(&beats) {
-                for b in 0..beats {
-                    let x = (b as f32 / beats as f32 * (body.width() - 2.0)).floor().clamp(0.0, body.width() - 2.0);
-                    p.rect_filled(Rect::from_min_size(pos2(body.min.x + x, r.max.y - 3.0), vec2(2.0, 2.0)), 0.0, WHITE);
-                }
-            }
-            p.rect_filled(wr, 0.0, Color32::from_black_alpha(77));
-        }
-        // The play position: a green bar along the bottom 2 pt.
-        if playing {
-            p.rect_filled(Rect::from_min_size(pos2(body.min.x, r.max.y - 2.0), vec2(body.width() * st.progress.clamp(0.0, 1.0), 2.0)), 0.0, GREEN);
-        }
-        if let (true, Some(s)) = (app.prefs.groove.show_title, info.as_ref()) {
-            p.with_clip_rect(Rect::from_min_max(pos2(r.min.x + 4.0, r.min.y), body.max)).write(pos2(r.min.x + 4.0, r.min.y + 8.0), Align2::LEFT_CENTER, &s.name, bold(9.0), WHITE.c());
-        }
-    } else {
-        // Play (stop while it plays), Eject, the slot's GAIN, BPM | beats.
-        let pr = Rect::from_min_size(r.min + vec2(4.0, 2.0), vec2(24.0, 14.0));
-        let presp = ui.interact(pr, ui.id().with(("play", idx)), if loaded { Sense::click() } else { Sense::hover() });
-        let (a, hot) = feedback(&presp, loaded);
-        p.rect_filled(pr, 2.0, fade(BTN_FILL.c(), a));
-        p.rect_stroke(pr.shrink(0.5), 2.0, Stroke::new(1.0_f32, fade(GREEN, a)), egui::StrokeKind::Middle);
-        icon(app, &p, if playing || waiting { "stop" } else { "play" }, Rect::from_min_size(pr.min + vec2(8.0, 3.0), vec2(8.0, 8.0)), fade(WHITE.c(), a));
-        if hot > 0.0 {
-            p.rect_filled(pr, 2.0, crate::motion::fade(Color32::from_white_alpha(26), hot));
-        }
-        // (rekordbox's button acts on the press, not on the release.)
-        if crate::ui_player::press_fired(ui, &presp) && loaded {
-            app.groove_slot_play(deck, idx);
-        }
-        tip(presp, app, "Play button:\nPlay back audio of DRUM SWAP SLOT.\nClick to stop playing during playback.");
-        let er = Rect::from_min_size(pos2(pr.max.x + 2.0, pr.min.y), vec2(16.0, 14.0));
-        let eresp = icon_button(app, ui, er, ("eject", idx), "eject", Rect::from_min_size(pos2(4.0, 3.0), vec2(8.0, 8.0)), loaded, Sense::click());
-        if eresp.clicked() {
-            app.groove_eject(deck, idx, false);
-        }
-        tip(eresp, app, "EJECT (Unload) button:\nEject drum loop audio from the DRUM SWAP SLOT.");
-        let room = (w - 46.0 - 54.0).max(0.0);
-        let kr = Rect::from_min_size(pos2(r.min.x + 46.0 + (room / 2.0).floor(), r.min.y), vec2(18.0, 18.0));
-        let gain = info.as_ref().map(|s| s.gain).unwrap_or(50.0);
-        let (kv, kresp) = small_knob(ui, kr, ("slotgain", idx), gain, loaded);
-        if let Some(v) = kv {
-            app.groove_set_slot_gain(deck, idx, v);
-        }
-        if kresp.drag_stopped() || kresp.double_clicked() {
-            app.groove_save();
-        }
-        let shown = if app.prefs.tooltips { format!("DRUM SWAP SLOT GAIN:\nAdjust volume of drum loop audio.\n{} dB", groove::knob_text(kv.unwrap_or(gain))) } else { format!("{} dB", groove::knob_text(kv.unwrap_or(gain))) };
-        kresp.tip(shown);
-        if let Some(s) = info.as_ref().filter(|_| loaded) {
-            let beats = groove::loop_beats(s.length.max(0) as usize, s.samplingrate, s.bpm);
-            let bpm_r = Rect::from_min_size(pos2(r.max.x - 35.0, r.min.y + 4.0), vec2(17.0, 11.0));
-            let beat_r = Rect::from_min_size(pos2(r.max.x - 15.0, r.min.y + 4.0), vec2(12.0, 11.0));
-            if s.bpm > 0.0 {
-                p.write(bpm_r.center(), Align2::CENTER_CENTER, format!("{:.0}", s.bpm), bold(9.0), WHITE.c());
-                p.line_segment([pos2(r.max.x - 15.5, r.min.y + 5.0), pos2(r.max.x - 15.5, r.min.y + 14.0)], Stroke::new(1.0_f32, WHITE));
-                p.write(beat_r.center(), Align2::CENTER_CENTER, format!("{beats}"), bold(9.0), WHITE.c());
-            }
-            let info_resp = ui.interact(Rect::from_min_max(bpm_r.min, beat_r.max), ui.id().with(("slotinfo", idx)), Sense::hover());
-            info_resp.tip(format!("Track title: {}\nBPM: {:.0}\nNumber of beats: {:2}", s.name, s.bpm, beats));
-        }
-    }
-
-    // DRUM CAPTURE is on: every slot is a target, and a press on it captures.
-    if capture {
-        p.rect_stroke(r, 0.0, Stroke::new(1.0_f32, BLUE), egui::StrokeKind::Inside);
-        if crate::ui_player::press_fired(ui, &resp) {
-            app.groove_capture(deck, idx);
-        }
-    }
-    // A track dragged from the browser or from a deck loads here.
-    if let Some(ids) = app.drag.clone() {
-        if crate::ui_feel::drop_glow(ui, egui::Id::new(("feel_tgt", r.min.x as i32, r.min.y as i32)), r, ui.rect_contains_pointer(r), 0.0) {
-            p.rect_stroke(r, 0.0, Stroke::new(2.0_f32, BLUE), egui::StrokeKind::Inside);
-        }
-        if ui.rect_contains_pointer(r) {
-            if ui.input(|i| i.pointer.any_released()) {
-                if let Some(id) = ids.first() {
-                    app.groove_load_track(deck, idx, *id);
-                }
+        if over && ui.input(|i| i.pointer.any_released()) {
+            if let Some(id) = ids.first() {
+                app.groove_load_track(deck, idx, *id);
             }
         }
-    }
-}
-
-/// The Load / Save Drum Preset menus, on an unseen button over `r` (the caller draws it).
-fn preset_menu(app: &mut App, ui: &mut Ui, r: Rect, deck: usize, load: bool) {
-    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(r).id_salt(("gcpreset", load)));
-    let presets: Vec<(i64, String)> = app.gc.set.presets.iter().map(|p| (p.id, p.name.clone())).collect();
-    let resp = child.add(Button::new("").frame(false).min_size(r.size()));
-    crate::c_menu::under(&child, &resp, |ui| {
-        ui.set_min_width(180.0);
-        if load {
-            ui.menu("Factory presets", |ui| {
-                if ui.item(groove::FACTORY_KIT).clicked() {
-                    app.groove_load_factory(&[deck]);
-                    ui.close_menu();
-                }
-                for k in groove::DOWNLOAD_KITS {
-                    let id = groove::kits::downloaded_id(&app.db.conn, k);
-                    if ui.item_if(id.is_some(), k)
-                        .tip_disabled("Import a local GROOVE CIRCUIT FACTORY SAMPLES PACK from File > Additional contents.")
-                        .clicked()
-                    {
-                        if let Some(id) = id {
-                            match groove::kits::list_slots(&app.db.conn, id) {
-                                Ok(slots) if slots.iter().any(Option::is_some) => { app.groove_load_slots(deck, &slots); }
-                                Ok(_) => app.toast_err("The samples for this preset are missing."),
-                                Err(e) => app.toast_err(e.to_string()),
-                            }
-                        }
-                        ui.close_menu();
-                    }
-                }
-            });
-            ui.menu("User presets", |ui| {
-                if presets.is_empty() {
-                    ui.item_if(false, "(none)");
-                }
-                for (id, name) in &presets {
-                    if ui.item(name).clicked() {
-                        app.groove_preset_load(deck, *id);
-                        ui.close_menu();
-                    }
-                }
-            });
-        } else {
-            if ui.item_if(presets.len() < groove::MAX_USER_PRESETS, "Save as New Preset").clicked() {
-                app.gc.name_dialog = Some((None, deck, "Untitled Preset".into()));
-                ui.close_menu();
-            }
-            for (id, name) in &presets {
-                ui.menu(name, |ui| {
-                    if ui.item("Overwrite").clicked() {
-                        app.groove_preset_overwrite(deck, *id);
-                        ui.close_menu();
-                    }
-                    if ui.item("Rename").clicked() {
-                        app.gc.name_dialog = Some((Some(*id), deck, name.clone()));
-                        ui.close_menu();
-                    }
-                    if ui.item("Delete").clicked() {
-                        app.gc.confirm_delete = Some(*id);
-                        ui.close_menu();
-                    }
-                });
-            }
-        }
-    });
-    if app.prefs.tooltips {
-        resp.tip(if load { "Load Drum Preset:\nLoads an Drum Preset on the BANK A and B DRUM SWAP SLOT." } else { "Save Drum Preset:\nSaves BANK A and B DRUM SWAP SLOT audio as an Drum Preset." });
     }
 }
 
@@ -584,11 +86,14 @@ fn dialogs(app: &mut App, ctx: &egui::Context) {
             if !te.has_focus() && !te.lost_focus() {
                 te.request_focus();
             }
-            let enter = te.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            let left = te.lost_focus();
+            let (enter, escape) = ui.input(|i| (left && i.key_pressed(egui::Key::Enter), left && i.key_pressed(egui::Key::Escape)));
             match kit::dialog_buttons(ui, &["OK", "Cancel"]) {
                 Some(0) => done = Some(true),
                 Some(_) => done = Some(false),
                 None if enter => done = Some(true),
+                // (The field takes the keyboard back, so that the button never gets it.)
+                None if escape => done = Some(false),
                 None => {}
             }
         });
@@ -687,71 +192,6 @@ fn capture_area(app: &mut App, ui: &mut Ui) {
         if !ui.input(|i| i.pointer.any_down() || i.pointer.any_released()) {
             app.gc.drag_capture = None;
         }
-    }
-}
-
-/// The column at the left of the waveforms. With Groove Circuit shown it has pages, turned
-/// with the arrows at its top and bottom: the zoom buttons (drawn by the caller) and DRUM
-/// CAPTURE (one button per deck beside the deck's waveform, and the length button between).
-/// Returns true when it has drawn the column's page itself.
-#[allow(dead_code)] // not connected yet
-pub fn wave_column(app: &mut App, ui: &mut Ui, o: Pos2, waves_h: f32) -> bool {
-    if !app.groove_visible() {
-        return false;
-    }
-    let p = ui.painter().clone();
-    let h = waves_h.floor() as i32;
-    let at = |x: i32, y: i32, w: i32, hh: i32| Rect::from_min_size(pos2(o.x + x as f32, o.y + y as f32), vec2(w as f32, hh as f32));
-    for (name, r, id) in [("up", at(6, 2, 10, 10), "gcpgup"), ("down", at(6, h - 12, 10, 10), "gcpgdn")] {
-        let resp = ui.interact(r.expand(2.0), ui.id().with(id), Sense::click());
-        let (a, _) = feedback(&resp, true);
-        icon(app, &p, name, Rect::from_center_size(r.center(), vec2(9.0, 5.0)), fade(crate::ui_feel::hl(&resp, gy(0xAAAAAA), WHITE.c()), a));
-        if resp.clicked() {
-            app.gc.page = if app.gc.page == 2 { 0 } else { 2 };
-        }
-    }
-    if app.gc.page != 2 {
-        return false;
-    }
-    capture_buttons(app, ui, o, waves_h);
-    true
-}
-
-/// The DRUM CAPTURE page of the waveforms' control strip (its third page): one capture button
-/// per deck and the length button. `o`: the strip's top left; `waves_h`: its height.
-pub fn capture_buttons(app: &mut App, ui: &mut Ui, o: Pos2, waves_h: f32) {
-    let p = ui.painter().clone();
-    let h = waves_h.floor() as i32;
-    let at = |x: i32, y: i32, w: i32, hh: i32| Rect::from_min_size(pos2(o.x + x as f32, o.y + y as f32), vec2(w as f32, hh as f32));
-    // One DRUM CAPTURE button per deck, in the middle of the deck's lane.
-    let count = app.deck_count() as i32;
-    let lane = h / count.max(1);
-    let first = (lane - 14) / 2;
-    for n in 0..count {
-        let r = at(4, first + n * lane, 14, 14);
-        let on = app.gc.capture_on == Some(n as u8);
-        let resp = ui.interact(r, ui.id().with(("gccap", n)), Sense::click());
-        let (a, hot) = feedback(&resp, true);
-        icon(app, &p, "capture", Rect::from_min_size(r.min, vec2(14.0, 13.0)), fade(if on { BLUE.c() } else { WHITE.c() }, a));
-        if hot > 0.0 {
-            p.rect_filled(r, 2.0, crate::motion::fade(Color32::from_white_alpha(26), hot));
-        }
-        if tip(resp, app, "DRUM CAPTURE:\nYou can extract DRUMS Stem.\nClicking DRUM SWAP SLOT while DRUM CAPTURE is ON loads the extracted DRUMS Stem.").clicked() {
-            app.groove_capture_toggle(n as u8);
-        }
-    }
-    // The length: its number in a 1 pt outline, a small triangle in the corner.
-    let lr = at(4, (h - 14) / 2, 14, 14);
-    let resp = ui.interact(lr, ui.id().with("gccaplen"), Sense::click());
-    let (a, hot) = feedback(&resp, true);
-    p.rect_stroke(lr, 2.0, Stroke::new(1.0_f32, fade(gy(0x646464), a)), egui::StrokeKind::Inside);
-    p.write(lr.center() - vec2(0.5, 0.5), Align2::CENTER_CENTER, format!("{}", app.gc.capture_len), FontId::proportional(8.0), fade(WHITE.c(), a));
-    icon(app, &p, "caplen", Rect::from_min_size(lr.min + vec2(10.0, 11.0), vec2(3.0, 2.0)), fade(WHITE.c(), a));
-    if hot > 0.0 {
-        p.rect_filled(lr, 2.0, crate::motion::fade(Color32::from_white_alpha(26), hot));
-    }
-    if tip(resp, app, "Change the DRUM CAPTURE length to 4, 8, 16, or 32 beats.").clicked() {
-        app.groove_capture_length_next();
     }
 }
 
@@ -872,11 +312,12 @@ fn shot_events(app: &mut App, frame: u32, raw: &mut egui::RawInput) {
         let r = app.gc.slot_rects[0][row];
         pos2(r.min.x + 46.0 + ((r.width() - 100.0) / 2.0).floor() + 9.0, r.min.y + 9.0)
     };
-    let wy = 28.0;
+    let wy = crate::menus::BAR_H + 28.0;
+    let top = pos2(242.0, crate::menus::BAR_H + 14.0);
     // (kind, name, from, to). Kinds: 'c' click (press on frame 3, release on 12), 'h' the same
     // with the state printed while it is held, 'd' drag, 'x' a call, 'w' wait, 'f' file drop.
     let steps: Vec<(char, &str, Pos2, Pos2)> = vec![
-        ('c', "top bar: GROOVE CIRCUIT button (show the panel)", pos2(195.0 + 37.0 * 1.0 + 10.0, 14.0), Pos2::ZERO),
+        ('c', "top bar: GROOVE CIRCUIT button (show the panel)", top, Pos2::ZERO),
         ('w', "wait (the factory kit is unpacked and read)", Pos2::ZERO, Pos2::ZERO),
         ('w', "wait", Pos2::ZERO, Pos2::ZERO),
         ('x', "CALL load: the deck's own track from the collection into slot A4 (what a drag from the browser does)", Pos2::ZERO, Pos2::ZERO),
@@ -933,11 +374,19 @@ fn shot_events(app: &mut App, frame: u32, raw: &mut egui::RawInput) {
         ('w', "wait (A1 goes on when the deck starts)", Pos2::ZERO, Pos2::ZERO),
         ('c', "slot A1: Play", play(app, 0), Pos2::ZERO),
         ('w', "wait", Pos2::ZERO, Pos2::ZERO),
-        ('c', "top bar: GROOVE CIRCUIT button (hide the panel: everything stops)", pos2(195.0 + 37.0 * 1.0 + 10.0, 14.0), Pos2::ZERO),
-        ('c', "top bar: GROOVE CIRCUIT button (show it again for the picture)", pos2(195.0 + 37.0 * 1.0 + 10.0, 14.0), Pos2::ZERO),
+        ('c', "top bar: GROOVE CIRCUIT button (hide the panel: everything stops)", top, Pos2::ZERO),
+        ('c', "top bar: GROOVE CIRCUIT button (show it again for the picture)", top, Pos2::ZERO),
     ];
     let Some((kind, name, a, b)) = steps.get(i).copied() else { return };
     let button = |pos: Pos2, pressed: bool| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+    if i == 1 && f == 30 {
+        // Without the factory kit the first slots have the track of the deck.
+        if let Some(id) = app.deck_of(0).track {
+            for slot in (0..2).filter(|s| app.groove_slot(0, *s).is_none()).collect::<Vec<_>>() {
+                app.groove_load_track(0, slot, id);
+            }
+        }
+    }
     match kind {
         'w' => {
             // (About 0.6 s, so that what plays in real time gets somewhere.)
@@ -974,8 +423,10 @@ fn shot_events(app: &mut App, frame: u32, raw: &mut egui::RawInput) {
         }
         'f' => match f {
             3 => {
-                // A factory sample as the dropped file (it is not in the collection).
+                // A factory sample as the dropped file (it is not in the collection), or without it the track of deck 1.
                 let f = groove::factory_dir().join("4-Floor Breaks Kit").join("Techno1.wav");
+                let own = || app.deck_of(0).track.and_then(|id| app.track(id)).map(|t| t.path.clone().into());
+                let f = if f.is_file() { f } else { own().unwrap_or(f) };
                 raw.dropped_files.push(egui::DroppedFile { path: Some(f), ..Default::default() });
             }
             5 => raw.events.push(egui::Event::PointerMoved(a)),
