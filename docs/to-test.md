@@ -48,6 +48,7 @@ What works moves to the second list.
 | The PAD EDITOR | PERFORMANCE: PAD in the top bar. Click the arrow of a mode button and choose USER 1; TEMPLATES fills its pads, and a click on a pad changes one. USER 1 is then in the decks' lists of modes: press its pads | this in C, and its lists, which were empty on Linux |
 | The Automix playlist | PERFORMANCE: the last sign at the right of the list of tracks. Drag tracks to it, choose some, press Delete, right-click one; start it, save it, clear it, and open its settings. Delete must only remove from this list, and not ask about the collection | this in C, and what Delete does |
 | The trees of the browser | Open each source at the left (collection, playlists, related tracks, explorer, samples, devices, histories, recordings) and its folders; make, rename and drag playlists; also Column View and the sub-browser | their rows in C |
+| The small lists of the browser | Samples, iTunes or rekordbox xml, explorer, recordings and Automix: select (also with Ctrl and Shift), double click, right click, scroll, drag a sample or recording to a deck, click in the Preview of a recording; make the letters of the lists larger in Preferences | one table in C |
 | Foot of the window while something runs | Analyse or export: the text, and "Stop Analyzing" or "Stop Exporting" | footer in C |
 | Input methods | Type accents, and Chinese or Japanese if installed, in a search field, on Wayland | fields in C |
 | Files from the file manager | Drop music files on the browser | SDL windows |

@@ -17,11 +17,12 @@ use crate::c_bar::Bars;
 use crate::c_field::TextField;
 use crate::c_menu::{Items, RightMenu};
 use crate::app::*;
+use crate::c_table;
 use crate::c_text::Texts;
 use crate::c_tree::{tree_row, TreeIcon};
 use crate::sampler_lib::*;
 use crate::theme::*;
-use crate::ui_browser::{list_font, ROW_H, TREE_FONT};
+use crate::ui_browser::{TREE_FONT};
 use crate::ui_kit as kit;
 use eframe::egui;
 use egui::{pos2, vec2, Align2, FontId, Rect, Sense, Stroke, Ui};
@@ -244,10 +245,8 @@ fn free_slot(app: &App) -> Option<usize> {
 /// The track list while a row of the Sampler tree is chosen.
 pub fn list(app: &mut App, ui: &mut Ui, id: i64) {
     let r = ui.max_rect();
-    let bar = Rect::from_min_max(pos2(r.min.x, r.min.y + 5.0), pos2(r.max.x, r.min.y + 27.0));
-    ui.painter().rect_filled(bar, 0.0, BG2);
     if !app.performance() {
-        ui.painter().write(pos2(bar.min.x + 10.5, bar.center().y), Align2::LEFT_CENTER, "Sampler list is not available in Export mode.", FontId::proportional(11.5), WHITE.c());
+        c_table::head(ui, r, "Sampler list is not available in Export mode.", 0.0, &[], None);
         return;
     }
     app.smplib_ready();
@@ -261,36 +260,38 @@ pub fn list(app: &mut App, ui: &mut Ui, id: i64) {
     }
     let rows = app.mixx.lib.rows.clone();
     let is_list = id > 0 && app.mixx.lib.lists.iter().any(|l| l.id == id && l.attribute == ATTR_LIST);
-    ui.painter().write(pos2(bar.min.x + 10.5, bar.center().y), Align2::LEFT_CENTER, format!("Sampler › {} ({} {})", view_name(app, id), rows.len(), if rows.len() == 1 { "Track" } else { "Tracks" }), FontId::proportional(11.5), WHITE.c());
-    let body = Rect::from_min_max(pos2(r.min.x, bar.max.y + 4.0), r.max);
-    let mut bui = ui.new_child(egui::UiBuilder::new().max_rect(body));
-    bui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-    let flex = (body.width() - 34.0 - 26.0 - 70.0 - 60.0 - 16.0).max(300.0);
-    let cols: [(&str, f32, bool); 6] = [("#", 34.0, true), ("", 26.0, false), ("Track Title", (flex * 0.4).round(), false), ("BPM", 70.0, true), ("Time", 60.0, true), ("Location", (flex * 0.6).round(), false)];
-    let (hr, _) = bui.allocate_exact_size(vec2(bui.available_width(), 13.5), Sense::hover());
-    bui.painter().rect_filled(hr, 0.0, BG2);
-    let mut x = hr.min.x;
-    for (c, w, right) in cols.iter() {
-        if *right {
-            bui.painter().write(pos2(x + w - 6.0, hr.center().y), Align2::RIGHT_CENTER, *c, FontId::proportional(11.0), WHITE.c());
-        } else {
-            bui.painter().write(pos2(x + 5.0, hr.center().y), Align2::LEFT_CENTER, *c, FontId::proportional(11.0), WHITE.c());
-        }
-        bui.painter().line_segment([pos2(x + w - 0.5, hr.min.y + 1.0), pos2(x + w - 0.5, hr.max.y - 1.0)], Stroke::new(1.0_f32, BG));
-        x += w;
-    }
-    if rows.is_empty() {
-        return;
-    }
-    let font = list_font(app);
+    let title = format!("Sampler › {} ({} {})", view_name(app, id), rows.len(), if rows.len() == 1 { "Track" } else { "Tracks" });
+    let columns = c_table::columns(c_table::Kind::Samples, r.width());
+    let place = c_table::head(ui, r, &title, 0.0, &columns, None);
     let mut load: Option<(usize, usize)> = None;
     let mut set_type: Option<i64> = None;
     let mut remove = false;
-    egui::ScrollArea::vertical().id_salt(("smp_rows", id)).auto_shrink([false, false]).show_rows(&mut bui, ROW_H, rows.len(), |ui, range| {
+    let row = |app: &App, ri: usize| {
+        let s = &rows[ri];
+        c_table::Row {
+            sign: match s.mode {
+                MODE_LOOP => c_table::Sign::Loop,
+                MODE_ONESHOT => c_table::Sign::Once,
+                _ => c_table::Sign::None,
+            },
+            selected: app.mixx.lib.selected.contains(&ri),
+            missing: false,
+            cells: vec![
+                (ri + 1).to_string(),
+                String::new(),
+                s.name.clone(),
+                if s.bpm100 > 0 { format!("{:.2}", s.bpm100 as f64 / 100.0) } else { String::new() },
+                if s.duration > 0.0 { fmt_time(s.duration, false) } else { String::new() },
+                s.path.clone(),
+            ],
+        }
+    };
+    let all = c_table::Rows { id: egui::Id::new(("smp_rows", id)), columns: &columns, count: rows.len(), sign_column: Some(1), drag: true };
+    c_table::rows(app, ui, place, &all, row, |app, ui, range, controls| {
         for ri in range {
+            let Some(resp) = controls.get(ri as u32 + 1) else { continue };
             let s = &rows[ri];
-            let (rr, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_H), Sense::click_and_drag());
-            note(app, format!("row{ri}"), rr);
+            note(app, format!("row{ri}"), resp.rect);
             // Dragged to a sampler slot (loads in its mode), a deck or a playlist (as the
             // collection track it is; a pack sample is imported first).
             if resp.drag_started() {
@@ -301,34 +302,6 @@ pub fn list(app: &mut App, ui: &mut Ui, id: i64) {
                 start_drag(app, picked);
             }
             let sel = app.mixx.lib.selected.contains(&ri);
-            // (A selected row keeps rekordbox's fixed blue and white text in Light: `ListViewer::findTextColour`.)
-            let _sel_dark = crate::theme::dark_scope(sel);
-            ui.painter().rect_filled(rr, 0.0, crate::ui_feel::sel_col(egui::Id::new(("feel_slsel", ri)), sel, crate::ui_feel::outside(if ri % 2 == 0 { BG1 } else { BG2 }), ROW_SEL.c()));
-            let vals = [format!("{}", ri + 1), String::new(), s.name.clone(), if s.bpm100 > 0 { format!("{:.2}", s.bpm100 as f64 / 100.0) } else { String::new() }, if s.duration > 0.0 { fmt_time(s.duration, false) } else { String::new() }, s.path.clone()];
-            let mut x = rr.min.x;
-            for (ci, (v, (_, w, right))) in vals.iter().zip(cols.iter()).enumerate() {
-                let cr = Rect::from_min_size(pos2(x, rr.min.y), vec2(*w, rr.height()));
-                let p = ui.painter().with_clip_rect(cr.shrink2(vec2(3.0, 0.0)));
-                if ci == 1 {
-                    // Track Type: an arrow for a one-shot, a closed loop for a loop sample.
-                    let c = cr.center();
-                    match s.mode {
-                        MODE_LOOP => {
-                            p.rect_stroke(Rect::from_center_size(c, vec2(11.0, 7.0)), 3.5, Stroke::new(1.2_f32, TREE_ICON), egui::StrokeKind::Inside);
-                        }
-                        MODE_ONESHOT => {
-                            p.line_segment([c + vec2(-5.0, 0.0), c + vec2(2.0, 0.0)], Stroke::new(1.2_f32, TREE_ICON));
-                            p.add(egui::Shape::convex_polygon(vec![c + vec2(1.0, -3.5), c + vec2(5.5, 0.0), c + vec2(1.0, 3.5)], TREE_ICON, Stroke::NONE));
-                        }
-                        _ => {}
-                    }
-                } else if *right {
-                    p.write(pos2(cr.max.x - 6.0, cr.center().y), Align2::RIGHT_CENTER, v, font.clone(), TEXT.c());
-                } else {
-                    p.write(pos2(cr.min.x + 6.0, cr.center().y), Align2::LEFT_CENTER, v, font.clone(), TEXT.c());
-                }
-                x += w;
-            }
             if resp.clicked() || (resp.secondary_clicked() && !sel) {
                 let cmd = ui.input(|i| i.modifiers.command);
                 let st = &mut app.mixx.lib.selected;

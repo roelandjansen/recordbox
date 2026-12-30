@@ -11,11 +11,12 @@ use crate::c_tip::Tips;
 use crate::c_menu::{Items, RightMenu};
 use crate::ui_kit::{self as kit};
 use crate::app::*;
+use crate::c_table;
 use crate::c_text::Texts;
 use crate::library_ext::*;
 use crate::model::*;
 use crate::theme::*;
-use crate::ui_browser::{list_font, tree_row, TreeIcon, ROW_H};
+use crate::ui_browser::{list_font, tree_row, TreeIcon};
 use crate::ui_player::star;
 use eframe::egui;
 use egui::{pos2, vec2, Align2, Color32, FontId, Rect, Sense, Stroke, Ui};
@@ -1485,18 +1486,18 @@ fn choose_source_file(app: &mut App, kind: u8) {
 pub fn source_list(app: &mut App, ui: &mut Ui, kind: u8, node: &str) {
     let k = kind as usize % 2;
     let r = ui.max_rect();
-    let bar = Rect::from_min_max(pos2(r.min.x, r.min.y + 5.0), pos2(r.max.x, r.min.y + 27.0));
-    ui.painter().rect_filled(bar, 0.0, BG2);
     let Some(lib) = app.ext.sources[k].lib.clone() else {
-        ui.painter().write(pos2(bar.min.x + 10.5, bar.center().y), Align2::LEFT_CENTER, source_name(kind), FontId::proportional(11.5), WHITE.c());
+        c_table::head(ui, r, source_name(kind), 0.0, &[], None);
         return;
     };
     let rows = lib.tracks_of(node);
     let title = lib.node(node).map(|n| n.name.clone()).unwrap_or_else(|| "All Tracks".into());
-    ui.painter().write(pos2(bar.min.x + 10.5, bar.center().y), Align2::LEFT_CENTER, format!("{} › {title} ({} Tracks)", source_name(kind), rows.len()), FontId::proportional(11.5), WHITE.c());
+    let title = format!("{} › {title} ({} {})", source_name(kind), rows.len(), if rows.len() == 1 { "Track" } else { "Tracks" });
+    let columns = c_table::columns(c_table::Kind::Source, r.width());
+    let place = c_table::head(ui, r, &title, 190.0, &columns, None);
     // Import button on the right.
     let n_sel = app.ext.sources[k].sel.len();
-    let ib = Rect::from_min_max(pos2(bar.max.x - 190.0, bar.min.y + 2.0), pos2(bar.max.x - 8.0, bar.max.y - 2.0));
+    let ib = Rect::from_min_max(pos2(r.max.x - 190.0, r.min.y + 7.0), pos2(r.max.x - 8.0, r.min.y + 25.0));
     if !rows.is_empty() && ui.put(ib, Button::new(if n_sel > 0 { format!("Import To Collection ({n_sel})") } else { "Import To Collection".to_string() }).size(11.0)).clicked() {
         let idx: Vec<usize> = if n_sel > 0 { rows.iter().copied().filter(|i| app.ext.sources[k].sel.contains(i)).collect() } else { rows.clone() };
         app.source_import_tracks(kind, &idx);
@@ -1504,51 +1505,33 @@ pub fn source_list(app: &mut App, ui: &mut Ui, kind: u8, node: &str) {
     let in_col: HashSet<&str> = app.tracks.iter().map(|t| t.path.as_str()).collect();
     let present: Vec<bool> = rows.iter().map(|i| in_col.contains(lib.tracks[*i].path.as_str())).collect();
     drop(in_col);
-    let body = Rect::from_min_max(pos2(r.min.x, bar.max.y + 4.0), r.max);
-    let mut bui = ui.new_child(egui::UiBuilder::new().max_rect(body));
-    bui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-    let flex = (body.width() - 30.0 - 70.0 - 60.0 - 120.0 - 16.0).max(300.0);
-    let cols: [(&str, f32, bool); 7] = [("", 30.0, false), ("Track Title", flex * 0.30, false), ("Artist", flex * 0.22, false), ("Album", flex * 0.20, false), ("Genre", 120.0, false), ("BPM", 70.0, true), ("Time", 60.0, true)];
-    let loc_w = flex * 0.28;
-    let (hr, _) = bui.allocate_exact_size(vec2(bui.available_width(), 13.5), Sense::hover());
-    bui.painter().rect_filled(hr, 0.0, BG2);
-    let mut x = hr.min.x;
-    for (c, w, _) in cols.iter().chain([("Location", loc_w, false)].iter()) {
-        bui.painter().write(pos2(x + 5.0, hr.center().y), Align2::LEFT_CENTER, *c, FontId::proportional(11.0), WHITE.c());
-        bui.painter().line_segment([pos2(x + w - 0.5, hr.min.y + 1.0), pos2(x + w - 0.5, hr.max.y - 1.0)], Stroke::new(1.0_f32, BG));
-        x += w;
-    }
-    if rows.is_empty() {
-        return;
-    }
-    let font = list_font(app);
-    egui::ScrollArea::vertical().id_salt(("src_rows", kind)).auto_shrink([false, false]).show_rows(&mut bui, ROW_H, rows.len(), |ui, range| {
+    let row = |app: &App, ri: usize| {
+        let t = &lib.tracks[rows[ri]];
+        c_table::Row {
+            // "Track imported to the Collection": a tick.
+            sign: if present[ri] { c_table::Sign::Tick } else { c_table::Sign::None },
+            selected: app.ext.sources[k].sel.contains(&rows[ri]),
+            missing: false,
+            cells: vec![
+                String::new(),
+                t.title.clone(),
+                t.artist.clone(),
+                t.album.clone(),
+                t.genre.clone(),
+                if t.bpm > 0.0 { format!("{:.2}", t.bpm) } else { String::new() },
+                if t.duration > 0.0 { fmt_time(t.duration, false) } else { String::new() },
+                t.path.clone(),
+            ],
+        }
+    };
+    let all = c_table::Rows { id: egui::Id::new(("src_rows", kind)), columns: &columns, count: rows.len(), sign_column: Some(0), drag: false };
+    c_table::rows(app, ui, place, &all, row, |app, ui, range, controls| {
         for ri in range {
+            let Some(resp) = controls.get(ri as u32 + 1) else { continue };
             let ti = rows[ri];
             let t = &lib.tracks[ti];
-            let (rr, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_H), Sense::click());
             let sel = app.ext.sources[k].sel.contains(&ti);
-            // (A selected row keeps rekordbox's fixed blue and white text in Light: `ListViewer::findTextColour`.)
-            let _sel_dark = crate::theme::dark_scope(sel);
-            ui.painter().rect_filled(rr, 0.0, crate::ui_feel::sel_col(resp.id, sel, crate::ui_feel::outside(if ri % 2 == 0 { BG1 } else { BG2 }), ROW_SEL.c()));
             let have = present[ri];
-            if have {
-                // "Track imported to the Collection": a tick.
-                let c = pos2(rr.min.x + 15.0, rr.center().y);
-                ui.painter().add(egui::Shape::line(vec![c + vec2(-4.0, 0.0), c + vec2(-1.0, 3.0), c + vec2(4.5, -3.5)], Stroke::new(1.6_f32, WHITE)));
-            }
-            let vals = [String::new(), t.title.clone(), t.artist.clone(), t.album.clone(), t.genre.clone(), if t.bpm > 0.0 { format!("{:.2}", t.bpm) } else { String::new() }, if t.duration > 0.0 { fmt_time(t.duration, false) } else { String::new() }, t.path.clone()];
-            let mut x = rr.min.x;
-            for (v, (_, w, right)) in vals.iter().zip(cols.iter().chain([("Location", loc_w, false)].iter())) {
-                let cr = Rect::from_min_size(pos2(x, rr.min.y), vec2(*w, rr.height()));
-                let p = ui.painter().with_clip_rect(cr.shrink2(vec2(3.0, 0.0)));
-                if *right {
-                    p.write(pos2(cr.max.x - 6.0, cr.center().y), Align2::RIGHT_CENTER, v, font.clone(), TEXT.c());
-                } else {
-                    p.write(pos2(cr.min.x + 6.0, cr.center().y), Align2::LEFT_CENTER, v, font.clone(), TEXT.c());
-                }
-                x += w;
-            }
             if resp.clicked() || (resp.secondary_clicked() && !sel) {
                 let (cmd, shift) = ui.input(|i| (i.modifiers.command, i.modifiers.shift));
                 let s = &mut app.ext.sources[k];
@@ -1589,7 +1572,7 @@ pub fn source_list(app: &mut App, ui: &mut Ui, kind: u8, node: &str) {
                 }
             });
             if have && app.prefs.tooltips && resp.hovered() {
-                resp.tip("Track exists in the collection");
+                resp.clone().tip("Track exists in the collection");
             }
         }
     });

@@ -5,45 +5,14 @@
 #include <string.h>
 
 #include "marks.h"
+#include "table.h"
 
 #define BAR 26				// the row with the buttons
 #define GAP 4				// below it
-#define NAMES 13.5f			// of the columns
-
-enum column {
-	NUMBER,
-	DECK,
-	TITLE,
-	ARTIST,
-	BPM,
-	TIME,
-	KEY,
-	COLUMNS
-};
-
-struct columns {
-	float x[COLUMNS + 1];
-};
-
-static struct columns columns_of(struct rect r)
-{
-	const float free = fmaxf(r.x1 - r.x0 - 212, 120);
-	const float widths[COLUMNS] = { 34, 22, roundf(free * 0.6f), roundf(free * 0.4f), 56, 48, 40 };
-	struct columns c = { { r.x0 } };
-
-	for (int i = 0; i < COLUMNS; i++)
-		c.x[i + 1] = c.x[i] + widths[i];
-	return c;
-}
-
-static bool at_right(enum column c)
-{
-	return c == NUMBER || c == BPM || c == TIME;
-}
 
 struct rect automix_place(struct rect r)
 {
-	return (struct rect){ r.x0, r.y0 + BAR + GAP + NAMES, r.x1, r.y1 };
+	return (struct rect){ r.x0, r.y0 + BAR + GAP + table_names_height(), r.x1, r.y1 };
 }
 
 //
@@ -147,110 +116,19 @@ static void bar(struct player_view *v, struct rect r, const struct automix *m)
 	panel_write_in(v->p, &style, (struct rect){ r.x0 + 10, r.y0, r.x0 + 10.1f + room, r.y1 }, title, strlen(title));
 }
 
-static void names(const struct player_view *v, struct rect r)
-{
-	static const char *const texts[COLUMNS] = { "#", "", "Track Title", "Artist", "BPM", "Time", "Key" };
-	const struct panel_text style = { PANEL_FONT, 11, player_color(v, THEME_WHITE) };
-	const struct columns c = columns_of(r);
-	const float y = (r.y0 + r.y1) / 2;
-	struct paint paint;
-
-	panel_rect(v->p, r, player_color(v, THEME_BG2));
-	paint = panel_paint(v->p);
-	for (int i = 0; i < COLUMNS; i++)
-		paint_straight(&paint, (struct point){ c.x[i + 1] - 0.5f, r.y0 + 1 }, (struct point){ c.x[i + 1] - 0.5f, r.y1 - 1 }, 1, player_color(v, THEME_BG));
-	for (int i = 0; i < COLUMNS; i++) {
-		const bool right = at_right((enum column)i);
-
-		if (texts[i][0])
-			panel_write(v->p, &style, (struct point){ right ? c.x[i + 1] - 6 : c.x[i] + 5, y }, (struct point){ right ? 1 : 0, 0.5f }, texts[i], strlen(texts[i]));
-	}
-}
-
 uint32_t automix_show(struct panel *p, struct rect r, const struct automix *m)
 {
 	static const char empty[] = "Drag and drop the playlist from Tree View";
 	struct player_view v = { p, r, m->tips, AUTOMIX_NOTHING };
 	const float top = r.y0 + BAR + GAP;
+	struct table_column columns[TABLE_COLUMNS];
 
 	panel_cut(p, &r);
 	panel_rect(p, r, player_color(&v, THEME_BG));
 	bar(&v, (struct rect){ r.x0, r.y0, r.x1, r.y0 + BAR }, m);
-	names(&v, (struct rect){ r.x0, top, r.x1, top + NAMES });
+	table_names_show(p, (struct rect){ r.x0, top, r.x1, top + table_names_height() }, columns, table_columns(TABLE_AUTOMIX, r.x1 - r.x0, columns));
 	if (!m->count)
 		player_write(&v, (struct point){ (r.x0 + r.x1) / 2, (top + r.y1) / 2 }, PANEL_FONT, 12, player_color(&v, THEME_DIM), empty, sizeof(empty) - 1);
 	panel_cut(p, NULL);
 	return v.clicked;
-}
-
-//
-// Its rows. First all grounds and then all texts, since each change between them is a part of the drawing.
-//
-
-static struct rect badge(const struct columns *c, struct rect r)
-{
-	return player_around((struct point){ (c->x[DECK] + c->x[DECK + 1]) / 2, (r.y0 + r.y1) / 2 }, 13, 11);
-}
-
-static void cell(struct panel *p, const struct columns *c, enum column i, struct rect r, const struct panel_text *style, struct fx_text s)
-{
-	const float left = c->x[i];
-	const float right = c->x[i + 1];
-
-	if (!s.length)
-		return;
-	// Numbers can use all of their column.
-	if (at_right(i) && panel_width(p, style, s.text, s.length) <= right - 6 - left)
-		panel_write(p, style, (struct point){ right - 6, (r.y0 + r.y1) / 2 }, (struct point){ 1, 0.5f }, s.text, s.length);
-	else
-		panel_write_in(p, style, (struct rect){ left + (at_right(i) ? 0 : 6), r.y0, right - 3, r.y1 }, s.text, s.length);
-}
-
-static void row_texts(struct panel *p, const struct columns *c, struct rect r, const struct automix_rows *m, const struct automix_row *row)
-{
-	// The blue of a selected one is the same in both appearances, and so are its texts.
-	const bool light = p->light && !row->selected;
-	const struct panel_text style = { m->font, m->size, theme_color(row->missing ? THEME_OFF : THEME_TEXT, light) };
-	const struct panel_text small = { PANEL_FONT_BOLD, 8, theme_color(THEME_WHITE, light) };
-	char number[12];
-
-	snprintf(number, sizeof(number), "%u", (unsigned)row->number);
-	cell(p, c, NUMBER, r, &style, fx_word(number));
-	cell(p, c, TITLE, r, &style, row->title);
-	cell(p, c, ARTIST, r, &style, row->artist);
-	cell(p, c, BPM, r, &style, row->bpm);
-	cell(p, c, TIME, r, &style, row->time);
-	cell(p, c, KEY, r, &style, row->key);
-	if (row->deck) {
-		snprintf(number, sizeof(number), "%u", (unsigned)row->deck);
-		panel_write(p, &small, player_middle(badge(c, r)), (struct point){ 0.5f, 0.5f }, number, strlen(number));
-	}
-}
-
-static struct rect row_place(struct rect r, float height, uint32_t i)
-{
-	const float y = r.y0 + height * (float)i;
-
-	return (struct rect){ r.x0, y, r.x1, y + height };
-}
-
-void automix_rows_show(struct panel *p, struct rect r, const struct automix_rows *m)
-{
-	const struct columns c = columns_of(r);
-
-	for (uint32_t i = 0; i < m->count; i++) {
-		const struct automix_row *row = &m->rows[i];
-		const struct rect at = row_place(r, m->height, i);
-
-		panel_react(p, row->number, at, REACT_CLICK);
-		panel_rect(p, at, panel_color(p, row->selected ? THEME_ROW_SEL : row->number % 2 ? THEME_BG1 : THEME_BG2));
-		if (row->deck) {
-			const struct paint paint = panel_paint(p);
-			const bool light = p->light && !row->selected;
-
-			paint_rect(&paint, badge(&c, at), 1.5f, row->plays ? theme_color(THEME_BLUE, light) : theme_gray(0x505050, light));
-		}
-	}
-	for (uint32_t i = 0; i < m->count; i++)
-		row_texts(p, &c, row_place(r, m->height, i), m, &m->rows[i]);
 }
