@@ -60,7 +60,7 @@ pub fn performance(app: &mut App, ui: &mut Ui) {
 
     // ---- the enlarged waveforms, one lane per deck, and the control strip over their left end
     let lanes = if mpl_h > 0.0 {
-        crate::ui_mpl::strip(app, ui, Rect::from_min_size(pos2(l, t), vec2(full.width(), mpl_h)));
+        crate::c_mix_link::strip(app, ui, Rect::from_min_size(pos2(l, t), vec2(full.width(), mpl_h)));
         Vec::new()
     } else {
         let lanes = lay::waves_h(app, ui, &fr);

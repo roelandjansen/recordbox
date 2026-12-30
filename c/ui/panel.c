@@ -115,6 +115,25 @@ bool panel_write_in(struct panel *p, const struct panel_text *t, struct rect r, 
 	return part.cut;
 }
 
+bool panel_write_lines(struct panel *p, const struct panel_text *t, struct rect r, const char *s, size_t length)
+{
+	struct text_style style = style_of(p, t);
+	struct point size;
+	struct point from;
+	struct paint paint;
+
+	style.wrap = r.x1 - r.x0;
+	size = text_extent(p->text, p->scale, &style, s, length);
+	if (size.y > r.y1 - r.y0)
+		return panel_write_in(p, t, r, s, length);
+	from = (struct point){ r.x0, (r.y0 + r.y1) / 2 - size.y / 2 };
+	paint = begin(p, PANEL_LETTERS);
+	text_draw(p->text, &paint, &style, from, s, length);
+	if (p->host.wrote)
+		p->host.wrote(p->host.data, (struct rect){ from.x, from.y, from.x + size.x, from.y + size.y }, t->color, s, length);
+	return false;
+}
+
 struct panel_use panel_react(struct panel *p, uint32_t id, struct rect area, uint32_t senses)
 {
 	if (p->cut) {
