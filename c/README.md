@@ -89,7 +89,8 @@ computer, and recovering a change that was cut short. `c_tags.rs` reads the tags
 | `ui/wave_strip.[ch]` | What is over the waveforms of PERFORMANCE: the strip with zoom, and the numbers and beats of the decks |
 | `ui/wave_marks.[ch]` | What is over the waveform of a deck there: the slicer, ACT. CENSOR, the ranges of Automix, and what can be dragged |
 | `ui/pad_editor.[ch]` | The PAD EDITOR: the modes of the mode buttons, and what the pads do |
-| `ui/automix.[ch]` | The Automix playlist: its buttons, the names of its columns, and its rows |
+| `ui/automix.[ch]` | The top of the Automix playlist: its buttons and the names of its columns |
+| `ui/table.[ch]` | The lists of the browser that have the same look: title, names of the columns, and rows |
 | `ui/tree.[ch]` | The rows of the trees of the browser: playlists, devices, histories, folders, samples |
 | `ui/loops.[ch]` | the buttons for a loop, for that row and for the strip of a single player |
 | `ui/player_parts.[ch]` | what the panels of the players have in common: colours and buttons |

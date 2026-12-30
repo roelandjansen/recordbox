@@ -8,6 +8,7 @@
 //! panel is 344 x 38 pt, the Export one 438 x 44) and measurements of
 //! `rekordbox-reference/performance/09-recording.jpg` and `preferences/11`.
 
+use crate::c_table;
 use crate::c_bar::Bar;
 use crate::c_field::TextField;
 use crate::c_tip::Tips;
@@ -1083,57 +1084,46 @@ pub fn list(app: &mut App, ui: &mut Ui, dir: &str) {
             app.rec.drag_file = None;
         }
     }
-    let bar = Rect::from_min_size(r.min, vec2(r.width(), 26.0));
-    let p = ui.painter().clone();
-    p.rect_filled(bar, 0.0, BG2);
     let root = rec_dir(&app.prefs.rec);
+    let tracks = if files.len() == 1 { "Track" } else { "Tracks" };
     let title = match Path::new(dir).strip_prefix(&root) {
-        Ok(rel) if !rel.as_os_str().is_empty() => format!("Recordings / {} ({} Tracks)", rel.to_string_lossy().replace('/', " / "), files.len()),
-        _ => format!("Recordings ({} Tracks)", files.len()),
+        Ok(rel) if !rel.as_os_str().is_empty() => format!("Recordings / {} ({} {tracks})", rel.to_string_lossy().replace('/', " / "), files.len()),
+        _ => format!("Recordings ({} {tracks})", files.len()),
     };
-    p.write(pos2(bar.min.x + 10.0, bar.center().y), Align2::LEFT_CENTER, title, rb(crate::ui_browser::TITLE_FONT), WHITE.c());
-    let mut body = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_max(pos2(r.min.x, r.min.y + 26.0), r.max)));
     // The collection's columns in its order and widths (the ones drawn rather than written,
     // such as the artwork and the attribute icons, stay empty: a recording has none).
     let cols: Vec<(Col, f32)> = rec_columns(app);
-    let hdr = body.allocate_exact_size(vec2(body.available_width(), 14.0), Sense::hover()).0;
-    body.painter().rect_filled(hdr, 0.0, BG2);
-    let mut x = hdr.min.x;
-    for (c, w) in &cols {
-        body.painter().with_clip_rect(Rect::from_min_max(pos2(x, hdr.min.y), pos2(x + w - 2.0, hdr.max.y))).write(pos2(x + 4.0, hdr.center().y), Align2::LEFT_CENTER, c.label(), rb(10.5), WHITE.c());
-        body.painter().rect_filled(Rect::from_min_max(pos2(x + w - 1.0, hdr.min.y), pos2(x + w, hdr.max.y)), 0.0, BG);
-        x += w;
-    }
+    let columns: Vec<c_table::Column> = cols.iter().map(|(c, w)| c_table::Column { name: c.label().into(), width: *w, right: false }).collect();
+    let place = c_table::head(ui, r, &title, 0.0, &columns, None);
     let mut sel = app.rec.list_sel.clone();
     let mut remove = None;
-    egui::ScrollArea::vertical().id_salt("rec_list").auto_shrink([false, false]).show_rows(&mut body, crate::ui_browser::ROW_H, files.len(), |ui, range| {
+    let row = |app: &App, i: usize| c_table::Row {
+        selected: app.rec.list_sel.as_deref() == Some(files[i].0.to_string_lossy().as_ref()),
+        cells: cols
+            .iter()
+            .map(|(c, _)| match c {
+                Col::Num => (i + 1).to_string(),
+                Col::Preview => String::new(),
+                _ => crate::ui_library_ext::col_text(app, &rows[i], *c).unwrap_or_default(),
+            })
+            .collect(),
+        ..Default::default()
+    };
+    let preview_x = cols.iter().position(|c| c.0 == Col::Preview).map(|n| (cols[..n].iter().map(|c| c.1).sum::<f32>(), cols[n].1));
+    let all = c_table::Rows { id: egui::Id::new("rec_list"), columns: &columns, count: files.len(), sign_column: None, drag: true };
+    c_table::rows(app, ui, place, &all, row, |app, ui, range, controls| {
         for i in range {
+            let Some(resp) = controls.get(i as u32 + 1) else { continue };
             let (f, size, _) = &files[i];
             let fs = f.to_string_lossy().to_string();
-            let (rr, resp) = ui.allocate_exact_size(vec2(ui.available_width(), crate::ui_browser::ROW_H), Sense::click_and_drag());
-            // (A selected row keeps rekordbox's fixed blue and white text in Light: `ListViewer::findTextColour`.)
-            let _sel_dark = crate::theme::dark_scope(sel.as_deref() == Some(fs.as_str()));
-            if sel.as_deref() == Some(fs.as_str()) {
-                ui.painter().rect_filled(rr, 0.0, ROW_SEL);
-            } else if i % 2 == 1 {
-                ui.painter().rect_filled(rr, 0.0, gy(0x0E0E0E));
-            }
             let t = &rows[i];
-            let mut preview = None;
-            let mut x = rr.min.x;
-            for (c, w) in &cols {
-                if *c == Col::Preview {
-                    let cell = Rect::from_min_max(pos2(x, rr.min.y), pos2(x + w, rr.max.y));
-                    // (Not while the files of the last recording are still being changed.)
-                    let wave = app.previews.get(&t.id).cloned().or_else(|| if app.rec.posts.is_empty() { app.rec.waves.get(f, *size, ui.ctx()) } else { None });
-                    crate::ui_browser::preview_cell(app, ui, t, cell, i, wave.as_ref());
-                    preview = Some(cell);
-                    x += w;
-                    continue;
-                }
-                let v = if *c == Col::Num { (i + 1).to_string() } else { crate::ui_library_ext::col_text(app, t, *c).unwrap_or_default() };
-                ui.painter().with_clip_rect(Rect::from_min_max(pos2(x, rr.min.y), pos2(x + w - 4.0, rr.max.y))).write(pos2(x + 4.0, rr.center().y), Align2::LEFT_CENTER, v, rb(10.5), WHITE.c());
-                x += w;
+            let preview = preview_x.map(|(x, w)| Rect::from_min_size(pos2(resp.rect.min.x + x, resp.rect.min.y), vec2(w, resp.rect.height())));
+            if let Some(cell) = preview {
+                // (A selected row keeps rekordbox's fixed blue and white text in Light: `ListViewer::findTextColour`.)
+                let _sel_dark = crate::theme::dark_scope(sel.as_deref() == Some(fs.as_str()));
+                // (Not while the files of the last recording are still being changed.)
+                let wave = app.previews.get(&t.id).cloned().or_else(|| if app.rec.posts.is_empty() { app.rec.waves.get(f, *size, ui.ctx()) } else { None });
+                crate::ui_browser::preview_cell(app, ui, t, cell, i, wave.as_ref());
             }
             // A click in the Preview column plays from there, and one elsewhere stops it, as in the collection.
             let on_preview = resp.interact_pointer_pos().and_then(|p| preview.filter(|c| c.x_range().contains(p.x)).map(|c| crate::ui_browser::preview_at(c, p.x)));

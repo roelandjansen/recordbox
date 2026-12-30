@@ -22,10 +22,11 @@ use crate::c_bar::Bars;
 use crate::c_menu::{Items, RightMenu};
 use crate::app::*;
 use crate::c_automix;
+use crate::c_table::{self, Sign};
 use crate::c_text::Texts;
 use crate::automix::{Ask, State};
 use crate::theme::*;
-use crate::ui_browser::{list_font, ROW_H};
+
 use crate::ui_kit as kit;
 use eframe::egui;
 use egui::{pos2, vec2, Align2, Color32, Rect, Sense, Stroke, Ui};
@@ -123,11 +124,7 @@ pub fn pane(app: &mut App, ui: &mut Ui, list: Rect) -> Rect {
     if n == 0 {
         return rest;
     }
-    let body = c_automix::place(r);
-    let mut bui = ui.new_child(egui::UiBuilder::new().max_rect(body).id_salt("automix_list"));
-    bui.set_clip_rect(body.intersect(ui.clip_rect()));
-    bui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-    let (size, bold) = (list_font(app).size, app.prefs.browse_bold);
+    let columns = c_table::columns(c_table::Kind::Automix, r.width());
     let alnum = app.prefs.key_alnum;
     let on_deck: [Option<(usize, State)>; 2] = std::array::from_fn(|d| {
         let pl = &app.mixx.automix.engine.players[d];
@@ -136,30 +133,37 @@ pub fn pane(app: &mut App, ui: &mut Ui, list: Rect) -> Rect {
     let mut remove: Option<Vec<usize>> = None;
     let mut load: Option<(usize, usize)> = None;
     let mut rects = vec![];
-    egui::ScrollArea::vertical().id_salt("automix_rows").auto_shrink([false, false]).show_rows(&mut bui, ROW_H, n, |ui, range| {
-        let shown: Vec<c_automix::Row> = range.clone().map(|ri| {
-            let t = app.track(app.mixx.automix.list[ri]);
-            c_automix::Row {
-                number: ri as u32 + 1,
-                // The deck that it is on: lit while it is the one playing out.
-                deck: (0..2).find_map(|d| on_deck[d].filter(|(row, _)| *row == ri).map(|(_, s)| (d as u32 + 1, s == State::Active))),
-                selected: app.mixx.automix.selected.contains(&ri),
-                missing: t.is_none_or(|t| t.missing),
-                texts: [
-                    t.map(|t| t.display_title()).unwrap_or_default(),
-                    t.map(|t| t.artist.clone()).unwrap_or_default(),
-                    t.filter(|t| t.bpm > 0.0).map(|t| format!("{:.2}", t.bpm)).unwrap_or_default(),
-                    t.filter(|t| t.duration > 0.0).map(|t| fmt_time(t.duration, false)).unwrap_or_default(),
-                    t.map(|t| t.key_label(alnum)).unwrap_or_default(),
-                ],
-            }
-        }).collect();
-        let (place, _) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_H * shown.len() as f32), Sense::hover());
-        let controls = c_automix::rows(ui, place, &shown, ROW_H, size, bold);
-        for (row, ri) in shown.iter().zip(range) {
-            let Some(resp) = controls.get(row.number) else { continue };
+    let row = |app: &App, ri: usize| {
+        let t = app.track(app.mixx.automix.list[ri]);
+        let text = |of: &dyn Fn(&crate::model::Track) -> String| t.map(of).unwrap_or_default();
+        c_table::Row {
+            // The deck that it is on: lit while it is the one playing out.
+            sign: match (0..2).find_map(|d| on_deck[d].filter(|(row, _)| *row == ri).map(|(_, s)| (d, s == State::Active))) {
+                None => Sign::None,
+                Some((0, false)) => Sign::Deck1,
+                Some((0, true)) => Sign::Deck1Plays,
+                Some((_, false)) => Sign::Deck2,
+                Some((_, true)) => Sign::Deck2Plays,
+            },
+            selected: app.mixx.automix.selected.contains(&ri),
+            missing: t.is_none_or(|t| t.missing),
+            cells: vec![
+                (ri + 1).to_string(),
+                String::new(),
+                text(&|t| t.display_title()),
+                text(&|t| t.artist.clone()),
+                text(&|t| if t.bpm > 0.0 { format!("{:.2}", t.bpm) } else { String::new() }),
+                text(&|t| if t.duration > 0.0 { fmt_time(t.duration, false) } else { String::new() }),
+                text(&|t| t.key_label(alnum)),
+            ],
+        }
+    };
+    let all = c_table::Rows { id: egui::Id::new("automix_rows"), columns: &columns, count: n, sign_column: Some(1), drag: false };
+    c_table::rows(app, ui, c_automix::place(r), &all, row, |app, ui, range, controls| {
+        for ri in range {
+            let Some(resp) = controls.get(ri as u32 + 1) else { continue };
             rects.push(resp.rect);
-            let sel = row.selected;
+            let sel = app.mixx.automix.selected.contains(&ri);
             if resp.clicked() || (resp.secondary_clicked() && !sel) {
                 let (cmd, shift) = ui.input(|i| (i.modifiers.command, i.modifiers.shift));
                 let s = &mut app.mixx.automix;

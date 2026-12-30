@@ -1,6 +1,6 @@
 //! The Automix playlist as it was drawn before, for the comparison with the C library.
 
-use super::{Head, Row, CLEAR, SAVE, SETTINGS, START};
+use super::{Head, CLEAR, SAVE, SETTINGS, START};
 use crate::c_text::Texts;
 use crate::theme::*;
 use eframe::egui::{pos2, vec2, Align2, Color32, FontId, Painter, Rect, Sense, Shape, Stroke, Ui};
@@ -97,40 +97,6 @@ pub fn head(m: &Head, ui: &mut Ui, r: Rect) -> u32 {
     }
     if m.count == 0 {
         p.write(body.center(), Align2::CENTER_CENTER, EMPTY, FontId::proportional(12.0), DIM.c());
-    }
-    clicked
-}
-
-pub fn rows(ui: &mut Ui, r: Rect, rows: &[Row], height: f32, font: FontId) -> Vec<u32> {
-    let mut clicked = vec![];
-    let cols = columns(r.width());
-    for (n, row) in rows.iter().enumerate() {
-        let rr = Rect::from_min_size(pos2(r.min.x, r.min.y + n as f32 * height), vec2(r.width(), height));
-        if ui.interact(rr, ui.id().with(row.number), Sense::click()).clicked() {
-            clicked.push(row.number);
-        }
-        let _sel_dark = dark_scope(row.selected);
-        ui.painter().rect_filled(rr, 0.0, if row.selected { ROW_SEL } else if (row.number - 1) % 2 == 0 { BG1 } else { BG2 });
-        let number = row.number.to_string();
-        let [title, artist, bpm, time, key] = &row.texts;
-        let mut x = rr.min.x;
-        for (ci, (v, (_, w, right))) in [&number, "", title, artist, bpm, time, key].into_iter().zip(cols).enumerate() {
-            let cr = Rect::from_min_size(pos2(x, rr.min.y), vec2(w, rr.height()));
-            let p = ui.painter().with_clip_rect(cr.shrink2(vec2(3.0, 0.0)));
-            let color = if row.missing { OFF.c() } else { TEXT.c() };
-            if ci == 1 {
-                if let Some((d, active)) = row.deck {
-                    let br = Rect::from_center_size(cr.center(), vec2(13.0, 11.0));
-                    p.rect_filled(br, 1.5, if active { BLUE.c() } else { gy(0x505050) });
-                    p.write(br.center(), Align2::CENTER_CENTER, format!("{d}"), caps(8.0), WHITE.c());
-                }
-            } else if right {
-                p.write(pos2(cr.max.x - 6.0, cr.center().y), Align2::RIGHT_CENTER, v, font.clone(), color);
-            } else {
-                p.write(pos2(cr.min.x + 6.0, cr.center().y), Align2::LEFT_CENTER, v, font.clone(), color);
-            }
-            x += w;
-        }
     }
     clicked
 }

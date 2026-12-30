@@ -8,6 +8,7 @@ use eframe::egui;
 use crate::c_menu::{Items, RightMenu};
 use crate::app::*;
 pub(crate) use crate::c_tree::{collection_row, tree_row, TreeIcon};
+use crate::c_table;
 use crate::c_text::Texts;
 use crate::model::*;
 use crate::theme::*;
@@ -795,57 +796,40 @@ fn explorer_list(app: &mut App, ui: &mut Ui, dir: &str) {
     let files: Vec<std::path::PathBuf> = files_sz.iter().map(|x| x.0.clone()).collect();
     let in_collection: HashMap<&str, i64> = app.tracks.iter().map(|t| (t.path.as_str(), t.id)).collect();
     let in_collection: HashMap<String, i64> = files.iter().filter_map(|f| { let s = f.to_string_lossy().to_string(); in_collection.get(s.as_str()).map(|id| (s, *id)) }).collect();
-    let bar = Rect::from_min_size(r.min, vec2(r.width(), 24.0));
-    ui.painter().rect_filled(bar, 0.0, BG2);
-    ui.painter().write(pos2(bar.min.x + 12.0, bar.center().y), Align2::LEFT_CENTER, format!("{} ({} files)", dir, files.len()), rb(12.0), WHITE.c());
-    let ib = Rect::from_min_max(pos2(bar.max.x - 150.0, bar.min.y + 2.0), pos2(bar.max.x - 8.0, bar.max.y - 2.0));
+    let title = if dir.is_empty() { "Explorer".to_string() } else { format!("{dir} ({} {})", files.len(), if files.len() == 1 { "File" } else { "Files" }) };
+    let columns = c_table::columns(c_table::Kind::Files, r.width());
+    let place = c_table::head(ui, r, &title, 150.0, &columns, (files.is_empty() && !dir.is_empty()).then_some("No audio files in this folder."));
+    let ib = Rect::from_min_max(pos2(r.max.x - 150.0, r.min.y + 7.0), pos2(r.max.x - 8.0, r.min.y + 25.0));
     if !files.is_empty() && ui.put(ib, Button::new("Import this folder").size(11.5)).clicked() {
         let pl = app.is_manual_playlist();
         app.import_paths(files.clone(), pl);
     }
-    let mut body = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_max(pos2(r.min.x, r.min.y + 26.0), r.max)));
-    let cols = [("Name", 420.0), ("Type", 60.0), ("Size", 80.0), ("In Collection", 100.0)];
-    let hdr = body.allocate_exact_size(vec2(body.available_width(), 14.0), Sense::hover()).0;
-    body.painter().rect_filled(hdr, 0.0, BG2);
-    let mut x = hdr.min.x + 8.0;
-    for (c, w) in cols {
-        body.painter().write(pos2(x, hdr.center().y), Align2::LEFT_CENTER, c, rb(11.0), WHITE.c());
-        x += w;
-    }
-    if files.is_empty() {
-        body.add_space(20.0);
-        body.put_text(Label::new("No audio files in this folder.").color(DIM));
-        return;
-    }
     let sel_key = egui::Id::new("explorer_sel");
-    let mut sel: Option<String> = body.ctx().data(|d| d.get_temp(sel_key));
-    egui::ScrollArea::vertical().auto_shrink([false, false]).show_rows(&mut body, ROW_H, files.len(), |ui, range| {
-        for i in range {
-            let f = &files[i];
-            let fs = f.to_string_lossy().to_string();
-            let (rr, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_H), Sense::click());
-            let in_col = in_collection.get(&fs).copied();
-            // (A selected row keeps rekordbox's fixed blue and white text in Light: `ListViewer::findTextColour`.)
-            let _sel_dark = crate::theme::dark_scope(sel.as_deref() == Some(fs.as_str()));
-            if sel.as_deref() == Some(fs.as_str()) {
-                ui.painter().rect_filled(rr, 0.0, ROW_SEL);
-            } else if i % 2 == 1 {
-                ui.painter().rect_filled(rr, 0.0, gy(0x0E0E0E));
-            }
-            let size = files_sz[i].1;
-            let vals = [
+    let chosen: Option<String> = ui.ctx().data(|d| d.get_temp(sel_key));
+    let row = |_: &App, i: usize| {
+        let (f, size) = &files_sz[i];
+        let path = f.to_string_lossy();
+        c_table::Row {
+            sign: if in_collection.contains_key(path.as_ref()) { c_table::Sign::Tick } else { c_table::Sign::None },
+            selected: chosen.as_deref() == Some(path.as_ref()),
+            missing: false,
+            cells: vec![
                 f.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default(),
                 f.extension().map(|s| s.to_string_lossy().to_uppercase()).unwrap_or_default(),
-                format!("{:.1} MB", size as f64 / 1e6),
-                if in_col.is_some() { "✓".into() } else { String::new() },
-            ];
-            let mut x = rr.min.x + 8.0;
-            for (v, (_, w)) in vals.iter().zip(cols) {
-                ui.painter().with_clip_rect(Rect::from_min_max(pos2(x, rr.min.y), pos2(x + w - 6.0, rr.max.y))).write(pos2(x, rr.center().y), Align2::LEFT_CENTER, v, rb(11.5), if in_col.is_some() { WHITE.c() } else { TEXT.c() });
-                x += w;
-            }
-            if resp.clicked() {
-                sel = Some(fs.clone());
+                format!("{:.1} MB", *size as f64 / 1e6),
+                String::new(),
+            ],
+        }
+    };
+    let all = c_table::Rows { id: egui::Id::new(("explorer_rows", dir)), columns: &columns, count: files.len(), sign_column: Some(3), drag: false };
+    c_table::rows(app, ui, place, &all, row, |app, ui, range, controls| {
+        for i in range {
+            let Some(resp) = controls.get(i as u32 + 1) else { continue };
+            let f = &files[i];
+            let fs = f.to_string_lossy().to_string();
+            let in_col = in_collection.get(&fs).copied();
+            if resp.clicked() || resp.secondary_clicked() {
+                ui.ctx().data_mut(|d| d.insert_temp(sel_key, fs.clone()));
             }
             if resp.double_clicked() {
                 match in_col {
@@ -868,7 +852,6 @@ fn explorer_list(app: &mut App, ui: &mut Ui, dir: &str) {
             });
         }
     });
-    body.ctx().data_mut(|d| d.insert_temp(sel_key, sel));
 }
 
 fn device_list(app: &mut App, ui: &mut Ui, root: &str, node: Option<u32>, history: Option<u32>) {
