@@ -409,9 +409,9 @@ fn scenario_events(app: &mut App, s: &str, frame: u32, raw: &mut egui::RawInput)
         // Performance: channel fader 1 dragged down, then a double-click puts it back to the top.
         "fader" | "knob" | "xfader" => {
             let (a, b) = match s {
-                "fader" => (at.unwrap_or(pos2(729.5, 28.0 + 143.0 + 169.5)), egui::vec2(0.0, 36.0)),
-                "knob" => (at.unwrap_or(pos2(729.5, 28.0 + 143.0 + 51.0)), egui::vec2(0.0, 60.0)),
-                _ => (at.unwrap_or(pos2(756.0, 28.0 + 368.0 + 1.5 + 21.5)), egui::vec2(40.0, 0.0)),
+                "fader" => (at.unwrap_or(pos2(729.5, crate::menus::BAR_H + 28.0 + 143.0 + 169.5)), egui::vec2(0.0, 36.0)),
+                "knob" => (at.unwrap_or(pos2(729.5, crate::menus::BAR_H + 28.0 + 143.0 + 51.0)), egui::vec2(0.0, 60.0)),
+                _ => (at.unwrap_or(pos2(756.0, crate::menus::BAR_H + 28.0 + 368.0 + 1.5 + 21.5)), egui::vec2(40.0, 0.0)),
             };
             match f {
                 0 => mv(raw, a),

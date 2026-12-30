@@ -1475,7 +1475,7 @@ impl App {
         // The panel's place in the 1512 pt screenshot window: the bottom row starts 28 (top
         // bar) + 143 (waveforms) + 225 (decks) + 1.5 pt down, plus the rows that are showing.
         let extra = if self.prefs.show_stems { 21.0 } else { 0.0 } + if self.prefs.show_phrase_bar { crate::ui_perf::PHRASE_ROW } else { 0.0 };
-        let top = 28.0 + self.performance_height() - 43.0 + 1.5 - if self.prefs.perf_sampler { crate::ui_sampler::SAMPLER_H } else { 0.0 };
+        let top = crate::menus::BAR_H + 28.0 + self.performance_height() - 43.0 + 1.5 - if self.prefs.perf_sampler { crate::ui_sampler::SAMPLER_H } else { 0.0 };
         let _ = extra;
         let o = pos2(1512.0 - 10.0 - 344.0, top);
         let rec_btn = o + vec2(227.5, 18.5);

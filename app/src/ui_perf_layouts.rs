@@ -1110,9 +1110,9 @@ pub(crate) fn effect_panels(app: &mut App, ui: &mut Ui, full: Rect) -> f32 {
         return full.min.y;
     }
     let (fx, merge) = crate::ui_fx::panel_rects(full, app.prefs.rb.fx_rows(), app.prefs.fx.mfx.enabled);
-    crate::ui_fx::panel(app, ui, fx);
+    crate::c_fx::panel(app, ui, fx);
     if let Some(strip) = merge {
-        crate::ui_fx::mfx_row(app, ui, strip);
+        crate::c_fx::merge(app, ui, strip);
     }
     merge.unwrap_or(fx).max.y - 1.0
 }
@@ -1517,7 +1517,7 @@ pub(crate) fn shot_layout_events(app: &mut App, frame: u32, raw: &mut egui::RawI
 fn layout_steps(app: &App) -> Vec<(String, Pos2, Pos2)> {
     let l = layout(app);
     let fx = if app.prefs.perf_fx && panel_enabled(app, 0) { crate::ui_fx::fx_h(app) } else { 0.0 };
-    let area = Rect::from_min_size(pos2(0.0, 28.0 + fx), vec2(1512.0, player_height(app) + 4.0));
+    let area = Rect::from_min_size(pos2(0.0, crate::menus::BAR_H + 28.0 + fx), vec2(1512.0, player_height(app) + 4.0));
     let fr = frame(app, area);
     let mut v: Vec<(String, Pos2, Pos2)> = vec![];
     let click = |v: &mut Vec<(String, Pos2, Pos2)>, n: String, p: Pos2| v.push((n, p, p));
