@@ -18,7 +18,7 @@ impl App {
             return;
         }
         let fxh = if self.prefs.perf_fx { crate::ui_fx::fx_h(self) } else { 0.0 };
-        let t = 28.0 + fxh;
+        let t = crate::menus::BAR_H + 28.0 + fxh;
         let extra = if self.prefs.show_stems { 21.0 } else { 0.0 } + if self.prefs.show_phrase_bar { crate::ui_perf::PHRASE_ROW } else { 0.0 };
         let ly = t + 143.0 + 99.5 + extra;
         let o = pos2(490.0, ly - 3.0);
@@ -55,7 +55,7 @@ impl App {
             // Quick clicks: press and release in the same frame (found by hand: sliders missed them).
             ("quick click on channel fader 2, half way", pos2(782.0, my + 194.5), pos2(782.0, my + 194.5)),
             ("quick click on the crossfader, a quarter in", pos2(733.5, by + 21.5), pos2(733.5, by + 21.5)),
-            ("quick click on master volume, half way", pos2(1512.0 - 223.25, 13.75), pos2(1512.0 - 223.25, 13.75)),
+            ("quick click on master volume, half way", pos2(1512.0 - 223.25, crate::menus::BAR_H + 13.75), pos2(1512.0 - 223.25, crate::menus::BAR_H + 13.75)),
             // The deck engine (`deck.rs`): the platter dragged a quarter turn (a scratch), then
             // its rules called as a controller would, on the playing deck 1.
             ("platter drag scratch held", o + egui::vec2(105.0 + 49.0, 65.0), o + egui::vec2(105.0, 65.0 + 49.0)),
@@ -399,7 +399,7 @@ impl App {
             let val = crate::midi_map::Val::On(down, if down { 127 } else { 0 });
             crate::midi::apply(app, &hub, "rbxtest-release", f, 0, val, false, 0);
         };
-        let pos = if frame >= 340 { pos2(696.0, 42.0) } else { pos2(576.0, 42.0) };
+        let pos = if frame >= 340 { pos2(696.0, crate::menus::BAR_H + 42.0) } else { pos2(576.0, crate::menus::BAR_H + 42.0) };
         match frame {
             140 => send(self, "FX1Assign1", true),
             150 => send(self, "FX1ReleaseFXOn", true),

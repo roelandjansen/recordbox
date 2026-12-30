@@ -540,10 +540,11 @@ pub fn prefs_effect_page(app: &mut App, ui: &mut Ui) {
 /// pads, with real pointer events at the places the controls are drawn (1512 pt wide).
 pub fn selftest_steps(app: &App) -> Vec<(&'static str, egui::Pos2, egui::Pos2)> {
     let k = 1512.0 / 1280.0;
-    let top = 28.0 + 3.0;
-    let (y1, y2, ya, cy) = (top + 11.0, top + 37.0, top + 16.0, 28.0 + 66.0);
+    let bars = crate::menus::BAR_H + 28.0;
+    let top = bars + 3.0;
+    let (y1, y2, ya, cy) = (top + 11.0, top + 37.0, top + 16.0, bars + 66.0);
     // MFX positions are absolute points within each half of the window.
-    let my = 28.0 + 1.0 + panel_height((true, true)) + 15.0;
+    let my = bars + 1.0 + panel_height((true, true)) + 15.0;
     let mfx = |x: f32| (pos2(x, my), pos2(x, my));
     let p = |x: f32, y: f32| (pos2(x * k, y), pos2(x * k, y));
     let st = |n: &'static str, (a, b): (egui::Pos2, egui::Pos2)| (n, a, b);
