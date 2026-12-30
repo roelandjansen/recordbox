@@ -146,6 +146,40 @@ static void project(struct panel *p, struct rect r, const struct header *h, stru
 	}
 }
 
+// What a tile shows without its picture.
+static void tile_sign(struct panel *p, struct rect b, uint32_t kind, struct color c)
+{
+	const struct point middle = { (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2 };
+	const struct paint paint = panel_paint(p);
+
+	switch (kind) {
+	case HEADER_FX:
+		write(p, LETTERS(10), c, middle.x, middle.y, CENTER, "FX");
+		break;
+	case HEADER_MIX_POINT:
+		mark_link(&paint, middle, 1, c);
+		break;
+	case HEADER_SAMPLER:
+		for (int i = 0; i < 9; i++)
+			paint_rect(&paint, box(b.x0 + 4 + 4.5f * (float)(i % 3), b.y0 + 4 + 4.5f * (float)(i / 3), 3, 3), 0, c);
+		break;
+	case HEADER_MIXER:
+		for (int i = 0; i < 3; i++) {
+			const float x = b.x0 + 5 + 5 * (float)i;
+
+			paint_straight(&paint, (struct point){ x, b.y0 + 4 }, (struct point){ x, b.y1 - 4 }, 1, c);
+			paint_rect(&paint, box(x - 2, b.y0 + (i == 1 ? 11 : 6), 4, 3), 0, c);
+		}
+		break;
+	case HEADER_REC:
+		mark_record(&paint, middle, c);
+		break;
+	default:
+		paint_straight(&paint, (struct point){ b.x0 + 4, b.y0 + 6 }, (struct point){ b.x1 - 5, b.y1 - 6 }, 2, c);
+		paint_straight(&paint, (struct point){ b.x0 + 4, b.y1 - 6 }, (struct point){ b.x1 - 5, b.y0 + 6 }, 2, c);
+	}
+}
+
 static void tile(struct panel *p, struct rect b, const struct header *h, const struct header_tile *t, struct header_use *use)
 {
 	static const char *const tips[] = {
@@ -158,22 +192,13 @@ static void tile(struct panel *p, struct rect b, const struct header *h, const s
 
 	button(p, id, b, use);
 	rounded(p, b, 2, face);
-	if (t->kind == HEADER_GROOVE) {
-		const struct color white = panel_color(p, THEME_WHITE);
-
-		panel_picture(p, t->picture, b, white);
-		if (t->picture == PANEL_COLORS) {
-			const struct paint paint = panel_paint(p);
-
-			paint_rect(&paint, b, 2, face);
-			paint_straight(&paint, (struct point){ b.x0 + 4, b.y0 + 6 }, (struct point){ b.x1 - 5, b.y1 - 6 }, 2, white);
-			paint_straight(&paint, (struct point){ b.x0 + 4, b.y1 - 6 }, (struct point){ b.x1 - 5, b.y0 + 6 }, 2, white);
-		}
-	} else if (t->picture != PANEL_COLORS) {
+	if (t->picture != PANEL_COLORS) {
 		panel_rect(p, wider(b, 0.5f, 0.5f), header);
 		panel_picture(p, t->picture, b, t->there && !t->dim ? panel_color(p, THEME_ON_ACCENT) : color_white(90));
-	} else if (!t->there) {
-		rounded(p, b, 2, color_dim(header, 0.7f));
+	} else {
+		if (!t->there)
+			rounded(p, b, 2, color_dim(header, 0.7f));
+		tile_sign(p, b, t->kind, panel_color(p, !t->there || t->dim ? THEME_OFF : t->lit ? THEME_ON_ACCENT : THEME_WHITE));
 	}
 	tip(p, h, id, tips[t->kind]);
 }
