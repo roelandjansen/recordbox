@@ -28,10 +28,13 @@ fn wait_load(app: &mut App, d: u8) {
     });
 }
 
+/// Tracks that are long enough, or, if there are none, the longest ones.
 fn playable(app: &App, n: usize) -> Vec<i64> {
-    let mut v: Vec<&crate::model::Track> = app.tracks.iter().filter(|t| !t.missing && t.analyzed == 1 && t.duration > 90.0 && t.duration < 600.0 && t.bpm > 0.0).collect();
+    let mut v: Vec<&crate::model::Track> = app.tracks.iter().filter(|t| !t.missing && t.analyzed == 1 && t.duration < 600.0 && t.bpm > 0.0).collect();
     v.sort_by(|a, b| a.duration.partial_cmp(&b.duration).unwrap());
-    v.into_iter().take(n).map(|t| t.id).collect()
+    let enough = v.partition_point(|t| t.duration <= 90.0);
+    let first = if enough < v.len() { enough } else { v.len().saturating_sub(n) };
+    v[first..].iter().take(n).map(|t| t.id).collect()
 }
 
 /// Put the app into the state the run (or the picture) starts from.
@@ -311,6 +314,19 @@ fn steps(m: &str) -> Vec<(&'static str, Act)> {
             ("click deck 2's waveform in MIX OUT mode (refused: it is paused)", Click(|a| lane_x(a, 1, 10.0))),
             ("click deck 1's waveform (chooses the deck)", Click(|a| lane_x(a, 0, deck_secs(a, 0) + 15.0))),
             ("click deck 1's waveform 9 s ahead (MIX OUT point; the mode goes to MIX IN)", Click(|a| lane_x(a, 0, deck_secs(a, 0) + 9.0))),
+            ("click deck 2's waveform (chooses the deck)", Click(|a| lane_x(a, 1, 10.0))),
+            ("click deck 2's waveform at 3 s (MIX IN point)", Click(|a| lane_x(a, 1, 3.0))),
+            ("SILENT", Click(|a| center(a.mixx.mpl.ui.rect("silent")))),
+            ("SILENT EDIT", Click(|a| center(a.mixx.mpl.ui.rect("edit")))),
+            ("click deck 2's waveform at 1.5 s (the silence ends there)", Click(|a| lane_x(a, 1, 1.5))),
+            ("SILENT EDIT again (off)", Click(|a| center(a.mixx.mpl.ui.rect("edit")))),
+            ("the next cue", Click(|a| center(a.mixx.mpl.ui.rect("next")))),
+            ("the cue before", Click(|a| center(a.mixx.mpl.ui.rect("prev")))),
+            ("clear the MIX IN point", Click(|a| center(a.mixx.mpl.ui.rect("del_in")))),
+            ("clear the MIX OUT point", Click(|a| center(a.mixx.mpl.ui.rect("del_out")))),
+            ("MIX OUT", Click(|a| center(a.mixx.mpl.ui.rect("mix_out")))),
+            ("click deck 1's waveform (chooses the deck)", Click(|a| lane_x(a, 0, deck_secs(a, 0) + 15.0))),
+            ("click deck 1's waveform 9 s ahead (MIX OUT point)", Click(|a| lane_x(a, 0, deck_secs(a, 0) + 9.0))),
             ("click deck 2's waveform (chooses the deck)", Click(|a| lane_x(a, 1, 10.0))),
             ("click deck 2's waveform at 3 s (MIX IN point)", Click(|a| lane_x(a, 1, 3.0))),
             ("SILENT", Click(|a| center(a.mixx.mpl.ui.rect("silent")))),

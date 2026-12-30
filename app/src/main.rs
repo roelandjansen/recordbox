@@ -34,6 +34,7 @@ mod c_list;
 mod c_marks;
 mod c_menu;
 mod c_menubar;
+mod c_mix_link;
 mod c_mixer;
 mod c_mixer_row;
 mod c_panel;

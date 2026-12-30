@@ -136,6 +136,9 @@ float panel_width(struct panel *p, const struct panel_text *t, const char *s, si
 // Returns whether something does not.
 bool panel_write_in(struct panel *p, const struct panel_text *t, struct rect r, const char *s, size_t length);
 
+// The same, but broken into lines as long as all of them have room in r.
+bool panel_write_lines(struct panel *p, const struct panel_text *t, struct rect r, const char *s, size_t length);
+
 //
 // Controls
 //

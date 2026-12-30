@@ -85,6 +85,7 @@ computer, and recovering a change that was cut short. `c_tags.rs` reads the tags
 | `ui/merge_fx.[ch]` | MERGE FX |
 | `ui/fx_parts.[ch]` | what these three have in common |
 | `ui/groove.[ch]` | GROOVE CIRCUIT of PERFORMANCE, and DRUM CAPTURE |
+| `ui/mix_link.[ch]` | MIX POINT LINK of PERFORMANCE, without the waveforms in it |
 | `ui/loops.[ch]` | the buttons for a loop, for that row and for the strip of a single player |
 | `ui/player_parts.[ch]` | what the panels of the players have in common: colours and buttons |
 | `ui/grid_icons.[ch]` | the signs of the buttons that change the beats |

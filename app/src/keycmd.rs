@@ -1092,8 +1092,10 @@ pub fn run(app: &mut App, ka: Ka, unit: u8, press: bool) {
                 // Slide the OverView: the lanes 4 s to the left or right (recordbox's step;
                 // rekordbox's was not traced).
                 let d = if c == 6 { -4.0 } else { 4.0 };
+                let longest = (0..app.deck_count()).map(|n| app.deck_of(n).duration).fold(0.0, f64::max);
+                let last = (longest - crate::mpl::zoom_span(app.mixx.mpl.zoom) / 2.0).max(0.0);
                 for v in app.mixx.mpl.ui.view.iter_mut() {
-                    *v = (*v + d).max(0.0);
+                    *v = (*v + d).clamp(0.0, last);
                 }
             }
             12 | 13 => {
