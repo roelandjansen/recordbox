@@ -125,7 +125,8 @@ fn b1_a_device_track_is_imported_with_cues_grid_tags_and_analysis() {
 #[test]
 fn b3_synchronisation_updates_recopies_and_removes() {
     let root = scratch("sync");
-    let mut tracks = demo_tracks(&src_dir().join("b3"), 3);
+    // (Its own copies, since it changes one.)
+    let mut tracks = demo_tracks(&scratch("sync_src"), 3);
     export(request(&root, &tracks, vec![playlist(1, "Keep", vec![1, 2]), playlist(2, "Gone", vec![2, 3])]));
     let first = read_device(&root).unwrap();
     assert_eq!((first.tracks.len(), first.nodes.len()), (3, 2));

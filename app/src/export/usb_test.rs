@@ -18,7 +18,7 @@ fn full_export_to_folder() {
     for (i, d) in crate::demo::DEMOS.iter().take(2).enumerate() {
         let p = src_dir.join(format!("{}.wav", d.name));
         if !p.exists() {
-            crate::demo::write_wav(&p, 44100, &crate::demo::synth(d, 44100)).unwrap();
+            write_demo(&p, d);
         }
         let mut t = crate::importer::read_track(&p);
         t.id = i as i64 + 1;
@@ -84,13 +84,22 @@ fn full_export_to_folder() {
     std::fs::write(base.join("LAST"), root.to_string_lossy().as_bytes()).unwrap();
 }
 
+/// Under its name only when it is complete: other tests use the same folder at the same time.
+fn write_demo(p: &std::path::Path, d: &crate::demo::DemoSpec) {
+    static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let part = p.with_extension(format!("{}_{n}.part", std::process::id()));
+    crate::demo::write_wav(&part, 44100, &crate::demo::synth(d, 44100)).unwrap();
+    std::fs::rename(&part, p).unwrap();
+}
+
 pub(super) fn demo_tracks(src_dir: &std::path::Path, n: usize) -> HashMap<i64, ExportTrack> {
     std::fs::create_dir_all(src_dir).unwrap();
     let mut tracks = HashMap::new();
     for (i, d) in crate::demo::DEMOS.iter().take(n).enumerate() {
         let p = src_dir.join(format!("{}.wav", d.name));
         if !p.exists() {
-            crate::demo::write_wav(&p, 44100, &crate::demo::synth(d, 44100)).unwrap();
+            write_demo(&p, d);
         }
         let mut t = crate::importer::read_track(&p);
         t.id = i as i64 + 1;
