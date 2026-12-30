@@ -3,7 +3,7 @@
 use super::{Head, Row, CLEAR, SAVE, SETTINGS, START};
 use crate::c_text::Texts;
 use crate::theme::*;
-use eframe::egui::{self, pos2, vec2, Align2, Color32, FontId, Painter, Rect, Sense, Shape, Stroke, Ui};
+use eframe::egui::{pos2, vec2, Align2, Color32, FontId, Painter, Rect, Sense, Shape, Stroke, Ui};
 
 const EMPTY: &str = "Drag and drop the playlist from Tree View";
 

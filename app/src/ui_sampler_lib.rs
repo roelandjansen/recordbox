@@ -18,6 +18,7 @@ use crate::c_field::TextField;
 use crate::c_menu::{Items, RightMenu};
 use crate::app::*;
 use crate::c_text::Texts;
+use crate::c_tree::{tree_row, TreeIcon};
 use crate::sampler_lib::*;
 use crate::theme::*;
 use crate::ui_browser::{list_font, ROW_H, TREE_FONT};
@@ -36,65 +37,6 @@ pub fn open(app: &mut App) {
     if !matches!(app.view, View::Sampler(_)) {
         app.set_view(View::Sampler(ALL_SAMPLES));
     }
-}
-
-#[derive(Clone, Copy, PartialEq)]
-enum Glyph {
-    Root(bool),
-    All,
-    Capture,
-    Folder(bool),
-    List,
-}
-
-/// One row of the tree, laid out like the playlist tree's rows (15 pt, 20 pt per level, the
-/// glyph centred 31 pt in and the text from 43 pt, counts ending 30.5 pt from the right).
-fn row(ui: &mut Ui, depth: usize, text: &str, count: Option<usize>, selected: bool, glyph: Glyph) -> egui::Response {
-    use crate::icons_src as src;
-    let (rr, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 15.0), Sense::click());
-    let p = ui.painter();
-    let bg = crate::ui_feel::sel_col(resp.id, selected, crate::ui_feel::hl(&resp, crate::ui_feel::outside(BG2), gy(0x262626)), ROW_SEL.c());
-    // (A selected row keeps rekordbox's fixed blue and white text in Light: `ListViewer::findTextColour`.)
-    let _sel_dark = crate::theme::dark_scope(selected);
-    if selected || bg != BG2.c() {
-        p.rect_filled(rr, 0.0, bg);
-    }
-    let d = depth as f32 * 20.0;
-    let cy = rr.center().y;
-    let ic = pos2(rr.min.x + 31.0 + d, cy);
-    let col = if selected { WHITE } else { TREE_ICON };
-    let mut tx = rr.min.x + 43.0 + d;
-    match glyph {
-        Glyph::Root(open) => {
-            src::tree_arrow(p, pos2(rr.min.x + 15.0 + d, cy), open, WHITE.c());
-            tx = rr.min.x + 28.0 + d;
-        }
-        Glyph::Folder(open) => {
-            src::tree_arrow(p, pos2(ic.x - 23.5, cy), open, WHITE.c());
-            src::tree_folder(p, ic, col.c());
-        }
-        Glyph::List => src::tree_list(p, ic, col.c(), bg),
-        Glyph::All => {
-            // Two sheets, one behind the other (`samplerAllSample_icon`).
-            p.rect_filled(Rect::from_min_max(ic + vec2(-1.5, -1.0), ic + vec2(6.5, 5.5)), 0.0, col);
-            p.rect_filled(Rect::from_min_max(ic + vec2(-6.5, -5.5), ic + vec2(2.0, 0.5)), 0.0, bg);
-            p.rect_filled(Rect::from_min_max(ic + vec2(-6.0, -5.0), ic + vec2(1.5, 0.0)), 0.0, col);
-            p.rect_filled(Rect::from_min_max(ic + vec2(-4.5, -3.0), ic + vec2(0.0, -2.0)), 0.0, bg);
-        }
-        Glyph::Capture => {
-            // Scissors (`samplerCapture_icon`): two blades and two rings.
-            p.line_segment([ic + vec2(-3.5, -5.0), ic + vec2(2.5, 2.5)], Stroke::new(1.3_f32, col));
-            p.line_segment([ic + vec2(3.5, -5.0), ic + vec2(-2.5, 2.5)], Stroke::new(1.3_f32, col));
-            p.circle_stroke(ic + vec2(-3.6, 3.6), 1.9, Stroke::new(1.2_f32, col));
-            p.circle_stroke(ic + vec2(3.6, 3.6), 1.9, Stroke::new(1.2_f32, col));
-        }
-    }
-    let right = if count.is_some() { rr.max.x - 62.0 } else { rr.max.x - 4.0 };
-    p.with_clip_rect(Rect::from_min_max(pos2(tx, rr.min.y), pos2(right.max(tx + 20.0), rr.max.y))).write(pos2(tx, cy), Align2::LEFT_CENTER, text, rb(TREE_FONT), WHITE.c());
-    if let Some(c) = count {
-        p.write(pos2(rr.max.x - 30.5, cy), Align2::RIGHT_CENTER, c.to_string(), rb(TREE_FONT), WHITE.c());
-    }
-    resp
 }
 
 fn sorted_children(app: &App, parent: i64) -> Vec<SamplerList> {
@@ -125,7 +67,7 @@ pub fn tree(app: &mut App, ui: &mut Ui, _drop: &mut Vec<(Rect, i64)>) {
     egui::ScrollArea::vertical().id_salt("sampler_tree").auto_shrink([false, false]).show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
         let open = !app.mixx.lib.root_closed;
-        let root = row(ui, 0, "Sampler", None, false, Glyph::Root(open));
+        let root = tree_row(ui, 0, "Sampler", None, false, if open { TreeIcon::Open } else { TreeIcon::Closed }, 15.0);
         map.push(("root".into(), root.rect));
         if root.clicked() {
             app.mixx.lib.root_closed = open;
@@ -143,9 +85,9 @@ pub fn tree(app: &mut App, ui: &mut Ui, _drop: &mut Vec<(Rect, i64)>) {
         if !open {
             return;
         }
-        for (id, name, glyph) in [(ALL_SAMPLES, "All Samples", Glyph::All), (CAPTURE, "Capture", Glyph::Capture)] {
+        for (id, name, glyph) in [(ALL_SAMPLES, "All Samples", TreeIcon::AllSamples), (CAPTURE, "Capture", TreeIcon::Capture)] {
             let count = if id == ALL_SAMPLES { app.mixx.lib.counts.get(&ALL_SAMPLES).copied() } else { None };
-            let r = row(ui, 1, name, count, app.view == View::Sampler(id), glyph);
+            let r = tree_row(ui, 1, name, count, app.view == View::Sampler(id), glyph, 15.0);
             map.push((name.to_string(), r.rect));
             if r.clicked() {
                 app.set_view(View::Sampler(id));
@@ -190,7 +132,7 @@ fn list_rows(app: &mut App, ui: &mut Ui, parent: i64, depth: usize, map: &mut Ve
             continue;
         }
         let count = if folder { None } else { Some(app.mixx.lib.counts.get(&l.id).copied().unwrap_or(0)) };
-        let r = row(ui, depth, &l.name, count, sel, if folder { Glyph::Folder(open) } else { Glyph::List });
+        let r = tree_row(ui, depth, &l.name, count, sel, if !folder { TreeIcon::Playlist } else if open { TreeIcon::FolderOpen } else { TreeIcon::FolderClosed }, 15.0);
         map.push((l.name.clone(), r.rect));
         if r.clicked() {
             if folder {

@@ -150,7 +150,8 @@ extern "C" fn ease(data: *mut c_void, id: u32, how: u32, on: bool) -> f32 {
     match how {
         0 => crate::ui_feel::hover_amt(id, on),
         1 => crate::ui_feel::near_amt(id, on),
-        _ => crate::ui_feel::state_amt(id, on),
+        2 => crate::ui_feel::state_amt(id, on),
+        _ => crate::ui_feel::sel_amt(id, on),
     }
 }
 

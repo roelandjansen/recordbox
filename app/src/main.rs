@@ -62,6 +62,7 @@ mod c_strip_stems;
 mod c_tiles;
 mod c_title;
 mod c_transport;
+mod c_tree;
 mod c_wave_marks;
 mod c_wave_strip;
 mod c_tip;
