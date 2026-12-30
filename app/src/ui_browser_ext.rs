@@ -14,7 +14,7 @@ use crate::c_text::Texts;
 use crate::browser_ext::*;
 use crate::model::*;
 use crate::theme::*;
-use crate::ui_browser::{dropdown, tree_row, TreeIcon, TREE_FONT};
+use crate::ui_browser::{dropdown, tree_row, TreeIcon};
 use eframe::egui;
 use egui::{pos2, vec2, Align2, Rect, Sense, Stroke, Ui};
 use std::collections::HashSet;
@@ -729,7 +729,7 @@ pub fn column_view(app: &mut App, ui: &mut Ui, drop: &mut Vec<(Rect, i64)>) {
             egui::ScrollArea::vertical().id_salt(("cv_rows", ci)).auto_shrink([false, false]).show(&mut cui, |ui| {
                 ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
                 if ci == 0 {
-                    let all = cv_row(ui, "All Tracks", TreeIcon::Note, Some(app.tracks.len()), false, app.view == View::Collection);
+                    let all = crate::c_tree::column_row(ui, "All Tracks", TreeIcon::Note, Some(app.tracks.len()), app.view == View::Collection);
                     if all.clicked() {
                         app.set_view(View::Collection);
                     }
@@ -760,7 +760,7 @@ pub fn column_view(app: &mut App, ui: &mut Ui, drop: &mut Vec<(Rect, i64)>) {
                         NodeKind::Playlist => (if is_cue { TreeIcon::CuePlaylist } else { TreeIcon::Playlist }, Some(app.node_counts.get(&n.id).copied().unwrap_or(0))),
                     };
                     let on = *chosen == Some(n.id);
-                    let resp = cv_row(ui, &n.name, icon, count.filter(|_| app.prefs.playlist_track_counts), n.kind == NodeKind::Folder, on);
+                    let resp = crate::c_tree::column_row(ui, &n.name, icon, count.filter(|_| app.prefs.playlist_track_counts), on);
                     if n.kind == NodeKind::Playlist {
                         drop.push((resp.rect, n.id));
                     }
@@ -796,37 +796,6 @@ pub fn column_view(app: &mut App, ui: &mut Ui, drop: &mut Vec<(Rect, i64)>) {
             });
         }
     });
-}
-
-/// A Column View row: 15 pt; glyph centred 11 pt in, name from 22 pt, the count (or a folder's
-/// arrow) at the right.
-fn cv_row(ui: &mut Ui, text: &str, icon: TreeIcon, count: Option<usize>, folder: bool, selected: bool) -> egui::Response {
-    use crate::icons_src as src;
-    let (rr, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 15.0), Sense::click());
-    let p = ui.painter().with_clip_rect(rr.intersect(ui.clip_rect()));
-    let bg = crate::ui_feel::sel_col(resp.id, selected, crate::ui_feel::hl(&resp, crate::ui_feel::outside(BG2), gy(0x262626)), ROW_SEL.c());
-    // (A selected row keeps rekordbox's fixed blue and white text in Light: `ListViewer::findTextColour`.)
-    let _sel_dark = crate::theme::dark_scope(selected);
-    if selected || bg != BG2.c() {
-        p.rect_filled(rr, 0.0, bg);
-    }
-    let col = if selected { WHITE } else { TREE_ICON };
-    let ic = pos2(rr.min.x + 11.0, rr.center().y);
-    match icon {
-        TreeIcon::Note => src::tree_note(&p, ic, col.c()),
-        TreeIcon::FolderClosed | TreeIcon::FolderOpen => src::tree_folder(&p, ic, col.c()),
-        TreeIcon::Smart => src::tree_smart(&p, ic + vec2(2.5, 2.5), col.c(), bg),
-        TreeIcon::CuePlaylist => src::tree_cue_list(&p, ic, col.c()),
-        _ => src::tree_list(&p, ic, col.c(), bg),
-    }
-    let right = if folder { rr.max.x - 14.0 } else if count.is_some() { rr.max.x - 34.0 } else { rr.max.x - 4.0 };
-    p.with_clip_rect(Rect::from_min_max(rr.min, pos2(right, rr.max.y)).intersect(ui.clip_rect())).write(pos2(rr.min.x + 22.0, rr.center().y), Align2::LEFT_CENTER, text, rb(TREE_FONT), WHITE.c());
-    if folder {
-        src::tree_arrow(&p, pos2(rr.max.x - 8.0, rr.center().y), false, if selected { WHITE.c() } else { DIM.c() });
-    } else if let Some(c) = count {
-        p.write(pos2(rr.max.x - 6.0, rr.center().y), Align2::RIGHT_CENTER, c.to_string(), rb(TREE_FONT), WHITE.c());
-    }
-    resp
 }
 
 // ------------------------------------------------------------------------------ sub-browser

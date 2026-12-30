@@ -7,6 +7,7 @@ use crate::c_tip::Tips;
 use eframe::egui;
 use crate::c_menu::{Items, RightMenu};
 use crate::app::*;
+pub(crate) use crate::c_tree::{collection_row, tree_row, TreeIcon};
 use crate::c_text::Texts;
 use crate::model::*;
 use crate::theme::*;
@@ -286,114 +287,8 @@ pub(crate) fn list_for_view(app: &mut App, lui: &mut Ui) {
 
 type IconFn = fn(&egui::Painter, Rect, Color32);
 
-/// Kind of glyph drawn before a tree row's text.
-#[derive(Clone, Copy, PartialEq)]
-pub enum TreeIcon {
-    None,
-    Lock,
-    Note,
-    Open,
-    Closed,
-    FolderOpen,
-    FolderClosed,
-    Playlist,
-    Smart,
-    Device,
-    /// The CUE Analysis Playlist: its name stops before the [Start] button.
-    CuePlaylist,
-}
-
-/// One tree row, measured in reference 04 (pt from the row's left edge, 37 pt from the window's):
-/// rows 15 pt high, 20 pt of indentation per level; a root row has its triangle at 15 and its
-/// text at 28; a row with a glyph has it centred at 31 and its text at 43, a folder's triangle
-/// 23.5 pt left of its glyph; counts end 30.5 pt from the right (`count_place`); selection #314B67.
-pub(crate) fn tree_row(ui: &mut Ui, depth: usize, text: &str, count: Option<usize>, selected: bool, icon: TreeIcon, pitch: f32) -> egui::Response {
-    use crate::icons_src as src;
-    let (rr, resp) = ui.allocate_exact_size(vec2(ui.available_width(), pitch), Sense::click_and_drag());
-    let p = ui.painter();
-    let bg = crate::ui_feel::sel_col(resp.id, selected, crate::ui_feel::hl(&resp, crate::ui_feel::outside(BG2), gy(0x262626)), ROW_SEL.c());
-    // (A selected row keeps rekordbox's fixed blue and white text in Light: `ListViewer::findTextColour`.)
-    let _sel_dark = crate::theme::dark_scope(selected);
-    if selected || bg != BG2.c() {
-        p.rect_filled(rr, 0.0, bg);
-    }
-    if selected {
-        crate::ui_feel::focus_row(ui, rr, true);
-    }
-    let d = depth as f32 * 20.0;
-    let cy = rr.center().y;
-    let ic = pos2(rr.min.x + 31.0 + d, cy);
-    let col = if selected { WHITE } else { TREE_ICON };
-    let mut tx = rr.min.x + 43.0 + d;
-    match icon {
-        TreeIcon::None => tx = rr.min.x + 28.0 + d,
-        TreeIcon::Open | TreeIcon::Closed => {
-            src::tree_arrow(p, pos2(rr.min.x + 15.0 + d, cy), icon == TreeIcon::Open, WHITE.c());
-            tx = rr.min.x + 28.0 + d;
-        }
-        TreeIcon::FolderOpen | TreeIcon::FolderClosed => {
-            src::tree_arrow(p, pos2(ic.x - 23.5, cy), icon == TreeIcon::FolderOpen, WHITE.c());
-            src::tree_folder(p, ic, col.c());
-        }
-        TreeIcon::Lock => src::tree_lock(p, ic, col.c(), bg),
-        TreeIcon::Note => src::tree_note(p, ic, col.c()),
-        TreeIcon::Playlist => src::tree_list(p, ic, col.c(), bg),
-        TreeIcon::Smart => src::tree_smart(p, ic + vec2(2.5, 2.5), col.c(), bg),
-        TreeIcon::Device => src::tree_device(p, ic, col.c(), bg),
-        TreeIcon::CuePlaylist => src::tree_cue_list(p, ic, col.c()),
-    }
-    let name = p.measure(text.to_string(), rb(TREE_FONT), if icon == TreeIcon::Lock && !selected { DIM.c() } else { WHITE.c() });
-    let count = count.map(|c| p.measure(c.to_string(), rb(TREE_FONT), WHITE.c()));
-    let (end, count_x) = match &count {
-        Some(c) => count_place(tx + name.size().x, c.size().x, rr.max.x),
-        None => (rr.max.x - if icon == TreeIcon::CuePlaylist { 114.0 } else { 4.0 }, 0.0),
-    };
-    let clip = p.with_clip_rect(Rect::from_min_max(pos2(tx, rr.min.y), pos2(end.max(tx + 20.0), rr.max.y)));
-    clip.put(pos2(tx, cy - name.size().y / 2.0), &name);
-    if let Some(c) = count {
-        p.put(pos2(count_x, cy - c.size().y / 2.0), &c);
-    }
-    resp
-}
-
-/// Where the name of a tree row must end, and the left edge of its count. The count ends 30.5 pt from the
-/// row's `right` edge; it moves further right, up to 6 pt from the edge, when the name needs the room.
-fn count_place(name_end: f32, count_width: f32, right: f32) -> (f32, f32) {
-    const GAP: f32 = 6.0;
-    let x = (name_end + GAP).clamp(right - 30.5 - count_width, right - 6.0 - count_width);
-    (x - GAP, x)
-}
-
 /// Text size of tree rows.
 pub const TREE_FONT: f32 = 10.5;
-
-/// A row of the Collection pane (reference 01): the selection spans 1 pt in from the left to
-/// the pane's edge, the triangle is centred 9 pt in and the text starts 20 pt in (+`indent`).
-fn collection_row(ui: &mut Ui, text: &str, arrow: Option<bool>, indent: f32, count: Option<usize>, selected: bool, pitch: f32) -> egui::Response {
-    let (rr, resp) = ui.allocate_exact_size(vec2(ui.available_width(), pitch), Sense::click());
-    let p = ui.painter();
-    let bar = Rect::from_min_max(pos2(rr.min.x + 1.0, rr.min.y), pos2(rr.max.x - 1.0, rr.max.y));
-    // (A selected row keeps rekordbox's fixed blue and white text in Light: `ListViewer::findTextColour`.)
-    let _sel_dark = crate::theme::dark_scope(selected);
-    let hov = crate::ui_feel::hover_fill_if(&resp, !selected, gy(0x262626)).unwrap_or(Color32::TRANSPARENT);
-    let fill = crate::ui_feel::sel_col(resp.id, selected, hov, ROW_SEL.c());
-    if fill.a() > 0 {
-        p.rect_filled(bar, 0.0, fill);
-    }
-    if selected {
-        crate::ui_feel::focus_row(ui, bar, true);
-    }
-    if let Some(open) = arrow {
-        crate::icons_src::tree_arrow(p, pos2(rr.min.x + 9.0 + indent, rr.center().y), open, WHITE.c());
-    }
-    let tx = rr.min.x + 20.0 + indent;
-    let right = if count.is_some() { rr.max.x - 40.0 } else { rr.max.x - 4.0 };
-    p.with_clip_rect(Rect::from_min_max(pos2(tx, rr.min.y), pos2(right, rr.max.y))).write(pos2(tx, rr.center().y), Align2::LEFT_CENTER, text, rb(TREE_FONT), WHITE.c());
-    if let Some(c) = count {
-        p.write(pos2(rr.max.x - 10.0, rr.center().y), Align2::RIGHT_CENTER, c.to_string(), rb(TREE_FONT), WHITE.c());
-    }
-    resp
-}
 
 pub(crate) fn tree_pane(app: &mut App, ui: &mut Ui, drop: &mut Vec<(Rect, i64)>) {
     match app.side {
@@ -1968,19 +1863,4 @@ pub(crate) fn draw_cell(app: &mut App, ui: &mut Ui, c: Col, t: &Track, r: Rect, 
 
 pub fn track_menu_items(app: &mut App, ui: &mut Ui, sel: &[i64]) {
     crate::ui_library_ext::track_menu(app, ui, sel);
-}
-
-#[cfg(test)]
-mod tests {
-    use super::count_place;
-
-    #[test]
-    fn a_count_makes_room_for_the_name() {
-        // A row that ends at 200, a count of 6 pt wide.
-        assert_eq!(count_place(100.0, 6.0, 200.0), (157.5, 163.5));
-        assert_eq!(count_place(157.5, 6.0, 200.0), (157.5, 163.5));
-        // The name goes on for longer: the count moves, but stays in the row.
-        assert_eq!(count_place(170.0, 6.0, 200.0), (170.0, 176.0));
-        assert_eq!(count_place(400.0, 6.0, 200.0), (182.0, 188.0));
-    }
 }

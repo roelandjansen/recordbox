@@ -93,16 +93,6 @@ pub fn side_pane(p: &Painter, r: Rect, c: Color32) {
 }
 
 // ---------------------------------------------------------------- tree glyphs (skins: brows_treeicon_*)
-/// Disclosure triangle of a tree row: 8 x 6.5 pt, centred on `c`.
-pub fn tree_arrow(p: &Painter, c: Pos2, open: bool, col: Color32) {
-    let pts = if open {
-        vec![c + vec2(-4.0, -3.25), c + vec2(4.0, -3.25), c + vec2(0.0, 3.25)]
-    } else {
-        vec![c + vec2(-3.25, -4.0), c + vec2(3.25, 0.0), c + vec2(-3.25, 4.0)]
-    };
-    p.add(Shape::convex_polygon(pts, col, Stroke::NONE));
-}
-
 /// Grid for a glyph of `w` x `h` skin units centred on `c` (1 unit = 1 pt).
 struct G(Pos2);
 impl G {
@@ -115,61 +105,6 @@ impl G {
     fn fill(&self, p: &Painter, x0: f32, y0: f32, x1: f32, y1: f32, c: Color32) {
         p.rect_filled(Rect::from_min_max(self.p(x0, y0), self.p(x1, y1)), 0.0, c);
     }
-}
-
-/// All Tracks: an eighth note (11.5 x 13).
-pub fn tree_note(p: &Painter, c: Pos2, col: Color32) {
-    let g = G::at(c, 11.5, 13.0);
-    p.add(Shape::ellipse_filled(g.p(3.0, 10.3), vec2(3.0, 2.6), col));
-    g.fill(p, 5.0, 0.0, 6.1, 10.3, col);
-    p.add(Shape::line(vec![g.p(5.6, 0.4), g.p(8.2, 2.6), g.p(10.6, 5.2), g.p(8.4, 8.4)], Stroke::new(1.15_f32, col)));
-}
-
-/// Folder (12 x 10).
-pub fn tree_folder(p: &Painter, c: Pos2, col: Color32) {
-    let g = G::at(c, 12.0, 10.0);
-    g.fill(p, 0.0, 2.0, 12.0, 10.0, col);
-    p.add(Shape::convex_polygon(vec![g.p(1.06, 2.1), g.p(2.0, 0.0), g.p(5.0, 0.0), g.p(6.03, 2.1)], col, Stroke::NONE));
-}
-
-/// Playlist (10 x 11): a sheet with four bullet rows cut out.
-pub fn tree_list(p: &Painter, c: Pos2, col: Color32, bg: Color32) {
-    let g = G::at(c, 10.0, 11.0);
-    g.fill(p, 0.0, 0.0, 10.0, 11.0, col);
-    for y in [2.0, 4.0, 6.0, 8.0] {
-        g.fill(p, 2.0, y, 3.0, y + 1.0, bg);
-        g.fill(p, 4.0, y, 8.0, y + 1.0, bg);
-    }
-}
-
-/// Intelligent playlist (15 x 16): the sheet with a gear over its lower right corner.
-pub fn tree_smart(p: &Painter, c: Pos2, col: Color32, bg: Color32) {
-    let g = G::at(c, 15.0, 16.0);
-    g.fill(p, 0.0, 0.0, 10.0, 11.0, col);
-    for y in [2.0, 4.0, 6.0, 8.0] {
-        g.fill(p, 2.0, y, 3.0, y + 1.0, bg);
-        if y < 3.0 {
-            g.fill(p, 4.0, y, 8.0, y + 1.0, bg);
-        }
-    }
-    let gc = g.p(9.5, 10.47);
-    p.circle_filled(gc, 6.3, bg);
-    for k in 0..4 {
-        let a = k as f32 * std::f32::consts::FRAC_PI_4;
-        let d = vec2(a.sin(), -a.cos()) * 5.5;
-        p.line_segment([gc - d, gc + d], Stroke::new(1.25_f32, col));
-    }
-    p.circle_filled(gc, 3.7, col);
-    p.circle_filled(gc, 2.05, bg);
-}
-
-/// Device (8 x 14): a USB stick.
-pub fn tree_device(p: &Painter, c: Pos2, col: Color32, bg: Color32) {
-    let g = G::at(c, 8.0, 14.0);
-    g.fill(p, 0.0, 6.0, 8.0, 14.0, col);
-    g.fill(p, 1.0, 0.0, 7.0, 5.0, col);
-    g.fill(p, 2.0, 1.0, 3.0, 3.0, bg);
-    g.fill(p, 5.0, 1.0, 6.0, 3.0, bg);
 }
 
 /// Padlock of a locked row (8 x 10).
@@ -241,21 +176,6 @@ pub fn atom(p: &Painter, c: Pos2, rx: f32, ry: f32, w: f32, col: Color32) {
         p.add(Shape::line(pts, Stroke::new(w, col)));
     }
     p.circle_filled(c, w * 1.1, col);
-}
-
-/// CUE Analysis Playlist (skin brows_treeicon_cuplaylist, 12 x 13): a sheet with two rows
-/// whose lower right corner gives way to a downward triangle.
-pub fn tree_cue_list(p: &Painter, c: Pos2, col: Color32) {
-    let g = G::at(c, 12.0, 13.0);
-    // Frame: top, left, and what is left of the bottom and right edges.
-    g.fill(p, 0.86, 1.36, 9.43, 3.07, col);
-    g.fill(p, 0.86, 1.36, 1.71, 11.64, col);
-    g.fill(p, 8.57, 1.36, 9.43, 5.89, col);
-    g.fill(p, 0.86, 9.93, 5.3, 11.64, col);
-    // Rows.
-    g.fill(p, 1.71, 4.36, 8.57, 5.64, col);
-    g.fill(p, 1.71, 6.93, 3.57, 8.64, col);
-    p.add(Shape::convex_polygon(vec![g.p(4.75, 6.91), g.p(11.17, 6.91), g.p(7.96, 12.48)], col, Stroke::NONE));
 }
 
 /// Skin brws_list_pathsystem_pulldown (10 x 16): an up and a down angle.

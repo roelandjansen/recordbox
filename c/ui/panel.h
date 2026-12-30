@@ -56,6 +56,7 @@ enum panel_ease {
 	PANEL_EASE_HOVER,		// as something lights up under the mouse, for a control that can be dragged
 	PANEL_EASE_NEAR,		// the same, for what shows while the mouse is near
 	PANEL_EASE_STATE,		// a button that stays on
+	PANEL_EASE_SELECT,		// a row that is chosen
 };
 
 // What the program does for its panels. `id` is the number that the panel gave the control; `data` is the panel's.
