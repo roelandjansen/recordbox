@@ -1691,7 +1691,7 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
         if esc {
             app.preview_stop();
         }
-        if del && !app.selected.is_empty() {
+        if del && !app.dupes.open && !app.selected.is_empty() {
             let sel: Vec<i64> = app.list.iter().copied().filter(|t| app.selected.contains(t)).collect();
             match app.view {
                 View::TagList => app.tag_list_remove(&sel),

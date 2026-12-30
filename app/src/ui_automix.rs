@@ -19,16 +19,16 @@
 //! own numbers, the colours and the list's columns are recordbox's (they follow its other lists).
 
 use crate::c_bar::Bars;
-use crate::c_tip::Tips;
 use crate::c_menu::{Items, RightMenu};
 use crate::app::*;
+use crate::c_automix;
 use crate::c_text::Texts;
 use crate::automix::{Ask, State};
 use crate::theme::*;
 use crate::ui_browser::{list_font, ROW_H};
 use crate::ui_kit as kit;
 use eframe::egui;
-use egui::{pos2, vec2, Align2, Color32, FontId, Painter, Rect, Sense, Shape, Stroke, Ui};
+use egui::{pos2, vec2, Align2, Color32, Rect, Sense, Stroke, Ui};
 
 /// Where the pane's controls were last drawn (the scripted run aims at these).
 #[derive(Default, Clone)]
@@ -50,50 +50,7 @@ pub struct PaneMap {
     pub node_drag: Option<i64>,
 }
 
-const TIP_START: &str = "Start or stop Automix";
-const TIP_CLEAR: &str = "Clear Automix playlist";
-const TIP_SAVE: &str = "Save Automix playlist";
-const TIP_SETTINGS: &str = "Change Automix settings";
-const EMPTY: &str = "Drag and drop the playlist from Tree View";
 pub const TIMING_ITEMS: [(u8, &str); 3] = [(2, "Start auto crossfade when loading a track to a standby deck."), (3, "Start auto crossfade when starting a track on a standby deck."), (1, "Disable auto crossfade manual start")];
-
-/// Start / Stop (`autoMixPlay_btn`): a ring with the Automix arrow; grey ring and glyph when
-/// stopped, rekordbox's blue (0, 125, 225) while Automix runs.
-fn play_icon(p: &Painter, r: Rect, on: bool) {
-    let c = r.center();
-    let (ring, glyph) = if on { (BEAT_BLUE.c(), BEAT_BLUE.c()) } else { (gy(0x4B4B4B), gy(0x969696)) };
-    p.circle_stroke(c, 10.5, Stroke::new(1.0_f32, ring));
-    let o = r.min;
-    // The two loops and the arrow head (skin coordinates, 22 x 22).
-    for cx in [7.25f32, 11.9] {
-        p.circle_stroke(o + vec2(cx, 11.0), 2.3, Stroke::new(1.8_f32, glyph));
-    }
-    p.add(Shape::convex_polygon(vec![o + vec2(12.56, 5.01), o + vec2(18.99, 11.0), o + vec2(12.56, 16.99)], glyph, Stroke::NONE));
-}
-
-/// Clear (`playListClear_btn`, 17 x 16): a list sheet with a crossed disc at its corner.
-fn clear_icon(p: &Painter, r: Rect, c: Color32, bg: Color32) {
-    let o = r.center() - vec2(8.5, 8.0);
-    p.rect_filled(Rect::from_min_max(o + vec2(0.0, 4.0), o + vec2(13.0, 16.0)), 0.0, c);
-    for y in [6.0f32, 9.0, 12.0] {
-        p.rect_filled(Rect::from_min_max(o + vec2(2.0, y), o + vec2(4.0, y + 2.0)), 0.0, bg);
-        p.rect_filled(Rect::from_min_max(o + vec2(5.0, y), o + vec2(11.0, y + 2.0)), 0.0, bg);
-    }
-    p.circle_filled(o + vec2(12.0, 5.0), 5.6, bg);
-    p.circle_filled(o + vec2(12.0, 5.0), 5.0, c);
-    for (a, b) in [((9.5, 2.5), (14.5, 7.5)), ((14.5, 2.5), (9.5, 7.5))] {
-        p.line_segment([o + vec2(a.0, a.1), o + vec2(b.0, b.1)], Stroke::new(1.4_f32, bg));
-    }
-}
-
-/// Save (`save_btn`, 13 x 13): a floppy disk.
-fn save_icon(p: &Painter, r: Rect, c: Color32, bg: Color32) {
-    let o = r.center() - vec2(6.5, 6.5);
-    p.add(Shape::convex_polygon(vec![o, o + vec2(11.0, 0.0), o + vec2(13.0, 2.7), o + vec2(13.0, 13.0), o + vec2(0.0, 13.0)], c, Stroke::NONE));
-    p.rect_filled(Rect::from_min_max(o + vec2(2.0, 0.0), o + vec2(11.0, 5.0)), 0.0, bg);
-    p.rect_filled(Rect::from_min_max(o + vec2(6.0, 0.0), o + vec2(9.0, 3.0)), 0.0, c);
-    p.rect_filled(Rect::from_min_max(o + vec2(2.0, 7.0), o + vec2(11.0, 11.0)), 0.0, bg);
-}
 
 /// Show or hide the pane; it is one of the windows beside the list, so the others close.
 pub fn toggle_pane(app: &mut App) {
@@ -104,11 +61,6 @@ pub fn toggle_pane(app: &mut App) {
     }
     app.prefs.mixx.automix.pane = on;
     app.save_prefs();
-}
-
-fn icon_button(ui: &mut Ui, r: Rect, id: &str, tip: &str, tips: bool) -> egui::Response {
-    let resp = ui.interact(r, ui.id().with(id), Sense::click());
-    if tips { resp.tip(tip) } else { resp }
 }
 
 /// The pane beside the track list. Takes the list's rectangle and returns what is left of it.
@@ -129,61 +81,30 @@ pub fn pane(app: &mut App, ui: &mut Ui, list: Rect) -> Rect {
     let r = Rect::from_min_max(pos2(list.max.x - pw, list.min.y), list.max);
     let rest = Rect::from_min_max(list.min, pos2(r.min.x - 5.0, list.max.y));
     app.mixx.automix.ui.pane = Some(r);
-    let p = ui.painter().with_clip_rect(r.intersect(ui.clip_rect()));
-    p.rect_filled(r, 0.0, BG);
-    let tips = app.prefs.tooltips;
 
-    // ---- header
-    let bar = Rect::from_min_max(r.min, pos2(r.max.x, r.min.y + 26.0));
-    p.rect_filled(bar, 0.0, BG2);
     let n = app.mixx.automix.list.len();
-    let title = format!("Automix ({n} {}) ", if n == 1 { "Track" } else { "Tracks" });
-    let g = p.measure(title, FontId::proportional(11.5), WHITE.c());
-    let tw = g.size().x.min((bar.width() - 200.0).max(40.0));
-    p.with_clip_rect(Rect::from_min_max(bar.min, pos2(bar.min.x + 10.0 + tw, bar.max.y))).put(pos2(bar.min.x + 10.0, bar.center().y - g.size().y / 2.0), &g);
-    let x0 = bar.min.x + (bar.width() - 168.0).max(tw + 17.0);
-    for dx in [-20.0f32, 40.0] {
-        p.rect_filled(Rect::from_min_size(pos2(x0 + dx, bar.min.y), vec2(1.0, bar.height())), 0.0, BG);
-    }
     let running = app.automix_processing();
-    let play = Rect::from_min_size(pos2(x0, bar.min.y + 2.0), vec2(22.0, 22.0));
-    let resp = icon_button(ui, play, "amx_play", TIP_START, tips);
-    play_icon(&p, play, running);
-    if resp.clicked() {
-        app.automix_start_stop();
-    }
-    let small = |dx: f32| Rect::from_min_size(pos2(x0 + dx, bar.min.y + 3.0), vec2(20.0, 20.0));
-    let (cr, sr, gr) = (small(60.0), small(100.0), small(140.0));
-    let grey = |resp: &egui::Response| crate::ui_feel::hl(&resp, gy(0x969696), WHITE.c());
-    let resp = icon_button(ui, cr, "amx_clear", TIP_CLEAR, tips);
-    clear_icon(&p, cr, grey(&resp), BG2.c());
-    if resp.clicked() {
-        // An empty list is simply cleared; otherwise rekordbox asks about saving it first.
-        if app.mixx.automix.list.is_empty() {
-            app.automix_clear();
-        } else {
-            app.mixx.automix.ask = Some(Ask::Clear);
-        }
-    }
-    let resp = icon_button(ui, sr, "amx_save", TIP_SAVE, tips);
-    save_icon(&p, sr, grey(&resp), BG2.c());
-    if resp.clicked() {
-        if let Some(id) = app.automix_save_as_playlist() {
-            let name = app.node(id).map(|x| x.name.clone()).unwrap_or_default();
-            app.toast(format!("Saved as playlist \"{name}\"."));
-        }
-    }
-    let resp = icon_button(ui, gr, "amx_settings", TIP_SETTINGS, tips);
-    crate::icons_src::gear(&p, gr.center(), grey(&resp), BG2.c());
-    if resp.clicked() {
-        app.mixx.automix.settings_open = true;
-    }
+    let (clicked, controls) = c_automix::head(ui, r, &c_automix::Head { count: n as u32, running, tips: app.prefs.tooltips });
+    let [play, clear, save, settings] = [c_automix::START, c_automix::CLEAR, c_automix::SAVE, c_automix::SETTINGS].map(|c| controls.get(c).map(|c| c.rect));
     let m = &mut app.mixx.automix.ui;
-    (m.play, m.clear, m.save, m.settings) = (Some(play), Some(cr), Some(sr), Some(gr));
+    (m.play, m.clear, m.save, m.settings) = (play, clear, save, settings);
+    match clicked {
+        c_automix::START => app.automix_start_stop(),
+        // An empty list is simply cleared; otherwise rekordbox asks about saving it first.
+        c_automix::CLEAR if app.mixx.automix.list.is_empty() => app.automix_clear(),
+        c_automix::CLEAR => app.mixx.automix.ask = Some(Ask::Clear),
+        c_automix::SAVE => {
+            if let Some(id) = app.automix_save_as_playlist() {
+                let name = app.node(id).map(|x| x.name.clone()).unwrap_or_default();
+                app.toast(format!("Saved as playlist \"{name}\"."));
+            }
+        }
+        c_automix::SETTINGS => app.mixx.automix.settings_open = true,
+        _ => {}
+    }
 
     // ---- drops: tracks dragged from a list are added; a playlist dragged from the tree
     // becomes the Automix playlist (asked first when the list has tracks).
-    let body = Rect::from_min_max(pos2(r.min.x, bar.max.y + 4.0), r.max);
     let ptr = ui.ctx().pointer_latest_pos();
     let released = ui.input(|i| i.pointer.any_released());
     let over = ptr.is_some_and(|pp| r.contains(pp));
@@ -199,77 +120,46 @@ pub fn pane(app: &mut App, ui: &mut Ui, list: Rect) -> Rect {
     }
 
     // ---- the list
+    if n == 0 {
+        return rest;
+    }
+    let body = c_automix::place(r);
     let mut bui = ui.new_child(egui::UiBuilder::new().max_rect(body).id_salt("automix_list"));
     bui.set_clip_rect(body.intersect(ui.clip_rect()));
     bui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-    let flex = (body.width() - 34.0 - 22.0 - 56.0 - 48.0 - 40.0 - 12.0).max(120.0);
-    let cols: [(&str, f32, bool); 7] = [("#", 34.0, true), ("", 22.0, false), ("Track Title", (flex * 0.6).round(), false), ("Artist", (flex * 0.4).round(), false), ("BPM", 56.0, true), ("Time", 48.0, true), ("Key", 40.0, false)];
-    let (hr, _) = bui.allocate_exact_size(vec2(bui.available_width(), 13.5), Sense::hover());
-    bui.painter().rect_filled(hr, 0.0, BG2);
-    let mut x = hr.min.x;
-    for (c, w, right) in cols.iter() {
-        if *right {
-            bui.painter().write(pos2(x + w - 6.0, hr.center().y), Align2::RIGHT_CENTER, *c, FontId::proportional(11.0), WHITE.c());
-        } else {
-            bui.painter().write(pos2(x + 5.0, hr.center().y), Align2::LEFT_CENTER, *c, FontId::proportional(11.0), WHITE.c());
-        }
-        bui.painter().line_segment([pos2(x + w - 0.5, hr.min.y + 1.0), pos2(x + w - 0.5, hr.max.y - 1.0)], Stroke::new(1.0_f32, BG));
-        x += w;
-    }
-    if n == 0 {
-        // `AutomixEmpty`.
-        bui.painter().write(body.center(), Align2::CENTER_CENTER, EMPTY, FontId::proportional(12.0), DIM.c());
-        return rest;
-    }
-    let font = list_font(app);
+    let (size, bold) = (list_font(app).size, app.prefs.browse_bold);
     let alnum = app.prefs.key_alnum;
     let on_deck: [Option<(usize, State)>; 2] = std::array::from_fn(|d| {
         let pl = &app.mixx.automix.engine.players[d];
         pl.row.filter(|_| running && pl.loading.is_none()).map(|row| (row, pl.state)).or(pl.loading.filter(|_| running).map(|(_, row)| (row, State::Reserved)))
     });
-    let ids = app.mixx.automix.list.clone();
     let mut remove: Option<Vec<usize>> = None;
     let mut load: Option<(usize, usize)> = None;
     let mut rects = vec![];
-    egui::ScrollArea::vertical().id_salt("automix_rows").auto_shrink([false, false]).show_rows(&mut bui, ROW_H, ids.len(), |ui, range| {
-        for ri in range {
-            let (rr, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_H), Sense::click());
-            rects.push(rr);
-            let sel = app.mixx.automix.selected.contains(&ri);
-            // (A selected row keeps rekordbox's fixed blue and white text in Light: `ListViewer::findTextColour`.)
-            let _sel_dark = crate::theme::dark_scope(sel);
-            let deck = (0..2).find(|d| on_deck[*d].is_some_and(|(row, _)| row == ri));
-            ui.painter().rect_filled(rr, 0.0, if sel { ROW_SEL } else if ri % 2 == 0 { BG1 } else { BG2 });
-            let t = app.track(ids[ri]);
-            let vals = [
-                format!("{}", ri + 1),
-                String::new(),
-                t.map(|t| t.display_title()).unwrap_or_default(),
-                t.map(|t| t.artist.clone()).unwrap_or_default(),
-                t.filter(|t| t.bpm > 0.0).map(|t| format!("{:.2}", t.bpm)).unwrap_or_default(),
-                t.filter(|t| t.duration > 0.0).map(|t| fmt_time(t.duration, false)).unwrap_or_default(),
-                t.map(|t| t.key_label(alnum)).unwrap_or_default(),
-            ];
-            let missing = t.is_none_or(|t| t.missing);
-            let mut x = rr.min.x;
-            for (ci, (v, (_, w, right))) in vals.iter().zip(cols.iter()).enumerate() {
-                let cr = Rect::from_min_size(pos2(x, rr.min.y), vec2(*w, rr.height()));
-                let p = ui.painter().with_clip_rect(cr.shrink2(vec2(3.0, 0.0)));
-                if ci == 1 {
-                    // The deck the row is on: lit while it is the one playing out.
-                    if let Some(d) = deck {
-                        let active = on_deck[d].is_some_and(|(_, s)| s == State::Active);
-                        let br = Rect::from_center_size(cr.center(), vec2(13.0, 11.0));
-                        p.rect_filled(br, 1.5, if active { BLUE.c() } else { gy(0x505050) });
-                        p.write(br.center(), Align2::CENTER_CENTER, format!("{}", d + 1), caps(8.0), WHITE.c());
-                    }
-                } else if *right {
-                    p.write(pos2(cr.max.x - 6.0, cr.center().y), Align2::RIGHT_CENTER, v, font.clone(), if missing { OFF.c() } else { TEXT.c() });
-                } else {
-                    p.write(pos2(cr.min.x + 6.0, cr.center().y), Align2::LEFT_CENTER, v, font.clone(), if missing { OFF.c() } else { TEXT.c() });
-                }
-                x += w;
+    egui::ScrollArea::vertical().id_salt("automix_rows").auto_shrink([false, false]).show_rows(&mut bui, ROW_H, n, |ui, range| {
+        let shown: Vec<c_automix::Row> = range.clone().map(|ri| {
+            let t = app.track(app.mixx.automix.list[ri]);
+            c_automix::Row {
+                number: ri as u32 + 1,
+                // The deck that it is on: lit while it is the one playing out.
+                deck: (0..2).find_map(|d| on_deck[d].filter(|(row, _)| *row == ri).map(|(_, s)| (d as u32 + 1, s == State::Active))),
+                selected: app.mixx.automix.selected.contains(&ri),
+                missing: t.is_none_or(|t| t.missing),
+                texts: [
+                    t.map(|t| t.display_title()).unwrap_or_default(),
+                    t.map(|t| t.artist.clone()).unwrap_or_default(),
+                    t.filter(|t| t.bpm > 0.0).map(|t| format!("{:.2}", t.bpm)).unwrap_or_default(),
+                    t.filter(|t| t.duration > 0.0).map(|t| fmt_time(t.duration, false)).unwrap_or_default(),
+                    t.map(|t| t.key_label(alnum)).unwrap_or_default(),
+                ],
             }
+        }).collect();
+        let (place, _) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_H * shown.len() as f32), Sense::hover());
+        let controls = c_automix::rows(ui, place, &shown, ROW_H, size, bold);
+        for (row, ri) in shown.iter().zip(range) {
+            let Some(resp) = controls.get(row.number) else { continue };
+            rects.push(resp.rect);
+            let sel = row.selected;
             if resp.clicked() || (resp.secondary_clicked() && !sel) {
                 let (cmd, shift) = ui.input(|i| (i.modifiers.command, i.modifiers.shift));
                 let s = &mut app.mixx.automix;
@@ -308,24 +198,34 @@ pub fn pane(app: &mut App, ui: &mut Ui, list: Rect) -> Rect {
         }
     });
     app.mixx.automix.ui.rows = rects;
-    // Delete / Backspace removes the selected rows while the pointer is over the pane.
-    if over && !app.mixx.automix.selected.is_empty() && ui.input(|i| i.key_pressed(egui::Key::Delete) || i.key_pressed(egui::Key::Backspace)) && ui.memory(|m| m.focused().is_none()) {
-        remove = Some(app.mixx.automix.selected.iter().copied().collect());
-    }
-    if let Some(mut rows) = remove {
-        rows.sort_unstable_by(|a, b| b.cmp(a));
-        for r in rows {
-            if r < app.mixx.automix.list.len() {
-                app.mixx.automix.list.remove(r);
-            }
-        }
-        app.mixx.automix.selected.clear();
-        app.automix_changed();
+    if let Some(rows) = remove {
+        remove_rows(app, rows);
     }
     if let Some((row, deck)) = load {
         app.automix_load_row(row, deck);
     }
     rest
+}
+
+fn remove_rows(app: &mut App, rows: Vec<usize>) {
+    let list = std::mem::take(&mut app.mixx.automix.list);
+    app.mixx.automix.list = list.into_iter().enumerate().filter(|(n, _)| !rows.contains(n)).map(|(_, track)| track).collect();
+    app.mixx.automix.selected.clear();
+    app.automix_changed();
+}
+
+/// Delete and Backspace are for the rows chosen here while the mouse is over them. Nothing else sees the key then: the list
+/// of tracks would remove those that are chosen there. Before all other keys.
+pub fn keys(app: &mut App, ctx: &egui::Context) {
+    let shown = app.prefs.mixx.automix.pane && app.performance() && app.mixx.automix.ask.is_none() && app.dialogs.confirm_remove.is_none();
+    let over = app.mixx.automix.ui.pane.zip(ctx.pointer_latest_pos()).is_some_and(|(r, at)| r.contains(at));
+    if !shown || !over || app.mixx.automix.selected.is_empty() || ctx.memory(|m| m.focused().is_some()) {
+        return;
+    }
+    let pressed = ctx.input_mut(|i| [egui::Key::Delete, egui::Key::Backspace].map(|k| i.consume_key(egui::Modifiers::NONE, k)));
+    if pressed.contains(&true) {
+        remove_rows(app, app.mixx.automix.selected.iter().copied().collect());
+    }
 }
 
 /// The deck a double-clicked row goes to: the one waiting while Automix runs, else the
