@@ -38,6 +38,8 @@ pub fn track_jump(p: &Painter, c: Pos2, k: f32, col: Color32, dir: f32) {
 }
 
 /// Zoom In / Zoom Out: lens, handle and sign on a 12 × 12 grid, hairline strokes.
+/// (c/ui/marks.h has it now; this is for the tests.)
+#[cfg(test)]
 pub fn zoom(p: &Painter, c: Pos2, k: f32, col: Color32, plus: bool) {
     let g = |x: f32, y: f32| c + vec2(x - 6.0, y - 6.0) * k;
     // The painter feathers strokes by half a pixel a side, so they are set a little under 1 unit.

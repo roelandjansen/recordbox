@@ -60,6 +60,7 @@ mod c_strip_stems;
 mod c_tiles;
 mod c_title;
 mod c_transport;
+mod c_wave_strip;
 mod c_tip;
 mod c_waveform;
 mod cue_tools;

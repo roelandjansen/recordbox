@@ -57,14 +57,6 @@ static void sign_disk(const struct player_view *v, struct rect r, struct color c
 	paint_outline_inside(&paint, (struct rect){ r.x0 + 3, r.y0, r.x1 - 3, (r.y0 + r.y1) / 2 }, 0, 1.2f, c);
 }
 
-static void sign_capture(const struct player_view *v, struct rect r, struct color c)
-{
-	const struct paint paint = panel_paint(v->p);
-
-	paint_outline_inside(&paint, (struct rect){ r.x0, r.y0, r.x1 - 3, r.y1 - 3 }, 2, 1.2f, c);
-	paint_disc(&paint, (struct point){ r.x1 - 2, r.y1 - 2 }, 1.6f, COLOR_NONE, 1.2f, c);
-}
-
 //
 // Buttons
 //
@@ -397,7 +389,8 @@ uint32_t drum_capture_show(struct panel *p, struct rect r, const struct drum_cap
 
 		a = player_react(&v, id, b);
 		c = d->on == i + 1 ? player_color(&v, THEME_BLUE) : white(&v);
-		sign_capture(&v, player_around((struct point){ b.x0 + 7, b.y0 + 6.5f }, 13.99f, 13), color_dim(c, shown(&a, true)));
+		paint = panel_paint(p);
+		mark_capture(&paint, player_around((struct point){ b.x0 + 7, b.y0 + 6.5f }, 13.99f, 13), color_dim(c, shown(&a, true)));
 		shine(&v, id, b, &a, true);
 		player_tip(&v, id, "DRUM CAPTURE:\nYou can extract DRUMS Stem.\nClicking DRUM SWAP SLOT while DRUM CAPTURE is ON loads the extracted DRUMS Stem.");
 	}

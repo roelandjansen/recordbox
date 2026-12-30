@@ -105,3 +105,9 @@ void mark_gain(const struct paint *p, struct point at, float angle, bool lit);
 
 // Headphones, 18 x 16.
 void mark_headphones(const struct paint *p, struct point at, struct color color);
+
+// 11 x 12.
+void mark_scissors(const struct paint *p, struct point at, struct color color);
+
+// Of DRUM CAPTURE: a frame with a dot at its corner.
+void mark_capture(const struct paint *p, struct rect r, struct color color);

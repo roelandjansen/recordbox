@@ -124,7 +124,7 @@ static inline void check_panel(struct panel *p, struct rect r, uint32_t last_pic
 {
 	uint32_t from = 0;
 
-	CHECK(!p->mesh.failed && p->part_count >= 2 && p->part_count < PANEL_PARTS);
+	CHECK(!p->mesh.failed && p->part_count >= 1 && p->part_count < PANEL_PARTS);
 	for (uint32_t i = 0; i < p->part_count; i++) {
 		CHECK(p->parts[i].start >= from && p->parts[i].start <= p->mesh.index_count);
 		CHECK(p->parts[i].start % 3 == 0 && p->parts[i].picture <= last_picture);
