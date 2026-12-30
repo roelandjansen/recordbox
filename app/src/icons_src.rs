@@ -162,22 +162,6 @@ pub fn search_select(p: &Painter, r: Rect, col: Color32) {
 }
 
 // ---------------------------------------------------------------- 7.2.19 browser glyphs
-/// An atom: three orbits 60 degrees apart around a dot, centred on `c` (`rx` x `ry` orbits).
-pub fn atom(p: &Painter, c: Pos2, rx: f32, ry: f32, w: f32, col: Color32) {
-    for k in 0..3 {
-        let rot = std::f32::consts::FRAC_PI_2 + k as f32 * std::f32::consts::PI / 3.0;
-        let pts: Vec<Pos2> = (0..=40)
-            .map(|i| {
-                let a = i as f32 / 40.0 * std::f32::consts::TAU;
-                let (x, y) = (rx * a.cos(), ry * a.sin());
-                c + vec2(x * rot.cos() - y * rot.sin(), x * rot.sin() + y * rot.cos())
-            })
-            .collect();
-        p.add(Shape::line(pts, Stroke::new(w, col)));
-    }
-    p.circle_filled(c, w * 1.1, col);
-}
-
 /// Skin brws_list_pathsystem_pulldown (10 x 16): an up and a down angle.
 pub fn path_pulldown(p: &Painter, r: Rect, c: Color32) {
     let q = |x: f32, y: f32| r.min + vec2(x * r.width() / 10.0, y * r.height() / 16.0);
@@ -201,37 +185,6 @@ pub fn add_disc11(p: &Painter, c: Pos2, col: Color32) {
     let x = crate::theme::gy(0x191919);
     p.rect_filled(Rect::from_center_size(c, vec2(7.0, 1.0)), 0.0, x);
     p.rect_filled(Rect::from_center_size(c, vec2(1.0, 7.0)), 0.0, x);
-}
-
-/// Skin brws_setting (14 x 14): a gear with eight teeth and a round hole.
-pub fn gear(p: &Painter, c: Pos2, col: Color32, bg: Color32) {
-    p.circle_filled(c, 5.6, col);
-    for k in 0..8 {
-        let a = k as f32 * std::f32::consts::FRAC_PI_4;
-        let (dx, dy) = (a.cos(), a.sin());
-        let (nx, ny) = (-dy, dx);
-        let tip = c + vec2(dx, dy) * 7.0;
-        let base = c + vec2(dx, dy) * 5.0;
-        p.add(Shape::convex_polygon(vec![base + vec2(nx, ny) * 1.9, tip + vec2(nx, ny) * 1.6, tip - vec2(nx, ny) * 1.6, base - vec2(nx, ny) * 1.9], col, Stroke::NONE));
-    }
-    p.circle_filled(c, 3.5, bg);
-}
-
-/// Skin subBrows_related_note_icon (14 x 14): an eighth note.
-pub fn sub_note(p: &Painter, r: Rect, col: Color32) {
-    let q = |x: f32, y: f32| r.min + vec2(x, y) * (r.width() / 14.0);
-    p.add(Shape::ellipse_filled(q(5.24, 10.45), vec2(2.16, 2.15) * (r.width() / 14.0), col));
-    p.rect_filled(Rect::from_min_max(q(5.95, 1.4), q(7.39, 10.38)), 0.0, col);
-    p.add(Shape::convex_polygon(vec![q(7.39, 1.4), q(10.85, 3.67), q(10.09, 4.83), q(6.67, 2.59)], col, Stroke::NONE));
-}
-
-/// Skin subBrows_related_sort_off_btn (12 x 13): an outlined sheet with three rows.
-pub fn sub_sort(p: &Painter, c: Pos2, col: Color32) {
-    let r = Rect::from_center_size(c, vec2(12.0, 13.0));
-    p.rect_stroke(r, 2.0, Stroke::new(1.0_f32, col), egui::StrokeKind::Inside);
-    for y in [4.0, 6.0, 8.0] {
-        p.rect_filled(Rect::from_min_max(r.min + vec2(3.0, y), r.min + vec2(9.0, y + 1.0)), 0.0, col);
-    }
 }
 
 /// Skin brws_refresh (12 x 16): two curved arrows chasing each other.

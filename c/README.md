@@ -91,6 +91,7 @@ computer, and recovering a change that was cut short. `c_tags.rs` reads the tags
 | `ui/pad_editor.[ch]` | The PAD EDITOR: the modes of the mode buttons, and what the pads do |
 | `ui/automix.[ch]` | The top of the Automix playlist: its buttons and the names of its columns |
 | `ui/table.[ch]` | The lists of the browser that have the same look: title, names of the columns, and rows |
+| `ui/similar.[ch]` | Related Tracks and Track Suggestion beside the list of tracks: the top and the rows |
 | `ui/tree.[ch]` | The rows of the trees of the browser: playlists, devices, histories, folders, samples |
 | `ui/loops.[ch]` | the buttons for a loop, for that row and for the strip of a single player |
 | `ui/player_parts.[ch]` | what the panels of the players have in common: colours and buttons |

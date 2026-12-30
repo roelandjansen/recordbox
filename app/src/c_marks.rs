@@ -1,7 +1,11 @@
 //! The small signs of the header and the players, from the C library (c/ui/marks.h).
 
-use crate::c_controls::{area, with_mesh, Area, Paint, Point};
-use eframe::egui::{Color32, Painter, Pos2, Rect, Shape};
+#[cfg(test)]
+use crate::c_controls::{area, Area};
+use crate::c_controls::{with_mesh, Paint, Point};
+#[cfg(test)]
+use eframe::egui::Rect;
+use eframe::egui::{Color32, Painter, Pos2, Shape};
 
 #[repr(C)]
 struct Knob {
@@ -15,6 +19,7 @@ struct Knob {
 
 extern "C" {
     fn mark_arrow_down(p: *const Paint, at: Point, k: f32, color: Color32);
+    #[cfg(test)]
     fn mark_gear(p: *const Paint, at: Point, k: f32, color: Color32, back: Color32);
     fn mark_layout(p: *const Paint, at: Point, layout: u32, color: Color32);
     fn mark_decks(p: *const Paint, at: Point, decks: u32, color: Color32);
@@ -27,6 +32,9 @@ extern "C" {
     fn mark_link(p: *const Paint, at: Point, k: f32, color: Color32);
     #[cfg(test)]
     fn mark_record(p: *const Paint, at: Point, color: Color32);
+    #[cfg(test)]
+    fn mark_star(p: *const Paint, at: Point, filled: bool, color: Color32);
+    #[cfg(test)]
     fn icon_draw(p: *const Paint, r: Area, icon: u32, color: Color32, back: Color32);
 }
 
@@ -44,9 +52,16 @@ pub fn arrow_down(p: &Painter, at: Pos2, k: f32, color: Color32) {
     draw(p, at, |p, at| unsafe { mark_arrow_down(p, at, k, color) });
 }
 
+#[cfg(test)]
 /// `back` shows in its middle.
 pub fn gear(p: &Painter, at: Pos2, k: f32, color: Color32, back: Color32) {
     draw(p, at, |p, at| unsafe { mark_gear(p, at, k, color, back) });
+}
+
+/// Of a rating.
+#[cfg(test)]
+pub fn star(p: &Painter, at: Pos2, filled: bool, color: Color32) {
+    draw(p, at, |p, at| unsafe { mark_star(p, at, filled, color) });
 }
 
 /// A layout of EXPORT: 1 Player, 2 Players, Dual, Simple, Full Browser.
@@ -65,6 +80,7 @@ pub fn knob(p: &Painter, at: Pos2, radius: f32, thick: f32, value: f32, ring: Co
     draw(p, at, |p, at| unsafe { mark_knob(p, at, &Knob { radius, thick, value, ring, fill, pointer }) });
 }
 
+#[cfg(test)]
 /// The icon of Related Tracks (c/ui/icons.h), as large as fits in `r`. `back` is behind it.
 pub fn related(p: &Painter, r: Rect, color: Color32, back: Color32) {
     const RELATED: u32 = 2;
