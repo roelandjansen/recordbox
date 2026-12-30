@@ -33,13 +33,6 @@ pub fn strip_height(app: &App) -> f32 {
     if shown(app) { crate::c_mix_link::height(app.deck_count().into(), app.prefs.mixx.mpl.show_time_scale) } else { 0.0 }
 }
 
-/// After the stacked waveforms are drawn: the ranges Automix fades over, on decks 1 and 2.
-pub fn after_waves(app: &mut App, ui: &mut Ui) {
-    for d in 0..2 {
-        crate::ui_automix::wave_overlay(app, ui, d);
-    }
-}
-
 /// One lane's waveform: the deck's track from `v0` seconds on, `pps` pt per second.
 pub fn lane_wave(app: &App, p: &Painter, lr: Rect, d: usize, v0: f64, pps: f64, four: bool) {
     let dk = app.deck_of(d as u8);

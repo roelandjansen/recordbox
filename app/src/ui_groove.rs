@@ -11,7 +11,7 @@ use crate::groove::{self, DECKS, ROWS, SLOTS};
 use crate::theme::*;
 use crate::ui_kit as kit;
 use eframe::egui;
-use egui::{pos2, vec2, Align2, Color32, Pos2, Rect, Sense, Stroke, Ui};
+use egui::{pos2, vec2, Align2, Pos2, Rect, Stroke, Ui};
 
 /// The panel's height.
 const PANEL_H: f32 = 53.0;
@@ -45,7 +45,7 @@ pub fn row(app: &mut App, ui: &mut Ui, decks: &[Rect]) {
     if !ui.input(|i| i.pointer.primary_down()) {
         app.gc.drag_capture = None;
     }
-    capture_area(app, ui);
+    capture_dragged(app, ui);
     dropped_files(app, ui);
     dialogs(app, ui.ctx());
     if (0..DECKS).any(|d| groove::ENGINES[d].lock().as_deref().is_some_and(|e| e.sounding || e.any_played())) || app.gc.capture_on.is_some() {
@@ -162,35 +162,11 @@ fn dropped_files(app: &mut App, ui: &mut Ui) {
     }
 }
 
-/// The part of the track a capture would take, shaded on the waveform of the deck DRUM
-/// CAPTURE is on: #8214EB at 40 %, from the playing position.
-fn capture_area(app: &mut App, ui: &mut Ui) {
-    let Some(deck) = app.gc.capture_on else { return };
-    let Some(selection) = app.groove_selection(deck) else { return };
-    let (a, b) = (selection.start, selection.end);
-    let Some((r, pos, pps)) = app.deck_of(deck).detail_map else { return };
-    let x = |t: f64| r.center().x + ((t - pos) * pps) as f32;
-    let clip = Rect::from_min_max(pos2(r.min.x + 28.0, r.min.y), r.max);
-    let area = Rect::from_min_max(pos2(x(a), r.min.y), pos2(x(b), r.max.y)).intersect(clip);
-    if area.width() > 0.0 {
-        ui.painter().with_clip_rect(clip).rect_filled(area, 0.0, Color32::from_rgba_unmultiplied(0x82, 0x14, 0xEB, 102));
-        // The area can be dragged onto a DRUM SWAP slot, which captures it
-        // (`DrumSwapSlot::itemDroppedFromWave`).
-        let resp = ui.interact(area, ui.id().with(("gc_capture_drag", deck)), Sense::drag());
-        if resp.drag_started() {
-            if std::env::var_os("PREPDECK_SHOT_PLAYER").is_some() {
-                eprintln!("gctest: picked range {a:.9}..{b:.9}");
-            }
-            app.gc.drag_capture = Some(selection);
-        }
-    }
+/// DRUM CAPTURE's part of a waveform (c_wave_marks.rs) while it is dragged.
+fn capture_dragged(app: &mut App, ui: &Ui) {
     if app.gc.drag_capture.is_some() {
-        if let Some(pp) = ui.ctx().pointer_latest_pos() {
-            let lp = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("gc_capture_ghost")));
-            lp.rect_filled(Rect::from_min_size(pp + vec2(10.0, 4.0), vec2(40.0, 14.0)), 2.0, Color32::from_rgba_unmultiplied(0x82, 0x14, 0xEB, 160));
-        }
-        if !ui.input(|i| i.pointer.any_down() || i.pointer.any_released()) {
-            app.gc.drag_capture = None;
+        if let Some(at) = ui.ctx().pointer_latest_pos() {
+            crate::c_wave_marks::dragged(ui.ctx(), at, crate::c_wave_marks::Dragged::Drums);
         }
     }
 }

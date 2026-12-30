@@ -106,8 +106,6 @@ pub fn host(app: &mut App, ui: &mut Ui, r: Rect, n: u8, c4: bool) -> bool {
     app.pads.c4 = c4;
     app.pads_tick();
     let mode = app.pad_mode();
-    slicer_overlay(app, ui);
-    censor_overlay(app, ui);
     if !mode.own_view() {
         return false;
     }
@@ -215,77 +213,6 @@ fn pull_down_at(app: &mut App, ui: &mut Ui, g: Geom, n: u8) {
     });
     let _ = n;
     pad_editor(app, ui);
-}
-
-// ------------------------------------------------------------------------------- SLICER
-
-/// The slicer on the enlarged waveform: the domain's eight sections, the one sounding, and
-/// the background position while a section is held.
-fn slicer_overlay(app: &mut App, ui: &mut Ui) {
-    let n = (app.px.active as usize).min(3);
-    let s = &app.pads.deck[n].slicer;
-    if !s.active {
-        return;
-    }
-    let Some((r, pos, pps)) = app.deck.detail_map else { return };
-    let p = ui.painter().with_clip_rect(r);
-    let x_of = |t: f64| r.center().x + ((t - pos) * pps) as f32;
-    let (now, rolling) = app.slicer_now();
-    let s = &app.pads.deck[n].slicer;
-    for k in 0..8usize {
-        let (x0, x1) = (x_of(s.b[k]), x_of(s.b[k + 1]));
-        if x1 < r.min.x || x0 > r.max.x {
-            continue;
-        }
-        let sec = Rect::from_min_max(pos2(x0, r.min.y), pos2(x1, r.max.y));
-        let lit = now == Some(k);
-        p.rect_filled(sec, 0.0, if lit { Color32::from_rgba_unmultiplied(20, 115, 235, if rolling { 90 } else { 50 }) } else { Color32::from_rgba_unmultiplied(255, 255, 255, if k % 2 == 0 { 16 } else { 8 }) });
-        p.line_segment([pos2(x0, r.min.y), pos2(x0, r.max.y)], Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 255, 255, 120)));
-        p.write(pos2(x0 + 4.0, r.min.y + 3.0), Align2::LEFT_TOP, format!("{}", k + 1), FontId::proportional(9.0), Color32::from_rgba_unmultiplied(255, 255, 255, 200));
-    }
-    let xe = x_of(s.b[8]);
-    p.line_segment([pos2(xe, r.min.y), pos2(xe, r.max.y)], Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 255, 255, 120)));
-    // The background position (where the track would be).
-    let bg = {
-        let st = app.player.state.lock();
-        let sr = st.audio.as_ref().map(|a| a.sr as f64).unwrap_or(44100.0);
-        st.pads.slicer.bg.map(|b| b / sr)
-    };
-    if let Some(t) = bg {
-        let x = x_of(t);
-        p.line_segment([pos2(x, r.min.y), pos2(x, r.max.y)], Stroke::new(1.5_f32, hex(0xFFD80A)));
-    }
-}
-
-// ------------------------------------------------------------------------------- ACT. CENSR
-
-/// The censored regions on the enlarged waveform, and an in point that waits for its OUT.
-fn censor_overlay(app: &mut App, ui: &mut Ui) {
-    let n = (app.px.active as usize).min(3);
-    let c = &app.pads.deck[n].censor;
-    if c.regions.is_empty() && c.pending_in.is_none() {
-        return;
-    }
-    // (Shown with the censor's pads, or while it is switched on.)
-    if app.pad_mode() != PadMode::ActiveCensor && !c.on {
-        return;
-    }
-    let Some((r, pos, pps)) = app.deck.detail_map else { return };
-    let p = ui.painter().with_clip_rect(r);
-    let x_of = |t: f64| r.center().x + ((t - pos) * pps) as f32;
-    // (`activeCenserOn.svg` is #93850E, `activeCenserOff.svg` #969696.)
-    let col = if c.on { Color32::from_rgba_unmultiplied(147, 133, 14, 110) } else { Color32::from_rgba_unmultiplied(150, 150, 150, 70) };
-    for reg in &c.regions {
-        let (x0, x1) = (x_of(reg.a), x_of(reg.b));
-        if x1 < r.min.x || x0 > r.max.x {
-            continue;
-        }
-        p.rect_filled(Rect::from_min_max(pos2(x0, r.min.y), pos2(x1.max(x0 + 1.0), r.max.y)), 0.0, col);
-    }
-    if let Some(t) = c.pending_in {
-        let x = x_of(t);
-        p.line_segment([pos2(x, r.min.y), pos2(x, r.max.y)], Stroke::new(1.5_f32, hex(0x93850E)));
-    }
 }
 
 /// The Pad Editor (rekordbox opens it with PAD in the top bar), laid out as rekordbox's

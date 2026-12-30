@@ -63,11 +63,7 @@ pub fn performance(app: &mut App, ui: &mut Ui) {
         crate::c_mix_link::strip(app, ui, Rect::from_min_size(pos2(l, t), vec2(full.width(), mpl_h)));
         Vec::new()
     } else {
-        let lanes = lay::waves_h(app, ui, &fr);
-        if !lay::layout(app).vertical() {
-            crate::ui_mpl::after_waves(app, ui);
-        }
-        lanes
+        lay::waves_h(app, ui, &fr)
     };
 
     // ---- decks
