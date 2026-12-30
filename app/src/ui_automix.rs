@@ -198,24 +198,34 @@ pub fn pane(app: &mut App, ui: &mut Ui, list: Rect) -> Rect {
         }
     });
     app.mixx.automix.ui.rows = rects;
-    // Delete / Backspace removes the selected rows while the pointer is over the pane.
-    if over && !app.mixx.automix.selected.is_empty() && ui.input(|i| i.key_pressed(egui::Key::Delete) || i.key_pressed(egui::Key::Backspace)) && ui.memory(|m| m.focused().is_none()) {
-        remove = Some(app.mixx.automix.selected.iter().copied().collect());
-    }
-    if let Some(mut rows) = remove {
-        rows.sort_unstable_by(|a, b| b.cmp(a));
-        for r in rows {
-            if r < app.mixx.automix.list.len() {
-                app.mixx.automix.list.remove(r);
-            }
-        }
-        app.mixx.automix.selected.clear();
-        app.automix_changed();
+    if let Some(rows) = remove {
+        remove_rows(app, rows);
     }
     if let Some((row, deck)) = load {
         app.automix_load_row(row, deck);
     }
     rest
+}
+
+fn remove_rows(app: &mut App, rows: Vec<usize>) {
+    let list = std::mem::take(&mut app.mixx.automix.list);
+    app.mixx.automix.list = list.into_iter().enumerate().filter(|(n, _)| !rows.contains(n)).map(|(_, track)| track).collect();
+    app.mixx.automix.selected.clear();
+    app.automix_changed();
+}
+
+/// Delete and Backspace are for the rows chosen here while the mouse is over them. Nothing else sees the key then: the list
+/// of tracks would remove those that are chosen there. Before all other keys.
+pub fn keys(app: &mut App, ctx: &egui::Context) {
+    let shown = app.prefs.mixx.automix.pane && app.performance() && app.mixx.automix.ask.is_none() && app.dialogs.confirm_remove.is_none();
+    let over = app.mixx.automix.ui.pane.zip(ctx.pointer_latest_pos()).is_some_and(|(r, at)| r.contains(at));
+    if !shown || !over || app.mixx.automix.selected.is_empty() || ctx.memory(|m| m.focused().is_some()) {
+        return;
+    }
+    let pressed = ctx.input_mut(|i| [egui::Key::Delete, egui::Key::Backspace].map(|k| i.consume_key(egui::Modifiers::NONE, k)));
+    if pressed.contains(&true) {
+        remove_rows(app, app.mixx.automix.selected.iter().copied().collect());
+    }
 }
 
 /// The deck a double-clicked row goes to: the one waiting while Automix runs, else the

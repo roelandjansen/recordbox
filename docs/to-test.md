@@ -46,7 +46,7 @@ What works moves to the second list.
 | The strip over the waveforms of PERFORMANCE | at their left, or at the top in the vertical layouts: its three pages, hiding it, zoom, Matching (two rings) with a track on both decks, Capture (scissors): then drag a running loop from the waveform to a slot of the sampler | this in C |
 | The marks over the waveforms of PERFORMANCE | SLICER pads: the sections over the waveform, also in the vertical layouts; ACT. CENSOR; Automix: the fade ranges; Capture: drag a loop or the slicer's part to the sampler, DRUM CAPTURE to a slot of GROOVE CIRCUIT | this in C |
 | The PAD EDITOR | PERFORMANCE: PAD in the top bar. Click the arrow of a mode button and choose USER 1; TEMPLATES fills its pads, and a click on a pad changes one. USER 1 is then in the decks' lists of modes: press its pads | this in C, and its lists, which were empty on Linux |
-| The Automix playlist | PERFORMANCE: the last sign at the right of the list of tracks. Drag tracks to it, choose some, press Delete, right-click one; start it, save it, clear it, and open its settings | this in C |
+| The Automix playlist | PERFORMANCE: the last sign at the right of the list of tracks. Drag tracks to it, choose some, press Delete, right-click one; start it, save it, clear it, and open its settings. Delete must only remove from this list, and not ask about the collection | this in C, and what Delete does |
 | Foot of the window while something runs | Analyse or export: the text, and "Stop Analyzing" or "Stop Exporting" | footer in C |
 | Input methods | Type accents, and Chinese or Japanese if installed, in a search field, on Wayland | fields in C |
 | Files from the file manager | Drop music files on the browser | SDL windows |

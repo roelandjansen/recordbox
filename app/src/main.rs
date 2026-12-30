@@ -672,6 +672,7 @@ fn recordbox_actions() -> Vec<&'static str> {
 }
 
 fn shortcuts(app: &mut App, ctx: &egui::Context) {
+    ui_automix::keys(app, ctx);
     keycmd::frame(app, ctx);
     menus::keys(app, ctx);
     if ui_edit::frame(app, ctx) { return; }
@@ -834,7 +835,8 @@ fn shortcuts(app: &mut App, ctx: &egui::Context) {
     if cmd_a {
         app.selected = app.list.iter().copied().collect();
     }
-    if del && !app.selected.is_empty() && app.dialogs.confirm_remove.is_none() {
+    // (In the window with duplicates it is for those.)
+    if del && !app.dupes.open && !app.selected.is_empty() && app.dialogs.confirm_remove.is_none() {
         if let Some(pl) = app.is_manual_playlist() {
             let s = app.selected.clone();
             app.remove_from_playlist(pl, &s);
