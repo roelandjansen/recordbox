@@ -37,6 +37,7 @@ mod c_menubar;
 mod c_mix_link;
 mod c_mixer;
 mod c_mixer_row;
+mod c_pad_editor;
 mod c_panel;
 mod c_label_pads;
 mod c_perf_deck;

@@ -10,7 +10,7 @@ DB_SRC = src/database.c src/database_open.c src/database_write.c
 # The windows of the app. Need SDL 3.
 UI_SRC = ui/places.c ui/window.c ui/input.c ui/keys.c ui/draw.c
 # What the app draws with. Needs no SDL.
-PAINT_SRC = ui/mesh.c ui/color.c ui/theme.c ui/paint.c ui/controls.c ui/react.c ui/menu.c ui/list.c ui/tip.c ui/field.c ui/number.c ui/button.c ui/slider.c ui/bar.c ui/stb_truetype.c ui/font.c ui/text.c ui/label.c ui/marks.c ui/panel.c ui/footer.c ui/header.c ui/recorder.c ui/menubar.c ui/icons.c ui/tiles.c ui/player_parts.c ui/transport.c ui/title.c ui/deck_title.c ui/perf_title.c ui/perf_deck.c ui/perf_pads.c ui/perf_play.c ui/platter.c ui/overview.c ui/perf_grid.c ui/sampler.c ui/sequencer.c ui/fx_parts.c ui/beat_fx.c ui/color_fx.c ui/merge_fx.c ui/groove.c ui/mix_link.c ui/wave_strip.c ui/wave_marks.c ui/deck_row.c ui/deck_side.c ui/decks.c ui/simple.c ui/mixer.c ui/mixer_row.c ui/cues.c ui/info.c ui/strip_parts.c ui/loops.c ui/strip.c ui/strip_grid.c ui/grid_icons.c ui/strip_stems.c
+PAINT_SRC = ui/mesh.c ui/color.c ui/theme.c ui/paint.c ui/controls.c ui/react.c ui/menu.c ui/list.c ui/tip.c ui/field.c ui/number.c ui/button.c ui/slider.c ui/bar.c ui/stb_truetype.c ui/font.c ui/text.c ui/label.c ui/marks.c ui/panel.c ui/footer.c ui/header.c ui/recorder.c ui/menubar.c ui/icons.c ui/tiles.c ui/player_parts.c ui/transport.c ui/title.c ui/deck_title.c ui/perf_title.c ui/perf_deck.c ui/perf_pads.c ui/perf_play.c ui/platter.c ui/overview.c ui/perf_grid.c ui/sampler.c ui/sequencer.c ui/fx_parts.c ui/beat_fx.c ui/color_fx.c ui/merge_fx.c ui/groove.c ui/mix_link.c ui/wave_strip.c ui/wave_marks.c ui/pad_editor.c ui/deck_row.c ui/deck_side.c ui/decks.c ui/simple.c ui/mixer.c ui/mixer_row.c ui/cues.c ui/info.c ui/strip_parts.c ui/loops.c ui/strip.c ui/strip_grid.c ui/grid_icons.c ui/strip_stems.c
 APP_SRC = src/file.c src/rewrite.c src/export_list.c
 HDR = $(wildcard src/*.h) $(wildcard ui/*.h) $(wildcard third_party/*.h)
 LIB_OBJ = $(LIB_SRC:src/%.c=$(B)/%.o)
@@ -95,7 +95,7 @@ $(B)/test_slider: tests/test_slider.c $(PAINT_SRC) $(HDR)
 	@mkdir -p $(B)
 	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -lm -o $@
 
-$(B)/test_footer $(B)/test_header $(B)/test_recorder $(B)/test_menubar $(B)/test_tiles $(B)/test_strip $(B)/test_strip_grid $(B)/test_strip_stems $(B)/test_transport $(B)/test_title $(B)/test_deck_title $(B)/test_perf_title $(B)/test_perf_deck $(B)/test_perf_pads $(B)/test_perf_play $(B)/test_platter $(B)/test_overview $(B)/test_perf_grid $(B)/test_sampler $(B)/test_fx $(B)/test_groove $(B)/test_mix_link $(B)/test_wave_strip $(B)/test_wave_marks $(B)/test_deck_row $(B)/test_deck_side $(B)/test_decks $(B)/test_simple $(B)/test_mixer $(B)/test_mixer_row $(B)/test_cues $(B)/test_info: $(B)/%: tests/%.c tests/fake_panel.h $(PAINT_SRC) $(HDR)
+$(B)/test_footer $(B)/test_header $(B)/test_recorder $(B)/test_menubar $(B)/test_tiles $(B)/test_strip $(B)/test_strip_grid $(B)/test_strip_stems $(B)/test_transport $(B)/test_title $(B)/test_deck_title $(B)/test_perf_title $(B)/test_perf_deck $(B)/test_perf_pads $(B)/test_perf_play $(B)/test_platter $(B)/test_overview $(B)/test_perf_grid $(B)/test_sampler $(B)/test_fx $(B)/test_groove $(B)/test_mix_link $(B)/test_wave_strip $(B)/test_wave_marks $(B)/test_pad_editor $(B)/test_deck_row $(B)/test_deck_side $(B)/test_decks $(B)/test_simple $(B)/test_mixer $(B)/test_mixer_row $(B)/test_cues $(B)/test_info: $(B)/%: tests/%.c tests/fake_panel.h $(PAINT_SRC) $(HDR)
 	@mkdir -p $(B)
 	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -lm -o $@
 
@@ -115,7 +115,7 @@ $(B)/test_paint: tests/test_paint.c $(PAINT_SRC) $(HDR)
 	@mkdir -p $(B)
 	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -lm -o $@
 
-test: $(B)/test_format $(B)/test_drive $(B)/test_tags $(B)/test_database $(B)/test_database_write $(B)/test_database_open $(B)/test_key $(B)/test_loudness $(B)/test_waveform $(B)/test_beats $(B)/test_places $(B)/test_paint $(B)/test_text $(B)/test_react $(B)/test_button $(B)/test_slider $(B)/test_footer $(B)/test_header $(B)/test_recorder $(B)/test_menubar $(B)/test_tiles $(B)/test_strip $(B)/test_strip_grid $(B)/test_strip_stems $(B)/test_transport $(B)/test_title $(B)/test_deck_title $(B)/test_perf_title $(B)/test_perf_deck $(B)/test_perf_pads $(B)/test_perf_play $(B)/test_platter $(B)/test_overview $(B)/test_perf_grid $(B)/test_sampler $(B)/test_fx $(B)/test_groove $(B)/test_mix_link $(B)/test_wave_strip $(B)/test_wave_marks $(B)/test_deck_row $(B)/test_deck_side $(B)/test_decks $(B)/test_simple $(B)/test_mixer $(B)/test_mixer_row $(B)/test_cues $(B)/test_info $(B)/test_menu $(B)/test_list $(B)/test_tip $(B)/test_field
+test: $(B)/test_format $(B)/test_drive $(B)/test_tags $(B)/test_database $(B)/test_database_write $(B)/test_database_open $(B)/test_key $(B)/test_loudness $(B)/test_waveform $(B)/test_beats $(B)/test_places $(B)/test_paint $(B)/test_text $(B)/test_react $(B)/test_button $(B)/test_slider $(B)/test_footer $(B)/test_header $(B)/test_recorder $(B)/test_menubar $(B)/test_tiles $(B)/test_strip $(B)/test_strip_grid $(B)/test_strip_stems $(B)/test_transport $(B)/test_title $(B)/test_deck_title $(B)/test_perf_title $(B)/test_perf_deck $(B)/test_perf_pads $(B)/test_perf_play $(B)/test_platter $(B)/test_overview $(B)/test_perf_grid $(B)/test_sampler $(B)/test_fx $(B)/test_groove $(B)/test_mix_link $(B)/test_wave_strip $(B)/test_wave_marks $(B)/test_pad_editor $(B)/test_deck_row $(B)/test_deck_side $(B)/test_decks $(B)/test_simple $(B)/test_mixer $(B)/test_mixer_row $(B)/test_cues $(B)/test_info $(B)/test_menu $(B)/test_list $(B)/test_tip $(B)/test_field
 	$(B)/test_format
 	$(B)/test_drive
 	$(B)/test_tags
@@ -157,6 +157,7 @@ test: $(B)/test_format $(B)/test_drive $(B)/test_tags $(B)/test_database $(B)/te
 	$(B)/test_mix_link ../app/assets/fonts/Inter-Regular.ttf
 	$(B)/test_wave_strip ../app/assets/fonts/Inter-Regular.ttf
 	$(B)/test_wave_marks ../app/assets/fonts/Inter-Regular.ttf
+	$(B)/test_pad_editor ../app/assets/fonts/Inter-Regular.ttf
 	$(B)/test_deck_row ../app/assets/fonts/Inter-Regular.ttf
 	$(B)/test_deck_side ../app/assets/fonts/Inter-Regular.ttf
 	$(B)/test_decks ../app/assets/fonts/Inter-Regular.ttf

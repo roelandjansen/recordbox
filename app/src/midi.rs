@@ -5024,16 +5024,12 @@ mod tests {
         assert!(!matches!(hub.decks[0].lock().dk.jog, crate::deck::Jog::None));
     }
 
-    /// The Pad Editor's slots: rekordbox's `Mode.pad.csv` gives button n its mode, and the
+    /// The Pad Editor's slots: button n has the mode that rekordbox gives it, and the
     /// pads of a slot are the mode's own pads.
     #[test]
     fn third_pass_pad_editor_slots() {
         use crate::midi_acts::{editor_pad_mode, editor_pad_name};
-        let modes = crate::pads::read_mode_csv();
-        if !modes.is_empty() {
-            let sel: Vec<String> = (1..=8u8).map(|k| modes.iter().find(|m| m.select == Some(k)).map(|m| m.function.clone()).unwrap_or_default()).collect();
-            assert_eq!(sel, ["HotCue", "PadFx1", "BeatJump", "Sampler", "Keyboard", "PadFx2", "BeatLoop", "KeyShift"]);
-        }
+        assert_eq!(crate::pads::EDITOR_MODES[..8].iter().map(|m| m.function).collect::<Vec<_>>(), ["HotCue", "PadFx1", "BeatJump", "Sampler", "Keyboard", "PadFx2", "BeatLoop", "KeyShift"]);
         assert_eq!(editor_pad_name("HotCue", 0, true).as_deref(), Some("PAD1_HotCue+Shift"));
         assert_eq!(editor_pad_name("BeatJump", 7, true).as_deref(), Some("PAD8_BeatJump"));
         assert_eq!(editor_pad_name("Slicers", 4, true).as_deref(), Some("PAD5_Slicer+Shift"));

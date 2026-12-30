@@ -236,13 +236,13 @@ pub struct PadsPrefs {
     /// KEYBOARD and KEY SHIFT pages per deck (1..5, start 2).
     pub keyboard_page: [u8; 4],
     pub key_shift_page: [u8; 4],
-    /// The Pad Editor's changes: for USER 1..8, the 16 items that differ from the template
-    /// shipped with rekordbox (None: the template's), as "function=...,value=..." lines.
+    /// The Pad Editor's changes: for USER 1..8, the 16 items
+    /// (None: nothing) as "function=...,value=..." lines.
     pub user: Vec<Vec<Option<String>>>,
     /// USER modes listed in the pull-down (the Pad Editor's `mode` flag).
     pub user_shown: [bool; 8],
     /// The Pad Editor: the mode each of a controller's eight pad mode buttons selects, for
-    /// ASSIGN 1 and ASSIGN 2 (`select` of `Mode.pad.csv`; empty = rekordbox's default), the
+    /// ASSIGN 1 and ASSIGN 2 (`fill_editor_modes`), the
     /// assign shown (`PadEditor Assign`) and the mode button picked.
     pub editor_modes: Vec<Vec<String>>,
     pub editor_assign: u8,
@@ -784,9 +784,6 @@ pub fn fraction_text(b: (u16, u16)) -> String {
 // ---------------------------------------------------------------------------------------------
 // USER 1..8 and the Pad Editor (`PadEditorData` 0x1020eea2c, `PadCsv` 0x1020f9a2c)
 
-/// Where rekordbox keeps the pad mode templates (read when needed; nothing is copied).
-pub const PAD_DIR: &str = "/Applications/rekordbox 7/rekordbox.app/Contents/Resources/pad";
-
 /// One pad of a USER mode.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PadItem {
@@ -820,16 +817,6 @@ pub fn parse_pad_line(line: &str) -> Option<PadItem> {
     Some(PadItem { function, value: uv.or(value).unwrap_or_default(), key })
 }
 
-/// The item lines of a mode file (up to 16: pads 1..8 and the shift page).
-pub fn parse_pad_csv(text: &str) -> Vec<PadItem> {
-    text.lines().filter_map(parse_pad_line).filter(|i| i.function != "Version").take(16).collect()
-}
-
-/// rekordbox's template for USER `n` (0..7), read from its installation; empty without it.
-pub fn user_template(n: usize) -> Vec<PadItem> {
-    std::fs::read_to_string(format!("{PAD_DIR}/User{}.pad.csv", n + 1)).map(|t| parse_pad_csv(&t)).unwrap_or_default()
-}
-
 /// The Pad Editor's functions for one pad and the values each offers (`PadMenu`'s tables).
 pub fn pad_functions() -> Vec<(&'static str, &'static str, Vec<String>)> {
     let hot: Vec<String> = (0..16).map(|i| ((b'A' + i) as char).to_string()).collect();
@@ -854,78 +841,60 @@ pub fn pad_functions() -> Vec<(&'static str, &'static str, Vec<String>)> {
 /// `transportMenu3`.
 pub const TRANSPORT_VALUES: [&str; 17] = ["PLAY/PAUSE", "CUE", "PITCH BEND -", "PITCH BEND +", "BPM - SMALL", "BPM - MEDIUM", "BPM - LARGE", "BPM + SMALL", "BPM + MEDIUM", "BPM + LARGE", "CUE/LOOP CALL <", "CUE/LOOP CALL >", "TEMPO RESET", "SLIP", "PREVIOUS TRACK", "NEXT TRACK", "ACTIVE LOOP"];
 
-/// One row of rekordbox's `Mode.pad.csv` (read from the installed app at run time).
-#[derive(Clone, Debug, PartialEq)]
-pub struct ModeEntry {
-    pub function: String,
-    /// separator / preset / user / combination.
-    pub kind: String,
-    /// Listed as a pad mode (`mode`), as a template (`template`), its items as pad items (`pad`).
-    pub mode: bool,
-    pub template: bool,
-    pub pad: bool,
-    pub text: String,
-    /// The controller's pad mode button it is assigned to (1..8).
-    pub select: Option<u8>,
+/// A mode that a mode button of a controller can have.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct EditorMode {
+    /// As in `Prefs::pads.editor_modes`.
+    pub function: &'static str,
+    pub text: &'static str,
 }
 
-/// `Mode.pad.csv` (`PadEditorData::read`): booleans are on / yes / true.
-pub fn read_mode_csv() -> Vec<ModeEntry> {
-    let Ok(t) = std::fs::read_to_string(format!("{PAD_DIR}/Mode.pad.csv")) else { return Vec::new() };
-    let yes = |v: &str| matches!(v.trim().to_ascii_lowercase().as_str(), "on" | "yes" | "true");
-    t.lines()
-        .filter(|l| !l.trim().is_empty() && !l.trim_start().starts_with('#'))
-        .map(|l| {
-            let mut e = ModeEntry { function: String::new(), kind: String::new(), mode: false, template: false, pad: false, text: String::new(), select: None };
-            for part in l.trim().split(',') {
-                let Some((k, v)) = part.split_once('=') else { continue };
-                match k.trim() {
-                    "function" => e.function = v.trim().into(),
-                    "type" => e.kind = v.trim().into(),
-                    "mode" => e.mode = yes(v),
-                    "template" => e.template = yes(v),
-                    "pad" => e.pad = yes(v),
-                    "text" => e.text = v.trim().into(),
-                    "select" => e.select = v.trim().parse().ok(),
-                    _ => {}
-                }
-            }
-            e
-        })
-        .collect()
+/// First what the eight buttons have until something else is chosen, then the others and the USER modes.
+pub const EDITOR_MODES: [EditorMode; 21] = {
+    const fn m(function: &'static str, text: &'static str) -> EditorMode {
+        EditorMode { function, text }
+    }
+    [
+        m("HotCue", "HOT CUE"), m("PadFx1", "PAD FX1"), m("BeatJump", "BEAT JUMP"), m("Sampler", "SAMPLER"), m("Keyboard", "KEYBOARD"), m("PadFx2", "PAD FX2"),
+        m("BeatLoop", "BEAT LOOP"), m("KeyShift", "KEY SHIFT"), m("Slicers", "SLICER"), m("ActiveCensor", "ACT. CENSR"), m("SequenceCall", "SEQ. CALL"),
+        m("SampleScratch", "SP.SCRATCH"), m("Stems", "STEMS"), m("User1", "USER 1"), m("User2", "USER 2"), m("User3", "USER 3"), m("User4", "USER 4"),
+        m("User5", "USER 5"), m("User6", "USER 6"), m("User7", "USER 7"), m("User8", "USER 8"),
+    ]
+};
+
+pub fn editor_mode_text(function: &str) -> &str {
+    EDITOR_MODES.iter().find(|m| m.function == function).map_or(function, |m| m.text)
 }
 
-/// The sixteen items of a preset or combination mode (`<function>.pad.csv`).
+/// The number of a USER mode, from 0.
+pub fn editor_user(function: &str) -> Option<usize> {
+    function.strip_prefix("User").and_then(|n| n.parse::<usize>().ok()).filter(|n| (1..=8).contains(n)).map(|n| n - 1)
+}
+
+/// What the pads of a mode do, first the eight and then with Shift, as items for the pads of a USER mode. None for a mode
+/// whose pads cannot be in one, and for the USER modes (`App::user_items`).
 pub fn mode_items(function: &str) -> Vec<PadItem> {
-    std::fs::read_to_string(format!("{PAD_DIR}/{function}.pad.csv")).map(|t| parse_pad_csv(&t)).unwrap_or_default()
+    let (as_user, values): (&str, Vec<String>) = match function {
+        "HotCue" => (function, ('A'..='P').map(String::from).collect()),
+        "PadFx1" | "PadFx2" | "Sampler" | "SampleScratch" => (function, (1..=16).map(|n| n.to_string()).collect()),
+        "SequenceCall" => (function, (1..=8).map(|n| n.to_string()).collect()),
+        "BeatJump" => ("UserBeatJump", (0..8).flat_map(|n| ["-", "+"].map(|way| format!("{way}{}", 1 << n))).collect()),
+        "BeatLoop" => (function, LOOP_LABELS.map(String::from).into()),
+        "KeyShift" => ("UserKeyShift", (0..16).map(|pad| key_label(key_pad_pos(2, pad), true)).collect()),
+        _ => return vec![],
+    };
+    values.into_iter().map(|value| PadItem { function: as_user.into(), value, key: None }).collect()
 }
 
-/// The Pad Editor's window (`PadEditorComponent::show` / `resized` / `resizedPadItem`): 640 x 578;
-/// a 30 pt black tab strip (ASSIGN 1, ASSIGN 2) on #323232; "PERFORMANCE MODE" at (25, 54);
-/// eight mode buttons 140 x 25 at x 25 + 150 i, y 86 / 121; "PERFORMANCE PADS" at (25, 171);
-/// TEMPLATES 140 x 30 at (25, 203); sixteen pads 140 x 70 at (25 + 150 c, 243 + 80 r).
-pub mod editor_geo {
-    pub const W: f32 = 640.0;
-    pub const H: f32 = 578.0;
-    pub const TAB_H: f32 = 30.0;
-    pub const MODE_LABEL_Y: f32 = 54.0;
-    pub const PADS_LABEL_Y: f32 = 171.0;
-    pub const LABEL_H: f32 = 15.0;
-    pub fn mode_button(i: usize) -> (f32, f32, f32, f32) {
-        (25.0 + 150.0 * (i % 4) as f32, 86.0 + 35.0 * (i / 4) as f32, 140.0, 25.0)
+/// Gives every mode button a mode that has none, as it was when there was no list of them on Linux.
+pub fn fill_editor_modes(buttons: &mut Vec<Vec<String>>) {
+    buttons.resize(2, vec![]);
+    for tab in buttons {
+        tab.resize(8, String::new());
+        for (button, mode) in tab.iter_mut().zip(EDITOR_MODES).filter(|(button, _)| button.is_empty()) {
+            *button = mode.function.into();
+        }
     }
-    pub const TEMPLATES: (f32, f32, f32, f32) = (25.0, 203.0, 140.0, 30.0);
-    pub fn pad(i: usize) -> (f32, f32, f32, f32) {
-        (25.0 + 150.0 * (i % 4) as f32, 243.0 + 80.0 * (i / 4) as f32, 140.0, 70.0)
-    }
-    /// Colours (`__GLOBAL__sub_I_PadEditorComponent`, `createComponent`): background, tab
-    /// strip, button fill, outline (normal / on), text (normal / on).
-    pub const BG: u32 = 0x323232;
-    pub const STRIP: u32 = 0x000000;
-    pub const FILL: u32 = 0x191919;
-    pub const OUTLINE: u32 = 0x969696;
-    pub const TEXT: u32 = 0xC8C8C8;
-    pub const ON: u32 = 0x1473EB;
 }
 
 /// What a USER pad does, from its item.
@@ -1373,15 +1342,6 @@ mod tests {
         assert!(parse_pad_line("# a comment").is_none());
         assert!(parse_pad_line("").is_none());
         assert_eq!(parse_pad_line("function=HotCue,value=A,key=-2").unwrap().key, Some(-2));
-        // rekordbox's own templates, when it is installed: USER 1 is hot cues A-D and sampler
-        // slots 1-4, with beat loops and PAD FX on the shift page.
-        let t = user_template(0);
-        if !t.is_empty() {
-            assert_eq!(t.len(), 16);
-            assert_eq!(user_act(&t[0]), UserAct::HotCue(0));
-            assert_eq!(user_act(&t[4]), UserAct::Sampler(0));
-            assert_eq!(user_act(&t[8]), UserAct::BeatLoop(1.0));
-        }
         // Every function the editor offers gives items that act.
         for (f, _, values) in pad_functions() {
             for v in values {
@@ -1389,5 +1349,28 @@ mod tests {
                 assert_ne!(user_act(&it), UserAct::Other, "{f} {v}");
             }
         }
+    }
+
+    #[test]
+    fn modes_of_the_editor() {
+        for m in EDITOR_MODES {
+            assert!(crate::midi_acts::editor_pad_mode(m.function).is_some(), "{}", m.function);
+            let items = mode_items(m.function);
+            assert!(items.len() <= 16);
+            for it in items {
+                assert_ne!(user_act(&it), UserAct::Other, "{it:?}");
+                // It is one that the list of a pad has, too.
+                assert!(pad_functions().iter().any(|(f, _, values)| *f == it.function && values.contains(&it.value)), "{it:?}");
+            }
+        }
+        assert_eq!(editor_user("User8"), Some(7));
+        assert_eq!((editor_user("User9"), editor_user("HotCue")), (None, None));
+        let jumps: Vec<String> = mode_items("BeatJump").into_iter().map(|i| i.value).collect();
+        assert_eq!(jumps[..4], ["-1", "+1", "-2", "+2"]);
+        // What was chosen stays.
+        let mut buttons = vec![vec![String::new(), "User3".into()]];
+        fill_editor_modes(&mut buttons);
+        assert_eq!(buttons[0][..3], ["HotCue", "User3", "BeatJump"]);
+        assert_eq!(buttons[1][7], "KeyShift");
     }
 }

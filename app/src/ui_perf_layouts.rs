@@ -905,6 +905,7 @@ pub(crate) fn finish(app: &mut App, ui: &mut Ui, full: Rect, rects: &[Rect], lan
         }
     }
     capture_drop(app, ui, full);
+    crate::c_pad_editor::window(app, ui.ctx());
     crate::ui_perf::read_meters(app, ui);
     let any = app.player.decks.iter().any(|s| s.lock().playing) || app.px.parked.iter().any(|d| d.loading.is_some()) || app.deck.loading.is_some() || app.searching() != 0;
     if any {
