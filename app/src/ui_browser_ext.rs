@@ -3,6 +3,7 @@
 //! CUE Analysis Playlist's [Start] button, the "+" of a selected playlist and the sub-browser
 //! (beside or under the browser). The logic is in browser_ext.rs.
 
+use crate::c_similar;
 use crate::c_bar::Bars;
 use crate::c_label::{Label, Labels};
 use crate::c_button::Buttons;
@@ -326,6 +327,49 @@ fn target_menu(app: &mut App, ui: &mut Ui, which: usize) {
     }
 }
 
+/// The choice of the list of Related Tracks.
+fn related_menu(app: &mut App, ui: &mut Ui) {
+    ui.put_text(Label::new("Saved \"RELATED TRACKS\"").size(11.0).color(DIM));
+    let names: Vec<String> = app.prefs.related_lists.iter().map(|x| x.name.clone()).collect();
+    for (i, n) in names.iter().enumerate() {
+        if ui.item_on(app.prefs.related_sel == i, n).clicked() {
+            app.related_select(i);
+            app.ext.panel_cache[0] = None;
+            app.save_prefs();
+        }
+    }
+    ui.line();
+    if ui.push("Create New \"Related Tracks\"").clicked() {
+        app.related_new(false);
+        app.ext.criteria_open = true;
+    }
+    if ui.push("Copy the criteria to create new \"Related Tracks\"").clicked() {
+        app.related_new(true);
+        app.ext.criteria_open = true;
+    }
+    if ui.push("Turn the \"Related Tracks\" into a playlist").clicked() {
+        if let Some(pl) = app.related_to_playlist() {
+            app.jump_to_playlist(pl);
+        }
+    }
+}
+
+/// The choice of how tracks are suggested.
+fn suggest_menu(app: &mut App, ui: &mut Ui, kind: usize) {
+    let tips = app.prefs.tooltips;
+    ui.put_text(Label::new("Specify how tracks are suggested").size(11.0).color(DIM));
+    for (i, n) in SUGGEST_KINDS.iter().enumerate() {
+        let label = if i == 0 { "Track Suggestion (Rank)" } else { n };
+        let b = ui.item_on(kind == i, label);
+        let b = if tips { b.tip(SUGGEST_TIPS[i]) } else { b };
+        if b.clicked() {
+            app.prefs.bx.suggest_kind = i as u8;
+            app.ext.panel_cache[1] = None;
+            app.save_prefs();
+        }
+    }
+}
+
 /// Related Tracks window (`which` 0, reference 11) and Track Suggestion window (1, reference
 /// 12), 334 pt wide on #1E1E1E. Three 26 pt rows with 1 pt black lines between them: the list's
 /// name behind an 18 pt #282828 tile (and, for Related Tracks, the criteria gear 25.5 pt from
@@ -334,102 +378,37 @@ fn target_menu(app: &mut App, ui: &mut Ui, which: usize) {
 /// the search target list and what the rows show. Then 30 pt rows, alternately #0F0F0F and
 /// #1E1E1E: artwork, title over artist, tempo and key.
 pub fn related_window(app: &mut App, ui: &mut Ui, r: Rect, which: usize) {
-    let p = ui.painter().with_clip_rect(r.intersect(ui.clip_rect()));
-    p.rect_filled(r, 0.0, BG2);
-    let (l, t, right) = (r.min.x, r.min.y, r.max.x);
-    for y in [26.0, 53.0] {
-        p.rect_filled(Rect::from_min_max(pos2(l, t + y), pos2(right, t + y + 1.0)), 0.0, BG);
-    }
+    let (t, right) = (r.min.y, r.max.x);
     let tips = app.prefs.tooltips;
-    // Row 1: the list.
-    let tile = Rect::from_min_size(pos2(l + 11.0, t + 4.0), vec2(18.0, 18.0));
-    let tresp = ui.interact(Rect::from_min_max(tile.min, pos2(right - 62.0, tile.max.y)), ui.id().with(("relwin_tile", which)), Sense::click());
-    if which == 0 {
-        p.rect_filled(tile, 2.0, crate::ui_feel::hl(&tresp, BTN.c(), gy(0x3A3A3A)));
-        crate::c_marks::related(&p, tile, WHITE.c(), BTN.c());
-        let name = app.prefs.related_lists.get(app.prefs.related_sel).map(|x| x.name.clone()).unwrap_or_else(|| "Related Tracks".into());
-        p.with_clip_rect(Rect::from_min_max(pos2(l, t), pos2(right - 62.0, t + 26.0))).write(pos2(l + 30.5, t + 13.0), Align2::LEFT_CENTER, name, rb(SUB_NAME_FONT), WHITE.c());
-        p.rect_filled(Rect::from_min_max(pos2(right - 60.0, t), pos2(right - 59.0, t + 26.0)), 0.0, BG);
-        let gc = pos2(right - 25.5, t + 13.0);
-        let gresp = ui.interact(Rect::from_center_size(gc, vec2(20.0, 20.0)), ui.id().with("relwin_gear"), Sense::click());
-        crate::icons_src::gear(&p, gc, if app.ext.criteria_open { BLUE.c() } else { WHITE.c() }, BG2.c());
-        let gresp = if tips { gresp.tip("Customize the criteria") } else { gresp };
-        if gresp.clicked() {
-            app.ext.criteria_open = !app.ext.criteria_open;
-        }
-        let tresp = if tips { tresp.tip("Change the criteria for \"Related tracks\"") } else { tresp };
-        dropdown(ui, &tresp, "relwin_lists", |ui| {
-            ui.put_text(Label::new("Saved \"RELATED TRACKS\"").size(11.0).color(DIM));
-            let names: Vec<String> = app.prefs.related_lists.iter().map(|x| x.name.clone()).collect();
-            for (i, n) in names.iter().enumerate() {
-                if ui.item_on(app.prefs.related_sel == i, n).clicked() {
-                    app.related_select(i);
-                    app.ext.panel_cache[0] = None;
-                    app.save_prefs();
-                }
-            }
-            ui.line();
-            if ui.push("Create New \"Related Tracks\"").clicked() {
-                app.related_new(false);
-                app.ext.criteria_open = true;
-            }
-            if ui.push("Copy the criteria to create new \"Related Tracks\"").clicked() {
-                app.related_new(true);
-                app.ext.criteria_open = true;
-            }
-            if ui.push("Turn the \"Related Tracks\" into a playlist").clicked() {
-                if let Some(pl) = app.related_to_playlist() {
-                    app.jump_to_playlist(pl);
-                }
-            }
-        });
-    } else {
-        // Skin subBrows_trackSuggestion_btn: a 16 pt #323232 tile with an atom, drawn white
-        // (the skin's #969696 is not what shows: reference 12 peaks at 238). The header has
-        // the same divider 60 pt from the right as Related Tracks.
-        let st = Rect::from_center_size(tile.center(), vec2(16.0, 16.0));
-        p.rect_filled(st, 2.0, crate::ui_feel::hl(&tresp, gy(0x323232), gy(0x3E3E3E)));
-        crate::icons_src::atom(&p, st.center(), 6.0, 2.2, 1.0, WHITE.c());
-        p.rect_filled(Rect::from_min_max(pos2(right - 60.0, t), pos2(right - 59.0, t + 26.0)), 0.0, BG);
-        let kind = app.prefs.bx.suggest_kind.min(3);
-        if kind > 0 {
-            p.write(pos2(l + 30.5, t + 13.0), Align2::LEFT_CENTER, SUGGEST_KINDS[kind as usize], rb(SUB_NAME_FONT), WHITE.c());
-        }
-        let tresp = if tips { tresp.tip(SUGGEST_TIPS[kind as usize]) } else { tresp };
-        dropdown(ui, &tresp, "sugwin_kinds", |ui| {
-            ui.put_text(Label::new("Specify how tracks are suggested").size(11.0).color(DIM));
-            for (i, n) in SUGGEST_KINDS.iter().enumerate() {
-                let label = if i == 0 { "Track Suggestion (Rank)" } else { n };
-                let b = ui.item_on(kind as usize == i, label);
-                let b = if tips { b.tip(SUGGEST_TIPS[i]) } else { b };
-                if b.clicked() {
-                    app.prefs.bx.suggest_kind = i as u8;
-                    app.ext.panel_cache[1] = None;
-                    app.save_prefs();
-                }
-            }
-        });
-    }
-    // Row 2: whose tracks.
-    let src_now = if which == 0 { app.prefs.bx.related_src } else { app.prefs.bx.suggest_src };
     let two = app.two_players();
+    let src_now = if which == 0 { app.prefs.bx.related_src } else { app.prefs.bx.suggest_src };
     let src_now = if src_now == 3 && !two { 2 } else { src_now };
-    let mut buttons: Vec<(u8, &str, f32, f32, &str)> = vec![
-        (0, "LIST", 10.0, 60.0, "\"Related tracks\" of the selected track in the track list is displayed."),
-        (1, "MASTER", 76.0, 60.0, "\"Related tracks\" of the tracks loaded on Master player is displayed."),
-        (2, "A", 142.0, 16.0, "\"Related tracks\" of the tracks loaded on Player A is displayed."),
-    ];
-    if two {
-        buttons.push((3, "B", 164.0, 16.0, "\"Related tracks\" of the tracks loaded on Player B is displayed."));
-    }
-    for (k, label, x, w, tip) in buttons {
-        let br = Rect::from_min_size(pos2(l + x, t + 32.0), vec2(w, 16.0));
-        let resp = ui.interact(br, ui.id().with(("relwin_src", which, k)), Sense::click());
-        let on = src_now == k;
-        p.rect_stroke(br, 2.0, Stroke::new(1.0_f32, if on { BLUE.c() } else { crate::ui_feel::hl(&resp, OFF.c(), gy(0x8C8C8C)) }), egui::StrokeKind::Inside);
-        p.write(br.center() + vec2(0.0, 0.5), Align2::CENTER_CENTER, label, rb_bold(if k >= 2 { 9.75 } else { 9.0 }), if k >= 2 { BLUE.c() } else { WHITE.c() });
-        let resp = if tips { resp.tip(tip) } else { resp };
-        if resp.clicked() {
+    let src = app.panel_source(src_now);
+    let target = if which == 0 { app.prefs.bx.related_target } else { app.prefs.bx.suggest_target };
+    let target = if app.node(target).is_some() { target } else { 0 };
+    let info = if which == 0 { app.prefs.bx.related_info } else { app.prefs.bx.suggest_info }.min(4);
+    let kind = app.prefs.bx.suggest_kind.min(3) as usize;
+    let top = c_similar::Top {
+        suggestion: which == 1,
+        criteria_open: app.ext.criteria_open,
+        two,
+        tips,
+        source: src_now.into(),
+        name: match which {
+            0 => app.prefs.related_lists.get(app.prefs.related_sel).map(|x| x.name.clone()).unwrap_or_else(|| "Related Tracks".into()),
+            _ if kind > 0 => SUGGEST_KINDS[kind].into(),
+            _ => String::new(),
+        },
+        what: if which == 0 { "Change the criteria for \"Related tracks\"" } else { SUGGEST_TIPS[kind] }.into(),
+        track: format!(": {}", src.and_then(|id| app.track(id)).map(|x| x.display_title()).unwrap_or_default()),
+        target: app.node(target).map(|n| n.name.clone()).unwrap_or_else(|| "Collection".into()),
+        shows: INFO_CHOICES[info as usize].into(),
+    };
+    let (clicked, controls) = c_similar::top(ui, r, &top);
+    match clicked {
+        c_similar::CRITERIA => app.ext.criteria_open = !app.ext.criteria_open,
+        c_similar::SOURCE..c_similar::TARGET => {
+            let k = (clicked - c_similar::SOURCE) as u8;
             if which == 0 {
                 app.prefs.bx.related_src = k;
             } else {
@@ -438,40 +417,32 @@ pub fn related_window(app: &mut App, ui: &mut Ui, r: Rect, which: usize) {
             app.ext.panel_cache[which] = None;
             app.save_prefs();
         }
+        _ => {}
     }
-    let src = app.panel_source(src_now);
-    crate::icons_src::sub_note(&p, Rect::from_min_size(pos2(right - 78.5, t + 33.0), vec2(14.0, 14.0)), WHITE.c());
-    let src_name = src.and_then(|id| app.track(id)).map(|x| x.display_title()).unwrap_or_default();
-    p.write(pos2(right - 62.0, t + 40.0), Align2::LEFT_CENTER, format!(": {src_name}"), rb(SUB_NAME_FONT), WHITE.c());
-    // Row 3: where to look and what to show.
-    let tt = Rect::from_min_size(pos2(l + 11.0, t + 58.0), vec2(18.0, 18.0));
-    let target = if which == 0 { app.prefs.bx.related_target } else { app.prefs.bx.suggest_target };
-    let target = if app.node(target).is_some() { target } else { 0 };
-    let tname = app.node(target).map(|n| n.name.clone()).unwrap_or_else(|| "Collection".into());
-    let tr = ui.interact(Rect::from_min_max(tt.min, pos2(l + 160.0, tt.max.y)), ui.id().with(("relwin_target", which)), Sense::click());
-    p.rect_filled(tt, 2.0, crate::ui_feel::hl(&tr, BTN.c(), gy(0x3A3A3A)));
-    for y in [5.0, 8.5, 12.0] {
-        p.rect_filled(Rect::from_min_max(tt.min + vec2(4.5, y - 1.0), tt.min + vec2(13.5, y + 1.0)), 0.0, gy(0xC9C9C9));
-    }
-    p.with_clip_rect(Rect::from_min_max(pos2(l, t + 54.0), pos2(l + 160.0, t + 80.0))).write(pos2(l + 32.5, t + 67.0), Align2::LEFT_CENTER, tname, rb(SUB_NAME_FONT), WHITE.c());
-    let tr = if tips { tr.tip("Select a search target list for \"Related tracks\"") } else { tr };
-    dropdown(ui, &tr, if which == 0 { "relwin_target_menu" } else { "sugwin_target_menu" }, |ui| target_menu(app, ui, which));
-    let info = if which == 0 { app.prefs.bx.related_info } else { app.prefs.bx.suggest_info }.min(4);
-    let ir = ui.interact(Rect::from_min_max(pos2(l + 164.0, t + 58.0), pos2(l + 250.0, t + 76.0)), ui.id().with(("relwin_info", which)), Sense::click());
-    crate::icons_src::sub_sort(&p, pos2(l + 174.0, t + 67.0), crate::ui_feel::hl(&ir, DIM.c(), WHITE.c()));
-    p.write(pos2(l + 185.0, t + 67.0), Align2::LEFT_CENTER, INFO_CHOICES[info as usize], rb(SUB_NAME_FONT), WHITE.c());
-    dropdown(ui, &ir, if which == 0 { "relwin_info_menu" } else { "sugwin_info_menu" }, |ui| {
-        for (i, n) in INFO_CHOICES.iter().enumerate() {
-            if ui.item_on(info as usize == i, *n).clicked() {
-                if which == 0 {
-                    app.prefs.bx.related_info = i as u8;
-                } else {
-                    app.prefs.bx.suggest_info = i as u8;
-                }
-                app.save_prefs();
-            }
+    if let Some(list) = controls.get(c_similar::LIST) {
+        if which == 0 {
+            dropdown(ui, list, "relwin_lists", |ui| related_menu(app, ui));
+        } else {
+            dropdown(ui, list, "sugwin_kinds", |ui| suggest_menu(app, ui, kind));
         }
-    });
+    }
+    if let Some(resp) = controls.get(c_similar::TARGET) {
+        dropdown(ui, resp, if which == 0 { "relwin_target_menu" } else { "sugwin_target_menu" }, |ui| target_menu(app, ui, which));
+    }
+    if let Some(resp) = controls.get(c_similar::SHOWS) {
+        dropdown(ui, resp, if which == 0 { "relwin_info_menu" } else { "sugwin_info_menu" }, |ui| {
+            for (i, n) in INFO_CHOICES.iter().enumerate() {
+                if ui.item_on(info as usize == i, *n).clicked() {
+                    if which == 0 {
+                        app.prefs.bx.related_info = i as u8;
+                    } else {
+                        app.prefs.bx.suggest_info = i as u8;
+                    }
+                    app.save_prefs();
+                }
+            }
+        });
+    }
     // Rows (re-read at most once a second, or when what they depend on changes).
     let now = ui.input(|i| i.time);
     let key = format!("{:?}|{}|{}|{:?}|{}|{}", src, target, app.tracks.len(), if which == 0 { format!("{:?}", app.prefs.related) } else { app.prefs.bx.suggest_kind.to_string() }, app.ext.matches.len(), app.prefs.related_sel);
@@ -488,65 +459,39 @@ pub fn related_window(app: &mut App, ui: &mut Ui, r: Rect, which: usize) {
             v
         }
     };
-    let body = Rect::from_min_max(pos2(l, t + 80.0), pos2(right, r.max.y));
-    p.rect_filled(body, 0.0, BG);
+    let body = c_similar::place(r);
     let mut bui = ui.new_child(egui::UiBuilder::new().max_rect(body).id_salt(("relwin_body", which)));
     bui.set_clip_rect(body.intersect(ui.clip_rect()));
     bar_style(&mut bui);
     bui.spacing_mut().item_spacing = vec2(0.0, 0.0);
     let alnum = app.prefs.key_alnum;
-    egui::ScrollArea::vertical().id_salt(("relwin_rows", which)).auto_shrink([false, false]).scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible).show_rows(&mut bui, 30.0, rows.len(), |ui, range| {
+    // (A track can have been removed since the list was made.)
+    let rows: Vec<(i64, f64)> = rows.iter().copied().filter(|(id, _)| app.track(*id).is_some()).collect();
+    egui::ScrollArea::vertical().id_salt(("relwin_rows", which)).auto_shrink([false, false]).scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible).show_rows(&mut bui, c_similar::row_height(), rows.len(), |ui, range| {
+        let shown: Vec<c_similar::Row> = range.clone().filter_map(|i| {
+            let tr = app.track(rows[i].0).cloned()?;
+            Some(c_similar::Row {
+                selected: app.ext.panel_sel[which] == Some(tr.id),
+                missing: tr.missing,
+                picture: crate::ui_feel::list_artwork(app, &tr.artwork).map(|tex| (tex.id(), crate::ui_feel::art_tint(&tr.artwork))),
+                title: tr.display_title(),
+                artist: tr.artist.clone(),
+                value: match info {
+                    0 if tr.bpm > 0.0 => format!("{:.2}", tr.bpm),
+                    1 => tr.genre.clone(),
+                    3 if tr.duration > 0.0 => fmt_time(tr.duration, false),
+                    4 => tr.date_added.get(..10).unwrap_or(&tr.date_added).into(),
+                    _ => String::new(),
+                },
+                key: if info == 0 { tr.key_label(alnum) } else { String::new() },
+                stars: (info == 2).then_some(tr.rating as u8),
+            })
+        }).collect();
+        let (place, _) = ui.allocate_exact_size(vec2(ui.available_width(), c_similar::row_height() * shown.len() as f32), Sense::hover());
+        let controls = c_similar::rows(ui, place, range.start as u32 + 1, &shown);
         for i in range {
             let (id, score) = rows[i];
-            let Some(tr) = app.track(id).cloned() else { continue };
-            let (rr, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::click_and_drag());
-            let sel = app.ext.panel_sel[which] == Some(id);
-            // (A selected row keeps rekordbox's fixed blue and white text in Light: `ListViewer::findTextColour`.)
-            let _sel_dark = crate::theme::dark_scope(sel);
-            let pt = ui.painter().with_clip_rect(rr.intersect(ui.clip_rect()));
-            pt.rect_filled(rr, 0.0, crate::ui_feel::sel_col(resp.id, sel, crate::ui_feel::outside(if i % 2 == 0 { BG1 } else { BG2 }), ROW_SEL.c()));
-            let ar = Rect::from_min_size(rr.min, vec2(30.0, 30.0));
-            match crate::ui_feel::list_artwork(app, &tr.artwork) {
-                Some(tex) => {
-                    pt.image(tex.id(), ar, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), crate::ui_feel::art_tint(&tr.artwork));
-                }
-                None => {
-                    pt.rect_filled(ar, 0.0, gy(0x101010));
-                    pt.circle_filled(ar.center(), 10.0, gy(0x1E1E1E));
-                    pt.circle_filled(ar.center(), 2.6, gy(0x101010));
-                }
-            }
-            let text_right = rr.max.x - 108.0;
-            pt.with_clip_rect(Rect::from_min_max(rr.min, pos2(rr.max.x - 6.0, rr.max.y)).intersect(ui.clip_rect())).write(pos2(rr.min.x + 35.5, rr.min.y + 8.5), Align2::LEFT_CENTER, tr.display_title(), rb(SUB_TITLE_FONT), if tr.missing { DIM.c() } else { WHITE.c() });
-            pt.with_clip_rect(Rect::from_min_max(rr.min, pos2(text_right, rr.max.y)).intersect(ui.clip_rect())).write(pos2(rr.min.x + 35.5, rr.min.y + 21.5), Align2::LEFT_CENTER, &tr.artist, rb(SUB_ARTIST_FONT), WHITE.c());
-            // The right-hand value: BPM and key (Auto) or another column; the window's right
-            // edge is 12 pt past the row (BPM ends 70 pt and the key starts 59.5 pt before it).
-            let edge = rr.max.x + 12.0;
-            let y = rr.min.y + 22.25;
-            match info {
-                0 => {
-                    if tr.bpm > 0.0 {
-                        pt.write(pos2(edge - 70.0, y), Align2::RIGHT_CENTER, format!("{:.2}", tr.bpm), rb(SUB_ARTIST_FONT), WHITE.c());
-                    }
-                    pt.write(pos2(edge - 59.5, y), Align2::LEFT_CENTER, tr.key_label(alnum), rb(SUB_ARTIST_FONT), WHITE.c());
-                }
-                1 => {
-                    pt.write(pos2(edge - 20.0, y), Align2::RIGHT_CENTER, &tr.genre, rb(SUB_ARTIST_FONT), WHITE.c());
-                }
-                2 => {
-                    for s in 0..5u8 {
-                        crate::icons_src::star(&pt, pos2(edge - 98.0 + s as f32 * 14.0, y), tr.rating > s, if tr.rating > s { WHITE.c() } else { OFF.c() });
-                    }
-                }
-                3 => {
-                    if tr.duration > 0.0 {
-                        pt.write(pos2(edge - 20.0, y), Align2::RIGHT_CENTER, fmt_time(tr.duration, false), rb(SUB_ARTIST_FONT), WHITE.c());
-                    }
-                }
-                _ => {
-                    pt.write(pos2(edge - 20.0, y), Align2::RIGHT_CENTER, tr.date_added.get(..10).unwrap_or(&tr.date_added), rb(SUB_ARTIST_FONT), WHITE.c());
-                }
-            }
+            let Some(resp) = controls.get(i as u32 + 1) else { continue };
             if which == 1 && tips && resp.hovered() {
                 resp.clone().tip(format!("{} {:.0} %", SUGGEST_KINDS[app.prefs.bx.suggest_kind.min(3) as usize], (score.min(1.0)) * 100.0));
             }
@@ -579,9 +524,6 @@ pub fn related_window(app: &mut App, ui: &mut Ui, r: Rect, which: usize) {
     }
 }
 
-pub const SUB_NAME_FONT: f32 = 11.5;
-pub const SUB_TITLE_FONT: f32 = 11.5;
-pub const SUB_ARTIST_FONT: f32 = 9.75;
 
 /// Track Suggestion in the tree pane: the Rank list and its Era / Mood / Association lists.
 pub fn suggest_tree(app: &mut App, ui: &mut Ui) {

@@ -39,6 +39,11 @@ uint32_t table_columns(enum table_kind kind, float width, struct table_column co
 		return copy(columns, (struct table_column[]){ COLUMN("", 30, false), COLUMN("Track Title", free * 0.3f, false),
 			COLUMN("Artist", free * 0.22f, false), COLUMN("Album", free * 0.2f, false), COLUMN("Genre", 120, false), COLUMN("BPM", 70, true),
 			COLUMN("Time", 60, true), COLUMN("Location", free * 0.28f, false) }, 8 * sizeof(*columns));
+	case TABLE_DEVICE:
+		free = fmaxf(width - 256, 600);
+		return copy(columns, (struct table_column[]){ COLUMN("Track Title", free * 0.22f, false), COLUMN("Artist", free * 0.15f, false),
+			COLUMN("Album", free * 0.16f, false), COLUMN("Genre", free * 0.11f, false), COLUMN("BPM", 60, true), COLUMN("Key", 50, false),
+			COLUMN("Time", 60, true), COLUMN("Rating", 70, false), COLUMN("File", free * 0.36f, false) }, 9 * sizeof(*columns));
 	case TABLE_FILES:
 		return copy(columns, (struct table_column[]){ COLUMN("Name", fminf(fmaxf(width - 256, 200), 600), false), COLUMN("Type", 60, false),
 			COLUMN("Size", 80, true), COLUMN("In Collection", 100, false) }, 4 * sizeof(*columns));
@@ -90,11 +95,17 @@ void table_head_show(struct panel *p, struct rect r, const struct table_head *t)
 	const float top = bar.y1 + GAP;
 	const struct panel_text title = { PANEL_FONT, 11.5f, panel_color(p, THEME_WHITE) };
 	const struct panel_text empty = { PANEL_FONT, 12, panel_color(p, THEME_DIM) };
+	const struct panel_text note = { PANEL_FONT, 11, empty.color };
+	float room = t->room;
 
 	panel_cut(p, &r);
 	panel_rect(p, bar, panel_color(p, THEME_BG2));
+	if (t->note.length) {
+		panel_write(p, &note, (struct point){ bar.x1 - 12, (bar.y0 + bar.y1) / 2 }, (struct point){ 1, 0.5f }, t->note.text, t->note.length);
+		room += panel_width(p, &note, t->note.text, t->note.length) + 12;
+	}
 	if (t->title.length)
-		panel_write_in(p, &title, (struct rect){ bar.x0 + 10.5f, bar.y0, bar.x1 - t->room - 6, bar.y1 }, t->title.text, t->title.length);
+		panel_write_in(p, &title, (struct rect){ bar.x0 + 10.5f, bar.y0, bar.x1 - room - 6, bar.y1 }, t->title.text, t->title.length);
 	if (t->column_count)
 		table_names_show(p, (struct rect){ r.x0, top, r.x1, top + NAMES }, t->columns, t->column_count);
 	if (t->empty.length)
