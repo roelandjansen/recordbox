@@ -19,7 +19,7 @@ static struct panel new_panel(float x, float y)
 #define T(s) { s, sizeof(s) - 1 }
 #define COLUMNS 7
 
-static const enum table_kind kinds[] = { TABLE_AUTOMIX, TABLE_SAMPLES, TABLE_SOURCE, TABLE_FILES };
+static const enum table_kind kinds[] = { TABLE_AUTOMIX, TABLE_SAMPLES, TABLE_SOURCE, TABLE_FILES, TABLE_DEVICE };
 
 static void test_columns(void)
 {
@@ -36,7 +36,7 @@ static void test_columns(void)
 				all += c[i].width;
 			}
 			// They fit if there is room for them.
-			CHECK(width < 700 || all <= width);
+			CHECK(width < 920 || all <= width);
 		}
 	}
 }
@@ -56,11 +56,11 @@ static void test_head(void)
 	CHECK(strcmp(s.written, "Sampler (0 Tracks)|#|Track Title|BPM|Time|Location|Nothing here|") == 0);
 	CHECK(s.controls == 0);
 	// Without columns only the title, which leaves room for a button.
-	t = (struct table_head){ .title = T("The name of a playlist in another program that is rather long"), .room = 500 };
+	t = (struct table_head){ .title = T("The name of a playlist in another program that is rather long"), .note = T("Available Space 1.0 GB"), .room = 380 };
 	p = new_panel(0, 0);
 	table_head_show(&p, r, &t);
 	check_panel(&p, r, PANEL_LETTERS);
-	CHECK(strstr(s.written, "…|") && !strstr(s.written, "long"));
+	CHECK(strncmp(s.written, "Available Space 1.0 GB|", 23) == 0 && strstr(s.written, "…|") && !strstr(s.written, "long"));
 }
 
 static void test_rows(void)

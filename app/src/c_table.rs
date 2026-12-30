@@ -11,7 +11,7 @@ use std::ops::Range;
 #[cfg(test)]
 mod old;
 
-const MOST: usize = 8;
+const MOST: usize = 9;
 
 /// The lists whose columns are the same for everyone.
 #[repr(u32)]
@@ -21,6 +21,7 @@ pub enum Kind {
     Samples,
     Source,
     Files,
+    Device,
 }
 
 /// What a row shows in the column for signs.
@@ -62,6 +63,7 @@ struct RawColumn {
 #[repr(C)]
 struct RawHead {
     title: RawText,
+    note: RawText,
     room: f32,
     columns: *const RawColumn,
     column_count: u32,
@@ -148,8 +150,13 @@ fn area(r: Rect) -> Area {
 /// The title and the names of the columns; without columns only the title. `room`: at the right of the title, for a button.
 /// `empty` shows if there are no rows. Returns where the rows go.
 pub fn head(ui: &Ui, r: Rect, title: &str, room: f32, columns: &[Column], empty: Option<&str>) -> Rect {
+    head_with(ui, r, title, "", room, columns, empty)
+}
+
+/// The same, with a text at the right of the title.
+pub fn head_with(ui: &Ui, r: Rect, title: &str, note: &str, room: f32, columns: &[Column], empty: Option<&str>) -> Rect {
     let raw: Vec<RawColumn> = columns.iter().map(Column::raw).collect();
-    let all = RawHead { title: title.into(), room, columns: raw.as_ptr(), column_count: raw.len() as u32, empty: empty.unwrap_or_default().into() };
+    let all = RawHead { title: title.into(), note: note.into(), room, columns: raw.as_ptr(), column_count: raw.len() as u32, empty: empty.unwrap_or_default().into() };
     show_in(ui, ui.id().with("table"), r, &Pictures::default(), |p, r| unsafe { table_head_show(p, r, &all) });
     let a = unsafe { table_place(area(r)) };
     Rect { min: (a.x0, a.y0).into(), max: (a.x1, a.y1).into() }

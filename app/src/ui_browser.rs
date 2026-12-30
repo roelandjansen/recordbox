@@ -887,7 +887,7 @@ fn device_list(app: &mut App, ui: &mut Ui, root: &str, node: Option<u32>, histor
         return;
     }
     let Some(dev) = app.devices.iter().find(|d| d.root == root) else {
-        ui.put_text("The device is no longer connected.");
+        c_table::head(ui, ui.max_rect(), "Devices", 0.0, &[], Some("The device is no longer connected."));
         return;
     };
     let title = match (node, history, &dev.lib) {
@@ -904,16 +904,14 @@ fn device_list(app: &mut App, ui: &mut Ui, root: &str, node: Option<u32>, histor
         },
     };
     let r = ui.max_rect();
-    let bar = Rect::from_min_size(r.min, vec2(r.width(), 26.0));
-    ui.painter().rect_filled(bar, 0.0, BG2);
-    ui.painter().write(pos2(bar.min.x + 10.0, bar.center().y), Align2::LEFT_CENTER, format!("{title} ({} Tracks)", tracks.len()), rb(TITLE_FONT), WHITE.c());
+    let title = format!("{title} ({} {})", tracks.len(), if tracks.len() == 1 { "Track" } else { "Tracks" });
     let space = match (dev.free, dev.total) {
         (Some(f), Some(t)) => format!("Available Space {:.1} GB / Total Space {:.1} GB", f as f64 / 1e9, t as f64 / 1e9),
         _ => String::new(),
     };
-    ui.painter().write(pos2(bar.max.x - 12.0, bar.center().y), Align2::RIGHT_CENTER, space, rb(11.0), DIM.c());
-    let mut body = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_max(pos2(r.min.x, r.min.y + 27.0), r.max)));
     if dev.lib.is_none() {
+        c_table::head_with(ui, r, &title, &space, 0.0, &[], None);
+        let mut body = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_max(pos2(r.min.x, r.min.y + 27.0), r.max)));
         body.add_space(30.0);
         body.vertical_centered(|ui| {
             ui.put_text(Label::new("This device has no DJ library yet.").color(DIM));
@@ -926,24 +924,36 @@ fn device_list(app: &mut App, ui: &mut Ui, root: &str, node: Option<u32>, histor
         });
         return;
     }
-    let cols = ["Track Title", "Artist", "Album", "Genre", "BPM", "Key", "Time", "Rating", "File"];
-    let widths = [200.0, 150.0, 150.0, 100.0, 56.0, 46.0, 50.0, 60.0, 360.0];
-    let hdr = body.allocate_exact_size(vec2(body.available_width(), 14.0), Sense::hover()).0;
-    body.painter().rect_filled(hdr, 0.0, BG2);
-    let mut x = hdr.min.x + 8.0;
-    for (c, w) in cols.iter().zip(widths) {
-        body.painter().write(pos2(x, hdr.center().y), Align2::LEFT_CENTER, *c, rb(TITLE_FONT), WHITE.c());
-        x += w;
+    let columns = c_table::columns(c_table::Kind::Device, r.width());
+    let place = c_table::head_with(ui, r, &title, &space, 0.0, &columns, None);
+    if app.device_ui.sel_root != root {
+        app.device_ui.sel_root = root.to_string();
+        app.device_ui.sel.clear();
+        app.device_ui.anchor = None;
     }
-    egui::ScrollArea::vertical().auto_shrink([false, false]).show_rows(&mut body, ROW_H, tracks.len(), |ui, range| {
+    let row = |app: &App, i: usize| {
+        let t = &tracks[i];
+        c_table::Row {
+            selected: app.device_ui.sel.contains(&t.id),
+            cells: vec![
+                t.title.clone(),
+                t.artist.clone(),
+                t.album.clone(),
+                t.genre.clone(),
+                if t.bpm100 > 0 { format!("{:.2}", t.bpm100 as f64 / 100.0) } else { String::new() },
+                if app.prefs.key_alnum { key_alnum(parse_key(&t.key_name)) } else { t.key_name.clone() },
+                fmt_time(t.duration as f64, false),
+                "★".repeat(t.rating as usize),
+                t.file_path.clone(),
+            ],
+            ..Default::default()
+        }
+    };
+    let all = c_table::Rows { id: egui::Id::new(("device_rows", root, node, history)), columns: &columns, count: tracks.len(), sign_column: None, drag: false };
+    c_table::rows(app, ui, place, &all, row, |app, ui, range, controls| {
         for i in range {
+            let Some(row) = controls.get(i as u32 + 1) else { continue };
             let t = &tracks[i];
-            let (rr, row) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_H), Sense::click());
-            if app.device_ui.sel_root != root {
-                app.device_ui.sel_root = root.to_string();
-                app.device_ui.sel.clear();
-                app.device_ui.anchor = None;
-            }
             // Click selects; Ctrl adds or removes one; Shift extends from the last clicked row.
             if row.clicked() || (row.secondary_clicked() && !app.device_ui.sel.contains(&t.id)) {
                 let m = ui.input(|i| i.modifiers);
@@ -960,32 +970,11 @@ fn device_list(app: &mut App, ui: &mut Ui, root: &str, node: Option<u32>, histor
                     app.device_ui.anchor = Some(i);
                 }
             }
-            let selected = app.device_ui.sel.contains(&t.id);
-            // (A selected row keeps rekordbox's fixed blue and white text in Light: `ListViewer::findTextColour`.)
-            let _sel_dark = crate::theme::dark_scope(selected);
-            ui.painter().rect_filled(rr, 0.0, crate::ui_feel::sel_col(egui::Id::new(("feel_dsel", t.id)), selected, crate::ui_feel::outside(if i % 2 == 0 { BG1 } else { BG2 }), ROW_SEL.c()));
             let r3 = root.to_string();
             row.right_menu(|ui| {
                 let ids: Vec<u32> = app.device_ui.sel.iter().copied().collect();
                 crate::device_ext::device_track_menu(app, ui, &r3, &ids);
             });
-            let vals = [
-                t.title.clone(),
-                t.artist.clone(),
-                t.album.clone(),
-                t.genre.clone(),
-                format!("{:.2}", t.bpm100 as f64 / 100.0),
-                if app.prefs.key_alnum { key_alnum(parse_key(&t.key_name)) } else { t.key_name.clone() },
-                fmt_time(t.duration as f64, false),
-                "★".repeat(t.rating as usize),
-                t.file_path.clone(),
-            ];
-            let mut x = rr.min.x + 8.0;
-            for (v, w) in vals.iter().zip(widths) {
-                let clip = ui.painter().with_clip_rect(Rect::from_min_max(pos2(x, rr.min.y), pos2(x + w - 6.0, rr.max.y)));
-                clip.write(pos2(x, rr.center().y), Align2::LEFT_CENTER, v, rb(10.5), TEXT.c());
-                x += w;
-            }
         }
     });
 }

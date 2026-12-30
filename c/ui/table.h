@@ -6,7 +6,7 @@
 // The lists of the browser: a title, the names of the columns, and rows, which the program scrolls.
 //
 
-#define TABLE_COLUMNS 8			// at most, in those that table_columns knows
+#define TABLE_COLUMNS 9			// at most, in those that table_columns knows
 
 // The lists whose columns are the same for everyone.
 enum table_kind {
@@ -14,6 +14,7 @@ enum table_kind {
 	TABLE_SAMPLES,
 	TABLE_SOURCE,			// the library of another program
 	TABLE_FILES,
+	TABLE_DEVICE,			// the tracks on it
 };
 
 struct table_column {
@@ -56,6 +57,7 @@ struct table_rows {
 
 struct table_head {
 	struct fx_text title;
+	struct fx_text note;		// at the right of it
 	float room;			// at the right of the title, for a button of the program
 	const struct table_column *columns;
 	uint32_t column_count;		// 0: only the title
