@@ -9,13 +9,11 @@
 //! and the captures `rekordbox-reference/performance/01` to `05` at 1512 pt. Positions are in
 //! points; "player" coordinates start just under the 28 pt top bar.
 
-use crate::c_tip::Tips;
 use crate::c_menu::RightMenu;
 use crate::app::*;
 use crate::c_text::Texts;
 use crate::model::*;
 use crate::theme::*;
-use crate::ui_player::tip;
 use eframe::egui;
 use egui::{pos2, vec2, Align2, Color32, FontId, Painter, Pos2, Rect, Sense, Stroke, Ui};
 use serde::{Deserialize, Serialize};
@@ -305,6 +303,10 @@ pub(crate) fn capture_mode() -> bool {
     CAPTURE_MODE.with(|c| c.get())
 }
 
+pub(crate) fn set_capture_mode(on: bool) {
+    CAPTURE_MODE.with(|c| c.set(on));
+}
+
 /// Over a deck's waveform (`lane`; vertical: the time runs down) while capture mode is on:
 /// a press on the running loop or on the slicer's domain picks it up to be dropped on a
 /// sampler slot (`WidgetWaveView::startCaptureDragging`). Called after the waveform has been
@@ -583,133 +585,6 @@ pub(crate) fn lower_geo(d: Dk, w: f32, right: bool) -> LowerGeo {
         };
         let loop_x = 10.0 + panel_w + if d == Dk::V2 { 12.0 } else { 10.0 };
         LowerGeo { pads: Rect::from_min_max(pos2(loop_x + 68.0 + 10.0, pads_y), pos2(w - 28.0 - match d { Dk::V2 => 15.0, Dk::V4 => 11.0, _ => 12.0 }, pads_y + pads_h)), cols, rows, pad_h, pitch, mode_y, mode_h, loop_o: pos2(loop_x, loop_y), panel_o: pos2(10.0, panel_y), tabs_x: w - 28.0 }
-    }
-}
-
-// ------------------------------------------------------------------ the control strip (zoom)
-
-/// rekordbox's `WaveViewArea::ControlView`: the strip along the left of the horizontal
-/// waveforms (32 pt wide, 10 pt when closed) or along the top of the vertical ones (28 pt
-/// tall, 10 pt when closed). Page 0: zoom in, RST, zoom out; page 1: matching and cut;
-/// page 2: capture. `area`: the waveform area it lies over.
-pub(crate) fn control_strip(app: &mut App, ui: &mut Ui, area: Rect, vertical: bool) {
-    let p = ui.painter().clone();
-    let open = app.prefs.perf_lay.ctl_open;
-    let page = app.prefs.perf_lay.ctl_page.min(2);
-    // (Groove Circuit shades its capture area while the strip shows the capture page.)
-    app.gc.page = if open { page } else { 0 };
-    let r = if vertical { Rect::from_min_size(area.min, vec2(area.width(), if open { 28.0 } else { 10.0 })) } else { Rect::from_min_size(area.min, vec2(if open { 32.0 } else { 10.0 }, area.height())) };
-    let (w, h) = (r.width(), r.height());
-    let at = |x: f32, y: f32, bw: f32, bh: f32| Rect::from_min_size(r.min + vec2(x, y), vec2(bw, bh));
-    let icon = |ui: &mut Ui, br: Rect, id: &str, name: &str, tipt: &str| -> egui::Response {
-        let resp = ui.interact(br.expand(2.0), ui.id().with(("wctl", id)), Sense::click());
-        // (White, hovered or not: the arrows peak at #FEFEFE in reference performance/01.)
-        let col = WHITE;
-        let _ = resp.hovered();
-        let img = Rect::from_center_size(br.center(), if name.contains("zoom") { vec2(14.0, 14.0) } else if name.starts_with("wave_m") || name.starts_with("wave_c") { vec2(15.0, 15.0) } else { vec2(10.0, 10.0) });
-        if !skin_at(ui.painter(), name, img, col.c()) {
-            let c = br.center();
-            let pt = ui.painter();
-            match name {
-                "wave_zoom_in.svg" => crate::icons_player::zoom(pt, c, 1.0, col.c(), true),
-                "wave_zoom_out.svg" => crate::icons_player::zoom(pt, c, 1.0, col.c(), false),
-                "wave_up.svg" => { pt.add(egui::Shape::line(vec![c + vec2(4.0, 1.5), c + vec2(0.0, -2.5), c + vec2(-4.0, 1.5)], Stroke::new(1.0_f32, col))); }
-                "wave_down.svg" => { pt.add(egui::Shape::line(vec![c + vec2(4.0, -1.5), c + vec2(0.0, 2.5), c + vec2(-4.0, -1.5)], Stroke::new(1.0_f32, col))); }
-                "wave_left.svg" => { pt.add(egui::Shape::line(vec![c + vec2(2.0, -4.0), c + vec2(-2.0, 0.0), c + vec2(2.0, 4.0)], Stroke::new(1.0_f32, col))); }
-                "wave_right.svg" => { pt.add(egui::Shape::line(vec![c + vec2(-2.0, -4.0), c + vec2(2.0, 0.0), c + vec2(-2.0, 4.0)], Stroke::new(1.0_f32, col))); }
-                _ => { pt.circle_stroke(c, 5.0, Stroke::new(1.0_f32, col)); }
-            }
-        }
-        resp.tip(tipt.to_string())
-    };
-    if !open {
-        // Closed: only the button that opens it again.
-        let br = if vertical { at((w - 18.0) / 2.0, h - 10.0, 18.0, 10.0) } else { at(w - 10.0, (h - 18.0) / 2.0, 10.0, 18.0) };
-        p.rect_filled(br, 2.0, BTN);
-        if icon(ui, br, "show", if vertical { "wave_down.svg" } else { "wave_right.svg" }, "Show").clicked() {
-            app.prefs.perf_lay.ctl_open = true;
-            app.save_prefs();
-        }
-        return;
-    }
-    p.rect_filled(r, 0.0, BG);
-    // Page buttons at the strip's ends (previous at the top / left, next at the bottom / right).
-    let (prev, next) = if vertical { (at(2.0, 4.0, 10.0, 10.0), at(w - 12.0, 4.0, 10.0, 10.0)) } else { (at(6.0, 2.0, 10.0, 10.0), at(6.0, h - 12.0, 10.0, 10.0)) };
-    if icon(ui, prev, "prev", if vertical { "wave_left.svg" } else { "wave_up.svg" }, "Previous").clicked() {
-        app.prefs.perf_lay.ctl_page = (page + 2) % 3;
-        app.save_prefs();
-    }
-    if icon(ui, next, "next", if vertical { "wave_right.svg" } else { "wave_down.svg" }, "Next").clicked() {
-        app.prefs.perf_lay.ctl_page = (page + 1) % 3;
-        app.save_prefs();
-    }
-    // The button that closes the strip: at its inner edge, half way along.
-    let hide = if vertical { at((w - 18.0) / 2.0, h - 10.0, 18.0, 10.0) } else { at(w - 10.0, (h - 18.0) / 2.0, 10.0, 18.0) };
-    p.rect_filled(hide, 2.0, BTN);
-    if icon(ui, hide, "hide", if vertical { "wave_up.svg" } else { "wave_left.svg" }, "Hide").clicked() {
-        app.prefs.perf_lay.ctl_open = false;
-        app.save_prefs();
-    }
-    match page {
-        0 => {
-            let (zin, rst, zout) = if vertical { let x = (w - 80.0) / 2.0; (at(x, 2.0, 14.0, 14.0), at((w - 18.0) / 2.0, 2.0, 18.0, 14.0), at(x + 66.0, 2.0, 14.0, 14.0)) } else { let y = ((h - 64.0) / 2.0).floor(); (at(4.0, y, 14.0, 14.0), at(2.0, ((h - 14.0) / 2.0).floor(), 18.0, 14.0), at(4.0, y + 50.0, 14.0, 14.0)) };
-            if icon(ui, zin, "zin", "wave_zoom_in.svg", "Zoom In").clicked() {
-                zoom_step(app, -1);
-            }
-            let rresp = ui.interact(rst, ui.id().with(("wctl", "rst")), Sense::click());
-            p.write(rst.center(), Align2::CENTER_CENTER, "RST", arial(9.5), WHITE.c());
-            if tip(rresp, app, "Reset Zoom").clicked() {
-                zoom_step(app, 0);
-            }
-            if icon(ui, zout, "zout", "wave_zoom_out.svg", "Zoom Out").clicked() {
-                zoom_step(app, 1);
-            }
-        }
-        1 => {
-            // Matching (2-deck layouts only) and cut: rekordbox's Mix Point Link tools.
-            let two = layout(app).decks() == 2;
-            let cut = if vertical { at(if two { (w - 48.0) / 2.0 + 34.0 } else { (w - 14.0) / 2.0 }, 2.0, 14.0, 14.0) } else { at(4.0, if two { ((h - 44.0) / 2.0).floor() + 30.0 } else { ((h - 14.0) / 2.0).floor() }, 14.0, 14.0) };
-            if two {
-                // Matching (`UiPlayer::eventLikeButton`): the tracks on decks 1 and 2 are
-                // registered as a good match of each other (Related Tracks' Matching), or no
-                // longer; lit while they are one.
-                let m = if vertical { at((w - 48.0) / 2.0, 2.0, 14.0, 14.0) } else { at(4.0, ((h - 44.0) / 2.0).floor(), 14.0, 14.0) };
-                let (a, b) = (app.deck_of(0).track, app.deck_of(1).track);
-                let lit = matches!((a, b), (Some(a), Some(b)) if app.is_match(a, b));
-                if lit {
-                    p.rect_filled(m.expand(2.0), 2.0, BLUE);
-                }
-                if icon(ui, m, "match", "wave_matching.svg", "Matching").clicked() {
-                    match (a, b) {
-                        (Some(a), Some(b)) => app.matching_set(a, b, !lit),
-                        _ => app.toast_err("Invalid operation. Matching can be set when tracks are loaded to Deck 1 and 2."),
-                    }
-                }
-            }
-            // Cut: capture mode, where a loop or the slicer's domain is dragged from the
-            // waveform onto a sampler slot; switching it on shows the sampler panel
-            // (`MainComponent::notifyCaptureButtonEvent`).
-            let on = capture_mode();
-            if on {
-                p.rect_filled(cut.expand(2.0), 2.0, BLUE);
-            }
-            if icon(ui, cut, "cut", "wave_cut.svg", "Capture").clicked() {
-                CAPTURE_MODE.with(|c| c.set(!on));
-                if !on && !app.prefs.perf_sampler {
-                    app.prefs.perf_sampler = true;
-                    app.save_prefs();
-                }
-            }
-        }
-        _ => {
-            // DRUM CAPTURE (Groove Circuit, ui_groove.rs): a button per deck and the length.
-            if !vertical && app.groove_visible() {
-                crate::c_groove::capture_buttons(app, ui, r);
-            } else {
-                let c = if vertical { at((w - 14.0) / 2.0, 2.0, 14.0, 14.0) } else { at(4.0, ((h - 14.0) / 2.0).floor(), 14.0, 14.0) };
-                let _ = icon(ui, c, "cap", "groovecircuit/gc_capture_length.svg", "DRUM CAPTURE: show the GROOVE CIRCUIT panel in a horizontal layout to use it.");
-            }
-        }
     }
 }
 
@@ -1030,25 +905,8 @@ pub(crate) fn h_lane(app: &mut App, ui: &mut Ui, lane: Rect, n: u8) {
         let pos = crate::ui_feel::shown_pos(app);
         crate::ui_player::draw_detail_at(app, &mut child, r, pos, 0.0, crate::ui_player::DetailMode::Full);
         capture_pick(app, &mut child, r, n, false);
-        // Hot cue letters: the waveform draws them in a row above its beats, which a lane does
-        // not have (it is clipped to the lane), so they are drawn again inside the lane's top
-        // edge, centred on the cue line.
-        if let Some((dr, dpos, pps)) = app.deck.detail_map {
-            let cx = dr.center().x;
-            let p = child.painter().clone();
-            for c in app.deck.cues.iter().filter(|c| c.kind == CueKind::Hot) {
-                let x = cx + ((c.start - dpos) * pps) as f32;
-                if x < lane.min.x - 6.0 || x > lane.max.x + 6.0 {
-                    continue;
-                }
-                let lr = Rect::from_min_size(pos2(x - 5.5, lane.min.y + 1.0), vec2(11.0, 11.0));
-                p.rect_filled(lr, 0.0, hotcue_color(c.color));
-                p.write(lr.center(), Align2::CENTER_CENTER, ((b'A' + c.slot as u8) as char).to_string(), FontId::proportional(10.0), Color32::BLACK);
-            }
-        }
-        // The beat count: ends 2 pt left of the playhead, at the top of the lane.
-        let label = beat_count_text(app, pos);
-        child.painter().write(pos2(r.center().x - 2.0, lane.min.y + 8.0), Align2::RIGHT_CENTER, label, arial_b(16.4), BEAT_BLUE.c());
+        // (The waveform draws the letters of the hot cues above its beats, where a lane has no room.)
+        crate::c_wave_strip::lane(app, &child, lane, pos);
     });
 }
 
@@ -1160,6 +1018,7 @@ fn vertical(app: &mut App, ui: &mut Ui) {
     let view_top = wa.min.y + if four { 18.0 } else { 0.0 };
     let view_bot = wa.max.y - 14.0;
     let mut lanes = vec![];
+    let mut beats = vec![];
     for (i, n) in order.iter().enumerate() {
         let lane = Rect::from_min_max(pos2(wa.min.x + lane_w * i as f32, view_top), pos2(wa.min.x + lane_w * (i + 1) as f32, view_bot));
         lanes.push((*n, lane));
@@ -1171,17 +1030,11 @@ fn vertical(app: &mut App, ui: &mut Ui) {
             capture_pick(app, &mut child, lane, *n, true);
             beat_count_text(app, pos)
         });
-        // The beat count under the lane: rekordbox's labels are 64 pt wide at 31 and 153 pt
-        // (2 decks), 55 pt wide at 0, 58, 124 and 182 pt (4 decks), 12 pt above the bottom.
-        let (lx, lw) = if four { ([0.0, 58.0, 124.0, 182.0][i], 55.0) } else { ([31.0, 153.0][i], 64.0) };
-        p.write(pos2(wa.min.x + lx + lw / 2.0, wa.max.y - 6.5), Align2::CENTER_CENTER, label, arial_b(if four { 8.5 } else { 9.0 }), BEAT_BLUE.c());
-        if four && (i == 0 || i == 3) {
-            // Deck numbers above the outer lanes (the control strip's buttons are over the inner ones).
-            let loaded = app.deck_of(*n).track.is_some();
-            p.write(pos2(wa.min.x + if i == 0 { 35.0 } else { 213.0 }, wa.min.y + 9.0), Align2::CENTER_CENTER, format!("{}", n + 1), arial_b(13.0), if loaded { hex(0x969696) } else { hex(0x323232) });
-        }
+        beats.push((*n, label));
     }
-    control_strip(app, ui, wa, true);
+    crate::c_wave_strip::strip(app, ui, wa, true);
+    // (Over the strip, which has room for the numbers.)
+    crate::c_wave_strip::columns(app, ui, wa, &beats);
     for n in 0..fr.count {
         deck_at(app, ui, fr.decks[n as usize], n, fr.dk);
     }
@@ -1230,29 +1083,11 @@ pub(crate) fn waves_h(app: &mut App, ui: &mut Ui, fr: &Frame) -> Vec<(u8, Rect)>
         h_lane(app, ui, *lane, n);
         lanes.push((n, *lane));
     }
-    lane_numbers(app, ui, fr.waves, &ls);
-    control_strip(app, ui, fr.waves, false);
+    if ls.len() == 4 {
+        crate::c_wave_strip::numbers(app, ui, fr.waves, std::array::from_fn(|i| order[i]));
+    }
+    crate::c_wave_strip::strip(app, ui, fr.waves, false);
     lanes
-}
-
-/// 4-deck horizontal waveforms: the deck numbers in the 12 pt margins at both ends of each
-/// lane, lit for a loaded deck.
-pub(crate) fn lane_numbers(app: &App, ui: &Ui, wa: Rect, lanes: &[Rect]) {
-    if lanes.len() != 4 {
-        return;
-    }
-    let p = ui.painter();
-    let order = crate::prefs_bridge::wave_order(app, false, 4);
-    for (i, lane) in lanes.iter().enumerate() {
-        let n = order[i] as usize;
-        let loaded = app.deck_of(n as u8).track.is_some();
-        let col = if loaded { hex(0x969696) } else { hex(0x323232) };
-        p.rect_filled(Rect::from_min_max(pos2(wa.min.x, lane.min.y), pos2(lane.min.x, lane.max.y)), 0.0, WAVE_BG);
-        p.rect_filled(Rect::from_min_max(pos2(lane.max.x, lane.min.y), pos2(wa.max.x, lane.max.y)), 0.0, WAVE_BG);
-        for x in [wa.min.x + 6.0, wa.max.x - 6.0] {
-            p.write(pos2(x, lane.center().y), Align2::CENTER_CENTER, format!("{}", n + 1), arial_b(13.0), col);
-        }
-    }
 }
 
 // ------------------------------------------------------------------ where the big pieces sit

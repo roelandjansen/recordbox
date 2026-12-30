@@ -342,3 +342,17 @@ void mark_headphones(const struct paint *p, struct point at, struct color color)
 	paint_rect(p, box(at, -9, 1.5f, 3.5f, 7), 1, color);
 	paint_rect(p, box(at, 5.5f, 1.5f, 3.5f, 7), 1, color);
 }
+
+void mark_scissors(const struct paint *p, struct point at, struct color color)
+{
+	for (int way = -1; way <= 1; way += 2) {
+		paint_disc(p, from(at, 3 * (float)way, 3.8f), 1.9f, COLOR_NONE, 1.1f, color);
+		paint_straight(p, from(at, 2 * (float)way, 2.1f), from(at, -2.7f * (float)way, -6), 1.2f, color);
+	}
+}
+
+void mark_capture(const struct paint *p, struct rect r, struct color color)
+{
+	paint_outline_inside(p, (struct rect){ r.x0, r.y0, r.x1 - 3, r.y1 - 3 }, 2, 1.2f, color);
+	paint_disc(p, (struct point){ r.x1 - 2, r.y1 - 2 }, 1.6f, COLOR_NONE, 1.2f, color);
+}

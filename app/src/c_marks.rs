@@ -20,6 +20,10 @@ extern "C" {
     fn mark_decks(p: *const Paint, at: Point, decks: u32, color: Color32);
     fn mark_knob(p: *const Paint, at: Point, k: *const Knob);
     #[cfg(test)]
+    fn mark_scissors(p: *const Paint, at: Point, color: Color32);
+    #[cfg(test)]
+    fn mark_capture(p: *const Paint, r: Area, color: Color32);
+    #[cfg(test)]
     fn mark_link(p: *const Paint, at: Point, k: f32, color: Color32);
     #[cfg(test)]
     fn mark_record(p: *const Paint, at: Point, color: Color32);
@@ -215,4 +219,14 @@ pub fn link(p: &Painter, at: Pos2, color: Color32) {
 #[cfg(test)]
 pub fn record(p: &Painter, at: Pos2, color: Color32) {
     draw(p, at, |p, at| unsafe { mark_record(p, at, color) });
+}
+
+#[cfg(test)]
+pub fn scissors(p: &Painter, at: Pos2, color: Color32) {
+    draw(p, at, |p, at| unsafe { mark_scissors(p, at, color) });
+}
+
+#[cfg(test)]
+pub fn capture(p: &Painter, r: Rect, color: Color32) {
+    draw(p, r.min, |p, _| unsafe { mark_capture(p, crate::c_controls::area(r), color) });
 }
