@@ -81,21 +81,18 @@ impl Default for DeckPadState {
 /// The pads' state (a field of `App`).
 pub struct PadsState {
     pub deck: [DeckPadState; 4],
-    /// The Pad Editor window: open, the USER mode showing, the pad being edited.
+    /// The PAD EDITOR shows (c_pad_editor.rs).
     pub editor_open: bool,
-    pub editor_user: usize,
     /// Where each deck's pad panel was last drawn (for the scripted run), and in which layout.
     pub rects: [eframe::egui::Rect; 4],
     pub c4: bool,
     /// The censor's tables exist in the database.
     tables: bool,
-    /// USER templates read from rekordbox's installation.
-    templates: Option<Vec<Vec<PadItem>>>,
 }
 
 impl Default for PadsState {
     fn default() -> PadsState {
-        PadsState { deck: Default::default(), editor_open: false, editor_user: 0, rects: [eframe::egui::Rect::NOTHING; 4], c4: false, tables: false, templates: None }
+        PadsState { deck: Default::default(), editor_open: false, rects: [eframe::egui::Rect::NOTHING; 4], c4: false, tables: false }
     }
 }
 
@@ -910,14 +907,10 @@ impl App {
 
     // ------------------------------------------------------------------ USER 1..8
 
-    /// The sixteen items of USER `u` (0..7): rekordbox's template with the Pad Editor's changes.
+    /// The sixteen items of USER `u` (0..7), as the Pad Editor set them.
     pub fn user_items(&mut self, u: usize) -> Vec<PadItem> {
         let u = u.min(7);
-        if self.pads.templates.is_none() {
-            self.pads.templates = Some((0..8).map(user_template).collect());
-        }
-        let mut items = self.pads.templates.as_ref().map(|t| t[u].clone()).unwrap_or_default();
-        items.resize(16, PadItem { function: String::new(), value: String::new(), key: None });
+        let mut items = vec![PadItem { function: String::new(), value: String::new(), key: None }; 16];
         if let Some(over) = self.prefs.pads.user.get(u) {
             for (i, o) in over.iter().enumerate().take(16) {
                 if let Some(it) = o.as_ref().and_then(|l| parse_pad_line(l)) {
@@ -929,7 +922,7 @@ impl App {
     }
 
     /// The Pad Editor: give pad `pad` (0..15) of USER `u` a function and value (None: back
-    /// to the template's).
+    /// to nothing).
     pub fn user_set_item(&mut self, u: usize, pad: usize, item: Option<(&str, &str)>) {
         let (u, pad) = (u.min(7), pad.min(15));
         if self.prefs.pads.user.len() < 8 {

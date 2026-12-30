@@ -210,15 +210,13 @@ pub fn pad_level(app: &App, n: usize, pad: usize) -> Option<u8> {
 }
 
 /// The mode function a controller's pad mode button `slot` (0..7) has in the Pad Editor
-/// (rekordbox's `Mode.pad.csv` `select` column unless the user changed it).
+/// (that of `pads::EDITOR_MODES` unless the user changed it).
 pub fn editor_function(app: &App, slot: usize) -> String {
     let assign = (app.prefs.pads.editor_assign as usize).min(1);
     if let Some(f) = app.prefs.pads.editor_modes.get(assign).and_then(|v| v.get(slot)).filter(|f| !f.is_empty()) {
         return f.clone();
     }
-    static MODES: std::sync::OnceLock<Vec<crate::pads::ModeEntry>> = std::sync::OnceLock::new();
-    let modes = MODES.get_or_init(crate::pads::read_mode_csv);
-    modes.iter().find(|m| m.select == Some(slot as u8 + 1)).map(|m| m.function.clone()).unwrap_or_else(|| ["HotCue", "PadFx1", "BeatJump", "Sampler", "Keyboard", "PadFx2", "BeatLoop", "KeyShift"][slot.min(7)].to_string())
+    crate::pads::EDITOR_MODES[slot.min(7)].function.to_string()
 }
 
 /// The pad mode a Pad Editor mode function selects.

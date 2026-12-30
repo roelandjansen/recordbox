@@ -19,15 +19,13 @@
 //!   Pad labels are Arial 12 (14 in PAD Display).
 
 use crate::c_bar::Bars;
-use crate::c_button::Buttons;
 use crate::c_tip::Tips;
 use crate::c_menu::Items;
 use crate::app::*;
-use crate::c_text::Texts;
 use crate::pads::*;
 use crate::theme::*;
 use eframe::egui;
-use egui::{pos2, vec2, Align2, Color32, FontId, Painter, Pos2, Rect, Sense, Stroke, Ui};
+use egui::{pos2, vec2, Rect, Ui};
 
 /// How wide the place of the scroll bar is.
 const BAR: f32 = 5.0;
@@ -81,15 +79,6 @@ impl Geom {
         let x = if self.left { self.area.min.x + off } else { self.area.max.x - off - w };
         Rect::from_min_size(pos2(x, self.ctrl_y), vec2(w, 18.0))
     }
-}
-
-/// Arial at `size` pt, the face of rekordbox's pad labels (registered in theme.rs; the
-/// interface's own face where the theme is not applied, as in tests).
-fn arial(ui: &Ui, size: f32) -> FontId {
-    // (JUCE gives a font's height; Arial's point size is 0.87 of it.)
-    let size = size * 0.87;
-    let fam = egui::FontFamily::Name("arial".into());
-    if ui.ctx().fonts(|f| f.families().contains(&fam)) { FontId::new(size, fam) } else { FontId::proportional(size) }
 }
 
 /// The pull-down's rectangle and the pads' viewport of deck `n` (for the scripted run).
@@ -212,206 +201,6 @@ fn pull_down_at(app: &mut App, ui: &mut Ui, g: Geom, n: u8) {
         }
     });
     let _ = n;
-    pad_editor(app, ui);
-}
-
-/// The Pad Editor (rekordbox opens it with PAD in the top bar), laid out as rekordbox's
-/// `PadEditorComponent` (`pads::editor_geo`, traced): the ASSIGN 1 / ASSIGN 2 tabs, the eight
-/// PERFORMANCE MODE buttons (the mode each of a controller's pad mode buttons selects), the
-/// TEMPLATES button and the sixteen PERFORMANCE PADS of the mode picked; a USER mode's pads
-/// can be changed with their pull-down.
-fn pad_editor(app: &mut App, ui: &mut Ui) {
-    if !app.pads.editor_open {
-        return;
-    }
-    // (Drawn once per frame, whichever deck comes first.)
-    let frame = ui.ctx().cumulative_pass_nr();
-    let seen = ui.ctx().data_mut(|d| {
-        let last = d.get_temp::<u64>(egui::Id::new("pad_editor_frame"));
-        d.insert_temp(egui::Id::new("pad_editor_frame"), frame);
-        last == Some(frame)
-    });
-    if seen {
-        return;
-    }
-    use crate::pads::editor_geo as eg;
-    static MODES: std::sync::OnceLock<Vec<ModeEntry>> = std::sync::OnceLock::new();
-    let modes = MODES.get_or_init(read_mode_csv);
-    // The eight buttons' modes for the assign shown (rekordbox's `select` column by default).
-    let assign = (app.prefs.pads.editor_assign as usize).min(1);
-    while app.prefs.pads.editor_modes.len() < 2 {
-        let defaults: Vec<String> = (1..=8u8).map(|k| modes.iter().find(|m| m.select == Some(k)).map(|m| m.function.clone()).unwrap_or_default()).collect();
-        app.prefs.pads.editor_modes.push(defaults);
-    }
-    let slot = (app.prefs.pads.editor_slot as usize).min(7);
-    let slot_fn = app.prefs.pads.editor_modes[assign].get(slot).cloned().unwrap_or_default();
-    let user_of = |f: &str| f.strip_prefix("User").and_then(|n| n.parse::<usize>().ok()).filter(|n| (1..=8).contains(n)).map(|n| n - 1);
-    let text_of = |f: &str| modes.iter().find(|m| m.function == f).map(|m| m.text.clone()).unwrap_or_else(|| f.to_string());
-    let mut open = true;
-    let mut changed = false;
-    // (The PAD EDITOR window keeps its fixed dark colours, so it is drawn Dark in Light: its
-    // colours in rekordbox's Light appearance were not traced.)
-    let _pe_dark = crate::theme::dark_scope(true);
-    egui::Window::new(egui::RichText::new("PAD EDITOR").color(TEXT.0)).id(egui::Id::new("pad_editor")).open(&mut open).resizable(false).collapsible(false).frame(egui::Frame::window(&ui.ctx().style()).inner_margin(0.0).fill(hex(eg::BG))).show(ui.ctx(), |ui| {
-        let (rect, _) = ui.allocate_exact_size(vec2(eg::W, eg::H), Sense::hover());
-        let o = rect.min;
-        let at = |g: (f32, f32, f32, f32)| Rect::from_min_size(o + vec2(g.0, g.1), vec2(g.2, g.3));
-        let p = ui.painter().clone();
-        p.rect_filled(rect, 0.0, hex(eg::BG));
-        p.rect_filled(Rect::from_min_size(o, vec2(eg::W, eg::TAB_H)), 0.0, hex(eg::STRIP));
-        // Tabs: 124 wide, no overlap; the front one in the window's colour, the other #191919;
-        // text 0.45 of the bar's height.
-        for (k, name) in ["ASSIGN 1", "ASSIGN 2"].iter().enumerate() {
-            let tr = at((124.0 * k as f32, 0.0, 124.0, eg::TAB_H));
-            let resp = ui.interact(tr, ui.id().with(("petab", k)), Sense::click());
-            let front = k == assign;
-            p.rect_filled(tr, 0.0, if front { hex(eg::BG) } else { hex(eg::FILL) });
-            p.write(tr.center(), Align2::CENTER_CENTER, *name, arial(ui, eg::TAB_H * 0.45), if front { WHITE.c() } else { hex(eg::TEXT) });
-            if resp.clicked() && !front {
-                app.prefs.pads.editor_assign = k as u8;
-                changed = true;
-            }
-        }
-        let label_font = arial(ui, 12.0);
-        p.write(o + vec2(25.0, eg::MODE_LABEL_Y + eg::LABEL_H / 2.0), Align2::LEFT_CENTER, "PERFORMANCE MODE", label_font.clone(), hex(eg::TEXT));
-        p.write(o + vec2(25.0, eg::PADS_LABEL_Y + eg::LABEL_H / 2.0), Align2::LEFT_CENTER, "PERFORMANCE PADS", label_font, hex(eg::TEXT));
-        // The eight mode buttons: outlined, square; the picked one in blue; the pull-down
-        // (`pullDown.svg` at 122, 4, 10 x 16) lists the modes of `Mode.pad.csv`.
-        let mode_font = arial(ui, 14.0);
-        for i in 0..8usize {
-            let br = at(eg::mode_button(i));
-            let resp = ui.interact(br, ui.id().with(("pemode", i)), Sense::click());
-            let on = i == slot;
-            let f = app.prefs.pads.editor_modes[assign].get(i).cloned().unwrap_or_default();
-            p.rect_filled(br, 0.0, hex(eg::FILL));
-            p.rect_stroke(br, 0.0, Stroke::new(1.0_f32, if on { hex(eg::ON) } else { hex(eg::OUTLINE) }), egui::StrokeKind::Inside);
-            let col = if on { hex(eg::ON) } else { hex(eg::TEXT) };
-            p.with_clip_rect(br).write(br.min + vec2(10.0, br.height() / 2.0), Align2::LEFT_CENTER, text_of(&f), mode_font.clone(), col);
-            let arrow = Rect::from_min_size(br.min + vec2(122.0, 4.0), vec2(10.0, 16.0));
-            triangle_down(&p, arrow.center(), 7.0, 4.0, col);
-            if resp.clicked() {
-                if ui.input(|i| i.pointer.interact_pos()).is_some_and(|pp| pp.x >= br.min.x + 110.0) {
-                    crate::c_list::toggle(ui.ctx(), egui::Id::new(("pemodepop", i)));
-                }
-                app.prefs.pads.editor_slot = i as u8;
-                changed = true;
-            }
-            crate::c_list::show(ui, egui::Id::new(("pemodepop", i)), &resp, egui::AboveOrBelow::Below, crate::c_list::Closes::Click, |ui| {
-                ui.set_min_width(160.0);
-                for m in modes.iter() {
-                    if m.kind == "separator" {
-                        ui.line();
-                        continue;
-                    }
-                    if !m.mode {
-                        continue;
-                    }
-                    if ui.item_on(m.function == f, &m.text).clicked() {
-                        if let Some(v) = app.prefs.pads.editor_modes[assign].get_mut(i) {
-                            *v = m.function.clone();
-                        }
-                        changed = true;
-                    }
-                }
-            });
-        }
-        // TEMPLATES: copies a template's sixteen pads into the USER mode picked (rounded
-        // corners 2, no outline; its arrow 10 x 4 at 122, 13).
-        let tr = at(eg::TEMPLATES);
-        let user = user_of(&slot_fn);
-        let tresp = ui.interact(tr, ui.id().with("petemplates"), Sense::click());
-        p.rect_filled(tr, 2.0, hex(eg::FILL));
-        let tcol = if user.is_some() { hex(eg::TEXT) } else { gy(0x646464) };
-        p.write(tr.min + vec2(10.0, tr.height() / 2.0), Align2::LEFT_CENTER, "TEMPLATES", mode_font.clone(), tcol);
-        triangle_down(&p, tr.min + vec2(127.0, 15.0), 10.0, 4.0, tcol);
-        if tresp.clicked() && user.is_some() {
-            crate::c_list::toggle(ui.ctx(), egui::Id::new("petemplpop"));
-        }
-        crate::c_list::show(ui, egui::Id::new("petemplpop"), &tresp, egui::AboveOrBelow::Below, crate::c_list::Closes::Click, |ui| {
-            ui.set_min_width(180.0);
-            for m in modes.iter().filter(|m| m.template) {
-                if ui.push(&m.text).clicked() {
-                    if let Some(u) = user {
-                        let items = match user_of(&m.function) {
-                            Some(src) => app.user_items(src),
-                            None => mode_items(&m.function),
-                        };
-                        for (k, it) in items.iter().enumerate().take(16) {
-                            app.user_set_item(u, k, Some((&it.function, &it.value)));
-                        }
-                    }
-                }
-            }
-        });
-        // The sixteen pads: the function (Arial Bold 14 at 10, 0, 120 x 29) and the value
-        // under it; a USER mode's pads have a pull-down (10 x 16 at 122, 6).
-        let items: Vec<PadItem> = match user {
-            Some(u) => app.user_items(u),
-            None => mode_items(&slot_fn),
-        };
-        let functions = pad_functions();
-        let bold = egui::FontId::new(14.0 * 0.87, egui::FontFamily::Proportional);
-        for k in 0..16usize {
-            let pr = at(eg::pad(k));
-            p.rect_filled(pr, 2.0, hex(eg::FILL));
-            let Some(it) = items.get(k) else { continue };
-            let name = functions.iter().find(|f| f.0 == it.function).map(|f| f.1.to_string()).unwrap_or_else(|| text_of(&it.function));
-            let pc = p.with_clip_rect(pr);
-            pc.write(pr.min + vec2(10.0, 14.5), Align2::LEFT_CENTER, &name, bold.clone(), hex(eg::TEXT));
-            pc.write(pr.min + vec2(10.0, 45.0), Align2::LEFT_CENTER, &it.value, arial(ui, 12.0), WHITE.c());
-            if let Some(u) = user {
-                let ar = Rect::from_min_size(pr.min + vec2(122.0, 6.0), vec2(10.0, 16.0));
-                triangle_down(&p, ar.center(), 7.0, 4.0, hex(eg::TEXT));
-                let resp = ui.interact(pr, ui.id().with(("pepad", k)), Sense::click());
-                if resp.clicked() {
-                    crate::c_list::toggle(ui.ctx(), egui::Id::new(("pepadpop", k)));
-                }
-                crate::c_list::show(ui, egui::Id::new(("pepadpop", k)), &resp, egui::AboveOrBelow::Below, crate::c_list::Closes::Elsewhere, |ui| {
-                    ui.set_min_width(170.0);
-                    for (f, fname, values) in &functions {
-                        ui.menu(*fname, |ui| {
-                            egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
-                                for v in values {
-                                    if ui.item_on(it.function == *f && it.value == *v, v).clicked() {
-                                        app.user_set_item(u, k, Some((f, v)));
-                                        ui.close_menu();
-                                    }
-                                }
-                            });
-                        });
-                    }
-                    ui.line();
-                    if ui.item("Reset").clicked() {
-                        app.user_set_item(u, k, None);
-                        ui.close_menu();
-                    }
-                });
-            }
-        }
-        // (USER modes listed in the decks' pull-down: those assigned to a button.)
-    });
-    // A USER mode assigned to one of the buttons is listed in the decks' pad mode pull-down.
-    let mut shown = [false; 8];
-    for f in app.prefs.pads.editor_modes.iter().flatten() {
-        if let Some(u) = f.strip_prefix("User").and_then(|n| n.parse::<usize>().ok()).filter(|n| (1..=8).contains(n)) {
-            shown[u - 1] = true;
-        }
-    }
-    if shown != app.prefs.pads.user_shown {
-        app.prefs.pads.user_shown = shown;
-        changed = true;
-    }
-    if changed {
-        app.save_prefs();
-    }
-    if !open {
-        app.pads.editor_open = false;
-    }
-}
-
-/// A small downward triangle (`pullDown.svg`).
-fn triangle_down(p: &Painter, c: Pos2, w: f32, h: f32, col: Color32) {
-    p.add(egui::Shape::convex_polygon(vec![pos2(c.x - w / 2.0, c.y - h / 2.0), pos2(c.x + w / 2.0, c.y - h / 2.0), pos2(c.x, c.y + h / 2.0)], col, Stroke::NONE));
 }
 
 // ------------------------------------------------------------------------------- Preferences
