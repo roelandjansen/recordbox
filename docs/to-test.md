@@ -51,6 +51,7 @@ What works moves to the second list.
 | The small lists of the browser | Samples, iTunes or rekordbox xml, explorer, recordings and Automix: select (also with Ctrl and Shift), double click, right click, scroll, drag a sample or recording to a deck, click in the Preview of a recording; make the letters of the lists larger in Preferences | one table in C |
 | A device in the browser | Open the tracks, a playlist and a history of a real USB stick; select with Ctrl and Shift, right click; look at the free space; pull the stick out while its list shows | the shared table in C |
 | Related Tracks and Track Suggestion beside the list | Open both with their tiles at the right; each button and list of the top, the gear, artwork, stars; double click, drag to a deck, right click | in C |
+| The row above the list of tracks | Traffic Light and its deck; the four tiles; search with each choice behind the lens, and Ctrl+F; the arrows beside the name of a playlist; the tile of the Playlist Palette at the right; make the window narrow; also in the sub-browser | in C |
 | Foot of the window while something runs | Analyse or export: the text, and "Stop Analyzing" or "Stop Exporting" | footer in C |
 | Input methods | Type accents, and Chinese or Japanese if installed, in a search field, on Wayland | fields in C |
 | Files from the file manager | Drop music files on the browser | SDL windows |

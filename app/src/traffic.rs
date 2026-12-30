@@ -53,19 +53,6 @@ impl Default for TrafficPrefs {
 }
 
 pub const TIP_ENABLE: &str = "Enable/disable Traffic Light feature.\nTraffic Light feature:\nWhen it is enabled, tracks in browser area that match the key of the loaded track are highlighted in green.";
-pub const TIP_TARGET: &str = "Select the target deck for Traffic Light feature.";
-
-/// Paint the header button (see the notes above): fill, then the 1 pt blue outline when on.
-pub fn paint_button(p: &eframe::egui::Painter, left: eframe::egui::Rect, right: eframe::egui::Rect, on: bool) {
-    use crate::theme::{BLUE, BTN};
-    use eframe::egui::{CornerRadius, Stroke, StrokeKind};
-    let lr = CornerRadius { nw: 2, sw: 2, ne: 0, se: 0 };
-    p.rect_filled(left, lr, BTN);
-    p.rect_filled(right, CornerRadius { nw: 0, sw: 0, ne: 2, se: 2 }, BTN);
-    if on {
-        p.rect_stroke(left, lr, Stroke::new(1.0_f32, BLUE), StrokeKind::Inside);
-    }
-}
 
 /// The keys a range lights up for a target key (model index: 0..11 = 1A..12A, 12..23 =
 /// 1B..12B). Empty when the target key is unknown.
