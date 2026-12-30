@@ -10,6 +10,7 @@
 //! points; "player" coordinates start just under the 28 pt top bar.
 
 use crate::c_menu::RightMenu;
+use crate::c_wave_marks::{Dragged, Wave};
 use crate::app::*;
 use crate::c_text::Texts;
 use crate::model::*;
@@ -293,7 +294,7 @@ thread_local! {
     static CAPTURE_MODE: Cell<bool> = const { Cell::new(false) };
     /// A capture being dragged from a waveform: the deck, slicer (true) or loop, and where it
     /// was picked up.
-    static CAPTURE_DRAG: Cell<Option<(u8, bool, Pos2)>> = const { Cell::new(None) };
+    static CAPTURE_DRAG: Cell<Option<(u8, bool)>> = const { Cell::new(None) };
     /// Where the sampler panel was last drawn (for the scripted run's capture drag).
     static LAST_SAMPLER: Cell<Option<Rect>> = const { Cell::new(None) };
 }
@@ -307,51 +308,10 @@ pub(crate) fn set_capture_mode(on: bool) {
     CAPTURE_MODE.with(|c| c.set(on));
 }
 
-/// Over a deck's waveform (`lane`; vertical: the time runs down) while capture mode is on:
-/// a press on the running loop or on the slicer's domain picks it up to be dropped on a
-/// sampler slot (`WidgetWaveView::startCaptureDragging`). Called after the waveform has been
-/// drawn, so that this takes the drag before the waveform's own scrubbing.
-pub(crate) fn capture_pick(app: &mut App, ui: &mut Ui, lane: Rect, n: u8, vertical: bool) {
-    if !capture_mode() || app.deck.audio.is_none() {
-        return;
-    }
-    let Some((r, pos, pps)) = (if vertical { None } else { app.deck.detail_map }) .or_else(|| {
-        let span = span(app)?;
-        Some((lane, app.pos(), lane.height() as f64 / (span * crate::wave_drag::tempo_scale(app))))
-    }) else { return };
-    let along = |t: f64| -> f32 {
-        if vertical { lane.center().y + ((t - pos) * pps) as f32 } else { r.center().x + ((t - pos) * pps) as f32 }
-    };
-    let ni = (n as usize).min(3);
-    let slicer = app.pads.deck[ni].slicer.active;
-    let region = if slicer {
-        let b = app.pads.deck[ni].slicer.b;
-        Some((b[0], b[8]))
-    } else {
-        app.loop_active()
-    };
-    let Some((a, b)) = region else {
-        let resp = ui.interact(lane, ui.id().with(("capnone", n)), Sense::click());
-        if resp.clicked() {
-            app.toast_err("Invalid operation. Capture is available during Loop or Slicer performance.");
-        }
-        return;
-    };
-    let (u0, u1) = (along(a), along(b));
-    let rr = if vertical { Rect::from_min_max(pos2(lane.min.x, u0.min(u1)), pos2(lane.max.x, u0.max(u1))) } else { Rect::from_min_max(pos2(u0.min(u1), lane.min.y), pos2(u0.max(u1), lane.max.y)) }.intersect(lane);
-    if rr.width() <= 0.0 || rr.height() <= 0.0 {
-        return;
-    }
-    // (rekordbox shades the area that would be captured.)
-    ui.painter().rect_filled(rr, 0.0, Color32::from_rgba_unmultiplied(20, 115, 235, 50));
-    let resp = ui.interact(rr, ui.id().with(("cappick", n)), Sense::drag());
-    if resp.hovered() {
-        ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
-    }
-    if resp.drag_started() {
-        let pp = ui.input(|i| i.pointer.press_origin()).unwrap_or(rr.center());
-        CAPTURE_DRAG.with(|c| c.set(Some((n, slicer, pp))));
-    }
+/// A part of deck `n`'s waveform is dragged from now on, to be dropped on a sampler slot: the running loop, or what the
+/// slicer divides (`WidgetWaveView::startCaptureDragging`).
+pub(crate) fn capture_begin(n: u8, slicer: bool) {
+    CAPTURE_DRAG.with(|c| c.set(Some((n, slicer))));
 }
 
 /// The capture being dragged: drawn under the pointer, and dropped on a sampler slot when the
@@ -359,7 +319,7 @@ pub(crate) fn capture_pick(app: &mut App, ui: &mut Ui, lane: Rect, n: u8, vertic
 pub(crate) fn capture_drop(app: &mut App, ui: &mut Ui, full: Rect) {
     let sampler = if app.prefs.perf_sampler { Some(Rect::from_min_max(pos2(full.min.x, full.max.y - crate::ui_sampler::SAMPLER_H), full.max)) } else { None };
     LAST_SAMPLER.with(|c| c.set(sampler));
-    let Some((n, slicer, _)) = CAPTURE_DRAG.with(|c| c.get()) else { return };
+    let Some((n, slicer)) = CAPTURE_DRAG.with(|c| c.get()) else { return };
     let ptr = ui.ctx().pointer_latest_pos();
     let down = ui.input(|i| i.pointer.primary_down());
     let slot_at = |pp: Pos2| -> Option<usize> {
@@ -368,13 +328,9 @@ pub(crate) fn capture_drop(app: &mut App, ui: &mut Ui, full: Rect) {
     };
     if down {
         if let Some(pp) = ptr {
-            let g = Rect::from_center_size(pp, vec2(90.0, 22.0));
-            let lp = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("capdrag")));
-            lp.rect_filled(g, 2.0, Color32::from_rgba_unmultiplied(20, 115, 235, 160));
-            lp.write(g.center(), Align2::CENTER_CENTER, if slicer { "SLICER" } else { "LOOP" }, arial_b(11.0), WHITE.c());
-            if let Some(pad) = slot_at(pp) {
+            crate::c_wave_marks::dragged(ui.ctx(), pp, if slicer { Dragged::Slicer } else { Dragged::Loop });
+            if slot_at(pp).is_some() {
                 ui.ctx().set_cursor_icon(egui::CursorIcon::Copy);
-                let _ = pad;
             }
         }
         ui.ctx().request_repaint();
@@ -513,6 +469,7 @@ pub(crate) fn arial(h: f32) -> FontId {
     FontId::new(juce(h), egui::FontFamily::Name("arial".into()))
 }
 /// Arial Bold at a JUCE font height.
+#[cfg(test)]
 pub(crate) fn arial_b(h: f32) -> FontId {
     caps(juce(h))
 }
@@ -618,11 +575,12 @@ pub(crate) fn beat_count_text(app: &App, pos: f64) -> String {
 /// and y exchanged: what the horizontal one has along its top edge (beat marks, hot cue
 /// letters) is along the left edge here, what it has along its bottom (the current cue,
 /// memory cues, phrases) along the right. The waveform is one mesh, as `ui_kit::Bars`.
-pub(crate) fn draw_detail_vertical(app: &mut App, ui: &mut Ui, lane: Rect, pos: f64) {
+pub(crate) fn draw_detail_vertical(app: &mut App, ui: &mut Ui, lane: Rect, pos: f64) -> Wave {
     let p = ui.painter_at(lane);
     let span = crate::ui_feel::zoom_span(ui, lane, span(app).unwrap_or(2.0));
     // (The deck's tempo scales it: `wave_drag::tempo_scale`.)
     let pps = lane.height() as f64 / (span * crate::wave_drag::tempo_scale(app));
+    let shown = Wave { down: true, position: pos, scale: pps };
     let cy = lane.center().y;
     // The beat marks' outer ends: 1 pt in from the left, 2.5 pt in from the right.
     let (xl, xr) = (lane.min.x + 1.0, lane.max.x - 2.5);
@@ -771,7 +729,7 @@ pub(crate) fn draw_detail_vertical(app: &mut App, ui: &mut Ui, lane: Rect, pos: 
     let click_mode = app.prefs.wave_click_play_cue;
     let (alt, sec_pressed, sec_down) = ui.input(|i| (i.modifiers.alt, i.pointer.button_pressed(egui::PointerButton::Secondary), i.pointer.button_down(egui::PointerButton::Secondary)));
     if app.deck.audio.is_none() {
-        return;
+        return shown;
     }
     if resp.hovered() && sec_pressed {
         if click_mode && !alt {
@@ -884,6 +842,7 @@ pub(crate) fn draw_detail_vertical(app: &mut App, ui: &mut Ui, lane: Rect, pos: 
             crate::ui_feel::shift_pos(app, app.pos() - was);
         }
     }
+    shown
 }
 
 /// The lanes of the horizontal layouts: decks in the order they are stacked (4-deck: 1 to 4,
@@ -904,7 +863,9 @@ pub(crate) fn h_lane(app: &mut App, ui: &mut Ui, lane: Rect, n: u8) {
     app.with_deck(n, |app| {
         let pos = crate::ui_feel::shown_pos(app);
         crate::ui_player::draw_detail_at(app, &mut child, r, pos, 0.0, crate::ui_player::DetailMode::Full);
-        capture_pick(app, &mut child, r, n, false);
+        if let Some((r, position, scale)) = app.deck.detail_map {
+            crate::c_wave_marks::show(app, &child, r, n, Wave { down: false, position, scale });
+        }
         // (The waveform draws the letters of the hot cues above its beats, where a lane has no room.)
         crate::c_wave_strip::lane(app, &child, lane, pos);
     });
@@ -957,6 +918,10 @@ pub(crate) fn deck_at(app: &mut App, ui: &mut Ui, dr: Rect, n: u8, d: Dk) {
     child.set_clip_rect(dr.intersect(ui.clip_rect()));
     let is_active = app.px.active == n;
     let parts = parts_row_h(app);
+    if !d.has_lower() {
+        // (The pads do this where they show.)
+        app.with_deck(n, |app| app.pads_tick());
+    }
     app.with_deck(n, |app| with_dk(d, || crate::ui_perf::deck(app, &mut child, dr, n, is_active, parts, d.compact())));
     app.with_deck(n, |app| crate::ui_player2::drop_to_load(app, ui, dr));
 }
@@ -1026,8 +991,8 @@ fn vertical(app: &mut App, ui: &mut Ui) {
         child.set_clip_rect(lane.intersect(ui.clip_rect()));
         let label = app.with_deck(*n, |app| {
             let pos = crate::ui_feel::shown_pos(app);
-            draw_detail_vertical(app, &mut child, lane, pos);
-            capture_pick(app, &mut child, lane, *n, true);
+            let wave = draw_detail_vertical(app, &mut child, lane, pos);
+            crate::c_wave_marks::show(app, &child, lane, *n, wave);
             beat_count_text(app, pos)
         });
         beats.push((*n, label));

@@ -513,30 +513,3 @@ fn settings_dialog(app: &mut App, ctx: &egui::Context) {
         app.mixx.automix.settings_open = false;
     }
 }
-
-/// The fade-in and fade-out ranges on a deck's enlarged waveform while Automix runs
-/// (`WidgetWaveView::drawAutoMixFadeAreaGL`; rekordbox's colours are set at run time and
-/// were not read, so recordbox tints the ranges in the crossfade's blue).
-pub fn wave_overlay(app: &App, ui: &Ui, deck: usize) {
-    let [fi, fo] = app.automix_ranges(deck);
-    if fi.is_none() && fo.is_none() {
-        return;
-    }
-    let Some((r, pos, pps)) = app.deck_of(deck as u8).detail_map else { return };
-    let p = ui.painter().with_clip_rect(r);
-    let x_of = |t: f64| r.center().x + ((t - pos) * pps) as f32;
-    for (range, rising) in [(fi, true), (fo, false)] {
-        let Some((a, b)) = range else { continue };
-        let (xa, xb) = (x_of(a), x_of(b));
-        if xb < r.min.x || xa > r.max.x {
-            continue;
-        }
-        p.rect_filled(Rect::from_min_max(pos2(xa, r.min.y), pos2(xb, r.max.y)), 0.0, BLUE.gamma_multiply(0.18));
-        // The level through the range: up for the deck coming in, down for the one going out.
-        let (ya, yb) = if rising { (r.max.y - 2.0, r.min.y + 2.0) } else { (r.min.y + 2.0, r.max.y - 2.0) };
-        p.line_segment([pos2(xa, ya), pos2(xb, yb)], Stroke::new(1.0_f32, BLUE));
-        for x in [xa, xb] {
-            p.line_segment([pos2(x, r.min.y), pos2(x, r.max.y)], Stroke::new(1.0_f32, BLUE));
-        }
-    }
-}

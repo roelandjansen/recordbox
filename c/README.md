@@ -87,6 +87,7 @@ computer, and recovering a change that was cut short. `c_tags.rs` reads the tags
 | `ui/groove.[ch]` | GROOVE CIRCUIT of PERFORMANCE, and DRUM CAPTURE |
 | `ui/mix_link.[ch]` | MIX POINT LINK of PERFORMANCE, without the waveforms in it |
 | `ui/wave_strip.[ch]` | What is over the waveforms of PERFORMANCE: the strip with zoom, and the numbers and beats of the decks |
+| `ui/wave_marks.[ch]` | What is over the waveform of a deck there: the slicer, ACT. CENSOR, the ranges of Automix, and what can be dragged |
 | `ui/loops.[ch]` | the buttons for a loop, for that row and for the strip of a single player |
 | `ui/player_parts.[ch]` | what the panels of the players have in common: colours and buttons |
 | `ui/grid_icons.[ch]` | the signs of the buttons that change the beats |
