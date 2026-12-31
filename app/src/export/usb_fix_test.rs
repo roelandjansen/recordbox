@@ -19,13 +19,13 @@ fn num_rows_pdb() -> Option<Vec<u8>> {
     fixtures::read(fixtures::MANY_DB)
 }
 fn scratch(name: &str) -> PathBuf {
-    let base = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target").join("export_test");
+    let base = super::fixtures::exports();
     let root = base.join(format!("{name}_{}_{}", chrono::Local::now().format("%H%M%S%3f"), std::process::id()));
     std::fs::create_dir_all(&root).unwrap();
     root
 }
 fn src_dir() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target").join("export_test").join("src")
+    super::fixtures::exports().join("src")
 }
 fn request(root: &Path, tracks: &HashMap<i64, ExportTrack>, nodes: Vec<ExportNode>) -> ExportRequest {
     ExportRequest { root: root.to_path_buf(), nodes, tracks: tracks.clone(), ..Default::default() }

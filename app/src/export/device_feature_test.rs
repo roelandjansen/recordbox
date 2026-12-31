@@ -13,13 +13,13 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 fn scratch(name: &str) -> PathBuf {
-    let base = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target").join("export_test");
+    let base = super::fixtures::exports();
     let root = base.join(format!("{name}_{}_{}", chrono::Local::now().format("%H%M%S%3f"), std::process::id()));
     std::fs::create_dir_all(&root).unwrap();
     root
 }
 fn src_dir() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target").join("export_test").join("src")
+    super::fixtures::exports().join("src")
 }
 fn playlist(id: i64, name: &str, tracks: Vec<i64>) -> ExportNode {
     ExportNode { id, name: name.into(), tracks, ..Default::default() }

@@ -8,7 +8,7 @@ use std::collections::HashMap;
 
 #[test]
 fn full_export_to_folder() {
-    let base = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target").join("export_test");
+    let base = super::fixtures::exports();
     let run = chrono::Local::now().format("%H%M%S%3f").to_string();
     let root = base.join(format!("usb_{run}"));
     std::fs::create_dir_all(&root).unwrap();
@@ -151,8 +151,9 @@ fn snapshot(root: &std::path::Path) -> std::collections::BTreeMap<String, Vec<u8
 /// USB-005: an export cut short at any journal step (as if the program died there) is either
 /// undone or finished by recovery: the drive is byte-for-byte the "before" or the "after".
 #[test]
+#[cfg_attr(not(debug_assertions), ignore = "only a debug build can stop halfway")]
 fn interrupted_export_recovers_to_before_or_after() {
-    let base = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target").join("export_test");
+    let base = super::fixtures::exports();
     let run = format!("journal_{}", chrono::Local::now().format("%H%M%S%3f"));
     let work = base.join(&run);
     let tracks2 = demo_tracks(&base.join("src"), 3);
@@ -241,7 +242,7 @@ fn recover_given_drive() {
 /// re-export when the drive still has its copy (it is not dropped from the playlist).
 #[test]
 fn missing_local_file_keeps_drive_copy_in_playlists() {
-    let base = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target").join("export_test");
+    let base = super::fixtures::exports();
     let work = base.join(format!("missing_{}", chrono::Local::now().format("%H%M%S%3f")));
     let src = work.join("src");
     std::fs::create_dir_all(&src).unwrap();
@@ -347,7 +348,7 @@ fn export_key_respects_the_detector_and_existing_keys() {
 /// The journal of a drive somebody else prepared can't reach files outside the drive.
 #[test]
 fn a_journal_cannot_name_files_outside_the_drive() {
-    let base = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target").join("export_test").join(format!("foreign_journal_{}", std::process::id()));
+    let base = super::fixtures::exports().join(format!("foreign_journal_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let (root, home) = (base.join("drive"), base.join("home"));
     let journal = root.join(".Recordbox/journal");
@@ -379,7 +380,7 @@ fn a_journal_cannot_name_files_outside_the_drive() {
 /// A line that was being written when the drive was pulled out can end in the name of another file.
 #[test]
 fn a_cut_off_journal_line_is_ignored() {
-    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target").join("export_test").join(format!("cut_journal_{}", std::process::id()));
+    let root = super::fixtures::exports().join(format!("cut_journal_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let journal = root.join(".Recordbox/journal");
     std::fs::create_dir_all(&journal).unwrap();
@@ -397,7 +398,7 @@ fn a_cut_off_journal_line_is_ignored() {
 /// outside the drive.
 #[test]
 fn a_database_cannot_name_files_outside_the_drive() {
-    let base = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target").join("export_test").join(format!("foreign_db_{}", std::process::id()));
+    let base = super::fixtures::exports().join(format!("foreign_db_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let root = base.join("drive");
     std::fs::create_dir_all(root.join("Contents")).unwrap();
