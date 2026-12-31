@@ -2,7 +2,8 @@
 
 use crate::theme::{gr, ON_ACCENT, WHITE};
 use crate::theme::ARROW;
-use crate::ui_kit::{GREY, PBLUE};
+use crate::theme::GREY;
+use crate::ui_kit::PBLUE;
 use eframe::egui;
 use egui::{pos2, vec2, Color32, Rect, Stroke, StrokeKind};
 
