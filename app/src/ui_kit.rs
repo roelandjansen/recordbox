@@ -294,12 +294,6 @@ pub fn paint_radio_t(p: &egui::Painter, min: egui::Pos2, h: f32, on: f32, enable
     crate::c_controls::radio(p, min, h, on, enabled);
 }
 
-/// The check box at `min`: a square t across with a 1 pt grey outline; blue with JUCE's tick
-/// when ticked.
-pub fn paint_check_at(p: &egui::Painter, min: egui::Pos2, t: f32, on: bool, enabled: bool) {
-    paint_check_t(p, min, t, on as u8 as f32, enabled);
-}
-
 /// Switch with its label, inside a row. Returns true when it was switched.
 pub fn toggle_raw(ui: &mut Ui, on: &mut bool, label: &str) -> bool {
     let en = ui.is_enabled();
@@ -390,14 +384,10 @@ pub fn radio(ui: &mut Ui, on: bool, label: &str) -> bool {
     row(ui, 16.0, |ui| radio_raw(ui, on, label).clicked())
 }
 
-/// `paint_check_at` with the tick as an amount (0..1): the blue and the tick fade in.
-/// Exactly `paint_check_at` at 0 and 1.
+/// The check box at `min`: a square t across with a 1 pt grey outline; blue with JUCE's tick when ticked, which is an
+/// amount (0..1).
 pub fn paint_check_t(p: &egui::Painter, min: egui::Pos2, t: f32, on: f32, enabled: bool) {
     crate::c_controls::check(p, min, t, on, enabled);
-}
-
-pub fn paint_checkbox(p: &egui::Painter, r: Rect, on: bool, enabled: bool) {
-    paint_check_at(p, r.min, r.width().min(r.height()), on, enabled);
 }
 
 /// 16.5 pt square checkbox with its label 21 pt from its left edge.
@@ -429,17 +419,12 @@ pub fn help_x(ui: &Ui, title: &str, h: f32) -> f32 {
     crate::prefs_font::width(ui, title, h, false).floor() + 123.5
 }
 
-/// The "?" box (14 x 11.6 pt: rekordbox's 23 x 19 px hint image fitted into the 14 pt inside
-/// of its 20 pt button); its text is shown on hover. The image is rekordbox's own when it is
-/// installed; otherwise the same box is drawn.
+/// The "?" box (14 x 11.6 pt, as rekordbox fits its hint image into the 14 pt inside of its 20 pt
+/// button); its text is shown on hover.
 pub fn help_in(ui: &mut Ui, r: Rect, tip: &str) -> Response {
     let resp = crate::c_react::at(ui, r.expand(3.0), ui.id().with(("help", r.min.x as i32, r.min.y as i32)), Sense::hover());
-    if let Some((tex, _)) = crate::prefs_font::skin(ui.ctx(), "p3005_hint.png") {
-        crate::prefs_font::paint_skin(ui.painter(), &tex, r, if resp.hovered() { WHITE.c() } else { Color32::from_white_alpha(255) });
-    } else {
-        crate::c_controls::hint(ui.painter(), r);
-        ui.painter().write(pos2(r.center().x, r.center().y + 0.25), Align2::CENTER_CENTER, "?", inter_bold(9.0), gy(0x8C8C8C));
-    }
+    crate::c_controls::hint(ui.painter(), r);
+    ui.painter().write(pos2(r.center().x, r.center().y + 0.25), Align2::CENTER_CENTER, "?", inter_bold(9.0), gy(0x8C8C8C));
     resp.tip(tip)
 }
 

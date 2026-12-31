@@ -312,12 +312,9 @@ mod tests {
         r
     }
 
-    /// As it was: egui's window, with the cross in the colour that it has now.
+    /// As it was: egui's window.
     fn old(ctx: &Context, c: &Case, open: &mut bool) -> Option<Rect> {
-        ctx.all_styles_mut(|s| {
-            s.visuals.widgets.inactive.fg_stroke = Stroke::new(1.0_f32, crate::theme::DIM2.c());
-            s.visuals.window_highlight_topmost = false;
-        });
+        ctx.all_styles_mut(|s| s.visuals.window_highlight_topmost = false);
         let frame = Frame::window(&ctx.style()).fill(crate::theme::BG2.c()).stroke(Stroke::new(1.0_f32, crate::theme::WIN_EDGE)).inner_margin(c.margin).corner_radius(crate::theme::DIALOG_RADIUS);
         let title = RichText::new(c.title.unwrap_or("none")).font(crate::ui_kit::inter_bold(13.0)).color(Color32::from_rgb(0xB3, 0xB3, 0xB4));
         let w = egui::Window::new(title).collapsible(false).resizable(false).title_bar(c.title.is_some()).frame(frame).anchor(Align2::CENTER_CENTER, vec2(0.0, -c.above));

@@ -133,8 +133,9 @@ extern "C" fn react(data: *mut c_void, id: u32, a: Area, senses: u32) -> Use {
         has_at: at.is_some(),
         at: at.map_or(Point { x: 0.0, y: 0.0 }, |p| Point { x: p.x, y: p.y }),
         moved: Point { x: moved.x, y: moved.y },
-        hover: if sense.senses_drag() { crate::ui_feel::hot(&r) } else if ease { crate::ui_feel::hover(&r) } else { 0.0 },
-        press: if ease { crate::ui_feel::press(&r) } else { 0.0 },
+        // (Also asked for when it cannot be used, or it would show how it was before that once it can be again.)
+        hover: if sense.senses_drag() { crate::ui_feel::hot(&r) } else { crate::ui_feel::hover_if(&r, ease) },
+        press: crate::ui_feel::press_if(&r, ease),
         active: if ease { crate::ui_feel::active(&r) } else { 0.0 },
     };
     h.controls.push((id, r));

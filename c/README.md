@@ -102,6 +102,8 @@ computer, and recovering a change that was cut short. `c_tags.rs` reads the tags
 | `ui/edit_wave.[ch]` | What belongs to the two waveforms of EDIT mode, and its zoom |
 | `ui/dialog.[ch]`, `ui/sheet.[ch]` | The window of a dialog: its title, its cross, its edges to pull; and the sheet with a shadow that dialogs, lists and tips are on |
 | `ui/automix_settings.[ch]` | The settings of Automix |
+| `ui/prefs_side.[ch]` | Preferences around its page: the pages with their signs, the place to search, and the tabs |
+| `ui/prefs_parts.[ch]` | What only some pages of Preferences have: the two lists of categories or ways to sort, the commands with their keys, a knob, and small pictures |
 | `ui/filter.[ch]` | The stars and the colours of the filter over the list of tracks |
 | `ui/tree.[ch]` | The rows of the trees of the browser: playlists, devices, histories, folders, samples |
 | `ui/loops.[ch]` | the buttons for a loop, for that row and for the strip of a single player |

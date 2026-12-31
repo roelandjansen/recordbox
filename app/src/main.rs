@@ -74,6 +74,7 @@ mod c_wave_marks;
 mod c_wave_strip;
 mod c_automix_settings;
 mod c_dialog;
+mod c_prefs;
 mod c_filter;
 mod c_edit;
 mod c_wave_view;

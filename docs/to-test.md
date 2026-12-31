@@ -58,6 +58,7 @@ What works moves to the second list.
 | The enlarged waveforms | With sound: drag it while it plays and while it stands still, in all layouts; drag a hot cue by its letter and a memory cue by its triangle, and Escape while dragging; loop adjust; the wheel, with Ctrl too; "Click on the waveform for PLAY and CUE"; phrases and vocals on them (Preferences > View) | in C |
 | EDIT mode | With sound: play, the loop, a row of the palette; drag a track from the list and one with real artwork; select by dragging, move the ruler, the wheel sideways; drag a range to the palette and back; rename a row; the pads and their second tab; save, open and render; close the browser and the palette | in C |
 | Dialogs | Move them, pull their edges and corners, close with the cross, Enter and Escape; with a real stick: Property, Sync Manager, delete a track, import, the question to synchronize; a Hot Cue Bank List; tips and lists in a dialog; Automix settings; the filter (Alt+F) |
+| Preferences | Every page and tab; the search; the lists of categories and of ways to sort (DJ System); change a key, and Copy, Rename, Export and Import of a mapping (Keyboard); in Light too |
 | Foot of the window while something runs | Analyse or export: the text, and "Stop Analyzing" or "Stop Exporting" | footer in C |
 | Input methods | Type accents, and Chinese or Japanese if installed, in a search field, on Wayland | fields in C |
 | Files from the file manager | Drop music files on the browser | SDL windows |

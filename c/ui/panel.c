@@ -205,3 +205,26 @@ bool panel_slide(struct panel *p, uint32_t id, struct rect area, float from, flo
 {
 	return p->host.slide(p->host.data, id, area, from, to, across, value);
 }
+
+static struct label_style label_of(const struct panel *p, bool bold, float height, struct color color)
+{
+	return (struct label_style){ .family = p->families[bold ? PANEL_FONT_BOLD : PANEL_FONT], .height = height, .bold = bold, .color = color };
+}
+
+struct point panel_label_size(struct panel *p, bool bold, float height, const char *s, size_t length)
+{
+	const struct label_style style = label_of(p, bold, height, COLOR_NONE);
+
+	return label_extent(p->text, p->scale, &style, s, length);
+}
+
+struct rect panel_label(struct panel *p, bool bold, float height, struct color color, struct rect box, enum label_place place, const char *s, size_t length)
+{
+	const struct label_style style = label_of(p, bold, height, color);
+	const struct paint paint = begin(p, PANEL_LETTERS);
+	const struct rect area = label_draw(p->text, &paint, &style, box, place, s, length);
+
+	if (p->host.wrote)
+		p->host.wrote(p->host.data, area, color, s, length);
+	return area;
+}
