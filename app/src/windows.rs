@@ -276,7 +276,7 @@ impl Shared {
         self.freed.extend(delta.free);
     }
 
-    fn draw(&mut self, ctx: &egui::Context, i: usize, prims: &[egui::ClippedPrimitive], scale: f32) {
+    fn draw(&mut self, ctx: &egui::Context, i: usize, shapes: &[epaint::ClippedShape], scale: f32) {
         let w = &mut self.windows[i];
         let info = info(w.win);
         // SAFETY: the window is open, and the lengths are those of the lists.
@@ -284,9 +284,8 @@ impl Shared {
             if !win_draw_begin(w.win) {
                 return;
             }
-            for p in prims {
-                let epaint::Primitive::Mesh(m) = &p.primitive else { continue };
-                win_draw_mesh(w.win, &pixels(p.clip_rect, scale), number(m.texture_id), m.vertices.as_ptr(), m.vertices.len(), m.indices.as_ptr(), m.indices.len(), scale);
+            for s in shapes {
+                draw_shape(w.win, &pixels(s.clip_rect, scale), &s.shape, scale);
             }
             for user_data in std::mem::take(&mut w.shots) {
                 let mut image = egui::ColorImage::new([info.w as usize, info.h as usize], egui::Color32::BLACK);
@@ -484,6 +483,26 @@ fn place_name(id: ViewportId) -> &'static str {
     }
 }
 
+// ------------------------------------------------------------------ shapes
+
+/// Everything that shows is triangles already, made by the C library. What egui adds itself has no colour.
+///
+/// # Safety
+/// The window is open, and being drawn.
+unsafe fn draw_shape(w: *mut Win, clip: &Area, shape: &epaint::Shape, scale: f32) {
+    match shape {
+        epaint::Shape::Mesh(m) => {
+            win_draw_mesh(w, clip, number(m.texture_id), m.vertices.as_ptr(), m.vertices.len(), m.indices.as_ptr(), m.indices.len(), scale);
+        }
+        epaint::Shape::Vec(all) => all.iter().for_each(|s| draw_shape(w, clip, s, scale)),
+        s if s.visual_bounding_rect().is_positive() => {
+            static TOLD: std::sync::Once = std::sync::Once::new();
+            TOLD.call_once(|| eprintln!("recordbox: a shape that is not drawn: {s:?}"));
+        }
+        _ => {}
+    }
+}
+
 // ------------------------------------------------------------------ one picture
 
 /// Works out and draws window `i`. `ui` runs without the shared state being held, as it may show more windows.
@@ -491,13 +510,12 @@ fn place_name(id: ViewportId) -> &'static str {
 fn picture(shared: &RefCell<Shared>, ctx: &egui::Context, i: usize, raw: egui::RawInput, ui: impl FnMut(&egui::Context)) -> ViewportIdMap<egui::ViewportOutput> {
     let viewport = raw.viewport_id;
     let out = ctx.run(raw, ui);
-    let prims = ctx.tessellate(out.shapes, out.pixels_per_point);
     let mut s = shared.borrow_mut();
     // (Closing a window may have moved this one on the list.)
     let i = s.index(viewport).unwrap_or(i);
     s.output(ctx, i, out.platform_output);
     s.textures(out.textures_delta);
-    s.draw(ctx, i, &prims, out.pixels_per_point);
+    s.draw(ctx, i, &out.shapes, out.pixels_per_point);
     out.viewport_output
 }
 

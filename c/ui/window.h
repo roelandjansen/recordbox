@@ -168,7 +168,7 @@ bool win_picture_change(uint64_t id, const struct win_rect *part, const uint8_t 
 void win_picture_free(uint64_t id);
 
 //
-// Drawing: begin, meshes from back to front, end.
+// Drawing: begin, meshes from back to front, end. What can go to the graphics card together does.
 //
 
 // Black. False when nothing can be drawn now.

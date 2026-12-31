@@ -1,7 +1,7 @@
 //! Loose shapes and the small signs of the browser, drawn by the C library (c/ui/paint.h, c/ui/signs.h).
 
 use crate::c_controls::{area, with_mesh, Area, Paint, Point};
-use egui::{Color32, Painter, Pos2, Rect, Shape, TextureId, Ui};
+use egui::{Color32, Grid, Painter, Pos2, Rect, Shape, TextureId, Ui, Vec2};
 
 extern "C" {
     fn paint_rect(p: *const Paint, r: Area, radius: f32, fill: Color32);
@@ -85,6 +85,35 @@ pub fn on_ground(ui: &mut Ui, color: Color32, show: impl FnOnce(&mut Ui)) {
     let r = ui.scope(show).response.rect;
     let mesh = with_mesh(ui.ctx().pixels_per_point(), |p| unsafe { paint_rect(&p, area(r), 0.0, color) }).0;
     ui.painter().set(ground, Shape::mesh(mesh));
+}
+
+/// Where the rows of a grid end.
+pub struct Rows(Vec<f32>);
+
+impl Rows {
+    /// Instead of `end_row` of the grid.
+    pub fn end(&mut self, ui: &mut Ui) {
+        ui.end_row();
+        self.0.push(ui.cursor().min.y);
+    }
+}
+
+/// Shows a grid with every other row on a ground of its own.
+pub fn striped(ui: &mut Ui, grid: Grid, spacing: Vec2, show: impl FnOnce(&mut Ui, &mut Rows)) {
+    let ground = ui.painter().add(Shape::Noop);
+    let mut rows = Rows(Vec::new());
+    let r = grid.spacing(spacing).show(ui, |ui| {
+        rows.0.push(ui.cursor().min.y);
+        show(ui, &mut rows);
+    });
+    let (r, color) = (r.response.rect, ui.visuals().faint_bg_color);
+    let mesh = with_mesh(ui.ctx().pixels_per_point(), |p| {
+        for y in rows.0.windows(2).skip(1).step_by(2) {
+            let row = Rect::from_x_y_ranges(r.min.x - 2.0..=r.max.x + 2.0, y[0] - spacing.y / 2.0..=y[1] - spacing.y / 2.0);
+            unsafe { paint_rect(&p, area(row), 2.0, color) };
+        }
+    });
+    ui.painter().set(ground, Shape::mesh(mesh.0));
 }
 
 pub fn fold(p: &Painter, r: Rect, color: Color32) {
@@ -225,6 +254,28 @@ mod tests {
                 let two = (color(), color());
                 (two.0, two.1, rng.gen_range(0..5) as f32, [1.0, 1.2, 1.5, 2.0][rng.gen_range(0..4)], rng.gen_range(0..3), std::array::from_fn(|_| rng.gen_range(0..32) as f32 / 4.0))
             }, old_signs, new_signs);
+        }
+    }
+
+    #[test]
+    fn stripes_as_before() {
+        let cells = |s: &(Vec<[f32; 3]>, Vec2), ui: &mut Ui, row: usize| s.0[row].iter().for_each(|w| drop(ui.allocate_exact_size(vec2(*w, 10.0 + w / 3.0), egui::Sense::hover())));
+        for seed in 0..60 {
+            // (egui takes the sizes of the picture before, so they stay the same here.)
+            let mut rng = <rand::rngs::StdRng as rand::SeedableRng>::seed_from_u64(1000 + seed);
+            let rows: Vec<[f32; 3]> = (0..rng.gen_range(2..9)).map(|_| std::array::from_fn(|_| rng.gen_range(4..60) as f32)).collect();
+            let look = (rows, vec2(rng.gen_range(0..20) as f32, rng.gen_range(0..8) as f32));
+            let grid = || Grid::new("grid").num_columns(3);
+            let within = |ui: &mut Ui, r: Rect, show: &dyn Fn(&mut Ui)| drop(ui.allocate_new_ui(egui::UiBuilder::new().max_rect(r), |ui| show(ui)));
+            compare(seed, vec2(300.0, 300.0), &[vec2(20.0, 20.0)], |_| look.clone(), |s, ui, r| within(ui, r, &|ui| {
+                grid().spacing(s.1).striped(true).show(ui, |ui| (0..s.0.len()).for_each(|i| {
+                    cells(s, ui, i);
+                    ui.end_row();
+                }));
+            }), |s, ui, r| within(ui, r, &|ui| striped(ui, grid(), s.1, |ui, rows| (0..s.0.len()).for_each(|i| {
+                cells(s, ui, i);
+                rows.end(ui);
+            }))));
         }
     }
 }
