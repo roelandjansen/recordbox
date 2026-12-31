@@ -972,7 +972,7 @@ pub fn tree(app: &mut App, ui: &mut Ui) {
     if !open {
         return;
     }
-    egui::ScrollArea::vertical().id_salt("rec_tree").auto_shrink([false, false]).show(ui, |ui| {
+    crate::c_area::ScrollArea::vertical().id_salt("rec_tree").auto_shrink([false, false]).show(ui, |ui| {
         for artist in listing(ui, &root) {
             let aps = artist.to_string_lossy().to_string();
             let key = egui::Id::new(("rec_open", aps.clone()));

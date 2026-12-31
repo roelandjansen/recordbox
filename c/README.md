@@ -97,6 +97,7 @@ computer, and recovering a change that was cut short. `c_tags.rs` reads the tags
 | `ui/track_row.[ch]` | A row of the list of tracks and of the duplicates: texts, status, artwork, stars, colour |
 | `ui/browse.[ch]` | The column browser: genres, artists and albums |
 | `ui/scroll.[ch]` | The scroll bar of the list of tracks |
+| `ui/area.[ch]` | How lists and pages are scrolled: the wheel, dragging, going to a row, and their bar |
 | `ui/wave_view.[ch]` | What belongs to an enlarged waveform: beats, loops, cues, phrases, vocals |
 | `ui/edit_panel.[ch]` | EDIT mode without its waveforms: the bar of the project, the track, the pads, the palette |
 | `ui/edit_wave.[ch]` | What belongs to the two waveforms of EDIT mode, and its zoom |

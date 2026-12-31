@@ -4,7 +4,8 @@
 use crate::app::App;
 use crate::c_controls::{area, Area};
 use crate::c_panel::{show_in, Pictures, RawPanel};
-use eframe::egui::{pos2, vec2, Rect, ScrollArea, Sense, Ui, UiBuilder, Vec2};
+use crate::c_area::ScrollArea;
+use eframe::egui::{pos2, vec2, Rect, Sense, Ui, UiBuilder, Vec2};
 
 #[cfg(test)]
 mod old;

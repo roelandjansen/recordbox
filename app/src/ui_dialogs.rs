@@ -315,7 +315,7 @@ fn export_window(app: &mut App, ctx: &Context) {
             }
             if !rep.skipped.is_empty() {
                 ui.put_text(Label::new(format!("{} track(s) were not exported:", rep.skipped.len())).color(CAUTION_TX));
-                egui::ScrollArea::vertical().id_salt("export_skipped").max_height(140.0).show(ui, |ui| {
+                crate::c_area::ScrollArea::vertical().id_salt("export_skipped").max_height(140.0).show(ui, |ui| {
                     for s in &rep.skipped {
                         ui.put_text(Label::new(s).size(11.0));
                     }
@@ -372,7 +372,7 @@ fn export_window(app: &mut App, ctx: &Context) {
             }
         });
         ui.put_text(Label::new("Playlists to export").font(kit::inter_bold(13.0)).color(WHITE));
-        egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
+        crate::c_area::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
             fn rows(app: &mut App, ui: &mut Ui, parent: i64, depth: usize) {
                 let kids: Vec<PlaylistNode> = app.nodes.iter().filter(|n| n.parent == parent).cloned().collect();
                 for n in kids {
@@ -514,7 +514,7 @@ fn confirm_windows(app: &mut App, ctx: &Context) {
             kit::apply_style(ui);
             ui.put_text(format!("{} file(s) on {name} ({:.1} MB) are not used by any track in its library.", files.len(), total as f64 / 1e6));
             ui.put_text(Label::new("They were left by deleted playlists, other programs or copies made by hand. Deleting them cannot be undone.").size(11.0).color(DIM));
-            egui::ScrollArea::vertical().max_height(240.0).show(ui, |ui| {
+            crate::c_area::ScrollArea::vertical().max_height(240.0).show(ui, |ui| {
                 for (p, sz) in files.iter().take(500) {
                     let rel = p.strip_prefix(&root).map(|r| r.to_string_lossy().to_string()).unwrap_or_default();
                     ui.put_text(Label::new(format!("{rel}  ({:.1} MB)", *sz as f64 / 1e6)).size(11.0));
@@ -571,7 +571,7 @@ fn confirm_windows(app: &mut App, ctx: &Context) {
                     picked.clear();
                 }
             });
-            egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
+            crate::c_area::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
                 let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
                 for (id, title, artist, path, at) in &list {
                     ui.horizontal(|ui| {
@@ -632,7 +632,7 @@ fn confirm_windows(app: &mut App, ctx: &Context) {
             ui.put_text(format!("{} track(s) on {} have cues that were changed after the last export from recordbox.", pe.items.len(), pe.device));
             ui.put_text(Label::new("Importing replaces the track's hot cues and memory cues in recordbox with the ones on the device. The device is not changed.").size(11.0).color(DIM));
             ui.add_space(4.0);
-            egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
+            crate::c_area::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
                 for it in pe.items.iter_mut() {
                     ui.horizontal(|ui| {
                         ui.add(kit::Check(&mut it.pick));

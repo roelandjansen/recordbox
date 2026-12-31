@@ -431,9 +431,9 @@ fn prefs_body(app: &mut App, ui: &mut Ui, height: f32) {
     let no_reset = page == rb::DJ_SYSTEM && tabs[sub_tab] == "General" && !searching;
     let area = Rect::from_min_max(at(164.0, 38.0), at(WIN.x, height - if no_reset { 4.0 } else { 40.0 }));
     let mut content = ui.new_child(egui::UiBuilder::new().max_rect(area).layout(egui::Layout::top_down(egui::Align::Min)));
-    let mut scroll = egui::ScrollArea::vertical().id_salt(("prefs_scroll", page, sub_tab, searching)).max_height(area.height()).auto_shrink([false, false]);
+    let mut scroll = crate::c_area::ScrollArea::vertical().id_salt(("prefs_scroll", page, sub_tab, searching)).max_height(area.height()).auto_shrink([false, false]);
     if let Some(y) = shot_scroll().filter(|_| app.screenshot.is_some()) {
-        scroll = scroll.vertical_scroll_offset(y);
+        scroll = scroll.scroll_to(y);
     }
     scroll.show(&mut content, |ui| {
         ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
@@ -1025,7 +1025,7 @@ fn dual_list(app: &mut App, ui: &mut Ui, is_cat: bool) {
     ];
     for (n, r) in crate::c_prefs::order_lists(card).into_iter().enumerate() {
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(r).layout(egui::Layout::top_down(egui::Align::Min)));
-        egui::ScrollArea::vertical().id_salt((["dl_in", "dl_ac"][n], is_cat)).max_height(r.height()).auto_shrink([false, false]).show(&mut child, |ui| {
+        crate::c_area::ScrollArea::vertical().id_salt((["dl_in", "dl_ac"][n], is_cat)).max_height(r.height()).auto_shrink([false, false]).show(&mut child, |ui| {
             ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
             ui.add_space(1.0);
             let (r, _) = crate::c_react::space(ui, vec2(ui.available_width(), crate::c_prefs::NAME_HEIGHT * lists[n].len() as f32), egui::Sense::hover());
@@ -1292,7 +1292,7 @@ fn shortcuts_window(app: &mut App, ctx: &Context) {
     let mut open = true;
     Dialog::new("Keyboard Shortcuts").open(&mut open).size(vec2(520.0, 560.0)).sizes([96.0, 32.0]).show(ctx, |ui| {
         kit::apply_style(ui);
-        egui::ScrollArea::vertical().max_height(520.0).show(ui, |ui| {
+        crate::c_area::ScrollArea::vertical().max_height(520.0).show(ui, |ui| {
             for cat in ACTION_CATEGORIES {
                 ui.add_space(4.0);
                 ui.put_text(Label::new(cat).font(bold(14.0)).color(WHITE));

@@ -432,7 +432,7 @@ impl<'a> TextField<'a> {
                 // A little more than the line.
                 let cursor = Rect::from_min_max(pos2(view.cursor, view.at.y), pos2(view.cursor, view.at.y + size.y.max(line))).expand(1.5);
                 if moved {
-                    ui.scroll_to_rect(cursor + self.margin, None);
+                    crate::c_area::reveal(ui, cursor + self.margin);
                 }
                 if ctx.input(|i| i.focused) {
                     draw_cursor(ui, &painter, cursor, (time - touched) as f32);

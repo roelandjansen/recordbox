@@ -898,7 +898,7 @@ fn property_window(app: &mut App, ctx: &Context) {
             }
         });
         ui.line();
-        egui::ScrollArea::vertical().max_height(430.0).auto_shrink([false, false]).show(ui, |ui| {
+        crate::c_area::ScrollArea::vertical().max_height(430.0).auto_shrink([false, false]).show(ui, |ui| {
             if st.tab == 0 {
                 ui.horizontal(|ui| {
                     ui.put_text("Device Name");
@@ -978,7 +978,7 @@ fn sync_window(app: &mut App, ctx: &Context) {
                 st.cfg.all = false;
             }
         });
-        egui::ScrollArea::vertical().max_height(280.0).auto_shrink([false, false]).show(ui, |ui| {
+        crate::c_area::ScrollArea::vertical().max_height(280.0).auto_shrink([false, false]).show(ui, |ui| {
             fn rows(app: &App, ui: &mut Ui, cfg: &mut SyncConfig, parent: i64, depth: usize, inherited: bool) {
                 let kids: Vec<PlaylistNode> = app.nodes.iter().filter(|n| n.parent == parent).cloned().collect();
                 for n in kids {

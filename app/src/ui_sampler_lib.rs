@@ -67,7 +67,7 @@ pub fn tree(app: &mut App, ui: &mut Ui, _drop: &mut Vec<(Rect, i64)>) {
     let released = ui.input(|i| i.pointer.any_released());
     let ptr = ui.ctx().pointer_latest_pos();
     ui.add_space(2.0);
-    egui::ScrollArea::vertical().id_salt("sampler_tree").auto_shrink([false, false]).show(ui, |ui| {
+    crate::c_area::ScrollArea::vertical().id_salt("sampler_tree").auto_shrink([false, false]).show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
         let open = !app.mixx.lib.root_closed;
         let root = tree_row(ui, 0, "Sampler", None, false, if open { TreeIcon::Open } else { TreeIcon::Closed }, 15.0);

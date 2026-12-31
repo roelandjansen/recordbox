@@ -4,7 +4,8 @@
 use crate::c_controls::{self, Area, Face, Faces, Point};
 use crate::c_react;
 use crate::c_text::{Item, Line, Texts};
-use eframe::egui::{self, style::WidgetVisuals, vec2, AboveOrBelow, Align, Align2, Color32, Context, FontId, Id, Key, Layout, Order, Response, ScrollArea, Sense, TextStyle, TextWrapMode, Ui, UiKind, Vec2, WidgetInfo, WidgetType};
+use crate::c_area::ScrollArea;
+use eframe::egui::{self, style::WidgetVisuals, vec2, AboveOrBelow, Align, Align2, Color32, Context, FontId, Id, Key, Layout, Order, Response, Sense, TextStyle, TextWrapMode, Ui, UiKind, Vec2, WidgetInfo, WidgetType};
 use std::cell::Cell;
 
 #[repr(C)]

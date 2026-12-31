@@ -5,7 +5,8 @@ use crate::app::App;
 use crate::c_controls::Area;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::ui_browser::{list_font, ROW_H};
-use eframe::egui::{vec2, Id, Rect, ScrollArea, Sense, Ui, UiBuilder, Vec2};
+use crate::c_area::ScrollArea;
+use eframe::egui::{vec2, Id, Rect, Sense, Ui, UiBuilder, Vec2};
 use std::ops::Range;
 
 #[cfg(test)]
