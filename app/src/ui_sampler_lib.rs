@@ -78,10 +78,10 @@ pub fn tree(app: &mut App, ui: &mut Ui, _drop: &mut Vec<(Rect, i64)>) {
         root.right_menu(|ui| {
             if ui.item("Create New Sampler List").clicked() {
                 app.smplib_create(0);
-                ui.close_menu();
+                ui.close_menus();
             }
             if ui.item("Import Sampler Plus Pack").clicked() {
-                ui.close_menu();
+                ui.close_menus();
                 import_pack_dialog(app);
             }
         });
@@ -98,7 +98,7 @@ pub fn tree(app: &mut App, ui: &mut Ui, _drop: &mut Vec<(Rect, i64)>) {
             r.right_menu(|ui| {
                 if ui.item("Load the top 16 tracks into the current sampler bank").clicked() {
                     app.smplib_load_top16(id);
-                    ui.close_menu();
+                    ui.close_menus();
                 }
             });
         }
@@ -164,20 +164,20 @@ fn list_rows(app: &mut App, ui: &mut Ui, parent: i64, depth: usize, map: &mut Ve
         r.right_menu(|ui| {
             if ui.item("Load the top 16 tracks into the current sampler bank").clicked() {
                 app.smplib_load_top16(l.id);
-                ui.close_menu();
+                ui.close_menus();
             }
             ui.line();
             if ui.item("Create New Sampler List").clicked() {
                 app.smplib_create(if folder { l.id } else { l.parent });
-                ui.close_menu();
+                ui.close_menus();
             }
             if ui.item("Rename").clicked() {
                 app.mixx.lib.rename = Some((l.id, l.name.clone()));
-                ui.close_menu();
+                ui.close_menus();
             }
             if ui.item("Delete Sampler List").clicked() {
                 app.mixx.lib.ask_delete = Some(l.id);
-                ui.close_menu();
+                ui.close_menus();
             }
         });
         if folder && open {
@@ -328,7 +328,7 @@ pub fn list(app: &mut App, ui: &mut Ui, id: i64) {
                     for k in 0..app.sampler_pads() {
                         if ui.item(format!("{}", k + 1)).clicked() {
                             load = Some((ri, bank * 16 + k));
-                            ui.close_menu();
+                            ui.close_menus();
                         }
                     }
                 });
@@ -337,18 +337,18 @@ pub fn list(app: &mut App, ui: &mut Ui, id: i64) {
                         for (m, name) in [(MODE_ONESHOT, "Oneshot Sample"), (MODE_LOOP, "Loop Sample"), (MODE_NORMAL, "Normal Track")] {
                             if ui.item_on(s.mode == m, name).clicked() {
                                 set_type = Some(m);
-                                ui.close_menu();
+                                ui.close_menus();
                             }
                         }
                     });
                 }
                 if is_list && ui.item("Remove from Sampler List").clicked() {
                     remove = true;
-                    ui.close_menu();
+                    ui.close_menus();
                 }
                 if ui.item("Show in Folder").clicked() {
                     crate::desktop::show_in_folder(&s.path);
-                    ui.close_menu();
+                    ui.close_menus();
                 }
             });
         }
@@ -388,7 +388,7 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
             if ui.item(&l.name).clicked() {
                 let samples = app.smplib_samples_for_tracks(sel);
                 app.smplib_add(l.id, samples, false);
-                ui.close_menu();
+                ui.close_menus();
             }
         }
         ui.line();
@@ -397,7 +397,7 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
             app.mixx.lib.rename = None;
             let samples = app.smplib_samples_for_tracks(sel);
             app.smplib_add(id, samples, true);
-            ui.close_menu();
+            ui.close_menus();
         }
     });
 }

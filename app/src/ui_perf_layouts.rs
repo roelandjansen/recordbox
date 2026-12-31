@@ -16,7 +16,9 @@ use crate::c_draw::Draw;
 use crate::model::*;
 use crate::theme::*;
 use eframe::egui;
-use egui::{pos2, vec2, Color32, FontId, Painter, Pos2, Rect, Ui};
+use egui::{pos2, vec2, Color32, Painter, Pos2, Rect, Ui};
+#[cfg(test)]
+use egui::FontId;
 use serde::{Deserialize, Serialize};
 use std::cell::Cell;
 
@@ -459,11 +461,13 @@ pub(crate) fn with_dk<R>(d: Dk, f: impl FnOnce() -> R) -> R {
     r
 }
 
+#[cfg(test)]
 /// JUCE font heights are ascent + descent; Arial's is 1.1172 em.
 pub(crate) fn juce(h: f32) -> f32 {
     h / 1.1172
 }
 
+#[cfg(test)]
 /// Arial regular at a JUCE font height.
 pub(crate) fn arial(h: f32) -> FontId {
     FontId::new(juce(h), egui::FontFamily::Name("arial".into()))

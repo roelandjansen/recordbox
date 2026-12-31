@@ -189,14 +189,14 @@ pub fn pane(app: &mut App, ui: &mut Ui, list: Rect) -> Rect {
                 for d in 0..2usize {
                     if ui.item(format!("Load to Deck {}", d + 1)).clicked() {
                         load = Some((ri, d));
-                        ui.close_menu();
+                        ui.close_menus();
                     }
                 }
                 ui.line();
                 if ui.item("Delete tracks from the playlist").clicked() {
                     let s = &app.mixx.automix.selected;
                     remove = Some(if s.contains(&ri) { s.iter().copied().collect() } else { vec![ri] });
-                    ui.close_menu();
+                    ui.close_menus();
                 }
             });
         }
@@ -262,7 +262,7 @@ pub fn node_menu(app: &mut App, ui: &mut Ui, node: i64) {
     }
     if ui.item("Select as Automix playlist").clicked() {
         select_as_automix(app, node);
-        ui.close_menu();
+        ui.close_menus();
     }
 }
 
@@ -274,7 +274,7 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
     }
     if ui.item("Add tracks to Automix playlist").clicked() {
         app.automix_add(sel);
-        ui.close_menu();
+        ui.close_menus();
     }
 }
 

@@ -341,7 +341,7 @@ type States = std::collections::HashMap<&'static str, (bool, bool)>;
 fn menu(app: &App, ui: &mut Ui, key: &str, lay: &[(&'static str, Vec<It>)], st: &States, chosen: &mut Option<String>) {
     let mut pick = |ui: &mut Ui, id: String| {
         *chosen = Some(id);
-        ui.close_menu();
+        ui.close_menus();
     };
     // The menus filled in from the library, the devices and the editor's recent projects.
     match key {
@@ -388,7 +388,7 @@ fn menu(app: &App, ui: &mut Ui, key: &str, lay: &[(&'static str, Vec<It>)], st: 
                 let text = if ticked { format!("✔ {label}") } else { label.to_string() };
                 if ui.item_key(enabled, text, key_label(app, id).unwrap_or_default()).clicked() {
                     *chosen = Some(id.to_string());
-                    ui.close_menu();
+                    ui.close_menus();
                 }
             }
         }

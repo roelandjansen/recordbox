@@ -114,7 +114,8 @@ pub fn frame(app: &mut App, ctx: &egui::Context) -> bool {
             close = true;
             return;
         }
-        egui::CentralPanel::default().frame(egui::Frame::default().fill(crate::theme::BG.c())).show(vctx, |ui| {
+        egui::CentralPanel::default().frame(egui::Frame::NONE).show(vctx, |ui| {
+            crate::c_draw::ground(ui, crate::theme::BG.c());
             crate::ui_browser::browser(app, ui);
         });
         crate::ui_feel::viewport_end(vctx);

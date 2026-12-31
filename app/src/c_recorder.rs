@@ -6,7 +6,9 @@ use crate::c_menu::Items;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::c_tip::Tips;
 use crate::recorder as rec;
-use eframe::egui::{Color32, Rect, Ui};
+#[cfg(test)]
+use eframe::egui::Color32;
+use eframe::egui::{Rect, Ui};
 
 const SOURCE: u32 = 1;
 
@@ -34,9 +36,11 @@ struct Use {
 
 extern "C" {
     fn recorder_show(p: *mut RawPanel, r: Area, rec: *const Recorder) -> Use;
+    #[cfg(test)]
     fn recorder_segment(n: u32) -> Color32;
 }
 
+#[cfg(test)]
 /// The colour of a segment of the level indicator, from 0 to 87.
 pub fn segment_color(n: usize) -> Color32 {
     // SAFETY: it only calculates.

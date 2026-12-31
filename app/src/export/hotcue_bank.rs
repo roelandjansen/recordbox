@@ -155,7 +155,7 @@ pub fn hot_cue_bank_tree(app: &mut App, ui: &mut Ui) {
             let id = b.create();
             save(app, &b);
             app.device_ui.banks.open = Some(id);
-            ui.close_menu();
+            ui.close_menus();
         }
     });
     for b in &banks.0 {
@@ -168,16 +168,16 @@ pub fn hot_cue_bank_tree(app: &mut App, ui: &mut Ui) {
         row.right_menu(|ui| {
             if ui.item("Export Hot Cue Bank List").clicked() {
                 app.toast_err(EXPORT_NOT_KNOWN);
-                ui.close_menu();
+                ui.close_menus();
             }
             if ui.item("Rename").clicked() {
                 app.device_ui.banks.rename = Some((id, name.clone()));
                 app.device_ui.banks.open = Some(id);
-                ui.close_menu();
+                ui.close_menus();
             }
             if ui.item("Delete Hot Cue Bank List").clicked() {
                 app.device_ui.banks.confirm_delete = Some(id);
-                ui.close_menu();
+                ui.close_menus();
             }
         });
     }
@@ -278,7 +278,7 @@ pub fn windows(app: &mut App, ctx: &Context) {
                                     if let Some(t) = &source {
                                         changed |= banks.set_slot(id, i, t, c);
                                     }
-                                    ui.close_menu();
+                                    ui.close_menus();
                                 }
                             }
                         })

@@ -1,7 +1,7 @@
 //! Loose shapes and the small signs of the browser, drawn by the C library (c/ui/paint.h, c/ui/signs.h).
 
 use crate::c_controls::{area, with_mesh, Area, Paint, Point};
-use eframe::egui::{Color32, Painter, Pos2, Rect, Shape, TextureId};
+use eframe::egui::{Color32, Painter, Pos2, Rect, Shape, TextureId, Ui};
 
 extern "C" {
     fn paint_rect(p: *const Paint, r: Area, radius: f32, fill: Color32);
@@ -72,6 +72,19 @@ impl Draw for Painter {
         mesh.texture_id = id;
         self.add(Shape::mesh(mesh));
     }
+}
+
+/// The ground of a whole panel.
+pub fn ground(ui: &Ui, color: Color32) {
+    ui.painter().fill(ui.max_rect(), 0.0, color);
+}
+
+/// A ground as large as what `show` puts on it.
+pub fn on_ground(ui: &mut Ui, color: Color32, show: impl FnOnce(&mut Ui)) {
+    let ground = ui.painter().add(Shape::Noop);
+    let r = ui.scope(show).response.rect;
+    let mesh = with_mesh(ui.ctx().pixels_per_point(), |p| unsafe { paint_rect(&p, area(r), 0.0, color) }).0;
+    ui.painter().set(ground, Shape::mesh(mesh));
 }
 
 pub fn fold(p: &Painter, r: Rect, color: Color32) {

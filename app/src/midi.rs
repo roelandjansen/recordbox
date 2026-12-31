@@ -2047,6 +2047,7 @@ impl Hub {
         true
     }
 
+    #[cfg(test)]
     /// A pad is being held on deck `n` by a controller.
     pub fn pad_held(&self, n: usize) -> bool {
         self.pads_down[n.min(3)].load(Relaxed) != 0 || !f64::from_bits(self.hot_preview[n.min(3)].load(Relaxed)).is_nan()
@@ -2571,6 +2572,7 @@ impl Default for MidiState {
 }
 
 impl MidiState {
+    #[cfg(test)]
     /// A controller holds a pad of deck `n` (0 = deck 1).
     pub fn pad_held(&self, n: u8) -> bool {
         self.hub.as_ref().map(|h| h.pad_held(n as usize)).unwrap_or(false)

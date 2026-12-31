@@ -82,7 +82,7 @@ pub fn menu(app: &mut App, ui: &mut egui::Ui, id: i64) {
     match app.playlist_art(id) {
         None => {
             if ui.item("Add Artwork").clicked() {
-                ui.close_menu();
+                ui.close_menus();
                 app.playlist_art_choose(id);
             }
         }
@@ -99,11 +99,11 @@ pub fn menu(app: &mut App, ui: &mut egui::Ui, id: i64) {
                 crate::c_draw::Draw::picture(ui.painter(), tex.id(), img, egui::Color32::WHITE);
             }
             if ui.item("Change Artwork").clicked() {
-                ui.close_menu();
+                ui.close_menus();
                 app.playlist_art_choose(id);
             }
             if ui.item("Delete Artwork").clicked() {
-                ui.close_menu();
+                ui.close_menus();
                 app.playlist_art_delete(id);
             }
         }

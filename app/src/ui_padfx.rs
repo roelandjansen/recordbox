@@ -596,7 +596,7 @@ pub(crate) fn edit_menu(app: &mut App, ui: &mut Ui, d: usize, idx: u8) {
             for fx in list.iter() {
                 if ui.item_on(cur.fx == *fx, NAMES[*fx as usize]).clicked() {
                     next = Pad::of(*fx);
-                    ui.close_menu();
+                    ui.close_menus();
                 }
             }
         });

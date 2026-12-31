@@ -16,6 +16,7 @@ pub const PALETTE_MAX: usize = 100;
 /// Zoom steps of the enlarged waveform, index 1..=15 (index 0 unused), and the reset step.
 pub const ZOOM_TABLE: [u32; 16] = [0, 1, 2, 3, 4, 8, 16, 24, 32, 40, 48, 56, 112, 224, 448, 896];
 pub const ZOOM_DEFAULT: usize = 5;
+#[cfg(test)]
 pub const BEAT_SELECT: [u32; 8] = [1, 2, 4, 8, 16, 32, 64, 128];
 pub const BPM_MIN: f64 = 40.0;
 pub const BPM_MAX: f64 = 499.0;

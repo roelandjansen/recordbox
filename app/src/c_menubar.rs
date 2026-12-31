@@ -42,7 +42,7 @@ mod tests {
             let name = format!("{} {i}", NAMES[n]);
             if ui.item(&name).clicked() {
                 chosen.push(name);
-                ui.close_menu();
+                ui.close_menus();
             }
         }
     }

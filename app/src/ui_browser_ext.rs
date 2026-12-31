@@ -145,16 +145,16 @@ pub fn mytag_panel(app: &mut App, ui: &mut Ui, r: Rect) {
             hresp.right_menu(|ui| {
                 if ui.item("Create a new My Tag.").clicked() {
                     app.dialogs.new_tag = Some((cc.id, String::new()));
-                    ui.close_menu();
+                    ui.close_menus();
                 }
                 if ui.item("Rename").clicked() {
                     app.dialogs.rename_tag = Some((cc.id, cc.name.clone()));
-                    ui.close_menu();
+                    ui.close_menus();
                 }
                 if ui.item("Delete").clicked() {
                     let _ = app.db.delete_mytag(cc.id);
                     app.reload_tags();
-                    ui.close_menu();
+                    ui.close_menus();
                 }
                 ui.line();
                 panel_menu(app, ui);
@@ -224,16 +224,16 @@ pub fn mytag_panel(app: &mut App, ui: &mut Ui, r: Rect) {
                             app.filter_tags.remove(&t2.id);
                         }
                         app.list_dirty = true;
-                        ui.close_menu();
+                        ui.close_menus();
                     }
                     if ui.item("Rename").clicked() {
                         app.dialogs.rename_tag = Some((t2.id, t2.name.clone()));
-                        ui.close_menu();
+                        ui.close_menus();
                     }
                     if ui.item("Delete").clicked() {
                         let _ = app.db.delete_mytag(t2.id);
                         app.reload_tags();
-                        ui.close_menu();
+                        ui.close_menus();
                     }
                     ui.line();
                     panel_menu(app, ui);
@@ -263,7 +263,7 @@ fn panel_menu(app: &mut App, ui: &mut Ui) {
         let id = app.db.add_mytag(0, "Untitled Column").unwrap_or(0);
         app.reload_tags();
         app.dialogs.rename_tag = Some((id, "Untitled Column".into()));
-        ui.close_menu();
+        ui.close_menus();
     }
     let sel: Vec<i64> = app.list.iter().copied().filter(|t| app.selected.contains(t)).collect();
     if ui.item_if(!sel.is_empty(), "Add \"My Tag\" to the \"Comments\"").clicked() {
@@ -280,12 +280,12 @@ fn panel_menu(app: &mut App, ui: &mut Ui) {
             }
             app.save_track(*id);
         }
-        ui.close_menu();
+        ui.close_menus();
     }
     if ui.item_if(!app.filter_tags.is_empty(), "Show all tracks (clear the My Tag filter)").clicked() {
         app.filter_tags.clear();
         app.list_dirty = true;
-        ui.close_menu();
+        ui.close_menus();
     }
 }
 
@@ -319,7 +319,7 @@ fn target_menu(app: &mut App, ui: &mut Ui, which: usize) {
         }
         app.ext.panel_cache[which] = None;
         app.save_prefs();
-        ui.close_menu();
+        ui.close_menus();
     }
 }
 
@@ -727,7 +727,7 @@ pub fn column_view(app: &mut App, ui: &mut Ui, drop: &mut Vec<(Rect, i64)>) {
                         for (label, kind) in [("Create New Playlist", NodeKind::Playlist), ("Create New Intelligent Playlist", NodeKind::Smart), ("Create New Folder", NodeKind::Folder)] {
                             if ui.item(label).clicked() {
                                 app.create_node(into, kind);
-                                ui.close_menu();
+                                ui.close_menus();
                             }
                         }
                     });

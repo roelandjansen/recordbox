@@ -293,7 +293,7 @@ fn preset_menu(app: &mut App, ui: &Ui, button: &Response, deck: usize, load: boo
                 let there = groove::factory_pack_there();
                 if there && ui.item(groove::FACTORY_KIT).clicked() {
                     app.groove_load_factory(&[deck]);
-                    ui.close_menu();
+                    ui.close_menus();
                 }
                 for k in std::iter::once(groove::FACTORY_KIT).filter(|_| !there).chain(groove::DOWNLOAD_KITS) {
                     let id = groove::kits::downloaded_id(&app.db.conn, k);
@@ -308,7 +308,7 @@ fn preset_menu(app: &mut App, ui: &Ui, button: &Response, deck: usize, load: boo
                                 Err(e) => app.toast_err(e.to_string()),
                             }
                         }
-                        ui.close_menu();
+                        ui.close_menus();
                     }
                 }
             });
@@ -319,28 +319,28 @@ fn preset_menu(app: &mut App, ui: &Ui, button: &Response, deck: usize, load: boo
                 for (id, name) in &presets {
                     if ui.item(name).clicked() {
                         app.groove_preset_load(deck, *id);
-                        ui.close_menu();
+                        ui.close_menus();
                     }
                 }
             });
         } else {
             if ui.item_if(presets.len() < groove::MAX_USER_PRESETS, "Save as New Preset").clicked() {
                 app.gc.name_dialog = Some((None, deck, "Untitled Preset".into()));
-                ui.close_menu();
+                ui.close_menus();
             }
             for (id, name) in &presets {
                 ui.menu(name, |ui| {
                     if ui.item("Overwrite").clicked() {
                         app.groove_preset_overwrite(deck, *id);
-                        ui.close_menu();
+                        ui.close_menus();
                     }
                     if ui.item("Rename").clicked() {
                         app.gc.name_dialog = Some((Some(*id), deck, name.clone()));
-                        ui.close_menu();
+                        ui.close_menus();
                     }
                     if ui.item("Delete").clicked() {
                         app.gc.confirm_delete = Some(*id);
-                        ui.close_menu();
+                        ui.close_menus();
                     }
                 });
             }

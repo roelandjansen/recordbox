@@ -413,7 +413,7 @@ pub(crate) fn slicer(app: &mut App, ui: &mut Ui, r: Rect, below: Rect, n: u8, fo
         pad.right_menu(|ui| {
             if ui.item_if(state.loaded, format!("Slicer Capture (Bank{})", app.prefs.sampler.slicer_bank.clamp(1, 4))).tip_disabled(MSG_CAPTURE).clicked() {
                 app.slicer_capture();
-                ui.close_menu();
+                ui.close_menus();
             }
         });
     }

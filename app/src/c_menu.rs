@@ -1,12 +1,11 @@
 //! Menus: which one is open, where, and what its items look like, from the C library (c/ui/menu.h). egui still has the
-//! layer and the frame of each menu, and its lines.
+//! layer of each menu.
 
 use crate::c_button::{Button, Buttons};
 use crate::c_controls::{Area, Point};
 use crate::c_react;
 use crate::c_text::Item;
-use eframe::egui::menu::MenuRoot;
-use eframe::egui::{self, pos2, Color32, Context, Frame, Id, Key, LayerId, Order, Pos2, Rect, Response, Sense, Ui, WidgetInfo, WidgetType};
+use eframe::egui::{self, pos2, Align, Color32, Context, Id, Key, LayerId, Layout, Order, Pos2, Rect, Response, Sense, Stroke, Ui, WidgetInfo, WidgetType};
 use std::cell::RefCell;
 use std::sync::{Arc, Mutex};
 
@@ -57,6 +56,8 @@ struct Drawing {
     layer: LayerId,
     /// Items so far that open a menu.
     opening: usize,
+    /// Something was chosen, so all menus close.
+    chosen: bool,
 }
 
 thread_local! {
@@ -97,27 +98,41 @@ fn mouse(ctx: &Context) -> Mouse {
 
 /// Around the items of a menu, and between a menu and what opened it.
 fn margin_gap(style: &egui::Style) -> (f32, f32) {
-    (Frame::menu(style).total_margin().top, style.spacing.menu_spacing)
+    (style.spacing.menu_margin.top as f32 + 1.0, style.spacing.menu_spacing)
 }
 
 /// Draws the panel that `id` opened at this level, if it is open.
 fn panel(from: &Response, menu: &Shared, level: u32, id: Id, add: impl FnOnce(&mut Ui)) {
     // SAFETY: as above; the panel is copied at once.
     let Some(p) = (unsafe { menu_panel(&*menu.lock().unwrap(), level, id.value()).as_ref().copied() }) else { return };
-    let _appearance = crate::theme::window_scope(&from.ctx);
-    crate::c_tip::menu(&from.ctx, from.layer_id);
+    let ctx = &from.ctx;
+    let _appearance = crate::theme::window_scope(ctx);
+    crate::c_tip::menu(ctx, from.layer_id);
     // egui makes the layer for it.
-    let root = MenuRoot::new(pos2(p.area.x0, p.area.y0), id);
-    let from = Response { id, ..from.clone() };
-    let layer = LayerId::new(Order::Foreground, id.with("__menu"));
-    DRAWING.with_borrow_mut(|d| d.push(Drawing { menu: menu.clone(), level, layer, opening: 0 }));
-    let closes = root.show(&from, add).0.is_close();
-    DRAWING.with_borrow_mut(|d| d.pop());
+    let (layer, at) = (LayerId::new(Order::Foreground, id.with("__menu")), pos2(p.area.x0, p.area.y0));
+    DRAWING.with_borrow_mut(|d| d.push(Drawing { menu: menu.clone(), level, layer, opening: 0, chosen: false }));
+    let place = egui::Area::new(layer.id).kind(egui::UiKind::Menu).order(layer.order).fixed_pos(at).default_width(ctx.style().spacing.menu_width).sense(Sense::hover());
+    let mut measured = false;
+    let out = place.show(ctx, |ui| {
+        measured = !ui.is_sizing_pass();
+        // Buttons in it have no ground or edge of their own until the mouse is on them.
+        ui.spacing_mut().button_padding = egui::vec2(2.0, 0.0);
+        let w = &mut ui.visuals_mut().widgets;
+        w.inactive.weak_bg_fill = Color32::TRANSPARENT;
+        for v in [&mut w.active, &mut w.hovered, &mut w.inactive] {
+            v.bg_stroke = Stroke::NONE;
+        }
+        let style = ui.style().clone();
+        crate::c_dialog::sheet(ui, &style, |ui| ui.with_layout(Layout::top_down_justified(Align::LEFT), add));
+    });
+    let chosen = DRAWING.with_borrow_mut(|d| d.pop()).is_some_and(|d| d.chosen);
+    // Until its size is known it may have been moved for nothing.
+    let r = if measured { out.response.rect } else { Rect::from_min_size(at, out.response.rect.size()) };
     let mut m = menu.lock().unwrap();
-    m.chosen |= closes;
-    unsafe { menu_drawn(&mut *m, level, area(root.menu_state.read().rect)) };
+    m.chosen |= chosen;
+    unsafe { menu_drawn(&mut *m, level, area(r)) };
     if level == 0 {
-        unsafe { menu_end(&mut *m, &mouse(&from.ctx)) };
+        unsafe { menu_end(&mut *m, &mouse(ctx)) };
     }
 }
 
@@ -156,7 +171,7 @@ fn draw(ui: &mut Ui, mut item: Item, wraps: bool) -> Response {
 
 /// What can be put in a menu.
 pub trait Items {
-    /// Something to choose. (`Ui::close_menu` closes the menu.)
+    /// Something to choose. (`close_menus` closes the menu.)
     fn item(&mut self, label: impl Into<String>) -> Response;
     /// One that can only be chosen sometimes.
     fn item_if(&mut self, enabled: bool, label: impl Into<String>) -> Response;
@@ -172,9 +187,15 @@ pub trait Items {
     fn item_key(&mut self, enabled: bool, label: impl Into<String>, key: impl Into<String>) -> Response;
     /// Opens a menu beside it. Where this is not in a menu: a button that opens a menu.
     fn menu(&mut self, label: impl Into<String>, add: impl FnOnce(&mut Ui)) -> Response;
+    /// Closes the menu that this is in, and those that opened it.
+    fn close_menus(&self);
 }
 
 impl Items for Ui {
+    fn close_menus(&self) {
+        DRAWING.with_borrow_mut(|d| d.iter_mut().filter(|d| d.layer == self.layer_id()).for_each(|d| d.chosen = true));
+    }
+
     fn item(&mut self, label: impl Into<String>) -> Response {
         self.item_if(true, label)
     }
@@ -321,7 +342,7 @@ pub(crate) mod tests {
                     let resp = if old { ui.add_enabled(*on, egui::Button::new(label)) } else { ui.item_if(*on, label) };
                     seen.push((label.clone(), resp.rect, resp.clicked()));
                     if resp.clicked() {
-                        ui.close_menu();
+                        if old { ui.close_menu() } else { ui.close_menus() }
                     }
                 }
                 Entry::On(label) => {

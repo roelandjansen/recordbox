@@ -302,6 +302,7 @@ impl Line {
         paint(p, |t, paint| unsafe { text_draw(t.raw, paint, &self.style(t), Point { x: at.x + self.align * self.size.x, y: at.y }, self.text.as_ptr(), self.text.len()) });
     }
 
+    #[cfg(test)]
     /// The same, made narrower or wider by `k`; its height stays.
     pub fn draw_squeezed(&self, p: &egui::Painter, at: Pos2, k: f32) {
         crate::contrast::note(p, Rect::from_min_size(at, egui::vec2(k * self.size.x, self.size.y)), self.color, &self.text);

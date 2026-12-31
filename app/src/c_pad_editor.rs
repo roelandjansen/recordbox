@@ -215,7 +215,7 @@ fn pad_list(app: &mut App, ui: &Ui, id: Id, field: &Response, user: usize, pad: 
                     for value in values {
                         if ui.item_on(now.function == *function && now.value == *value, value).clicked() {
                             chosen = Some(Some((*function, value.as_str())));
-                            ui.close_menu();
+                            ui.close_menus();
                         }
                     }
                 });

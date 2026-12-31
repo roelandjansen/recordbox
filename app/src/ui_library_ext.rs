@@ -94,14 +94,14 @@ pub fn header_menu(app: &mut App, ui: &mut Ui, c: Col) {
     if ui.item("Auto-size this column").clicked() {
         autosize_column(app, ui, c);
         app.save_prefs();
-        ui.close_menu();
+        ui.close_menus();
     }
     if ui.item("Auto-size all columns").clicked() {
         for col in app.prefs.columns.clone() {
             autosize_column(app, ui, col);
         }
         app.save_prefs();
-        ui.close_menu();
+        ui.close_menus();
     }
     ui.line();
     column_checklist(app, ui);
@@ -164,7 +164,8 @@ pub fn color_picker(app: &mut App, ctx: &egui::Context) {
     let now = ctx.input(|i| i.time);
     let mut chosen: Option<u8> = None;
     let area = egui::Area::new(egui::Id::new("color_pick")).order(egui::Order::Foreground).fixed_pos(pos).show(ctx, |ui| {
-        egui::Frame::popup(ui.style()).fill(BG2.c()).show(ui, |ui| {
+        let style = ui.style().clone();
+        crate::c_dialog::sheet(ui, &style, |ui| {
             ui.spacing_mut().item_spacing = vec2(0.0, 1.0);
             let cur = app.track(id).map(|t| t.color).unwrap_or(0);
             for i in (1..=8u8).chain([0u8]) {
@@ -359,7 +360,7 @@ pub fn add_to_playlist_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
                 ui.menu(&n.name, |ui| level(app, ui, n.id, sel, depth + 1));
             } else if ui.item(&n.name).clicked() {
                 app.add_to_playlist(n.id, sel);
-                ui.close_menu();
+                ui.close_menus();
             }
         }
         if depth > 0 && !app.nodes.iter().any(|n| n.parent == parent && n.kind != NodeKind::Smart) {
@@ -370,7 +371,7 @@ pub fn add_to_playlist_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
             let id = app.create_node(parent, NodeKind::Playlist);
             app.add_to_playlist(id, sel);
             app.side = SideMode::Playlists;
-            ui.close_menu();
+            ui.close_menus();
         }
     }
     level(app, ui, 0, sel, 0);
@@ -398,16 +399,16 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
             if ui.item("Remove from Playlist").clicked() {
                 let s: HashSet<i64> = sel.iter().copied().collect();
                 app.remove_from_playlist(pl, &s);
-                ui.close_menu();
+                ui.close_menus();
             }
         } else if let View::History(h) = app.view {
             if ui.item("Remove from History").clicked() {
                 app.history_remove_tracks(h, sel);
-                ui.close_menu();
+                ui.close_menus();
             }
         } else if ui.item("Remove from Collection").clicked() {
             app.dialogs.confirm_remove = Some(sel.to_vec());
-            ui.close_menu();
+            ui.close_menus();
         }
     };
     // Rows whose file is gone get rekordbox's short menu.
@@ -415,11 +416,11 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
         ui.item_if(false, "File is Missing");
         ui.line();
         if ui.item("Auto Relocate").clicked() {
-            ui.close_menu();
+            ui.close_menus();
             app.auto_relocate(Some(sel.to_vec()));
         }
         if ui.item_if(one, "Relocate").clicked() {
-            ui.close_menu();
+            ui.close_menus();
             if let Some(f) = rfd::FileDialog::new().pick_file() {
                 app.relocate_to(sel[0], &f);
             }
@@ -436,7 +437,7 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
                 if ui.item_if(n < count, format!("Deck{}", n + 1)).clicked() {
                     let id = sel[0];
                     app.with_deck(n, |a| a.load_track_here(id));
-                    ui.close_menu();
+                    ui.close_menus();
                 }
             }
         });
@@ -446,7 +447,7 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
     ui.item_if(false, "Import To Collection");
     if ui.item(if one { "Analyze Track" } else { "Analyze Tracks" }).clicked() {
         app.reanalyze(sel);
-        ui.close_menu();
+        ui.close_menus();
     }
     let locked = sel.iter().all(|id| app.track(*id).map(|t| t.grid_locked).unwrap_or(false));
     let unlocked = sel.iter().all(|id| app.track(*id).map(|t| !t.grid_locked).unwrap_or(false));
@@ -459,7 +460,7 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
                     }
                     app.save_track(*id);
                 }
-                ui.close_menu();
+                ui.close_menus();
             }
         }
     });
@@ -469,19 +470,19 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
     if all_tagged {
         if ui.item("Remove from Tag List").clicked() {
             app.tag_list_remove(sel);
-            ui.close_menu();
+            ui.close_menus();
         }
     } else if ui.item("Add To Tag List").clicked() {
         app.tag_list_add(sel);
-        ui.close_menu();
+        ui.close_menus();
     }
     if ui.item(if one { "Reload Tag" } else { "Reload Tags" }).clicked() {
         app.reload_tags_from_files(sel);
-        ui.close_menu();
+        ui.close_menus();
     }
     if ui.item("Get Info from iTunes").clicked() {
         app.get_info_from_itunes(sel);
-        ui.close_menu();
+        ui.close_menus();
     }
     // PERFORMANCE: Add To Sampler List (ui_sampler_lib.rs).
     crate::ui_sampler_lib::track_menu(app, ui, sel);
@@ -491,7 +492,7 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
         for (mode, label) in [(1u8, "Oneshot"), (2, "Loop"), (0, "Normal")] {
             if ui.item_if(kind != mode, label).clicked() {
                 app.set_track_type(sel, mode);
-                ui.close_menu();
+                ui.close_menus();
             }
         }
     });
@@ -502,7 +503,7 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
             if ui.item(name).clicked() {
                 crate::ui_browser::open_export(app, vec![], sel.to_vec());
                 app.dialogs.export_root = Some(root);
-                ui.close_menu();
+                ui.close_menus();
             }
         }
         if !app.devices.is_empty() {
@@ -510,7 +511,7 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
         }
         if ui.item("Export to USB Device…").clicked() {
             crate::ui_browser::open_export(app, vec![], sel.to_vec());
-            ui.close_menu();
+            ui.close_menus();
         }
     });
     ui.line();
@@ -525,7 +526,7 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
                     }
                     app.save_track(*id);
                 }
-                ui.close_menu();
+                ui.close_menus();
             }
         }
     });
@@ -536,19 +537,19 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
             }
             app.save_track(*id);
         }
-        ui.close_menu();
+        ui.close_menus();
     }
     if ui.item("Add New Analysis Data").clicked() {
         app.analyze_missing(sel);
-        ui.close_menu();
+        ui.close_menus();
     }
     if ui.item("Convert Memory Cues to Hot Cues").clicked() {
         app.convert_memory_cues(sel);
-        ui.close_menu();
+        ui.close_menus();
     }
     if ui.item("Sort Hot Cues by time").clicked() {
         app.cue_tools.sort_ask = Some(sel.to_vec());
-        ui.close_menu();
+        ui.close_menus();
     }
     ui.line();
     remove_items(app, ui);
@@ -556,13 +557,13 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
     let info = crate::ui_browser_ext::right_panel(app) == 4;
     if ui.item(if info { "Hide information" } else { "Show information" }).clicked() {
         crate::ui_browser_ext::set_right_panel(app, if info { 0 } else { 4 });
-        ui.close_menu();
+        ui.close_menus();
     }
     if ui.item("Show in Folder").clicked() {
         if let Some(t) = app.track(sel[0]) {
             crate::desktop::show_in_folder(&t.path);
         }
-        ui.close_menu();
+        ui.close_menus();
     }
     // PERFORMANCE: Add tracks to Automix playlist (ui_automix.rs).
     if app.performance() {
@@ -573,15 +574,15 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
     ui.line();
     if ui.item(if one { "Analyze Key" } else { "Analyze Keys" }).clicked() {
         app.analyze_key_tracks(sel);
-        ui.close_menu();
+        ui.close_menus();
     }
     crate::ui_stem_export::track_menu(app, ui, sel);
     if app.analysis_total > 0 && ui.item("Stop Analyzing").clicked() {
         app.pool.stop();
-        ui.close_menu();
+        ui.close_menus();
     }
     if one && ui.item("Change Artwork").clicked() {
-        ui.close_menu();
+        ui.close_menus();
         add_artwork(app, sel);
     }
     // Matching with the track in the player.
@@ -594,7 +595,7 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
                 for t in &others {
                     app.matching_set(src, *t, !linked);
                 }
-                ui.close_menu();
+                ui.close_menus();
             }
         });
     }
@@ -603,19 +604,19 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
 /// Collection ("All" / "All Tracks") row menu.
 pub fn collection_menu(app: &mut App, ui: &mut Ui) {
     if ui.item("Import Track").clicked() {
-        ui.close_menu();
+        ui.close_menus();
         if let Some(files) = rfd::FileDialog::new().set_title("Import Track").add_filter("Audio", &["mp3", "m4a", "aac", "wav", "aif", "aiff", "flac", "alac", "mp4"]).pick_files() {
             app.import_paths(files, None);
         }
     }
     if ui.item("Import Folder").clicked() {
-        ui.close_menu();
+        ui.close_menus();
         if let Some(d) = rfd::FileDialog::new().set_title("Import Folder").pick_folder() {
             app.import_paths(vec![d], None);
         }
     }
     if ui.item("Export Collection in xml format").clicked() {
-        ui.close_menu();
+        ui.close_menus();
         if let Some(f) = rfd::FileDialog::new().set_file_name("collection.xml").save_file() {
             app.export_collection_xml(&f);
         }
@@ -642,7 +643,7 @@ pub fn node_menu(app: &mut App, ui: &mut Ui, n: &PlaylistNode) {
     let parent_for_new = if folder { n.id } else { n.parent };
     if n.kind == NodeKind::Smart && ui.item("Edit the Intelligent Playlist").clicked() {
         app.dialogs.smart_edit = Some((Some(n.id), n.parent, n.name.clone(), n.smart.clone().unwrap_or_default()));
-        ui.close_menu();
+        ui.close_menus();
     }
     ui.menu(if folder { "Export Folder" } else { "Export Playlist" }, |ui| {
         let devices: Vec<(String, String)> = app.devices.iter().map(|d| (d.root.clone(), d.name.clone())).collect();
@@ -650,7 +651,7 @@ pub fn node_menu(app: &mut App, ui: &mut Ui, n: &PlaylistNode) {
             if ui.item(name).clicked() {
                 crate::ui_browser::open_export(app, vec![n.id], vec![]);
                 app.dialogs.export_root = Some(root);
-                ui.close_menu();
+                ui.close_menus();
             }
         }
         if !app.devices.is_empty() {
@@ -658,14 +659,14 @@ pub fn node_menu(app: &mut App, ui: &mut Ui, n: &PlaylistNode) {
         }
         if ui.item("Export to USB Device…").clicked() {
             crate::ui_browser::open_export(app, vec![n.id], vec![]);
-            ui.close_menu();
+            ui.close_menus();
         }
     });
     ui.line();
     for (label, kind) in [("Create New Playlist", NodeKind::Playlist), ("Create New Intelligent Playlist", NodeKind::Smart), ("Create New Folder", NodeKind::Folder)] {
         if ui.item(label).clicked() {
             app.create_node(parent_for_new, kind);
-            ui.close_menu();
+            ui.close_menus();
         }
     }
     ui.line();
@@ -675,19 +676,19 @@ pub fn node_menu(app: &mut App, ui: &mut Ui, n: &PlaylistNode) {
     }
     if ui.item(if folder { "Delete Folder" } else { "Delete Playlist" }).clicked() {
         app.dialogs.confirm_delete_node = Some((n.id, n.name.clone(), folder));
-        ui.close_menu();
+        ui.close_menus();
     }
     ui.line();
     if folder {
         if ui.item("Sort Items").clicked() {
             app.sort_node_children(n.id);
-            ui.close_menu();
+            ui.close_menus();
         }
     } else {
         ui.menu("Save Playlist Info", |ui| {
             for (label, ext) in [("Export a playlist to a file (*.txt)", "txt"), ("Export a playlist to a file for music apps (*.m3u8)", "m3u8")] {
                 if ui.item(label).clicked() {
-                    ui.close_menu();
+                    ui.close_menus();
                     let name = crate::playlist_files::safe_file_name(&n.name);
                     if let Some(f) = rfd::FileDialog::new().set_title("Export a playlist to a file").set_file_name(format!("{name}.{ext}")).add_filter(label, &[ext]).save_file() {
                         app.export_playlist_file(n.id, &f);
@@ -700,11 +701,11 @@ pub fn node_menu(app: &mut App, ui: &mut Ui, n: &PlaylistNode) {
     if app.prefs.shortcuts.contains(&n.id) {
         if ui.item("Delete Shortcut").clicked() {
             app.shortcut_remove(n.id);
-            ui.close_menu();
+            ui.close_menus();
         }
     } else if ui.item("Add To Shortcut").clicked() {
         app.shortcut_add(n.id);
-        ui.close_menu();
+        ui.close_menus();
     }
     if !folder && app.performance() {
         ui.line();
@@ -712,17 +713,17 @@ pub fn node_menu(app: &mut App, ui: &mut Ui, n: &PlaylistNode) {
         ui.line();
         if ui.item("Load the top 16 tracks into the current sampler bank").clicked() {
             crate::app_hooks::playlist_to_sampler_bank(app, n.id);
-            ui.close_menu();
+            ui.close_menus();
         }
     }
     // ---- recordbox's own
     ui.line();
     if ui.item("Rename").clicked() {
         app.dialogs.rename = Some((n.id, n.name.clone()));
-        ui.close_menu();
+        ui.close_menus();
     }
     if ui.item("Import Playlist").clicked() {
-        ui.close_menu();
+        ui.close_menus();
         import_playlist_dialog(app, parent_for_new);
     }
     if n.kind == NodeKind::Smart && ui.item("Convert to a normal playlist").clicked() {
@@ -730,18 +731,18 @@ pub fn node_menu(app: &mut App, ui: &mut Ui, n: &PlaylistNode) {
         let id = app.db.create_node(n.parent, &format!("{} (copy)", n.name), NodeKind::Playlist, None).unwrap_or(0);
         let _ = app.db.set_playlist_tracks(id, &tracks);
         app.reload_playlists();
-        ui.close_menu();
+        ui.close_menus();
     }
     if n.kind == NodeKind::Playlist {
         let can = app.view == View::Playlist(n.id) && app.can_renumber();
         if ui.item_if(can, "Renumber Track Order").tip_disabled("Sort the playlist by a column other than # first.").clicked() {
             app.renumber_track_order(n.id);
-            ui.close_menu();
+            ui.close_menus();
         }
         if let Some(slot) = app.prefs.palette.iter().position(|p| *p == n.id) {
             if ui.item("Remove from Palette").clicked() {
                 app.palette_remove(slot);
-                ui.close_menu();
+                ui.close_menus();
             }
         } else {
             ui.menu("Playlist Palette", |ui| {
@@ -752,7 +753,7 @@ pub fn node_menu(app: &mut App, ui: &mut Ui, n: &PlaylistNode) {
                         app.palette_assign(slot, n.id);
                         app.prefs.palette_open = true;
                         app.save_prefs();
-                        ui.close_menu();
+                        ui.close_menus();
                     }
                 }
             });
@@ -761,7 +762,7 @@ pub fn node_menu(app: &mut App, ui: &mut Ui, n: &PlaylistNode) {
     if n.parent != 0 && ui.item("Move to top level").clicked() {
         let _ = app.db.move_node(n.id, 0, 0);
         app.reload_playlists();
-        ui.close_menu();
+        ui.close_menus();
     }
     ui.menu("Move into folder", |ui| {
         let folders: Vec<PlaylistNode> = app.nodes.iter().filter(|f| f.kind == NodeKind::Folder && f.id != n.id).cloned().collect();
@@ -769,7 +770,7 @@ pub fn node_menu(app: &mut App, ui: &mut Ui, n: &PlaylistNode) {
             if ui.item(&f.name).clicked() {
                 let _ = app.db.move_node(n.id, f.id, 0);
                 app.reload_playlists();
-                ui.close_menu();
+                ui.close_menus();
             }
         }
     });
@@ -779,18 +780,18 @@ pub fn node_menu(app: &mut App, ui: &mut Ui, n: &PlaylistNode) {
 pub fn root_menu_extra(app: &mut App, ui: &mut Ui) {
     ui.line();
     if ui.item("Import Playlist").clicked() {
-        ui.close_menu();
+        ui.close_menus();
         import_playlist_dialog(app, 0);
     }
     if ui.item("Export Playlists Information").clicked() {
-        ui.close_menu();
+        ui.close_menus();
         if let Some(d) = rfd::FileDialog::new().set_title("Export Playlists Information").pick_folder() {
             app.export_all_playlists_info(&d);
         }
     }
     if ui.item("Sort Items").clicked() {
         app.sort_node_children(0);
-        ui.close_menu();
+        ui.close_menus();
     }
 }
 
@@ -849,11 +850,11 @@ pub fn tree_top_rows(app: &mut App, ui: &mut Ui, drop: &mut Vec<(Rect, i64)>) {
     r.right_menu(|ui| {
         if ui.item_if(n > 0, "Save as Playlist").clicked() {
             app.tag_list_save_as_playlist();
-            ui.close_menu();
+            ui.close_menus();
         }
         if ui.item_if(n > 0, "Delete All").clicked() {
             app.tag_list_clear();
-            ui.close_menu();
+            ui.close_menus();
         }
     });
     }
@@ -881,7 +882,7 @@ pub fn tree_top_rows(app: &mut App, ui: &mut Ui, drop: &mut Vec<(Rect, i64)>) {
                 r.right_menu(|ui| {
                     if ui.item("Delete Shortcut").clicked() {
                         app.shortcut_remove(id);
-                        ui.close_menu();
+                        ui.close_menus();
                     }
                 });
             }
@@ -935,7 +936,7 @@ pub fn palette_bar(app: &mut App, ui: &mut Ui, r: Rect, drop: &mut Vec<(Rect, i6
         resp.right_menu(|ui| {
             if ui.item_if(node.is_some(), "Remove from Palette").clicked() {
                 app.palette_remove(slot);
-                ui.close_menu();
+                ui.close_menus();
             }
         });
     }
@@ -958,11 +959,11 @@ pub fn history_tree(app: &mut App, ui: &mut Ui) {
     root.right_menu(|ui| {
         if ui.item_if(have, "Clear History").clicked() {
             app.ext.history_confirm = Some(None);
-            ui.close_menu();
+            ui.close_menus();
         }
         if ui.item_if(any_dev, "Import All Histories").clicked() {
             app.import_device_histories();
-            ui.close_menu();
+            ui.close_menus();
         }
     });
     crate::c_area::ScrollArea::vertical().id_salt("history_tree").auto_shrink([false, false]).show(ui, |ui| {
@@ -1000,11 +1001,11 @@ pub fn history_tree(app: &mut App, ui: &mut Ui) {
                             if let Some(pl) = app.history_save_as_playlist(h.id) {
                                 app.jump_to_playlist(pl);
                             }
-                            ui.close_menu();
+                            ui.close_menus();
                         }
                         if ui.item("Delete History").clicked() {
                             app.ext.history_confirm = Some(Some(h.id));
-                            ui.close_menu();
+                            ui.close_menus();
                         }
                     });
                 }
@@ -1020,7 +1021,7 @@ pub fn history_tree(app: &mut App, ui: &mut Ui) {
             dr.right_menu(|ui| {
                 if ui.item("Import All Histories").clicked() {
                     app.import_device_histories();
-                    ui.close_menu();
+                    ui.close_menus();
                 }
             });
             for (id, hname, n) in hist {
@@ -1035,11 +1036,11 @@ pub fn history_tree(app: &mut App, ui: &mut Ui) {
                         if let Some(pl) = app.import_device_history(&root2, id) {
                             app.jump_to_playlist(pl);
                         }
-                        ui.close_menu();
+                        ui.close_menus();
                     }
                     if ui.item("Delete History").clicked() {
                         app.device_ui.confirm_history = Some(crate::device_ext::ChosenHistory { root: root2.clone(), id, name: hname.clone(), entries: n });
-                        ui.close_menu();
+                        ui.close_menus();
                     }
                 });
             }
@@ -1176,29 +1177,29 @@ fn related_menu(app: &mut App, ui: &mut Ui, i: Option<usize>) {
     if ui.item("Create New \"Related Tracks\"").clicked() {
         app.related_new(false);
         app.set_view(View::Related);
-        ui.close_menu();
+        ui.close_menus();
     }
     let Some(i) = i else { return };
     if ui.item("Copy the criteria to create new \"Related Tracks\"").clicked() {
         app.related_select(i);
         app.related_new(true);
         app.set_view(View::Related);
-        ui.close_menu();
+        ui.close_menus();
     }
     if ui.item("Turn the \"Related Tracks\" into a playlist").clicked() {
         app.related_select(i);
         if let Some(pl) = app.related_to_playlist() {
             app.jump_to_playlist(pl);
         }
-        ui.close_menu();
+        ui.close_menus();
     }
     if ui.item("Rename").clicked() {
         app.ext.related_rename = Some((i, app.prefs.related_lists[i].name.clone()));
-        ui.close_menu();
+        ui.close_menus();
     }
     if ui.item_if(app.prefs.related_lists.len() > 1, "Delete \"Related Tracks\"").clicked() {
         app.related_delete(i);
-        ui.close_menu();
+        ui.close_menus();
     }
 }
 
@@ -1223,10 +1224,10 @@ pub fn source_tree(app: &mut App, ui: &mut Ui, kind: u8) {
     head.right_menu(|ui| {
         if ui.item(if kind == SRC_ITUNES { "Reload iTunes Library" } else { "Reload" }).clicked() {
             app.source_reload(kind);
-            ui.close_menu();
+            ui.close_menus();
         }
         if ui.item(if kind == SRC_ITUNES { "iTunes Library File…" } else { "rekordbox xml file…" }).clicked() {
-            ui.close_menu();
+            ui.close_menus();
             choose_source_file(app, kind);
         }
     });
@@ -1301,7 +1302,7 @@ pub fn source_tree(app: &mut App, ui: &mut Ui, kind: u8) {
                         if let Some(id) = app.source_import_node(kind, &key2) {
                             app.jump_to_playlist(id);
                         }
-                        ui.close_menu();
+                        ui.close_menus();
                     }
                 });
                 if n.folder && open && depth < 20 {
@@ -1411,11 +1412,11 @@ pub fn source_list(app: &mut App, ui: &mut Ui, kind: u8, node: &str) {
                 if ui.item("Import To Collection").clicked() {
                     let idx: Vec<usize> = rows.iter().copied().filter(|i| app.ext.sources[k].sel.contains(i)).collect();
                     app.source_import_tracks(kind, &idx);
-                    ui.close_menu();
+                    ui.close_menus();
                 }
                 if ui.item("Show in Folder").clicked() {
                     crate::desktop::show_in_folder(&t.path);
-                    ui.close_menu();
+                    ui.close_menus();
                 }
             });
             if have && app.prefs.tooltips && resp.hovered() {
@@ -1566,6 +1567,7 @@ fn date_dmy(s: &str) -> String {
     if parts.len() == 3 { format!("{}/{}/{}", parts[2], parts[1], parts[0]) } else { d.to_string() }
 }
 
+#[cfg(test)]
 pub const INFO_LABEL: Tc = gr(0x878787);
 
 /// Information window at the right of the browser (reference 13), 445 pt wide on #1E1E1E, with
@@ -1917,14 +1919,14 @@ fn missing_file_manager(app: &mut App, ctx: &egui::Context) {
                             app.ext.missing_sel.insert(id);
                         }
                         if ui.item("Relocate").clicked() {
-                            ui.close_menu();
+                            ui.close_menus();
                             if let Some(f) = rfd::FileDialog::new().set_title("Relocate").pick_file() {
                                 app.relocate_to(id, &f);
                             }
                         }
                         if ui.item("Auto Relocate").clicked() {
                             app.auto_relocate(Some(vec![id]));
-                            ui.close_menu();
+                            ui.close_menus();
                         }
                         ui.line();
                         search_folders_menu(app, ui);
@@ -1968,7 +1970,7 @@ fn search_folders_menu(app: &mut App, ui: &mut Ui) {
             });
         }
         if ui.item("Add Folder…").clicked() {
-            ui.close_menu();
+            ui.close_menus();
             if let Some(d) = rfd::FileDialog::new().set_title("Auto Relocate Search Folders").pick_folder() {
                 let s = d.to_string_lossy().to_string();
                 if !app.prefs.relocate_folders.contains(&s) {

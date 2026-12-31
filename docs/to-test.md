@@ -64,6 +64,7 @@ What works moves to the second list.
 | Information window, Palette | Summary: type a title; a long location with the bar below; reload the tags. Palette: assign a playlist by click and by dragging, drop tracks on it |
 | Stars in the Information window | The page Info: give a track stars, take them away, and the same for several tracks | loose shapes in C |
 | Scrolling | With a wheel and with a touchpad: the list of tracks sideways too, the tree, Preferences, a long menu list; drag the bars, press beside their handle; the arrow keys keep the chosen track in view | scrolling lists in C |
+| Menus | All menus with the mouse; one that has no room at the edge of the screen; a menu in a menu; Escape; the colours of a track, by a click in the column Color | menus in C |
 | Foot of the window while something runs | Analyse or export: the text, and "Stop Analyzing" or "Stop Exporting" | footer in C |
 | Input methods | Type accents, and Chinese or Japanese if installed, in a search field, on Wayland | fields in C |
 | Files from the file manager | Drop music files on the browser | SDL windows |
