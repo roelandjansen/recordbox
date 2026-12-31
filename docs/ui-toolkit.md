@@ -143,6 +143,7 @@ scrolling are the ones we would miss.
    The third is egui's tessellator, which made triangles of shapes. All that shows is triangles already when the C library has drawn it, so these go straight to `c/ui/draw.c`, which draws together what can be. The last shapes that egui drew, the ground of every other row in two lists of keys and in the hot cue banks, are drawn by `striped` in `app/src/c_draw.rs`. What is left of egui: the layers of the windows, the places of what is on them, the mouse and the keyboard, and what it remembers.
    The fourth are the pictures (`app/src/pictures.rs`): covers, waveforms, the logo and the letters go straight to `c/ui/draw.c`, and shapes of one colour need no picture any more.
    The fifth are the fonts (`app/src/fonts.rs`): egui gets none, as it has no text to show, and our files with their licences are in `app/assets/fonts`. Hack, a font that nothing used, is gone.
+   The sixth is accesskit, which told screen readers what is in a window: SDL does not pass that on. The program used it itself to let Return and Escape press a button of a dialog; `press_next` in `app/src/c_react.rs` does that now.
 
 As with the library, each step can be merged on its own, and we can stop after any of them.
 

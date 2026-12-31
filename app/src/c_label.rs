@@ -5,7 +5,7 @@ use crate::c_list::in_list;
 use crate::c_menu::{in_menu, Items, RightMenu};
 use crate::c_text::{Keep, Line, Texts};
 use crate::c_tip::Tips;
-use egui::{Color32, FontId, FontSelection, Response, Sense, TextWrapMode, Ui, Widget, WidgetInfo, WidgetType};
+use egui::{Color32, FontId, FontSelection, Response, Sense, TextWrapMode, Ui, Widget};
 
 /// For the right mouse button only; the Tab key does not stop here.
 fn click() -> Sense {
@@ -23,10 +23,8 @@ fn offer_copy(resp: &Response, text: &str) {
     }
 }
 
-fn show(ui: &mut Ui, line: &Line, text: &str, sense: Sense) -> Response {
+fn show(ui: &mut Ui, line: &Line, sense: Sense) -> Response {
     let (r, resp) = ui.allocate_exact_size(line.size(), sense);
-    let enabled = ui.is_enabled();
-    resp.widget_info(|| WidgetInfo::labeled(WidgetType::Label, enabled, text));
     if ui.is_rect_visible(r) {
         ui.painter().put(r.min, line);
     }
@@ -104,7 +102,7 @@ impl Widget for Label {
         let line = Line::new(ui.ctx(), self.text.as_str(), font, color, 0.0, room).placed(ui.ctx(), align, raised);
         // In a menu or a list there is nothing worth copying.
         let copy = self.sense.is_none() && !in_menu(ui) && !in_list(ui);
-        let resp = show(ui, &line, &self.text, self.sense.unwrap_or(if copy { click() } else { Sense::hover() }));
+        let resp = show(ui, &line, self.sense.unwrap_or(if copy { click() } else { Sense::hover() }));
         if copy {
             offer_copy(&resp, &self.text);
         }
@@ -126,7 +124,7 @@ impl Labels for Ui {
 /// As wide as there is room at most, with "…" in place of the rest. A tip shows all of it.
 pub fn cut(ui: &mut Ui, text: &str, font: FontId, color: Color32) -> Response {
     let (line, cut) = Line::fit(ui.ctx(), text, font, color, ui.available_width(), Keep::Start);
-    let resp = show(ui, &line, text, click());
+    let resp = show(ui, &line, click());
     offer_copy(&resp, text);
     if cut {
         resp.tip(text)

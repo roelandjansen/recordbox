@@ -5,7 +5,7 @@ use crate::c_button::{Button, Buttons};
 use crate::c_controls::{Area, Point};
 use crate::c_react;
 use crate::c_text::Item;
-use egui::{self, pos2, Align, Color32, Context, Id, Key, LayerId, Layout, Order, Pos2, Rect, Response, Sense, Stroke, Ui, WidgetInfo, WidgetType};
+use egui::{self, pos2, Align, Color32, Context, Id, Key, LayerId, Layout, Order, Pos2, Rect, Response, Sense, Stroke, Ui};
 use std::cell::RefCell;
 use std::sync::{Arc, Mutex};
 
@@ -160,8 +160,6 @@ fn draw(ui: &mut Ui, mut item: Item, wraps: bool) -> Response {
     item.font = egui::TextStyle::Button.resolve(ui.style());
     let room = if wraps { ui.available_width().max(1.0) } else { 0.0 };
     let (r, resp) = c_react::row(ui, item.size(ui.ctx(), room), Sense::click());
-    let (kind, enabled) = (if item.selected { WidgetType::SelectableLabel } else { WidgetType::Button }, ui.is_enabled());
-    resp.widget_info(|| WidgetInfo::labeled(kind, enabled, &item.label));
     if ui.is_rect_visible(r) {
         let (hovered, pressed) = crate::ui_feel::item(&resp);
         item.draw(ui.painter(), r, room, hovered, pressed);

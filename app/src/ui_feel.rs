@@ -879,7 +879,7 @@ pub fn key_button(ui: &mut Ui, label: &str) -> Response {
 }
 
 /// Return or Escape pressed (no text field taking it): the frontmost dialog's matching button
-/// is clicked (through egui's accessibility click, so nothing else sees the key).
+/// is pressed, and nothing else sees the key.
 fn dialog_keys_input(ctx: &egui::Context, raw: &mut egui::RawInput) {
     if !motion::extras() || text_focused(ctx) {
         return;
@@ -939,9 +939,11 @@ fn dialog_keys_input(ctx: &egui::Context, raw: &mut egui::RawInput) {
             eprintln!("feeldebug: key {hit:?} top {top:?} cands {:?} target {target:?}", cands.iter().map(|c| (c.1, c.2.short_debug_format(), c.3)).collect::<Vec<_>>());
         }
         if let Some(id) = target {
-            raw.events[i] = egui::Event::AccessKitActionRequest(egui::accesskit::ActionRequest { action: egui::accesskit::Action::Click, target: egui::accesskit::NodeId(id.value()), data: None });
+            crate::c_react::press_next(ctx, id);
+            raw.events.remove(i);
+        } else {
+            i += 1;
         }
-        i += 1;
     }
 }
 

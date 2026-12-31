@@ -83,8 +83,21 @@ impl Drop for React {
     }
 }
 
+/// What a window has of it.
+struct Window {
+    react: React,
+    /// The control that a key presses in the next picture, and in this one.
+    asked: Option<egui::Id>,
+    pressed: Option<egui::Id>,
+}
+
 /// One for each window.
-type Windows = Arc<Mutex<HashMap<ViewportId, React>>>;
+type Windows = Arc<Mutex<HashMap<ViewportId, Window>>>;
+
+fn window(windows: &mut HashMap<ViewportId, Window>, id: ViewportId) -> &mut Window {
+    // SAFETY: react_new makes one, or gives null.
+    windows.entry(id).or_insert_with(|| Window { react: React(unsafe { react_new() }), asked: None, pressed: None })
+}
 
 fn senses(s: Sense) -> u32 {
     CLICK * s.senses_click() as u32 + DRAG * s.senses_drag() as u32
@@ -134,8 +147,9 @@ fn begin(ctx: &egui::Context, windows: &Windows) {
         (v.input.time, controls, v.input.raw.events.iter().filter_map(event).collect::<Vec<_>>())
     });
     let mut windows = windows.lock().unwrap();
-    // SAFETY: react_new makes one, or gives null.
-    let r = windows.entry(ctx.viewport_id()).or_insert_with(|| React(unsafe { react_new() }));
+    let w = window(&mut windows, ctx.viewport_id());
+    w.pressed = w.asked.take();
+    let r = &w.react;
     if !r.0.is_null() {
         // SAFETY: both lists are as long as is told; C copies what it keeps. Without memory nothing reacts.
         let _ = unsafe { react_begin(r.0, time, controls.as_ptr(), controls.len(), events.as_ptr(), events.len()) };
@@ -160,12 +174,18 @@ pub fn install(ctx: &egui::Context) {
     windows(ctx);
 }
 
+/// Presses this control in the next picture of this window, as if it was clicked: for keys that belong to a button.
+pub fn press_next(ctx: &egui::Context, id: egui::Id) {
+    let windows = windows(ctx);
+    window(&mut windows.lock().unwrap(), ctx.viewport_id()).asked = Some(id);
+}
+
 /// Whether a button is down with which the mouse moved too far for a click.
 pub fn dragging(ctx: &egui::Context) -> bool {
     let windows = windows(ctx);
     let windows = windows.lock().unwrap();
     // SAFETY: made by react_new.
-    windows.get(&ctx.viewport_id()).is_some_and(|r| !r.0.is_null() && unsafe { react_dragging(r.0) })
+    windows.get(&ctx.viewport_id()).is_some_and(|w| !w.react.0.is_null() && unsafe { react_dragging(w.react.0) })
 }
 
 fn reaction(resp: &Response) -> Option<Reaction> {
@@ -175,9 +195,11 @@ fn reaction(resp: &Response) -> Option<Reaction> {
     let enter = focused && ctx.input(|i| i.key_pressed(Key::Space) || i.key_pressed(Key::Enter));
     let who = Who { id: resp.id.value(), senses: senses(resp.sense), enabled: resp.enabled(), focused, enter };
     let windows = windows.lock().unwrap();
-    let r = windows.get(&ctx.viewport_id()).filter(|r| !r.0.is_null())?;
+    let w = windows.get(&ctx.viewport_id()).filter(|w| !w.react.0.is_null())?;
     // SAFETY: made by react_new.
-    Some(unsafe { react_to(r.0, who) })
+    let mut a = unsafe { react_to(w.react.0, who) };
+    a.key_clicked |= w.pressed == Some(resp.id) && resp.enabled() && resp.sense.senses_click();
+    Some(a)
 }
 
 /// The same control with what C makes of it.
@@ -188,8 +210,7 @@ fn from_c(mut resp: Response) -> Response {
     resp.flags.set(Flags::HOVERED, a.hovered);
     resp.flags.set(Flags::IS_POINTER_BUTTON_DOWN_ON, a.held);
     resp.flags.set(Flags::CLICKED, a.clicked);
-    // (A screen reader can click as well; C does not know of those.)
-    resp.flags.set(Flags::FAKE_PRIMARY_CLICKED, a.key_clicked || resp.flags.contains(Flags::FAKE_PRIMARY_CLICKED));
+    resp.flags.set(Flags::FAKE_PRIMARY_CLICKED, a.key_clicked);
     resp.flags.set(Flags::DRAG_STARTED, a.drag_started);
     resp.flags.set(Flags::DRAGGED, a.dragged);
     resp.flags.set(Flags::DRAG_STOPPED, a.drag_stopped);
@@ -234,6 +255,32 @@ mod tests {
     use rand::{Rng, SeedableRng};
 
     const SIZE: Vec2 = vec2(300.0, 200.0);
+
+    /// A key of a dialog presses its button once, in the next picture, and only if it can be used.
+    #[test]
+    fn presses_the_next_time() {
+        let ctx = egui::Context::default();
+        let show = |enabled: bool| {
+            let mut all = [false; 2];
+            let _ = ctx.run(Default::default(), |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    if !enabled {
+                        ui.disable();
+                    }
+                    all = [0, 1].map(|n| {
+                        let r = ui.interact(Rect::from_min_size(pos2(20.0 + 50.0 * n as f32, 20.0), vec2(40.0, 20.0)), egui::Id::new(n), Sense::click());
+                        reaction(&r).unwrap().key_clicked
+                    });
+                });
+            });
+            all
+        };
+        assert_eq!(show(true), [false, false]);
+        press_next(&ctx, egui::Id::new(1));
+        assert_eq!([show(true), show(true)], [[false, true], [false, false]]);
+        press_next(&ctx, egui::Id::new(0));
+        assert_eq!([show(false), show(true)], [[false, false], [false, false]]);
+    }
 
     /// Something on the screen: its layer, place, what it senses, and whether it is enabled.
     #[derive(Clone, Copy)]
@@ -365,7 +412,7 @@ mod tests {
                         let who = Who { id: resp.id.value(), senses: senses(resp.sense), enabled: resp.enabled(), focused, enter };
                         let windows = windows(ctx);
                         let windows = windows.lock().unwrap();
-                        let raw = windows[&ctx.viewport_id()].0;
+                        let raw = windows[&ctx.viewport_id()].react.0;
                         // SAFETY: made by react_new.
                         let a = unsafe { react_to(raw, who) };
                         let clicks = |n, count| unsafe { react_clicks(raw, n, count) };

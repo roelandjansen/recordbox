@@ -5,7 +5,7 @@ use crate::c_controls::{self, area, with_mesh, Area, Face, Faces, Paint, Point};
 use crate::c_list::face;
 use crate::c_react;
 use crate::c_text::{draw_with, measure_with, RawText};
-use egui::{self, pos2, style::WidgetVisuals, vec2, Color32, FontId, Rect, Response, Sense, Stroke, TextStyle, TextWrapMode, Ui, Vec2, Widget, WidgetInfo, WidgetType};
+use egui::{self, pos2, style::WidgetVisuals, vec2, Color32, FontId, Rect, Response, Sense, Stroke, TextStyle, TextWrapMode, Ui, Vec2, Widget};
 
 #[repr(C)]
 struct RawCaption {
@@ -223,8 +223,6 @@ impl Widget for Button {
         let size = measure_with(ui.ctx(), &font.id.family, |t, family| unsafe { button_size(t, ui.ctx().pixels_per_point(), &raw(family, Color32::WHITE), room) });
 
         let (r, resp) = c_react::row(ui, vec2(size.x, size.y), self.sense);
-        let enabled = ui.is_enabled();
-        resp.widget_info(|| WidgetInfo::labeled(WidgetType::Button, enabled, &self.caption.text));
         if ui.is_rect_visible(r) {
             let (hovered, pressed) = crate::ui_feel::item(&resp);
             let w = &ui.visuals().widgets;
@@ -305,12 +303,6 @@ impl Widget for Tick<'_> {
                 *on
             }
         };
-        let enabled = ui.is_enabled();
-        resp.widget_info(|| match (round, partly) {
-            (true, _) => WidgetInfo::selected(WidgetType::RadioButton, enabled, on, &caption.text),
-            (false, true) => WidgetInfo::labeled(WidgetType::Checkbox, enabled, &caption.text),
-            (false, false) => WidgetInfo::selected(WidgetType::Checkbox, enabled, on, &caption.text),
-        });
         if ui.is_rect_visible(r) {
             let (hovered, pressed) = crate::ui_feel::item(&resp);
             let w = &ui.visuals().widgets;

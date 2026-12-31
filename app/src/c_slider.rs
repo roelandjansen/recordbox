@@ -6,7 +6,7 @@ use crate::c_field::NumberField;
 use crate::c_label::Labels;
 use crate::c_list::face;
 use crate::c_react;
-use egui::{self, emath::Numeric, style::WidgetVisuals, vec2, Color32, EventFilter, Key, Response, Sense, TextStyle, Ui, Widget, WidgetInfo};
+use egui::{self, emath::Numeric, style::WidgetVisuals, vec2, Color32, EventFilter, Key, Response, Sense, TextStyle, Ui, Widget};
 use std::ops::RangeInclusive;
 
 #[repr(C)]
@@ -116,8 +116,6 @@ impl<'a, N: Numeric> Slider<'a, N> {
         if value != old {
             resp.mark_changed();
         }
-        let enabled = ui.is_enabled();
-        resp.widget_info(|| WidgetInfo::slider(enabled, value, self.text));
 
         if self.number {
             let mut typed = value;
