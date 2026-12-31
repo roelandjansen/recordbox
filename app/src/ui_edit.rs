@@ -972,52 +972,6 @@ pub fn attribute_pass(app: &App, id: i64) -> bool {
     filter.includes(edited, app.cue_tools.has_type(id))
 }
 
-/// rekordbox's `edit/attribute.svg` (19 x 16, grey 149) drawn with its top left at `o`,
-/// scaled by `k`.
-pub fn attribute_icon(p: &egui::Painter, o: egui::Pos2, k: f32, col: egui::Color32) {
-    let at = |x: f32, y: f32| o + egui::vec2(x * k, y * k);
-    for (x0, y0, x1, y1) in [(0.0, 0.0, 2.0, 16.0), (4.0, 4.0, 6.0, 12.0)] {
-        p.rect_filled(egui::Rect::from_min_max(at(x0, y0), at(x1, y1)), 0.0, col);
-    }
-    for pts in [vec![(13.0, 15.0), (9.0, 11.0), (15.0, 5.0), (19.0, 9.0)], vec![(12.0, 3.0), (14.0, 3.0), (14.0, 4.029), (12.0, 5.979)], vec![(8.0, 1.0), (10.0, 1.0), (10.0, 8.0), (8.0, 10.0)], vec![(12.0, 16.0), (8.0, 16.0), (8.0, 12.0)]] {
-        p.add(egui::Shape::convex_polygon(pts.into_iter().map(|(x, y)| at(x, y)).collect(), col, egui::Stroke::NONE));
-    }
-}
-
-/// The attribute icons of a row (EDIT, Track Type) in `cell`, with their tooltips.
-pub fn attribute_icons(app: &mut App, p: &egui::Painter, cell: egui::Rect, id: i64, tips: &mut Vec<&'static str>) {
-    use egui::vec2;
-    let edited = edited_set(app).contains(&id);
-    app.track_types_ready();
-    let ty = app.cue_tools.cached_type(id);
-    let col = crate::theme::hex(0x959595);
-    let mut x = if edited && ty.is_some() { cell.min.x + 0.5 } else if edited { cell.center().x - 7.0 } else { cell.center().x - 5.5 };
-    let cy = cell.center().y;
-    if edited {
-        // (At 75 %: 14 x 12 pt in the 30 pt cell.)
-        attribute_icon(p, egui::pos2(x, cy - 6.0), 0.75, col);
-        tips.push(if crate::stem_export::is_stem_track(app, id) { "Stem track exported from another track." } else { "Tracks created in EDIT mode." });
-        x += 16.0;
-    }
-    match ty {
-        Some(1) => {
-            tips.push("Sampler (Oneshot)");
-            // sampler.svg: an arrow, 10 x 9.
-            let o = egui::pos2(x, cy - 4.5);
-            p.add(egui::Shape::convex_polygon(vec![o + vec2(5.195, 0.0), o + vec2(9.996, 4.5), o + vec2(5.195, 8.996)], col, egui::Stroke::NONE));
-            p.rect_filled(egui::Rect::from_min_max(o + vec2(0.0, 4.0), o + vec2(5.2, 5.0)), 0.0, col);
-        }
-        Some(2) => {
-            tips.push("Sampler (Loop)");
-            // samplerLoop.svg: a loop with an arrow, 12 x 8.
-            let o = egui::pos2(x, cy - 4.0);
-            p.rect_stroke(egui::Rect::from_min_max(o + vec2(3.0, 1.5), o + vec2(10.8, 6.4)), 1.4, egui::Stroke::new(1.4_f32, col), egui::StrokeKind::Middle);
-            p.add(egui::Shape::convex_polygon(vec![o + vec2(3.05, 0.87), o + vec2(5.7, 4.93), o + vec2(0.4, 4.93)], col, egui::Stroke::NONE));
-        }
-        _ => {}
-    }
-}
-
 /// The Attribute list, under its `cell` of the column names. `hit`: that was clicked.
 pub fn attribute_list(app: &mut App, ui: &mut egui::Ui, hit: bool, cell: egui::Rect) {
     use egui::vec2;

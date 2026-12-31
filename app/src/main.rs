@@ -66,6 +66,7 @@ mod c_columns;
 mod c_list_title;
 mod c_similar;
 mod c_table;
+mod c_track_row;
 mod c_tree;
 mod c_wave_marks;
 mod c_wave_strip;

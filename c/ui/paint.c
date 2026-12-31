@@ -572,12 +572,17 @@ void paint_picture(const struct paint *p, struct rect r, struct color tint)
 	show_picture(p, first, r);
 }
 
-void paint_photo(const struct paint *p, struct rect r, struct color tint)
+void paint_photo_part(const struct paint *p, struct rect r, struct rect whole, struct color tint)
 {
 	const size_t first = p->mesh->vertex_count;
 
 	if (r.x1 <= r.x0 || r.y1 <= r.y0)
 		return;
 	paint_gradient(p, r, tint, tint);
-	show_picture(p, first, r);
+	show_picture(p, first, whole);
+}
+
+void paint_photo(const struct paint *p, struct rect r, struct color tint)
+{
+	paint_photo_part(p, r, r, tint);
 }

@@ -36,51 +36,6 @@ pub fn playlist_search(p: &Painter, r: Rect, c: Color32, bg: Color32) {
     p.line_segment([q(15.4, 16.4), q(17.6, 18.6)], Stroke::new(1.2_f32, c));
 }
 
-// ---------------------------------------------------------------- tree glyphs (skins: brows_treeicon_*)
-/// Grid for a glyph of `w` x `h` skin units centred on `c` (1 unit = 1 pt).
-struct G(Pos2);
-impl G {
-    fn at(c: Pos2, w: f32, h: f32) -> G {
-        G(c - vec2(w, h) * 0.5)
-    }
-    fn p(&self, x: f32, y: f32) -> Pos2 {
-        self.0 + vec2(x, y)
-    }
-    fn fill(&self, p: &Painter, x0: f32, y0: f32, x1: f32, y1: f32, c: Color32) {
-        p.rect_filled(Rect::from_min_max(self.p(x0, y0), self.p(x1, y1)), 0.0, c);
-    }
-}
-
-/// Padlock of a locked row (8 x 10).
-pub fn tree_lock(p: &Painter, c: Pos2, col: Color32, bg: Color32) {
-    let g = G::at(c, 8.0, 10.0);
-    p.rect_filled(Rect::from_min_max(g.p(1.5, 0.0), g.p(6.5, 6.0)), 2.5, col);
-    p.rect_filled(Rect::from_min_max(g.p(2.7, 1.2), g.p(5.3, 6.0)), 1.3, bg);
-    g.fill(p, 0.0, 4.0, 8.0, 10.0, col);
-    g.fill(p, 3.5, 6.0, 4.5, 8.0, bg);
-}
-
-/// Rating star (skins: rating_on / rating_off, 12 x 11): filled, or a thin outline. The
-/// skin's star has an outer radius of 5.83 and an inner one of 2.27 and sits 0.67 below the
-/// box centre.
-pub fn star(p: &Painter, c: Pos2, filled: bool, col: Color32) {
-    let cc = c + vec2(0.0, 0.67);
-    let pt = |i: usize, r: f32| {
-        let a = (-90.0 + 36.0 * i as f32).to_radians();
-        cc + vec2(a.cos(), a.sin()) * r
-    };
-    if filled {
-        let inner: Vec<Pos2> = (0..5).map(|i| pt(2 * i + 1, 2.27)).collect();
-        p.add(Shape::convex_polygon(inner.clone(), col, Stroke::NONE));
-        for i in 0..5 {
-            p.add(Shape::convex_polygon(vec![inner[(i + 4) % 5], pt(2 * i, 5.83), inner[i]], col, Stroke::NONE));
-        }
-    } else {
-        let pts: Vec<Pos2> = (0..10).map(|i| pt(i, if i % 2 == 0 { 5.7 } else { 2.2 })).collect();
-        p.add(Shape::closed_line(pts, Stroke::new(0.75_f32, col)));
-    }
-}
-
 // ---------------------------------------------------------------- 7.2.19 browser glyphs
 /// Skin brows_treeicon_add_btn (12 x 12): a disc with a plus cut out.
 pub fn plus_disc(p: &Painter, c: Pos2, col: Color32, bg: Color32) {

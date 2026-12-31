@@ -229,6 +229,7 @@ fn track_table(app: &mut App, ui: &mut egui::Ui, table: Rect, ids: &[i64], salt:
             x += if *cw > 0.0 { *cw } else { loc };
         }
         ui.painter().rect_filled(Rect::from_min_max(pos2(x - 1.0, hr.min.y), pos2(x, hr.max.y)), 0.0, BG);
+        let columns: Vec<(Col, f32)> = cols.iter().map(|(c, w)| (*c, if *w > 0.0 { *w } else { loc })).collect();
         egui::ScrollArea::vertical().id_salt((salt, "v")).auto_shrink([false, false]).show_rows(ui, row_h, tracks.len(), |ui, range| {
             for i in range {
                 let t = &tracks[i];
@@ -238,20 +239,9 @@ fn track_table(app: &mut App, ui: &mut egui::Ui, table: Rect, ids: &[i64], salt:
                     None => app.dupes.sel.contains(&t.id),
                 };
                 let _sel_dark = crate::theme::dark_scope(on);
-                if on {
-                    ui.painter().rect_filled(rr, 0.0, ROW_SEL);
-                } else if i % 2 == 1 {
-                    ui.painter().rect_filled(rr, 0.0, gy(0x0A0A0A));
-                }
-                let mut x = rr.min.x;
-                for (c, cw) in cols.iter() {
-                    let w = if *cw > 0.0 { *cw } else { loc };
-                    let cr = Rect::from_min_size(pos2(x, rr.min.y), vec2(w, rr.height())).intersect(ui.clip_rect());
-                    if cr.width() > 0.0 {
-                        crate::ui_browser::draw_cell(app, ui, *c, t, cr, i);
-                    }
-                    x += w;
-                }
+                let ground = if on { ROW_SEL.c() } else if i % 2 == 1 { gy(0x0A0A0A) } else { BG.c() };
+                crate::c_track_row::show(app, ui, rr, t, i, &crate::c_track_row::Look { columns: &columns, ground, edge: false, lines: false, button: false });
+                let x = rr.min.x + content_w - PATH_W;
                 // The path column: the chevrons when the track is in a playlist or history; a
                 // click drops the list of where it is.
                 let pr = Rect::from_min_size(pos2(x, rr.min.y), vec2(PATH_W, rr.height()));
