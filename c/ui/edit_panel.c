@@ -56,7 +56,7 @@ static void draw_trash(const struct paint *paint, struct rect r, struct color c)
 		paint_straight(paint, (struct point){ x + (float)i * 1.8f * w, r.y0 + 6.5f * h }, (struct point){ x + (float)i * 1.8f * w, r.y1 - 3 * h }, 1, c);
 }
 
-static void draw_sign(const struct player_view *v, struct rect r, enum edit_picture sign, struct color c)
+static void draw_sign(const struct player_view *v, struct rect r, enum edit_symbol sign, struct color c)
 {
 	const struct paint paint = panel_paint(v->p);
 	const struct point m = player_middle(r);
@@ -89,7 +89,7 @@ static void draw_sign(const struct player_view *v, struct rect r, enum edit_pict
 	}
 }
 
-void edit_sign(struct player_view *v, const struct edit_look *look, uint32_t id, struct rect r, enum edit_picture sign, bool enabled, struct color lit,
+void edit_sign(struct player_view *v, uint32_t id, struct rect r, enum edit_symbol sign, bool enabled, struct color lit,
 	const char *what)
 {
 	const struct rect around = fx_inside(r, -3, -3);
@@ -106,10 +106,7 @@ void edit_sign(struct player_view *v, const struct edit_look *look, uint32_t id,
 		panel_react(v->p, id, around, 0);
 		c = color_dim(c, 0.4f);
 	}
-	if (look->pictures[sign] != PANEL_COLORS)
-		panel_picture(v->p, look->pictures[sign], r, c);
-	else
-		draw_sign(v, r, sign, c);
+	draw_sign(v, r, sign, c);
 	player_tip(v, id, what);
 }
 
@@ -142,7 +139,7 @@ static void bar_list(struct player_view *v, uint32_t id, struct rect r, const ch
 
 void edit_bar_show(struct panel *p, struct rect r, const struct edit_bar *b)
 {
-	struct player_view v = view_of(p, r, b->look.tips);
+	struct player_view v = view_of(p, r, b->tips);
 	const struct color white = player_color(&v, THEME_WHITE);
 	const struct panel_text style = { PANEL_FONT_BOLD, letters(16), white };
 	const float x = (r.x0 + r.x1) / 2, y = r.y0, middle = r.y0 + 15;
@@ -155,11 +152,11 @@ void edit_bar_show(struct panel *p, struct rect r, const struct edit_bar *b)
 	panel_write_in(p, &style, (struct rect){ list.x0 + 6.1f, middle - 11.5f, list.x1 - 14, middle + 10.5f }, b->name.text, b->name.length);
 	bar_list(&v, EDIT_BAR_PROJECT, list, "Recently used projects:\nOpens a recently used project.");
 
-	edit_sign(&v, &b->look, EDIT_BAR_HEAD, box(x - 27, y + 8, 12, 14), EDIT_HEAD, b->loaded, COLOR_NONE,
+	edit_sign(&v, EDIT_BAR_HEAD, box(x - 27, y + 8, 12, 14), EDIT_HEAD, b->loaded, COLOR_NONE,
 		"The play position is moved to the beginning of the timeline.");
-	edit_sign(&v, &b->look, EDIT_BAR_PLAY, b->playing ? box(x + 10, y + 8, 14, 14) : box(x + 12, y + 8, 10, 14), b->playing ? EDIT_PAUSE : EDIT_PLAY,
+	edit_sign(&v, EDIT_BAR_PLAY, b->playing ? box(x + 10, y + 8, 14, 14) : box(x + 12, y + 8, 10, 14), b->playing ? EDIT_PAUSE : EDIT_PLAY,
 		b->loaded, COLOR_NONE, "Play/Pause\nPlays or pauses.");
-	edit_sign(&v, &b->look, EDIT_BAR_LOOP, box(x + 68, y + 7.79f, 23, 15.14f), EDIT_LOOP, true, b->loops ? theme_color(THEME_LOOP, false) : COLOR_NONE,
+	edit_sign(&v, EDIT_BAR_LOOP, box(x + 68, y + 7.79f, 23, 15.14f), EDIT_LOOP, true, b->loops ? theme_color(THEME_LOOP, false) : COLOR_NONE,
 		"Loop:\nLoops within the selected range if played in the ON state.");
 
 	write(&v, PANEL_FONT, letters(16), color_rgb(0xff0000), (struct point){ x + 141.5f, middle }, CENTER, fx_word("Q"));
@@ -198,8 +195,6 @@ static void artwork(struct player_view *v, struct rect r, const struct edit_trac
 		if (size.x != size.y)
 			panel_rect(v->p, r, color_rgb(0x181818));
 		panel_photo(v->p, t->photo.picture, player_around(player_middle(r), size.x * k, size.y * k), t->photo.tint);
-	} else if (t->look.pictures[EDIT_NO_ARTWORK] != PANEL_COLORS) {
-		panel_photo(v->p, t->look.pictures[EDIT_NO_ARTWORK], r, player_color(v, THEME_WHITE));
 	} else {
 		draw_disc(v, r);
 	}
@@ -214,14 +209,11 @@ static void artwork(struct player_view *v, struct rect r, const struct edit_trac
 		const float y = (sign.y0 + sign.y1) / 2 + 2;
 
 		panel_rect(v->p, r, color_fade((struct color){ 0, 0, 0, 120 }, a.hover));
-		if (t->look.pictures[EDIT_EJECT] != PANEL_COLORS) {
-			panel_picture(v->p, t->look.pictures[EDIT_EJECT], sign, c);
-		} else {
-			const struct paint paint = panel_paint(v->p);
 
-			paint_polygon(&paint, (struct point[]){ { sign.x0, y }, { player_middle(sign).x, sign.y0 }, { sign.x1, y } }, 3, c);
-			paint_rect(&paint, (struct rect){ sign.x0, sign.y1 - 4, sign.x1, sign.y1 }, 0, c);
-		}
+		const struct paint paint = panel_paint(v->p);
+
+		paint_polygon(&paint, (struct point[]){ { sign.x0, y }, { player_middle(sign).x, sign.y0 }, { sign.x1, y } }, 3, c);
+		paint_rect(&paint, (struct rect){ sign.x0, sign.y1 - 4, sign.x1, sign.y1 }, 0, c);
 	}
 	player_tip(v, EDIT_TRACK_ARTWORK, "Artwork:\nClick it to unload the track.");
 }
@@ -244,7 +236,7 @@ static void draw_length(const struct player_view *v, float x, float middle, doub
 
 struct edit_places edit_track_show(struct panel *p, struct rect r, const struct edit_track *t)
 {
-	struct player_view v = view_of(p, r, t->look.tips);
+	struct player_view v = view_of(p, r, t->tips);
 	const struct color white = player_color(&v, THEME_WHITE);
 	const float middle = r.y0 + 15, top = r.y0 + 77;
 	const struct rect name = { r.x0 + 80, r.y0, r.x1 - 190, r.y0 + 30 };
@@ -294,14 +286,10 @@ static void pad(struct player_view *v, const struct edit_pads *e, uint32_t n, st
 	else
 		panel_react(v->p, EDIT_PAD + n, r, 0);
 	over = color_mix(color_fade(color_white(26), a.hover), (struct color){ 0, 0, 0, 140 }, a.press);
-	if (e->look.pictures[EDIT_PADS + n] != PANEL_COLORS) {
-		panel_picture(v->p, e->look.pictures[EDIT_PADS + n], r, white);
-	} else {
-		panel_rect(v->p, r, color_dim(color_rgb(GROUND), dim));
-		panel_rect(v->p, fx_inside(r, 1, 1), color_rgb(FRAME));
-		panel_rect(v->p, (struct rect){ r.x0 + 1, r.y0 + 38, r.x1 - 1, r.y1 - 1 }, color_dim(color_rgb(0x3c3c3c), dim));
-		write(v, PANEL_FONT, 11, white, (struct point){ (r.x0 + r.x1) / 2, r.y0 + 52.5f }, CENTER, fx_word(name));
-	}
+	panel_rect(v->p, r, color_dim(color_rgb(GROUND), dim));
+	panel_rect(v->p, fx_inside(r, 1, 1), color_rgb(FRAME));
+	panel_rect(v->p, (struct rect){ r.x0 + 1, r.y0 + 38, r.x1 - 1, r.y1 - 1 }, color_dim(color_rgb(0x3c3c3c), dim));
+	write(v, PANEL_FONT, 11, white, (struct point){ (r.x0 + r.x1) / 2, r.y0 + 52.5f }, CENTER, fx_word(name));
 	if (over.a)
 		panel_rect(v->p, r, over);
 	player_tip(v, EDIT_PAD + n, what);
@@ -359,7 +347,7 @@ void edit_pads_show(struct panel *p, struct rect r, const struct edit_pads *e)
 		{ "SELECT", 0.08f, "Action pad (select panel):\nAdjusts the selection range." },
 		{ "EDIT", 0.08f, "Action pad (edit panel):\nEdits the selected range." },
 	};
-	struct player_view v = view_of(p, r, e->look.tips);
+	struct player_view v = view_of(p, r, e->tips);
 	const struct rect left = { r.x0 + 1, r.y0 + 30, r.x0 + fminf(741, (r.x1 - r.x0) / 2 - 1), r.y1 };
 	const struct rect right = { left.x1 + 1, r.y0 + 30, r.x1 - 1, r.y1 };
 	const struct point l = player_middle(left), m = player_middle(right);
@@ -392,7 +380,7 @@ void edit_pads_show(struct panel *p, struct rect r, const struct edit_pads *e)
 
 struct rect edit_tools_show(struct panel *p, struct rect r, const struct edit_tools *t)
 {
-	struct player_view v = view_of(p, r, t->look.tips);
+	struct player_view v = view_of(p, r, t->tips);
 	const struct rect strip = { r.x0, r.y0, r.x0 + 22, r.y1 }, tab = box(r.x0 + 24, r.y0 + 4, 146, 30);
 	const struct rect body = { r.x0 + 24, r.y0 + 34, r.x0 + 316, r.y1 };
 	const struct color frame = color_rgb(FRAME);
@@ -412,7 +400,7 @@ struct rect edit_tools_show(struct panel *p, struct rect r, const struct edit_to
 	panel_react(p, EDIT_TOOLS_TAB, tab, 0);
 	player_tip(&v, EDIT_TOOLS_TAB, "Palette panel:\nDragging & dropping the selected range to the palette enables you to place waveforms of the selected "
 		"range on the palette.\nWaveforms placed on the palette can be inserted in enlarged waveforms by dragging & dropping.");
-	edit_sign(&v, &t->look, EDIT_TOOLS_TRASH, box(r.x1 - 34, r.y0 + 9, 14, 17), EDIT_TRASH, t->filled, t->deletes ? player_color(&v, THEME_BLUE) : COLOR_NONE,
+	edit_sign(&v, EDIT_TOOLS_TRASH, box(r.x1 - 34, r.y0 + 9, 14, 17), EDIT_TRASH, t->filled, t->deletes ? player_color(&v, THEME_BLUE) : COLOR_NONE,
 		"Show/hide the palette delete button:\nShows/hides the delete button of each waveform.");
 	if (t->takes)
 		panel_outline(p, body, 1, player_color(&v, THEME_WHITE));
@@ -451,7 +439,7 @@ struct rect edit_clip_back_show(struct panel *p, struct rect r, const struct edi
 
 void edit_clip_show(struct panel *p, struct rect r, const struct edit_clip *c)
 {
-	struct player_view v = view_of(p, r, c->look.tips);
+	struct player_view v = view_of(p, r, c->tips);
 	const struct rect wave = clip_wave(r);
 	const float y = wave.y1;
 	const struct rect name = { r.x0 + 50, y + 6, r.x1 - 34, y + 22 };
@@ -465,7 +453,7 @@ void edit_clip_show(struct panel *p, struct rect r, const struct edit_clip *c)
 		panel_rect(p, (struct rect){ x - 0.5f, wave.y0, x + 0.5f, wave.y1 }, player_color(&v, THEME_WHITE));
 	}
 	panel_react(p, EDIT_CLIP_WAVE, wave, REACT_CLICK | REACT_DRAG);
-	edit_sign(&v, &c->look, EDIT_CLIP_PLAY, c->playing ? player_around(sign, 10, 10) : player_around(sign, 10, 14), c->playing ? EDIT_STOP : EDIT_PLAY, true,
+	edit_sign(&v, EDIT_CLIP_PLAY, c->playing ? player_around(sign, 10, 10) : player_around(sign, 10, 14), c->playing ? EDIT_STOP : EDIT_PLAY, true,
 		COLOR_NONE, "Play/Stop:\nPlays/stops the waveform in the palette.");
 	if (c->named) {
 		panel_react(p, EDIT_CLIP_NAME, name, 0);
@@ -476,7 +464,7 @@ void edit_clip_show(struct panel *p, struct rect r, const struct edit_clip *c)
 		player_react(&v, EDIT_CLIP_NAME, name);
 	}
 	if (c->deletes)
-		edit_sign(&v, &c->look, EDIT_CLIP_DELETE, box(r.x1 - 26, y + 6, 14, 17), EDIT_TRASH, true, COLOR_NONE,
+		edit_sign(&v, EDIT_CLIP_DELETE, box(r.x1 - 26, y + 6, 14, 17), EDIT_TRASH, true, COLOR_NONE,
 			"Delete button:\nDeletes the waveform in the palette.");
 }
 

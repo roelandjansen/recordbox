@@ -1567,9 +1567,6 @@ fn date_dmy(s: &str) -> String {
     if parts.len() == 3 { format!("{}/{}/{}", parts[2], parts[1], parts[0]) } else { d.to_string() }
 }
 
-#[cfg(test)]
-pub const INFO_LABEL: Tc = gr(0x878787);
-
 /// Information window at the right of the browser (reference 13), 445 pt wide on #1E1E1E, with
 /// its tabs Summary, Info and Artwork, and the reload mark. Shown for the selected track(s), or
 /// the track in the player.

@@ -7,8 +7,8 @@
 // pads, and the palette with the parts that were put aside. It is dark in both appearances.
 //
 
-// What can have a picture of rekordbox's own; without one a sign is drawn. The pads are in the order of their controls.
-enum edit_picture {
+// What the signs are.
+enum edit_symbol {
 	EDIT_HEAD,
 	EDIT_PLAY,
 	EDIT_PAUSE,
@@ -17,26 +17,15 @@ enum edit_picture {
 	EDIT_ZOOM_IN,
 	EDIT_ZOOM_OUT,
 	EDIT_TRASH,
-	EDIT_ARROW_UP,
-	EDIT_ARROW_DOWN,
-	EDIT_NO_ARTWORK,
-	EDIT_EJECT,
-	EDIT_PADS,
 };
 
 #define EDIT_BEATS 8			// pads that choose 1, 2, 4 … beats
 #define EDIT_LENGTHS 3			// HALF, DOUBLE, CANCEL
 #define EDIT_CHANGES 8			// CLONE, COPY, PASTE, INSERT, DELETE, CLEAR, UNDO, REDO
 #define EDIT_PAD_COUNT (EDIT_BEATS + EDIT_LENGTHS + EDIT_CHANGES)
-#define EDIT_PICTURES (EDIT_PADS + EDIT_PAD_COUNT)
-
-struct edit_look {
-	const uint32_t *pictures;	// EDIT_PICTURES of them; 0: none
-	bool tips;
-};
 
 // A button with only a sign. `lit`: its colour while it is on, otherwise COLOR_NONE.
-void edit_sign(struct player_view *v, const struct edit_look *look, uint32_t id, struct rect r, enum edit_picture sign, bool enabled, struct color lit,
+void edit_sign(struct player_view *v, uint32_t id, struct rect r, enum edit_symbol sign, bool enabled, struct color lit,
 	const char *what);
 
 //
@@ -52,7 +41,7 @@ enum edit_bar_control {
 };
 
 struct edit_bar {
-	struct edit_look look;
+	bool tips;
 	struct fx_text name;
 	struct fx_text quantize;
 	bool loaded;
@@ -78,7 +67,7 @@ enum edit_state {
 };
 
 struct edit_track {
-	struct edit_look look;
+	bool tips;
 	uint32_t state;			// enum edit_state
 	struct player_photo photo;
 	struct fx_text title;
@@ -108,7 +97,7 @@ enum edit_pads_control {
 };
 
 struct edit_pads {
-	struct edit_look look;
+	bool tips;
 	bool lengths;			// the second tab at the left is in front
 	uint32_t enabled;		// a bit for each pad
 };
@@ -126,7 +115,7 @@ enum edit_tools_control {
 };
 
 struct edit_tools {
-	struct edit_look look;
+	bool tips;
 	bool open;
 	bool filled;			// it has rows
 	bool deletes;			// they show their buttons for that
@@ -146,7 +135,7 @@ enum edit_clip_control {
 };
 
 struct edit_clip {
-	struct edit_look look;
+	bool tips;
 	struct fx_text name;
 	double length;			// in beats
 	bool playing;

@@ -11,65 +11,17 @@ use egui::{pos2, Color32, Pos2, Rect, TextureId, Ui, Vec2};
 #[cfg(test)]
 mod old;
 
-/// The files of rekordbox's own pictures, in the order of enum edit_picture.
-const FILES: [&str; 31] = [
-    "edit/head.svg",
-    "edit/play.svg",
-    "edit/pause.svg",
-    "edit/stop.svg",
-    "edit/loop.svg",
-    "zoomIn.svg",
-    "zoomOut.svg",
-    "edit/trashBox.svg",
-    "upArrow.svg",
-    "downArrow.svg",
-    "p0510_artwork50_.png",
-    "p10522_eject.png",
-    "edit/1.png",
-    "edit/2.png",
-    "edit/4.png",
-    "edit/8.png",
-    "edit/16.png",
-    "edit/32.png",
-    "edit/64.png",
-    "edit/128.png",
-    "edit/half.png",
-    "edit/double.png",
-    "edit/cancel.png",
-    "edit/duplicate.png",
-    "edit/copy.png",
-    "edit/paste.png",
-    "edit/insert.png",
-    "edit/delete.png",
-    "edit/clear.png",
-    "edit/undo.png",
-    "edit/redo.png",
-];
-
-/// How all parts look: with rekordbox's pictures if they are there, and with tips or without.
+/// How all parts look: with which pictures, and with tips or without.
 #[derive(Default)]
 pub struct Look {
     pictures: Pictures,
-    numbers: [u32; FILES.len()],
     tips: bool,
 }
 
 impl Look {
-    pub fn new(app: &mut App) -> Look {
-        let mut pictures = Pictures::default();
-        let numbers = FILES.map(|f| pictures.add(crate::ui_edit_view::skin(app, f).map(|t| t.id())));
-        Look { pictures, numbers, tips: app.prefs.tooltips }
+    pub fn new(app: &App) -> Look {
+        Look { pictures: Pictures::default(), tips: app.prefs.tooltips }
     }
-
-    fn raw(&self) -> RawLook {
-        RawLook { pictures: self.numbers.as_ptr(), tips: self.tips }
-    }
-}
-
-#[repr(C)]
-struct RawLook {
-    pictures: *const u32,
-    tips: bool,
 }
 
 /// struct fx_text.
@@ -87,7 +39,7 @@ impl From<&str> for RawText {
 
 #[repr(C)]
 struct RawBar {
-    look: RawLook,
+    tips: bool,
     name: RawText,
     quantize: RawText,
     loaded: bool,
@@ -97,7 +49,7 @@ struct RawBar {
 
 #[repr(C)]
 struct RawTrack {
-    look: RawLook,
+    tips: bool,
     state: State,
     picture: u32,
     size: Point,
@@ -117,14 +69,14 @@ struct RawPlaces {
 
 #[repr(C)]
 struct RawPads {
-    look: RawLook,
+    tips: bool,
     lengths: bool,
     enabled: u32,
 }
 
 #[repr(C)]
 struct RawTools {
-    look: RawLook,
+    tips: bool,
     open: bool,
     filled: bool,
     deletes: bool,
@@ -134,7 +86,7 @@ struct RawTools {
 
 #[repr(C)]
 struct RawClip {
-    look: RawLook,
+    tips: bool,
     name: RawText,
     length: f64,
     playing: bool,
@@ -194,7 +146,7 @@ struct RawWave {
 
 #[repr(C)]
 struct RawZoom {
-    look: RawLook,
+    tips: bool,
     open: bool,
     closer: bool,
     farther: bool,
@@ -280,7 +232,7 @@ pub struct Bar {
 
 impl Bar {
     pub fn show(&self, ui: &Ui, r: Rect, look: &Look) -> Controls {
-        let raw = RawBar { look: look.raw(), name: self.name.as_str().into(), quantize: self.quantize.into(), loaded: self.loaded, playing: self.playing, loops: self.loops };
+        let raw = RawBar { tips: look.tips, name: self.name.as_str().into(), quantize: self.quantize.into(), loaded: self.loaded, playing: self.playing, loops: self.loops };
         show_in(ui, ui.id().with("edit_bar"), r, &look.pictures, |p, r| unsafe { edit_bar_show(p, r, &raw) }).1
     }
 }
@@ -315,7 +267,7 @@ impl Track {
         let size = self.picture.map_or(Vec2::ZERO, |p| p.1);
         let raw = RawTrack {
             picture: look.pictures.add(self.picture.map(|p| p.0)),
-            look: look.raw(),
+            tips: look.tips,
             state: self.state,
             size: Point { x: size.x, y: size.y },
             tint: Color32::WHITE,
@@ -340,7 +292,7 @@ pub struct Pads {
 impl Pads {
     pub fn show(&self, ui: &Ui, r: Rect, look: &Look) -> Controls {
         let enabled = self.enabled.iter().enumerate().map(|(i, on)| u32::from(*on) << i).sum();
-        let raw = RawPads { look: look.raw(), lengths: self.lengths, enabled };
+        let raw = RawPads { tips: look.tips, lengths: self.lengths, enabled };
         show_in(ui, ui.id().with("edit_pads"), r, &look.pictures, |p, r| unsafe { edit_pads_show(p, r, &raw) }).1
     }
 }
@@ -361,7 +313,7 @@ pub struct Tools {
 impl Tools {
     /// Returns also where the rows are.
     pub fn show(&self, ui: &Ui, r: Rect, look: &Look) -> (Rect, Controls) {
-        let raw = RawTools { look: look.raw(), open: self.open, filled: self.filled, deletes: self.deletes, takes: self.takes, arrow: self.arrow };
+        let raw = RawTools { tips: look.tips, open: self.open, filled: self.filled, deletes: self.deletes, takes: self.takes, arrow: self.arrow };
         let (body, controls) = show_in(ui, ui.id().with("edit_tools"), r, &look.pictures, |p, r| unsafe { edit_tools_show(p, r, &raw) });
         (rect(body), controls)
     }
@@ -383,7 +335,7 @@ pub struct Clip {
 impl Clip {
     fn raw(&self, look: &Look) -> RawClip {
         RawClip {
-            look: look.raw(),
+            tips: look.tips,
             name: self.name.as_str().into(),
             length: self.length,
             playing: self.at.is_some(),
@@ -504,7 +456,7 @@ pub struct Zoom {
 
 impl Zoom {
     pub fn show(&self, ui: &Ui, r: Rect, look: &Look) -> Controls {
-        let raw = RawZoom { look: look.raw(), open: self.open, closer: self.closer, farther: self.farther };
+        let raw = RawZoom { tips: look.tips, open: self.open, closer: self.closer, farther: self.farther };
         show_in(ui, ui.id().with("edit_zoom"), r, &look.pictures, |p, r| unsafe { edit_zoom_show(p, r, &raw) }).1
     }
 }

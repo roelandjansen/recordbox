@@ -86,11 +86,10 @@ static void layout(struct panel *p, struct rect r, const struct header *h, struc
 
 	if (a.hover > 0)
 		rounded(p, b, 2, color_fade(gray(p, 0x1e1e1e), a.hover));
-	panel_picture(p, h->layout_picture, around(at.x, at.y, 18, 18), white);
 	paint = panel_paint(p);
 	if (h->mode == HEADER_EXPORT)
 		mark_layout(&paint, at, (enum mark_layout)h->layout, white);
-	else if (h->layout_picture == PANEL_COLORS)
+	else
 		mark_decks(&paint, at, (enum mark_decks)h->layout, white);
 	mark_arrow_down(&paint, (struct point){ r.x0 + 170.75f, r.y0 + 14.5f }, 1, white);
 	if (h->mode == HEADER_PERFORMANCE)
@@ -135,18 +134,15 @@ static void project(struct panel *p, struct rect r, const struct header *h, stru
 			panel_react(p, HEADER_NEW + i, wider(b, 3, 3), 0);
 			color = color_dim(color, 0.4f);
 		}
-		if (h->edit_pictures[i] != PANEL_COLORS) {
-			panel_picture(p, h->edit_pictures[i], b, color);
-		} else {
-			const struct paint paint = panel_paint(p);
 
-			mark_file(&paint, b, (enum mark_file)i, color);
-		}
+		const struct paint paint = panel_paint(p);
+
+		mark_file(&paint, b, (enum mark_file)i, color);
 		tip(p, h, HEADER_NEW + i, buttons[i].tip);
 	}
 }
 
-// What a tile shows without its picture.
+// What a tile shows.
 static void tile_sign(struct panel *p, struct rect b, uint32_t kind, struct color c)
 {
 	const struct point middle = { (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2 };
@@ -192,14 +188,9 @@ static void tile(struct panel *p, struct rect b, const struct header *h, const s
 
 	button(p, id, b, use);
 	rounded(p, b, 2, face);
-	if (t->picture != PANEL_COLORS) {
-		panel_rect(p, wider(b, 0.5f, 0.5f), header);
-		panel_picture(p, t->picture, b, t->there && !t->dim ? panel_color(p, THEME_ON_ACCENT) : color_white(90));
-	} else {
-		if (!t->there)
-			rounded(p, b, 2, color_dim(header, 0.7f));
-		tile_sign(p, b, t->kind, panel_color(p, !t->there || t->dim ? THEME_OFF : t->lit ? THEME_ON_ACCENT : THEME_WHITE));
-	}
+	if (!t->there)
+		rounded(p, b, 2, color_dim(header, 0.7f));
+	tile_sign(p, b, t->kind, panel_color(p, !t->there || t->dim ? THEME_OFF : t->lit ? THEME_ON_ACCENT : THEME_WHITE));
 	tip(p, h, id, tips[t->kind]);
 }
 
@@ -256,13 +247,11 @@ static void about(struct panel *p, struct rect r, const struct header *h, struct
 	const struct color white = panel_color(p, THEME_WHITE);
 
 	button(p, HEADER_ABOUT, wider(b, 5, 5), use);
-	panel_picture(p, h->about_picture, b, white);
-	if (h->about_picture == PANEL_COLORS) {
-		const struct paint paint = panel_paint(p);
 
-		paint_circle(&paint, (struct point){ r.x1 - 398, r.y0 + 16 }, 7, white);
-		write(p, 10, panel_color(p, THEME_HEADER), r.x1 - 398, r.y0 + 16, CENTER, "i");
-	}
+	const struct paint paint = panel_paint(p);
+
+	paint_circle(&paint, (struct point){ r.x1 - 398, r.y0 + 16 }, 7, white);
+	write(p, 10, panel_color(p, THEME_HEADER), r.x1 - 398, r.y0 + 16, CENTER, "i");
 	tip(p, h, HEADER_ABOUT, "Display information window.");
 }
 

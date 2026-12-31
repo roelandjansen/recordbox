@@ -5,8 +5,6 @@
 use crate::c_bar::Bars;
 use crate::c_draw::Draw;
 use crate::c_label::Labels;
-#[cfg(test)]
-use crate::c_tip::Tips;
 use crate::c_wave_view::{self, Form};
 use crate::c_menu::Items;
 use crate::app::*;
@@ -30,15 +28,6 @@ pub fn button(ui: &mut Ui, rect: Rect, id: &str, label: &str, fill: Color32, tex
 #[cfg(test)]
 pub(crate) fn lighten(c: Color32) -> Color32 {
     Color32::from_rgb(c.r().saturating_add(20), c.g().saturating_add(20), c.b().saturating_add(20))
-}
-
-#[cfg(test)]
-pub(crate) fn tip(r: Response, app: &App, t: &str) -> Response {
-    if app.prefs.tooltips {
-        r.tip(t)
-    } else {
-        r
-    }
 }
 
 #[cfg(test)]
@@ -274,26 +263,6 @@ pub(crate) fn hot_cue_menu(app: &mut App, ui: &mut Ui, c: &Cue) {
     if ui.item("Delete").clicked() {
         app.delete_cue(c.id);
         ui.close_menus();
-    }
-}
-
-#[cfg(test)]
-pub fn star(p: &egui::Painter, c: Pos2, r: f32, col: Color32, filled: bool) {
-    let mut pts = vec![];
-    for i in 0..10 {
-        let a = std::f32::consts::PI / 5.0 * i as f32 - std::f32::consts::FRAC_PI_2;
-        let rr = if i % 2 == 0 { r } else { r * 0.45 };
-        pts.push(c + vec2(a.cos() * rr, a.sin() * rr));
-    }
-    if filled {
-        // convex fan from centre (star isn't convex)
-        for i in 0..10 {
-            p.add(Shape::convex_polygon(vec![c, pts[i], pts[(i + 1) % 10]], col, Stroke::NONE));
-        }
-    } else {
-        let mut closed = pts.clone();
-        closed.push(pts[0]);
-        p.add(Shape::line(closed, Stroke::new(1.0_f32, col)));
     }
 }
 

@@ -30,8 +30,6 @@ const EDIT: u32 = 112;
 // Those of the sampler.
 const GAIN: u32 = 1;
 const CUE: u32 = 2;
-#[cfg(test)]
-const VOLUME: u32 = 3;
 const BPM: u32 = 4;
 const FASTER: u32 = 5;
 const SLOWER: u32 = 6;

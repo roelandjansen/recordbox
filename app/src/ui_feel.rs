@@ -268,16 +268,6 @@ pub fn round_face(p: &egui::Painter, c: Pos2, dia: f32, lit: bool, loaded: bool,
     }
 }
 
-#[cfg(test)]
-/// The kit's dark push button (`ui_kit::paint_button`) with eased hover and press.
-pub fn button_face(p: &egui::Painter, r: Rect, resp: &Response) {
-    if motion::on() {
-        crate::ui_kit::paint_button_t(p, r, hover(resp), press(resp));
-    } else {
-        crate::ui_kit::paint_button(p, r, resp.hovered(), resp.is_pointer_button_down_on());
-    }
-}
-
 // ------------------------------------------------------------------ cursors
 
 /// A draggable control: an open hand over it, a closed one while it is held.
@@ -753,7 +743,6 @@ fn watch_app(app: &App, ctx: &egui::Context) {
 }
 
 // ------------------------------------------------------------------ keyboard focus
-
 
 thread_local! {
     /// The keyboard is being used to move around (a navigation key since the last click).

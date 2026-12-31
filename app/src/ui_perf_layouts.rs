@@ -15,7 +15,7 @@ use crate::app::*;
 use crate::c_draw::Draw;
 use crate::model::*;
 use crate::theme::*;
-use egui::{pos2, vec2, Color32, Painter, Pos2, Rect, Ui};
+use egui::{pos2, vec2, Pos2, Rect, Ui};
 #[cfg(test)]
 use egui::FontId;
 use serde::{Deserialize, Serialize};
@@ -106,8 +106,6 @@ impl Layout {
 }
 
 pub(crate) const LAYOUT_NAMES: [&str; 5] = ["2Deck Horizontal", "2Deck Vertical", "4Deck Horizontal", "4Deck Vertical", "Browse"];
-/// The selector's marks in rekordbox's skin folder (the misspelling is rekordbox's).
-pub(crate) const LAYOUT_MARKS: [&str; 5] = ["globalsection/2Deck Horizontal.svg", "globalsection/2Deck Vartical.svg", "globalsection/4Deck Horizontal.svg", "globalsection/4Deck Vartical.svg", "globalsection/BROWSER.svg"];
 
 pub(crate) fn layout_of(four: bool, l: &LayoutPrefs) -> Layout {
     match (l.browse, l.vertical, four) {
@@ -285,10 +283,9 @@ pub(crate) fn zoom_step(app: &mut App, dir: i32) -> bool {
     changed
 }
 
-// ------------------------------------------------------------------ rekordbox's skin images
+// ------------------------------------------------------------------ what is held for all panels
 
 thread_local! {
-    static SKIN: std::cell::RefCell<std::collections::HashMap<String, Option<egui::TextureHandle>>> = std::cell::RefCell::new(Default::default());
     /// The deck variant the pieces of `ui_perf.rs` are being drawn for (see `with_dk`).
     static DK: Cell<Option<Dk>> = const { Cell::new(None) };
     /// The control strip's cut (capture) button is on (`PlayerWaveView::onCaptureButton`).
@@ -346,79 +343,6 @@ pub(crate) fn capture_drop(app: &mut App, ui: &mut Ui, full: Rect) {
         });
     } else {
         app.sampler_capture_loop(n, Some(idx));
-    }
-}
-
-const SKINS: &str = "/Applications/rekordbox 7/rekordbox.app/Contents/Resources/skins";
-
-/// An image of the installed rekordbox's skin folder (read at run time, never copied), as a
-/// texture; `None` when rekordbox is not installed or the file cannot be drawn. SVGs are
-/// rendered at four times their size so that they stay sharp on a high-density screen.
-pub(crate) fn skin(ctx: &egui::Context, name: &str) -> Option<egui::TextureHandle> {
-    SKIN.with(|s| {
-        if let Some(t) = s.borrow().get(name) {
-            return t.clone();
-        }
-        // "<file>#light": the file with its greys in their Light values (see `recolour_svg`);
-        // "<file>#swap:<from>><to>,…": with the colours listed replaced.
-        let (file, how) = name.split_once('#').unwrap_or((name, ""));
-        let path = format!("{SKINS}/{file}");
-        let tex = std::fs::read(&path).ok().and_then(|b| {
-            let img = if file.ends_with(".svg") && !how.is_empty() {
-                let b = recolour_svg(&String::from_utf8_lossy(&b), how).into_bytes();
-                egui_extras::image::load_svg_bytes_with_size(&b, Some(egui::SizeHint::Scale(4.0.into()))).ok()?
-            } else if file.ends_with(".svg") {
-                // (Glyphs drawn in black are made white, so that every glyph can be tinted.)
-                let b = String::from_utf8_lossy(&b).replace("fill=\"black\"", "fill=\"white\"").replace("stroke=\"black\"", "stroke=\"white\"").into_bytes();
-                egui_extras::image::load_svg_bytes_with_size(&b, Some(egui::SizeHint::Scale(4.0.into()))).ok()?
-            } else {
-                let i = image::load_from_memory(&b).ok()?.to_rgba8();
-                egui::ColorImage::from_rgba_unmultiplied([i.width() as usize, i.height() as usize], &i)
-            };
-            Some(ctx.load_texture(format!("skin:{name}"), img, egui::TextureOptions::LINEAR))
-        });
-        s.borrow_mut().insert(name.to_string(), tex.clone());
-        tex
-    })
-}
-
-/// rekordbox's artwork in the Light appearance: the code recolours each SVG with
-/// `Drawable::replaceColour` from a fixed colour to a colour id's value (e.g. the panel tiles
-/// in `MainComponent::lookAndFeelChanged` 0x100979750: #282828 -> 0x03000005, white ->
-/// 0x03000006). `how` is "light" (every grey to its `theme::ramp` value, "white" and "black"
-/// included) or "swap:RRGGBB>RRGGBB,…" (the pairs traced for that image).
-fn recolour_svg(s: &str, how: &str) -> String {
-    let swaps: Vec<(u32, u32)> = how.strip_prefix("swap:").map(|l| l.split(',').filter_map(|p| {
-        let (a, b) = p.split_once('>')?;
-        Some((u32::from_str_radix(a, 16).ok()?, u32::from_str_radix(b, 16).ok()?))
-    }).collect()).unwrap_or_default();
-    let map = |v: u32| -> u32 {
-        if how == "light" { crate::theme::ramp(v) } else { swaps.iter().find(|(a, _)| *a == v).map(|(_, b)| *b).unwrap_or(v) }
-    };
-    let s = s.replace("\"white\"", "\"#FFFFFF\"").replace("\"black\"", "\"#000000\"");
-    let mut out = String::with_capacity(s.len());
-    let mut rest = s.as_str();
-    while let Some(i) = rest.find('#') {
-        out.push_str(&rest[..=i]);
-        rest = &rest[i + 1..];
-        let hex6 = rest.get(..6).filter(|h| h.chars().all(|c| c.is_ascii_hexdigit())).filter(|_| !rest[6..].starts_with(|c: char| c.is_ascii_alphanumeric()));
-        if let Some(h) = hex6 {
-            out.push_str(&format!("{:06X}", map(u32::from_str_radix(h, 16).unwrap_or(0))));
-            rest = &rest[6..];
-        }
-    }
-    out.push_str(rest);
-    out
-}
-
-/// Draw a skin image into `r`, tinted. Returns false when it is not available.
-pub(crate) fn skin_at(p: &Painter, name: &str, r: Rect, tint: Color32) -> bool {
-    match skin(p.ctx(), name) {
-        Some(t) => {
-            p.picture(t.id(), r, tint);
-            true
-        }
-        None => false,
     }
 }
 
@@ -1263,17 +1187,5 @@ mod tests {
             assert!(f.windows(2).all(|w| w[0] < w[1]));
         }
         assert_eq!((zoom_family(Layout::H4), zoom_family(Layout::Simple2), zoom_family(Layout::V2), zoom_family(Layout::V4)), (0, 0, 1, 2));
-    }
-}
-
-#[cfg(test)]
-mod light_tests {
-    #[test]
-    fn recolour_svg_swaps_and_ramps() {
-        let s = r##"<rect fill="#282828"/><path fill="white" stroke="#2DD728"/><use href="#abcdef1"/>"##;
-        let sw = super::recolour_svg(s, "swap:282828>C8C8C8,FFFFFF>000000");
-        assert!(sw.contains(r##"fill="#C8C8C8""##) && sw.contains(r##"fill="#000000""##) && sw.contains("#2DD728") && sw.contains("#abcdef1"));
-        let l = super::recolour_svg(s, "light");
-        assert!(l.contains(r##"fill="#C8C8C8""##) && l.contains(r##"fill="#000000""##) && l.contains("#2DD728"));
     }
 }

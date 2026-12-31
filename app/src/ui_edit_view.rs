@@ -24,7 +24,6 @@ use crate::ui_kit as kit;
 use egui::{pos2, vec2, Color32, Pos2, Rect, Response, Sense, Ui};
 use std::collections::HashMap;
 
-const SKIN: &str = "/Applications/rekordbox 7/rekordbox.app/Contents/Resources/skins/";
 const TOOL_OPEN: f32 = 320.0;
 const TOOL_CLOSED: f32 = 22.0;
 /// A JUCE font "height" in em points (Arial: ascent + descent = 1.117 em).
@@ -63,34 +62,6 @@ impl Map {
 
 fn clicked(controls: &Controls, id: u32) -> bool {
     controls.get(id).is_some_and(Response::clicked)
-}
-
-// ---------------------------------------------------------------------------- skin assets
-
-/// A texture from rekordbox's skin folder: an SVG as a white shape to tint, a PNG as it is.
-pub(crate) fn skin(app: &mut App, name: &str) -> Option<egui::TextureHandle> {
-    let key = format!("skin:{name}");
-    if let Some(t) = app.textures.get(&key) {
-        return t.clone();
-    }
-    let path = format!("{SKIN}{name}");
-    let img = if name.ends_with(".svg") {
-        std::fs::read(&path).ok().and_then(|b| egui_extras::image::load_svg_bytes_with_size(&b, Some(egui::SizeHint::Scale(4.0.into()))).ok()).map(|mut ci| {
-            for px in ci.pixels.iter_mut() {
-                let a = px.a();
-                *px = Color32::from_rgba_premultiplied(a, a, a, a);
-            }
-            ci
-        })
-    } else {
-        image::open(&path).ok().map(|i| {
-            let i = i.to_rgba8();
-            egui::ColorImage::from_rgba_unmultiplied([i.width() as usize, i.height() as usize], &i)
-        })
-    };
-    let tex = img.map(|ci| app.ctx.load_texture(&key, ci, egui::TextureOptions::LINEAR));
-    app.textures.insert(key, tex.clone());
-    tex
 }
 
 // ---------------------------------------------------------------------------- the panel

@@ -1297,8 +1297,6 @@ pub struct App {
 impl App {
     pub fn new(egui_ctx: &egui::Context, screenshot: Option<String>) -> App {
         crate::theme::apply(egui_ctx);
-        // SVG images (the recordbox logo).
-        egui_extras::install_image_loaders(egui_ctx);
         let db_path = crate::db::data_dir().join("library.db");
         let db = Db::open(&db_path).expect("open library database");
         // Removed tracks stay restorable for 30 days.

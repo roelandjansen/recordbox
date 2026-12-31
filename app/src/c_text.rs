@@ -301,21 +301,6 @@ impl Line {
         crate::contrast::note(p, Rect::from_min_size(at, self.size), self.color, &self.text);
         paint(p, |t, paint| unsafe { text_draw(t.raw, paint, &self.style(t), Point { x: at.x + self.align * self.size.x, y: at.y }, self.text.as_ptr(), self.text.len()) });
     }
-
-    #[cfg(test)]
-    /// The same, made narrower or wider by `k`; its height stays.
-    pub fn draw_squeezed(&self, p: &egui::Painter, at: Pos2, k: f32) {
-        crate::contrast::note(p, Rect::from_min_size(at, egui::vec2(k * self.size.x, self.size.y)), self.color, &self.text);
-        let (mut mesh, texture) = with(p.ctx(), |t| {
-            let mesh = with_mesh(p.ctx().pixels_per_point(), |paint| unsafe { text_draw(t.raw, &paint, &self.style(t), Point { x: at.x, y: at.y }, self.text.as_ptr(), self.text.len()) }).0;
-            (mesh, t.show(p.ctx()))
-        });
-        mesh.texture_id = texture;
-        for v in &mut mesh.vertices {
-            v.pos.x = at.x + (v.pos.x - at.x) * k;
-        }
-        p.add(egui::Shape::mesh(mesh));
-    }
 }
 
 /// The texts of a painter; the names of egui's own are `text` and `layout_no_wrap`.

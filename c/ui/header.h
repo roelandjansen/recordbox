@@ -45,7 +45,6 @@ enum header_panel {
 
 struct header_tile {
 	uint32_t kind;			// enum header_panel
-	uint32_t picture;		// PANEL_COLORS: there is none
 	bool lit;
 	bool there;			// this layout has such a panel
 	bool dim;			// it does nothing now
@@ -54,13 +53,6 @@ struct header_tile {
 struct header {
 	uint32_t mode;			// enum header_mode
 	uint32_t layout;		// enum mark_layout, or in PERFORMANCE enum mark_decks
-
-	//
-	// Pictures, see panel.h. Without them something plain shows.
-	//
-	uint32_t layout_picture;
-	uint32_t about_picture;
-	uint32_t edit_pictures[3];	// new, save, render
 
 	//
 	// What is on

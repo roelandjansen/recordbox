@@ -1,9 +1,13 @@
-//! The recordbox logo: one SVG asset (mark + wordmark in a single colour, `assets/brand/`),
-//! drawn wherever the app shows its name as a logo, and the mark as the app icon.
+//! The recordbox logo, which the C library draws (c/ui/logo.h) wherever the app shows its name as a logo, and the mark as
+//! the app icon. The SVG files of both in `assets/brand/` are for the manual.
 
-use egui::{Color32, Ui};
+use crate::c_draw::Draw;
+use egui::{Color32, ColorImage, Context, TextureHandle, TextureId, TextureOptions, Ui};
+use parking_lot::Mutex;
+use std::collections::HashMap;
+use std::sync::Arc;
 
-/// Mark and wordmark, `fill="currentColor"`: the colour is set when drawing.
+/// Mark and wordmark, `fill="currentColor"`.
 pub const LOGO_SVG: &str = include_str!("../assets/brand/recordbox-logo.svg");
 /// The app icon (a record split along its middle on a rounded tile), small-size drawing:
 /// the mark of the logo, the manual's page icon.
@@ -15,28 +19,36 @@ const ICON_DARK_PNG: &[u8] = include_bytes!("../assets/brand/recordbox-icon-dark
 /// Width / height of the logo's view box (616 x 83 units).
 pub const LOGO_ASPECT: f32 = 616.0 / 83.0;
 
-/// The logo as one SVG: the wordmark in `col`, and the app icon where the mark stands (a
-/// 75-unit square at 21, 283.8 of the logo's view box).
-fn logo_svg(col: &str) -> String {
-    let word: String = LOGO_SVG.lines().filter(|l| !l.contains("mask=\"url(#mark-cut)\"")).collect::<Vec<_>>().join("\n").replace("currentColor", col);
-    let icon = MARK_SVG.replacen("<svg ", "<svg x=\"21\" y=\"283.8\" ", 1).replacen("width=\"1024\" height=\"1024\"", "width=\"75\" height=\"75\"", 1);
-    word.replacen("</svg>", &format!("{icon}\n</svg>"), 1)
+extern "C" {
+    fn logo_draw(rgba: *mut u8, width: i32, height: i32, word: Color32) -> bool;
 }
 
-fn hex(c: Color32) -> String {
-    format!("#{:02X}{:02X}{:02X}", c.r(), c.g(), c.b())
+/// Its pixels, drawn by the C library (c/ui/logo.h).
+fn draw_logo([w, h]: [usize; 2], word: Color32) -> Option<ColorImage> {
+    let mut rgba = vec![0; 4 * w * h];
+    // SAFETY: there is room for w x h pixels.
+    unsafe { logo_draw(rgba.as_mut_ptr(), w as i32, h as i32, word) }.then(|| ColorImage::from_rgba_premultiplied([w, h], &rgba))
 }
 
-/// The logo in colour `c` as an image of the given height (pt), its width following.
-pub fn logo_image(c: Color32, height: f32) -> egui::Image<'static> {
-    let col = hex(c);
-    let svg = logo_svg(&col);
-    egui::Image::from_bytes(format!("bytes://recordbox-logo2-{col}.svg"), svg.into_bytes()).fit_to_exact_size(egui::vec2(height * LOGO_ASPECT, height))
+/// The logo with its word in colour `c`, as a picture for something `height` points tall.
+pub fn logo_texture(ctx: &Context, c: Color32, height: f32) -> Option<TextureId> {
+    type Drawn = Arc<Mutex<HashMap<([usize; 2], Color32), TextureHandle>>>;
+    let scale = ctx.pixels_per_point();
+    let size = [height * LOGO_ASPECT, height].map(|v| (v * scale).round().max(1.0) as usize);
+    let drawn: Drawn = ctx.data_mut(|d| d.get_temp_mut_or_default::<Drawn>(egui::Id::new("logo")).clone());
+    let mut drawn = drawn.lock();
+    if !drawn.contains_key(&(size, c)) {
+        drawn.insert((size, c), ctx.load_texture("logo", draw_logo(size, c)?, TextureOptions::LINEAR));
+    }
+    drawn.get(&(size, c)).map(|t| t.id())
 }
 
-/// The logo as a picture for something `height` tall; none until it is ready.
-pub fn logo_texture(ui: &Ui, c: Color32, height: f32) -> Option<egui::TextureId> {
-    logo_image(c, height).load_for_size(ui.ctx(), egui::vec2(height * LOGO_ASPECT, height)).ok()?.texture_id()
+/// The logo in the flow of a page.
+pub fn logo(ui: &mut Ui, c: Color32, height: f32) {
+    let r = ui.allocate_exact_size(egui::vec2(height * LOGO_ASPECT, height), egui::Sense::hover()).0;
+    if let Some(t) = logo_texture(ui.ctx(), c, height) {
+        ui.painter().picture(t, r, Color32::WHITE);
+    }
 }
 
 /// The app icon as RGBA pixels, for the window icon. `dark`: the variant for the
@@ -49,18 +61,25 @@ pub fn app_icon(dark: bool) -> Option<egui::IconData> {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
 
     #[test]
     fn logo_and_icon_render() {
-        let svg = super::logo_svg("#FFFFFF");
-        let img = egui_extras::image::load_svg_bytes_with_size(svg.as_bytes(), Some(egui::SizeHint::Size(616, 83))).unwrap();
-        assert_eq!(img.size, [616, 83]);
+        let img = draw_logo([616, 83], Color32::WHITE).unwrap();
         let at = |x: usize, y: usize| img.pixels[y * 616 + x];
-        // The icon's tile is drawn where the mark stands, in its own colour (not the wordmark's).
+        // The tile is where the sign stands, in its own colour (not that of the word).
         let tile = at(30 - 19, 300 - 278);
-        assert!(tile.a() > 200 && !(tile.r() > 250 && tile.g() > 250 && tile.b() > 250), "tile {tile:?}");
-        // Letters drawn in the asked colour ("d" stem near unit 434).
-        assert!((0..83).any(|y| at(434 - 19, y).a() > 200 && at(434 - 19, y).r() > 200));
+        assert!(tile.a() == 255 && tile.g() > 220 && tile.b() < 90, "tile {tile:?}");
+        // The record on it, and its label.
+        let on_sign = |x: f32, y: f32| at((2.0 + x * 75.0 / 1024.0) as usize, (5.8 + y * 75.0 / 1024.0) as usize);
+        assert!(on_sign(300.0, 440.0).r() < 60 && on_sign(740.0, 600.0).r() < 60 && on_sign(472.0, 450.0).g() > 230);
+        // A letter ("d"), what is inside of it, and nothing between the letters.
+        assert!(at(434 - 19, 40) == Color32::WHITE && at(410 - 19, 322 - 278).a() == 0 && at(445 - 19, 10).a() == 0);
+        // In the colour that was asked for, in any size.
+        for h in [1, 2, 7, 14, 21, 44] {
+            let img = draw_logo([(h as f32 * LOGO_ASPECT).round() as usize, h], Color32::from_rgb(200, 0, 0)).unwrap();
+            assert!(h < 14 || img.pixels[img.size[0] / 4..].iter().any(|p| p.r() > 150 && p.g() == 0));
+        }
         for dark in [false, true] {
             let m = super::app_icon(dark).unwrap();
             assert_eq!((m.width, m.height), (512, 512));

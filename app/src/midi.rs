@@ -2572,11 +2572,6 @@ impl Default for MidiState {
 }
 
 impl MidiState {
-    #[cfg(test)]
-    /// A controller holds a pad of deck `n` (0 = deck 1).
-    pub fn pad_held(&self, n: u8) -> bool {
-        self.hub.as_ref().map(|h| h.pad_held(n as usize)).unwrap_or(false)
-    }
     pub fn connected(&self) -> bool {
         !self.devices.is_empty()
     }

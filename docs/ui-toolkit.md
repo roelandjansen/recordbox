@@ -139,6 +139,7 @@ scrolling are the ones we would miss.
    The forty-ninth are the sheets of menus and of the two lists that are not a menu (colours of a track, attributes in EDIT), the grounds of the panels, and what closes a menu (`app/src/c_menu.rs`, `c/ui/sheet.[ch]`). With that nothing of what egui draws itself is left, so the part of `app/src/ui_feel.rs` that searched its drawings for buttons, to light them up slowly, is gone. egui still has the layers of the windows, the places of what is on them, the mouse and the keyboard, and makes triangles of the waveforms that Rust draws.
 4. **egui goes, with eframe and winit,** in parts.
    The first are eframe and winit: the older windows, which were kept for comparing, are gone, and with them the build without SDL (`--no-default-features`) and 163 packages that only they needed. The clipboard is always that of SDL.
+   The second is `egui_extras`, which only drew SVG pictures. The logo is drawn by `c/ui/logo.c` from the outlines of its SVG, with what draws the letters, and is sharper when it is small. Every other SVG was read from an installed rekordbox on a Mac, so none ever showed on Linux: that is gone, and our own signs, which always stood in for them, are the only ones now.
 
 As with the library, each step can be merged on its own, and we can stop after any of them.
 
