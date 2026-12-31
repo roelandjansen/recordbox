@@ -181,7 +181,7 @@ pub fn card_help(ui: &mut Ui, title: &str, tip: Option<&str>, add: impl FnOnce(&
 /// heading of Audio > Metronome 8 pt further left and 5 pt higher than every other one).
 pub fn card_x(ui: &mut Ui, title: &str, shift: Vec2, tip: Option<&str>, add: impl FnOnce(&mut Ui)) {
     let w = ui.available_width().min(CARD_W);
-    egui::Frame::default().fill(BG2.c()).show(ui, |ui| {
+    crate::c_draw::on_ground(ui, BG2.c(), |ui| {
         ui.set_width(w);
         ui.spacing_mut().item_spacing = Vec2::ZERO;
         ui.add_space(20.0);
@@ -700,6 +700,7 @@ mod slider_tests {
     }
 }
 
+#[cfg(test)]
 /// A rectangle filled with a vertical gradient (`top` to `bottom`), square-cornered.
 pub fn vgrad_rect(p: &egui::Painter, r: Rect, top: Color32, bottom: Color32) {
     let mut m = egui::Mesh::default();

@@ -13,7 +13,9 @@ use crate::theme::*;
 use crate::ui_perf_layouts as lay;
 
 use eframe::egui;
-use egui::{pos2, vec2, Color32, Pos2, Rect, Sense, Ui};
+use egui::{pos2, vec2, Rect, Ui};
+#[cfg(test)]
+use egui::{Color32, Pos2, Sense};
 
 /// Height of the stacked waveforms.
 const WAVES_H: f32 = 143.0;
@@ -191,6 +193,7 @@ pub(crate) fn pads(app: &mut App, ui: &mut Ui, r: Rect, n: u8, c4: bool) {
     crate::ui_pads::pull_down(app, ui, r, n, c4);
 }
 
+#[cfg(test)]
 /// A rotary knob 24 pt across: drag up or down to turn (a full sweep over 150 pt), double
 /// click for `reset`. Returns the new value when it changed.
 pub(crate) fn knob(ui: &mut Ui, c: Pos2, id: impl std::hash::Hash, value: f32, reset: f32, colour: Color32) -> Option<f32> {

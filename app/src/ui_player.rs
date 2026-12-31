@@ -5,6 +5,7 @@
 use crate::c_bar::Bars;
 use crate::c_draw::Draw;
 use crate::c_label::Labels;
+#[cfg(test)]
 use crate::c_tip::Tips;
 use crate::c_wave_view::{self, Form};
 use eframe::egui;
@@ -14,7 +15,9 @@ use crate::app::*;
 use crate::c_text::Texts;
 use crate::model::*;
 use crate::theme::*;
-use egui::{pos2, vec2, Align2, Color32, Pos2, Rect, Response, Sense, Shape, Stroke, Ui};
+use egui::{pos2, vec2, Color32, Rect, Response, Sense, Ui};
+#[cfg(test)]
+use egui::{Align2, Pos2, Shape, Stroke};
 
 #[cfg(test)]
 pub fn button(ui: &mut Ui, rect: Rect, id: &str, label: &str, fill: Color32, text: Color32, size: f32) -> Response {
@@ -30,6 +33,7 @@ pub(crate) fn lighten(c: Color32) -> Color32 {
     Color32::from_rgb(c.r().saturating_add(20), c.g().saturating_add(20), c.b().saturating_add(20))
 }
 
+#[cfg(test)]
 pub(crate) fn tip(r: Response, app: &App, t: &str) -> Response {
     if app.prefs.tooltips {
         r.tip(t)
@@ -251,26 +255,26 @@ pub(crate) fn hot_cue_menu(app: &mut App, ui: &mut Ui, c: &Cue) {
         ui.set_max_width(180.0);
         for idx in HOTCUE_PICKER {
             let (r, resp) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::click());
-            ui.painter().rect_filled(r, 2.0, hotcue_color(idx));
+            ui.painter().fill(r, 2.0, hotcue_color(idx));
             if c.color == idx {
-                ui.painter().rect_stroke(r, 2.0, Stroke::new(2.0_f32, WHITE), egui::StrokeKind::Inside);
+                ui.painter().edge(r, 2.0, 2.0, WHITE);
             }
             if resp.clicked() {
                 let mut n = c.clone();
                 n.color = idx;
                 app.update_cue(n);
-                ui.close_menu();
+                ui.close_menus();
             }
         }
     });
     if ui.item("Add comments").clicked() {
         app.deck.panel_tab = 1;
         app.deck.editing_comment = Some(c.id);
-        ui.close_menu();
+        ui.close_menus();
     }
     if ui.item("Delete").clicked() {
         app.delete_cue(c.id);
-        ui.close_menu();
+        ui.close_menus();
     }
 }
 

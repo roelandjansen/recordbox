@@ -17,7 +17,7 @@ fn offer_copy(resp: &Response, text: &str) {
         resp.right_menu(|ui| {
             if ui.item("Copy").clicked() {
                 ui.ctx().copy_text(text.to_string());
-                ui.close_menu();
+                ui.close_menus();
             }
         });
     }

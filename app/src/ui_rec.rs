@@ -1155,19 +1155,19 @@ pub fn list(app: &mut App, ui: &mut Ui, dir: &str) {
                     } else {
                         play(app, t, 0.0);
                     }
-                    ui.close_menu();
+                    ui.close_menus();
                 }
                 if ids[i].is_none() && ui.item("Import To Collection").clicked() {
                     app.import_paths(vec![f.clone()], None);
-                    ui.close_menu();
+                    ui.close_menus();
                 }
                 if ui.item("Remove Recording File").clicked() {
                     remove = Some(f.clone());
-                    ui.close_menu();
+                    ui.close_menus();
                 }
                 if ui.item("Show in Folder").clicked() {
                     crate::desktop::show_in_folder(f);
-                    ui.close_menu();
+                    ui.close_menus();
                 }
             });
         }

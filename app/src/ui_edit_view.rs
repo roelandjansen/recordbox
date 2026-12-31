@@ -107,7 +107,10 @@ pub fn top_panel(app: &mut App, ctx: &egui::Context) {
     // rekordbox: 291 pt with the browser shown (its top bar is 1 pt taller than recordbox's);
     // the browser draws from one point above its own panel, so this one is a point taller.
     let h = if app.prefs.edit.show_browser { 293.0_f32.min(avail.height()) } else { avail.height() };
-    egui::TopBottomPanel::top("edit_panel").exact_height(h).show_separator_line(false).frame(egui::Frame::default().fill(Color32::BLACK)).show(ctx, |ui| panel(app, ui));
+    egui::TopBottomPanel::top("edit_panel").exact_height(h).show_separator_line(false).frame(egui::Frame::NONE).show(ctx, |ui| {
+        crate::c_draw::ground(ui, Color32::BLACK);
+        panel(app, ui)
+    });
     modals(app, ctx);
 }
 
@@ -398,14 +401,14 @@ fn detail(app: &mut App, ui: &mut Ui, d: Rect, look: &Look) {
         score_wave(&ui.painter().with_clip_rect(d.intersect(ui.clip_rect())), wave, &s, w, app.prefs.wave_color, v0, ppb, 1.0, false);
     }
     let controls = view.show(ui, d);
-    wave_input(app, ui, d, wave, &controls, &s, v0, ppb);
+    wave_input(app, ui, d, wave, &controls, v0, ppb);
     zoom_control(app, ui, Rect::from_min_size(pos2(d.min.x, d.max.y - 38.0), vec2(116.0, 30.0)), look);
 }
 
 /// Pointer on the enlarged waveform: click, drag, shift-click, the context menu, the ruler,
 /// the wheel.
 #[allow(clippy::too_many_arguments)]
-fn wave_input(app: &mut App, ui: &mut Ui, d: Rect, wave: Rect, controls: &Controls, s: &ScoreSet, v0: f64, ppb: f64) {
+fn wave_input(app: &mut App, ui: &mut Ui, d: Rect, wave: Rect, controls: &Controls, v0: f64, ppb: f64) {
     let (Some(rresp), Some(resp)) = (controls.get(wave::RULER), controls.get(wave::WAVE)) else { return };
     let b_of = |x: f32| v0 + (x - wave.min.x) as f64 / ppb;
     let unit = app.edit.unit();
@@ -533,11 +536,11 @@ fn wave_input(app: &mut App, ui: &mut Ui, d: Rect, wave: Rect, controls: &Contro
                 }
             }
             sync_engine(app);
-            ui.close_menu();
+            ui.close_menus();
         }
         if let Some(c) = pick {
             app.edit.queue.push(c);
-            ui.close_menu();
+            ui.close_menus();
         }
     });
     // A palette entry dropped here is inserted at that beat.
@@ -743,7 +746,7 @@ fn palette_row(app: &mut App, ui: &mut Ui, r: Rect, id: u32, index: usize, del: 
                 if let Some(pr) = app.edit.project.as_mut() {
                     pr.session.copy_palette(id);
                 }
-                ui.close_menu();
+                ui.close_menus();
             }
         });
     }

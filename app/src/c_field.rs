@@ -109,6 +109,10 @@ struct State {
     touched: f64,
     /// What is typed goes in it.
     open: bool,
+    /// Pictures in which the arrow keys may still move the keyboard to a neighbour.
+    unsure: u8,
+    /// An arrow key came in such a picture.
+    back: bool,
 }
 
 unsafe impl Send for State {}
@@ -140,7 +144,7 @@ fn with<R>(ctx: &Context, id: Id, f: impl FnOnce(&mut State) -> R) -> R {
         all.retain(|_, s| ctx.cumulative_pass_nr_for(s.window).saturating_sub(s.seen) <= 1);
         let raw = unsafe { field_new() };
         assert!(!raw.is_null(), "no memory for a field");
-        all.insert(id, State { raw, window, seen: picture, touched: 0.0, open: false });
+        all.insert(id, State { raw, window, seen: picture, touched: 0.0, open: false, unsure: 0, back: false });
     }
     let s = all.get_mut(&id).unwrap();
     s.seen = picture;
@@ -312,6 +316,11 @@ impl<'a> TextField<'a> {
         let (auto_id, outer) = ui.allocate_space(size);
         let rect = outer - self.margin;
         let id = self.id.unwrap_or(auto_id);
+        // The arrow keys belong to the field only after a picture with the keyboard: until then egui gives it to a neighbour.
+        if with(&ctx, id, |s| std::mem::take(&mut s.back)) && ctx.memory(|m| m.focused().is_some_and(|f| f != id)) {
+            ctx.memory_mut(|m| m.request_focus(id));
+            with(&ctx, id, |s| s.unsure = 2);
+        }
 
         let sense = if self.interactive { Sense::click_and_drag() } else { Sense::hover() };
         let mut resp = c_react::at(ui, outer, id, sense);
@@ -361,6 +370,9 @@ impl<'a> TextField<'a> {
                 if self.all && !s.open {
                     unsafe { field_select(f, 0, self.text.chars().count()) };
                 }
+                if !s.open {
+                    s.unsure = 2;
+                }
                 s.open = true;
                 let mut changed = false;
                 for e in &ctx.input(|i| i.filtered_events(&filter)) {
@@ -386,6 +398,10 @@ impl<'a> TextField<'a> {
                 s.open = false;
             }
 
+            if has_keys() && s.unsure > 0 {
+                s.unsure -= 1;
+                s.back = arrow_pressed(&ctx);
+            }
             let moved = resp.changed() || unsafe { field_span(f) } != start;
             if moved {
                 s.touched = time;
@@ -453,6 +469,12 @@ impl<'a> TextField<'a> {
         resp.rect = rect;
         resp
     }
+}
+
+/// An arrow key, and nothing that takes the keyboard elsewhere on purpose.
+pub fn arrow_pressed(ctx: &Context) -> bool {
+    use egui::Key::{ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Tab};
+    ctx.input(|i| [ArrowDown, ArrowLeft, ArrowRight, ArrowUp].iter().any(|k| i.key_pressed(*k)) && !i.key_pressed(Tab) && !i.pointer.any_pressed())
 }
 
 /// The blinking line; `since`: seconds since it moved.
@@ -753,6 +775,39 @@ mod tests {
         assert!(lines > 0 && texts[1].len() == 5);
     }
 
+    /// An arrow key just when the field opens leaves the keyboard in the field, also where there is something to go to; egui's own field loses it.
+    #[test]
+    fn keeps_the_keyboard() {
+        let mut lost = 0;
+        for (hit, own) in (0..6).flat_map(|h| [(h, false), (h, true)]) {
+            let ctx = Context::default();
+            crate::theme::apply(&ctx);
+            let mut text = String::from("Demo Tracks");
+            let (mut asked, mut has) = (false, false);
+            for step in 0..12 {
+                let key = |pressed| Event::Key { key: Key::ArrowDown, physical_key: None, pressed, repeat: false, modifiers: Modifiers::NONE };
+                let events = if step == hit || step == hit + 1 { vec![key(true), key(false)] } else { vec![] };
+                let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, SIZE)), time: Some(0.05 * step as f64), events, ..Default::default() };
+                let _ = ctx.run(input, |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        let r = Rect::from_min_size(pos2(5.0, 5.0), vec2(120.0, 20.0));
+                        let r = if own { ui.put(r, TextField::new(&mut text)) } else { ui.put(r, egui::TextEdit::singleline(&mut text)) };
+                        if step > 0 && !asked {
+                            r.request_focus();
+                            asked = !own || !arrow_pressed(ctx);
+                        }
+                        has = r.has_focus();
+                        assert!(!own || !r.lost_focus(), "{hit} {step}");
+                        let _ = ui.put(Rect::from_min_size(pos2(5.0, 40.0), vec2(120.0, 20.0)), egui::Button::new("below"));
+                    });
+                });
+            }
+            assert!(has || !own, "{hit}");
+            lost += !has as u32;
+        }
+        assert!(lost > 0);
+    }
+
     /// The same is typed, clicked and dragged in egui's fields and in these: the same texts, numbers and triangles.
     #[test]
     fn same_as_egui() {
@@ -825,6 +880,10 @@ mod tests {
                 let v = &values[1];
                 if v.whole == 0 || v.whole >= 999 || v.two < 0.25 || v.two > 498.0 || v.any < 1.5 || v.any > 49.5 || rounded {
                     events.retain(|e| !matches!(e, Event::Key { key: Key::ArrowUp | Key::ArrowDown, .. }));
+                }
+                // (An arrow key just when a field opens: see keeps_the_keyboard.)
+                if both[1].memory(|m| m.focused()).is_some_and(|id| states(&both[1]).lock().unwrap().get(&id).is_none_or(|s| !s.open || s.unsure > 0)) {
+                    events.retain(|e| !matches!(e, Event::Key { key: Key::ArrowUp | Key::ArrowDown | Key::ArrowLeft | Key::ArrowRight, .. }));
                 }
                 time += [0.016, 0.05, 0.1, 0.6, 1.1][rng.gen_range(0..5)];
                 let before = values[1].clone();

@@ -677,12 +677,12 @@ impl App {
 pub fn device_track_menu(app: &mut App, ui: &mut Ui, root: &str, ids: &[u32]) {
     if ui.item("Import To Collection").tip("Copy the music files from the device into your collection, with their cues, beat grids, My Tags and artwork.").clicked() {
         app.import_from_device(root, ids, vec![]);
-        ui.close_menu();
+        ui.close_menus();
     }
     ui.line();
     if ui.item(if ids.len() == 1 { "Delete Track" } else { "Delete Tracks" }).tip("Remove from the device: its playlists, play histories and files.").clicked() {
         app.device_ui.confirm_delete = Some((root.to_string(), ids.to_vec()));
-        ui.close_menu();
+        ui.close_menus();
     }
 }
 
@@ -694,17 +694,17 @@ pub fn device_node_menu(app: &mut App, ui: &mut Ui, root: &str, node: &usb::DevN
             let (_, tracks) = App::device_lists(lib, node.id);
             app.import_from_device(root, &tracks, vec![]);
         }
-        ui.close_menu();
+        ui.close_menus();
     }
     if ui.item("Import as a playlist").tip("Copy the tracks into your collection and create this playlist (a folder with its playlists) there.").clicked() {
         if let Some(lib) = &lib {
             let (lists, tracks) = App::device_lists(lib, node.id);
             app.import_from_device(root, &tracks, lists);
         }
-        ui.close_menu();
+        ui.close_menus();
     }
     if !node.folder && ui.item("Export as a playlist").tip("Save this device playlist as an .m3u8 file that points at the files on the device.").clicked() {
-        ui.close_menu();
+        ui.close_menus();
         if let Some(lib) = &lib {
             if let Some(path) = rfd::FileDialog::new().set_file_name(format!("{}.m3u8", node.name)).add_filter("M3U8 playlist", &["m3u8"]).save_file() {
                 let entries: Vec<crate::playlist_files::Entry> = node.entries.iter().filter_map(|t| lib.tracks.get(t)).map(|t| device_entry(root, t)).collect();
@@ -718,7 +718,7 @@ pub fn device_node_menu(app: &mut App, ui: &mut Ui, root: &str, node: &usb::DevN
     ui.line();
     if ui.item(if node.folder { "Delete Folder" } else { "Delete Playlist" }).clicked() {
         app.dialogs.device_remove = Some((root.to_string(), node.id, node.name.clone()));
-        ui.close_menu();
+        ui.close_menus();
     }
 }
 
@@ -741,26 +741,26 @@ fn device_entry(root: &str, t: &usb::DevTrack) -> crate::playlist_files::Entry {
 pub fn device_row_menu(app: &mut App, ui: &mut Ui, root: &str) {
     if ui.item("Sync Manager").tip("Synchronize playlists with a device").clicked() {
         open_sync_manager(app, root);
-        ui.close_menu();
+        ui.close_menus();
     }
     if ui.item("Update Collection").tip("Export again every track on this device that came from your collection, so the device has your latest cues, grids and track details.").clicked() {
         app.update_device_collection(root);
-        ui.close_menu();
+        ui.close_menus();
     }
     ui.line();
     let has = device_import::has_my_settings(Path::new(root));
     if ui.item_if(has, "Import My Settings").tip_disabled("My Settings file is not available.").clicked() {
         app.import_my_settings(root);
-        ui.close_menu();
+        ui.close_menus();
     }
     if ui.item_if(has, "Delete My Settings").tip_disabled("My Settings file is not available.").clicked() {
         app.device_ui.confirm_delete_settings = Some(root.to_string());
-        ui.close_menu();
+        ui.close_menus();
     }
     ui.line();
     if ui.item("Property").clicked() {
         app.open_device_property(root);
-        ui.close_menu();
+        ui.close_menus();
     }
 }
 

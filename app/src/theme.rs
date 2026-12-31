@@ -45,6 +45,7 @@ pub const fn tc(dark: u32, light: u32) -> Tc {
     Tc(hex(dark), hex(light))
 }
 
+#[cfg(test)]
 /// A colour that is the same in both appearances.
 pub const fn fixed(v: u32) -> Tc {
     Tc(hex(v), hex(v))
@@ -219,6 +220,7 @@ pub fn hotcue_color(i: u8) -> Color32 {
     Color32::from_rgb(c[0], c[1], c[2])
 }
 
+#[cfg(test)]
 /// Caps-label font (Arial Bold) at `size` pt.
 pub fn caps(size: f32) -> egui::FontId {
     egui::FontId::new(size, egui::FontFamily::Name("caps".into()))

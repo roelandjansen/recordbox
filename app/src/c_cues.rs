@@ -193,27 +193,27 @@ pub(crate) fn write_comment(app: &mut App, ui: &mut Ui, r: Rect, c: &Cue) {
 fn memory_menu(app: &mut App, ui: &mut Ui, c: &Cue) {
     if ui.item("Call Memory Cue(Loop)").clicked() {
         app.call_memory(c);
-        ui.close_menu();
+        ui.close_menus();
     }
     if ui.item("Add comments to the memory cue (loop)").clicked() {
         app.deck.editing_comment = Some(c.id);
-        ui.close_menu();
+        ui.close_menus();
     }
     if c.is_loop() && ui.tick(&mut c.active_loop.clone(), "Active Loop Playback").clicked() {
         app.update_cue(Cue { active_loop: !c.active_loop, ..c.clone() });
-        ui.close_menu();
+        ui.close_menus();
     }
     ui.menu("Color", |ui| {
         for i in 0..9u8 {
             if ui.item_colored(c.color == i, format!("■ {}", app.prefs.color_name(i)), if i == 0 { DIM.c() } else { label_color(i) }).clicked() {
                 app.update_cue(Cue { color: i, ..c.clone() });
-                ui.close_menu();
+                ui.close_menus();
             }
         }
     });
     if ui.item("Delete Memory Cue(Loop)").clicked() {
         app.delete_cue(c.id);
-        ui.close_menu();
+        ui.close_menus();
     }
 }
 

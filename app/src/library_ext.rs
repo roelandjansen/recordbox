@@ -350,6 +350,13 @@ pub struct LibExt {
     pub panel_menu: Option<u8>,
 }
 
+impl LibExt {
+    /// The keys are for a field; also for that of a cell which opens just now.
+    pub fn typing(&self, ctx: &eframe::egui::Context) -> bool {
+        ctx.wants_keyboard_input() || self.edit.as_ref().is_some_and(|e| !e.focused)
+    }
+}
+
 impl Default for LibExt {
     fn default() -> Self {
         LibExt {

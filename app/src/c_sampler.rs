@@ -30,6 +30,7 @@ const EDIT: u32 = 112;
 // Those of the sampler.
 const GAIN: u32 = 1;
 const CUE: u32 = 2;
+#[cfg(test)]
 const VOLUME: u32 = 3;
 const BPM: u32 = 4;
 const FASTER: u32 = 5;
@@ -430,7 +431,7 @@ fn capture_menu(app: &mut App, slot: &Response, idx: usize) {
             let looping = app.player.decks[d as usize].lock().loop_range.is_some();
             if ui.item_if(looping, format!("Capture the loop of DECK {}", d + 1)).tip_disabled("Invalid operation. Capture is available during Loop or Slicer performance.").clicked() {
                 app.sampler_capture_loop(d, Some(idx));
-                ui.close_menu();
+                ui.close_menus();
             }
         }
     });
@@ -442,7 +443,7 @@ fn color_menu(app: &mut App, button: &Response, idx: usize) {
     button.right_menu(|ui| {
         if ui.item("Reset").clicked() {
             app.sampler_set_color(idx, None);
-            ui.close_menu();
+            ui.close_menus();
         }
         let (all, _) = ui.allocate_exact_size(vec2(78.0, 78.0), Sense::hover());
         for (k, code) in PICKER.iter().enumerate() {
@@ -455,7 +456,7 @@ fn color_menu(app: &mut App, button: &Response, idx: usize) {
             }
             if field.clicked() {
                 app.sampler_set_color(idx, Some(*code));
-                ui.close_menu();
+                ui.close_menus();
             }
         }
     });
@@ -766,13 +767,13 @@ fn pattern_menu(app: &mut App, name: &Response, current: usize) {
     name.right_menu(|ui| {
         if ui.item("Rename").clicked() {
             app.px.sampler.name_edit = Some((current, app.prefs.sampler.seq.name(current)));
-            ui.close_menu();
+            ui.close_menus();
         }
         ui.line();
         for d in 0..app.deck_count() {
             if ui.item(format!("Sequence Load (Deck{})", d + 1)).clicked() {
                 app.sampler_sequence_load(d);
-                ui.close_menu();
+                ui.close_menus();
             }
         }
     });

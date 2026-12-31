@@ -27,48 +27,48 @@ pub fn wave_menu(app: &mut App, ui: &mut Ui, t: f64) {
     let has_loop = app.defined_loop().is_some();
     if ui.item("Set Cue(In) Point").clicked() {
         app.set_cue_at(t);
-        ui.close_menu();
+        ui.close_menus();
     }
     if ui.item("Set Out Point").clicked() {
         app.set_out_at(t);
-        ui.close_menu();
+        ui.close_menus();
     }
     ui.line();
     for slot in 0..4 {
         if ui.item(format!("Set Hot Cue {}", (b'A' + slot as u8) as char)).clicked() {
             app.set_hot_cue_at(slot, t);
-            ui.close_menu();
+            ui.close_menus();
         }
     }
     for slot in 0..4 {
         if ui.item_if(has_loop, format!("Set Hot Loop {}", (b'A' + slot as u8) as char)).clicked() {
             app.set_hot_loop(slot);
-            ui.close_menu();
+            ui.close_menus();
         }
     }
     if ui.item_if(has_loop, "Set Memory Loop").clicked() {
         app.set_memory_loop();
-        ui.close_menu();
+        ui.close_menus();
     }
     if ui.item_if(has_loop, "Export Loop As Wav").clicked() {
-        ui.close_menu();
+        ui.close_menus();
         app.export_loop_wav();
     }
     ui.line();
     ui.menu("Beat Count Display", |ui| {
         if beat_count_items(app, ui) {
-            ui.close_menu();
+            ui.close_menus();
         }
     });
     let mut on = app.prefs.wave_click_play_cue;
     if ui.tick(&mut on, "Click on the waveform for PLAY and CUE").clicked() {
         app.prefs.wave_click_play_cue = on;
         app.save_prefs();
-        ui.close_menu();
+        ui.close_menus();
     }
     ui.menu("Change waveform color", |ui| {
         if wave_color_items(app, ui) {
-            ui.close_menu();
+            ui.close_menus();
         }
     });
 }

@@ -982,7 +982,9 @@ pub fn attribute_list(app: &mut App, ui: &mut egui::Ui, hit: bool, cell: egui::R
     if app.edit.attr_popup {
         let mut close = false;
         let area = egui::Area::new(egui::Id::new("attr_filter_list")).order(egui::Order::Foreground).fixed_pos(cell.left_bottom() + vec2(0.0, 2.0)).show(ui.ctx(), |ui| {
-            egui::Frame::popup(ui.style()).fill(crate::theme::hex(0x202020)).show(ui, |ui| {
+            let mut style = (**ui.style()).clone();
+            style.visuals.window_fill = crate::theme::hex(0x202020);
+            crate::c_dialog::sheet(ui, &style, |ui| {
                 ui.set_min_width(170.0);
                 let mut all = app.edit.attr_filter.is_none();
                 let mut filter = app.edit.attr_filter.unwrap_or(AttributeFilter::ALL);

@@ -199,8 +199,6 @@ fn report_stats(app: &App) {
         }
         lo = *e;
     }
-    let pn = &crate::ui_feel::PASS_NS;
-    eprintln!("bench: egui widget frames eased {}; widget pass mean {:.1} us, longest {:.1} us over {} frames", crate::ui_feel::EASED_FRAMES.load(Relaxed), pn[0].load(Relaxed) as f64 / 1000.0 / pn[1].load(Relaxed).max(1) as f64, pn[2].load(Relaxed) as f64 / 1000.0, pn[1].load(Relaxed));
     eprintln!("bench: frame intervals {} frames, median {med:.2} ms, p95 {:.2}, max {:.2}, longer than 1.5x median {long}, motion {} (still moving last frame {});{hist}", v.len(), v[v.len() * 95 / 100], v[v.len() - 1], motion::level().name(), motion::last_active());
     if !st.cpu.is_empty() {
         let mut c = st.cpu.clone();

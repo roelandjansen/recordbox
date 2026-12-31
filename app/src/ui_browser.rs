@@ -409,15 +409,15 @@ pub(crate) fn tree_pane(app: &mut App, ui: &mut Ui, drop: &mut Vec<(Rect, i64)>)
                 root.right_menu(|ui| {
                     if ui.item("Create New Playlist").clicked() {
                         app.create_node(0, NodeKind::Playlist);
-                        ui.close_menu();
+                        ui.close_menus();
                     }
                     if ui.item("Create New Intelligent Playlist").clicked() {
                         app.create_node(0, NodeKind::Smart);
-                        ui.close_menu();
+                        ui.close_menus();
                     }
                     if ui.item("Create New Folder").clicked() {
                         app.create_node(0, NodeKind::Folder);
-                        ui.close_menu();
+                        ui.close_menus();
                     }
                     crate::ui_library_ext::root_menu_extra(app, ui);
                 });
@@ -560,7 +560,7 @@ fn devices_tree(app: &mut App, ui: &mut Ui) {
     let dr = if app.prefs.tooltips && app.devices.is_empty() { dr.tip("Connect a USB drive or SD card (FAT32, exFAT or HFS+). Right-click for more.") } else { dr };
     dr.right_menu(|ui| {
         if ui.item("Add a folder as a device…").tip("Export into any folder, for example to prepare a drive image or test an export.").clicked() {
-            ui.close_menu();
+            ui.close_menus();
             if let Some(d) = rfd::FileDialog::new().pick_folder() {
                 let s = d.to_string_lossy().to_string();
                 if !app.prefs.devices_extra.contains(&s) {
@@ -571,7 +571,7 @@ fn devices_tree(app: &mut App, ui: &mut Ui) {
             }
         }
         if ui.item("Export to device…").clicked() {
-            ui.close_menu();
+            ui.close_menus();
             open_export(app, vec![], vec![]);
         }
     });
@@ -632,11 +632,11 @@ fn devices_tree(app: &mut App, ui: &mut Ui) {
                 app.dialogs.export_root = Some(r2.clone());
                 open_export(app, vec![], vec![]);
                 app.dialogs.export_root = Some(r2.clone());
-                ui.close_menu();
+                ui.close_menus();
             }
             if ui.item("Update Playlists on This Device").tip("Export again the playlists that are both on this device and in your library (same folder and name), so the device has your latest edits.").clicked() {
                 app.update_device_playlists(&r2);
-                ui.close_menu();
+                ui.close_menus();
             }
             crate::device_ext::device_row_menu(app, ui, &r2);
             if ui.item("Clean Up Unused Files…").tip("Music, analysis and artwork files on the device that no track in its library uses.").clicked() {
@@ -654,15 +654,15 @@ fn devices_tree(app: &mut App, ui: &mut Ui) {
                     }
                     _ => app.toast_err("This device has no library to compare with."),
                 }
-                ui.close_menu();
+                ui.close_menus();
             }
             if ui.item("Import Cue Changes from Players…").tip("Hot cues and memory cues set or moved on a DJ player since the last export from recordbox.").clicked() {
                 app.check_player_cue_edits(&r2, true);
-                ui.close_menu();
+                ui.close_menus();
             }
             if ui.item("Show in Folder").clicked() {
                 crate::desktop::open(&r2);
-                ui.close_menu();
+                ui.close_menus();
             }
             if fs != "folder" && ui.item("Disconnect USB Device").clicked() {
                 if app.export_job.is_some() {
@@ -677,13 +677,13 @@ fn devices_tree(app: &mut App, ui: &mut Ui) {
                         Err(e) => app.toast_err(format!("Could not disconnect the device: {e}")),
                     }
                 }
-                ui.close_menu();
+                ui.close_menus();
             }
             if fs == "folder" && ui.item("Remove USB Device").tip("Take this folder off the device list. Nothing in the folder is deleted.").clicked() {
                 app.prefs.devices_extra.retain(|d| d != &r2);
                 app.save_prefs();
                 app.scan_devices();
-                ui.close_menu();
+                ui.close_menus();
             }
         });
         if let Some(e) = err {
@@ -843,11 +843,11 @@ fn explorer_list(app: &mut App, ui: &mut Ui, dir: &str) {
             resp.right_menu(|ui| {
                 if in_col.is_none() && ui.item("Import to Collection").clicked() {
                     app.import_paths(vec![f.clone()], None);
-                    ui.close_menu();
+                    ui.close_menus();
                 }
                 if ui.item("Show in Folder").clicked() {
                     crate::desktop::show_in_folder(f);
-                    ui.close_menu();
+                    ui.close_menus();
                 }
             });
         }
@@ -1245,7 +1245,7 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
     // Keys of the list (not while a text field is being typed in): Esc ends a preview, Delete
     // removes from the Tag List or history shown, and Cut / Copy / Paste move tracks between
     // playlists.
-    if !ui.ctx().wants_keyboard_input() && app.ext.sub_focus == app.ext.in_sub {
+    if !app.ext.typing(ui.ctx()) && app.ext.sub_focus == app.ext.in_sub {
         // Select All (Edit menu / Ctrl+A) selects every track of the list shown.
         if ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::A)) {
             app.select_all();

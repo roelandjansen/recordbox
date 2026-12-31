@@ -752,7 +752,7 @@ fn mfx_sample_button(app: &mut App, ui: &mut Ui, i: usize, slot: usize, enabled:
                 for (name, p) in list {
                     if ui.item_on(*p == path, name).clicked() {
                         pick = Some(p.clone());
-                        ui.close_menu();
+                        ui.close_menus();
                     }
                 }
             });

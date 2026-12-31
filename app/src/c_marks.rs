@@ -18,11 +18,13 @@ struct Knob {
 }
 
 extern "C" {
+    #[cfg(test)]
     fn mark_arrow_down(p: *const Paint, at: Point, k: f32, color: Color32);
     #[cfg(test)]
     fn mark_gear(p: *const Paint, at: Point, k: f32, color: Color32, back: Color32);
     fn mark_layout(p: *const Paint, at: Point, layout: u32, color: Color32);
     fn mark_decks(p: *const Paint, at: Point, decks: u32, color: Color32);
+    #[cfg(test)]
     fn mark_knob(p: *const Paint, at: Point, k: *const Knob);
     #[cfg(test)]
     fn mark_scissors(p: *const Paint, at: Point, color: Color32);
@@ -49,6 +51,7 @@ fn draw(p: &Painter, at: Pos2, f: impl FnOnce(*const Paint, Point)) {
     }
 }
 
+#[cfg(test)]
 /// The arrow of what opens a list, 8 x 4 steps of `k` points.
 pub fn arrow_down(p: &Painter, at: Pos2, k: f32, color: Color32) {
     draw(p, at, |p, at| unsafe { mark_arrow_down(p, at, k, color) });
@@ -76,6 +79,7 @@ pub fn decks(p: &Painter, at: Pos2, row: usize, color: Color32) {
     draw(p, at, |p, at| unsafe { mark_decks(p, at, row.min(4) as u32, color) });
 }
 
+#[cfg(test)]
 /// A ring that is filled up to `value`, with a pointer there. With `fill` as `ring` only the pointer shows it.
 #[allow(clippy::too_many_arguments)]
 pub fn knob(p: &Painter, at: Pos2, radius: f32, thick: f32, value: f32, ring: Color32, fill: Color32, pointer: Color32) {

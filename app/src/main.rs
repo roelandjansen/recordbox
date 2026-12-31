@@ -510,10 +510,12 @@ impl Gui {
         }
         app.dialogs.ext.fullscreen = fs;
 
-        egui::TopBottomPanel::top("menubar").exact_height(menus::BAR_H).show_separator_line(false).frame(egui::Frame::default().fill(theme::HEADER.c())).show(ctx, |ui| {
+        egui::TopBottomPanel::top("menubar").exact_height(menus::BAR_H).show_separator_line(false).frame(egui::Frame::NONE).show(ctx, |ui| {
+            c_draw::ground(ui, theme::HEADER.c());
             step!(menus::bar(app, ui));
         });
-        egui::TopBottomPanel::top("header").exact_height(28.0).show_separator_line(false).frame(egui::Frame::default().fill(theme::HEADER.c())).show(ctx, |ui| {
+        egui::TopBottomPanel::top("header").exact_height(28.0).show_separator_line(false).frame(egui::Frame::NONE).show(ctx, |ui| {
+            c_draw::ground(ui, theme::HEADER.c());
             step!(c_header::header(app, ui));
         });
         // The browser ends 895 pt down (a 26 pt footer) in EXPORT, PERFORMANCE's Browse layouts
@@ -528,12 +530,17 @@ impl Gui {
         } else {
             26.0
         };
-        egui::TopBottomPanel::bottom("footer").exact_height(foot_h).show_separator_line(false).frame(egui::Frame::default().fill(theme::BG.c())).show(ctx, |ui| {
+        egui::TopBottomPanel::bottom("footer").exact_height(foot_h).show_separator_line(false).frame(egui::Frame::NONE).show(ctx, |ui| {
+            c_draw::ground(ui, theme::BG.c());
             c_footer::footer(app, ui);
         });
         // EXPORT mode's recording panel, a strip under the top bar.
         if !app.performance() && app.prefs.rec.panel_export {
-            egui::TopBottomPanel::top("recstrip").exact_height(ui_rec::EXPORT_H).show_separator_line(false).frame(egui::Frame::default().fill(theme::BG2.c())).show(ctx, |ui| { let r = ui.max_rect(); c_recorder::strip(app, ui, r) });
+            egui::TopBottomPanel::top("recstrip").exact_height(ui_rec::EXPORT_H).show_separator_line(false).frame(egui::Frame::NONE).show(ctx, |ui| {
+                c_draw::ground(ui, theme::BG2.c());
+                let r = ui.max_rect();
+                c_recorder::strip(app, ui, r)
+            });
         }
         if ui_edit::is_edit(app) { step!(ui_edit_view::top_panel(app, ctx)); } else
         if !app.prefs.browser_only || app.performance() {
@@ -542,16 +549,20 @@ impl Gui {
             // Player is one 58 pt row.
             let h = app.player_height();
             let perf = app.performance();
-            egui::TopBottomPanel::top(egui::Id::new(("player", if perf { 9 } else { app.prefs.player_layout.min(3) }))).exact_height(h).show_separator_line(false).frame(egui::Frame::default().fill(theme::BG.c())).show(ctx, |ui| match app.prefs.player_layout {
-                _ if perf => step!(ui_perf::performance(app, ui)),
-                1 | 3 => step!(ui_player2::two_players(app, ui)),
-                2 => step!(ui_player2::simple_player(app, ui)),
-                _ => step!(ui_player::player_panel(app, ui)),
+            egui::TopBottomPanel::top(egui::Id::new(("player", if perf { 9 } else { app.prefs.player_layout.min(3) }))).exact_height(h).show_separator_line(false).frame(egui::Frame::NONE).show(ctx, |ui| {
+                c_draw::ground(ui, theme::BG.c());
+                match app.prefs.player_layout {
+                    _ if perf => step!(ui_perf::performance(app, ui)),
+                    1 | 3 => step!(ui_player2::two_players(app, ui)),
+                    2 => step!(ui_player2::simple_player(app, ui)),
+                    _ => step!(ui_player::player_panel(app, ui)),
+                }
             });
         }
         // Split Screen: the browser is in a window of its own (split.rs).
         let split = split::frame(app, ctx);
-        egui::CentralPanel::default().frame(egui::Frame::default().fill(theme::BG.c())).show(ctx, |ui| {
+        egui::CentralPanel::default().frame(egui::Frame::NONE).show(ctx, |ui| {
+            c_draw::ground(ui, theme::BG.c());
             if ui_edit_view::hides_browser(app) { return; }
             if !split {
                 step!(ui_browser::browser(app, ui));
@@ -720,7 +731,7 @@ fn shortcuts(app: &mut App, ctx: &egui::Context) {
         }
     }
     // Library edit Undo/Redo (text fields keep their own undo while they are being edited).
-    if !ctx.wants_keyboard_input() {
+    if !app.ext.typing(ctx) {
         let (z, shift) = ctx.input(|i| (i.modifiers.command && i.key_pressed(egui::Key::Z), i.modifiers.shift));
         if z {
             if shift {
@@ -732,7 +743,7 @@ fn shortcuts(app: &mut App, ctx: &egui::Context) {
     }
     // Key releases end cue/hot-cue previews even while a text field has focus, so a preview
     // can never be left playing.
-    if ctx.wants_keyboard_input() {
+    if app.ext.typing(ctx) {
         let rel = |p: &app::Prefs, a: &str| p.key_for(a).map(|k| ctx.input(|i| i.key_released(k))).unwrap_or(false);
         let cue_rel = rel(&app.prefs, "cue");
         let hot_rel = (1..=8).any(|n| rel(&app.prefs, &format!("hot{n}")));

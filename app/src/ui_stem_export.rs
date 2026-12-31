@@ -106,14 +106,14 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
     ui.menu("Export Stems", |ui| {
         for (part, label) in [(Part::Vocals, "Vocals"), (Part::Instrumental, "Instrumental")] {
             if ui.item(label).clicked() {
-                ui.close_menu();
+                ui.close_menus();
                 sx::request(app, sel, part, false);
             }
         }
         if sx::busy(app) {
             ui.line();
             if ui.item("Stop Exporting Stems").clicked() {
-                ui.close_menu();
+                ui.close_menus();
                 sx::stop(app);
             }
         }
