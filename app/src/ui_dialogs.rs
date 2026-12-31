@@ -1,6 +1,7 @@
 //! Windows: Preferences, track Property editor, intelligent playlist editor, export to device,
 //! confirmations.
 
+use crate::c_dialog::Dialog;
 use crate::c_slider::Slider;
 use crate::c_bar::{Bar, Bars};
 use crate::c_label::{Label, Labels};
@@ -38,7 +39,7 @@ fn info_window(app: &mut App, ctx: &Context) {
     };
     let mut open = true;
     let mut save = false;
-    kit::dialog(ctx, "Property").open(&mut open).default_width(460.0).show(ctx, |ui| {
+    Dialog::new("Property").open(&mut open).width(460.0).show(ctx, |ui| {
         kit::apply_style(ui);
         egui::Grid::new("prop").num_columns(2).spacing(vec2(10.0, 5.0)).show(ui, |ui| {
             let field = |ui: &mut Ui, label: &str, v: &mut String| {
@@ -132,7 +133,7 @@ fn smart_window(app: &mut App, ctx: &Context) {
     let mut open = true;
     let mut done: Option<bool> = None;
     let title = if id.is_some() { "Edit the Intelligent Playlist" } else { "Create New Intelligent Playlist" };
-    kit::dialog(ctx, title).open(&mut open).default_width(640.0).show(ctx, |ui| {
+    Dialog::new(title).open(&mut open).width(640.0).sizes([96.0, 32.0]).show(ctx, |ui| {
         kit::apply_style(ui);
         ui.horizontal(|ui| {
             ui.put_text("List Name");
@@ -291,7 +292,7 @@ fn export_window(app: &mut App, ctx: &Context) {
         return;
     }
     let mut open = true;
-    kit::dialog(ctx, "Export to device").open(&mut open).default_width(560.0).show(ctx, |ui| {
+    Dialog::new("Export to device").open(&mut open).width(560.0).sizes([96.0, 32.0]).show(ctx, |ui| {
         kit::apply_style(ui);
         if let Some(job) = &app.export_job {
             let (d, t, txt) = job.last.clone();
@@ -431,10 +432,9 @@ fn export_window(app: &mut App, ctx: &Context) {
 }
 
 fn confirm_windows(app: &mut App, ctx: &Context) {
-    let center = egui::Align2::CENTER_CENTER;
     if app.dialogs.confirm_grid.is_some() {
         let mut answer = None;
-        kit::dialog(ctx, "Adjust Beatgrid").resizable(false).anchor(center, vec2(0.0, 0.0)).show(ctx, |ui| {
+        Dialog::new("Adjust Beatgrid").centered(0.0).show(ctx, |ui| {
             kit::apply_style(ui);
             ui.set_width(360.0);
             kit::message(ui, "The bpm of the loaded track is not constant.");
@@ -447,7 +447,7 @@ fn confirm_windows(app: &mut App, ctx: &Context) {
     }
     if let Some((id, name, folder)) = app.dialogs.confirm_delete_node.clone() {
         let mut answer = None;
-        kit::dialog(ctx, if folder { "Delete Folder" } else { "Delete Playlist" }).resizable(false).anchor(center, vec2(0.0, 0.0)).show(ctx, |ui| {
+        Dialog::new(if folder { "Delete Folder" } else { "Delete Playlist" }).centered(0.0).show(ctx, |ui| {
             kit::apply_style(ui);
             ui.set_width(360.0);
             kit::message(ui, if folder { "Are you sure you want to delete this folder?" } else { "Are you sure you want to delete this playlist?" });
@@ -467,7 +467,7 @@ fn confirm_windows(app: &mut App, ctx: &Context) {
     }
     if let Some(ids) = app.dialogs.confirm_remove.clone() {
         let mut answer = None;
-        kit::dialog(ctx, "Remove from Collection").resizable(false).anchor(center, vec2(0.0, 0.0)).show(ctx, |ui| {
+        Dialog::new("Remove from Collection").centered(0.0).show(ctx, |ui| {
             kit::apply_style(ui);
             ui.set_width(400.0);
             kit::message(ui, if ids.len() == 1 { "Are you sure you want to remove the selected track(s) from your Collection?" } else { "Are you sure you want to remove the selected tracks?" });
@@ -484,7 +484,7 @@ fn confirm_windows(app: &mut App, ctx: &Context) {
     if let Some((root, id, name)) = app.dialogs.device_remove.clone() {
         let mut answer = None;
         let del = app.prefs.delete_device_tracks;
-        kit::dialog(ctx, "Delete Playlist").id(egui::Id::new("Delete from device")).resizable(false).anchor(center, vec2(0.0, 0.0)).show(ctx, |ui| {
+        Dialog::new("Delete Playlist").id(egui::Id::new("Delete from device")).centered(0.0).show(ctx, |ui| {
             kit::apply_style(ui);
             ui.set_width(400.0);
             kit::message(ui, "Are you sure you want to delete this playlist?");
@@ -510,7 +510,7 @@ fn confirm_windows(app: &mut App, ctx: &Context) {
     if let Some((root, name, files)) = app.dialogs.device_cleanup.clone() {
         let mut close = false;
         let total: u64 = files.iter().map(|f| f.1).sum();
-        kit::dialog(ctx, "Clean Up Unused Files").resizable(true).default_width(560.0).show(ctx, |ui| {
+        Dialog::new("Clean Up Unused Files").sizes([96.0, 32.0]).width(560.0).show(ctx, |ui| {
             kit::apply_style(ui);
             ui.put_text(format!("{} file(s) on {name} ({:.1} MB) are not used by any track in its library.", files.len(), total as f64 / 1e6));
             ui.put_text(Label::new("They were left by deleted playlists, other programs or copies made by hand. Deleting them cannot be undone.").size(11.0).color(DIM));
@@ -556,7 +556,7 @@ fn confirm_windows(app: &mut App, ctx: &Context) {
         let mut act: Option<bool> = None;
         let list = app.db.trash_list().unwrap_or_default();
         let picked = app.dialogs.trash.as_mut().unwrap();
-        kit::dialog(ctx, "Restore Removed Tracks").open(&mut open).resizable(true).default_width(520.0).show(ctx, |ui| {
+        Dialog::new("Restore Removed Tracks").open(&mut open).sizes([96.0, 32.0]).width(520.0).show(ctx, |ui| {
             kit::apply_style(ui);
             if list.is_empty() {
                 ui.put_text("No removed tracks. Tracks removed from the collection stay here for 30 days.");
@@ -627,7 +627,7 @@ fn confirm_windows(app: &mut App, ctx: &Context) {
     if app.dialogs.player_edits.is_some() {
         let mut close = None;
         let pe = app.dialogs.player_edits.as_mut().unwrap();
-        kit::dialog(ctx, "Cue changes made on players").resizable(false).show(ctx, |ui| {
+        Dialog::new("Cue changes made on players").show(ctx, |ui| {
             kit::apply_style(ui);
             ui.put_text(format!("{} track(s) on {} have cues that were changed after the last export from recordbox.", pe.items.len(), pe.device));
             ui.put_text(Label::new("Importing replaces the track's hot cues and memory cues in recordbox with the ones on the device. The device is not changed.").size(11.0).color(DIM));
@@ -668,7 +668,7 @@ fn confirm_windows(app: &mut App, ctx: &Context) {
     }
     if app.dialogs.about {
         let mut open = true;
-        kit::dialog(ctx, "About recordbox").open(&mut open).resizable(false).anchor(center, vec2(0.0, 0.0)).show(ctx, |ui| {
+        Dialog::new("About recordbox").open(&mut open).centered(0.0).show(ctx, |ui| {
             kit::apply_style(ui);
             ui.set_width(380.0);
             // The logo (mark and wordmark) instead of the name in text.

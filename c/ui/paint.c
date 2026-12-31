@@ -206,9 +206,9 @@ static uint32_t corner(const struct paint *p, struct point at, struct color c)
 	return mesh_vertex(p->mesh, at.x, at.y, c);
 }
 
-static void fill_path(const struct paint *p, struct path *path, struct color fill)
+// Around it is an edge that fades out, `soft` wide.
+static void fill_path(const struct paint *p, struct path *path, struct color fill, float soft)
 {
-	const float pixel = 1.0f / p->scale;
 	const uint32_t first = (uint32_t)p->mesh->vertex_count;
 	const uint32_t n = path->count;
 	uint32_t before = n - 1;
@@ -218,9 +218,8 @@ static void fill_path(const struct paint *p, struct path *path, struct color fil
 	clockwise(path);
 	for (uint32_t i = 2; i < n; i++)
 		mesh_triangle(p->mesh, first + 2 * (i - 1), first, first + 2 * i);
-	// Around it an edge that fades out, one pixel wide.
 	for (uint32_t i = 0; i < n; i++) {
-		const struct point d = times(path->nodes[i].out, 0.5f * pixel);
+		const struct point d = times(path->nodes[i].out, 0.5f * soft);
 
 		corner(p, sub(path->nodes[i].at, d), fill);
 		corner(p, add(path->nodes[i].at, d), COLOR_NONE);
@@ -435,7 +434,7 @@ static void draw_rect(const struct paint *p, struct rect r, float radius, struct
 	if (width > 0 && !color_same(line, COLOR_NONE))
 		stroke_path(p, &path, true, INSIDE, width, line, fill);
 	else
-		fill_path(p, &path, fill);
+		fill_path(p, &path, fill, 1.0f / p->scale);
 }
 
 void paint_rect(const struct paint *p, struct rect r, float radius, struct color fill)
@@ -446,6 +445,17 @@ void paint_rect(const struct paint *p, struct rect r, float radius, struct color
 void paint_box(const struct paint *p, struct rect r, float radius, struct color fill, float width, struct color edge)
 {
 	draw_rect(p, r, roundf(radius), fill, width, INSIDE, width > 0 ? edge : COLOR_NONE);
+}
+
+void paint_shadow(const struct paint *p, struct rect r, float radius, float blur, struct color color)
+{
+	const float pixel = 1.0f / p->scale;
+	struct path path;
+
+	r = (struct rect){ to_pixel(r.x0, p->scale), to_pixel(r.y0, p->scale), to_pixel(r.x1, p->scale), to_pixel(r.y1, p->scale) };
+	blur = fmaxf(fminf(blur, fminf(r.x1 - r.x0, r.y1 - r.y0) - 0.1f), 0);
+	rect_path(&path, r, roundf(radius) + 0.5f * blur + 0.4f);
+	fill_path(p, &path, color, fmaxf(blur, pixel));
 }
 
 void paint_outline(const struct paint *p, struct rect r, float radius, float width, struct color color)
@@ -476,7 +486,7 @@ void paint_disc(const struct paint *p, struct point center, float radius, struct
 	if (width > 0 && !color_same(edge, COLOR_NONE))
 		stroke_path(p, &path, true, OUTSIDE, width, edge, fill);
 	else
-		fill_path(p, &path, fill);
+		fill_path(p, &path, fill, 1.0f / p->scale);
 }
 
 void paint_circle(const struct paint *p, struct point center, float radius, struct color fill)
@@ -491,7 +501,7 @@ void paint_polygon(const struct paint *p, const struct point *points, size_t cou
 	if (count < 3 || count > PAINT_POINTS)
 		return;
 	close_loop(&path, points, (uint32_t)count);
-	fill_path(p, &path, fill);
+	fill_path(p, &path, fill, 1.0f / p->scale);
 }
 
 void paint_ellipse(const struct paint *p, struct point center, struct point radius, struct color fill)

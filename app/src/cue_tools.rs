@@ -15,6 +15,7 @@
 //!   shared with the sampler list's Track Type (`sampler_lib.rs`); a track loaded into a
 //!   sampler slot loops or plays once by it.
 
+use crate::c_dialog::Dialog;
 use crate::app::*;
 use crate::model::*;
 use crate::ui_kit as kit;
@@ -243,10 +244,9 @@ impl App {
 
 /// The question and the result boxes. Called every frame.
 pub fn windows(app: &mut App, ctx: &egui::Context) {
-    let center = egui::Align2::CENTER_CENTER;
     if let Some(sel) = app.cue_tools.sort_ask.clone() {
         let mut answer = None;
-        kit::dialog(ctx, "Sort Hot Cues by time").id(egui::Id::new("sort_hot_ask")).resizable(false).anchor(center, egui::vec2(0.0, 0.0)).show(ctx, |ui| {
+        Dialog::new("Sort Hot Cues by time").id(egui::Id::new("sort_hot_ask")).centered(0.0).show(ctx, |ui| {
             kit::apply_style(ui);
             ui.set_width(400.0);
             kit::message(ui, "Sorting the Hot Cues cannot be undone. Are you sure you want to continue?");
@@ -261,7 +261,7 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
     }
     if let Some((title, text)) = app.cue_tools.message.clone() {
         let mut close = false;
-        kit::dialog(ctx, title).id(egui::Id::new("cue_tools_msg")).resizable(false).anchor(center, egui::vec2(0.0, 0.0)).show(ctx, |ui| {
+        Dialog::new(title).id(egui::Id::new("cue_tools_msg")).centered(0.0).show(ctx, |ui| {
             kit::apply_style(ui);
             ui.set_width(420.0);
             kit::message(ui, &text);

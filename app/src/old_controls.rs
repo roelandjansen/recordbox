@@ -8,6 +8,8 @@ use egui::{pos2, vec2, Color32, Rect, Stroke, StrokeKind};
 
 thread_local! {
     /// The light appearance, for this test only.
+    /// Lists are popups of egui, as its tips hide for those only.
+    pub static POPUP: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     pub static LIGHT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 

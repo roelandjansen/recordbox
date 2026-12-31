@@ -8,6 +8,7 @@
 //! Performance and the player layout in Export; the two modes share those fields, so they
 //! are saved per mode when a mode is left (`RbPrefs::shell`).
 
+use crate::c_dialog::Dialog;
 use crate::app::*;
 use crate::prefs_rb::{Mode, ModeShell};
 use eframe::egui;
@@ -91,7 +92,7 @@ pub fn confirm_window(app: &mut App, ctx: &egui::Context) {
         return;
     };
     let mut answer = None;
-    crate::ui_kit::dialog(ctx, "recordbox").resizable(false).anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0)).show(ctx, |ui| {
+    Dialog::new("recordbox").centered(0.0).show(ctx, |ui| {
         crate::ui_kit::apply_style(ui);
         ui.set_width(420.0);
         crate::ui_kit::message(ui, text);

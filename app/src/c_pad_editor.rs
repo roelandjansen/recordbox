@@ -1,6 +1,7 @@
 //! The PAD EDITOR, from the C library (c/ui/pad_editor.h): which mode each of a controller's eight mode buttons is for, and
 //! what the pads of USER 1 to 8 do. Here are its window, its lists and what they set.
 
+use crate::c_dialog::Dialog;
 use crate::app::App;
 use crate::c_bar::Bars;
 use crate::c_controls::Area;
@@ -8,7 +9,7 @@ use crate::c_list::Closes;
 use crate::c_menu::Items;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::pads::*;
-use crate::theme::{hex, TEXT};
+use crate::theme::hex;
 use eframe::egui::{self, vec2, AboveOrBelow, Id, Rect, Response, Sense, Ui, Vec2};
 
 #[cfg(test)]
@@ -95,12 +96,10 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
     let mut open = true;
     // (Its colours are the same in both appearances, and so are those of its lists.)
     let _dark = crate::theme::dark_scope(true);
-    let title = egui::RichText::new("PAD EDITOR").color(TEXT.0);
-    let frame = egui::Frame::window(&ctx.style()).inner_margin(0.0).fill(hex(0x323232));
-    let mut changed = egui::Window::new(title).id(Id::new("pad_editor")).open(&mut open).resizable(false).collapsible(false).frame(frame).show(ctx, |ui| {
+    let mut changed = Dialog::new("PAD EDITOR").id(Id::new("pad_editor")).open(&mut open).flat(hex(0x323232)).show(ctx, |ui| {
         let (r, _) = ui.allocate_exact_size(size(), Sense::hover());
         editor(app, ui, r)
-    }).and_then(|w| w.inner).unwrap_or(false);
+    }).unwrap_or(false);
     // The decks' lists of modes have the USER modes that a button is for.
     let mut shown = [false; 8];
     for user in app.prefs.pads.editor_modes.iter().flatten().filter_map(|f| editor_user(f)) {

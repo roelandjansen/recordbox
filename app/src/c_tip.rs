@@ -3,7 +3,7 @@
 
 use crate::c_controls::{self, Area, Point};
 use crate::c_text::{Line, Texts};
-use eframe::egui::{self, pos2, vec2, Align2, Context, Frame, Id, LayerId, Order, Response, Sense, TextStyle, Ui, UiKind, Vec2, ViewportId, WidgetInfo, WidgetType};
+use eframe::egui::{self, pos2, vec2, Align2, Context, Id, LayerId, Order, Response, Sense, TextStyle, Ui, UiKind, Vec2, ViewportId, WidgetInfo, WidgetType};
 use std::collections::HashMap;
 
 const MAX: usize = 64;
@@ -139,7 +139,7 @@ fn draw(r: &Response, text: String) {
     };
     let width = ctx.style().spacing.tooltip_width;
     let layer = egui::Area::new(id).kind(UiKind::Popup).order(Order::Tooltip).pivot(corner).fixed_pos(pos2(p.at.x, p.at.y)).default_width(width).sense(Sense::hover());
-    let area = layer.show(ctx, |ui| Frame::popup(&ctx.style()).show(ui, |ui| words(ui, text, width))).response.rect;
+    let area = layer.show(ctx, |ui| crate::c_dialog::sheet(ui, &ctx.style(), |ui| words(ui, text, width))).response.rect;
     with(ctx, |t, window| unsafe { tips_drawn(t, window, r.id.value(), c_controls::area(area)) });
 }
 
@@ -301,7 +301,11 @@ mod tests {
                 let [a, b] = [0, 1].map(|i| {
                     let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, SIZE)), time: Some(time), events: events.clone(), ..Default::default() };
                     let mut seen = Seen::new();
-                    let out = both[i].run(input, |ctx| seen = picture(ctx, &all, i == 0, some));
+                    let out = both[i].run(input, |ctx| {
+                        crate::old_controls::POPUP.set(i == 0);
+                        seen = picture(ctx, &all, i == 0, some);
+                        crate::old_controls::POPUP.set(false);
+                    });
                     (seen, out.viewport_output[&ViewportId::ROOT].repaint_delay)
                 });
                 let near = |a: &(String, Rect), b: &(String, Rect)| a.0 == b.0 && (a.1.min - b.1.min).length() < 0.01 && (a.1.max - b.1.max).length() < 0.01;

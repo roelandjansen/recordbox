@@ -2,6 +2,7 @@
 //! Track Filter, the docked Information window, Missing File Manager, Histories, Tag List,
 //! Matching, Related Tracks lists, the Playlist Palette and the iTunes / rekordbox xml sources.
 
+use crate::c_dialog::Dialog;
 use crate::c_slider::Slider;
 use crate::c_bar::Bars;
 use crate::c_label::{Label, Labels};
@@ -300,32 +301,17 @@ pub fn filter_bar(app: &mut App, ui: &mut Ui) {
     ui.line();
     // RATING
     tick(ui, &mut f.rating_on, "RATING", tips);
-    let (sr, sresp) = ui.allocate_exact_size(vec2(5.0 * 13.0 + 2.0, 16.0), Sense::click());
-    for s in 1..=5u8 {
-        star(ui.painter(), pos2(sr.min.x + 7.0 + (s - 1) as f32 * 13.0, sr.center().y), 5.6, if f.rating >= s { WHITE.c() } else { DIM.c() }, f.rating >= s);
-    }
-    if sresp.clicked() {
-        if let Some(pp) = sresp.interact_pointer_pos() {
-            let s = (((pp.x - sr.min.x) / 13.0).floor() as i32 + 1).clamp(1, 5) as u8;
-            f.rating = if f.rating == s { 0 } else { s };
-            f.rating_on = true;
-        }
+    if let Some(s) = crate::c_filter::stars(ui, f.rating) {
+        f.rating = if f.rating == s { 0 } else { s };
+        f.rating_on = true;
     }
     ui.line();
     // COLOR
     tick(ui, &mut f.color_on, "COLOR", tips);
-    for i in 1..=8u8 {
-        let (cr, cresp) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::click());
-        let on = (f.colors >> i) & 1 == 1;
-        ui.painter().rect_filled(cr.shrink(2.0), 1.0, if on || f.colors == 0 { label_color(i) } else { label_color(i).gamma_multiply(0.35) });
-        if on {
-            ui.painter().rect_stroke(cr, 2.0, Stroke::new(1.2_f32, WHITE), egui::StrokeKind::Inside);
-        }
-        let cresp = if tips { cresp.tip(COLOR_NAMES[i as usize]) } else { cresp };
-        if cresp.clicked() {
-            f.colors ^= 1 << i;
-            f.color_on = f.colors != 0;
-        }
+    let names = tips.then(|| std::array::from_fn(|i| COLOR_NAMES[i + 1]));
+    if let Some(i) = crate::c_filter::colors(ui, std::array::from_fn(|i| label_color(i as u8 + 1)), f.colors, names) {
+        f.colors ^= 1 << i;
+        f.color_on = f.colors != 0;
     }
     ui.line();
     // MY TAG
@@ -1896,7 +1882,7 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
     if let Some((pl, ids)) = app.ext.dup_confirm.clone() {
         let name = app.node(pl).map(|n| n.name.clone()).unwrap_or_default();
         let mut answer: Option<Option<bool>> = None;
-        kit::dialog(ctx, "Add To Playlist").id(egui::Id::new("dup_confirm")).resizable(false).anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0)).show(ctx, |ui| {
+        Dialog::new("Add To Playlist").id(egui::Id::new("dup_confirm")).centered(0.0).show(ctx, |ui| {
             kit::apply_style(ui);
             ui.set_width(400.0);
             kit::message(ui, "There are duplicates being added to the playlist.\nWould you like to add the duplicates or skip them?");
@@ -1922,7 +1908,7 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
     // After a manual relocate: look for the others next to it?
     if let Some(dir) = app.ext.reloc_offer.clone() {
         let mut answer = None;
-        kit::dialog(ctx, "Relocate").id(egui::Id::new("reloc_offer")).resizable(false).anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0)).show(ctx, |ui| {
+        Dialog::new("Relocate").id(egui::Id::new("reloc_offer")).centered(0.0).show(ctx, |ui| {
             kit::apply_style(ui);
             ui.set_width(420.0);
             // The original's sentence, with this application's name.
@@ -1947,7 +1933,7 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
     // Delete History / Clear History.
     if let Some(which) = app.ext.history_confirm {
         let mut answer = None;
-        kit::dialog(ctx, if which.is_some() { "Delete History" } else { "Clear History" }).id(egui::Id::new("history_confirm")).resizable(false).anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0)).show(ctx, |ui| {
+        Dialog::new(if which.is_some() { "Delete History" } else { "Clear History" }).id(egui::Id::new("history_confirm")).centered(0.0).show(ctx, |ui| {
             kit::apply_style(ui);
             ui.set_width(360.0);
             match which {
@@ -1998,7 +1984,7 @@ fn missing_file_manager(app: &mut App, ctx: &egui::Context) {
     app.ext.missing_sel.retain(|t| ids.contains(t));
     let busy = app.ext.reloc_rx.is_some() || app.relocate_rx.is_some();
     // (The window is #191919 in reference 16, not the browser's #1E1E1E.)
-    kit::dialog(ctx, "Missing File Manager").open(&mut open).resizable(false).anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0)).frame(egui::Frame::window(&ctx.style()).fill(gy(0x191919)).inner_margin(egui::Margin::ZERO)).show(ctx, |ui| {
+    Dialog::new("Missing File Manager").open(&mut open).centered(0.0).flat(gy(0x191919)).show(ctx, |ui| {
         let (r, _) = ui.allocate_exact_size(vec2(602.0, 528.0), Sense::hover());
         let p = ui.painter().clone();
         p.rect_filled(r, 0.0, gy(0x191919));

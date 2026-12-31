@@ -8,6 +8,8 @@
 //! all of them). Exporting a bank list therefore says so instead of guessing, and whatever
 //! those tables hold on a drive is written back unchanged (`DeviceLibrary::raw_tables`).
 
+use crate::c_dialog::Dialog;
+use crate::ui_kit as kit;
 use crate::c_bar::Bars;
 use crate::c_label::{Label, Labels};
 use crate::c_button::{Button, Buttons};
@@ -188,23 +190,24 @@ fn slot_letter(i: usize) -> char {
 /// The bank list window and its confirmation; called once per frame.
 pub fn windows(app: &mut App, ctx: &Context) {
     if let Some(id) = app.device_ui.banks.confirm_delete {
-        egui::Window::new("Delete Hot Cue Bank List").collapsible(false).resizable(false).show(ctx, |ui| {
-            ui.put_text("Are you sure you want to delete this hot cue bank list?");
-            ui.horizontal(|ui| {
-                if ui.push("Yes").clicked() {
-                    let mut b = load(app);
-                    b.delete(id);
-                    save(app, &b);
-                    if app.device_ui.banks.open == Some(id) {
-                        app.device_ui.banks.open = None;
-                    }
-                    app.device_ui.banks.confirm_delete = None;
-                }
-                if ui.push("No").clicked() {
-                    app.device_ui.banks.confirm_delete = None;
-                }
-            });
+        let mut answer = None;
+        Dialog::new("Delete Hot Cue Bank List").centered(0.0).on_top().show(ctx, |ui| {
+            kit::apply_style(ui);
+            ui.set_width(400.0);
+            kit::message(ui, "Are you sure you want to delete this hot cue bank list?");
+            answer = kit::dialog_buttons(ui, &["Yes", "No"]);
         });
+        if answer == Some(0) {
+            let mut b = load(app);
+            b.delete(id);
+            save(app, &b);
+            if app.device_ui.banks.open == Some(id) {
+                app.device_ui.banks.open = None;
+            }
+        }
+        if answer.is_some() {
+            app.device_ui.banks.confirm_delete = None;
+        }
     }
     let Some(id) = app.device_ui.banks.open else { return };
     let mut banks = load(app);
@@ -217,7 +220,8 @@ pub fn windows(app: &mut App, ctx: &Context) {
     let source_cues: Vec<Cue> = source.as_ref().map(|t| app.db.cues(t.id).unwrap_or_default().into_iter().filter(|c| c.kind == CueKind::Hot).collect()).unwrap_or_default();
     let mut open = true;
     let mut changed = false;
-    egui::Window::new("Hot Cue Bank List").id(egui::Id::new("hot_cue_bank")).open(&mut open).collapsible(false).default_width(520.0).show(ctx, |ui| {
+    Dialog::new("Hot Cue Bank List").id(egui::Id::new("hot_cue_bank")).open(&mut open).width(520.0).sizes([96.0, 32.0]).show(ctx, |ui| {
+        kit::apply_style(ui);
         match app.device_ui.banks.rename.clone() {
             Some((rid, mut text)) if rid == id => {
                 ui.horizontal(|ui| {

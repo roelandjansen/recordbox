@@ -9,6 +9,7 @@
 //! LookAndFeel_V4 draws them with those colours (buttons 6 pt corners, combo boxes 3 pt, tabs
 //! of LookAndFeel_V3). What that leaves unverified is listed in PARITY-GAPS.md.
 
+use crate::c_dialog::Dialog;
 use crate::c_label::Label;
 use crate::c_field::TextField;
 use crate::c_tip::Tips;
@@ -1015,10 +1016,9 @@ fn end_edit(app: &mut App, r: usize, c: usize, text: &str) {
 /// The alerts and questions of the window.
 fn dialogs(app: &mut App, ctx: &egui::Context) {
     use crate::ui_kit as kit;
-    let center = Align2::CENTER_CENTER;
     if let Some((title, msg)) = app.midi.win.alert.clone() {
         let mut done = false;
-        kit::dialog(ctx, if title.is_empty() { "recordbox".to_string() } else { title }).order(egui::Order::Tooltip).resizable(false).anchor(center, vec2(0.0, 0.0)).show(ctx, |ui| {
+        Dialog::new(if title.is_empty() { "recordbox".to_string() } else { title }).over_all().centered(0.0).show(ctx, |ui| {
             kit::apply_style(ui);
             ui.set_width(380.0);
             kit::message(ui, &msg);
@@ -1038,17 +1038,13 @@ fn dialogs(app: &mut App, ctx: &egui::Context) {
         Ask::Import => ("MIDI setting file Import", "The MIDI setting file will be imported.\nDo you want to save the file you are currently editing?", &["Yes", "No", "Cancel"]),
     };
     let mut answer = None;
-    kit::dialog(ctx, title).order(egui::Order::Tooltip).resizable(false).anchor(center, vec2(0.0, 0.0)).show(ctx, |ui| {
+    Dialog::new(title).over_all().centered(0.0).show(ctx, |ui| {
         kit::apply_style(ui);
         ui.set_width(420.0);
         kit::message(ui, msg);
-        answer = kit::dialog_buttons(ui, buttons);
-        // (Where the buttons are, for the scripted check: 96 pt wide, 8 pt apart, centred.)
-        let n = buttons.len() as f32;
-        let x0 = ui.min_rect().center().x - (n * 96.0 + (n - 1.0) * 8.0) / 2.0;
-        for (i, b) in buttons.iter().enumerate() {
-            app.midi.win.at.insert(format!("ask:{b}"), pos2(x0 + 48.0 + i as f32 * 104.0, ui.min_rect().max.y - 12.0));
-        }
+        answer = kit::dialog_buttons_at(ui, buttons, |label, r| {
+            app.midi.win.at.insert(format!("ask:{label}"), r.center());
+        });
     });
     let Some(a) = answer else { return };
     app.midi.win.ask = None;

@@ -18,18 +18,18 @@
 //! There is no picture of the pane in the reference set: the positions above are rekordbox's
 //! own numbers, the colours and the list's columns are recordbox's (they follow its other lists).
 
+use crate::c_dialog::Dialog;
 use crate::c_bar::Bars;
 use crate::c_menu::{Items, RightMenu};
 use crate::app::*;
 use crate::c_automix;
 use crate::c_table::{self, Sign};
-use crate::c_text::Texts;
 use crate::automix::{Ask, State};
 use crate::theme::*;
 
 use crate::ui_kit as kit;
 use eframe::egui;
-use egui::{pos2, vec2, Align2, Color32, Rect, Sense, Stroke, Ui};
+use egui::{pos2, Rect, Stroke, Ui};
 
 /// Where the pane's controls were last drawn (the scripted run aims at these).
 #[derive(Default, Clone)]
@@ -51,7 +51,6 @@ pub struct PaneMap {
     pub node_drag: Option<i64>,
 }
 
-pub const TIMING_ITEMS: [(u8, &str); 3] = [(2, "Start auto crossfade when loading a track to a standby deck."), (3, "Start auto crossfade when starting a track on a standby deck."), (1, "Disable auto crossfade manual start")];
 
 /// Show or hide the pane; it is one of the windows beside the list, so the others close.
 pub fn toggle_pane(app: &mut App) {
@@ -281,9 +280,8 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
 /// The dialog, the Yes / No / Cancel questions and the alerts.
 pub fn windows(app: &mut App, ctx: &egui::Context) {
     app.mixx.automix.ui.buttons.clear();
-    let center = Align2::CENTER_CENTER;
     if app.mixx.automix.settings_open {
-        settings_dialog(app, ctx);
+        crate::c_automix_settings::window(app, ctx);
     }
     if let Some(ask) = app.mixx.automix.ask.clone() {
         let (title, text) = match ask {
@@ -292,23 +290,12 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
         };
         let mut answer = None;
         let mut rects = vec![];
-        kit::dialog(ctx, title).id(egui::Id::new("automix_ask")).resizable(false).anchor(center, vec2(0.0, 0.0)).show(ctx, |ui| {
+        Dialog::new(title).id(egui::Id::new("automix_ask")).centered(0.0).show(ctx, |ui| {
             kit::apply_style(ui);
             ui.set_width(420.0);
             kit::message(ui, text);
             kit::message(ui, "Do you want to save the current Automix playlist as a playlist?");
-            ui.add_space(14.0);
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 8.0;
-                ui.add_space(((ui.available_width() - 3.0 * 96.0 - 16.0) / 2.0).max(0.0));
-                for (i, l) in ["Yes", "No", "Cancel"].iter().enumerate() {
-                    let resp = ui.add(kit::btn(*l).min_size(vec2(96.0, 24.0)));
-                    rects.push(resp.rect);
-                    if resp.clicked() {
-                        answer = Some(i);
-                    }
-                }
-            });
+            answer = kit::dialog_buttons_at(ui, &["Yes", "No", "Cancel"], |_, r| rects.push(r));
         });
         app.mixx.automix.ui.buttons = rects;
         if let Some(a) = answer {
@@ -327,93 +314,15 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
     if let Some(text) = app.mixx.automix.alert.clone() {
         let mut ok = false;
         let mut rects = vec![];
-        kit::dialog(ctx, "recordbox").id(egui::Id::new("automix_alert")).resizable(false).anchor(center, vec2(0.0, 0.0)).show(ctx, |ui| {
+        Dialog::new("recordbox").id(egui::Id::new("automix_alert")).centered(0.0).show(ctx, |ui| {
             kit::apply_style(ui);
             ui.set_width(380.0);
             kit::message(ui, &text);
-            ui.add_space(14.0);
-            ui.vertical_centered(|ui| {
-                let resp = ui.add(kit::btn("OK").min_size(vec2(96.0, 24.0)));
-                rects.push(resp.rect);
-                ok = resp.clicked();
-            });
+            ok = kit::dialog_buttons_at(ui, &["OK"], |_, r| rects.push(r)).is_some();
         });
         app.mixx.automix.ui.buttons = rects;
         if ok {
             app.mixx.automix.alert = None;
         }
-    }
-}
-
-fn settings_dialog(app: &mut App, ctx: &egui::Context) {
-    let (w, h) = (504.0f32, 266.0f32);
-    let mut close = false;
-    let mut map = [None; 5];
-    egui::Window::new("automix_settings")
-        .title_bar(false)
-        .resizable(false)
-        .anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0))
-        .frame(egui::Frame::window(&ctx.style()).fill(BG2.c()).stroke(Stroke::new(1.0_f32, gy(0x3A3A3A))).inner_margin(0.0).corner_radius(4.0))
-        .show(ctx, |ui| {
-            kit::apply_style(ui);
-            let (r, _) = ui.allocate_exact_size(vec2(w, h), Sense::hover());
-            let p = ui.painter().clone();
-            let o = r.min;
-            p.write(pos2(o.x + w / 2.0, o.y + 26.0), Align2::CENTER_CENTER, "Automix settings", kit::inter_bold(17.0), WHITE.c());
-            let o2 = app.prefs.mixx.automix.clone();
-            let rows: [(f32, f32, &str, bool); 3] = [
-                (48.0, 16.0, "Repeat playback", o2.repeat),
-                (80.0, 16.0, "Random playback", o2.random),
-                (112.0, 36.0, "Allow loading to deck by double-clicking an item on a Automix playlist (or pressing the Alt/Option key + double-click).", o2.double_click_load),
-            ];
-            for (i, (y, lh, label, on)) in rows.iter().enumerate() {
-                let br = Rect::from_min_size(o + vec2(16.0, *y), vec2(16.0, 16.0));
-                let lr = Rect::from_min_size(o + vec2(36.0, *y - 1.0), vec2(466.0 - 4.0, *lh));
-                let resp = ui.interact(br.union(Rect::from_min_size(lr.min, vec2(lr.width(), 16.0))), ui.id().with(("amx_set", i)), Sense::click());
-                kit::paint_checkbox(&p, Rect::from_center_size(br.center(), vec2(14.0, 14.0)), *on, true);
-                let g = crate::c_text::Line::new(ui.ctx(), *label, kit::inter(13.5), WHITE.c(), 0.0, lr.width());
-                p.put(pos2(lr.min.x + 4.0, if *lh > 16.0 { lr.min.y } else { br.center().y - g.size().y / 2.0 }), &g);
-                map[i] = Some(br);
-                if resp.clicked() {
-                    let a = &mut app.prefs.mixx.automix;
-                    match i {
-                        0 => a.repeat = !a.repeat,
-                        1 => a.random = !a.random,
-                        _ => a.double_click_load = !a.double_click_load,
-                    }
-                    app.save_prefs();
-                }
-            }
-            p.write(o + vec2(20.0, 172.0), Align2::LEFT_CENTER, "Auto crossfade manual start", kit::inter(13.5), WHITE.c());
-            // The pull-down: rekordbox's order (ids 2, 3, 1).
-            let cr = Rect::from_min_size(o + vec2(36.0, 184.0), vec2(460.0, 22.0));
-            map[3] = Some(cr);
-            let cur = match app.prefs.mixx.automix.crossfade_timing {
-                1 => 1,
-                3 => 3,
-                _ => 2,
-            };
-            let label = TIMING_ITEMS.iter().find(|x| x.0 == cur).map(|x| x.1).unwrap_or("");
-            let mut cui = ui.new_child(egui::UiBuilder::new().max_rect(cr).layout(egui::Layout::left_to_right(egui::Align::Center)));
-            kit::combo("AutomixManualFade", 460.0, label, 12.5).height(120.0).show_ui(&mut cui, |ui| {
-                for (id, text) in TIMING_ITEMS {
-                    if crate::c_list::item(ui, cur == id, text.into(), Some(kit::inter(12.5)), Color32::TRANSPARENT).clicked() {
-                        app.prefs.mixx.automix.crossfade_timing = id;
-                        app.save_prefs();
-                    }
-                }
-            });
-            let ok = Rect::from_min_size(o + vec2(w / 2.0 - 50.0, 228.0), vec2(100.0, 30.0));
-            map[4] = Some(ok);
-            let resp = ui.interact(ok, ui.id().with("amx_set_ok"), Sense::click());
-            crate::ui_feel::button_face(&p, ok, &resp);
-            p.write(ok.center(), Align2::CENTER_CENTER, "OK", kit::inter(13.0), WHITE.c());
-            if resp.clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
-                close = true;
-            }
-        });
-    app.mixx.automix.ui.dialog = map;
-    if close {
-        app.mixx.automix.settings_open = false;
     }
 }

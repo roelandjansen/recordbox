@@ -13,6 +13,7 @@
 //!   (`BrowsePopupMenuManager::addSamplerMenu` 0x1001147e4).
 //! The list's columns and the rows' glyphs are recordbox's own.
 
+use crate::c_dialog::Dialog;
 use crate::c_bar::Bars;
 use crate::c_field::TextField;
 use crate::c_menu::{Items, RightMenu};
@@ -402,10 +403,9 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
 
 /// The questions of this area.
 pub fn windows(app: &mut App, ctx: &egui::Context) {
-    let center = Align2::CENTER_CENTER;
     if let Some(id) = app.mixx.lib.ask_delete {
         let mut answer = None;
-        kit::dialog(ctx, "Delete Sampler List").id(egui::Id::new("smp_delete")).resizable(false).anchor(center, vec2(0.0, 0.0)).show(ctx, |ui| {
+        Dialog::new("Delete Sampler List").id(egui::Id::new("smp_delete")).centered(0.0).show(ctx, |ui| {
             kit::apply_style(ui);
             ui.set_width(360.0);
             kit::message(ui, "Are you sure you want to delete this sampler list?");
@@ -421,7 +421,7 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
     }
     if let Some((list, samples)) = app.mixx.lib.ask_dup.clone() {
         let mut answer = None;
-        kit::dialog(ctx, "Add To Sampler List").id(egui::Id::new("smp_dup")).resizable(false).anchor(center, vec2(0.0, 0.0)).show(ctx, |ui| {
+        Dialog::new("Add To Sampler List").id(egui::Id::new("smp_dup")).centered(0.0).show(ctx, |ui| {
             kit::apply_style(ui);
             ui.set_width(400.0);
             kit::message(ui, "There are duplicates being added to the sampler list.");

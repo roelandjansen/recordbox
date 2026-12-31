@@ -5,13 +5,14 @@
 //!
 //! The capture area on the waveform: `drawDrumCaptureAreaGL` 0x102126b20.
 
+use crate::c_dialog::Dialog;
 use crate::app::*;
 use crate::c_field::TextField;
 use crate::groove::{self, DECKS, ROWS, SLOTS};
 use crate::theme::*;
 use crate::ui_kit as kit;
 use eframe::egui;
-use egui::{pos2, vec2, Align2, Pos2, Rect, Stroke, Ui};
+use egui::{pos2, vec2, Pos2, Rect, Stroke, Ui};
 
 /// The panel's height.
 const PANEL_H: f32 = 53.0;
@@ -80,7 +81,7 @@ fn dropped_on_slots(app: &mut App, ui: &Ui, panel: Rect, deck: usize) {
 fn dialogs(app: &mut App, ctx: &egui::Context) {
     if let Some((id, deck, mut name)) = app.gc.name_dialog.clone() {
         let mut done: Option<bool> = None;
-        kit::dialog(ctx, "Drum Preset name").default_width(300.0).anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0)).show(ctx, |ui| {
+        Dialog::new("Drum Preset name").width(300.0).centered(0.0).show(ctx, |ui| {
             kit::apply_style(ui);
             let te = ui.add(TextField::new(&mut name).desired_width(280.0));
             if !te.has_focus() && !te.lost_focus() {
@@ -113,7 +114,7 @@ fn dialogs(app: &mut App, ctx: &egui::Context) {
     }
     if let Some(id) = app.gc.confirm_delete {
         let mut done: Option<bool> = None;
-        kit::dialog(ctx, "recordbox").default_width(340.0).anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0)).show(ctx, |ui| {
+        Dialog::new("recordbox").width(340.0).centered(0.0).show(ctx, |ui| {
             kit::apply_style(ui);
             kit::message(ui, "Are you sure you want to delete this item?");
             match kit::dialog_buttons(ui, &["OK", "Cancel"]) {

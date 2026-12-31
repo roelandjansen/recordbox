@@ -3,6 +3,7 @@
 //! CUE Analysis Playlist's [Start] button, the "+" of a selected playlist and the sub-browser
 //! (beside or under the browser). The logic is in browser_ext.rs.
 
+use crate::c_dialog::Dialog;
 use crate::c_similar;
 use crate::c_bar::Bars;
 use crate::c_label::{Label, Labels};
@@ -515,7 +516,8 @@ pub fn related_window(app: &mut App, ui: &mut Ui, r: Rect, which: usize) {
     // The criteria of the selected "Related Tracks", in a small window by the gear.
     if which == 0 && app.ext.criteria_open {
         let mut open = true;
-        egui::Window::new("Criteria").id(egui::Id::new("relwin_criteria")).open(&mut open).collapsible(false).resizable(false).default_pos(pos2(right - 290.0, t + 30.0)).show(ui.ctx(), |ui| {
+        Dialog::new("Criteria").id(egui::Id::new("relwin_criteria")).open(&mut open).at(pos2(right - 290.0, t + 30.0)).show(ui.ctx(), |ui| {
+            crate::ui_kit::apply_style(ui);
             crate::ui_library_ext::related_criteria(app, ui);
         });
         if !open {

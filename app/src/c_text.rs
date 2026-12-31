@@ -205,11 +205,11 @@ pub(crate) fn draw_with<R>(p: &egui::Painter, family: &FontFamily, f: impl FnOnc
     paint(p, |t, paint| f(t.raw, paint, t.family(family)))
 }
 
-/// For a panel that is wholly in C: the letters, the numbers of the fonts of the browser, and what gives the picture of the
+/// For a panel that is wholly in C: the letters, the numbers of the fonts of the browser and the dialogs, and what gives the picture of the
 /// letters once all of it is drawn.
-pub(crate) fn panel_with<R>(ctx: &egui::Context, f: impl FnOnce(*mut RawText, [i32; 2], &mut dyn FnMut() -> egui::TextureId) -> R) -> R {
+pub(crate) fn panel_with<R>(ctx: &egui::Context, f: impl FnOnce(*mut RawText, [i32; 4], &mut dyn FnMut() -> egui::TextureId) -> R) -> R {
     with(ctx, |t| {
-        let families = ["rb", "rb-bold"].map(|n| t.family(&FontFamily::Name(n.into())));
+        let families = ["rb", "rb-bold", "inter", "inter-bold"].map(|n| t.family(&FontFamily::Name(n.into())));
         let mut shown = None;
         f(t.raw, families, &mut || *shown.get_or_insert_with(|| t.show(ctx)))
     })

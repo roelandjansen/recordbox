@@ -5,6 +5,7 @@
 //! is no capture: the timeline follows the spec's numbers and colours.
 //! Its parts are drawn by the C library (c_edit.rs), but for the waveforms themselves.
 
+use crate::c_dialog::Dialog;
 use crate::app::*;
 use crate::c_edit::{self as c, bar, clip, pads, tools, wave, zoom, Look, State};
 use crate::c_field::TextField;
@@ -20,7 +21,7 @@ use crate::theme::*;
 use crate::ui_edit::*;
 use crate::ui_kit as kit;
 use eframe::egui;
-use egui::{pos2, vec2, Align2, Color32, Pos2, Rect, Response, Sense, Stroke, Ui};
+use egui::{pos2, vec2, Color32, Pos2, Rect, Response, Sense, Stroke, Ui};
 use std::collections::HashMap;
 
 const SKIN: &str = "/Applications/rekordbox 7/rekordbox.app/Contents/Resources/skins/";
@@ -772,12 +773,11 @@ fn modals(app: &mut App, ctx: &egui::Context) {
         ui.allocate_response(r.size(), Sense::click_and_drag());
         ui.painter().rect_filled(r, 0.0, Color32::from_black_alpha(110));
     });
-    let centre = |w: egui::Window<'static>| w.anchor(Align2::CENTER_CENTER, vec2(0.0, -40.0)).order(egui::Order::Foreground).resizable(false);
     let mut keep = Some(modal);
     match keep.take().unwrap() {
         Modal::SavePrompt(what) => {
             let mut hit = None;
-            centre(kit::dialog(ctx, "recordbox")).show(ctx, |ui| {
+            Dialog::new("recordbox").centered(40.0).on_top().show(ctx, |ui| {
                 kit::apply_style(ui);
                 ui.set_min_width(340.0);
                 kit::message(ui, "Save changes made to the project?");
@@ -800,7 +800,7 @@ fn modals(app: &mut App, ctx: &egui::Context) {
         }
         Modal::Alert { title, text } => {
             let mut hit = None;
-            centre(kit::dialog(ctx, title.clone())).show(ctx, |ui| {
+            Dialog::new(title.clone()).centered(40.0).on_top().show(ctx, |ui| {
                 kit::apply_style(ui);
                 ui.set_min_width(380.0);
                 ui.set_max_width(520.0);
@@ -813,7 +813,7 @@ fn modals(app: &mut App, ctx: &egui::Context) {
         }
         Modal::ConfirmNewer(path, data) => {
             let mut hit = None;
-            centre(kit::dialog(ctx, "recordbox")).show(ctx, |ui| {
+            Dialog::new("recordbox").centered(40.0).on_top().show(ctx, |ui| {
                 kit::apply_style(ui);
                 ui.set_max_width(520.0);
                 kit::message(ui, "This project file may not operate correctly since its format had been updated.\nUse of the latest version of rekordbox is recommended.\nOpen the file?");
@@ -827,7 +827,7 @@ fn modals(app: &mut App, ctx: &egui::Context) {
         }
         Modal::RenderTip { save_as, then, mut dont_show } => {
             let mut hit = None;
-            centre(kit::dialog(ctx, "recordbox")).show(ctx, |ui| {
+            Dialog::new("recordbox").centered(40.0).on_top().show(ctx, |ui| {
                 kit::apply_style(ui);
                 ui.set_max_width(520.0);
                 kit::message(ui, "Press the [Render audio files] button to add the edited track to the library.");
@@ -852,7 +852,7 @@ fn modals(app: &mut App, ctx: &egui::Context) {
         }
         Modal::ConfirmStop => {
             let mut hit = None;
-            centre(kit::dialog(ctx, "recordbox")).show(ctx, |ui| {
+            Dialog::new("recordbox").centered(40.0).on_top().show(ctx, |ui| {
                 kit::apply_style(ui);
                 kit::message(ui, "Are you sure you want to stop playing and switch to EDIT mode?");
                 hit = dialog_buttons(app, ui, &["OK", "Cancel"]);
@@ -867,7 +867,7 @@ fn modals(app: &mut App, ctx: &egui::Context) {
         Modal::Rendering => {
             let mut cancel = false;
             let progress = app.edit.job.as_ref().map(|j| j.0.progress.load(std::sync::atomic::Ordering::Relaxed) as f32 / 1000.0).unwrap_or(1.0);
-            centre(kit::dialog(ctx, "Rendering")).show(ctx, |ui| {
+            Dialog::new("Rendering").centered(40.0).on_top().show(ctx, |ui| {
                 kit::apply_style(ui);
                 ui.set_min_width(340.0);
                 ui.add(Bar::new(progress).width(340.0).percent());
@@ -893,21 +893,9 @@ fn modals(app: &mut App, ctx: &egui::Context) {
 /// A centred row of dialog buttons; each one's place is noted for the scripted run
 /// ("dlg_yes", "dlg_ok" ...).
 fn dialog_buttons(app: &mut App, ui: &mut Ui, labels: &[&str]) -> Option<usize> {
-    let mut hit = None;
-    ui.add_space(14.0);
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 8.0;
-        let w: f32 = labels.len() as f32 * 96.0 + (labels.len().saturating_sub(1)) as f32 * 8.0;
-        ui.add_space(((ui.available_width() - w) / 2.0).max(0.0));
-        for (i, l) in labels.iter().enumerate() {
-            let r = ui.add(kit::btn(*l).min_size(vec2(96.0, 24.0)));
-            app.edit.map.rects.insert(format!("dlg_{}", l.to_lowercase()), r.rect);
-            if r.clicked() {
-                hit = Some(i);
-            }
-        }
-    });
-    hit
+    kit::dialog_buttons_at(ui, labels, |label, r| {
+        app.edit.map.rects.insert(format!("dlg_{}", label.to_lowercase()), r);
+    })
 }
 
 /// "Render Audio": track and artist names, where the file goes, the format and its one
@@ -916,7 +904,7 @@ fn render_dialog(app: &mut App, ctx: &egui::Context, mut dlg: RenderDlg) -> Opti
     let mut go = false;
     let mut close = false;
     let dir = render_dir(app);
-    kit::dialog(ctx, "Render Audio").anchor(Align2::CENTER_CENTER, vec2(0.0, -40.0)).order(egui::Order::Foreground).resizable(false).show(ctx, |ui| {
+    Dialog::new("Render Audio").centered(40.0).on_top().show(ctx, |ui| {
         kit::apply_style(ui);
         ui.set_min_width(520.0);
         ui.put_text(Label::new("Render Audio").font(kit::inter_bold(em(22.0))).color(WHITE));
