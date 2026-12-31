@@ -8,8 +8,10 @@ use eframe::egui;
 use crate::c_menu::{Items, RightMenu};
 use crate::app::*;
 pub(crate) use crate::c_tree::{collection_row, tree_row, TreeIcon};
+use crate::c_browse;
 use crate::c_columns;
 use crate::c_list_title;
+use crate::c_scroll;
 use crate::c_table;
 use crate::c_track_row;
 use crate::c_text::Texts;
@@ -1003,8 +1005,7 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
         top = fr.max.y;
     }
     if app.prefs.column_browser {
-        let cr = Rect::from_min_size(pos2(r.min.x, top.max(r.min.y + 27.0)), vec2(r.width(), 150.0));
-        column_browser(app, ui, cr);
+        let cr = c_browse::show(app, ui, Rect::from_min_max(pos2(r.min.x, top.max(r.min.y + 27.0)), r.max));
         top = cr.max.y + 4.0;
     }
     let top = top.max(r.min.y + 26.0) - 3.0;
@@ -1075,6 +1076,8 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
         let columns: Vec<(Col, f32)> = all_cols.iter().map(|c| (*c, col_width(app, *c))).collect();
         let mut drop_line: Option<usize> = None;
         app.traffic_now = if app.ext.in_sub { Vec::new() } else { app.traffic_matches() };
+        // Otherwise they would show over the lower edge of the names.
+        ui.visuals_mut().clip_rect_margin = 0.0;
         let vout = sa.show_rows(ui, rh, n, |ui, range| {
             for i in range {
                 let id = app.list[i];
@@ -1274,86 +1277,16 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
     }
     // The fixed vertical scroll bar (stays put when the columns scroll sideways).
     if let Some((inner, off, content_h)) = vstate {
-        let track = Rect::from_min_max(pos2(vbar_x, area.min.y + 14.0), pos2(r.max.x, inner.max.y));
-        let p = ui.painter();
-        // The header band runs on over the scroll bar's column.
-        p.rect_filled(Rect::from_min_max(pos2(vbar_x, area.min.y), pos2(r.max.x, area.min.y + 14.0)), 0.0, BG2);
-        p.rect_filled(track, 0.0, gy(0x000000));
-        // The square where the two scroll bars meet (10 pt, #323232).
-        p.rect_filled(Rect::from_min_max(pos2(vbar_x + 1.0, r.max.y - 11.0), pos2(vbar_x + 11.0, r.max.y - 1.0)), 0.0, SCROLL);
-        let view_h = inner.height().max(1.0);
-        if content_h > view_h + 0.5 {
-            let len = (track.height() * view_h / content_h).max(16.0).min(track.height());
-            let max_off = (content_h - view_h).max(1.0);
-            let y0 = track.min.y + (track.height() - len) * (off / max_off).clamp(0.0, 1.0);
-            let thumb = Rect::from_min_size(pos2(track.min.x + 2.0, y0), vec2(8.0, len));
-            let resp = ui.interact(track, ui.id().with("list_vbar"), Sense::click_and_drag());
-            p.rect_filled(thumb, 2.0, if resp.dragged() { gy(0x5A5A5A) } else { crate::ui_feel::hl(&resp, gy(0x323232), gy(0x4A4A4A)) });
-            if resp.dragged() || resp.clicked() {
-                if let Some(pp) = resp.interact_pointer_pos() {
-                    let f = ((pp.y - track.min.y - len / 2.0) / (track.height() - len).max(1.0)).clamp(0.0, 1.0);
-                    app.list_scroll_to = Some(f * max_off);
-                    ui.ctx().request_repaint();
-                }
-            }
+        let bar = Rect::from_min_max(pos2(vbar_x, area.min.y), r.max);
+        if let Some(to) = c_scroll::Scroll::new(inner.min.y - area.min.y, inner.height(), content_h, off).show(ui, bar) {
+            app.list_scroll_to = Some(to);
+            ui.ctx().request_repaint();
         }
     }
     // Files dropped from the file manager
     let dropped: Vec<std::path::PathBuf> = if app.ext.in_sub { vec![] } else { ui.ctx().input(|i| i.raw.dropped_files.iter().filter_map(|f| f.path.clone()).collect()) };
     if !dropped.is_empty() {
         app.import_paths(dropped, app.is_manual_playlist());
-    }
-}
-
-/// Column browser: Genre, Artist and Album lists; each choice narrows the columns to its
-/// right and the track list.
-fn column_browser(app: &mut App, ui: &mut Ui, r: Rect) {
-    if app.list_dirty {
-        app.rebuild_list();
-    }
-    ui.painter().rect_filled(r, 0.0, BG1);
-    let w = r.width() / 3.0;
-    for (i, name) in ["Genre", "Artist", "Album"].iter().enumerate() {
-        let cr = Rect::from_min_size(pos2(r.min.x + w * i as f32, r.min.y), vec2(w, r.height()));
-        if i > 0 {
-            ui.painter().line_segment([pos2(cr.min.x, cr.min.y), pos2(cr.min.x, cr.max.y)], Stroke::new(1.0_f32, BG));
-        }
-        let hr = Rect::from_min_size(cr.min, vec2(w, 14.0));
-        ui.painter().rect_filled(hr, 0.0, BG2);
-        ui.painter().write(pos2(hr.min.x + 6.0, hr.center().y), Align2::LEFT_CENTER, *name, rb(11.0), WHITE.c());
-        let body = Rect::from_min_max(pos2(cr.min.x + 1.0, hr.max.y), pos2(cr.max.x - 1.0, cr.max.y));
-        let mut bui = ui.new_child(egui::UiBuilder::new().max_rect(body));
-        bui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-        let values = app.colbrowse_values[i].clone();
-        let total: usize = values.iter().map(|v| v.1).sum();
-        let mut pick: Option<Option<String>> = None;
-        egui::ScrollArea::vertical().id_salt(("colbrowse", i)).auto_shrink([false, false]).show(&mut bui, |ui| {
-            let mut row = |ui: &mut Ui, label: String, val: Option<String>| {
-                let (rr, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 16.0), Sense::click());
-                let on = app.colbrowse[i] == val;
-                if on {
-                    ui.painter().rect_filled(rr, 0.0, BLUE);
-                } else if let Some(c) = crate::ui_feel::hover_fill(&resp, BG2) {
-                    ui.painter().rect_filled(rr, 0.0, c);
-                }
-                ui.painter().write(pos2(rr.min.x + 6.0, rr.center().y), Align2::LEFT_CENTER, label, rb(11.0), if on { WHITE.c() } else { TEXT.c() });
-                if resp.clicked() {
-                    pick = Some(val);
-                }
-            };
-            row(ui, format!("All ({total})"), None);
-            for (v, n) in values {
-                let label = if v.is_empty() { format!("(No {}) ({n})", name.to_lowercase()) } else { format!("{v} ({n})") };
-                row(ui, label, Some(v));
-            }
-        });
-        if let Some(val) = pick {
-            app.colbrowse[i] = val;
-            for j in i + 1..3 {
-                app.colbrowse[j] = None;
-            }
-            app.list_dirty = true;
-        }
     }
 }
 
