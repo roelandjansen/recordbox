@@ -7,6 +7,7 @@ use crate::c_field::TextField;
 use crate::c_tip::Tips;
 use crate::c_menu::Items;
 use crate::app::*;
+use crate::c_draw::Draw;
 use crate::prefs_rb::Mode;
 use crate::theme::*;
 use crate::ui_kit::Just;
@@ -210,9 +211,9 @@ fn browse(app: &mut App, ui: &mut Ui, mode: Mode) {
         for i in 0..8usize {
             let (x, y) = (52.0 + 280.0 * (i / 4) as f32, 56.0 + 34.0 * (i % 4) as f32);
             let o = it.painter().1;
-            it.ui.painter().rect_filled(egui::Rect::from_min_size(egui::pos2(o.x + x, o.y + y + 3.0), egui::vec2(16.0, 16.0)), 0.0, label_color(i as u8 + 1));
+            it.ui.painter().fill(egui::Rect::from_min_size(egui::pos2(o.x + x, o.y + y + 3.0), egui::vec2(16.0, 16.0)), 0.0, label_color(i as u8 + 1));
             let r = egui::Rect::from_min_size(egui::pos2(o.x + x + 26.0, o.y + y), egui::vec2(200.0, 22.0));
-            it.ui.painter().rect_filled(r, 3.0, crate::theme::gy(0x000000));
+            it.ui.painter().fill(r, 3.0, crate::theme::gy(0x000000));
             let resp = it.ui.put(r.shrink2(egui::vec2(4.0, 1.0)), TextField::new(&mut app.prefs.color_names[i]).frame(false).font(crate::ui_kit::pref(16.0)).text_color(WHITE.c()).hint_text(crate::model::COLOR_NAMES[i + 1]));
             dirty |= resp.changed();
         }
@@ -287,7 +288,7 @@ fn others(app: &mut App, ui: &mut Ui, mode: Mode) {
             it.sub(52.0, 56.0, "Export Name");
             let o = it.painter().1;
             let r = egui::Rect::from_min_size(egui::pos2(o.x + 88.0, o.y + 90.0), egui::vec2(520.0, 22.0));
-            it.ui.painter().rect_filled(r, 3.0, crate::theme::gy(0x000000));
+            it.ui.painter().fill(r, 3.0, crate::theme::gy(0x000000));
             let host = crate::desktop::computer_name();
             let hint_id = egui::Id::new("prefs_host");
             let host = it.ui.ctx().data_mut(|d| d.get_temp_mut_or_insert_with(hint_id, || host.unwrap_or_else(|| "This computer".into())).clone());

@@ -5,6 +5,7 @@
 use crate::app::App;
 use crate::c_bar::Bars;
 use crate::c_controls::Area;
+use crate::c_draw::Draw;
 use crate::c_field::TextField;
 use crate::c_menu::{Items, RightMenu};
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
@@ -15,7 +16,7 @@ use crate::sampler_ext::{pad_color, PAD_COLORS, PICKER};
 use crate::sequencer::PATTERNS;
 use crate::theme::*;
 use crate::ui_browser::dropdown;
-use eframe::egui::{self, pos2, vec2, Align2, Color32, FontId, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui};
+use eframe::egui::{self, pos2, vec2, Align2, Color32, FontId, Pos2, Rect, Response, Sense, Ui};
 
 // The controls of a slot, each with its number.
 const EMPTY: u32 = 16;
@@ -447,10 +448,10 @@ fn color_menu(app: &mut App, button: &Response, idx: usize) {
         for (k, code) in PICKER.iter().enumerate() {
             let r = Rect::from_min_size(all.min + vec2((k % 4) as f32 * 20.0, (k / 4) as f32 * 20.0), vec2(18.0, 18.0));
             let field = ui.interact(r, ui.id().with(("smp_col", idx, k)), Sense::click());
-            ui.painter().rect_filled(r, 0.0, pad_color(*code));
+            ui.painter().fill(r, 0.0, pad_color(*code));
             let edge = if *code == now { 1.0 } else { crate::ui_feel::hover(&field) };
             if edge > 0.0 {
-                ui.painter().rect_stroke(r, 0.0, Stroke::new(1.0_f32, crate::motion::fade(WHITE.c(), edge)), StrokeKind::Inside);
+                ui.painter().edge(r, 0.0, 1.0, crate::motion::fade(WHITE.c(), edge));
             }
             if field.clicked() {
                 app.sampler_set_color(idx, Some(*code));
@@ -470,7 +471,7 @@ fn drop_on_slots(app: &mut App, ui: &Ui, r: Rect, bank: usize, count: usize) {
         let place = slot_place(r, pad);
         let over = pointer.is_some_and(|at| place.contains(at));
         let mark = || {
-            ui.painter().rect_stroke(place.shrink(3.0), 0.0, Stroke::new(2.0_f32, BLUE), StrokeKind::Inside);
+            ui.painter().edge(place.shrink(3.0), 0.0, 2.0, BLUE);
         };
         let glow = || crate::ui_feel::drop_glow(ui, egui::Id::new(("feel_tgt", place.min.x as i32, place.min.y as i32)), place, over, 0.0);
         crate::ui_sampler_lib::note_slot(app, idx, place);
@@ -513,7 +514,7 @@ fn drop_on_slots(app: &mut App, ui: &Ui, r: Rect, bank: usize, count: usize) {
 fn drag_label(ui: &Ui, id: &'static str, at: Pos2, width: f32, color: Color32, text: impl FnOnce(&egui::Painter, Rect)) {
     let p = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::new(id)));
     let r = Rect::from_min_size(at + vec2(12.0, 6.0), vec2(width, 18.0));
-    p.rect_filled(r, 3.0, color);
+    p.fill(r, 3.0, color);
     text(&p.with_clip_rect(r), r);
     ui.ctx().request_repaint();
 }
@@ -747,7 +748,7 @@ fn drag_pattern(app: &mut App, ui: &Ui, name: &Response) {
     if let Some(at) = pointer {
         if let Some(d) = deck {
             let p = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("seq_dragl")));
-            p.rect_stroke(app.px.sampler.deck_rects[d as usize].shrink(1.0), 0.0, Stroke::new(2.0_f32, BLUE), StrokeKind::Inside);
+            p.edge(app.px.sampler.deck_rects[d as usize].shrink(1.0), 0.0, 2.0, BLUE);
         }
         drag_label(ui, "seq_dragl", at, 110.0, BLUE.into(), |p, r| {
             p.write(r.center(), Align2::CENTER_CENTER, "Sequence Load", FontId::proportional(10.5), WHITE.c());
@@ -825,7 +826,7 @@ mod tests {
     use crate::ui_feel::{hl, hl_if, hot_col, press};
     use crate::ui_perf_layouts::arial;
     use crate::ui_player::{lighten, press_fired};
-    use eframe::egui::{Shape, Vec2};
+    use eframe::egui::{Shape, Stroke, StrokeKind, Vec2};
     use rand::rngs::StdRng;
     use rand::Rng;
 

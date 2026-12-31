@@ -5,6 +5,7 @@ use crate::app::App;
 use crate::c_bar::Bars;
 use crate::c_button::{Button, Buttons};
 use crate::c_controls::Area;
+use crate::c_draw::Draw;
 use crate::c_label::{Label, Labels};
 use crate::c_menu::Items;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
@@ -356,7 +357,7 @@ impl Merge {
 
 /// The beat effects and the colour effects, each with more room if the other one is not shown.
 pub fn panel(app: &mut App, ui: &mut Ui, full: Rect) {
-    ui.painter().rect_filled(full, 0.0, BG);
+    ui.painter().fill(full, 0.0, BG);
     let (beat_row, color_row) = app.prefs.rb.fx_rows();
     let r = full.with_max_y(full.max.y - 3.0);
     if color_row {

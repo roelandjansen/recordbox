@@ -19,6 +19,7 @@
 //! own numbers, the colours and the list's columns are recordbox's (they follow its other lists).
 
 use crate::c_dialog::Dialog;
+use crate::c_draw::Draw;
 use crate::c_bar::Bars;
 use crate::c_menu::{Items, RightMenu};
 use crate::app::*;
@@ -29,7 +30,7 @@ use crate::theme::*;
 
 use crate::ui_kit as kit;
 use eframe::egui;
-use egui::{pos2, Rect, Stroke, Ui};
+use egui::{pos2, Rect, Ui};
 
 /// Where the pane's controls were last drawn (the scripted run aims at these).
 #[derive(Default, Clone)]
@@ -109,7 +110,7 @@ pub fn pane(app: &mut App, ui: &mut Ui, list: Rect) -> Rect {
     let released = ui.input(|i| i.pointer.any_released());
     let over = ptr.is_some_and(|pp| r.contains(pp));
     if (app.drag.is_some() || dragged_node.is_some() || app.node_drag.is_some()) && crate::ui_feel::drop_glow(ui, egui::Id::new(("feel_tgt", r.min.x as i32, r.min.y as i32)), r, over, 2.0) {
-        ui.painter().rect_stroke(r, 2.0, Stroke::new(1.5_f32, BLUE), egui::StrokeKind::Inside);
+        ui.painter().edge(r, 2.0, 1.5, BLUE);
     }
     if released && over {
         if let Some(ids) = app.drag.clone() {

@@ -7,13 +7,14 @@ pub(crate) mod grid_repeat;
 use crate::c_bar::Bars;
 use crate::c_label::{Label, Labels};
 use crate::c_button::{Button, Buttons};
+use crate::c_draw::Draw;
 use crate::c_menu::Items;
 use crate::app::*;
 use crate::player_ext::{beats_text, JUMP_BARS, JUMP_BEATS, LOOP_SIZES};
 use crate::theme::*;
 use crate::c_wave_view::{self, Form};
 use eframe::egui;
-use egui::{pos2, Rect, Stroke, Ui};
+use egui::{pos2, Rect, Ui};
 
 /// Height of the Simple Player row.
 pub const SIMPLE_HEIGHT: f32 = 59.0;
@@ -179,7 +180,7 @@ pub fn drop_to_load(app: &mut App, ui: &mut Ui, rect: Rect) {
     }
     let Some(pp) = ui.ctx().pointer_latest_pos() else { return };
     if crate::ui_feel::drop_glow(ui, egui::Id::new(("feel_tgt", rect.min.x as i32, rect.min.y as i32)), rect, rect.contains(pp), 0.0) {
-        ui.painter().rect_stroke(rect.shrink(1.0), 0.0, Stroke::new(2.0_f32, BLUE), egui::StrokeKind::Inside);
+        ui.painter().edge(rect.shrink(1.0), 0.0, 2.0, BLUE);
     }
     if !rect.contains(pp) {
         return;
@@ -239,12 +240,12 @@ pub fn two_players(app: &mut App, ui: &mut Ui) {
     let full = ui.max_rect();
     let dual = app.dual_player();
     let p = ui.painter().clone();
-    p.rect_filled(full, 0.0, BG);
+    p.fill(full, 0.0, BG);
     let (l, t) = (full.min.x, full.min.y);
     let col_w = if dual { 70.0 } else { 76.0 };
-    p.rect_filled(Rect::from_min_max(pos2(l, t + 1.0), pos2(l + col_w, full.max.y)), 0.0, BG2);
+    p.fill(Rect::from_min_max(pos2(l, t + 1.0), pos2(l + col_w, full.max.y)), 0.0, BG2);
     if dual {
-        p.rect_filled(Rect::from_min_max(pos2(l + 73.0, t + 1.0), pos2(l + 121.0, full.max.y)), 0.0, BG2);
+        p.fill(Rect::from_min_max(pos2(l + 73.0, t + 1.0), pos2(l + 121.0, full.max.y)), 0.0, BG2);
     }
     let g = TwoGeom { full, mx0: l + if dual { 124.0 } else { 79.0 }, mx1: full.max.x - 212.0, dual };
     let pressed = ui.input(|i| if i.pointer.any_pressed() { i.pointer.interact_pos() } else { None });
@@ -318,7 +319,7 @@ fn deck_rows(app: &mut App, ui: &mut Ui, g: &TwoGeom, rows: &DeckRows, n: u8, is
     let wr = Rect::from_min_max(pos2(mx0, t + rows.wave.0), pos2(mx1, t + rows.wave.1));
     let form = if n == 0 { Form::Up } else { Form::Down };
     // (Black in both appearances, as rekordbox's waveform views.)
-    ui.painter().rect_filled(wr, 0.0, WAVE_BG);
+    ui.painter().fill(wr, 0.0, WAVE_BG);
     c_wave_view::show(app, ui, wr, pos, if g.dual { 0.5 } else { 0.0 }, form);
 
     // ---- the row of buttons

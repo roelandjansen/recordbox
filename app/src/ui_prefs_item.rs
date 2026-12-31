@@ -14,6 +14,7 @@
 //! width its label's text has in the regular face (`ToolTipComponent::setLeftPositionByLabel`
 //! 0x101898e48) and its 14 x 11.6 pt image 3 pt further in.
 
+use crate::c_draw::Draw;
 use crate::c_label::Labels;
 use crate::c_text::{Keep, Line};
 use crate::c_tip::Tips;
@@ -112,7 +113,7 @@ fn item_bg<R>(ui: &mut Ui, name: &'static str, h: f32, bg: Option<Color32>, add:
     let w = ui.available_width().min(W);
     let (r, _) = ui.allocate_exact_size(vec2(w, h), Sense::hover());
     if let Some(bg) = bg {
-        ui.painter().rect_filled(r, 0.0, bg);
+        ui.painter().fill(r, 0.0, bg);
     }
     {
         let mut t = TRACE.lock();
@@ -207,7 +208,7 @@ impl Item<'_> {
 
     pub fn sep_col(&mut self, y: f32, col: Color32) {
         let w = (self.ui.clip_rect().max.x - self.o.x).min(608.0);
-        self.ui.painter().rect_filled(Rect::from_min_max(self.at(20.0, y), self.at(w, y + 1.0)), 0.0, col);
+        self.ui.painter().fill(Rect::from_min_max(self.at(20.0, y), self.at(w, y + 1.0)), 0.0, col);
     }
 
     // -------------------------------------------------------------- hints
@@ -406,7 +407,7 @@ impl Item<'_> {
     /// but not chosen from a list.
     pub fn field(&mut self, x: f32, y: f32, w: f32, s: &str) -> Response {
         let r = self.rect(x, y, w, 22.0);
-        self.ui.painter().rect_filled(r, 3.0, gy(0x000000));
+        self.ui.painter().fill(r, 3.0, gy(0x000000));
         let c = if self.en { WHITE.c() } else { gy(0x878787) };
         crate::c_text::draw_at(&self.ui.painter().with_clip_rect(r.shrink2(vec2(4.0, 0.0))), pos2(r.min.x + 6.0, r.center().y - 8.0), s, 16.0, true, c);
         let id = self.id();

@@ -12,6 +12,7 @@
 use crate::c_wave_marks::Dragged;
 use crate::c_wave_view::{self, Form};
 use crate::app::*;
+use crate::c_draw::Draw;
 use crate::model::*;
 use crate::theme::*;
 use eframe::egui;
@@ -413,7 +414,7 @@ fn recolour_svg(s: &str, how: &str) -> String {
 pub(crate) fn skin_at(p: &Painter, name: &str, r: Rect, tint: Color32) -> bool {
     match skin(p.ctx(), name) {
         Some(t) => {
-            p.image(t.id(), r, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), tint);
+            p.picture(t.id(), r, tint);
             true
         }
         None => false,
@@ -667,7 +668,7 @@ pub(crate) fn effect_panels(app: &mut App, ui: &mut Ui, full: Rect) -> f32 {
 /// them. Returns the area left for the layout.
 pub(crate) fn panels(app: &mut App, ui: &mut Ui) -> Rect {
     let full = ui.max_rect();
-    ui.painter().rect_filled(full, 0.0, BG);
+    ui.painter().fill(full, 0.0, BG);
     let t = effect_panels(app, ui, full);
     let sampler_h = if app.prefs.perf_sampler && panel_enabled(app, 2) { crate::ui_sampler::SAMPLER_H } else { 0.0 };
     app.sampler_poll();
@@ -699,7 +700,7 @@ fn vertical(app: &mut App, ui: &mut Ui) {
     // from 18 pt under its top (4 decks: the deck numbers' row) to 14 pt above its bottom (the
     // beat counts' row).
     let wa = fr.waves;
-    p.rect_filled(wa, 0.0, WAVE_BG);
+    p.fill(wa, 0.0, WAVE_BG);
     let ord = crate::prefs_bridge::wave_order(app, true, fr.count);
     let order: &[u8] = if four { &ord } else { &[0, 1] };
     let lane_w = wa.width() / fr.count as f32;
@@ -734,7 +735,7 @@ fn vertical(app: &mut App, ui: &mut Ui) {
 /// and 4); the browser has the rest of the window.
 fn browse(app: &mut App, ui: &mut Ui) {
     let full = ui.max_rect();
-    ui.painter().rect_filled(full, 0.0, BG);
+    ui.painter().fill(full, 0.0, BG);
     app.sampler_poll();
     let fr = frame(app, full);
     for n in 0..fr.count {
@@ -747,7 +748,7 @@ fn browse(app: &mut App, ui: &mut Ui) {
 /// waveforms and, under them, the decks' headers and overviews; no mixer.
 fn simple(app: &mut App, ui: &mut Ui) {
     let full = ui.max_rect();
-    ui.painter().rect_filled(full, 0.0, BG);
+    ui.painter().fill(full, 0.0, BG);
     app.sampler_poll();
     let fr = frame(app, full);
     let lanes = waves_h(app, ui, &fr);
@@ -761,7 +762,7 @@ fn simple(app: &mut App, ui: &mut Ui) {
 /// the control strip over their left end. Returns the lanes.
 pub(crate) fn waves_h(app: &mut App, ui: &mut Ui, fr: &Frame) -> Vec<(u8, Rect)> {
     // rekordbox's PlayerWaveView fills its area black in both appearances.
-    ui.painter().rect_filled(fr.waves, 0.0, WAVE_BG);
+    ui.painter().fill(fr.waves, 0.0, WAVE_BG);
     let ls = h_lanes(fr.waves, fr.count);
     let mut lanes = vec![];
     // (View > Layout > Enlarged Waveform: the decks' order, top to bottom.)

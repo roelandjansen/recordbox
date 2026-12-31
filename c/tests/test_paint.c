@@ -4,6 +4,7 @@
 #include <stdio.h>
 
 #include "../ui/controls.h"
+#include "../ui/signs.h"
 #include "../ui/theme.h"
 
 static int failures;
@@ -80,6 +81,38 @@ static void test_shapes(void)
 	mesh_free(&m);
 }
 
+static void test_signs(void)
+{
+	const struct color white = color_white(255), gray = color_rgb(0x202020);
+	const struct rect r = { 10, 20, 34, 44 };
+	const struct point c = { 22, 32 };
+
+	for (int i = 0; i < 14; i++) {
+		struct mesh m = { 0 };
+		const struct paint p = { &m, 1.25f };
+
+		switch (i) {
+		case 0: sign_fold(&p, r, white); break;
+		case 1: sign_two_windows(&p, r, white, gray); break;
+		case 2: sign_search_list(&p, r, white, gray); break;
+		case 3: sign_plus(&p, c, white, gray); break;
+		case 4: sign_plus_small(&p, c, white, gray); break;
+		case 5: sign_again(&p, r, white); break;
+		case 6: sign_cross(&p, r, 1.2f, white); break;
+		case 7: sign_eject(&p, c, white); break;
+		case 8: sign_tag_list(&p, c, white, gray); break;
+		case 9: sign_color(&p, r, white, gray); break;
+		case 10: sign_color(&p, r, COLOR_NONE, gray); break;
+		case 11: sign_played(&p, r, 20, white); break;
+		default: sign_tag_box(&p, c, i == 12 ? SIGN_TAG_SOME : SIGN_TAG_ALL, i == 12);
+		}
+		CHECK(sound(&m) && m.index_count);
+		for (size_t v = 0; v < m.vertex_count; v++)
+			CHECK(m.vertices[v].x >= 7 && m.vertices[v].x <= 37 && m.vertices[v].y >= 17 && m.vertices[v].y <= 47);	// (sharp corners stick out)
+		mesh_free(&m);
+	}
+}
+
 static void test_nothing(void)
 {
 	const struct color white = color_rgb(0xffffff);
@@ -153,6 +186,7 @@ int main(void)
 	test_nothing();
 	test_colors();
 	test_controls();
+	test_signs();
 	printf("%s\n", failures ? "FAILED" : "paint: all ok");
 	return failures ? 1 : 0;
 }

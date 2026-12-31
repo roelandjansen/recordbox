@@ -6,7 +6,7 @@ use super::overview::{band_image, colour_image};
 use crate::db::Db;
 use crate::model::{WaveOverview, Waveform};
 use crate::theme::*;
-use eframe::egui::{self, pos2, Color32, ColorImage, Painter, Rect, TextureHandle, TextureOptions};
+use eframe::egui::{self, Color32, ColorImage, Painter, Rect, TextureHandle, TextureOptions};
 use std::sync::Arc;
 
 const CACHE_LIMIT: usize = 160;
@@ -105,12 +105,7 @@ pub(crate) fn draw(p: &Painter, rect: Rect, db: &Db, id: i64, data: &Arc<[u8]>, 
     });
     match image {
         Image::Measured(texture) => {
-            p.image(
-                texture.id(),
-                rect,
-                Rect::from_min_max(pos2(0., 0.), pos2(1., 1.)),
-                Color32::WHITE,
-            );
+            crate::c_draw::Draw::picture(p, texture.id(), rect, Color32::WHITE);
         }
         Image::Legacy(mut mesh) if !mesh.is_empty() => {
             mesh.translate(rect.left_bottom().to_vec2());

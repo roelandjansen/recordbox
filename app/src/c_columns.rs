@@ -3,11 +3,12 @@
 
 use crate::app::{App, Col};
 use crate::c_controls::Area;
+use crate::c_draw::Draw;
 use crate::c_menu::RightMenu;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::theme::BLUE;
 use crate::ui_browser::col_width;
-use eframe::egui::{self, pos2, vec2, Rect, Sense, Stroke, Ui};
+use eframe::egui::{self, pos2, vec2, Rect, Sense, Ui};
 
 #[cfg(test)]
 mod old;
@@ -110,7 +111,7 @@ pub fn show(app: &mut App, ui: &mut Ui, w: f32, columns: &[Col], bottom: f32) {
     let column = |i: u32| columns.get(i as usize).copied();
     if u.marked != NONE {
         let x = crate::ui_feel::slide_x(ui.id().with("col_drop"), u.mark);
-        ui.painter().line_segment([pos2(x, r.min.y), pos2(x, r.max.y + 4.0)], Stroke::new(2.0_f32, BLUE));
+        ui.painter().straight(pos2(x, r.min.y), pos2(x, r.max.y + 4.0), 2.0, BLUE);
         crate::ui_feel::column_guide(ui, x, r.max.y, bottom, 1.0);
     }
     if u.over_edge {

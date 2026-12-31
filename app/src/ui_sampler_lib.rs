@@ -14,6 +14,7 @@
 //! The list's columns and the rows' glyphs are recordbox's own.
 
 use crate::c_dialog::Dialog;
+use crate::c_draw::Draw;
 use crate::c_bar::Bars;
 use crate::c_field::TextField;
 use crate::c_menu::{Items, RightMenu};
@@ -26,7 +27,7 @@ use crate::theme::*;
 use crate::ui_browser::{TREE_FONT};
 use crate::ui_kit as kit;
 use eframe::egui;
-use egui::{pos2, vec2, Align2, FontId, Rect, Sense, Stroke, Ui};
+use egui::{pos2, vec2, Align2, FontId, Rect, Sense, Ui};
 
 /// The Sampler tile is shown in PERFORMANCE mode only (rekordbox's Export strip has none).
 pub fn tile_shown(app: &App, name: &str) -> bool {
@@ -151,7 +152,7 @@ fn list_rows(app: &mut App, ui: &mut Ui, parent: i64, depth: usize, map: &mut Ve
         }
         // Tracks dragged from a list and let go on a sampler list are added to it.
         if !folder && app.drag.is_some() && crate::ui_feel::drop_glow(ui, egui::Id::new(("feel_tgt", r.rect.min.x as i32, r.rect.min.y as i32)), r.rect, ptr.is_some_and(|pp| r.rect.contains(pp)), 2.0) {
-            ui.painter().rect_stroke(r.rect, 2.0, Stroke::new(1.5_f32, BLUE), egui::StrokeKind::Inside);
+            ui.painter().edge(r.rect, 2.0, 1.5, BLUE);
         }
         if !folder && app.drag.is_some() && ptr.is_some_and(|pp| r.rect.contains(pp)) {
             if released {
@@ -231,7 +232,7 @@ pub fn drag_frame(app: &mut App, ctx: &egui::Context) {
         let lp = ctx.layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("smplib_drag")));
         let name = if rows.len() == 1 { rows[0].name.clone() } else { format!("{} samples", rows.len()) };
         let r = Rect::from_min_size(pp + vec2(12.0, 6.0), vec2(8.0 + name.chars().count().min(40) as f32 * 6.5, 18.0));
-        lp.rect_filled(r, 3.0, gy(0x2A2A2A));
+        lp.fill(r, 3.0, gy(0x2A2A2A));
         lp.write(r.left_center() + vec2(4.0, 0.0), Align2::LEFT_CENTER, name, FontId::proportional(10.5), WHITE.c());
         ctx.request_repaint();
     }

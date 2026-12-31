@@ -113,6 +113,7 @@ computer, and recovering a change that was cut short. `c_tags.rs` reads the tags
 | `ui/player_parts.[ch]` | what the panels of the players have in common: colours and buttons |
 | `ui/grid_icons.[ch]` | the signs of the buttons that change the beats |
 | `ui/marks.[ch]` | small signs: arrows, crosses, the gear, layouts, and the round knob |
+| `ui/signs.[ch]` | the signs of the browser: folding a list, the search list, plus and plus small, again, cross, eject, tags, a colour, played |
 | `ui/font.[ch]` | font files: sizes, and pictures of letters. `third_party/stb_truetype.h` reads the files |
 | `ui/text.[ch]` | lines of text as triangles, at the left, in the middle or at the right, where to cut one that is too long, and the picture with all letters used so far |
 | `ui/label.[ch]` | the texts of Preferences, laid out as in rekordbox |

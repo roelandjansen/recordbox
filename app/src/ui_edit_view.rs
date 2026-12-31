@@ -6,6 +6,7 @@
 //! Its parts are drawn by the C library (c_edit.rs), but for the waveforms themselves.
 
 use crate::c_dialog::Dialog;
+use crate::c_draw::Draw;
 use crate::app::*;
 use crate::c_edit::{self as c, bar, clip, pads, tools, wave, zoom, Look, State};
 use crate::c_field::TextField;
@@ -21,7 +22,7 @@ use crate::theme::*;
 use crate::ui_edit::*;
 use crate::ui_kit as kit;
 use eframe::egui;
-use egui::{pos2, vec2, Color32, Pos2, Rect, Response, Sense, Stroke, Ui};
+use egui::{pos2, vec2, Color32, Pos2, Rect, Response, Sense, Ui};
 use std::collections::HashMap;
 
 const SKIN: &str = "/Applications/rekordbox 7/rekordbox.app/Contents/Resources/skins/";
@@ -243,7 +244,7 @@ fn drop_target(app: &mut App, ui: &mut Ui, r: Rect) {
     let over = ui.ctx().pointer_latest_pos().map(|pp| r.contains(pp)).unwrap_or(false);
     if let Some(ids) = app.drag.clone() {
         if crate::ui_feel::drop_glow(ui, egui::Id::new(("feel_tgt", r.min.x as i32, r.min.y as i32)), r, over, 0.0) {
-            ui.painter().rect_stroke(r.shrink(1.0), 0.0, Stroke::new(1.0_f32, WHITE.c()), egui::StrokeKind::Inside);
+            ui.painter().edge(r.shrink(1.0), 0.0, 1.0, WHITE.c());
         }
         if over {
             if ui.input(|i| i.pointer.any_released()) {
@@ -771,7 +772,7 @@ fn modals(app: &mut App, ctx: &egui::Context) {
     egui::Area::new(egui::Id::new("edit_modal_shade")).order(egui::Order::Middle).fixed_pos(pos2(0.0, 0.0)).show(ctx, |ui| {
         let r = ctx.screen_rect();
         ui.allocate_response(r.size(), Sense::click_and_drag());
-        ui.painter().rect_filled(r, 0.0, Color32::from_black_alpha(110));
+        ui.painter().fill(r, 0.0, Color32::from_black_alpha(110));
     });
     let mut keep = Some(modal);
     match keep.take().unwrap() {
