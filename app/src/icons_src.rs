@@ -60,13 +60,6 @@ pub fn tree_lock(p: &Painter, c: Pos2, col: Color32, bg: Color32) {
     g.fill(p, 3.5, 6.0, 4.5, 8.0, bg);
 }
 
-/// Track filter funnel (skin: brows_filter, 10 x 10).
-pub fn funnel(p: &Painter, c: Pos2, col: Color32) {
-    let g = G::at(c, 10.0, 10.0);
-    p.add(Shape::convex_polygon(vec![g.p(0.0, 0.0), g.p(10.0, 0.0), g.p(6.0, 4.8), g.p(4.0, 4.8)], col, Stroke::NONE));
-    p.add(Shape::convex_polygon(vec![g.p(4.0, 4.6), g.p(6.0, 4.6), g.p(6.0, 10.0), g.p(4.0, 8.0)], col, Stroke::NONE));
-}
-
 /// Rating star (skins: rating_on / rating_off, 12 x 11): filled, or a thin outline. The
 /// skin's star has an outer radius of 5.83 and an inner one of 2.27 and sits 0.67 below the
 /// box centre.
@@ -86,14 +79,6 @@ pub fn star(p: &Painter, c: Pos2, filled: bool, col: Color32) {
         let pts: Vec<Pos2> = (0..10).map(|i| pt(i, if i % 2 == 0 { 5.7 } else { 2.2 })).collect();
         p.add(Shape::closed_line(pts, Stroke::new(0.75_f32, col)));
     }
-}
-
-/// Sort arrow of a column header (skins: sortUp / sortDown), in a 12 pt box centred on `c`.
-pub fn sort_arrow(p: &Painter, c: Pos2, up: bool, col: Color32) {
-    let s = if up { 1.0 } else { -1.0 };
-    let st = Stroke::new(1.2_f32, col);
-    p.line_segment([c + vec2(0.0, -5.0 * s), c + vec2(0.0, 5.4 * s)], st);
-    p.add(Shape::line(vec![c + vec2(-3.6, -1.2 * s), c + vec2(0.0, -4.8 * s), c + vec2(3.6, -1.2 * s)], st));
 }
 
 // ---------------------------------------------------------------- 7.2.19 browser glyphs

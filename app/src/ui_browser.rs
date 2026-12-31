@@ -8,6 +8,7 @@ use eframe::egui;
 use crate::c_menu::{Items, RightMenu};
 use crate::app::*;
 pub(crate) use crate::c_tree::{collection_row, tree_row, TreeIcon};
+use crate::c_columns;
 use crate::c_list_title;
 use crate::c_table;
 use crate::c_text::Texts;
@@ -19,7 +20,6 @@ use std::collections::HashMap;
 /// Track list row pitch, as measured in the original (15 pt).
 pub const ROW_H: f32 = 15.0;
 /// Text size of the track list's title bar and column headers.
-pub const TITLE_FONT: f32 = 10.5;
 
 /// A click-to-open menu under a custom drawn button.
 pub fn dropdown(ui: &mut Ui, resp: &egui::Response, id: &str, add: impl FnOnce(&mut Ui)) {
@@ -1040,91 +1040,7 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
     egui::ScrollArea::horizontal().id_salt("hscroll").auto_shrink([false, false]).scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible).show(&mut aui, |ui| {
         ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
         let w = total_w.max(ui.available_width());
-        // header: 13.5 pt, #1E1E1E, white 11 pt labels, sort column in blue with an arrow
-        let (hr, _) = ui.allocate_exact_size(vec2(w, 14.0), Sense::hover());
-        ui.painter().rect_filled(hr, 0.0, BG2);
-        let mut x = hr.min.x;
-        for c in &all_cols {
-            let cw = col_width(app, *c);
-            let cr = Rect::from_min_size(pos2(x, hr.min.y), vec2(cw, hr.height()));
-            let resp = ui.interact(cr, ui.id().with(("hdr", *c)), if *c == Col::Status { Sense::click() } else { Sense::click_and_drag() });
-            // Drag a column header to move the column (drop before/after the header under the
-            // pointer).
-            let drag_key = egui::Id::new("col_drag");
-            if resp.drag_started() && *c != Col::Status {
-                ui.ctx().data_mut(|d| d.insert_temp(drag_key, Some(*c)));
-            }
-            let dragging: Option<Col> = ui.ctx().data(|d| d.get_temp(drag_key)).flatten();
-            if let (Some(dc), Some(pp)) = (dragging, ui.ctx().pointer_latest_pos()) {
-                if dc != *c && *c != Col::Status && cr.contains(pp) {
-                    let after = pp.x > cr.center().x;
-                    let lx = if after { cr.max.x } else { cr.min.x };
-                    let lx = crate::ui_feel::slide_x(ui.id().with("col_drop"), lx);
-                    ui.painter().line_segment([pos2(lx, cr.min.y), pos2(lx, cr.max.y + 4.0)], Stroke::new(2.0_f32, BLUE));
-                    crate::ui_feel::column_guide(ui, lx, cr.max.y, area.max.y, 1.0);
-                    if ui.input(|i| i.pointer.any_released()) {
-                        let cols = &mut app.prefs.columns;
-                        cols.retain(|x| *x != dc);
-                        let at = cols.iter().position(|x| x == c).map(|i| if after { i + 1 } else { i }).unwrap_or(cols.len());
-                        cols.insert(at.min(cols.len()), dc);
-                        app.save_prefs();
-                        ui.ctx().data_mut(|d| d.insert_temp::<Option<Col>>(drag_key, None));
-                    }
-                }
-            }
-            if dragging.is_some() && ui.input(|i| i.pointer.any_released()) {
-                ui.ctx().data_mut(|d| d.insert_temp::<Option<Col>>(drag_key, None));
-            }
-            let sorted = app.prefs.sort_col == *c;
-            if *c == Col::Status {
-                ui.painter().rect_filled(Rect::from_min_max(pos2(cr.min.x + 29.0, cr.min.y), pos2(cr.min.x + 30.0, cr.max.y)), 0.0, BG);
-                ui.painter().rect_filled(Rect::from_min_max(pos2(cr.max.x - 1.0, cr.min.y), cr.max), 0.0, BG);
-                resp.right_menu(|ui| crate::ui_library_ext::header_menu(app, ui, Col::Status));
-                if crate::ui_edit::attributes_available(app) {
-                    let cell = Rect::from_min_size(cr.min, vec2(30.0, cr.height()));
-                    crate::ui_edit::attribute_header(app, ui, &resp, cell);
-                }
-                x += cw;
-                continue;
-            }
-            let label = c.label();
-            ui.painter().with_clip_rect(cr).write(pos2(cr.min.x + 7.0, cr.center().y), Align2::LEFT_CENTER, label, rb(TITLE_FONT), if sorted { TILE_ON.c() } else { WHITE.c() });
-            if sorted {
-                // Skins sortUp / sortDown: the arrow sits 14 pt from the column's right edge.
-                let ac = pos2(cr.max.x - 14.0, cr.center().y);
-                crate::icons_src::sort_arrow(&ui.painter().with_clip_rect(cr), ac, app.prefs.sort_asc, TILE_ON.c());
-            }
-            ui.painter().rect_filled(Rect::from_min_max(pos2(cr.max.x - 1.0, cr.min.y), cr.max), 0.0, BG);
-            if resp.clicked() {
-                if app.prefs.sort_col == *c {
-                    app.prefs.sort_asc = !app.prefs.sort_asc;
-                } else {
-                    app.prefs.sort_col = *c;
-                    app.prefs.sort_asc = !matches!(c, Col::DateAdded | Col::Rating);
-                }
-                app.list_dirty = true;
-                app.save_prefs();
-            }
-            let c2 = *c;
-            resp.right_menu(|ui| {
-                crate::ui_library_ext::header_menu(app, ui, c2);
-            });
-            // resize handle
-            let hr2 = Rect::from_min_max(pos2(cr.max.x - 3.0, cr.min.y), pos2(cr.max.x + 3.0, cr.max.y));
-            let h = ui.interact(hr2, ui.id().with(("resize", *c)), Sense::drag());
-            if h.hovered() || h.dragged() {
-                ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
-            }
-            if h.dragged() {
-                let nw = (cw + h.drag_delta().x).clamp(24.0, 800.0);
-                app.prefs.widths.insert(c.key(), nw);
-            }
-            crate::ui_feel::column_guide(ui, cr.max.x - 0.5, cr.min.y, area.max.y, crate::ui_feel::hot(&h));
-            if h.drag_stopped() {
-                app.save_prefs();
-            }
-            x += cw;
-        }
+        c_columns::show(app, ui, w, &all_cols, area.max.y);
         if app.list_dirty {
             app.rebuild_list();
         }
