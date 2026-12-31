@@ -169,6 +169,7 @@ mod ui_sampler;
 mod model;
 mod motion;
 mod manual;
+mod pictures;
 mod phrase;
 mod phrase_mask;
 mod phrase_rb;

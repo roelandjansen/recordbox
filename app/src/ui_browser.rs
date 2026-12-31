@@ -36,7 +36,7 @@ pub fn dropdown(ui: &mut Ui, resp: &egui::Response, id: &str, add: impl FnOnce(&
     });
 }
 
-pub fn artwork_texture(app: &mut App, path: &str) -> Option<egui::TextureHandle> {
+pub fn artwork_texture(app: &mut App, path: &str) -> Option<crate::pictures::Picture> {
     if path.is_empty() {
         return None;
     }
@@ -46,7 +46,7 @@ pub fn artwork_texture(app: &mut App, path: &str) -> Option<egui::TextureHandle>
     let tex = image::open(path).ok().map(|img| {
         let small = img.thumbnail(96, 96).to_rgba8();
         let ci = egui::ColorImage::from_rgba_unmultiplied([small.width() as usize, small.height() as usize], &small);
-        app.ctx.load_texture(path, ci, egui::TextureOptions::LINEAR)
+        crate::pictures::Picture::new(&app.ctx, ci, true)
     });
     app.textures.insert(path.to_string(), tex.clone());
     tex

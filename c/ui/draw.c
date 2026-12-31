@@ -203,15 +203,17 @@ static bool draw_batch(struct win *w)
 	const int vertices = (int)batch.vertex_count;
 	const int indices = (int)batch.index_count;
 	struct picture *p = find(batch.picture);
-	SDL_Texture *texture;
+	SDL_Texture *texture = NULL;
 
 	batch.vertex_count = 0;
 	batch.index_count = 0;
 	if (indices == 0)
 		return true;
-	texture = p ? texture_for(w, p) : NULL;
-	if (!texture)
-		return false;
+	if (batch.picture != 0) {
+		texture = p ? texture_for(w, p) : NULL;
+		if (!texture)
+			return false;
+	}
 	SDL_SetRenderClipRect(w->renderer, &batch.clip);
 	return SDL_RenderGeometryRaw(w->renderer, texture, &batch.points->x, sizeof(*batch.points), batch.colors, sizeof(*batch.colors),
 		&batch.places->x, sizeof(*batch.places), vertices, batch.indices, indices, sizeof(*batch.indices));
@@ -223,6 +225,7 @@ bool win_draw_begin(struct win *w)
 	batch.index_count = 0;
 	SDL_SetRenderClipRect(w->renderer, NULL);
 	SDL_SetRenderDrawColor(w->renderer, 0, 0, 0, 255);
+	SDL_SetRenderDrawBlendMode(w->renderer, SDL_BLENDMODE_BLEND_PREMULTIPLIED);
 	w->drawable = SDL_RenderClear(w->renderer);
 	return w->drawable;
 }

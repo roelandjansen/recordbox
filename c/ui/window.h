@@ -160,7 +160,7 @@ char *win_paste_text(void);
 void win_free_text(char *text);
 
 //
-// Pictures. They belong to all windows. The colours are multiplied by the alpha.
+// Pictures. They belong to all windows. The colours are multiplied by the alpha. 0 is not one: shapes that need none have it.
 //
 
 bool win_picture_new(uint64_t id, int32_t width, int32_t height, const uint8_t *rgba, bool smooth);

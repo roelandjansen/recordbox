@@ -1229,7 +1229,7 @@ thread_local! {
 /// first showed it (a list's first frame: 30-90 ms). Here the file is decoded on a background
 /// thread and the picture fades in when it is ready (the same 96 px thumbnail as before).
 /// Motion Off: loaded on the frame, as before.
-pub fn list_artwork(app: &mut App, path: &str) -> Option<egui::TextureHandle> {
+pub fn list_artwork(app: &mut App, path: &str) -> Option<crate::pictures::Picture> {
     if !motion::on() || path.is_empty() || app.textures.contains_key(path) {
         return crate::ui_browser::artwork_texture(app, path);
     }
@@ -1273,7 +1273,7 @@ fn poll_artwork(app: &mut App) {
             if app.textures.contains_key(&path) {
                 continue;
             }
-            let tex = img.map(|ci| app.ctx.load_texture(path.as_str(), ci, egui::TextureOptions::LINEAR));
+            let tex = img.map(|ci| crate::pictures::Picture::new(&app.ctx, ci, true));
             motion::set(Id::new(("feel_art", path.as_str())), 0.0);
             app.textures.insert(path, tex);
         }

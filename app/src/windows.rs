@@ -162,7 +162,7 @@ struct Window {
 struct Shared {
     windows: Vec<Window>,
     /// Pictures that are not used any more, once all windows are drawn.
-    freed: Vec<egui::TextureId>,
+    freed: Vec<u64>,
     start: Instant,
     cursor: Option<u32>,
 }
@@ -254,26 +254,21 @@ impl Shared {
         }
     }
 
-    fn textures(&mut self, delta: egui::TexturesDelta) {
-        for (id, d) in delta.set {
-            let pixels: Vec<egui::Color32> = match &d.image {
-                egui::ImageData::Color(c) => c.pixels.clone(),
-                egui::ImageData::Font(f) => f.srgba_pixels(None).collect(),
-            };
-            let [w, h] = d.image.size();
-            let smooth = d.options.magnification == egui::TextureFilter::Linear;
+    fn pictures(&mut self, news: crate::pictures::News) {
+        for c in news.changes {
+            let ([w, h], pixels) = (c.image.size, c.image.pixels.as_ptr().cast());
             // SAFETY: there are w x h pixels, of four bytes each.
             let ok = unsafe {
-                match d.pos {
-                    None => win_picture_new(number(id), w as i32, h as i32, pixels.as_ptr().cast(), smooth),
-                    Some([x, y]) => win_picture_change(number(id), &Area { x: x as i32, y: y as i32, w: w as i32, h: h as i32 }, pixels.as_ptr().cast()),
+                match c.at {
+                    None => win_picture_new(c.id, w as i32, h as i32, pixels, c.smooth),
+                    Some([x, y]) => win_picture_change(c.id, &Area { x: x as i32, y: y as i32, w: w as i32, h: h as i32 }, pixels),
                 }
             };
             if !ok {
                 eprintln!("recordbox: a picture of {w} x {h} could not be kept");
             }
         }
-        self.freed.extend(delta.free);
+        self.freed.extend(news.gone);
     }
 
     fn draw(&mut self, ctx: &egui::Context, i: usize, shapes: &[epaint::ClippedShape], scale: f32) {
@@ -421,10 +416,11 @@ fn error() -> String {
     unsafe { CStr::from_ptr(win_error()).to_string_lossy().into_owned() }
 }
 
+/// 0 is for shapes without a picture.
 fn number(id: egui::TextureId) -> u64 {
     match id {
-        egui::TextureId::Managed(n) => n,
-        egui::TextureId::User(n) => n | 1 << 63,
+        egui::TextureId::Managed(_) => 0,
+        egui::TextureId::User(n) => n,
     }
 }
 
@@ -514,7 +510,7 @@ fn picture(shared: &RefCell<Shared>, ctx: &egui::Context, i: usize, raw: egui::R
     // (Closing a window may have moved this one on the list.)
     let i = s.index(viewport).unwrap_or(i);
     s.output(ctx, i, out.platform_output);
-    s.textures(out.textures_delta);
+    s.pictures(crate::pictures::news(ctx));
     s.draw(ctx, i, &out.shapes, out.pixels_per_point);
     out.viewport_output
 }
@@ -633,7 +629,7 @@ pub fn run(plain: bool, app: impl FnOnce(&egui::Context) -> Gui) -> Result<(), S
         s.show(0);
         for id in std::mem::take(&mut s.freed) {
             // SAFETY: any number will do.
-            unsafe { win_picture_free(number(id)) };
+            unsafe { win_picture_free(id) };
         }
         drop(s);
         if closing && !stays {

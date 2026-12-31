@@ -88,7 +88,7 @@ struct Text {
     /// The numbers that C gave them.
     families: Vec<(FontFamily, i32)>,
     pref: [i32; 2],
-    texture: Option<egui::TextureHandle>,
+    texture: Option<crate::pictures::Picture>,
     frame: u64,
     /// `raw` reads them all its life.
     _fonts: Arc<Fonts>,
@@ -141,7 +141,7 @@ impl Text {
         Style { family: self.pref[bold as usize], height, bold, color }
     }
 
-    /// Gives egui what is new in the picture.
+    /// Tells the windows what is new in the picture.
     fn show(&mut self, ctx: &egui::Context) -> egui::TextureId {
         // SAFETY: the picture is PICTURE x PICTURE colours, and what changed lies in it.
         let (p, all) = unsafe {
@@ -149,12 +149,11 @@ impl Text {
             (std::slice::from_raw_parts(p.pixels, PICTURE * PICTURE), p)
         };
         let image = |x: usize, y: usize, w: usize, h: usize| egui::ColorImage { size: [w, h], pixels: (y..y + h).flat_map(|r| &p[r * PICTURE + x..][..w]).copied().collect() };
-        let options = egui::TextureOptions::LINEAR;
         match &mut self.texture {
-            None => self.texture = Some(ctx.load_texture("letters", image(0, 0, PICTURE, PICTURE), options)),
+            None => self.texture = Some(crate::pictures::Picture::new(ctx, image(0, 0, PICTURE, PICTURE), true)),
             Some(t) if all.width > 0 => {
                 let (x, y) = (all.x as usize, all.y as usize);
-                t.set_partial([x, y], image(x, y, all.width as usize, all.height as usize), options);
+                t.change([x, y], image(x, y, all.width as usize, all.height as usize));
             }
             _ => {}
         }
@@ -504,12 +503,16 @@ mod tests {
             let out = self.ctx.run(input, |c| {
                 egui::Area::new("a".into()).fixed_pos(Pos2::ZERO).fade_in(false).show(c, |ui| place = f(ui));
             });
-            for (id, d) in out.textures_delta.set {
+            let egui_s = out.textures_delta.set.into_iter().map(|(id, d)| {
                 let image = match d.image {
                     egui::ImageData::Color(i) => (*i).clone(),
                     egui::ImageData::Font(i) => egui::ColorImage { size: i.size, pixels: i.srgba_pixels(None).collect() },
                 };
-                match d.pos {
+                (id, d.pos, image)
+            });
+            let ours = crate::pictures::news(&self.ctx).changes.into_iter().map(|c| (egui::TextureId::User(c.id), c.at, c.image));
+            for (id, at, image) in egui_s.chain(ours) {
+                match at {
                     None => drop(self.pictures.insert(id, image)),
                     Some([x, y]) => {
                         let old = self.pictures.get_mut(&id).unwrap();

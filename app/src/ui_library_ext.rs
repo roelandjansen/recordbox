@@ -1427,7 +1427,7 @@ pub fn source_list(app: &mut App, ui: &mut Ui, kind: u8, node: &str) {
 }
 
 // ------------------------------------------------------------------------------------ information window
-fn artwork_large(app: &mut App, path: &str) -> Option<egui::TextureHandle> {
+fn artwork_large(app: &mut App, path: &str) -> Option<crate::pictures::Picture> {
     if path.is_empty() {
         return None;
     }
@@ -1438,7 +1438,7 @@ fn artwork_large(app: &mut App, path: &str) -> Option<egui::TextureHandle> {
     let tex = image::open(path).ok().map(|img| {
         let small = img.thumbnail(480, 480).to_rgba8();
         let ci = egui::ColorImage::from_rgba_unmultiplied([small.width() as usize, small.height() as usize], &small);
-        app.ctx.load_texture(&key, ci, egui::TextureOptions::LINEAR)
+        crate::pictures::Picture::new(&app.ctx, ci, true)
     });
     app.textures.insert(key, tex.clone());
     tex
@@ -1735,7 +1735,7 @@ pub fn info_panel(app: &mut App, ui: &mut Ui, r: Rect) {
                 ui.painter().fill(ar, 0.0, BG);
                 match artwork_large(app, &art) {
                     Some(tex) => {
-                        let ts = tex.size_vec2();
+                        let ts = tex.size();
                         let scale = (ar.width() / ts.x).min(ar.height() / ts.y);
                         ui.painter().picture(tex.id(), Rect::from_center_size(ar.center(), ts * scale), Color32::WHITE);
                     }

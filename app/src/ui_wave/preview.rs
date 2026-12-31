@@ -3,17 +3,18 @@
 //! even when the filename, duration and row ID have stayed the same.
 
 use super::overview::{band_image, colour_image};
+use crate::pictures::Picture;
 use crate::db::Db;
 use crate::model::{WaveOverview, Waveform};
 use crate::theme::*;
-use egui::{self, Color32, ColorImage, Painter, Rect, TextureHandle, TextureOptions};
+use egui::{self, Color32, ColorImage, Painter, Rect};
 use std::sync::Arc;
 
 const CACHE_LIMIT: usize = 160;
 
 #[derive(Clone)]
 enum Image {
-    Measured(Arc<TextureHandle>),
+    Measured(Picture),
     Legacy(egui::Mesh),
 }
 
@@ -41,12 +42,8 @@ impl PreviewSize {
         }
     }
 
-    fn options(self) -> TextureOptions {
-        if self.two_x {
-            TextureOptions::NEAREST
-        } else {
-            TextureOptions::LINEAR
-        }
+    fn smooth(self) -> bool {
+        !self.two_x
     }
 }
 
@@ -79,12 +76,7 @@ pub(crate) fn draw(p: &Painter, rect: Rect, db: &Db, id: i64, data: &Arc<[u8]>, 
                     WaveOverview::Bands(columns) => band_image(columns),
                     WaveOverview::Colour(columns) => colour_image(columns, mode),
                 };
-                let texture = Arc::new(p.ctx().load_texture(
-                    "preview",
-                    size.bitmap(image),
-                    size.options(),
-                ));
-                Image::Measured(texture)
+                Image::Measured(Picture::new(p.ctx(), size.bitmap(image), size.smooth()))
             } else {
                 Image::Legacy(legacy(data, n, rect.height(), mode))
             };
