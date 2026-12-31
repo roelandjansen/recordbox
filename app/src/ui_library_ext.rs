@@ -142,7 +142,8 @@ pub fn inline_editor(app: &mut App, ui: &mut Ui, r: Rect) {
     app.ext.edit_drawn = true;
     if !ed.focused {
         te.request_focus();
-        ed.focused = true;
+        // (See c_field: with an arrow key it may be gone again.)
+        ed.focused = !crate::c_field::arrow_pressed(ui.ctx());
         ui.ctx().request_repaint();
         app.ext.edit = Some(ed);
         return;

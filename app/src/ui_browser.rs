@@ -1245,7 +1245,7 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
     // Keys of the list (not while a text field is being typed in): Esc ends a preview, Delete
     // removes from the Tag List or history shown, and Cut / Copy / Paste move tracks between
     // playlists.
-    if !ui.ctx().wants_keyboard_input() && app.ext.sub_focus == app.ext.in_sub {
+    if !app.ext.typing(ui.ctx()) && app.ext.sub_focus == app.ext.in_sub {
         // Select All (Edit menu / Ctrl+A) selects every track of the list shown.
         if ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::A)) {
             app.select_all();

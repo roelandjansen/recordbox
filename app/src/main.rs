@@ -731,7 +731,7 @@ fn shortcuts(app: &mut App, ctx: &egui::Context) {
         }
     }
     // Library edit Undo/Redo (text fields keep their own undo while they are being edited).
-    if !ctx.wants_keyboard_input() {
+    if !app.ext.typing(ctx) {
         let (z, shift) = ctx.input(|i| (i.modifiers.command && i.key_pressed(egui::Key::Z), i.modifiers.shift));
         if z {
             if shift {
@@ -743,7 +743,7 @@ fn shortcuts(app: &mut App, ctx: &egui::Context) {
     }
     // Key releases end cue/hot-cue previews even while a text field has focus, so a preview
     // can never be left playing.
-    if ctx.wants_keyboard_input() {
+    if app.ext.typing(ctx) {
         let rel = |p: &app::Prefs, a: &str| p.key_for(a).map(|k| ctx.input(|i| i.key_released(k))).unwrap_or(false);
         let cue_rel = rel(&app.prefs, "cue");
         let hot_rel = (1..=8).any(|n| rel(&app.prefs, &format!("hot{n}")));

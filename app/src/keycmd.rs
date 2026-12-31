@@ -561,7 +561,7 @@ pub fn frame(app: &mut App, ctx: &egui::Context) {
             s.sig = Some(sig);
         });
     }
-    let typing = ctx.wants_keyboard_input() || prefs_waits_for_key(ctx);
+    let typing = app.ext.typing(ctx) || prefs_waits_for_key(ctx);
     let mut ran: Vec<(egui::Key, egui::Modifiers)> = vec![];
     for e in events {
         let egui::Event::Key { key, pressed, repeat, modifiers, .. } = e else { continue };
