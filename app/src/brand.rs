@@ -1,6 +1,7 @@
 //! The recordbox logo, which the C library draws (c/ui/logo.h) wherever the app shows its name as a logo, and the mark as
 //! the app icon. The SVG files of both in `assets/brand/` are for the manual.
 
+use crate::keep::Keep as _;
 use crate::c_draw::Draw;
 use crate::pictures::Picture;
 use egui::{Color32, ColorImage, Context, TextureId, Ui};
@@ -36,7 +37,7 @@ pub fn logo_texture(ctx: &Context, c: Color32, height: f32) -> Option<TextureId>
     type Drawn = Arc<Mutex<HashMap<([usize; 2], Color32), Picture>>>;
     let scale = ctx.pixels_per_point();
     let size = [height * LOGO_ASPECT, height].map(|v| (v * scale).round().max(1.0) as usize);
-    let drawn: Drawn = ctx.data_mut(|d| d.get_temp_mut_or_default::<Drawn>(egui::Id::new("logo")).clone());
+    let drawn: Drawn = ctx.kept(|d| d.get_or::<Drawn>(egui::Id::new("logo"), Default::default).clone());
     let mut drawn = drawn.lock();
     if !drawn.contains_key(&(size, c)) {
         drawn.insert((size, c), Picture::new(ctx, draw_logo(size, c)?, true));

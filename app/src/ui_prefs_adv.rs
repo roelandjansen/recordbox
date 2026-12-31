@@ -3,6 +3,7 @@
 //! items 166-217, 249-256). recordbox's own settings, which rekordbox has no place for, are
 //! at the end of Advanced > Others under a "recordbox" heading.
 
+use crate::keep::Keep as _;
 use crate::c_field::TextField;
 use crate::c_tip::Tips;
 use crate::c_menu::Items;
@@ -114,7 +115,7 @@ fn database(app: &mut App, ui: &mut Ui, mode: Mode) {
     }
     let (mut add, mut del) = (false, false);
     let sel_id = egui::Id::new("prefs_relocate_sel");
-    let mut sel: usize = ui.ctx().data(|d| d.get_temp(sel_id)).unwrap_or(0);
+    let mut sel: usize = ui.ctx().kept(|d| d.get(sel_id)).unwrap_or(0);
     item(ui, "DetailAutoRelocate", 202.0, |it| {
         it.title("Auto Relocate Search Folders");
         let p = &mut app.prefs;
@@ -156,7 +157,7 @@ fn database(app: &mut App, ui: &mut Ui, mode: Mode) {
         app.prefs.relocate_folders.remove(sel);
         dirty = true;
     }
-    ui.ctx().data_mut(|d| d.insert_temp(sel_id, sel));
+    ui.ctx().kept(|d| d.set(sel_id, sel));
     item_bare(ui, "DetailExplanatoryMessage", 42.0, |it| {
         it.text(20.0, 20.0, 580.0, 22.0, "The settings below work when tracks in an external drive are used", 20.0, Just::TopLeft);
     });
@@ -290,7 +291,7 @@ fn others(app: &mut App, ui: &mut Ui, mode: Mode) {
             it.ui.painter().fill(r, 3.0, crate::theme::gy(0x000000));
             let host = crate::desktop::computer_name();
             let hint_id = egui::Id::new("prefs_host");
-            let host = it.ui.ctx().data_mut(|d| d.get_temp_mut_or_insert_with(hint_id, || host.unwrap_or_else(|| "This computer".into())).clone());
+            let host = it.ui.ctx().kept(|d| d.get_or(hint_id, || host.unwrap_or_else(|| "This computer".into())).clone());
             it.ui.put(r.shrink2(egui::vec2(4.0, 1.0)), TextField::new(&mut app.prefs.rb.export_name).frame(false).font(crate::ui_kit::pref_bold(16.0)).text_color(WHITE.c()).hint_text(host)).tip(format!("The name this computer has for players and devices. {STORED}"));
         });
         item(ui, "DetailQuantizeBeat", 98.0, |it| {

@@ -8,6 +8,7 @@
 //! panel is 344 x 38 pt, the Export one 438 x 44) and measurements of
 //! `rekordbox-reference/performance/09-recording.jpg` and `preferences/11`.
 
+use crate::keep::Keep as _;
 use crate::c_dialog::Dialog;
 use crate::c_table;
 use crate::c_bar::Bar;
@@ -950,22 +951,22 @@ pub fn tree(app: &mut App, ui: &mut Ui) {
     // Folder listings are read twice a second at most.
     let listing = |ui: &Ui, dir: &Path| -> Vec<PathBuf> {
         let key = egui::Id::new(("rec_dirs", dir.to_string_lossy().to_string()));
-        let cached: Option<(f64, Vec<PathBuf>)> = ui.ctx().data(|d| d.get_temp(key));
+        let cached: Option<(f64, Vec<PathBuf>)> = ui.ctx().kept(|d| d.get(key));
         match cached {
             Some((t, v)) if now - t < 0.5 => v,
             _ => {
                 let v = sub_dirs(dir);
-                ui.ctx().data_mut(|d| d.insert_temp(key, (now, v.clone())));
+                ui.ctx().kept(|d| d.set(key, (now, v.clone())));
                 v
             }
         }
     };
     let open_key = egui::Id::new("rec_tree_open");
-    let open = ui.ctx().data(|d| d.get_temp::<bool>(open_key)).unwrap_or(true);
+    let open = ui.ctx().kept(|d| d.get::<bool>(open_key)).unwrap_or(true);
     let sel = app.view == View::Explorer(rs.clone());
     let r = tree_row(ui, 0, "Recordings", None, sel, if open { TreeIcon::Open } else { TreeIcon::Closed }, 15.0);
     if r.clicked() {
-        ui.ctx().data_mut(|d| d.insert_temp(open_key, !open || !sel));
+        ui.ctx().kept(|d| d.set(open_key, !open || !sel));
         app.set_view(View::Explorer(rs));
     }
     if !open {
@@ -977,12 +978,12 @@ pub fn tree(app: &mut App, ui: &mut Ui) {
             let key = egui::Id::new(("rec_open", aps.clone()));
             let albums = listing(ui, &artist);
             let inside = matches!(&app.view, View::Explorer(d) if Path::new(d).starts_with(&artist));
-            let open = ui.ctx().data(|d| d.get_temp::<bool>(key)).unwrap_or(inside);
+            let open = ui.ctx().kept(|d| d.get::<bool>(key)).unwrap_or(inside);
             let sel = app.view == View::Explorer(aps.clone());
             let name = artist.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
             let r = tree_row(ui, 1, &name, None, sel, if open { TreeIcon::FolderOpen } else { TreeIcon::FolderClosed }, 15.0);
             if r.clicked() {
-                ui.ctx().data_mut(|d| d.insert_temp(key, !open || !sel));
+                ui.ctx().kept(|d| d.set(key, !open || !sel));
                 app.set_view(View::Explorer(aps));
             }
             if open {
@@ -1033,7 +1034,7 @@ pub fn list(app: &mut App, ui: &mut Ui, dir: &str) {
     let r = ui.max_rect();
     let now = ui.input(|i| i.time);
     let key = egui::Id::new(("rec_files", dir.to_string()));
-    let cached: Option<(f64, Vec<(PathBuf, u64, f64)>)> = ui.ctx().data(|d| d.get_temp(key));
+    let cached: Option<(f64, Vec<(PathBuf, u64, f64)>)> = ui.ctx().kept(|d| d.get(key));
     let files = match cached {
         Some((t, v)) if now - t < 1.0 => v,
         _ => {
@@ -1045,7 +1046,7 @@ pub fn list(app: &mut App, ui: &mut Ui, dir: &str) {
                     (p, size, secs)
                 })
                 .collect();
-            ui.ctx().data_mut(|d| d.insert_temp(key, (now, v.clone())));
+            ui.ctx().kept(|d| d.set(key, (now, v.clone())));
             v
         }
     };
@@ -1222,7 +1223,7 @@ fn remove_window(app: &mut App, ctx: &egui::Context) {
                     let _ = std::fs::remove_file(&p);
                 }
             }
-            ctx.data_mut(|d| d.remove_by_type::<(f64, Vec<(PathBuf, u64, f64)>)>());
+            ctx.kept(|d| d.forget_all::<(f64, Vec<(PathBuf, u64, f64)>)>());
             app.rec.remove_ask = None;
         }
         Some(_) => app.rec.remove_ask = None,

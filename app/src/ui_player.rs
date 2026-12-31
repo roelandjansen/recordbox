@@ -2,6 +2,7 @@
 //! waveforms with beat grid and cue markers, transport, hot cues, memory cues, loops,
 //! grid editing and the MEMORY / HOT CUE / INFO side panel.
 
+use crate::keep::Keep as _;
 use crate::c_bar::Bars;
 use crate::c_draw::Draw;
 use crate::c_label::Labels;
@@ -57,15 +58,15 @@ pub fn press_fired(ui: &Ui, resp: &Response) -> bool {
     let key = resp.id.with("press_fired");
     let down_now = resp.is_pointer_button_down_on() && ui.input(|i| i.pointer.primary_pressed());
     if down_now {
-        ui.ctx().data_mut(|d| d.insert_temp(key, true));
+        ui.ctx().kept(|d| d.set(key, true));
         return true;
     }
     if resp.clicked() {
-        let was = ui.ctx().data_mut(|d| d.remove_temp::<bool>(key)).unwrap_or(false);
+        let was = ui.ctx().kept(|d| d.take::<bool>(key)).unwrap_or(false);
         return !was;
     }
     if !ui.input(|i| i.pointer.any_down()) {
-        ui.ctx().data_mut(|d| d.remove::<bool>(key));
+        ui.ctx().kept(|d| d.take::<bool>(key));
     }
     false
 }

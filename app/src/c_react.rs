@@ -1,6 +1,7 @@
 //! What controls do when the mouse or the keyboard is used on them, from the C library (c/ui/react.h): which one is meant,
 //! what is a click and what is dragging. egui still keeps the places of all controls and the order of the windows and menus.
 
+use crate::keep::Keep as _;
 use crate::c_controls::{Area, Point};
 use egui::response::Flags;
 use egui::{self, pos2, Event, Key, PointerButton, Response, Sense, ViewportId};
@@ -158,11 +159,11 @@ fn begin(ctx: &egui::Context, windows: &Windows) {
 
 fn windows(ctx: &egui::Context) -> Windows {
     let id = egui::Id::new("c_react");
-    if let Some(w) = ctx.data(|d| d.get_temp::<Windows>(id)) {
+    if let Some(w) = ctx.kept(|d| d.get::<Windows>(id)) {
         return w;
     }
     let windows = Windows::default();
-    ctx.data_mut(|d| d.insert_temp(id, windows.clone()));
+    ctx.kept(|d| d.set(id, windows.clone()));
     let all = windows.clone();
     ctx.on_begin_pass("c_react", Arc::new(move |ctx| begin(ctx, &all)));
     begin(ctx, &windows);

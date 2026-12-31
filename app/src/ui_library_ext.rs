@@ -2,6 +2,7 @@
 //! Track Filter, the docked Information window, Missing File Manager, Histories, Tag List,
 //! Matching, Related Tracks lists, the Playlist Palette and the iTunes / rekordbox xml sources.
 
+use crate::keep::Keep as _;
 use crate::c_dialog::Dialog;
 use crate::c_draw::Draw;
 use crate::c_slider::Slider;
@@ -819,9 +820,9 @@ pub fn tree_search_field(app: &mut App, ui: &mut Ui) {
         app.ext.tree_search = s;
     }
     let focus_key = egui::Id::new("tree_search_focus");
-    if ui.ctx().data(|d| d.get_temp::<bool>(focus_key)).unwrap_or(false) {
+    if ui.ctx().kept(|d| d.get::<bool>(focus_key)).unwrap_or(false) {
         te.request_focus();
-        ui.ctx().data_mut(|d| d.insert_temp(focus_key, false));
+        ui.ctx().kept(|d| d.set(focus_key, false));
     }
     let xr = Rect::from_center_size(pos2(fr.max.x - 8.0, fr.center().y), vec2(12.0, 12.0));
     let x = ui.interact(xr, ui.id().with("tree_search_clear"), Sense::click());
@@ -973,9 +974,9 @@ pub fn history_tree(app: &mut App, ui: &mut Ui) {
         for (year, months) in groups {
             let yk = egui::Id::new(("hist_year", year.clone()));
             let ydef = newest.as_ref().map(|n| n.0 == year).unwrap_or(false);
-            let yopen = ui.ctx().data(|d| d.get_temp::<bool>(yk)).unwrap_or(ydef);
+            let yopen = ui.ctx().kept(|d| d.get::<bool>(yk)).unwrap_or(ydef);
             if tree_row(ui, 1, &year, None, false, if yopen { TreeIcon::FolderOpen } else { TreeIcon::FolderClosed }, 15.0).clicked() {
-                ui.ctx().data_mut(|d| d.insert_temp(yk, !yopen));
+                ui.ctx().kept(|d| d.set(yk, !yopen));
             }
             if !yopen {
                 continue;
@@ -983,9 +984,9 @@ pub fn history_tree(app: &mut App, ui: &mut Ui) {
             for (month, list) in months {
                 let mk = egui::Id::new(("hist_month", year.clone(), month.clone()));
                 let mdef = newest.as_ref().map(|n| n.0 == year && n.1 == month).unwrap_or(false);
-                let mopen = ui.ctx().data(|d| d.get_temp::<bool>(mk)).unwrap_or(mdef);
+                let mopen = ui.ctx().kept(|d| d.get::<bool>(mk)).unwrap_or(mdef);
                 if tree_row(ui, 2, month_name(&month), None, false, if mopen { TreeIcon::FolderOpen } else { TreeIcon::FolderClosed }, 15.0).clicked() {
-                    ui.ctx().data_mut(|d| d.insert_temp(mk, !mopen));
+                    ui.ctx().kept(|d| d.set(mk, !mopen));
                 }
                 if !mopen {
                     continue;

@@ -1,6 +1,7 @@
 //! Lists and pages that are scrolled. How they move and their bar are from the C library (c/ui/area.h); this shows
 //! the content and passes the mouse on.
 
+use crate::keep::Keep as _;
 use crate::c_controls::{area, with_mesh, Area, Paint};
 use egui::{Color32, Context, Id, Pos2, Rangef, Rect, Sense, Shape, Ui, UiBuilder, UiKind, UiStackInfo, Vec2};
 use std::ops::Range;
@@ -132,7 +133,7 @@ fn target_id() -> Id {
 
 fn take_target(ctx: &Context) -> Target {
     let pass = ctx.cumulative_pass_nr();
-    match ctx.data_mut(|d| d.remove_temp::<(u64, Target)>(target_id())) {
+    match ctx.kept(|d| d.take::<(u64, Target)>(target_id())) {
         Some((at, target)) if at == pass => target,
         _ => [None; 2],
     }
@@ -140,7 +141,7 @@ fn take_target(ctx: &Context) -> Target {
 
 fn set_target(ctx: &Context, target: Target) {
     let pass = ctx.cumulative_pass_nr();
-    ctx.data_mut(|d| d.insert_temp(target_id(), (pass, target)));
+    ctx.kept(|d| d.set(target_id(), (pass, target)));
 }
 
 /// The area around this scrolls until `r` shows.
@@ -150,7 +151,7 @@ pub fn reveal(ui: &Ui, r: Rect) {
 
 /// How far the area with this id is scrolled, if it was shown before.
 pub fn scrolled(ctx: &Context, id: Id) -> Option<f32> {
-    ctx.data(|d| d.get_temp::<Moves>(id)).map(|a| a.at)
+    ctx.kept(|d| d.get::<Moves>(id)).map(|a| a.at)
 }
 
 fn look(ui: &Ui) -> Look {
@@ -231,7 +232,7 @@ impl ScrollArea {
         let id = ui.make_persistent_id(self.salt);
         let look = look(ui);
         let enabled = ui.is_enabled();
-        let (mut a, before): (Moves, Option<Rect>) = (ctx.data(|m| m.get_temp(id)).unwrap_or_default(), ctx.data(|m| m.get_temp(id.with("shown"))));
+        let (mut a, before): (Moves, Option<Rect>) = (ctx.kept(|m| m.get(id)).unwrap_or_default(), ctx.kept(|m| m.get(id.with("shown"))));
         a.at = self.at.unwrap_or(a.at);
 
         // The place of the bar goes from that of the content.
@@ -322,9 +323,9 @@ impl ScrollArea {
             ctx.request_repaint();
         }
         a.barred = barred;
-        ctx.data_mut(|m| {
-            m.insert_temp(id, a);
-            m.insert_temp(id.with("shown"), shown);
+        ctx.kept(|m| {
+            m.set(id, a);
+            m.set(id.with("shown"), shown);
         });
         Shown { inner: result, inner_rect: shown, content_size: size, at: a.at }
     }
@@ -343,7 +344,7 @@ impl ScrollArea {
         if look.floats {
             let mut r = outer;
             r.min[other] = outer.max[other] - there * look.after - look.width;
-            let near = under && ui.rect_contains_pointer(r) || ctx.data(|m| m.get_temp(used_id)).unwrap_or(false);
+            let near = under && ui.rect_contains_pointer(r) || ctx.kept(|m| m.get(used_id)).unwrap_or(false);
             wide = ctx.animate_bool_responsive(id.with("bar_wide"), near);
         }
         let place = Place { content: shown.max[other], edge: outer.max[other], visible: ui.clip_rect().max[other], there, wide };
@@ -352,7 +353,7 @@ impl ScrollArea {
         let enabled = ui.is_enabled();
         let resp = ui.interact(r, id.with("bar_itself"), if enabled { Sense::click_and_drag() } else { Sense::hover() });
         let used = resp.hovered() || resp.dragged();
-        ctx.data_mut(|m| m.insert_temp(used_id, used));
+        ctx.kept(|m| m.set(used_id, used));
         match resp.interact_pointer_pos() {
             Some(mouse) => unsafe { area_pull(a, along, mouse[d]) },
             None => unsafe { area_release(a) },

@@ -144,6 +144,7 @@ scrolling are the ones we would miss.
    The fourth are the pictures (`app/src/pictures.rs`): covers, waveforms, the logo and the letters go straight to `c/ui/draw.c`, and shapes of one colour need no picture any more.
    The fifth are the fonts (`app/src/fonts.rs`): egui gets none, as it has no text to show, and our files with their licences are in `app/assets/fonts`. Hack, a font that nothing used, is gone.
    The sixth is accesskit, which told screen readers what is in a window: SDL does not pass that on. The program used it itself to let Return and Escape press a button of a dialog; `press_next` in `app/src/c_react.rs` does that now.
+   The seventh is what the windows and controls remember between two pictures (open folders, text being typed): our own store in `app/src/keep.rs`.
 
 As with the library, each step can be merged on its own, and we can stop after any of them.
 

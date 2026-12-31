@@ -1,5 +1,6 @@
 //! The grid panel repeats while the primary button is down. egui releases
 //! the click candidate after 0.8 s, before the first repeat at 1 s.
+use crate::keep::Keep as _;
 use egui::{Response, Ui};
 use std::time::Duration;
 
@@ -26,18 +27,18 @@ pub(crate) fn steps(ui: &Ui, resp: &Response) -> i64 {
     let id = resp.id.with("grid-repeat");
     let inside = resp.contains_pointer() && resp.enabled();
     if pressed {
-        ui.ctx().data_mut(|d| {
-            d.remove::<Press>(id);
+        ui.ctx().kept(|d| {
+            d.take::<Press>(id);
             if resp.is_pointer_button_down_on() && inside {
-                d.insert_temp(id, Press { next: now + 1. });
+                d.set(id, Press { next: now + 1. });
             }
         });
     }
     if released {
-        let owned = ui.ctx().data_mut(|d| d.remove_temp::<Press>(id)).is_some();
+        let owned = ui.ctx().kept(|d| d.take::<Press>(id)).is_some();
         return i64::from(resp.clicked() || (owned && inside));
     }
-    let Some(mut press) = ui.ctx().data(|d| d.get_temp::<Press>(id)) else {
+    let Some(mut press) = ui.ctx().kept(|d| d.get::<Press>(id)) else {
         return 0;
     };
     if !inside {
@@ -46,7 +47,7 @@ pub(crate) fn steps(ui: &Ui, resp: &Response) -> i64 {
     let repeat = now >= press.next;
     if repeat {
         press.next = now + 0.1;
-        ui.ctx().data_mut(|d| d.insert_temp(id, press));
+        ui.ctx().kept(|d| d.set(id, press));
     }
     ui.ctx()
         .request_repaint_after(Duration::from_secs_f64(press.next - now));

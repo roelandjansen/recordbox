@@ -1,5 +1,6 @@
 //! The scroll bar at the right of the list of tracks, from the C library (c/ui/scroll.h).
 
+use crate::keep::Keep as _;
 use crate::c_controls::Area;
 use crate::c_panel::{show_in, Pictures, RawPanel};
 use egui::{Rect, Ui};
@@ -33,9 +34,9 @@ impl Scroll {
     /// Returns how far the rows are to be scrolled, if the mouse has moved it.
     pub fn show(mut self, ui: &Ui, r: Rect) -> Option<f32> {
         let id = ui.id().with("list_scroll");
-        self.held = ui.data(|d| d.get_temp(id)).unwrap_or(0.0);
+        self.held = ui.kept(|d| d.get(id)).unwrap_or(0.0);
         let moved = show_in(ui, id, r, &Pictures::default(), |p, r| unsafe { scroll_show(p, r, &mut self) }).0;
-        ui.data_mut(|d| d.insert_temp(id, self.held));
+        ui.kept(|d| d.set(id, self.held));
         moved.then_some(self.at)
     }
 }

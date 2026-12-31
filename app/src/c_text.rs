@@ -1,6 +1,7 @@
 //! Texts: letters and lines from the C library (c/ui/text.h, and c/ui/label.h for Preferences), as triangles that show a
 //! picture of the letters.
 
+use crate::keep::Keep as _;
 use crate::fonts::Families;
 use crate::c_controls::{area, with_mesh, Area, Paint, Point};
 use egui::{self, Align2, Color32, FontFamily, FontId, Pos2, Rect, Vec2};
@@ -165,7 +166,7 @@ impl Text {
 
 fn with<R>(ctx: &egui::Context, f: impl FnOnce(&mut Text) -> R) -> R {
     let frame = ctx.cumulative_pass_nr();
-    let t = ctx.data_mut(|d| d.get_temp_mut_or_insert_with(egui::Id::NULL, || Arc::new(Mutex::new(Text::new()))).clone());
+    let t = ctx.kept(|d| d.get_or(egui::Id::NULL, || Arc::new(Mutex::new(Text::new()))).clone());
     let mut t = t.lock().unwrap();
     if t.frame != frame {
         t.frame = frame;

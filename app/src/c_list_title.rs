@@ -1,6 +1,7 @@
 //! The row above the list of tracks, from the C library (c/ui/list_title.h): its title, Traffic Light, the ways to show the
 //! list, and the place of the search. Here is what its controls do, and the field to type in.
 
+use crate::keep::Keep as _;
 use crate::app::{App, Col, View, SEARCH_SCOPES};
 use crate::c_controls::Area;
 use crate::c_field::TextField;
@@ -198,7 +199,7 @@ pub fn show(app: &mut App, ui: &mut Ui, r: Rect) -> Rect {
         app.search = s;
         app.list_dirty = true;
     }
-    if app.ext.sub_focus == sub && (ui.input(|i| i.modifiers.command && i.key_pressed(egui::Key::F)) || ui.ctx().data_mut(|d| d.remove_temp::<bool>(egui::Id::new("kc_search_focus"))).unwrap_or(false)) {
+    if app.ext.sub_focus == sub && (ui.input(|i| i.modifiers.command && i.key_pressed(egui::Key::F)) || ui.ctx().kept(|d| d.take::<bool>(egui::Id::new("kc_search_focus"))).unwrap_or(false)) {
         te.request_focus();
     }
     if !sub {

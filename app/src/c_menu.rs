@@ -1,6 +1,7 @@
 //! Menus: which one is open, where, and what its items look like, from the C library (c/ui/menu.h). egui still has the
 //! layer of each menu.
 
+use crate::keep::Keep as _;
 use crate::c_button::{Button, Buttons};
 use crate::c_controls::{Area, Point};
 use crate::c_react;
@@ -71,7 +72,7 @@ fn area(r: Rect) -> Area {
 /// The state of a menu bar, or of all menus of the right button.
 fn shared(ctx: &Context, id: Id) -> Shared {
     let none = Panel { id: 0, area: Area { x0: 0.0, y0: 0.0, x1: 0.0, y1: 0.0 } };
-    ctx.data_mut(|d| d.get_temp_mut_or_insert_with(id.with("c_menu"), || Arc::new(Mutex::new(Menu { panels: [none; 16], count: 0, chosen: false }))).clone())
+    ctx.kept(|d| d.get_or(id.with("c_menu"), || Arc::new(Mutex::new(Menu { panels: [none; 16], count: 0, chosen: false }))).clone())
 }
 
 fn right_id() -> Id {

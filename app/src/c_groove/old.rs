@@ -128,14 +128,14 @@ fn small_knob(ui: &mut Ui, r: Rect, id: impl std::hash::Hash, value: f32, enable
         out = Some(50.0);
     } else if resp.dragged() {
         // (The fraction of a step a slow drag leaves is kept for the next frame.)
-        let mut v: f32 = ui.ctx().data_mut(|d| d.get_temp(acc)).unwrap_or(value);
+        let mut v: f32 = ui.ctx().kept(|d| d.get(acc)).unwrap_or(value);
         v = (v - resp.drag_delta().y * 100.0 / 150.0).clamp(0.0, 100.0);
-        ui.ctx().data_mut(|d| d.insert_temp(acc, v));
+        ui.ctx().kept(|d| d.set(acc, v));
         if v.round() != value {
             out = Some(v.round());
         }
     } else if resp.drag_started() || !resp.is_pointer_button_down_on() {
-        ui.ctx().data_mut(|d| d.insert_temp(acc, value));
+        ui.ctx().kept(|d| d.set(acc, value));
     }
     let v = out.unwrap_or(value) / 100.0;
     let a = if enabled { 1.0 } else { 0.3 };

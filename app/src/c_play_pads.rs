@@ -1,6 +1,7 @@
 //! The pads of a deck in PERFORMANCE that play something, from the C library (c/ui/perf_play.h): PAD FX, SAMPLER and SEQ. CALL.
 //! Here is only what they tell and what they do.
 
+use crate::keep::Keep as _;
 use crate::app::App;
 use crate::c_controls::Area;
 use crate::c_field::TextField;
@@ -159,7 +160,7 @@ fn sequences(ui: &Ui, r: Rect, form: Form, pads: &[Sequence; PADS]) -> (u32, Con
 /// The pad that the mouse holds, once it lets go. `held` is where its number is kept.
 fn let_go(ui: &Ui, held: Id) -> Option<usize> {
     if ui.input(|i| i.pointer.any_released()) {
-        ui.data_mut(|d| d.remove_temp(held))
+        ui.kept(|d| d.take(held))
     } else {
         None
     }
@@ -202,7 +203,7 @@ pub(crate) fn pad_fx(app: &mut App, ui: &mut Ui, r: Rect, below: Rect, n: u8, fo
     }
     if let Some(i) = pressed.filter(|_| !editing) {
         ui_padfx::pad_down(app, deck, (first + i) as u8);
-        ui.data_mut(|d| d.insert_temp(held, first + i));
+        ui.kept(|d| d.set(held, first + i));
     }
     if let Some(pad) = let_go(ui, held) {
         ui_padfx::pad_up(app, deck, pad as u8);
@@ -249,7 +250,7 @@ pub(crate) fn sampler(app: &mut App, ui: &Ui, r: Rect, n: u8, form: Form) {
     });
     if let Some(slot) = samples(ui, r, form, first + 1, &pads).map(|i| first + i) {
         app.sampler_deck_pad_down(n, slot, ui.input(|i| i.modifiers.shift));
-        ui.data_mut(|d| d.insert_temp(held, slot));
+        ui.kept(|d| d.set(held, slot));
     }
     if let Some(slot) = let_go(ui, held) {
         app.sampler_pad_up(slot);
@@ -282,18 +283,18 @@ pub(crate) fn sequence_call(app: &mut App, ui: &mut Ui, r: Rect, form: Form) {
         // (As it is typed, with its spaces, while the menu is open.)
         let typed = Id::new(("sequence_name", i));
         control.right_menu(|ui| {
-            let mut name = ui.data(|d| d.get_temp::<String>(typed)).unwrap_or_else(|| app.prefs.sampler.seq.name(i));
+            let mut name = ui.kept(|d| d.get::<String>(typed)).unwrap_or_else(|| app.prefs.sampler.seq.name(i));
             ui.put_text("Name");
             if ui.add(TextField::new(&mut name).char_limit(32).desired_width(140.0)).changed() {
                 let names = &mut app.prefs.sampler.seq.names;
                 names.resize(PADS, String::new());
                 names[i] = if name.trim() == format!("PATTERN {}", i + 1) { String::new() } else { name.trim().to_string() };
                 app.save_prefs();
-                ui.data_mut(|d| d.insert_temp(typed, name));
+                ui.kept(|d| d.set(typed, name));
             }
         });
         if !control.right_menu_open() {
-            ui.data_mut(|d| d.remove_temp::<String>(typed));
+            ui.kept(|d| d.take::<String>(typed));
         }
     }
 }

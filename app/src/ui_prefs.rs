@@ -2,6 +2,7 @@
 //! Analysis, DJ System, Keyboard, Advanced), tabs across the top, cards of settings. Also the
 //! Keyboard Shortcuts window and the Backup / Restore Library windows.
 
+use crate::keep::Keep as _;
 use crate::c_dialog::Dialog;
 use crate::c_draw::Draw;
 use crate::c_slider::Slider;
@@ -396,7 +397,7 @@ fn prefs_body(app: &mut App, ui: &mut Ui, height: f32) {
     let searching = !app.dialogs.ext.prefs_search.trim().is_empty();
     let tabs = tabs_of(page, mode);
     let key = format!("prefs_subtab_{page}");
-    let mut sub_tab: usize = ui.ctx().data_mut(|d| *d.get_temp_mut_or(egui::Id::new(&key), 0usize)).min(tabs.len() - 1);
+    let mut sub_tab: usize = ui.ctx().kept(|d| *d.get_or(egui::Id::new(&key), || 0usize)).min(tabs.len() - 1);
     if rb::tab_out_of_scope(page, tabs[sub_tab]).is_some() {
         sub_tab = tabs.iter().position(|t| rb::tab_out_of_scope(page, t).is_none()).unwrap_or(0);
     }
@@ -422,7 +423,7 @@ fn prefs_body(app: &mut App, ui: &mut Ui, height: f32) {
         _ => {}
     }
     let searching = searching && !app.dialogs.ext.prefs_search.trim().is_empty();
-    ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(&key), sub_tab));
+    ui.ctx().kept(|d| d.set(egui::Id::new(&key), sub_tab));
     app.prefs.rb.last_page[mode.index()] = (page, sub_tab as u8);
     crate::ui_prefs_item::begin_frame();
     let before = format!("{:?}", app.prefs);
@@ -492,7 +493,7 @@ fn search_results(app: &mut App, ui: &mut Ui) {
                 ui.horizontal(|ui| {
                     if ui.add(btn(name.as_str()).min_size(vec2(300.0, 22.0))).clicked() {
                         app.dialogs.prefs_tab = page;
-                        ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(format!("prefs_subtab_{page}")), tab));
+                        ui.ctx().kept(|d| d.set(egui::Id::new(format!("prefs_subtab_{page}")), tab));
                         app.dialogs.ext.prefs_search.clear();
                     }
                     ui.put_text(kit::text(place, 12.0).color(DIM));
@@ -604,7 +605,7 @@ type CapSlot = std::sync::Arc<parking_lot::Mutex<Option<Option<crate::prefs_ext:
 
 fn audio_info(app: &App, ui: &Ui) -> AudioInfo {
     let list_id = egui::Id::new("audio_devices");
-    let slot: DevSlot = match ui.ctx().data(|d| d.get_temp::<DevSlot>(list_id)) {
+    let slot: DevSlot = match ui.ctx().kept(|d| d.get::<DevSlot>(list_id)) {
         Some(s) => s,
         None => {
             let s: DevSlot = Default::default();
@@ -614,7 +615,7 @@ fn audio_info(app: &App, ui: &Ui) -> AudioInfo {
                 *s2.lock() = Some(crate::audio::Player::output_devices_within(std::time::Duration::from_secs(5)));
                 ctx.request_repaint();
             });
-            ui.ctx().data_mut(|m| m.insert_temp(list_id, s.clone()));
+            ui.ctx().kept(|m| m.set(list_id, s.clone()));
             s
         }
     };
@@ -625,7 +626,7 @@ fn audio_info(app: &App, ui: &Ui) -> AudioInfo {
     };
     let current = app.prefs.audio_device.clone();
     let caps_id = egui::Id::new(("audio_caps", current.clone()));
-    let cap_slot: CapSlot = match ui.ctx().data(|d| d.get_temp::<CapSlot>(caps_id)) {
+    let cap_slot: CapSlot = match ui.ctx().kept(|d| d.get::<CapSlot>(caps_id)) {
         Some(s) => s,
         None => {
             let s: CapSlot = Default::default();
@@ -635,7 +636,7 @@ fn audio_info(app: &App, ui: &Ui) -> AudioInfo {
                 *s2.lock() = Some(crate::prefs_ext::audio_caps_within(current, std::time::Duration::from_secs(5)));
                 ctx.request_repaint();
             });
-            ui.ctx().data_mut(|m| m.insert_temp(caps_id, s.clone()));
+            ui.ctx().kept(|m| m.set(caps_id, s.clone()));
             s
         }
     };
@@ -703,9 +704,9 @@ fn page_audio(app: &mut App, ui: &mut Ui, tab: usize) {
             ui.put_text(kit::text(status, 11.0).color(if warn { CAUTION_TX } else { DIM.c() }));
             ui.add_space(10.0);
             if ui.add(btn("Refresh").small()).tip("Look for audio devices again").clicked() {
-                ui.ctx().data_mut(|m| {
-                    m.remove::<DevSlot>(list_id);
-                    m.remove::<CapSlot>(caps_id);
+                ui.ctx().kept(|m| {
+                    m.take::<DevSlot>(list_id);
+                    m.take::<CapSlot>(caps_id);
                 });
             }
         });
@@ -752,7 +753,7 @@ fn page_audio(app: &mut App, ui: &mut Ui, tab: usize) {
         let resp = ui.add_enabled_ui(caps.is_some(), |ui| kit::slider(ui, &mut t)).inner;
         // The stream is reopened when the handle is let go, not at every step on the way.
         let drag_id = egui::Id::new("audio_buffer_drag");
-        let mut pending: Option<u32> = ui.ctx().data(|d| d.get_temp(drag_id)).flatten();
+        let mut pending: Option<u32> = ui.ctx().kept(|d| d.get(drag_id)).flatten();
         if resp.changed() {
             pending = Some(crate::prefs_ext::slider_to_buffer(t, range));
         }
@@ -765,7 +766,7 @@ fn page_audio(app: &mut App, ui: &mut Ui, tab: usize) {
                 }
             }
         }
-        ui.ctx().data_mut(|d| d.insert_temp(drag_id, pending));
+        ui.ctx().kept(|d| d.set(drag_id, pending));
         resp.tip("64 to 2048 samples. A larger buffer avoids drop-outs; a smaller one reacts sooner. \"Reset to defaults\" goes back to the device's own setting.");
     });
     kit::card_x(ui, "Metronome", vec2(-8.0, -5.0), None, |ui| {
@@ -1005,7 +1006,7 @@ fn dual_list(app: &mut App, ui: &mut Ui, is_cat: bool) {
     let active: Vec<u16> = if is_cat { b.categories.clone() } else { b.sorts.clone() };
     let mut next = active.clone();
     let sel_id = egui::Id::new(("dual_list_sel", is_cat));
-    let mut sel: (Option<u16>, Option<u16>) = ui.ctx().data(|d| d.get_temp(sel_id)).unwrap_or((None, None));
+    let mut sel: (Option<u16>, Option<u16>) = ui.ctx().kept(|d| d.get(sel_id)).unwrap_or((None, None));
     let mut inactive: Vec<(u16, &str)> = all.iter().copied().filter(|(id, _)| !active.contains(id)).collect();
     inactive.sort_by_key(|x| x.1.to_uppercase());
 
@@ -1052,7 +1053,7 @@ fn dual_list(app: &mut App, ui: &mut Ui, is_cat: bool) {
         _ => {}
     }
     ui.add_space(4.0);
-    ui.ctx().data_mut(|d| d.insert_temp(sel_id, sel));
+    ui.ctx().kept(|d| d.set(sel_id, sel));
     if next != active {
         if is_cat {
             b.categories = next;

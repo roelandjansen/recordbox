@@ -1,6 +1,7 @@
 //! The row at the top of the window, from the C library (c/ui/header.h). Here is only what it tells, what its buttons
 //! do, and the two lists.
 
+use crate::keep::Keep as _;
 use crate::app::App;
 use crate::c_controls::Area;
 use crate::c_bar::Bars;
@@ -140,17 +141,17 @@ impl Header {
 fn dropouts(ui: &Ui) -> f32 {
     let now = ui.input(|i| i.time);
     let key = Id::new("audio_dropouts");
-    let (t0, waited0, dropped0, shown): (f64, u64, u64, f32) = ui.data(|d| d.get_temp(key)).unwrap_or((now, 0, 0, 0.0));
+    let (t0, waited0, dropped0, shown): (f64, u64, u64, f32) = ui.kept(|d| d.get(key)).unwrap_or((now, 0, 0, 0.0));
     let (waited, dropped) = (crate::audio::AUDIO_CONTENDED.load(Relaxed), crate::audio::AUDIO_DROPPED.load(Relaxed));
     if now - t0 < 1.0 {
         if waited0 == 0 && dropped0 == 0 && waited + dropped > 0 {
-            ui.data_mut(|d| d.insert_temp(key, (now, waited, dropped, 0.0f32)));
+            ui.kept(|d| d.set(key, (now, waited, dropped, 0.0f32)));
         }
         return shown;
     }
     // About 86 blocks a second at 512 frames and 44.1 kHz.
     let v = ((waited.saturating_sub(waited0) as f32 + 10.0 * dropped.saturating_sub(dropped0) as f32) / (86.0 * (now - t0) as f32)).clamp(0.0, 1.0);
-    ui.data_mut(|d| d.insert_temp(key, (now, waited, dropped, v)));
+    ui.kept(|d| d.set(key, (now, waited, dropped, v)));
     v
 }
 

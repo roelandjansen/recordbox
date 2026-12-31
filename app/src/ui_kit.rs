@@ -8,6 +8,7 @@
 //! 0x1004973cc, `drawLinearSlider` 0x10049701c, `PreferenceToggleAndColorBoxLookAndFeel::
 //! drawToggleButton` 0x10049b314) and its face and sizes (`prefs_font.rs`).
 
+use crate::keep::Keep as _;
 use crate::c_draw::Draw;
 use crate::c_label::Label;
 use crate::c_tip::Tips;
@@ -92,11 +93,11 @@ fn flow_id() -> egui::Id {
 }
 
 fn flow(ui: &Ui) -> Flow {
-    ui.ctx().data(|d| d.get_temp(flow_id())).unwrap_or(Flow { prev: Kind::Title, indent: 52.0 })
+    ui.ctx().kept(|d| d.get(flow_id())).unwrap_or(Flow { prev: Kind::Title, indent: 52.0 })
 }
 
 fn set_flow(ui: &Ui, f: Flow) {
-    ui.ctx().data_mut(|d| d.insert_temp(flow_id(), f));
+    ui.ctx().kept(|d| d.set(flow_id(), f));
 }
 
 /// Left edge (from the card's left) of the controls that follow.
@@ -620,15 +621,15 @@ impl Bars {
 /// which egui reports as neither a click nor a drag when the pointer moved in between.
 pub(crate) fn slider_pos(ui: &Ui, resp: &egui::Response, hit: Rect) -> Option<egui::Pos2> {
     if let Some(p) = resp.interact_pointer_pos().filter(|_| resp.dragged() || resp.is_pointer_button_down_on() || resp.clicked() || resp.drag_stopped()) {
-        ui.data_mut(|d| d.insert_temp(resp.id.with("slider_down"), resp.is_pointer_button_down_on()));
+        ui.kept(|d| d.set(resp.id.with("slider_down"), resp.is_pointer_button_down_on()));
         return Some(p);
     }
     // The button was held on the fader in the frame before: a release now ends that drag,
     // wherever the pointer has got to (egui starts no drag when the move and the release
     // arrive together).
     let key = resp.id.with("slider_down");
-    let was_down = ui.data(|d| d.get_temp::<bool>(key)).unwrap_or(false);
-    ui.data_mut(|d| d.insert_temp(key, resp.is_pointer_button_down_on()));
+    let was_down = ui.kept(|d| d.get::<bool>(key)).unwrap_or(false);
+    ui.kept(|d| d.set(key, resp.is_pointer_button_down_on()));
     let done = ui.input(|i| {
         let (mut from, mut out) = (was_down.then_some(None), None);
         for e in &i.events {

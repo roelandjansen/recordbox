@@ -1,6 +1,7 @@
 //! Lists to choose from: which one is open, when it closes, and the look of its field and items, from the C library
 //! (c/ui/list.h). egui still has the layer and the frame of the open list, and scrolls it.
 
+use crate::keep::Keep as _;
 use crate::c_controls::{self, Area, Face, Faces, Point};
 use crate::c_react;
 use crate::c_text::{Item, Line, Texts};
@@ -46,7 +47,7 @@ extern "C" {
 // SAFETY, for all calls of C here: the list and the input live until they return.
 
 fn state<R>(ctx: &Context, f: impl FnOnce(&mut List) -> R) -> R {
-    ctx.data_mut(|d| f(d.get_temp_mut_or_default(Id::new("c_list"))))
+    ctx.kept(|d| f(d.get_or(Id::new("c_list"), Default::default)))
 }
 
 /// The list that is being drawn, which a field is in.

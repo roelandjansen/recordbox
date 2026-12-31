@@ -1,5 +1,6 @@
 //! The browser: sidebar tree, track list, My Tag panel, devices. The row above it is in c_header.rs, the footer in c_footer.rs.
 
+use crate::keep::Keep as _;
 use crate::c_label::{Label, Labels};
 use crate::c_button::{Button, Buttons};
 use crate::c_field::TextField;
@@ -313,10 +314,10 @@ pub(crate) fn tree_pane(app: &mut App, ui: &mut Ui, drop: &mut Vec<(Rect, i64)>)
                 all.right_menu(|ui| crate::ui_library_ext::collection_menu(app, ui));
                 for (fi, f) in ["Date Added", "Genre", "Artist", "Album"].iter().enumerate() {
                     let key = egui::Id::new(("cat_open", fi));
-                    let open = ui.ctx().data(|d| d.get_temp::<bool>(key)).unwrap_or(false);
+                    let open = ui.ctx().kept(|d| d.get::<bool>(key)).unwrap_or(false);
                     let r = collection_row(ui, f, Some(open), 0.0, None, false, 18.0);
                     if r.clicked() {
-                        ui.ctx().data_mut(|d| d.insert_temp(key, !open));
+                        ui.ctx().kept(|d| d.set(key, !open));
                     }
                     if open {
                         let mut counts: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
@@ -364,7 +365,7 @@ pub(crate) fn tree_pane(app: &mut App, ui: &mut Ui, drop: &mut Vec<(Rect, i64)>)
             if sresp.clicked() {
                 app.ext.tree_search_open = !app.ext.tree_search_open;
                 if app.ext.tree_search_open {
-                    ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("tree_search_focus"), true));
+                    ui.ctx().kept(|d| d.set(egui::Id::new("tree_search_focus"), true));
                 } else {
                     app.ext.tree_search.clear();
                 }
@@ -740,19 +741,19 @@ fn explorer_tree(app: &mut App, ui: &mut Ui) {
 
 fn explorer_node(app: &mut App, ui: &mut Ui, name: &str, path: &std::path::Path, depth: usize) {
     let key = egui::Id::new(("exp_open", path.to_string_lossy().to_string()));
-    let open = ui.ctx().data(|d| d.get_temp::<bool>(key)).unwrap_or(false);
+    let open = ui.ctx().kept(|d| d.get::<bool>(key)).unwrap_or(false);
     let ps = path.to_string_lossy().to_string();
     let sel = app.view == View::Explorer(ps.clone());
     let r = tree_row(ui, depth, name, None, sel, if open { TreeIcon::FolderOpen } else { TreeIcon::FolderClosed }, 15.0);
     if r.clicked() {
-        ui.ctx().data_mut(|d| d.insert_temp(key, !open || !sel));
+        ui.ctx().kept(|d| d.set(key, !open || !sel));
         app.set_view(View::Explorer(ps));
     }
     if open && depth < 14 {
         // Subfolder listings are cached for five seconds instead of read every frame.
         let ck = egui::Id::new(("exp_dirs", path.to_string_lossy().to_string()));
         let now = ui.input(|i| i.time);
-        let cached: Option<(f64, Vec<std::path::PathBuf>)> = ui.ctx().data(|d| d.get_temp(ck));
+        let cached: Option<(f64, Vec<std::path::PathBuf>)> = ui.ctx().kept(|d| d.get(ck));
         let dirs_ = match cached {
             Some((t, v)) if now - t < 5.0 => v,
             _ => {
@@ -760,7 +761,7 @@ fn explorer_node(app: &mut App, ui: &mut Ui, name: &str, path: &std::path::Path,
                     .map(|rd| rd.flatten().filter(|e| e.file_type().map(|t| t.is_dir()).unwrap_or(false)).map(|e| e.path()).filter(|p| !p.file_name().map(|n| n.to_string_lossy().starts_with('.')).unwrap_or(true)).collect())
                     .unwrap_or_default();
                 v.sort_by_key(|p| p.file_name().map(|n| n.to_string_lossy().to_lowercase()));
-                ui.ctx().data_mut(|d| d.insert_temp(ck, (now, v.clone())));
+                ui.ctx().kept(|d| d.set(ck, (now, v.clone())));
                 v
             }
         };
@@ -779,7 +780,7 @@ fn explorer_list(app: &mut App, ui: &mut Ui, dir: &str) {
     let r = ui.max_rect();
     // The folder listing is cached for two seconds rather than read on every frame.
     let cache_key = egui::Id::new(("explorer_files", dir.to_string()));
-    let cached: Option<(f64, Vec<(std::path::PathBuf, u64)>)> = ui.ctx().data(|d| d.get_temp(cache_key));
+    let cached: Option<(f64, Vec<(std::path::PathBuf, u64)>)> = ui.ctx().kept(|d| d.get(cache_key));
     let now = ui.input(|i| i.time);
     let files_sz: Vec<(std::path::PathBuf, u64)> = match cached {
         Some((t, v)) if now - t < 2.0 => v,
@@ -788,7 +789,7 @@ fn explorer_list(app: &mut App, ui: &mut Ui, dir: &str) {
                 .map(|rd| rd.flatten().map(|e| e.path()).filter(|p| p.is_file() && is_audio(p)).map(|p| { let n = std::fs::metadata(&p).map(|m| m.len()).unwrap_or(0); (p, n) }).collect())
                 .unwrap_or_default();
             v.sort_by_key(|p| p.0.file_name().map(|n| n.to_string_lossy().to_lowercase()));
-            ui.ctx().data_mut(|d| d.insert_temp(cache_key, (now, v.clone())));
+            ui.ctx().kept(|d| d.set(cache_key, (now, v.clone())));
             v
         }
     };
@@ -804,7 +805,7 @@ fn explorer_list(app: &mut App, ui: &mut Ui, dir: &str) {
         app.import_paths(files.clone(), pl);
     }
     let sel_key = egui::Id::new("explorer_sel");
-    let chosen: Option<String> = ui.ctx().data(|d| d.get_temp(sel_key));
+    let chosen: Option<String> = ui.ctx().kept(|d| d.get(sel_key));
     let row = |_: &App, i: usize| {
         let (f, size) = &files_sz[i];
         let path = f.to_string_lossy();
@@ -828,7 +829,7 @@ fn explorer_list(app: &mut App, ui: &mut Ui, dir: &str) {
             let fs = f.to_string_lossy().to_string();
             let in_col = in_collection.get(&fs).copied();
             if resp.clicked() || resp.secondary_clicked() {
-                ui.ctx().data_mut(|d| d.insert_temp(sel_key, fs.clone()));
+                ui.ctx().kept(|d| d.set(sel_key, fs.clone()));
             }
             if resp.double_clicked() {
                 match in_col {

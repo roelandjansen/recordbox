@@ -12,6 +12,7 @@
 //! With recordbox's own mapping the commands that have a recordbox action keep being run by
 //! the key loop in main.rs (it acts on the deck in focus); every other row is run here.
 
+use crate::keep::Keep as _;
 use crate::app::*;
 use crate::keycmd_data::CMDS;
 use crate::model::*;
@@ -656,7 +657,7 @@ pub fn tree_key(app: &mut App, key: egui::Key) -> bool {
 
 /// The Preferences > Keyboard page is waiting for the key of a command.
 pub fn prefs_waits_for_key(ctx: &egui::Context) -> bool {
-    ctx.data(|d| d.get_temp::<Option<u16>>(egui::Id::new("prefs_key_wait"))).flatten().is_some()
+    ctx.kept(|d| d.get::<Option<u16>>(egui::Id::new("prefs_key_wait"))).flatten().is_some()
 }
 
 /// A key holds a hot cue or a pad of deck `n` (the on-screen pads leave its preview alone).
@@ -886,15 +887,15 @@ pub fn run(app: &mut App, ka: Ka, unit: u8, press: bool) {
             }
         }
         PerfLayout(k) => crate::app_hooks::set_perf_layout(app, k),
-        SearchList => app.ctx.data_mut(|d| d.insert_temp(egui::Id::new("kc_search_focus"), true)),
+        SearchList => app.ctx.kept(|d| d.set(egui::Id::new("kc_search_focus"), true)),
         SearchCollection => {
             app.side = SideMode::Collection;
             app.set_view(View::Collection);
-            app.ctx.data_mut(|d| d.insert_temp(egui::Id::new("kc_search_focus"), true));
+            app.ctx.kept(|d| d.set(egui::Id::new("kc_search_focus"), true));
         }
         SearchTree => {
             app.ext.tree_search_open = true;
-            app.ctx.data_mut(|d| d.insert_temp(egui::Id::new("tree_search_focus"), true));
+            app.ctx.kept(|d| d.set(egui::Id::new("tree_search_focus"), true));
         }
         PreviewPlay => {
             if app.preview_status().is_some() {
