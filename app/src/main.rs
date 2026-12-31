@@ -115,6 +115,7 @@ mod fx_rev;
 mod fx_echo;
 mod fx_echo_plus;
 mod feel_selftest;
+mod fonts;
 mod mfx;
 mod mfx_att;
 #[cfg(test)]

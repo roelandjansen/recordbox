@@ -241,43 +241,14 @@ pub fn rb_bold(size: f32) -> egui::FontId {
 }
 
 pub fn apply(ctx: &egui::Context) {
-    use egui::FontFamily::Name;
-    let mut fonts = egui::FontDefinitions::default();
-    let data = |f: crate::desktop::Face| {
-        let mut fd = egui::FontData::from_owned(f.bytes);
-        fd.index = f.index;
-        std::sync::Arc::new(fd)
-    };
-    // Inter (SIL Open Font License, assets/fonts) is always there. Arial, the face of
-    // rekordbox's own windows, or a free font of the same widths comes before it when one is
-    // installed (families "arial" and "arial-bold", see desktop.rs).
-    for (name, bytes) in [("inter", &include_bytes!("../assets/fonts/Inter-Regular.ttf")[..]), ("inter-bold", &include_bytes!("../assets/fonts/Inter-Bold.ttf")[..])] {
-        fonts.font_data.insert(name.to_owned(), std::sync::Arc::new(egui::FontData::from_static(bytes)));
-    }
-    for (name, bold) in [("arial", false), ("arial-bold", true)] {
-        if let Some(f) = crate::desktop::arial(bold) {
-            fonts.font_data.insert(name.to_owned(), data(f));
-        }
-    }
-    let mut base = fonts.families.get(&egui::FontFamily::Proportional).cloned().unwrap_or_default();
-    if let Some(f) = crate::desktop::japanese() {
-        fonts.font_data.insert("japanese".to_owned(), data(f));
-        base.push("japanese".to_owned());
-    }
-    let list = |faces: &[&str]| -> Vec<String> { faces.iter().filter(|f| fonts.font_data.contains_key(**f)).map(|f| f.to_string()).chain(base.iter().cloned()).collect() };
-    let (regular, bold, inter, inter_bold) = (list(&["arial", "inter"]), list(&["arial-bold", "inter-bold"]), list(&["inter"]), list(&["inter-bold"]));
-    fonts.families.insert(egui::FontFamily::Proportional, regular.clone());
-    // "bold": titles; "rb" and "rb-bold": the browser; "caps": labels of the header and the
-    // player (EXPORT, CUE, MEMORY, …); "arial": the Performance decks (ui_perf_layouts.rs);
-    // "inter" and "inter-bold": the dialogs (see ui_kit.rs).
-    for (name, faces) in [("bold", &bold), ("rb", &regular), ("rb-bold", &bold), ("caps", &bold), ("arial", &regular), ("inter", &inter), ("inter-bold", &inter_bold)] {
-        fonts.families.insert(Name(name.into()), faces.clone());
-    }
-    // The face of rekordbox's Preferences window (families "pref" and "pref-bold", see prefs_font.rs).
-    crate::prefs_font::install(&mut fonts);
-    crate::c_text::install(&fonts);
+    let fonts = crate::fonts::load();
+    // egui itself has no text to show.
+    #[cfg(not(test))]
+    ctx.set_fonts(egui::FontDefinitions::empty());
+    #[cfg(test)]
+    ctx.set_fonts(crate::fonts::for_egui(&fonts));
+    crate::c_text::install(fonts);
     crate::c_react::install(ctx);
-    ctx.set_fonts(fonts);
     let mut style = (*ctx.style()).clone();
     use egui::{FontFamily::Proportional, FontId, TextStyle};
     style.text_styles = [
@@ -285,7 +256,7 @@ pub fn apply(ctx: &egui::Context) {
         (TextStyle::Body, FontId::new(TEXT_BODY, Proportional)),
         (TextStyle::Button, FontId::new(TEXT_BODY, Proportional)),
         (TextStyle::Heading, FontId::new(TEXT_HEADING, Proportional)),
-        (TextStyle::Monospace, FontId::new(TEXT_BODY, egui::FontFamily::Monospace)),
+        (TextStyle::Monospace, FontId::new(TEXT_BODY, Proportional)),
     ]
     .into();
     visuals(&mut style.visuals);
