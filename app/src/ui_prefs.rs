@@ -3,6 +3,7 @@
 //! Keyboard Shortcuts window and the Backup / Restore Library windows.
 
 use crate::c_dialog::Dialog;
+use crate::c_draw::Draw;
 use crate::c_slider::Slider;
 use crate::c_bar::{Bar, Bars};
 use crate::c_label::{Label, Labels};
@@ -322,7 +323,7 @@ fn prefs_embedded(app: &mut App, ctx: &Context) {
         egui::Area::new(egui::Id::new("prefs_flat")).fixed_pos(pos2(0.0, 0.0)).order(egui::Order::Foreground).show(ctx, |ui| {
             let r = Rect::from_min_size(pos2(0.0, 0.0), WIN);
             ui.set_min_size(WIN);
-            ui.painter().rect_filled(r, 0.0, BG);
+            ui.painter().fill(r, 0.0, BG);
             ui.scope_builder(egui::UiBuilder::new().max_rect(r), |ui| prefs_body(app, ui, WIN.y));
         });
         return;

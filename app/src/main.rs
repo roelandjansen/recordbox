@@ -18,6 +18,7 @@ mod c_bar;
 mod c_beats;
 mod c_button;
 mod c_controls;
+mod c_draw;
 mod c_cues;
 mod c_deck_row;
 mod c_deck_side;
@@ -116,8 +117,11 @@ mod fx_echo_plus;
 mod feel_selftest;
 mod mfx;
 mod mfx_att;
+#[cfg(test)]
 mod icons;
+#[cfg(test)]
 mod icons_player;
+#[cfg(test)]
 mod icons_src;
 mod importer;
 mod itunes;

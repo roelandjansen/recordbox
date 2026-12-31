@@ -10,6 +10,7 @@ use crate::app::*;
 pub(crate) use crate::c_tree::{collection_row, tree_row, TreeIcon};
 use crate::c_browse;
 use crate::c_columns;
+use crate::c_draw::Draw;
 use crate::c_list_title;
 use crate::c_scroll;
 use crate::c_table;
@@ -17,7 +18,7 @@ use crate::c_track_row;
 use crate::c_text::Texts;
 use crate::model::*;
 use crate::theme::*;
-use egui::{pos2, vec2, Align2, Color32, FontId, Rect, Sense, Stroke, Ui};
+use egui::{pos2, vec2, Align2, FontId, Rect, Sense, Ui};
 use std::collections::HashMap;
 
 /// Track list row pitch, as measured in the original (15 pt).
@@ -129,24 +130,24 @@ pub fn browser(app: &mut App, ui: &mut Ui) {
     let panel = Rect::from_min_max(pos2(right_strip.min.x - pw, full.min.y), pos2(right_strip.min.x - if rp == 5 { 4.0 } else { 0.0 }, full.max.y));
     let list = Rect::from_min_max(pos2(full.min.x + tw + 5.0, full.min.y), pos2(if rp == 0 { right_strip.min.x } else { panel.min.x - 5.0 }, full.max.y));
     let p = ui.painter().clone();
-    p.rect_filled(whole, 0.0, BG);
-    p.rect_filled(Rect::from_min_max(pos2(full.min.x + 2.0, full.min.y), tree.max), 0.0, BG2);
-    p.rect_filled(right_strip, 0.0, BG2);
+    p.fill(whole, 0.0, BG);
+    p.fill(Rect::from_min_max(pos2(full.min.x + 2.0, full.min.y), tree.max), 0.0, BG2);
+    p.fill(right_strip, 0.0, BG2);
     if rp == 5 {
-        p.rect_filled(Rect::from_min_max(pos2(panel.max.x, full.min.y), pos2(right_strip.min.x, full.max.y)), 0.0, BG2);
+        p.fill(Rect::from_min_max(pos2(panel.max.x, full.min.y), pos2(right_strip.min.x, full.max.y)), 0.0, BG2);
     }
     // Top row of the tree area: collapse chevron and the tile that puts the sub-browser under
     // the browser (skin subBrowse_vertical; lit: blue with a white frame).
-    crate::icons_src::chevron(&p, Rect::from_min_size(pos2(full.min.x + 12.0, full.min.y + 5.0), vec2(6.0, 10.0)), OFF.c());
+    crate::c_draw::fold(&p, Rect::from_min_size(pos2(full.min.x + 12.0, full.min.y + 5.0), vec2(6.0, 10.0)), OFF.c());
     let wt = Rect::from_min_size(pos2(full.min.x + 50.0, full.min.y + 2.5), vec2(16.0, 16.0));
     let wresp = ui.interact(wt, ui.id().with("sub_below_tile"), Sense::click());
     if app.prefs.bx.sub_horizontal {
-        p.rect_filled(wt.expand(1.0), 0.0, TILE_ON);
-        p.rect_stroke(wt, 1.5, Stroke::new(1.0_f32, WHITE), egui::StrokeKind::Inside);
-        crate::icons_src::window_split(&p, wt, WHITE.c(), TILE_ON.c());
+        p.fill(wt.expand(1.0), 0.0, TILE_ON);
+        p.edge(wt, 1.5, 1.0, WHITE);
+        crate::c_draw::two_windows(&p, wt, WHITE.c(), TILE_ON.c());
     } else {
-        p.rect_stroke(wt, 1.5, Stroke::new(1.0_f32, crate::ui_feel::hl(&wresp, OFF.c(), gy(0x8C8C8C))), egui::StrokeKind::Inside);
-        crate::icons_src::window_split(&p, wt, WHITE.c(), BG2.c());
+        p.edge(wt, 1.5, 1.0, crate::ui_feel::hl(&wresp, OFF.c(), gy(0x8C8C8C)));
+        crate::c_draw::two_windows(&p, wt, WHITE.c(), BG2.c());
     }
     let wresp = if app.prefs.tooltips { wresp.tip("Display sub-browser window.") } else { wresp };
     if wresp.clicked() {
@@ -156,7 +157,7 @@ pub fn browser(app: &mut App, ui: &mut Ui) {
         }
         app.save_prefs();
     }
-    p.rect_filled(Rect::from_min_max(pos2(full.min.x, full.min.y + 21.0), pos2(full.min.x + tw + 5.0, full.min.y + 22.0)), 0.0, BG);
+    p.fill(Rect::from_min_max(pos2(full.min.x, full.min.y + 21.0), pos2(full.min.x + tw + 5.0, full.min.y + 22.0)), 0.0, BG);
 
     {
         let mut sui = ui.new_child(egui::UiBuilder::new().max_rect(strip));
@@ -167,7 +168,7 @@ pub fn browser(app: &mut App, ui: &mut Ui) {
     // Tree rows span 37 pt to 12 pt before the pane's edge (the Collection pane to 2 pt before
     // it) from 22 pt below the top.
     let tree_inner = if app.side == SideMode::Collection {
-        p.rect_filled(Rect::from_min_max(pos2(tree.max.x - 2.0, full.min.y + 22.0), tree.max), 0.0, BG);
+        p.fill(Rect::from_min_max(pos2(tree.max.x - 2.0, full.min.y + 22.0), tree.max), 0.0, BG);
         Rect::from_min_max(pos2(full.min.x + 37.0, full.min.y + 22.0), pos2(tree.max.x - 2.0, full.max.y - 4.0))
     } else {
         Rect::from_min_max(pos2(full.min.x + 37.0, full.min.y + 22.0), pos2(tree.max.x - 12.0, full.max.y - 4.0))
@@ -245,12 +246,12 @@ pub fn browser(app: &mut App, ui: &mut Ui) {
                 let rr = Rect::from_min_size(pp + vec2(12.0, 6.0), vec2(8.0 + label.len() as f32 * 6.5, 18.0));
                 // (A selected row keeps rekordbox's fixed blue and white text in Light: `ListViewer::findTextColour`.)
                 let _sel_dark = crate::theme::dark_scope(true);
-                lp.rect_filled(rr, 3.0, ROW_SEL);
+                lp.fill(rr, 3.0, ROW_SEL);
                 lp.write(rr.left_center() + vec2(4.0, 0.0), Align2::LEFT_CENTER, label, rb(11.0), WHITE.c());
             }
             for (r, _id) in &drop_targets {
                 if crate::ui_feel::drop_glow(ui, egui::Id::new(("feel_tgt", r.min.x as i32, r.min.y as i32)), *r, r.contains(pp), 2.0) {
-                    lp.rect_stroke(*r, 2.0, Stroke::new(1.5_f32, BLUE), egui::StrokeKind::Inside);
+                    lp.edge(*r, 2.0, 1.5, BLUE);
                 }
             }
         }
@@ -302,7 +303,7 @@ pub(crate) fn tree_pane(app: &mut App, ui: &mut Ui, drop: &mut Vec<(Rect, i64)>)
             let (hr, _) = ui.allocate_exact_size(vec2(ui.available_width(), 12.0), Sense::hover());
             ui.painter().write(pos2(hr.min.x + 5.0, hr.center().y), Align2::LEFT_CENTER, "Collection", rb(TREE_FONT), WHITE.c());
             let (lr, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
-            ui.painter().rect_filled(Rect::from_min_max(lr.min, pos2(lr.max.x + 7.0, lr.max.y)), 0.0, BG);
+            ui.painter().fill(Rect::from_min_max(lr.min, pos2(lr.max.x + 7.0, lr.max.y)), 0.0, BG);
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 0.0;
                 let sel = app.view == View::Collection;
@@ -353,13 +354,13 @@ pub(crate) fn tree_pane(app: &mut App, ui: &mut Ui, drop: &mut Vec<(Rect, i64)>)
             let sresp = ui.interact(st, ui.id().with("tree_search_tile"), if filter_on { Sense::click() } else { Sense::hover() });
             if !filter_on {
             } else if app.ext.tree_search_open {
-                ui.painter().rect_filled(st, 1.5, TILE_ON);
-                ui.painter().rect_stroke(st, 1.5, Stroke::new(1.0_f32, WHITE), egui::StrokeKind::Inside);
+                ui.painter().fill(st, 1.5, TILE_ON);
+                ui.painter().edge(st, 1.5, 1.0, WHITE);
             } else {
-                ui.painter().rect_stroke(st, 1.5, Stroke::new(1.0_f32, crate::ui_feel::hl(&sresp, OFF.c(), gy(0x8C8C8C))), egui::StrokeKind::Inside);
+                ui.painter().edge(st, 1.5, 1.0, crate::ui_feel::hl(&sresp, OFF.c(), gy(0x8C8C8C)));
             }
             if filter_on {
-                crate::icons_src::playlist_search(ui.painter(), st, if app.ext.tree_search_open { WHITE.c() } else { gy(0xC7C7C7) }, if app.ext.tree_search_open { TILE_ON.c() } else { BG2.c() });
+                crate::c_draw::search_list(ui.painter(), st, if app.ext.tree_search_open { WHITE.c() } else { gy(0xC7C7C7) }, if app.ext.tree_search_open { TILE_ON.c() } else { BG2.c() });
             }
             if sresp.clicked() {
                 app.ext.tree_search_open = !app.ext.tree_search_open;
@@ -377,14 +378,14 @@ pub(crate) fn tree_pane(app: &mut App, ui: &mut Ui, drop: &mut Vec<(Rect, i64)>)
                 let on = cv_on == (i == 1);
                 let resp = ui.interact(tr, ui.id().with(("tree_tab", i)), Sense::click());
                 let wide = ui.painter().with_clip_rect(Rect::from_min_max(row.min, pos2(row.max.x + 12.0, row.max.y)));
-                wide.rect_filled(tr, 0.0, if on { TILE_ON.c() } else { crate::ui_feel::hl(&resp, gy(0x323232), gy(0x3A3A3A)) });
+                wide.fill(tr, 0.0, if on { TILE_ON.c() } else { crate::ui_feel::hl(&resp, gy(0x323232), gy(0x3A3A3A)) });
                 wide.write(tr.center(), Align2::CENTER_CENTER, *name, rb(12.0), if on { WHITE.c() } else { DIM.c() });
                 if resp.clicked() && !on {
                     app.prefs.bx.column_view = i == 1;
                     app.save_prefs();
                 }
             }
-            ui.painter().with_clip_rect(Rect::from_min_max(row.min, pos2(row.max.x + 12.0, row.max.y))).rect_filled(Rect::from_min_max(pos2(row.min.x - 37.0, row.min.y + 23.0), pos2(row.max.x + 12.0, row.max.y)), 0.0, BG);
+            ui.painter().with_clip_rect(Rect::from_min_max(row.min, pos2(row.max.x + 12.0, row.max.y))).fill(Rect::from_min_max(pos2(row.min.x - 37.0, row.min.y + 23.0), pos2(row.max.x + 12.0, row.max.y)), 0.0, BG);
             if app.prefs.bx.column_view {
                 crate::ui_browser_ext::column_view(app, ui, drop);
                 return;
@@ -506,11 +507,11 @@ fn node_rows(app: &mut App, ui: &mut Ui, parent: i64, depth: usize, drop: &mut V
                     let painter = ui.painter();
                     match zone {
                         0 => {
-                            painter.rect_stroke(resp.rect.shrink(1.0), 2.0, Stroke::new(1.5_f32, BLUE), egui::StrokeKind::Inside);
+                            painter.edge(resp.rect.shrink(1.0), 2.0, 1.5, BLUE);
                         }
                         z => {
                             let y = if z < 0 { resp.rect.min.y } else { resp.rect.max.y };
-                            painter.line_segment([pos2(resp.rect.min.x + depth as f32 * 15.0, y), pos2(resp.rect.max.x, y)], Stroke::new(2.0_f32, BLUE));
+                            painter.straight(pos2(resp.rect.min.x + depth as f32 * 15.0, y), pos2(resp.rect.max.x, y), 2.0, BLUE);
                         }
                     }
                     if ui.input(|i| i.pointer.any_released()) {
@@ -587,11 +588,7 @@ fn devices_tree(app: &mut App, ui: &mut Ui) {
         if fs != "folder" {
             let er = Rect::from_center_size(pos2(resp.rect.max.x - 12.0, resp.rect.center().y), vec2(14.0, 14.0));
             let eb = ui.interact(er, ui.id().with(("eject", &root)), Sense::click());
-            let col = crate::ui_feel::hl(&eb, DIM2, WHITE);
-            let p = ui.painter();
-            let c = er.center();
-            p.add(egui::Shape::convex_polygon(vec![pos2(c.x, c.y - 5.0), pos2(c.x + 5.0, c.y + 0.5), pos2(c.x - 5.0, c.y + 0.5)], col, Stroke::NONE));
-            p.rect_filled(Rect::from_min_max(pos2(c.x - 5.0, c.y + 2.5), pos2(c.x + 5.0, c.y + 4.5)), 0.0, col);
+            crate::c_draw::eject(ui.painter(), er.center(), crate::ui_feel::hl(&eb, DIM2, WHITE));
             let eb = eb.tip("Disconnect USB Device");
             if eb.clicked() {
                 ejected = true;
@@ -614,13 +611,13 @@ fn devices_tree(app: &mut App, ui: &mut Ui) {
         }
         // Background Color of the device (Property window), as a marker on its row.
         if let Some(bg) = app.device_ui.bg.get(&root).copied().filter(|b| (1..=8).contains(b)) {
-            ui.painter().rect_filled(Rect::from_min_size(pos2(resp.rect.min.x + 2.0, resp.rect.min.y + 3.0), vec2(3.0, resp.rect.height() - 6.0)), 1.0, label_color(bg));
+            ui.painter().fill(Rect::from_min_size(pos2(resp.rect.min.x + 2.0, resp.rect.min.y + 3.0), vec2(3.0, resp.rect.height() - 6.0)), 1.0, label_color(bg));
         }
         // Tracks or a playlist dragged from the library and dropped on the device open the
         // export for them.
         if app.drag.is_some() || app.node_drag.is_some() {
             if let Some(pp) = ui.ctx().pointer_latest_pos().filter(|p| resp.rect.contains(*p)) {
-                ui.painter().rect_stroke(resp.rect, 2.0, Stroke::new(1.5_f32, BLUE), egui::StrokeKind::Inside);
+                ui.painter().edge(resp.rect, 2.0, 1.5, BLUE);
                 if ui.input(|i| i.pointer.any_released()) {
                     let _ = pp;
                     let (lists, tracks) = (app.node_drag.take().into_iter().collect::<Vec<i64>>(), app.drag.take().unwrap_or_default());
@@ -864,7 +861,7 @@ fn device_list(app: &mut App, ui: &mut Ui, root: &str, node: Option<u32>, histor
         c_list_title::idle(app, ui, r, if history.is_some() { "Histories" } else { "Devices" });
         // An idle horizontal scroll bar lies along the bottom.
         let p = ui.painter();
-        p.rect_filled(Rect::from_min_max(pos2(r.min.x, r.max.y - 10.0), pos2(r.min.x + 1121.0_f32.min(r.width() - 113.0), r.max.y - 2.0)), 0.0, SCROLL);
+        p.fill(Rect::from_min_max(pos2(r.min.x, r.max.y - 10.0), pos2(r.min.x + 1121.0_f32.min(r.width() - 113.0), r.max.y - 2.0)), 0.0, SCROLL);
         return;
     }
     let Some(dev) = app.devices.iter().find(|d| d.root == root) else {
@@ -999,7 +996,7 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
     let mut top = bar.max.y;
     if app.filter_open {
         let fr = Rect::from_min_size(pos2(r.min.x, top), vec2(r.width(), 28.0));
-        ui.painter().rect_filled(fr, 0.0, BG1);
+        ui.painter().fill(fr, 0.0, BG1);
         let mut fui = ui.new_child(egui::UiBuilder::new().max_rect(fr.shrink2(vec2(10.0, 3.0))).layout(egui::Layout::left_to_right(egui::Align::Center)));
         crate::ui_library_ext::filter_bar(app, &mut fui);
         top = fr.max.y;
@@ -1196,7 +1193,7 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
                             drop_line = Some(idx);
                             let y = if pp.y < rr.center().y { rr.min.y } else { rr.max.y };
                             let y = crate::ui_feel::slide_y(ui.id().with("drop_line"), y);
-                            ui.painter().line_segment([pos2(rr.min.x, y), pos2(rr.max.x, y)], Stroke::new(2.0_f32, BLUE));
+                            ui.painter().straight(pos2(rr.min.x, y), pos2(rr.max.x, y), 2.0, BLUE);
                         }
                     }
                 }
@@ -1325,7 +1322,7 @@ pub(crate) fn preview_cell(app: &App, ui: &Ui, t: &Track, r: Rect, row: usize, p
     // insets the image vertically by one fifth of the row, in whole points.
     let (x0, x1) = (r.min.x + 30.0, r.max.x - 5.0);
     if r.width() > 40.0 {
-        ui.painter().with_clip_rect(r).rect_filled(Rect::from_min_max(pos2(r.min.x + 1.0, r.min.y + 1.0), pos2(r.max.x - 1.0, r.max.y - 1.0)), 0.0, if row % 2 == 0 { BG.c() } else { gy(0x191919) });
+        ui.painter().with_clip_rect(r).fill(Rect::from_min_max(pos2(r.min.x + 1.0, r.min.y + 1.0), pos2(r.max.x - 1.0, r.max.y - 1.0)), 0.0, if row % 2 == 0 { BG.c() } else { gy(0x191919) });
     }
     if let Some(pv) = pv {
         let n = (x1 - x0).max(1.0) as usize;
@@ -1340,7 +1337,7 @@ pub(crate) fn preview_cell(app: &App, ui: &Ui, t: &Track, r: Rect, row: usize, p
                 // A 7 pt square straddling the cue's position, its letter dark.
                 let x = x0 + (*start / dur) as f32 * n as f32;
                 let cr = Rect::from_min_size(pos2(x - 3.0, r.min.y + 4.0), vec2(7.0, 7.0));
-                p.rect_filled(cr, 0.0, hotcue_color(*color));
+                p.fill(cr, 0.0, hotcue_color(*color));
                 p.write(cr.center() + vec2(0.0, 0.3), Align2::CENTER_CENTER, ((b'A' + *slot as u8) as char).to_string(), rb_bold(7.5), gy(0x1E1E1E));
             }
         }
@@ -1352,12 +1349,11 @@ pub(crate) fn preview_cell(app: &App, ui: &Ui, t: &Track, r: Rect, row: usize, p
             match frac {
                 Some(f) => {
                     let x = x0 + f as f32 * (x1 - x0);
-                    p.rect_filled(Rect::from_min_max(pos2(x0, r.min.y + 1.0), pos2(x, r.max.y - 1.0)), 0.0, Color32::from_black_alpha(110));
-                    p.line_segment([pos2(x, r.min.y), pos2(x, r.max.y)], Stroke::new(1.5_f32, WHITE));
+                    crate::c_draw::played(&p, Rect::from_min_max(pos2(x0, r.min.y), pos2(x1, r.max.y)), x, WHITE.c());
                 }
                 None => {
                     let a = (app.ctx.input(|i| i.time) * 6.0).sin() as f32 * 0.5 + 0.5;
-                    p.rect_filled(Rect::from_min_size(pos2(x0, r.max.y - 3.0), vec2(x1 - x0, 2.0)), 0.0, WHITE.gamma_multiply(0.3 + 0.6 * a));
+                    p.fill(Rect::from_min_size(pos2(x0, r.max.y - 3.0), vec2(x1 - x0, 2.0)), 0.0, WHITE.gamma_multiply(0.3 + 0.6 * a));
                 }
             }
         }

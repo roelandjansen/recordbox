@@ -3,12 +3,14 @@
 //! grid editing and the MEMORY / HOT CUE / INFO side panel.
 
 use crate::c_bar::Bars;
+use crate::c_draw::Draw;
 use crate::c_label::Labels;
 use crate::c_tip::Tips;
 use crate::c_wave_view::{self, Form};
 use eframe::egui;
 use crate::c_menu::Items;
 use crate::app::*;
+#[cfg(test)]
 use crate::c_text::Texts;
 use crate::model::*;
 use crate::theme::*;
@@ -23,6 +25,7 @@ pub fn button(ui: &mut Ui, rect: Rect, id: &str, label: &str, fill: Color32, tex
     r
 }
 
+#[cfg(test)]
 pub(crate) fn lighten(c: Color32) -> Color32 {
     Color32::from_rgb(c.r().saturating_add(20), c.g().saturating_add(20), c.b().saturating_add(20))
 }
@@ -35,6 +38,7 @@ pub(crate) fn tip(r: Response, app: &App, t: &str) -> Response {
     }
 }
 
+#[cfg(test)]
 /// An icon button: a box (optional) with a vector icon drawn by `draw`.
 #[cfg(test)]
 pub fn icon_button(ui: &mut Ui, rect: Rect, id: &str, fill: Option<Color32>, draw: impl FnOnce(&egui::Painter, Rect, Color32)) -> Response {
@@ -80,6 +84,7 @@ pub(crate) fn sx(main: Rect, x: f32) -> f32 {
     main.min.x + (x - 80.0) * (main.width() / 1220.0)
 }
 
+#[cfg(test)]
 /// The round CUE button (rekordbox's 36-unit button drawn `dia` pt across; 40 in the 1 Player
 /// layout): a ring 1.5 units thick around a face of radius 15 units. `lit`: full-colour ring;
 /// `loaded`: raised face, white label. Hover and press are amounts (`ui_feel::hover`, `ui_feel::press`).
@@ -92,6 +97,7 @@ pub(crate) fn cue_button_face_t(p: &egui::Painter, c: Pos2, dia: f32, lit: bool,
     p.write(c - vec2(0.0, 0.25), Align2::CENTER_CENTER, "CUE", caps(9.0 * k), if loaded { WHITE.c() } else { gy(0x323232) });
 }
 
+#[cfg(test)]
 /// The round PLAY button on the same grid: stopped, a 40 % green ring and a grey triangle;
 /// playing, the full ring, a raised face and white pause bars. Hover and press are amounts.
 pub(crate) fn play_button_face_t(p: &egui::Painter, c: Pos2, dia: f32, playing: bool, hovered: f32, pressed: f32) {
@@ -111,7 +117,7 @@ pub fn player_panel(app: &mut App, ui: &mut Ui) {
     // top edge, which is 28 pt below the window's content top).
     let full = ui.max_rect();
     let p = ui.painter().clone();
-    p.rect_filled(full, 0.0, BG);
+    p.fill(full, 0.0, BG);
     let left = Rect::from_min_size(full.min, vec2(80.0, full.height()));
     let right = Rect::from_min_max(pos2(full.max.x - 202.0, full.min.y), full.max);
     let main = Rect::from_min_max(pos2(left.max.x, full.min.y), pos2(full.max.x - 212.0, full.max.y));
@@ -124,7 +130,7 @@ pub fn player_panel(app: &mut App, ui: &mut Ui) {
     let my = main.min.y;
     // The waveform rectangle stays black in Light (`PlayerPanelL::paint`: its bottom is 48 pt
     // above the panel's; the top edge was not traced and is taken under the overview).
-    p.rect_filled(Rect::from_min_max(pos2(main.min.x, my + 62.0), pos2(main.max.x, my + 208.0)), 0.0, WAVE_BG);
+    p.fill(Rect::from_min_max(pos2(main.min.x, my + 62.0), pos2(main.max.x, my + 208.0)), 0.0, WAVE_BG);
     // ---------------- enlarged waveform (drawn first; the zoom buttons sit on top of it):
     // beats from y 88 to 202, the playhead 692.5 pt from the window's left edge.
     // PlayerPanelL::resized places WaveView three points inside its
@@ -155,6 +161,7 @@ pub fn player_panel(app: &mut App, ui: &mut Ui) {
     }
 }
 
+#[cfg(test)]
 /// The largest rectangle of a picture's proportions centred in `bx`.
 #[cfg(test)]
 pub(crate) fn fit_rect(bx: Rect, size: egui::Vec2) -> Rect {
@@ -176,6 +183,7 @@ pub(crate) fn split_time(t: f64) -> (String, String) {
     (format!("{:02}:{:02}", secs / 60, secs % 60), format!("{}", tenths % 10))
 }
 
+#[cfg(test)]
 /// (c/ui/marks.h has it now; this is for the tests.)
 #[cfg(test)]
 pub(crate) fn draw_note_icon(p: &egui::Painter, r: Rect) {
@@ -206,6 +214,7 @@ pub fn wave_bars(mode: u8, v: [u8; 4]) -> Vec<(f32, Color32)> {
     }
 }
 
+#[cfg(test)]
 pub(crate) fn tri_up(p: &egui::Painter, tip: Pos2, s: f32, c: Color32) {
     p.add(Shape::convex_polygon(vec![tip, tip + vec2(s, s * 1.2), tip + vec2(-s, s * 1.2)], c, Stroke::NONE));
 }
@@ -219,6 +228,7 @@ fn control_strip(app: &mut App, ui: &mut Ui, s: Rect) {
     }
 }
 
+#[cfg(test)]
 /// Toggle buttons (AU / MA / Q, the panel tabs): blue when on, #1E1E1E with a 1 pt #646464 outline when off.
 /// (c/ui/player_parts.h has it now; this is for the tests.)
 #[cfg(test)]
@@ -264,6 +274,7 @@ pub(crate) fn hot_cue_menu(app: &mut App, ui: &mut Ui, c: &Cue) {
     }
 }
 
+#[cfg(test)]
 pub fn star(p: &egui::Painter, c: Pos2, r: f32, col: Color32, filled: bool) {
     let mut pts = vec![];
     for i in 0..10 {

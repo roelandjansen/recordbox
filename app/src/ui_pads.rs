@@ -19,6 +19,7 @@
 //!   Pad labels are Arial 12 (14 in PAD Display).
 
 use crate::c_bar::Bars;
+use crate::c_draw::Draw;
 use crate::c_tip::Tips;
 use crate::c_menu::Items;
 use crate::app::*;
@@ -100,7 +101,7 @@ pub fn host(app: &mut App, ui: &mut Ui, r: Rect, n: u8, c4: bool) -> bool {
     }
     let g = Geom::new(r, n, c4);
     // (The panel behind the pads is #1E1E1E, as in the references.)
-    ui.painter().rect_filled(Rect::from_min_max(g.area.min, pos2(g.area.max.x, g.pull.max.y)).expand2(vec2(2.0, 1.0)), 0.0, BG2);
+    ui.painter().fill(Rect::from_min_max(g.area.min, pos2(g.area.max.x, g.pull.max.y)).expand2(vec2(2.0, 1.0)), 0.0, BG2);
     let pad_layout = app.pads_pad_layout();
     match mode {
         // (SP.SCRATCH, which only controllers have, has no pads of its own.)

@@ -8,6 +8,7 @@
 //! the player area (just under the 28 pt top bar).
 
 use crate::app::*;
+use crate::c_draw::Draw;
 use crate::theme::*;
 use crate::ui_perf_layouts as lay;
 
@@ -39,7 +40,7 @@ pub fn performance(app: &mut App, ui: &mut Ui) {
     }
     let full = ui.max_rect();
     let p = ui.painter().clone();
-    p.rect_filled(full, 0.0, BG);
+    p.fill(full, 0.0, BG);
     let l = full.min.x;
     let t = lay::effect_panels(app, ui, full);
     // Two decks (2Deck Horizontal) or four (4Deck Horizontal: decks 1 and 3 on the left, 2 and
@@ -117,13 +118,13 @@ pub(crate) fn deck(app: &mut App, ui: &mut Ui, r: Rect, n: u8, is_active: bool, 
     let info_h = g.info_h + lay::vocal_row_h(app) + lay::phrase_row_h(app);
 
     // ---- track information: the grey header; 2 pt of it run down both sides of the overview
-    p.rect_filled(at(0.0, 0.0, w, info_h), 0.0, PANEL);
+    p.fill(at(0.0, 0.0, w, info_h), 0.0, PANEL);
     // ---- overview (the whole track), laid out before the header's buttons so that they win
     // the click where its top reaches under them.
     crate::c_overview::deck(app, ui, r.min, w, &g, pos);
     if dk == lay::Dk::Browse {
         // (Browse: the header's grey closes the box at the bottom.)
-        p.rect_filled(at(0.0, info_h + 3.0, w, 1.0), 0.0, PANEL);
+        p.fill(at(0.0, info_h + 3.0, w, 1.0), 0.0, PANEL);
     }
 
     // The deck's place (the sequencer strip can be dropped on it).
@@ -142,7 +143,7 @@ pub(crate) fn deck(app: &mut App, ui: &mut Ui, r: Rect, n: u8, is_active: bool, 
     // ---- lower part: pads, loop box and the platter panel. The left decks have the platter
     // at the mixer's side (right) and the tab column at the left; the right decks mirrored.
     let ly = y0 + info_h + 3.0 + stems_row;
-    p.rect_filled(Rect::from_min_size(pos2(x0, ly), vec2(w, g.lower_h)), 0.0, PANEL);
+    p.fill(Rect::from_min_size(pos2(x0, ly), vec2(w, g.lower_h)), 0.0, PANEL);
     let lo = lay::lower_geo(dk, w, right);
     let o = pos2(x0, ly);
     // Tab column: the pad view's mark and the grid view's.

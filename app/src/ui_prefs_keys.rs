@@ -1,6 +1,7 @@
 //! Preferences: the Keyboard page.
 
 use crate::c_dialog::Dialog;
+use crate::c_draw::Draw;
 use crate::c_prefs::{Key, KEY_HEIGHT};
 use crate::c_button::Button;
 use crate::c_field::TextField;
@@ -465,7 +466,7 @@ pub fn page(app: &mut App, ui: &mut Ui, mode: Mode) {
         });
         // The command list: categories that open, a command per row, its key as a button.
         let area = egui::Rect::from_min_size(it.painter().1 + vec2(20.0, 58.0), vec2(588.0, 520.0));
-        it.ui.painter().rect_filled(area, 0.0, BG);
+        it.ui.painter().fill(area, 0.0, BG);
         let mut shown = vec![];
         let mut cat = "";
         for row in &rows {

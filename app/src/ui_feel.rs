@@ -23,6 +23,7 @@
 //!   callbacks (`shown_pos`), so a playing deck scrolls by the same amount every frame.
 
 use crate::c_button::Buttons;
+use crate::c_draw::Draw;
 use crate::app::App;
 use crate::c_text::Texts;
 use crate::motion::{self, Kind};
@@ -204,7 +205,7 @@ fn paint_swaps(ctx: &egui::Context) {
         }
         let lp = ctx.layer_painter(egui::LayerId::background());
         for (r, c) in s.drain(..) {
-            lp.with_clip_rect(r).rect_filled(r, 0.0, c);
+            lp.with_clip_rect(r).fill(r, 0.0, c);
         }
     });
 }
@@ -261,6 +262,7 @@ pub fn state_amt(id: Id, on: bool) -> f32 {
     motion::toward(id.with("feel_st"), on as u8 as f32, motion::FEEDBACK, motion::HOVER_OUT, Kind::Fade)
 }
 
+#[cfg(test)]
 /// The round CUE (`cue`) or PLAY face of the players, lit / loaded as before, with eased
 /// hover and a press that darkens the face on its own frame.
 pub fn round_face(p: &egui::Painter, c: Pos2, dia: f32, lit: bool, loaded: bool, resp: &Response, cue: bool) {
@@ -273,6 +275,7 @@ pub fn round_face(p: &egui::Painter, c: Pos2, dia: f32, lit: bool, loaded: bool,
     }
 }
 
+#[cfg(test)]
 /// The kit's dark push button (`ui_kit::paint_button`) with eased hover and press.
 pub fn button_face(p: &egui::Painter, r: Rect, resp: &Response) {
     mark(resp.id);
@@ -432,9 +435,9 @@ pub fn readout(ui: &Ui, id: Id, at: Pos2, active: bool, text: impl FnOnce() -> S
     let font = crate::theme::rb_bold(10.0);
     let g = lp.measure(text, font, motion::fade(READOUT_TX.c(), a));
     let r = Rect::from_center_size(pos2(at.x, at.y - 8.0 - 2.0 * (1.0 - a)), vec2(g.size().x + 10.0, 15.0));
-    lp.rect_filled(r.translate(vec2(0.0, 1.0)), 3.0, motion::fade(SHADOW.c(), 0.35 * a));
-    lp.rect_filled(r, 3.0, motion::fade(READOUT_BG.c(), 0.96 * a));
-    lp.rect_stroke(r, 3.0, Stroke::new(1.0_f32, motion::fade(READOUT_EDGE.c(), a)), egui::StrokeKind::Inside);
+    lp.fill(r.translate(vec2(0.0, 1.0)), 3.0, motion::fade(SHADOW.c(), 0.35 * a));
+    lp.fill(r, 3.0, motion::fade(READOUT_BG.c(), 0.96 * a));
+    lp.edge(r, 3.0, 1.0, motion::fade(READOUT_EDGE.c(), a));
     lp.put(pos2(r.center().x - g.size().x / 2.0, r.center().y - g.size().y / 2.0), &g);
 }
 
@@ -539,7 +542,7 @@ pub fn column_guide(ui: &Ui, x: f32, top: f32, bottom: f32, strength: f32) {
         return;
     }
     let lp = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Foreground, Id::new("feel_guide")));
-    lp.rect_filled(Rect::from_min_max(pos2(x - 0.5, top), pos2(x + 0.5, bottom)), 0.0, motion::fade(GUIDE.c(), 0.8 * strength));
+    lp.fill(Rect::from_min_max(pos2(x - 0.5, top), pos2(x + 0.5, bottom)), 0.0, motion::fade(GUIDE.c(), 0.8 * strength));
 }
 
 /// The x of a column-move insertion mark, sliding between column edges.
@@ -580,8 +583,8 @@ pub fn drop_glow(ui: &Ui, id: Id, rect: Rect, over: bool, rounding: f32) -> bool
     if a > 0.0 {
         let lp = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Foreground, Id::new("feel_drop")));
         let r = rect.intersect(ui.clip_rect());
-        lp.rect_filled(r, rounding, motion::fade(DROP_WASH.c(), 0.16 * a));
-        lp.rect_stroke(r, rounding, Stroke::new(1.5_f32, motion::fade(crate::theme::BLUE.c(), a)), egui::StrokeKind::Inside);
+        lp.fill(r, rounding, motion::fade(DROP_WASH.c(), 0.16 * a));
+        lp.edge(r, rounding, 1.5, motion::fade(crate::theme::BLUE.c(), a));
     }
     false
 }
@@ -611,8 +614,8 @@ fn paint_label(ctx: &egui::Context, pp: Pos2, label: &str, a: f32) {
     let font = crate::theme::rb(11.0);
     let g = lp.measure(label.to_string(), font, motion::fade(crate::theme::ON_ACCENT.c(), a));
     let rr = Rect::from_min_size(pp + vec2(12.0, 6.0), vec2(g.size().x + 12.0, 18.0));
-    lp.rect_filled(rr.translate(vec2(0.0, 2.0)).expand(1.0), 4.0, motion::fade(SHADOW.c(), 0.30 * a));
-    lp.rect_filled(rr, 3.0, motion::fade(crate::theme::ROW_SEL.c(), 0.97 * a));
+    lp.fill(rr.translate(vec2(0.0, 2.0)).expand(1.0), 4.0, motion::fade(SHADOW.c(), 0.30 * a));
+    lp.fill(rr, 3.0, motion::fade(crate::theme::ROW_SEL.c(), 0.97 * a));
     lp.put(pos2(rr.min.x + 6.0, rr.center().y - g.size().y / 2.0), &g);
 }
 
@@ -716,7 +719,7 @@ fn paint_veils(ctx: &egui::Context) {
                 return false;
             }
             let a = v.from * (1.0 - motion::ease(p));
-            lp.with_clip_rect(v.rect).rect_filled(v.rect, 0.0, motion::fade(v.col, a));
+            lp.with_clip_rect(v.rect).fill(v.rect, 0.0, motion::fade(v.col, a));
             motion::keep_alive();
             true
         });
@@ -789,7 +792,7 @@ fn kb_input(events: &[egui::Event]) {
 }
 
 fn ring(p: &egui::Painter, r: Rect, a: f32) {
-    p.rect_stroke(r, 3.0, Stroke::new(2.0_f32, motion::fade(FOCUS_RING.c(), 0.9 * a)), egui::StrokeKind::Inside);
+    p.edge(r, 3.0, 2.0, motion::fade(FOCUS_RING.c(), 0.9 * a));
 }
 
 /// The ring on the row that has the main window's keyboard focus: the track list's current
@@ -1028,7 +1031,7 @@ pub fn page_veil(ui: &Ui, key: Id, state: u64, rect: Rect, bg: Color32) {
         return;
     }
     let a = 0.7 * (1.0 - motion::ease(p));
-    ui.painter().with_clip_rect(rect).rect_filled(rect, 0.0, motion::fade(bg, a));
+    ui.painter().with_clip_rect(rect).fill(rect, 0.0, motion::fade(bg, a));
     motion::keep_alive();
 }
 

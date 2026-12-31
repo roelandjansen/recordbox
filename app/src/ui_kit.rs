@@ -8,6 +8,7 @@
 //! 0x1004973cc, `drawLinearSlider` 0x10049701c, `PreferenceToggleAndColorBoxLookAndFeel::
 //! drawToggleButton` 0x10049b314) and its face and sizes (`prefs_font.rs`).
 
+use crate::c_draw::Draw;
 use crate::c_label::Label;
 use crate::c_tip::Tips;
 use crate::theme::*;
@@ -223,7 +224,7 @@ pub fn separator(ui: &mut Ui) {
 pub fn separator_col(ui: &mut Ui, col: Color32) {
     gap(ui, Kind::Sep);
     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
-    ui.painter().rect_filled(Rect::from_min_max(pos2(r.min.x + 20.0, r.min.y), pos2((r.min.x + 608.0).min(r.max.x - 16.0), r.max.y)), 0.0, col);
+    ui.painter().fill(Rect::from_min_max(pos2(r.min.x + 20.0, r.min.y), pos2((r.min.x + 608.0).min(r.max.x - 16.0), r.max.y)), 0.0, col);
     indent(ui, 52.0);
 }
 

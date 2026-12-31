@@ -96,7 +96,7 @@ pub fn menu(app: &mut App, ui: &mut egui::Ui, id: i64) {
                 let size = egui::vec2(tw as f32 * k, th as f32 * k);
                 let area = egui::Rect::from_min_size(egui::pos2(r.center().x - 50.0, r.min.y + 10.0), egui::vec2(100.0, 100.0));
                 let img = egui::Rect::from_center_size(area.center(), size);
-                ui.painter().image(tex.id(), img, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), egui::Color32::WHITE);
+                crate::c_draw::Draw::picture(ui.painter(), tex.id(), img, egui::Color32::WHITE);
             }
             if ui.item("Change Artwork").clicked() {
                 ui.close_menu();

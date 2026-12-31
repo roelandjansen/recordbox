@@ -6,13 +6,14 @@
 //! The capture area on the waveform: `drawDrumCaptureAreaGL` 0x102126b20.
 
 use crate::c_dialog::Dialog;
+use crate::c_draw::Draw;
 use crate::app::*;
 use crate::c_field::TextField;
 use crate::groove::{self, DECKS, ROWS, SLOTS};
 use crate::theme::*;
 use crate::ui_kit as kit;
 use eframe::egui;
-use egui::{pos2, vec2, Pos2, Rect, Stroke, Ui};
+use egui::{pos2, vec2, Pos2, Rect, Ui};
 
 /// The panel's height.
 const PANEL_H: f32 = 53.0;
@@ -67,7 +68,7 @@ fn dropped_on_slots(app: &mut App, ui: &Ui, panel: Rect, deck: usize) {
         }
         let Some(ids) = app.drag.clone() else { continue };
         if crate::ui_feel::drop_glow(ui, egui::Id::new(("feel_tgt", r.min.x as i32, r.min.y as i32)), r, over, 0.0) {
-            ui.painter().rect_stroke(r, 0.0, Stroke::new(2.0_f32, BLUE), egui::StrokeKind::Inside);
+            ui.painter().edge(r, 0.0, 2.0, BLUE);
         }
         if over && ui.input(|i| i.pointer.any_released()) {
             if let Some(id) = ids.first() {

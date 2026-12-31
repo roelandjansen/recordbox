@@ -62,6 +62,7 @@ What works moves to the second list.
 | MIDI setting | With a controller: choose it, LEARN, ADD, DUPLICATE and DELETE a row, type in a cell, sort and pull columns, IMPORT and EXPORT; move and close the window |
 | File managers | Display All Duplicated Files: choose, Delete, merge; Display All Missing Files: Relocate, Auto Relocate, the menu of a row |
 | Information window, Palette | Summary: type a title; a long location with the bar below; reload the tags. Palette: assign a playlist by click and by dragging, drop tracks on it |
+| Stars in the Information window | The page Info: give a track stars, take them away, and the same for several tracks | loose shapes in C |
 | Foot of the window while something runs | Analyse or export: the text, and "Stop Analyzing" or "Stop Exporting" | footer in C |
 | Input methods | Type accents, and Chinese or Japanese if installed, in a search field, on Wayland | fields in C |
 | Files from the file manager | Drop music files on the browser | SDL windows |

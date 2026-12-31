@@ -4,6 +4,7 @@
 //! (beside or under the browser). The logic is in browser_ext.rs.
 
 use crate::c_dialog::Dialog;
+use crate::c_draw::{Draw, Tagged};
 use crate::c_similar;
 use crate::c_bar::Bars;
 use crate::c_label::{Label, Labels};
@@ -18,7 +19,7 @@ use crate::model::*;
 use crate::theme::*;
 use crate::ui_browser::{dropdown, tree_row, TreeIcon};
 use eframe::egui;
-use egui::{pos2, vec2, Align2, Rect, Sense, Stroke, Ui};
+use egui::{pos2, vec2, Align2, Rect, Sense, Ui};
 use std::collections::HashSet;
 
 // ------------------------------------------------------------------------------ right-hand windows
@@ -104,9 +105,9 @@ fn row_edit(ui: &mut Ui, r: Rect, text: &mut String, hint: &str) -> bool {
 /// or clears the tag on the selected tracks; Alt-click filters the list by it.
 pub fn mytag_panel(app: &mut App, ui: &mut Ui, r: Rect) {
     let p = ui.painter().clone();
-    p.rect_filled(r, 0.0, BG2);
+    p.fill(r, 0.0, BG2);
     let inner = Rect::from_min_max(pos2(r.min.x + 3.0, r.min.y + 3.0), pos2(r.max.x, r.max.y));
-    p.rect_filled(inner, 0.0, BG);
+    p.fill(inner, 0.0, BG);
     let body = Rect::from_min_max(pos2(r.min.x + 4.0, r.min.y + 4.0), pos2(r.max.x, r.max.y - 2.0));
     let sel: Vec<i64> = app.list.iter().copied().filter(|t| app.selected.contains(t)).collect();
     let cats: Vec<MyTag> = app.mytags.iter().filter(|t| t.parent == 0).cloned().collect();
@@ -121,7 +122,7 @@ pub fn mytag_panel(app: &mut App, ui: &mut Ui, r: Rect) {
         for c in cats {
             // Category band.
             let (hr, hresp) = ui.allocate_exact_size(vec2(w, 24.0), Sense::click());
-            ui.painter().rect_filled(hr, 0.0, gy(0x191919));
+            ui.painter().fill(hr, 0.0, gy(0x191919));
             let renaming = matches!(&app.dialogs.rename_tag, Some((id, _)) if *id == c.id);
             if renaming {
                 let mut n = app.dialogs.rename_tag.clone().map(|x| x.1).unwrap_or_default();
@@ -170,7 +171,7 @@ pub fn mytag_panel(app: &mut App, ui: &mut Ui, r: Rect) {
                 let mut plus_clicked = false;
                 if last && !adding {
                     let presp = ui.interact(plus, ui.id().with(("mytag_plus", c.id)), Sense::click());
-                    crate::icons_src::add_disc11(ui.painter(), plus.center(), crate::ui_feel::hl(&presp, gy(0x969696), WHITE.c()));
+                    crate::c_draw::plus_small(ui.painter(), plus.center(), crate::ui_feel::hl(&presp, gy(0x969696), WHITE.c()), gy(0x191919));
                     let presp = if app.prefs.tooltips { presp.tip("Create a new My Tag.") } else { presp };
                     plus_clicked = presp.clicked();
                     if plus_clicked {
@@ -198,16 +199,10 @@ pub fn mytag_panel(app: &mut App, ui: &mut Ui, r: Rect) {
                 let filtering = app.filter_tags.contains(&tg.id);
                 let pt = ui.painter();
                 if let Some(c) = crate::ui_feel::hover_fill_if(&resp, !plus_clicked, gy(0x141414)) {
-                    pt.rect_filled(rr, 0.0, c);
+                    pt.fill(rr, 0.0, c);
                 }
-                let bx = Rect::from_min_size(pos2(rr.min.x + 8.0, rr.center().y - 6.0), vec2(12.0, 12.0));
-                pt.rect_filled(bx, 0.0, gy(0x282828));
-                pt.rect_stroke(bx, 0.0, Stroke::new(0.5_f32, gy(0x181818)), egui::StrokeKind::Inside);
-                if on {
-                    crate::icons_src::tick(pt, bx.center(), 12.0, WHITE.c());
-                } else if partial {
-                    pt.rect_filled(Rect::from_center_size(bx.center(), vec2(6.0, 1.5)), 0.0, DIM2);
-                }
+                let tagged = if on { Tagged::All } else if partial { Tagged::Some } else { Tagged::None };
+                crate::c_draw::tag_box(pt, pos2(rr.min.x + 8.0, rr.center().y), tagged);
                 pt.with_clip_rect(Rect::from_min_max(rr.min, pos2(rr.max.x - 24.0, rr.max.y))).write(pos2(rr.min.x + 27.0, rr.center().y + 0.75), Align2::LEFT_CENTER, &tg.name, rb(MYTAG_FONT), if filtering { CUE_ORANGE } else { WHITE.c() });
                 if resp.clicked() && !plus_clicked {
                     if ui.input(|i| i.modifiers.alt) {
@@ -570,8 +565,8 @@ pub fn node_row_extras(app: &mut App, ui: &mut Ui, n: &PlaylistNode, rr: Rect, s
             // (A selected row keeps rekordbox's fixed blue and white text in Light: `ListViewer::findTextColour`.)
             let _sel_dark = crate::theme::dark_scope(sel);
             let col = if busy { BLUE.c() } else { crate::ui_feel::hl(&resp, DIM.c(), WHITE.c()) };
-            ui.painter().rect_filled(br, 0.0, crate::ui_feel::sel_col(resp.id, sel, crate::ui_feel::outside(BG2), ROW_SEL.c()));
-            ui.painter().rect_stroke(br, 0.0, Stroke::new(1.0_f32, col), egui::StrokeKind::Inside);
+            ui.painter().fill(br, 0.0, crate::ui_feel::sel_col(resp.id, sel, crate::ui_feel::outside(BG2), ROW_SEL.c()));
+            ui.painter().edge(br, 0.0, 1.0, col);
             ui.painter().write(br.center(), Align2::CENTER_CENTER, "Start", rb(9.5), col);
             let resp = if tips {
                 resp.tip("Analyzes CUE points of tracks registered to this playlist and generates personal CUE Tendency Information.\nThe more track CUE point tendencies are collected, the more you will be capable of achieving CUE points similar to your CUE points.\nTo add/remove tracks in a playlist, click the button again and update the personal CUE Tendency Information.\nYour personal CUE Tendency information can be reset by pressing the button when there are no tracks registered to the playlist.")
@@ -590,7 +585,7 @@ pub fn node_row_extras(app: &mut App, ui: &mut Ui, n: &PlaylistNode, rr: Rect, s
     if sel && !is_cue && n.kind != NodeKind::Smart {
         let c = pos2(rr.max.x - 10.5, rr.center().y);
         let resp = ui.interact(Rect::from_center_size(c, vec2(14.0, 14.0)), ui.id().with(("node_plus", n.id)), Sense::click());
-        crate::icons_src::plus_disc(ui.painter(), c, crate::ui_feel::hl(&resp, gy(0xA0A0A0), WHITE.c()), ROW_SEL.c());
+        crate::c_draw::plus(ui.painter(), c, crate::ui_feel::hl(&resp, gy(0xA0A0A0), WHITE.c()), ROW_SEL.c());
         let parent = if n.kind == NodeKind::Folder { n.id } else { n.parent };
         dropdown(ui, &resp, "node_plus_menu", |ui| {
             for (label, kind) in [("Create New Playlist", NodeKind::Playlist), ("Create New Intelligent Playlist", NodeKind::Smart), ("Create New Folder", NodeKind::Folder)] {
@@ -665,7 +660,7 @@ pub fn column_view(app: &mut App, ui: &mut Ui, drop: &mut Vec<(Rect, i64)>) {
         for (ci, (parent, chosen)) in cols.iter().enumerate() {
             let cr = Rect::from_min_size(pos2(full.min.x + ci as f32 * CV_COL_W, full.min.y), vec2(CV_COL_W, full.height()));
             if ci > 0 {
-                ui.painter().rect_filled(Rect::from_min_max(cr.min, pos2(cr.min.x + 1.0, cr.max.y)), 0.0, BG);
+                ui.painter().fill(Rect::from_min_max(cr.min, pos2(cr.min.x + 1.0, cr.max.y)), 0.0, BG);
             }
             let mut cui = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_max(pos2(cr.min.x + 1.0, cr.min.y), cr.max)).id_salt(("cv_col", ci)));
             cui.set_clip_rect(cr.intersect(ui.clip_rect()));
@@ -852,11 +847,11 @@ fn swap_state(app: &mut App, s: &mut SubState) {
 pub fn sub_browser(app: &mut App, ui: &mut Ui, r: Rect, drop: &mut Vec<(Rect, i64)>) {
     let below = app.prefs.bx.sub_horizontal;
     let p = ui.painter().with_clip_rect(r.intersect(ui.clip_rect()));
-    p.rect_filled(r, 0.0, BG);
+    p.fill(r, 0.0, BG);
     let tree_right = r.min.x + if below { 259.0 } else { 267.5 };
     let pane = Rect::from_min_max(r.min, pos2(tree_right.min(r.max.x), r.max.y));
-    p.rect_filled(pane, 0.0, BG2);
-    p.rect_filled(Rect::from_min_max(pos2(tree_right, r.min.y), pos2(tree_right + 5.0, r.max.y)), 0.0, BG1);
+    p.fill(pane, 0.0, BG2);
+    p.fill(Rect::from_min_max(pos2(tree_right, r.min.y), pos2(tree_right + 5.0, r.max.y)), 0.0, BG1);
     if ui.input(|i| i.pointer.primary_pressed()) {
         if let Some(pp) = ui.input(|i| i.pointer.interact_pos()) {
             if r.contains(pp) {

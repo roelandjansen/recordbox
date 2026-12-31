@@ -3,6 +3,7 @@
 //! Matching, Related Tracks lists, the Playlist Palette and the iTunes / rekordbox xml sources.
 
 use crate::c_dialog::Dialog;
+use crate::c_draw::Draw;
 use crate::c_slider::Slider;
 use crate::c_bar::Bars;
 use crate::c_label::{Label, Labels};
@@ -18,23 +19,9 @@ use crate::library_ext::*;
 use crate::model::*;
 use crate::theme::*;
 use crate::ui_browser::{list_font, tree_row, TreeIcon};
-use crate::ui_player::star;
 use eframe::egui;
-use egui::{pos2, vec2, Align2, Color32, FontId, Rect, Sense, Stroke, Ui};
+use egui::{pos2, vec2, Align2, Color32, FontId, Rect, Sense, Ui};
 use std::collections::HashSet;
-
-// ------------------------------------------------------------------------------------ icons
-
-fn icon_tag_list(p: &egui::Painter, c: egui::Pos2, col: Color32) {
-    // A list sheet with a tick over its corner (the original's tag list glyph, 13 pt).
-    let b = Rect::from_min_size(c + vec2(-6.0, -6.0), vec2(9.0, 10.0));
-    p.rect_filled(b, 0.0, col);
-    for k in 0..3 {
-        let y = b.top() + 2.5 + k as f32 * 2.2;
-        p.line_segment([pos2(b.left() + 1.8, y), pos2(b.right() - 1.8, y)], Stroke::new(1.0_f32, gy(0x000000)));
-    }
-    p.add(egui::Shape::line(vec![c + vec2(-1.5, 2.0), c + vec2(1.2, 5.0), c + vec2(6.5, -1.0)], Stroke::new(1.8_f32, col)));
-}
 
 // ------------------------------------------------------------------------------------ cells
 /// The text a column shows for a track (None: the column is drawn, not written).
@@ -149,9 +136,9 @@ pub fn column_checklist(app: &mut App, ui: &mut Ui) {
 pub fn inline_editor(app: &mut App, ui: &mut Ui, r: Rect) {
     let Some(mut ed) = app.ext.edit.take() else { return };
     let font = list_font(app);
-    ui.painter().rect_filled(r, 0.0, BG);
+    ui.painter().fill(r, 0.0, BG);
     let te = ui.put(r.shrink2(vec2(0.5, 0.0)), TextField::new(&mut ed.text).font(font).margin(egui::Margin::symmetric(4, 0)).vertical_align(egui::Align::Center));
-    ui.painter().rect_stroke(r, 0.0, Stroke::new(1.0_f32, BLUE), egui::StrokeKind::Inside);
+    ui.painter().edge(r, 0.0, 1.0, BLUE);
     app.ext.edit_drawn = true;
     if !ed.focused {
         te.request_focus();
@@ -183,14 +170,10 @@ pub fn color_picker(app: &mut App, ctx: &egui::Context) {
             for i in (1..=8u8).chain([0u8]) {
                 let (rr, resp) = ui.allocate_exact_size(vec2(118.0, 17.0), Sense::click());
                 if let Some(c) = if cur == i { Some(crate::ui_feel::hl(&resp, BTN, ROW_SEL)) } else { crate::ui_feel::hover_fill(&resp, ROW_SEL) } {
-                    ui.painter().rect_filled(rr, 2.0, c);
+                    ui.painter().fill(rr, 2.0, c);
                 }
                 let chip = Rect::from_center_size(pos2(rr.min.x + 12.0, rr.center().y), vec2(14.0, 9.0));
-                if i == 0 {
-                    ui.painter().rect_stroke(chip, 1.0, Stroke::new(1.0_f32, DIM), egui::StrokeKind::Inside);
-                } else {
-                    ui.painter().rect_filled(chip, 1.0, label_color(i));
-                }
+                crate::c_draw::color(ui.painter(), chip, (i > 0).then(|| label_color(i)), DIM.c());
                 ui.painter().write(pos2(rr.min.x + 26.0, rr.center().y), Align2::LEFT_CENTER, COLOR_NAMES[i as usize], FontId::proportional(11.5), TEXT.c());
                 if resp.clicked() {
                     chosen = Some(i);
@@ -828,7 +811,7 @@ pub fn node_matches(app: &App, id: i64, q: &str, depth: usize) -> bool {
 pub fn tree_search_field(app: &mut App, ui: &mut Ui) {
     let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 21.0), Sense::hover());
     let fr = Rect::from_min_max(pos2(row.min.x + 2.0, row.min.y + 1.0), pos2(row.max.x - 2.0, row.max.y - 2.0));
-    ui.painter().rect_filled(fr, 0.0, BG);
+    ui.painter().fill(fr, 0.0, BG);
     let mut s = app.ext.tree_search.clone();
     let te = ui.put(Rect::from_min_max(pos2(fr.min.x + 4.0, fr.min.y), pos2(fr.max.x - 16.0, fr.max.y)), TextField::new(&mut s).frame(false).hint_text("Search").hint_look(DIM.c(), None).vertical_align(egui::Align::Center).font(FontId::proportional(11.5)));
     if te.changed() {
@@ -841,7 +824,7 @@ pub fn tree_search_field(app: &mut App, ui: &mut Ui) {
     }
     let xr = Rect::from_center_size(pos2(fr.max.x - 8.0, fr.center().y), vec2(12.0, 12.0));
     let x = ui.interact(xr, ui.id().with("tree_search_clear"), Sense::click());
-    crate::icons::cross(ui.painter(), xr.shrink(3.0), crate::ui_feel::hl(&x, DIM2.c(), WHITE.c()), 1.2);
+    crate::c_draw::cross(ui.painter(), xr.shrink(3.0), 1.2, crate::ui_feel::hl(&x, DIM2.c(), WHITE.c()));
     if x.clicked() {
         app.ext.tree_search.clear();
     }
@@ -856,8 +839,8 @@ pub fn tree_top_rows(app: &mut App, ui: &mut Ui, drop: &mut Vec<(Rect, i64)>) {
     {
         // The tag-list glyph over the note placeholder.
         let ir = Rect::from_min_size(pos2(r.rect.min.x + 4.0 + 15.0 - 1.0, r.rect.min.y), vec2(14.0, 15.0));
-        ui.painter().rect_filled(ir, 0.0, if app.view == View::TagList { ROW_SEL.c() } else { crate::ui_feel::hl(&r, BG2.c(), gy(0x262626)) });
-        icon_tag_list(ui.painter(), ir.center() + vec2(0.0, 0.5), DIM2.c());
+        ui.painter().fill(ir, 0.0, if app.view == View::TagList { ROW_SEL.c() } else { crate::ui_feel::hl(&r, BG2.c(), gy(0x262626)) });
+        crate::c_draw::tag_list(ui.painter(), ir.center() + vec2(0.0, 0.5), DIM2.c(), gy(0x000000));
     }
     drop.push((r.rect, -1));
     if r.clicked() {
@@ -1232,7 +1215,7 @@ pub fn source_tree(app: &mut App, ui: &mut Ui, kind: u8) {
     // Reload button at the right end of the heading.
     let rr = Rect::from_center_size(pos2(head.rect.max.x - 12.0, head.rect.center().y), vec2(16.0, 16.0));
     let rb = ui.interact(rr, ui.id().with(("src_reload", kind)), Sense::click());
-    crate::icons::sync(ui.painter(), rr.shrink(1.0), crate::ui_feel::hl(&rb, DIM2.c(), WHITE.c()));
+    crate::c_draw::again(ui.painter(), rr.shrink(1.0), crate::ui_feel::hl(&rb, DIM2.c(), WHITE.c()));
     let rb = if app.prefs.tooltips { rb.tip(if kind == SRC_ITUNES { "Reload:\nReload iTunes library." } else { "Reload" }) } else { rb };
     if rb.clicked() {
         app.source_reload(kind);
@@ -1634,7 +1617,7 @@ pub fn info_panel(app: &mut App, ui: &mut Ui, r: Rect) {
         };
         let content_w = summary.width(ui).max(body.width());
         // The horizontal scroll bar's black track: 12 pt along the body's foot (reference 13).
-        bui.painter().rect_filled(Rect::from_min_max(pos2(body.min.x, body.max.y - 12.0), body.max), 0.0, gy(0x000000));
+        bui.painter().fill(Rect::from_min_max(pos2(body.min.x, body.max.y - 12.0), body.max), 0.0, gy(0x000000));
         egui::ScrollArea::horizontal().id_salt("info_summary_h").auto_shrink([false, false]).scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible).show(&mut bui, |ui| {
             let (cr, _) = ui.allocate_exact_size(vec2(content_w, ui.available_height()), Sense::hover());
             if let Some(n) = summary.show(ui, cr) {
@@ -1688,21 +1671,13 @@ pub fn info_panel(app: &mut App, ui: &mut Ui, r: Rect) {
                     // Rating
                     ui.put_text(Label::new("Rating").size(11.0).color(DIM2));
                     let rating = common_of(app, &ids, |t| t.rating);
-                    let (sr, sresp) = ui.allocate_exact_size(vec2(5.0 * 15.5 + 4.0, 16.0), Sense::click());
-                    for s in 1..=5u8 {
-                        let on = rating.map(|r| r >= s).unwrap_or(false);
-                        star(ui.painter(), pos2(sr.min.x + 8.0 + (s - 1) as f32 * 15.5, sr.center().y), 6.4, if on { WHITE.c() } else { DIM.c() }, on);
-                    }
-                    if sresp.clicked() {
-                        if let Some(pp) = sresp.interact_pointer_pos() {
-                            let s = (((pp.x - sr.min.x) / 15.5).floor() as i32 + 1).clamp(1, 5) as u8;
-                            let v = if rating == Some(s) { 0 } else { s };
-                            for id in &ids {
-                                if let Some(t) = app.track_mut(*id) {
-                                    t.rating = v;
-                                }
-                                app.save_track(*id);
+                    if let Some(s) = crate::c_filter::stars(ui, rating.unwrap_or(0)) {
+                        let v = if rating == Some(s) { 0 } else { s };
+                        for id in &ids {
+                            if let Some(t) = app.track_mut(*id) {
+                                t.rating = v;
                             }
+                            app.save_track(*id);
                         }
                     }
                     ui.end_row();
@@ -1713,13 +1688,9 @@ pub fn info_panel(app: &mut App, ui: &mut Ui, r: Rect) {
                         ui.spacing_mut().item_spacing.x = 2.0;
                         for i in (1..=8u8).chain([0u8]) {
                             let (cr, cresp) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::click());
-                            if i == 0 {
-                                ui.painter().rect_stroke(cr.shrink(2.0), 1.0, Stroke::new(1.0_f32, DIM), egui::StrokeKind::Inside);
-                            } else {
-                                ui.painter().rect_filled(cr.shrink(2.0), 1.0, label_color(i));
-                            }
+                            crate::c_draw::color(ui.painter(), cr.shrink(2.0), (i > 0).then(|| label_color(i)), DIM.c());
                             if color == Some(i) && i > 0 {
-                                ui.painter().rect_stroke(cr, 2.0, Stroke::new(1.2_f32, WHITE), egui::StrokeKind::Inside);
+                                ui.painter().edge(cr, 2.0, 1.2, WHITE);
                             }
                             if cresp.tip(COLOR_NAMES[i as usize]).clicked() {
                                 for id in &ids {
@@ -1762,12 +1733,12 @@ pub fn info_panel(app: &mut App, ui: &mut Ui, r: Rect) {
             _ => {
                 let size = (ui.available_width() - 4.0).min(250.0);
                 let (ar, _) = ui.allocate_exact_size(vec2(size, size), Sense::hover());
-                ui.painter().rect_filled(ar, 0.0, BG);
+                ui.painter().fill(ar, 0.0, BG);
                 match artwork_large(app, &art) {
                     Some(tex) => {
                         let ts = tex.size_vec2();
                         let scale = (ar.width() / ts.x).min(ar.height() / ts.y);
-                        ui.painter().image(tex.id(), Rect::from_center_size(ar.center(), ts * scale), Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
+                        ui.painter().picture(tex.id(), Rect::from_center_size(ar.center(), ts * scale), Color32::WHITE);
                     }
                     None => {
                         ui.painter().write(ar.center(), Align2::CENTER_CENTER, if art.is_empty() { "No Artwork" } else { "Artwork File Not Found" }, FontId::proportional(11.5), DIM.c());
