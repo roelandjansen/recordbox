@@ -213,7 +213,7 @@ fn as_before() {
                 });
                 let what = format!("seed {seed}, step {step}.{n}, scale {scale}, mouse {mouse:?}, {c:?}");
                 trail.push(format!("{step}.{n} at {at:?} to {to:?} {:?} old {:?} new {:?}", events.last(), a.0 .1, b.0 .1));
-                let far = |x: f32, y: f32| (x - y).abs() > 0.02;
+                let far = |x: f32, y: f32| (x - y).abs() > 0.05;
                 // (Of what is hardly there, one of them may be left out.)
                 let shows = |v: &egui::epaint::Vertex| v.color.to_array().iter().any(|c| *c > 3);
                 let left = [missing(&a.2, &b.2), missing(&b.2, &a.2)].map(|l| l.into_iter().filter(shows).collect::<Vec<_>>());

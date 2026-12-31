@@ -17,7 +17,7 @@
 static float eased(float t)
 {
 	t = fminf(fmaxf(t, 0), 1);
-	return t * t * (3 - 2 * t);
+	return 3 * t * t - 2 * t * t * t;
 }
 
 // How much of what is left of the way goes in this picture.
@@ -26,11 +26,10 @@ static float part_of_way(const struct area *a, double now, float passed)
 	if (a->ends <= a->starts)
 		return 1;
 
-	const double before = (now - (double)passed - a->starts) / (a->ends - a->starts);
-	const double after = (now - a->starts) / (a->ends - a->starts);
-	const float done = eased((float)before);
+	const float whole = (float)(a->ends - a->starts);
+	const float done = eased((float)(now - (double)passed - a->starts) / whole);
 
-	return done >= 1 ? 1 : (eased((float)after) - done) / (1 - done);
+	return done >= 1 ? 1 : (eased((float)(now - a->starts) / whole) - done) / (1 - done);
 }
 
 static bool roll(struct area *a, float passed)
