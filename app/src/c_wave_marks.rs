@@ -7,7 +7,7 @@ use crate::c_controls::{Area, Point};
 use crate::c_panel::{show_in, Pictures, RawPanel};
 use crate::pads::PadMode;
 use crate::ui_perf_layouts as lay;
-use eframe::egui::{self, pos2, Pos2, Rect, Ui};
+use egui::{self, pos2, Pos2, Rect, Ui};
 
 #[cfg(test)]
 mod old;
@@ -189,7 +189,7 @@ fn show_dragged(ui: &Ui, mouse: Pos2, what: Dragged) {
 mod tests {
     use super::*;
     use crate::c_deck_side::tests::{compare, compare_in};
-    use eframe::egui::{vec2, Vec2};
+    use egui::{vec2, Vec2};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 

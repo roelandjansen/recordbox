@@ -7,8 +7,8 @@ use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::c_tip::Tips;
 use crate::recorder as rec;
 #[cfg(test)]
-use eframe::egui::Color32;
-use eframe::egui::{Rect, Ui};
+use egui::Color32;
+use egui::{Rect, Ui};
 
 const SOURCE: u32 = 1;
 
@@ -100,7 +100,7 @@ mod tests {
     use crate::c_text::Texts;
     use crate::theme::{caps, gy, rb, BG2, WHITE};
     use crate::ui_feel::{hl, hot_col};
-    use eframe::egui::{self, pos2, vec2, Align2, Context, Event, Modifiers, PointerButton, Pos2, RawInput, Sense, Stroke, ViewportId, ViewportInfo};
+    use egui::{self, pos2, vec2, Align2, Context, Event, Modifiers, PointerButton, Pos2, RawInput, Sense, Stroke, ViewportId, ViewportInfo};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 

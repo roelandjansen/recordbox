@@ -9,7 +9,6 @@
 //! (`checks/ui-compare/light-2026-11-28/colour-inventory.tsv` has every site). Colours rekordbox
 //! keeps in both appearances (waveforms, hot cues, the accent blue, selection) are `fixed`.
 
-use eframe::egui;
 use egui::Color32;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
@@ -205,7 +204,7 @@ pub fn gy(v: u32) -> Color32 {
 #[allow(dead_code)]
 mod list {
     use super::{hex, tc, Tc};
-    use eframe::egui::Color32;
+    use egui::Color32;
     include!(concat!(env!("OUT_DIR"), "/theme_list.rs"));
 }
 pub use list::*;

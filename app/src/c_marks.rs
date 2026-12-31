@@ -4,8 +4,8 @@
 use crate::c_controls::{area, Area};
 use crate::c_controls::{with_mesh, Paint, Point};
 #[cfg(test)]
-use eframe::egui::Rect;
-use eframe::egui::{Color32, Painter, Pos2, Shape};
+use egui::Rect;
+use egui::{Color32, Painter, Pos2, Shape};
 
 #[repr(C)]
 struct Knob {
@@ -97,7 +97,7 @@ pub fn related(p: &Painter, r: Rect, color: Color32, back: Color32) {
 mod tests {
     use super::*;
     use crate::c_button::tests::shapes;
-    use eframe::egui::{self, pos2, vec2, Context, Stroke, ViewportId, ViewportInfo};
+    use egui::{self, pos2, vec2, Context, Stroke, ViewportId, ViewportInfo};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 

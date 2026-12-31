@@ -1,6 +1,6 @@
 //! The icons of the tiles beside the browser as they were drawn before c/ui/icons.h, for its tests.
 
-use eframe::egui::{self, vec2, Color32, Painter, Pos2, Rect, Shape, Stroke};
+use egui::{self, vec2, Color32, Painter, Pos2, Rect, Shape, Stroke};
 
 struct T {
     o: Pos2,

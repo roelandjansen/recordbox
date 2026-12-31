@@ -4,7 +4,7 @@ use super::{ListTitle, ART_PART, FOLDERS, SCOPE, TARGET, TRAFFIC};
 use crate::c_text::Texts;
 use crate::theme::*;
 use crate::ui_feel::hl;
-use eframe::egui::{pos2, vec2, Align2, Color32, CornerRadius, Painter, Rect, Sense, Shape, Stroke, StrokeKind, Ui};
+use egui::{pos2, vec2, Align2, Color32, CornerRadius, Painter, Rect, Sense, Shape, Stroke, StrokeKind, Ui};
 
 pub struct Places {
     pub title_w: f32,

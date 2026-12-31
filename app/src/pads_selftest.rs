@@ -15,7 +15,6 @@
 use crate::app::*;
 use crate::model::*;
 use crate::pads::*;
-use eframe::egui;
 use egui::{pos2, vec2, Pos2, Rect};
 
 fn mode_named(s: &str) -> Option<PadMode> {

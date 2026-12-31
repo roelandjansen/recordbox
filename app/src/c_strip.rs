@@ -9,7 +9,7 @@ use crate::c_menu::RightMenu;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::model::{Cue, CueKind};
 use crate::ui_browser::dropdown;
-use eframe::egui::{Color32, Id, Rect, Ui};
+use egui::{Color32, Id, Rect, Ui};
 
 pub const CUE_LOOP: u8 = 0;
 pub const GRID: u8 = 1;
@@ -189,7 +189,7 @@ pub(crate) mod tests {
     use crate::theme::*;
     use crate::ui_feel::{hl, hover_rect};
     use crate::ui_player::{button, icon_button, press_fired, seg_button, sx};
-    use eframe::egui::{self, pos2, vec2, Align2, Context, Event, FontId, Key, Modifiers, PointerButton, Pos2, RawInput, Response, Sense, Stroke, ViewportId, ViewportInfo};
+    use egui::{self, pos2, vec2, Align2, Context, Event, FontId, Key, Modifiers, PointerButton, Pos2, RawInput, Response, Sense, Stroke, ViewportId, ViewportInfo};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
     use std::cell::RefCell;

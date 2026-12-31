@@ -2,7 +2,7 @@
 
 use crate::c_controls::Area;
 use crate::c_panel::{show_in, Pictures, RawPanel};
-use eframe::egui::{vec2, Response, Sense, Ui};
+use egui::{vec2, Response, Sense, Ui};
 
 #[cfg(test)]
 mod old;
@@ -111,7 +111,7 @@ pub(crate) fn column_row(ui: &mut Ui, name: &str, sign: TreeIcon, count: Option<
 mod tests {
     use super::*;
     use crate::c_deck_side::tests::compare_in;
-    use eframe::egui::{Rect, UiBuilder, Vec2};
+    use egui::{Rect, UiBuilder, Vec2};
     use rand::rngs::StdRng;
     use rand::Rng;
     use TreeIcon::*;
@@ -138,7 +138,7 @@ mod tests {
             let mut ui = ui.new_child(UiBuilder::new().max_rect(r));
             ui.spacing_mut().item_spacing = Vec2::ZERO;
             // (So that there is always something to see.)
-            ui.painter().rect_filled(r, 0.0, eframe::egui::Color32::from_rgb(9, 9, 9));
+            ui.painter().rect_filled(r, 0.0, egui::Color32::from_rgb(9, 9, 9));
             rows.iter().enumerate().filter(|(_, row)| show(row, &mut ui).clicked()).map(|(n, _)| n).collect()
         }
         let mut pressed = 0;

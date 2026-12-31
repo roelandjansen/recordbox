@@ -8,7 +8,6 @@ use crate::c_field::TextField;
 use crate::c_menu::Items;
 use crate::prefs_rb::Mode;
 use crate::theme::*;
-use eframe::egui;
 use egui::{vec2, Rect, Ui};
 
 // ------------------------------------------------------------------ Keyboard

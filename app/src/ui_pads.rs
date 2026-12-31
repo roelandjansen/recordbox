@@ -25,7 +25,6 @@ use crate::c_menu::Items;
 use crate::app::*;
 use crate::pads::*;
 use crate::theme::*;
-use eframe::egui;
 use egui::{pos2, vec2, Rect, Ui};
 
 /// How wide the place of the scroll bar is.

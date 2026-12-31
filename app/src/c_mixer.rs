@@ -8,7 +8,7 @@ use crate::deck::{again_db, again_pos};
 use crate::player_ext::{MixStrip, GAIN_RANGE_DB};
 use crate::ui_feel as feel;
 use crate::ui_perf_layouts::Dk;
-use eframe::egui::{pos2, Rect, Ui};
+use egui::{pos2, Rect, Ui};
 
 const DECKS: usize = 4;
 const KNOBS: usize = 3;
@@ -260,7 +260,7 @@ mod tests {
     use crate::ui_perf::knob;
     use crate::ui_perf_layouts::{arial, arial_b};
     use crate::ui_player::lighten;
-    use eframe::egui::{self, vec2, Align2, Color32, Pos2, Sense, Vec2};
+    use egui::{self, vec2, Align2, Color32, Pos2, Sense, Vec2};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 

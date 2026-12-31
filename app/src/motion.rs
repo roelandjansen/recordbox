@@ -16,7 +16,6 @@
 //! `--screenshot` runs: Full unless `PREPDECK_SHOT_MOTION=off|reduced|full` says otherwise,
 //! and every value snaps to its target from five frames before the picture (`settle`).
 
-use eframe::egui;
 use egui::{Color32, Id, Rgba};
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU8, Ordering::Relaxed};
@@ -238,7 +237,7 @@ fn step_clock(s: &mut Store, now: f64, stable_dt: f32) {
 static LAST_CPU_US: AtomicU32 = AtomicU32::new(0);
 
 /// main.rs, first thing in `update`: how long the last frame took on the CPU, not counting the wait
-/// for the display (eframe's `cpu_usage`: our update, tessellation and painting).
+/// for the display (our update, tessellation and painting).
 pub fn frame_cpu(secs: Option<f32>) {
     LAST_CPU_US.store(secs.map_or(0, |s| (s * 1e6) as u32), Relaxed);
 }

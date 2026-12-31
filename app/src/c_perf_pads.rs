@@ -8,7 +8,7 @@ use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::model::{Cue, CueKind};
 use crate::pads::PadMode;
 use crate::theme::{hex, hotcue_color, label_color};
-use eframe::egui::{Color32, Rect, Response, Ui};
+use egui::{Color32, Rect, Response, Ui};
 
 const PADS: usize = 16;
 const MEMORY_PADS: usize = 32;
@@ -216,7 +216,7 @@ pub(crate) mod tests {
     use crate::theme::*;
     use crate::ui_feel::{hl, hl_if, press_if};
     use crate::ui_player::press_fired;
-    use eframe::egui::{self, pos2, vec2, Align2, FontId, Painter, Sense, Stroke, Vec2};
+    use egui::{self, pos2, vec2, Align2, FontId, Painter, Sense, Stroke, Vec2};
     use rand::rngs::StdRng;
     use rand::Rng;
 

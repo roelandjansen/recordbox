@@ -8,7 +8,7 @@ use crate::c_loops::{Loops, RawLoops};
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::theme::WHITE;
 use crate::ui_player2::grid_repeat;
-use eframe::egui::{self, pos2, vec2, FontId, Rect, Ui};
+use egui::{self, pos2, vec2, FontId, Rect, Ui};
 
 // The controls.
 const GRID_LEFT: u32 = 1;
@@ -186,7 +186,7 @@ mod tests {
     use crate::c_text::Texts;
     use crate::theme::*;
     use crate::ui_player::{button, lighten, seg_button};
-    use eframe::egui::{Align2, Color32, Context, Event, Key, Modifiers, Painter, PointerButton, Pos2, RawInput, Response, Sense, ViewportId, ViewportInfo};
+    use egui::{Align2, Color32, Context, Event, Key, Modifiers, Painter, PointerButton, Pos2, RawInput, Response, Sense, ViewportId, ViewportInfo};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
     use std::cell::Cell;

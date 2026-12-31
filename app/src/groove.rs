@@ -26,7 +26,6 @@ use crate::audio::{ClipReader, Decoded};
 use crate::model::Beat;
 mod capture;
 use capture::{Capture, CaptureWait};
-use eframe::egui;
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};

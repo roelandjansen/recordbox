@@ -6,7 +6,7 @@ use crate::c_controls::{Area, Point};
 use crate::c_overview::Cue;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::edit_model::Selection;
-use eframe::egui::{pos2, Color32, Pos2, Rect, TextureId, Ui, Vec2};
+use egui::{pos2, Color32, Pos2, Rect, TextureId, Ui, Vec2};
 
 #[cfg(test)]
 mod old;
@@ -415,8 +415,8 @@ pub fn browser(ui: &Ui, r: Rect, end: f32, open: bool, tips: bool) -> Controls {
 
 /// Letters over the rest, left of `right`; `at` is their left top. `dragged`: what the mouse carries.
 pub fn note(ui: &Ui, at: Pos2, right: f32, dragged: bool, s: &str) {
-    let over = eframe::egui::LayerId::new(eframe::egui::Order::Tooltip, eframe::egui::Id::new(("edit_note", dragged)));
-    let mut ui = Ui::new(ui.ctx().clone(), over.id, eframe::egui::UiBuilder::new().layer_id(over).max_rect(ui.ctx().screen_rect()));
+    let over = egui::LayerId::new(egui::Order::Tooltip, egui::Id::new(("edit_note", dragged)));
+    let mut ui = Ui::new(ui.ctx().clone(), over.id, egui::UiBuilder::new().layer_id(over).max_rect(ui.ctx().screen_rect()));
     ui.set_clip_rect(ui.ctx().screen_rect());
     show_in(&ui, over.id, ui.max_rect(), &Pictures::default(), |p, _| unsafe { edit_note_show(p, Point { x: at.x, y: at.y }, right, dragged, s.into()) });
 }
@@ -513,7 +513,7 @@ impl Zoom {
 mod tests {
     use super::*;
     use crate::c_deck_side::tests::compare_in;
-    use eframe::egui::vec2;
+    use egui::vec2;
     use rand::rngs::StdRng;
     use rand::Rng;
 

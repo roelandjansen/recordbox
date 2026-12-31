@@ -7,7 +7,7 @@ use crate::c_text::Texts;
 use crate::theme::*;
 use crate::ui_kit as kit;
 use crate::ui_player::{lighten, press_fired};
-use eframe::egui::{vec2, Align2, Color32, FontId, Painter, Pos2, Sense, Stroke, StrokeKind};
+use egui::{vec2, Align2, Color32, FontId, Painter, Pos2, Sense, Stroke, StrokeKind};
 
 const PANEL: Tc = tc(0x1E1E1E, 0xF0F0F0);
 const BTN_FILL: Tc = gr(0x323232);

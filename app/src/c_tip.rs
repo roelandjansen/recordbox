@@ -3,7 +3,7 @@
 
 use crate::c_controls::{self, Area, Point};
 use crate::c_text::{Line, Texts};
-use eframe::egui::{self, pos2, vec2, Align2, Context, Id, LayerId, Order, Response, Sense, TextStyle, Ui, UiKind, Vec2, ViewportId, WidgetInfo, WidgetType};
+use egui::{self, pos2, vec2, Align2, Context, Id, LayerId, Order, Response, Sense, TextStyle, Ui, UiKind, Vec2, ViewportId, WidgetInfo, WidgetType};
 use std::collections::HashMap;
 
 const MAX: usize = 64;

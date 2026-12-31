@@ -1,7 +1,6 @@
 //! The recordbox logo: one SVG asset (mark + wordmark in a single colour, `assets/brand/`),
 //! drawn wherever the app shows its name as a logo, and the mark as the app icon.
 
-use eframe::egui;
 use egui::{Color32, Ui};
 
 /// Mark and wordmark, `fill="currentColor"`: the colour is set when drawing.
@@ -50,7 +49,6 @@ pub fn app_icon(dark: bool) -> Option<egui::IconData> {
 
 #[cfg(test)]
 mod tests {
-    use eframe::egui;
 
     #[test]
     fn logo_and_icon_render() {

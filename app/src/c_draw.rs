@@ -1,7 +1,7 @@
 //! Loose shapes and the small signs of the browser, drawn by the C library (c/ui/paint.h, c/ui/signs.h).
 
 use crate::c_controls::{area, with_mesh, Area, Paint, Point};
-use eframe::egui::{Color32, Painter, Pos2, Rect, Shape, TextureId, Ui};
+use egui::{Color32, Painter, Pos2, Rect, Shape, TextureId, Ui};
 
 extern "C" {
     fn paint_rect(p: *const Paint, r: Area, radius: f32, fill: Color32);
@@ -144,7 +144,7 @@ mod tests {
     use crate::c_deck_side::tests::compare;
     use crate::theme::*;
     use crate::{icons, icons_src as src};
-    use eframe::egui::{pos2, vec2, StrokeKind, Stroke, Ui};
+    use egui::{pos2, vec2, StrokeKind, Stroke, Ui};
     use rand::Rng;
 
     const SIZE: f32 = 40.0;

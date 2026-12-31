@@ -8,7 +8,6 @@
 
 use crate::app::*;
 use crate::prefs_rb::{self as rb, Mode};
-use eframe::egui;
 
 #[derive(Clone, Debug)]
 enum Step {

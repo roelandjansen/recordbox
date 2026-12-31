@@ -7,7 +7,6 @@
 
 use crate::app::*;
 use crate::automix::State;
-use eframe::egui;
 use egui::Pos2;
 
 fn mode() -> String {

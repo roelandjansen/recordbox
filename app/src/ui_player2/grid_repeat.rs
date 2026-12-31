@@ -1,6 +1,6 @@
 //! The grid panel repeats while the primary button is down. egui releases
 //! the click candidate after 0.8 s, before the first repeat at 1 s.
-use eframe::egui::{Response, Ui};
+use egui::{Response, Ui};
 use std::time::Duration;
 
 #[derive(Clone, Copy, Default)]
@@ -60,7 +60,7 @@ pub(crate) fn steps(ui: &Ui, resp: &Response) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use eframe::egui::{self, pos2, Event, PointerButton};
+    use egui::{self, pos2, Event, PointerButton};
 
     #[test]
     fn repeats_after_one_second_and_releases_only_over_the_original_button() {

@@ -15,7 +15,7 @@ use crate::app::App;
 use crate::model::{key_name, Track};
 use crate::theme::*;
 use crate::ui_kit as kit;
-use eframe::egui::Ui;
+use egui::Ui;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};

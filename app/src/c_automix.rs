@@ -3,7 +3,7 @@
 
 use crate::c_controls::Area;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
-use eframe::egui::{Rect, Ui};
+use egui::{Rect, Ui};
 
 #[cfg(test)]
 mod old;
@@ -46,7 +46,7 @@ pub fn head(ui: &Ui, r: Rect, m: &Head) -> (u32, Controls) {
 mod tests {
     use super::*;
     use crate::c_deck_side::tests::compare_in;
-    use eframe::egui::vec2;
+    use egui::vec2;
     use rand::rngs::StdRng;
     use rand::Rng;
 

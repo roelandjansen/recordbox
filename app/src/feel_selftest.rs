@@ -16,7 +16,6 @@
 
 use crate::app::App;
 use crate::motion;
-use eframe::egui;
 use egui::{pos2, Pos2};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 use std::sync::Mutex;
@@ -38,7 +37,7 @@ struct Strip {
 struct Stats {
     last: Option<std::time::Instant>,
     intervals: Vec<f32>,
-    /// Per interval: the previous frame's CPU time (eframe's, without the swap).
+    /// Per interval: the previous frame's CPU time (without showing it).
     cpu: Vec<f32>,
     /// Per frame while a deck plays: (drawn position step, real position step) in seconds.
     steps: Vec<(f64, f64)>,
@@ -207,7 +206,7 @@ fn report_stats(app: &App) {
         let mut w = wait.clone();
         w.sort_by(|a, b| a.partial_cmp(b).unwrap());
         let pct = |v: &Vec<f32>, q: usize| v[(v.len() * q / 100).min(v.len() - 1)];
-        eprintln!("bench: frame CPU (eframe, no swap) median {:.2} ms p95 {:.2} max {:.2}; outside it (swap + event loop) median {:.2} p5 {:.2} p95 {:.2}", pct(&c, 50), pct(&c, 95), c[c.len() - 1], pct(&w, 50), pct(&w, 5), pct(&w, 95));
+        eprintln!("bench: frame CPU (no swap) median {:.2} ms p95 {:.2} max {:.2}; outside it (swap + event loop) median {:.2} p5 {:.2} p95 {:.2}", pct(&c, 50), pct(&c, 95), c[c.len() - 1], pct(&w, 50), pct(&w, 5), pct(&w, 95));
         // The intervals in order (first 40), to see the rhythm.
         let seq: Vec<String> = st.intervals.iter().take(40).map(|x| format!("{x:.1}")).collect();
         eprintln!("bench: interval sequence {}", seq.join(" "));

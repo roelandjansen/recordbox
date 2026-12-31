@@ -2,7 +2,7 @@ use super::{Layers, BLANK};
 use crate::app::Deck;
 use crate::model::Waveform;
 use crate::theme::*;
-use eframe::egui::{Color32, ColorImage, Context, TextureId};
+use egui::{Color32, ColorImage, Context, TextureId};
 
 fn treble(v: u8) -> f32 {
     (0.5 - 0.5 * ((v as i8 as f64 / 128.) * 3.14159265).cos()) as f32 * 128.
@@ -93,9 +93,9 @@ pub(crate) fn small(ctx: &Context, deck: &Deck, w: &Waveform, mode: u8, width: f
 // WidgetLoudView prepares its overview as a 1200 by 25 image. Rasterise
 // once on the original grid, including partial coverage of edge pixels.
 // Scaling the bars themselves to the destination width drops narrow hits.
-pub(super) fn band_image(src: &[[u8; 3]]) -> eframe::egui::ColorImage {
+pub(super) fn band_image(src: &[[u8; 3]]) -> egui::ColorImage {
     let w = src.len();
-    let mut image = eframe::egui::ColorImage::new([w, 25], Color32::TRANSPARENT);
+    let mut image = egui::ColorImage::new([w, 25], Color32::TRANSPARENT);
     let peak = band_peak(src);
     for (x, &triple) in src.iter().enumerate() {
         for (h, col) in stacked(triple, peak, 24.) {
@@ -131,7 +131,7 @@ enum Source<'a> {
 }
 
 fn picture(ctx: &Context, src: Source<'_>) -> TextureId {
-    use eframe::egui::{TextureHandle, TextureOptions};
+    use egui::{TextureHandle, TextureOptions};
     use std::hash::{DefaultHasher, Hash, Hasher};
     thread_local! {
         static CACHE: std::cell::RefCell<Vec<(u64,TextureHandle)>>=Default::default();

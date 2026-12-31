@@ -2,7 +2,7 @@
 //! the content and passes the mouse on.
 
 use crate::c_controls::{area, with_mesh, Area, Paint};
-use eframe::egui::{Color32, Context, Id, Pos2, Rangef, Rect, Sense, Shape, Ui, UiBuilder, UiKind, UiStackInfo, Vec2};
+use egui::{Color32, Context, Id, Pos2, Rangef, Rect, Sense, Shape, Ui, UiBuilder, UiKind, UiStackInfo, Vec2};
 use std::ops::Range;
 
 #[cfg(test)]

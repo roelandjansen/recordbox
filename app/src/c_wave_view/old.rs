@@ -4,7 +4,7 @@ use super::{Form, State, View};
 use crate::c_text::Texts;
 use crate::theme::*;
 use crate::ui_kit::Bars;
-use eframe::egui::{pos2, vec2, Align2, Color32, FontId, Painter, Pos2, Rect, Shape, Stroke, Ui};
+use egui::{pos2, vec2, Align2, Color32, FontId, Painter, Pos2, Rect, Shape, Stroke, Ui};
 
 // (Their points are in the order of the C library, as it decides where triangles are split.)
 fn fill(p: &Painter, points: Vec<Pos2>, c: Color32) {

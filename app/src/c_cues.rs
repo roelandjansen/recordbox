@@ -9,7 +9,7 @@ use crate::c_menu::{Items, RightMenu};
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::model::{Cue, CueKind};
 use crate::theme::{hotcue_color, label_color, BAR_RED, DIM};
-use eframe::egui::{pos2, Color32, FontId, Rect, Response, Ui, UiBuilder};
+use egui::{pos2, Color32, FontId, Rect, Response, Ui, UiBuilder};
 
 const ROWS: usize = 10;
 
@@ -224,7 +224,7 @@ mod tests {
     use crate::c_text::Texts;
     use crate::theme::*;
     use crate::ui_player::{seg_button, tri_up};
-    use eframe::egui::{self, vec2, Align2, Context, Event, Key, Modifiers, PointerButton, Pos2, RawInput, Sense, ViewportId, ViewportInfo};
+    use egui::{self, vec2, Align2, Context, Event, Key, Modifiers, PointerButton, Pos2, RawInput, Sense, ViewportId, ViewportInfo};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 

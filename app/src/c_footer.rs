@@ -4,7 +4,7 @@ use crate::app::{App, View};
 use crate::c_controls::Area;
 use crate::c_panel::{show, Pictures, RawPanel};
 use crate::theme::WHITE;
-use eframe::egui::Ui;
+use egui::Ui;
 use std::sync::atomic::Ordering::Relaxed;
 use std::time::Duration;
 
@@ -126,7 +126,7 @@ mod tests {
     use crate::c_text::Texts;
     use crate::motion::fade;
     use crate::theme::{rb, rb_bold, BG, BLUE, CAUTION_BG, CAUTION_TX, DIM, TEXT};
-    use eframe::egui::{self, pos2, vec2, Align2, Context, Event, Modifiers, PointerButton, RawInput, Rect, Sense, Stroke, ViewportId, ViewportInfo};
+    use egui::{self, pos2, vec2, Align2, Context, Event, Modifiers, PointerButton, RawInput, Rect, Sense, Stroke, ViewportId, ViewportInfo};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 

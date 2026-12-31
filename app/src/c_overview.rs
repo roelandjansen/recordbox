@@ -8,7 +8,7 @@ use crate::model::CueKind;
 use crate::theme::*;
 use crate::ui_perf_layouts::DeckGeo;
 use crate::ui_wave::Small;
-use eframe::egui::{pos2, Color32, Pos2, Rect, Ui};
+use egui::{pos2, Color32, Pos2, Rect, Ui};
 use std::sync::Arc;
 
 #[repr(C)]
@@ -230,7 +230,7 @@ mod tests {
     use crate::ui_kit::Bars;
     use crate::ui_perf_layouts::{arial, arial_b};
     use crate::ui_player::tri_up;
-    use eframe::egui::{self, vec2, Align2, FontId, Painter, Sense, Stroke, TextureId};
+    use egui::{self, vec2, Align2, FontId, Painter, Sense, Stroke, TextureId};
     use rand::rngs::StdRng;
     use rand::Rng;
 

@@ -3,7 +3,7 @@
 use super::{Look, Row, TreeIcon};
 use crate::c_text::Texts;
 use crate::theme::*;
-use eframe::egui::{self, pos2, vec2, Align2, Color32, Painter, Pos2, Rect, Sense, Shape, Stroke, Ui};
+use egui::{self, pos2, vec2, Align2, Color32, Painter, Pos2, Rect, Sense, Shape, Stroke, Ui};
 
 const TREE_FONT: f32 = 10.5;
 

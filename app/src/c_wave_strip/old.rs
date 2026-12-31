@@ -7,7 +7,7 @@ use crate::c_marks;
 use crate::c_text::Texts;
 use crate::theme::*;
 use crate::ui_perf_layouts::{arial, arial_b};
-use eframe::egui::{self, vec2, Align2, FontId, Sense, Stroke};
+use egui::{self, vec2, Align2, FontId, Sense, Stroke};
 
 pub fn strip(s: &Strip, ui: &mut Ui, area: Rect) -> u32 {
     let mut used = 0;

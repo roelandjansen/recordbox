@@ -1,7 +1,7 @@
 //! How switches, radio buttons, check boxes, sliders and buttons look: triangles from the C library (c/ui/controls.h),
 //! which egui then draws with the rest. Amounts go from 0 to 1.
 
-use eframe::egui::{self, epaint, Pos2, Rect};
+use egui::{self, epaint, Pos2, Rect};
 
 #[repr(C)]
 pub(crate) struct RawMesh {

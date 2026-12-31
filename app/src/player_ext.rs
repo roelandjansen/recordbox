@@ -6,7 +6,6 @@
 
 use crate::app::*;
 use crate::model::*;
-use eframe::egui;
 
 /// Per-deck state added by this module (a field of `Deck`).
 #[derive(Default)]

@@ -5,7 +5,7 @@ use crate::c_button::{Button, Buttons};
 use crate::c_controls::{Area, Point};
 use crate::c_react;
 use crate::c_text::Item;
-use eframe::egui::{self, pos2, Align, Color32, Context, Id, Key, LayerId, Layout, Order, Pos2, Rect, Response, Sense, Stroke, Ui, WidgetInfo, WidgetType};
+use egui::{self, pos2, Align, Color32, Context, Id, Key, LayerId, Layout, Order, Pos2, Rect, Response, Sense, Stroke, Ui, WidgetInfo, WidgetType};
 use std::cell::RefCell;
 use std::sync::{Arc, Mutex};
 

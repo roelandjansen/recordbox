@@ -4,7 +4,7 @@ use crate::app::App;
 use crate::c_controls::Area;
 use crate::c_panel::{show_in, Pictures, RawPanel};
 use crate::c_title::{RawTitle, Title};
-use eframe::egui::{Rect, Ui};
+use egui::{Rect, Ui};
 
 // The controls.
 const PLAY: u32 = 1;
@@ -54,7 +54,7 @@ mod tests {
     use crate::c_text::Texts;
     use crate::theme::*;
     use crate::ui_player::{draw_note_icon, fit_rect, split_time, sx, HDR_GREY};
-    use eframe::egui::{pos2, vec2, Align2, FontId, Sense};
+    use egui::{pos2, vec2, Align2, FontId, Sense};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 

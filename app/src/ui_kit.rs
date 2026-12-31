@@ -13,7 +13,6 @@ use crate::c_label::Label;
 use crate::c_tip::Tips;
 use crate::theme::*;
 use crate::c_text::Texts;
-use eframe::egui;
 use egui::{pos2, vec2, Align2, Color32, FontId, Rect, Response, Sense, Stroke, Ui, Vec2};
 pub use crate::prefs_font::{pref, pref_bold, Just};
 pub use crate::theme::{CARD_W, ROW_H, SEP};

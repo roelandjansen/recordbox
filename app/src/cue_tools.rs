@@ -19,7 +19,6 @@ use crate::c_dialog::Dialog;
 use crate::app::*;
 use crate::model::*;
 use crate::ui_kit as kit;
-use eframe::egui;
 use std::collections::HashMap;
 
 /// Hot cue slots a track has in rekordbox (A..P).

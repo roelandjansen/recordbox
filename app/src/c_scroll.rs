@@ -2,7 +2,7 @@
 
 use crate::c_controls::Area;
 use crate::c_panel::{show_in, Pictures, RawPanel};
-use eframe::egui::{Rect, Ui};
+use egui::{Rect, Ui};
 
 #[cfg(test)]
 mod old;
@@ -44,7 +44,7 @@ impl Scroll {
 mod tests {
     use super::*;
     use crate::c_deck_side::tests::compare_in;
-    use eframe::egui::{vec2, Vec2};
+    use egui::{vec2, Vec2};
     use rand::rngs::StdRng;
     use rand::Rng;
 

@@ -2,8 +2,8 @@
 //! what is a click and what is dragging. egui still keeps the places of all controls and the order of the windows and menus.
 
 use crate::c_controls::{Area, Point};
-use eframe::egui::response::Flags;
-use eframe::egui::{self, pos2, Event, Key, PointerButton, Response, Sense, ViewportId};
+use egui::response::Flags;
+use egui::{self, pos2, Event, Key, PointerButton, Response, Sense, ViewportId};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 

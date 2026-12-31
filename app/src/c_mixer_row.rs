@@ -5,7 +5,7 @@ use crate::app::App;
 use crate::c_controls::Area;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::ui_feel as feel;
-use eframe::egui::{pos2, Rect, Ui};
+use egui::{pos2, Rect, Ui};
 
 const DECKS: usize = 4;
 
@@ -94,7 +94,7 @@ mod tests {
     use crate::ui_perf::knob;
     use crate::ui_perf_layouts::arial_b;
     use crate::ui_player::lighten;
-    use eframe::egui::{self, vec2, Align2, Sense, Stroke, Vec2};
+    use egui::{self, vec2, Align2, Sense, Stroke, Vec2};
     use rand::rngs::StdRng;
     use rand::Rng;
 

@@ -8,7 +8,7 @@ use crate::c_menu::RightMenu;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::theme::BLUE;
 use crate::ui_browser::col_width;
-use eframe::egui::{self, pos2, vec2, Rect, Sense, Ui};
+use egui::{self, pos2, vec2, Rect, Sense, Ui};
 
 #[cfg(test)]
 mod old;
@@ -152,7 +152,7 @@ pub fn show(app: &mut App, ui: &mut Ui, w: f32, columns: &[Col], bottom: f32) {
 mod tests {
     use super::*;
     use crate::c_deck_side::tests::compare_in;
-    use eframe::egui::Vec2;
+    use egui::Vec2;
     use rand::rngs::StdRng;
     use rand::Rng;
     use std::collections::BTreeSet;

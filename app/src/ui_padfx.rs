@@ -28,7 +28,6 @@ use crate::c_menu::Items;
 use crate::app::*;
 use crate::fx::{Kind, PadSet, SlotParams};
 use crate::theme::*;
-use eframe::egui;
 use egui::{Rect, Ui};
 use serde::{Deserialize, Serialize};
 

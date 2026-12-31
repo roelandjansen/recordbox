@@ -15,7 +15,6 @@ use crate::app::*;
 use crate::export::settings::{SettingFile, DEV_OVERVIEW_TYPE, DEV_WAVEFORM_COLOR, DEV_WAVEFORM_POSITION};
 use crate::prefs_ext::{ACTIONS, ACTION_CATEGORIES};
 use crate::theme::*;
-use eframe::egui;
 use crate::ui_kit::{self as kit, btn, card, inter, note, radio, separator, sub, toggle};
 use egui::{pos2, vec2, Context, Rect, Ui};
 

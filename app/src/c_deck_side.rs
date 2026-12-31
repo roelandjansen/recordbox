@@ -5,7 +5,7 @@ use crate::app::App;
 use crate::c_controls::Area;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::player_ext::{gain_angle, jump_label, GAIN_RANGE_DB};
-use eframe::egui::{Rect, Response, Ui};
+use egui::{Rect, Response, Ui};
 
 const BANDS: usize = 3;
 
@@ -151,7 +151,7 @@ pub(crate) mod tests {
     use crate::c_text::Texts;
     use crate::theme::*;
     use crate::ui_player::{icon_button, lighten, press_fired};
-    use eframe::egui::{self, pos2, vec2, Align2, Context, Event, Key, Modifiers, PointerButton, Pos2, RawInput, Sense, Stroke, Vec2, ViewportId, ViewportInfo};
+    use egui::{self, pos2, vec2, Align2, Context, Event, Key, Modifiers, PointerButton, Pos2, RawInput, Sense, Stroke, Vec2, ViewportId, ViewportInfo};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 

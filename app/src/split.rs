@@ -9,7 +9,6 @@
 //! again.
 
 use crate::app::*;
-use eframe::egui;
 
 #[derive(Default)]
 pub struct Split {

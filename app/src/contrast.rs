@@ -3,7 +3,6 @@
 //! that a script can measure the contrast against the pixels behind it in the saved picture
 //! (`checks/ui-compare/light-2026-11-28/tools/contrast.py`).
 
-use eframe::egui;
 
 /// Writes one line per text shape: layer, x0, y0, x1, y1 (points, clipped), colour #RRGGBBAA,
 /// text (tabs and line breaks replaced by spaces).

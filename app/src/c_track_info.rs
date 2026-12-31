@@ -2,7 +2,7 @@
 
 use crate::c_controls::{area, Area};
 use crate::c_panel::{rect, show_in, Controls, Pictures, RawPanel};
-use eframe::egui::{Rect, TextureId, Ui};
+use egui::{Rect, TextureId, Ui};
 
 /// struct fx_text.
 #[repr(C)]
@@ -137,7 +137,7 @@ mod tests {
     use crate::c_tip::Tips;
     use crate::theme::*;
     use crate::ui_feel::hl;
-    use eframe::egui::{pos2, vec2, Align2, FontId, Sense, Stroke, StrokeKind, Vec2};
+    use egui::{pos2, vec2, Align2, FontId, Sense, Stroke, StrokeKind, Vec2};
     use rand::Rng;
 
     fn sharp(ui: &Ui) {

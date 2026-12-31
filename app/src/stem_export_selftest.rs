@@ -18,7 +18,6 @@
 use crate::app::*;
 use crate::model::*;
 use crate::stem_export::{self as sx, Part};
-use eframe::egui;
 
 fn on() -> bool {
     std::env::var("PREPDECK_SHOT_PLAYER").map(|v| v.split(',').any(|x| x.trim() == "stemexporttest")).unwrap_or(false)

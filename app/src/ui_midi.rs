@@ -17,7 +17,6 @@ use crate::midi::*;
 use crate::midi_csv::CsvFile;
 use crate::midi_map::{LearnEntry, LearnFilter, Reject, NO_FUNCTION};
 use crate::theme::*;
-use eframe::egui;
 use egui::{pos2, vec2, Pos2, Rect, Sense, Stroke, Ui};
 use std::collections::HashMap;
 use std::sync::atomic::Ordering::Relaxed;

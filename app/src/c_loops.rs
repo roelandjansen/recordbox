@@ -3,7 +3,7 @@
 
 use crate::app::App;
 use crate::c_panel::Controls;
-use eframe::egui::Ui;
+use egui::Ui;
 
 // The controls, after the first one that the panel has for them.
 const SHORTER: u32 = 0;

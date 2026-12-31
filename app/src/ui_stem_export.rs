@@ -11,7 +11,6 @@ use crate::app::*;
 use crate::stem_export::{self as sx, Part};
 use crate::ui_kit as kit;
 use crate::ui_kit::Just;
-use eframe::egui;
 use egui::Ui;
 
 /// Each frame: follow the exports and show the explanation while it waits for an answer.

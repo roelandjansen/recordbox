@@ -5,7 +5,7 @@ use crate::c_list::in_list;
 use crate::c_menu::{in_menu, Items, RightMenu};
 use crate::c_text::{Keep, Line, Texts};
 use crate::c_tip::Tips;
-use eframe::egui::{Color32, FontId, FontSelection, Response, Sense, TextWrapMode, Ui, Widget, WidgetInfo, WidgetType};
+use egui::{Color32, FontId, FontSelection, Response, Sense, TextWrapMode, Ui, Widget, WidgetInfo, WidgetType};
 
 /// For the right mouse button only; the Tab key does not stop here.
 fn click() -> Sense {
@@ -138,7 +138,7 @@ pub fn cut(ui: &mut Ui, text: &str, font: FontId, color: Color32) -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use eframe::egui::{self, pos2, vec2, Context, Event, Id, LayerId, Order, Rect, RichText, ViewportId, ViewportInfo};
+    use egui::{self, pos2, vec2, Context, Event, Id, LayerId, Order, Rect, RichText, ViewportId, ViewportInfo};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 

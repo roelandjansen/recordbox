@@ -19,7 +19,6 @@ use crate::library_ext::*;
 use crate::model::*;
 use crate::theme::*;
 use crate::ui_browser::{list_font, tree_row, TreeIcon};
-use eframe::egui;
 use egui::{pos2, vec2, Align2, Color32, FontId, Rect, Sense, Ui};
 use std::collections::HashSet;
 

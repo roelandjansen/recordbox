@@ -9,7 +9,7 @@ use crate::c_tip::Tips;
 use crate::groove::{self, ROWS};
 use crate::theme::BG;
 use crate::ui_browser::dropdown;
-use eframe::egui::{self, pos2, Rect, Response, Ui};
+use egui::{self, pos2, Rect, Response, Ui};
 
 #[cfg(test)]
 mod old;
@@ -368,7 +368,7 @@ impl Capture {
 mod tests {
     use super::*;
     use crate::c_deck_side::tests::compare;
-    use eframe::egui::{vec2, Vec2};
+    use egui::{vec2, Vec2};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 

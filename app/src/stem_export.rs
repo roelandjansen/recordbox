@@ -829,7 +829,7 @@ pub struct StemExport {
     pub made: Option<HashSet<i64>>,
     pub outcomes: Vec<Outcome>,
     /// Places of the pop-up's controls this frame (for the scripted run).
-    pub rects: std::collections::HashMap<String, eframe::egui::Rect>,
+    pub rects: std::collections::HashMap<String, egui::Rect>,
 }
 
 /// Key of the setting that links an exported stem track to its source ("<id>:<part>").

@@ -2,7 +2,7 @@
 //! picture of the letters. egui draws them with the rest.
 
 use crate::c_controls::{area, with_mesh, Area, Paint, Point};
-use eframe::egui::{self, Align2, Color32, FontFamily, FontId, Pos2, Rect, Vec2};
+use egui::{self, Align2, Color32, FontFamily, FontId, Pos2, Rect, Vec2};
 use std::sync::{Arc, Mutex};
 
 const PICTURE: usize = 2048;

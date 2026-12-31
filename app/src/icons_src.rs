@@ -3,7 +3,6 @@
 //! its proportions at any tile size. `c` is the glyph colour, `bg` the tile's fill (used for
 //! the parts cut out of a glyph).
 
-use eframe::egui;
 use egui::{vec2, Color32, Painter, Pos2, Rect, Shape, Stroke};
 
 /// Collapse chevron of the tree area (skin: 6 x 10, a 2.4 pt thick angle).

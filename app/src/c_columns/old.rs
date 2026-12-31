@@ -5,7 +5,7 @@ use super::{columns_control, columns_edge, Columns, NONE};
 use crate::app::Col;
 use crate::c_text::Texts;
 use crate::theme::*;
-use eframe::egui::{pos2, vec2, Align2, Color32, Painter, Pos2, Rect, Sense, Shape, Stroke, Ui};
+use egui::{pos2, vec2, Align2, Color32, Painter, Pos2, Rect, Sense, Shape, Stroke, Ui};
 
 /// Track filter funnel (skin: brows_filter, 10 x 10).
 fn funnel(p: &Painter, c: Pos2, col: Color32) {

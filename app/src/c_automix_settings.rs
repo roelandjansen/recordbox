@@ -6,7 +6,7 @@ use crate::c_dialog::Dialog;
 use crate::c_panel::{rect, show, Pictures, RawPanel};
 use crate::theme::BG2;
 use crate::ui_kit as kit;
-use eframe::egui::{self, vec2, Color32, Rect, Sense, UiBuilder, Vec2};
+use egui::{self, vec2, Color32, Rect, Sense, UiBuilder, Vec2};
 
 const SIZE: Vec2 = vec2(504.0, 266.0);
 const CROSSFADE: u32 = 3;

@@ -40,7 +40,7 @@ pub struct WiringState {
     last_frame: Option<std::time::Instant>,
     /// A track row held for a second: where to open its menu (as a right-click, next frame),
     /// and the press that already opened one.
-    pub long_press: Option<eframe::egui::Pos2>,
+    pub long_press: Option<egui::Pos2>,
     pub long_press_done: Option<f64>,
 }
 
@@ -274,7 +274,7 @@ pub fn draw_fps(rate: u8) -> u32 {
 
 /// At the start of a frame: hold the frame rate down to the Waveform Drawing Rate (only
 /// while nothing is being typed or clicked, so that input is never kept waiting).
-pub fn frame_limit(app: &mut App, ctx: &eframe::egui::Context) {
+pub fn frame_limit(app: &mut App, ctx: &egui::Context) {
     let fps = DRAW_FPS.load(Relaxed);
     let now = std::time::Instant::now();
     if fps > 0 && app.screenshot.is_none() {

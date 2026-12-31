@@ -16,7 +16,7 @@ use crate::sampler_ext::{pad_color, PAD_COLORS, PICKER};
 use crate::sequencer::PATTERNS;
 use crate::theme::*;
 use crate::ui_browser::dropdown;
-use eframe::egui::{self, pos2, vec2, Align2, Color32, FontId, Pos2, Rect, Response, Sense, Ui};
+use egui::{self, pos2, vec2, Align2, Color32, FontId, Pos2, Rect, Response, Sense, Ui};
 
 // The controls of a slot, each with its number.
 const EMPTY: u32 = 16;
@@ -827,7 +827,7 @@ mod tests {
     use crate::ui_feel::{hl, hl_if, hot_col, press};
     use crate::ui_perf_layouts::arial;
     use crate::ui_player::{lighten, press_fired};
-    use eframe::egui::{Shape, Stroke, StrokeKind, Vec2};
+    use egui::{Shape, Stroke, StrokeKind, Vec2};
     use rand::rngs::StdRng;
     use rand::Rng;
 

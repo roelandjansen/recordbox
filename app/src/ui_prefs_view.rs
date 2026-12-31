@@ -10,7 +10,6 @@ use crate::theme::*;
 use crate::ui_kit::Just;
 use crate::ui_prefs_item::{item, Item};
 use crate::ui_prefs_perf::STORED;
-use eframe::egui;
 use egui::Ui;
 
 fn stored(it: &mut Item, what: &str) {
