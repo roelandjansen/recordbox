@@ -68,3 +68,6 @@ void paint_picture(const struct paint *p, struct rect r, struct color tint);
 
 // The same for a photo: its edges are hard, and not moved.
 void paint_photo(const struct paint *p, struct rect r, struct color tint);
+
+// Only the part of it that is in r, if all of it is at `whole`.
+void paint_photo_part(const struct paint *p, struct rect r, struct rect whole, struct color tint);

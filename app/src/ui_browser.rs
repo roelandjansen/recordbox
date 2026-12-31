@@ -11,6 +11,7 @@ pub(crate) use crate::c_tree::{collection_row, tree_row, TreeIcon};
 use crate::c_columns;
 use crate::c_list_title;
 use crate::c_table;
+use crate::c_track_row;
 use crate::c_text::Texts;
 use crate::model::*;
 use crate::theme::*;
@@ -1071,6 +1072,7 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
             }
             app.scroll_to_selected = false;
         }
+        let columns: Vec<(Col, f32)> = all_cols.iter().map(|c| (*c, col_width(app, *c))).collect();
         let mut drop_line: Option<usize> = None;
         app.traffic_now = if app.ext.in_sub { Vec::new() } else { app.traffic_matches() };
         let vout = sa.show_rows(ui, rh, n, |ui, range| {
@@ -1083,74 +1085,21 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
                 let _sel_dark = crate::theme::dark_scope(sel);
                 let loaded = app.deck.track == Some(id);
                 let bg = crate::ui_feel::row_bg(ui, egui::Id::new(("feel_row", id)), rr, sel, crate::ui_feel::outside(if i % 2 == 0 { BG1 } else { BG2 }), ROW_SEL.c());
-                ui.painter().rect_filled(rr, 0.0, bg);
+                let previewing = app.preview_status().map(|s| s.0) == Some(id);
+                c_track_row::show(app, ui, rr, &t, i, &c_track_row::Look { columns: &columns, ground: bg, edge: loaded && !sel, lines: true, button: true });
                 if app.anchor == Some(i) {
                     crate::ui_feel::focus_row(ui, rr, false);
-                }
-                if loaded && !sel {
-                    ui.painter().rect_stroke(rr, 0.0, Stroke::new(1.0_f32, hex(0x27567A)), egui::StrokeKind::Inside);
-                }
-                let mut x = rr.min.x;
-                for c in &all_cols {
-                    let cw = col_width(app, *c);
-                    let cr = Rect::from_min_size(pos2(x, rr.min.y), vec2(cw, rr.height()));
-                    draw_cell(app, ui, *c, &t, cr, i);
-                    x += cw;
-                    // Column lines run through the rows: the last point of each column, #323232.
-                    ui.painter().rect_filled(Rect::from_min_max(pos2(x - 1.0, rr.min.y), pos2(x, rr.max.y)), 0.0, SCROLL);
-                }
-                // The cell under the pointer.
-                let cell_at = |app: &App, px: f32| -> Option<(Col, Rect)> {
-                    let mut x = rr.min.x;
-                    for c in &all_cols {
-                        let cw = col_width(app, *c);
-                        if px >= x && px < x + cw {
-                            return Some((*c, Rect::from_min_size(pos2(x, rr.min.y), vec2(cw, rr.height()))));
-                        }
-                        x += cw;
-                    }
-                    None
-                };
-                let cell_of = |app: &App, col: Col| -> Option<Rect> {
-                    let mut x = rr.min.x;
-                    for c in &all_cols {
-                        let cw = col_width(app, *c);
-                        if *c == col {
-                            return Some(Rect::from_min_size(pos2(x, rr.min.y), vec2(cw, rr.height())));
-                        }
-                        x += cw;
-                    }
-                    None
-                };
-                // Quick preview button in the Artwork cell ("Preview : Play/Stop"), shown while the
-                // pointer is over the cell or this track is previewing.
-                let previewing = app.preview_status().map(|s| s.0) == Some(id);
-                let art_a = cell_of(app, Col::Artwork).map_or(0.0, |cr| crate::ui_feel::appear(egui::Id::new(("feel_art_btn", id)), previewing || ui.rect_contains_pointer(cr)));
-                let art_btn = cell_of(app, Col::Artwork).filter(|_| art_a > 0.0).map(|cr| Rect::from_center_size(pos2(cr.min.x + 10.0, cr.center().y), vec2(13.0, 13.0)));
-                if let Some(b) = art_btn {
-                    let pp = ui.painter();
-                    let aw = crate::motion::fade(WHITE.c(), art_a);
-                    pp.circle_filled(b.center(), 6.5, crate::motion::fade(Color32::from_black_alpha(190), art_a));
-                    pp.circle_stroke(b.center(), 5.8, Stroke::new(1.0_f32, aw));
-                    if previewing {
-                        pp.rect_filled(Rect::from_center_size(b.center(), vec2(4.2, 4.2)), 0.0, aw);
-                    } else {
-                        pp.add(egui::Shape::convex_polygon(vec![b.center() + vec2(-1.8, -3.0), b.center() + vec2(3.2, 0.0), b.center() + vec2(-1.8, 3.0)], aw, Stroke::NONE));
-                    }
-                    if app.prefs.tooltips && ui.rect_contains_pointer(b) {
-                        ui.interact(b, ui.id().with(("pv_tip", i)), Sense::hover()).tip("Preview : Play/Stop");
-                    }
                 }
                 // In-place editor of this row's cell.
                 if !app.ext.edit_drawn {
                     if let Some(col) = app.ext.edit.as_ref().filter(|e| e.track == id).map(|e| e.col) {
-                        match cell_of(app, col) {
+                        match c_track_row::place(&columns, rr, col) {
                             Some(cr) => crate::ui_library_ext::inline_editor(app, ui, cr),
                             None => app.commit_cell_edit(),
                         }
                     }
                 }
-                let hit = resp.interact_pointer_pos().and_then(|pp| cell_at(app, pp.x).map(|(c, cr)| (c, cr, pp)));
+                let hit = resp.interact_pointer_pos().and_then(|pp| c_track_row::at(&columns, rr, pp.x).map(|(c, cr)| (c, cr, pp)));
                 if resp.clicked() {
                     let (cmd, shift) = ui.input(|inp| (inp.modifiers.command, inp.modifiers.shift));
                     let now = ui.input(|inp| inp.time);
@@ -1159,7 +1108,7 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
                     if let Some((c, cr, pp)) = hit {
                         match c {
                             Col::Rating => {
-                                let s = (((pp.x - cr.min.x - 6.0) / 16.0).floor() as i32 + 1).clamp(0, 5) as u8;
+                                let s = c_track_row::stars_at(cr, pp.x);
                                 if let Some(tm) = app.track_mut(id) {
                                     tm.rating = if tm.rating == s { 0 } else { s };
                                 }
@@ -1172,7 +1121,7 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
                                 app.preview_play(id, frac);
                                 keep_preview = true;
                             }
-                            Col::Artwork if art_btn.map(|b| b.expand(2.0).contains(pp)).unwrap_or(false) => {
+                            Col::Artwork if c_track_row::button_at(cr, pp) => {
                                 keep_preview = true;
                                 if previewing {
                                     app.preview_stop();
@@ -1479,107 +1428,6 @@ pub(crate) fn preview_cell(app: &App, ui: &Ui, t: &Track, r: Rect, row: usize, p
                 }
             }
         }
-    }
-}
-
-pub(crate) fn draw_cell(app: &mut App, ui: &mut Ui, c: Col, t: &Track, r: Rect, row: usize) {
-    let p = ui.painter().with_clip_rect(r.shrink2(vec2(3.0, 0.0)));
-    let text_pos = |right: bool| if right { pos2(r.max.x - 4.5, r.center().y) } else { pos2(r.min.x + 5.0, r.center().y) };
-    let font = list_font(app);
-    let col = if t.missing { CAUTION_TX } else { TEXT.c() };
-    let txt = |s: String| {
-        let right = c.right_aligned();
-        p.write(text_pos(right), if right { Align2::RIGHT_CENTER } else { Align2::LEFT_CENTER }, s, font.clone(), col);
-    };
-    match c {
-        Col::Num => {
-            // Track Order: the track's stored position in the playlist, whatever the sort.
-            // Left-aligned 5.5 pt in, as in reference 04.
-            let n = app.ext.list_num.get(row).copied().unwrap_or(row + 1);
-            p.write(pos2(r.min.x + 5.5, r.center().y), Align2::LEFT_CENTER, n.to_string(), font.clone(), col);
-        }
-        Col::Status => crate::ui_library_ext::status_cell(app, ui, t, r),
-        Col::Preview => {
-            let pv = app.previews.get(&t.id).cloned();
-            preview_cell(app, ui, t, r, row, pv.as_ref());
-        }
-        Col::Artwork => {
-            if t.artwork.is_empty() {
-                // No artwork: the top of the original's dim 49 pt disc.
-                ui.painter().with_clip_rect(Rect::from_min_max(r.min, pos2(r.max.x - 1.0, r.max.y))).circle_filled(pos2(r.center().x - 0.5, r.min.y + 26.5), 24.5, if row % 2 == 0 { gy(0x1E1E1E) } else { gy(0x242424) });
-            }
-            if let Some(tex) = crate::ui_feel::list_artwork(app, &t.artwork) {
-                let tint = crate::ui_feel::art_tint(&t.artwork);
-                let cell = r.shrink2(vec2(0.0, 0.5));
-                if app.prefs.artwork_full {
-                    // "Show the entire artwork.": the whole picture, square, in a taller row.
-                    let s = cell.height().min(cell.width());
-                    p.image(tex.id(), Rect::from_center_size(cell.center(), vec2(s, s)), Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), tint);
-                } else {
-                    // "Show the upper part of the artwork.": the cell's width of the picture, from
-                    // its top edge down.
-                    let band = (cell.height() / cell.width()).min(1.0);
-                    p.image(tex.id(), cell, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, band)), tint);
-                }
-            }
-        }
-        Col::Title => txt(t.display_title()),
-        Col::Artist => txt(t.artist.clone()),
-        Col::Album => txt(t.album.clone()),
-        Col::Genre => txt(t.genre.clone()),
-        Col::Bpm => txt(if t.bpm > 0.0 { format!("{:.2}", t.bpm) } else { String::new() }),
-        Col::Rating => {
-            for s in 1..=5u8 {
-                // Skins rating_on / rating_off: 12 x 11 pt stars on a 16 pt pitch, the first centred 14 pt in.
-                crate::icons_src::star(&p, pos2(r.min.x + 14.0 + (s - 1) as f32 * 16.0, r.center().y), t.rating >= s, TEXT.c());
-            }
-        }
-        Col::Time => txt(if t.duration > 0.0 { fmt_time(t.duration, false) } else { String::new() }),
-        Col::Key => {
-            // Traffic Light: a matching key stands black on a green cell that leaves 1 pt of
-            // the row above and below it.
-            if !app.ext.in_sub && !app.traffic_now.is_empty() && app.traffic_now.contains(&t.key) {
-                ui.painter().with_clip_rect(r).rect_filled(Rect::from_min_max(pos2(r.min.x, r.min.y + 1.0), pos2(r.max.x - 1.0, r.max.y - 1.0)), 0.0, Color32::from_rgb(0x00, 0xFF, 0x00));
-                p.write(text_pos(false), Align2::LEFT_CENTER, t.key_label(app.prefs.key_alnum), font.clone(), Color32::BLACK);
-            } else {
-                txt(t.key_label(app.prefs.key_alnum))
-            }
-            crate::key_nn_app::key_cell_tip(app, ui, t, r);
-        }
-        Col::DateAdded => txt(t.date_added.get(..10).unwrap_or(&t.date_added).to_string()),
-        Col::Color => {
-            if t.color > 0 {
-                p.rect_filled(Rect::from_center_size(r.center(), vec2(12.0, 8.0)), 1.0, label_color(t.color));
-            }
-        }
-        Col::Comments => txt(t.comment.clone()),
-        Col::Label => txt(t.label.clone()),
-        Col::Remixer => txt(t.remixer.clone()),
-        Col::OriginalArtist => txt(t.original_artist.clone()),
-        Col::Composer => txt(t.composer.clone()),
-        Col::Year => txt(if t.year > 0 { t.year.to_string() } else { String::new() }),
-        Col::Bitrate => txt(if t.bitrate > 0 { format!("{} Kbps", t.bitrate) } else { String::new() }),
-        Col::SampleRate => txt(if t.sample_rate > 0 { format!("{:.1} kHz", t.sample_rate as f64 / 1000.0) } else { String::new() }),
-        Col::FileType => txt(t.file_type.to_uppercase()),
-        Col::Size => txt(format!("{:.1} MB", t.file_size as f64 / 1e6)),
-        Col::Location => txt(t.path.clone()),
-        Col::FileName => txt(t.file_name()),
-        Col::PlayCount => txt(t.play_count.to_string()),
-        Col::MixName => txt(t.mix_name.clone()),
-        Col::TrackNumber => txt(if t.track_no > 0 { t.track_no.to_string() } else { String::new() }),
-        Col::MyTag => txt(app.tag_text(t.id)),
-        Col::ReleaseDate => txt(t.release_date.clone()),
-        Col::AlbumArtist => txt(t.album_artist.clone()),
-        Col::DiscNumber => txt(if t.disc_no > 0 { t.disc_no.to_string() } else { String::new() }),
-        Col::Bitdepth => txt(if t.bit_depth > 0 { format!("{} bit", t.bit_depth) } else { String::new() }),
-        Col::Grouping => txt(t.grouping.clone()),
-        Col::Lyricist => txt(t.lyricist.clone()),
-        Col::Message => txt(t.message.clone()),
-        Col::HotCue => {
-            let n = app.cue_counts.get(&t.id).map(|c| c.0).unwrap_or(0);
-            txt(if n > 0 { format!("{n}") } else { String::new() });
-        }
-        Col::DateCreated => txt(t.date_created.get(..10).unwrap_or(&t.date_created).to_string()),
     }
 }
 

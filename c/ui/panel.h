@@ -128,6 +128,9 @@ void panel_picture(struct panel *p, uint32_t picture, struct rect r, struct colo
 // The same for a photo, whose edges are hard.
 void panel_photo(struct panel *p, uint32_t picture, struct rect r, struct color tint);
 
+// Only the part of it that is in r, if all of it is at `whole`.
+void panel_photo_part(struct panel *p, uint32_t picture, struct rect r, struct rect whole, struct color tint);
+
 // `align`: which place of the text is at `at`: 0 is its left or top, 0.5 its middle, 1 its right or bottom. Returns where it is.
 struct rect panel_write(struct panel *p, const struct panel_text *t, struct point at, struct point align, const char *s, size_t length);
 

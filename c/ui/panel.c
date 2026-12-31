@@ -66,13 +66,18 @@ void panel_picture(struct panel *p, uint32_t picture, struct rect r, struct colo
 	}
 }
 
-void panel_photo(struct panel *p, uint32_t picture, struct rect r, struct color tint)
+void panel_photo_part(struct panel *p, uint32_t picture, struct rect r, struct rect whole, struct color tint)
 {
 	if (picture != PANEL_COLORS) {
 		const struct paint paint = begin(p, picture);
 
-		paint_photo(&paint, r, tint);
+		paint_photo_part(&paint, r, whole, tint);
 	}
+}
+
+void panel_photo(struct panel *p, uint32_t picture, struct rect r, struct color tint)
+{
+	panel_photo_part(p, picture, r, r, tint);
 }
 
 static struct text_style style_of(const struct panel *p, const struct panel_text *t)

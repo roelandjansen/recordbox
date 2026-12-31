@@ -15,7 +15,7 @@ use crate::app::App;
 use crate::model::{key_name, Track};
 use crate::theme::*;
 use crate::ui_kit as kit;
-use eframe::egui::{Rect, Sense, Ui};
+use eframe::egui::Ui;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -480,16 +480,6 @@ pub fn key_tip(app: &App, t: &Track) -> Option<String> {
         format!("The compatible detector found {compatible}.")
     };
     Some(format!("{detector} · strength {:.0}%. {detail}", score * 100.0))
-}
-
-/// The Key cell's hover text (track list), when there is one; nothing is drawn.
-pub fn key_cell_tip(app: &App, ui: &mut Ui, t: &Track, r: Rect) {
-    if !ui.rect_contains_pointer(r) {
-        return;
-    }
-    if let Some(tip) = key_tip(app, t) {
-        let _ = ui.interact(r, ui.id().with(("keynn_tip", t.id)), Sense::hover()).tip(tip);
-    }
 }
 
 #[cfg(test)]
