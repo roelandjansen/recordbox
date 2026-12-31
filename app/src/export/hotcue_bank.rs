@@ -8,6 +8,7 @@
 //! all of them). Exporting a bank list therefore says so instead of guessing, and whatever
 //! those tables hold on a drive is written back unchanged (`DeviceLibrary::raw_tables`).
 
+use crate::c_grid::Grid;
 use crate::c_dialog::Dialog;
 use crate::ui_kit as kit;
 use crate::c_bar::Bars;
@@ -253,22 +254,22 @@ pub fn windows(app: &mut App, ctx: &Context) {
             None => ui.put_text(Label::new("Select or load a track to put its hot cues into the slots.").size(11.0).color(DIM)),
         };
         ui.line();
-        crate::c_draw::striped(ui, egui::Grid::new("bank_slots").num_columns(4), egui::vec2(10.0, 6.0), |ui, rows| {
+        Grid::new("bank_slots", 4, egui::vec2(10.0, 6.0)).striped().show(ui, |g| {
             for i in 0..SLOTS {
-                ui.put_text(Label::new(slot_letter(i).to_string()).strong());
+                g.text(Label::new(slot_letter(i).to_string()).strong());
                 match &bank.slots[i] {
                     Some(c) => {
                         let kind = if c.end.is_some() { "Loop" } else { "Cue" };
                         let name = if c.comment.is_empty() { String::new() } else { format!("  “{}”", c.comment) };
-                        ui.put_text(format!("{} — {}", c.title, c.artist)).tip(&c.path);
-                        ui.put_text(Label::new(format!("{kind} at {}{name}", fmt_time(c.start, true))).size(11.0).color(DIM));
+                        g.text(format!("{} — {}", c.title, c.artist)).tip(&c.path);
+                        g.text(Label::new(format!("{kind} at {}{name}", fmt_time(c.start, true))).size(11.0).color(DIM));
                     }
                     None => {
-                        ui.put_text(Label::new("Empty").color(DIM));
-                        ui.put_text("");
+                        g.text(Label::new("Empty").color(DIM));
+                        g.text("");
                     }
                 }
-                ui.horizontal(|ui| {
+                g.line(|ui| {
                     ui.add_enabled_ui(!source_cues.is_empty(), |ui| {
                         ui.menu("Set", |ui| {
                             for c in &source_cues {
@@ -287,7 +288,7 @@ pub fn windows(app: &mut App, ctx: &Context) {
                         changed |= banks.clear_slot(id, i);
                     }
                 });
-                rows.end(ui);
+                g.end_row();
             }
         });
         ui.line();

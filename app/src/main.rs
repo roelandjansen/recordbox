@@ -34,6 +34,7 @@ mod c_loops;
 mod c_loudness;
 mod c_list;
 mod c_marks;
+mod c_grid;
 mod c_main_view;
 mod c_menu;
 mod c_menubar;

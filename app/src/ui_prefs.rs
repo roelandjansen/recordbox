@@ -2,6 +2,7 @@
 //! Analysis, DJ System, Keyboard, Advanced), tabs across the top, cards of settings. Also the
 //! Keyboard Shortcuts window and the Backup / Restore Library windows.
 
+use crate::c_grid::Grid;
 use crate::keep::Keep as _;
 use crate::c_dialog::Dialog;
 use crate::c_draw::Draw;
@@ -1068,13 +1069,13 @@ fn setting_rows(app: &mut App, ui: &mut Ui, id: &str, fields: &[crate::export::s
     kit::block(ui, |ui| {
         ui.spacing_mut().interact_size.y = 19.0;
         ui.spacing_mut().button_padding.y = 0.0;
-        egui::Grid::new(id).num_columns(2).spacing(vec2(24.0, 7.0)).show(ui, |ui| {
+        Grid::new(id, 2, vec2(24.0, 7.0)).show(ui, |g| {
             for f in fields {
                 // Waveform Divisions is on the General tab, as in rekordbox.
                 if f.file == SettingFile::My2 && f.offset == 4 {
                     continue;
                 }
-                ui.put_text(kit::text(f.name.to_uppercase(), 13.0).color(WHITE));
+                g.text(kit::text(f.name.to_uppercase(), 13.0).color(WHITE));
                 let cur = app.prefs.usb_settings.get(f.file, f.offset);
                 let shown = f.options.iter().find(|o| o.1 == cur).map(|o| o.0).unwrap_or("—");
                 let file_tag = match f.file {
@@ -1083,14 +1084,14 @@ fn setting_rows(app: &mut App, ui: &mut Ui, id: &str, fields: &[crate::export::s
                     SettingFile::Dev => 2,
                     SettingFile::Djm => 3,
                 };
-                kit::combo(("myset", f.offset, file_tag), 240.0, shown, 12.0).show_ui(ui, |ui| {
+                g.cell(|ui| kit::combo(("myset", f.offset, file_tag), 240.0, shown, 12.0).show_ui(ui, |ui| {
                     for (label, v) in f.options {
                         if ui.item_on(cur == *v, *label).clicked() {
                             app.prefs.usb_settings.set(f.file, f.offset, *v);
                         }
                     }
-                });
-                ui.end_row();
+                }));
+                g.end_row();
             }
         });
     });
@@ -1297,27 +1298,27 @@ fn shortcuts_window(app: &mut App, ctx: &Context) {
             for cat in ACTION_CATEGORIES {
                 ui.add_space(4.0);
                 ui.put_text(Label::new(cat).font(bold(14.0)).color(WHITE));
-                crate::c_draw::striped(ui, egui::Grid::new(("all_keys", cat)).num_columns(2).min_col_width(250.0), vec2(24.0, 3.0), |ui, rows| {
+                Grid::new(("all_keys", cat), 2, vec2(24.0, 3.0)).least_width(250.0).striped().show(ui, |g| {
                     for (id, label, _, c) in ACTIONS {
                         if c != cat {
                             continue;
                         }
-                        ui.put_text(Label::new(label).size(12.5));
+                        g.text(Label::new(label).size(12.5));
                         match app.prefs.shortcut_for(id) {
-                            Some(k) => ui.put_text(Label::new(k.label()).size(12.5).color(WHITE)),
-                            None => ui.put_text(Label::new("—").size(12.5).color(OFF)),
+                            Some(k) => g.text(Label::new(k.label()).size(12.5).color(WHITE)),
+                            None => g.text(Label::new("—").size(12.5).color(OFF)),
                         };
-                        rows.end(ui);
+                        g.end_row();
                     }
                 });
             }
             ui.add_space(4.0);
             ui.put_text(Label::new("Menus").font(bold(14.0)).color(WHITE));
-            crate::c_draw::striped(ui, egui::Grid::new("menu_keys").num_columns(2).min_col_width(250.0), vec2(24.0, 3.0), |ui, rows| {
+            Grid::new("menu_keys", 2, vec2(24.0, 3.0)).least_width(250.0).striped().show(ui, |g| {
                 for (n, k) in [("Create New Playlist", "Ctrl+N"), ("Export to USB Device", "Ctrl+E"), ("Property", "Ctrl+I"), ("Search in the collection", "Ctrl+F"), ("Select All", "Ctrl+A"), ("Undo / Redo", "Ctrl+Z / Ctrl+Shift+Z")] {
-                    ui.put_text(Label::new(n).size(12.5));
-                    ui.put_text(Label::new(k).size(12.5).color(WHITE));
-                    rows.end(ui);
+                    g.text(Label::new(n).size(12.5));
+                    g.text(Label::new(k).size(12.5).color(WHITE));
+                    g.end_row();
                 }
             });
         });

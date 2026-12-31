@@ -1,6 +1,7 @@
 //! The effects of PERFORMANCE, from the C library (c/ui/beat_fx.h, c/ui/color_fx.h, c/ui/merge_fx.h). Here is what they
 //! tell and do, and their lists. What is chosen is kept in ui_fx.rs.
 
+use crate::c_grid::Grid;
 use crate::app::App;
 use crate::c_bar::Bars;
 use crate::c_button::{Button, Buttons};
@@ -681,18 +682,18 @@ fn merge_settings(app: &mut App, ui: &mut Ui, gear: &egui::Response) {
         // "MERGE FX Settings": for each of MERGE FX 1..4 a preset and its four parts.
         ui.set_min_width(640.0);
         ui.put_text(Label::new("MERGE FX Settings").strong());
-        egui::Grid::new("mfxgrid").num_columns(6).spacing([8.0, 4.0]).show(ui, |ui| {
-            ui.put_text("");
-            ui.put_text("PRESET");
+        Grid::new("mfxgrid", 6, egui::vec2(8.0, 4.0)).show(ui, |g| {
+            g.text("");
+            g.text("PRESET");
             for (title, _) in mfx::COLUMNS {
-                ui.put_text(title);
+                g.text(title);
             }
-            ui.end_row();
+            g.end_row();
             for i in 0..4usize {
-                ui.put_text(format!("MERGE FX {}", i + 1));
+                g.text(format!("MERGE FX {}", i + 1));
                 let cur = app.prefs.fx.mfx.preset[i].min(7) as usize;
                 let custom = app.prefs.fx.mfx.comps[i] != mfx::PRESETS[cur].1;
-                crate::c_list::Field::new(("mfxpreset", i)).width(110.0).selected_text(if custom { format!("{} *", mfx::PRESETS[cur].0) } else { mfx::PRESETS[cur].0.to_string() }).show_ui(ui, |ui| {
+                g.cell(|ui| crate::c_list::Field::new(("mfxpreset", i)).width(110.0).selected_text(if custom { format!("{} *", mfx::PRESETS[cur].0) } else { mfx::PRESETS[cur].0.to_string() }).show_ui(ui, |ui| {
                     for (k, (name, comps)) in mfx::PRESETS.iter().enumerate() {
                         if ui.item_on(cur == k && !custom, *name).clicked() {
                             app.prefs.fx.mfx.preset[i] = k as u8;
@@ -701,10 +702,10 @@ fn merge_settings(app: &mut App, ui: &mut Ui, gear: &egui::Response) {
                             app.save_prefs();
                         }
                     }
-                });
+                }));
                 for (col, (_, ids)) in mfx::COLUMNS.iter().enumerate() {
                     let id = app.prefs.fx.mfx.comps[i][col];
-                    ui.horizontal(|ui| {
+                    g.line(|ui| {
                         crate::c_list::Field::new(("mfxcomp", i, col)).width(120.0).selected_text(mfx::name(id)).show_ui(ui, |ui| {
                             for k in ids.iter() {
                                 if ui.item_on(id == *k, mfx::name(*k)).clicked() {
@@ -720,12 +721,12 @@ fn merge_settings(app: &mut App, ui: &mut Ui, gear: &egui::Response) {
                         }
                     });
                 }
-                if ui.push("RESET").clicked() {
+                if g.cell(|ui| ui.push("RESET")).clicked() {
                     app.prefs.fx.mfx.comps[i] = mfx::PRESETS[cur].1;
                     app.prefs.fx.mfx.paths[i] = Default::default();
                     app.save_prefs();
                 }
-                ui.end_row();
+                g.end_row();
             }
         });
     });

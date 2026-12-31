@@ -146,6 +146,7 @@ scrolling are the ones we would miss.
    The sixth is accesskit, which told screen readers what is in a window: SDL does not pass that on. The program used it itself to let Return and Escape press a button of a dialog; `press_next` in `app/src/c_react.rs` does that now.
    The seventh is what the windows and controls remember between two pictures (open folders, text being typed): our own store in `app/src/keep.rs`.
    The eighth are the panels of the main window: `c/ui/main_view.c` divides it, and `app/src/c_main_view.rs` shows them.
+   The ninth are rows and columns of cells: `c/ui/grid.c`, used by `app/src/c_grid.rs`.
 
 As with the library, each step can be merged on its own, and we can stop after any of them.
 

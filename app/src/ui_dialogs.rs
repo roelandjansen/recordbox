@@ -1,6 +1,7 @@
 //! Windows: Preferences, track Property editor, intelligent playlist editor, export to device,
 //! confirmations.
 
+use crate::c_grid::{Cells, Grid};
 use crate::keep::Keep as _;
 use crate::c_dialog::Dialog;
 use crate::c_slider::Slider;
@@ -41,59 +42,59 @@ fn info_window(app: &mut App, ctx: &Context) {
     let mut save = false;
     Dialog::new("Property").open(&mut open).width(460.0).show(ctx, |ui| {
         kit::apply_style(ui);
-        egui::Grid::new("prop").num_columns(2).spacing(vec2(10.0, 5.0)).show(ui, |ui| {
-            let field = |ui: &mut Ui, label: &str, v: &mut String| {
-                ui.put_text(Label::new(label).color(INFO_LBL));
-                ui.add(TextField::new(v).desired_width(320.0));
-                ui.end_row();
+        Grid::new("prop", 2, vec2(10.0, 5.0)).show(ui, |g| {
+            let field = |g: &mut Cells, label: &str, v: &mut String| {
+                g.text(Label::new(label).color(INFO_LBL));
+                g.add(TextField::new(v).desired_width(320.0));
+                g.end_row();
             };
-            field(ui, "Track Title", &mut t.title);
-            field(ui, "Artist", &mut t.artist);
-            field(ui, "Album", &mut t.album);
-            field(ui, "Album Artist", &mut t.album_artist);
-            field(ui, "Genre", &mut t.genre);
-            field(ui, "Label", &mut t.label);
-            field(ui, "Remixer", &mut t.remixer);
-            field(ui, "Original Artist", &mut t.original_artist);
-            field(ui, "Composer", &mut t.composer);
-            field(ui, "Lyricist", &mut t.lyricist);
-            field(ui, "Mix Name", &mut t.mix_name);
-            field(ui, "Grouping", &mut t.grouping);
-            field(ui, "Comments", &mut t.comment);
-            field(ui, "Message", &mut t.message);
-            field(ui, "Release Date", &mut t.release_date);
-            ui.put_text(Label::new("Year / Track / Disc").color(INFO_LBL));
-            ui.horizontal(|ui| {
+            field(g, "Track Title", &mut t.title);
+            field(g, "Artist", &mut t.artist);
+            field(g, "Album", &mut t.album);
+            field(g, "Album Artist", &mut t.album_artist);
+            field(g, "Genre", &mut t.genre);
+            field(g, "Label", &mut t.label);
+            field(g, "Remixer", &mut t.remixer);
+            field(g, "Original Artist", &mut t.original_artist);
+            field(g, "Composer", &mut t.composer);
+            field(g, "Lyricist", &mut t.lyricist);
+            field(g, "Mix Name", &mut t.mix_name);
+            field(g, "Grouping", &mut t.grouping);
+            field(g, "Comments", &mut t.comment);
+            field(g, "Message", &mut t.message);
+            field(g, "Release Date", &mut t.release_date);
+            g.text(Label::new("Year / Track / Disc").color(INFO_LBL));
+            g.line(|ui| {
                 ui.add(NumberField::new(&mut t.year, 0..=9999));
                 ui.add(NumberField::new(&mut t.track_no, 0..=999));
                 ui.add(NumberField::new(&mut t.disc_no, 0..=99));
             });
-            ui.end_row();
-            ui.put_text(Label::new("Key").color(INFO_LBL));
+            g.end_row();
+            g.text(Label::new("Key").color(INFO_LBL));
             let alnum = app.prefs.key_alnum;
-            kit::combo_plain("propkey").selected_text(if t.key < 0 { "—".to_string() } else { key_name(t.key, alnum) }).show_ui(ui, |ui| {
+            g.cell(|ui| kit::combo_plain("propkey").selected_text(if t.key < 0 { "—".to_string() } else { key_name(t.key, alnum) }).show_ui(ui, |ui| {
                 ui.pick(&mut t.key, -1, "—");
                 for k in 0..24 {
                     ui.pick(&mut t.key, k, format!("{} ({})", key_name(k, alnum), key_name(k, !alnum)));
                 }
-            });
-            ui.end_row();
-            ui.put_text(Label::new("Rating").color(INFO_LBL));
-            ui.add(Slider::new(&mut t.rating, 0..=5));
-            ui.end_row();
-            ui.put_text(Label::new("Color").color(INFO_LBL));
-            kit::combo_plain("propcolor").selected_text(app.prefs.color_name(t.color)).show_ui(ui, |ui| {
+            }));
+            g.end_row();
+            g.text(Label::new("Rating").color(INFO_LBL));
+            g.add(Slider::new(&mut t.rating, 0..=5));
+            g.end_row();
+            g.text(Label::new("Color").color(INFO_LBL));
+            g.cell(|ui| kit::combo_plain("propcolor").selected_text(app.prefs.color_name(t.color)).show_ui(ui, |ui| {
                 for i in 0..9u8 {
                     ui.pick(&mut t.color, i, app.prefs.color_name(i));
                 }
-            });
-            ui.end_row();
-            ui.put_text(Label::new("Location").color(INFO_LBL));
-            ui.put_text(Label::new(&t.path).size(10.5).color(DIM));
-            ui.end_row();
-            ui.put_text(Label::new("File").color(INFO_LBL));
-            ui.put_text(Label::new(format!("{} · {} kbps · {} Hz · {:.1} MB · {}", t.file_type.to_uppercase(), t.bitrate, t.sample_rate, t.file_size as f64 / 1e6, fmt_time(t.duration, false))).size(10.5).color(DIM));
-            ui.end_row();
+            }));
+            g.end_row();
+            g.text(Label::new("Location").color(INFO_LBL));
+            g.text(Label::new(&t.path).size(10.5).color(DIM));
+            g.end_row();
+            g.text(Label::new("File").color(INFO_LBL));
+            g.text(Label::new(format!("{} · {} kbps · {} Hz · {:.1} MB · {}", t.file_type.to_uppercase(), t.bitrate, t.sample_rate, t.file_size as f64 / 1e6, fmt_time(t.duration, false))).size(10.5).color(DIM));
+            g.end_row();
         });
         ui.add_space(6.0);
         ui.put_text(Label::new("Changes are saved in your library only; the audio file is not modified.").size(10.5).color(DIM));
