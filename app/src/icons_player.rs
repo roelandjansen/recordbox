@@ -4,7 +4,7 @@
 //! keeps its proportions wherever it is used. Sizes on screen were measured on rekordbox 7.2.19.
 
 use eframe::egui;
-use egui::{pos2, vec2, Color32, Painter, Pos2, Rect, Shape, Stroke};
+use egui::{vec2, Color32, Painter, Pos2, Rect, Shape, Stroke};
 
 /// A ring whose stroke of width `w` is centred on radius `r` (the painter's own circle
 /// stroke lies outside its radius).
@@ -80,18 +80,6 @@ pub fn cross(p: &Painter, c: Pos2, size: f32, w: f32, col: Color32) {
 /// 0.63 h, the proportions of rekordbox's marker).
 pub fn cue_tri(p: &Painter, apex: Pos2, h: f32, col: Color32) {
     fill(p, vec![apex, apex + vec2(0.63 * h, h), apex + vec2(-0.63 * h, h)], col);
-}
-
-/// A beat's end cap on the enlarged waveform: a 3 × 3 triangle pointing into the waveform
-/// with a 1 pt stem (`dir` = 1 at the top edge `y`, -1 at the bottom edge).
-pub fn beat_cap(p: &Painter, x: f32, y: f32, dir: f32, col: Color32) {
-    fill(p, vec![pos2(x - 1.5, y), pos2(x + 1.5, y), pos2(x, y + dir * 3.0)], col);
-    p.rect_filled(Rect::from_two_pos(pos2(x - 0.5, y), pos2(x + 0.5, y + dir * 4.0)), 0.0, col);
-}
-
-/// A bar's end cap: a 5 × 4 triangle.
-pub fn bar_cap(p: &Painter, x: f32, y: f32, dir: f32, col: Color32) {
-    fill(p, vec![pos2(x - 2.5, y), pos2(x + 2.5, y), pos2(x, y + dir * 4.0)], col);
 }
 
 /// Play triangle of the round PLAY button (36-unit button grid, centre 18,18).

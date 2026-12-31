@@ -18,7 +18,7 @@ struct RawColumn {
 }
 
 #[repr(C)]
-struct RawPhrase {
+pub(crate) struct RawPhrase {
     start: f64,
     end: f64,
     color: Color32,
@@ -28,12 +28,12 @@ struct RawPhrase {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
-struct Cue {
-    start: f64,
-    end: f64,
+pub(crate) struct Cue {
+    pub start: f64,
+    pub end: f64,
     /// Of a hot cue; 0: a memory cue.
-    letter: u8,
-    color: Color32,
+    pub letter: u8,
+    pub color: Color32,
 }
 
 #[repr(C)]
@@ -72,11 +72,11 @@ extern "C" {
 }
 
 #[derive(Clone, Debug)]
-struct Phrase {
-    start: f64,
-    end: f64,
-    color: Color32,
-    name: &'static str,
+pub(crate) struct Phrase {
+    pub start: f64,
+    pub end: f64,
+    pub color: Color32,
+    pub name: &'static str,
 }
 
 #[derive(Clone, Debug)]
@@ -93,8 +93,29 @@ struct Overview {
     cues: Vec<Cue>,
 }
 
+impl From<&Phrase> for RawPhrase {
+    fn from(p: &Phrase) -> Self {
+        RawPhrase { start: p.start, end: p.end, color: p.color, name: p.name.as_ptr(), name_length: p.name.len() }
+    }
+}
+
+/// With the colours that they show in.
+pub(crate) fn cues(d: &Deck) -> Vec<Cue> {
+    let one = |c: &crate::model::Cue| Cue {
+        start: c.start,
+        end: c.end.unwrap_or(0.0),
+        letter: if c.kind == CueKind::Memory { 0 } else { b'A' + c.slot as u8 },
+        color: match c.kind {
+            CueKind::Memory if c.color == 0 => BAR_RED,
+            CueKind::Memory => label_color(c.color),
+            _ => hotcue_color(c.color),
+        },
+    };
+    d.cues.iter().map(one).collect()
+}
+
 /// The phrases of a track, in seconds.
-fn phrases(d: &Deck) -> Vec<Phrase> {
+pub(crate) fn phrases(d: &Deck) -> Vec<Phrase> {
     let (Some(st), false) = (&d.phrases, d.beats.is_empty()) else { return vec![] };
     let time = |beat: u16| d.beats.get(beat.max(1) as usize - 1).map_or(d.duration.max(0.001), |b| b.time);
     let one = |(n, p): (usize, &crate::phrase::Phrase)| Phrase {
@@ -110,16 +131,6 @@ impl Overview {
     /// `width` and `height`: of the waveform.
     fn of(app: &App, ui: &Ui, pos: f64, width: f32, height: f32) -> Self {
         let d = &app.deck;
-        let cue = |c: &crate::model::Cue| Cue {
-            start: c.start,
-            end: c.end.unwrap_or(0.0),
-            letter: if c.kind == CueKind::Memory { 0 } else { b'A' + c.slot as u8 },
-            color: match c.kind {
-                CueKind::Memory if c.color == 0 => BAR_RED,
-                CueKind::Memory => label_color(c.color),
-                _ => hotcue_color(c.color),
-            },
-        };
         // While they are being separated: how far that is.
         let separated = match (app.stem.separating, d.track) {
             (Some((id, part)), Some(track)) if id == track && part > 0.0 => app.stem_ready_ranges(track, part),
@@ -136,7 +147,7 @@ impl Overview {
             separated,
             vocals: d.vocal.clone().filter(|_| app.prefs.show_vocal),
             phrases: if app.prefs.show_phrase_bar { phrases(d) } else { vec![] },
-            cues: d.cues.iter().map(cue).collect(),
+            cues: cues(d),
         }
     }
 
@@ -149,7 +160,7 @@ impl Overview {
             None => (0, vec![]),
         };
         let separated: Vec<_> = self.separated.iter().map(|&(x, y)| Point { x, y }).collect();
-        let phrases: Vec<_> = self.phrases.iter().map(|p| RawPhrase { start: p.start, end: p.end, color: p.color, name: p.name.as_ptr(), name_length: p.name.len() }).collect();
+        let phrases: Vec<_> = self.phrases.iter().map(RawPhrase::from).collect();
         let (step, vocals) = self.vocals.as_ref().map_or((0.0, &[][..]), |v| (v.0, &v.1[..]));
         let raw = RawOverview {
             loaded: self.loaded,
