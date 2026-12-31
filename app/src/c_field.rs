@@ -5,7 +5,7 @@ use crate::c_button::Button;
 use crate::c_controls::{self, with_mesh, Area, Face, Faces, Paint, Point};
 use crate::c_react;
 use crate::c_text::{self, Line, RawField, Texts};
-use egui::{self, pos2, response::Flags, vec2, Align, Align2, Color32, Context, CursorIcon, Event, EventFilter, FontId, FontSelection, Id, ImeEvent, Key, Margin, Modifiers, Rect, Response, Sense, Ui, Vec2, ViewportId, WidgetInfo};
+use egui::{self, pos2, response::Flags, vec2, Align, Align2, Color32, Context, CursorIcon, Event, EventFilter, FontId, FontSelection, Id, ImeEvent, Key, Margin, Modifiers, Rect, Response, Sense, Ui, Vec2, ViewportId};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
@@ -464,8 +464,6 @@ impl<'a> TextField<'a> {
                 ui.painter().set(background, egui::Shape::mesh(c_controls::face_mesh(ctx.pixels_per_point(), outer, &Faces { rest: f, over: f, down: f, hovered: 0.0, pressed: 0.0 })));
             }
         }
-        let enabled = ui.is_enabled();
-        resp.widget_info(|| WidgetInfo::text_edit(enabled, &before, &*self.text));
         resp.rect = rect;
         resp
     }
@@ -622,8 +620,6 @@ impl<N: egui::emath::Numeric> egui::Widget for NumberField<'_, N> {
             *self.value = N::from_f64(value);
             resp.mark_changed();
         }
-        let enabled = ui.is_enabled();
-        resp.widget_info(|| WidgetInfo::drag_value(enabled, value));
         resp
     }
 }

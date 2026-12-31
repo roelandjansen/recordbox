@@ -5,7 +5,7 @@ use crate::c_controls::{self, Area, Face, Faces, Point};
 use crate::c_react;
 use crate::c_text::{Item, Line, Texts};
 use crate::c_area::ScrollArea;
-use egui::{self, style::WidgetVisuals, vec2, AboveOrBelow, Align, Align2, Color32, Context, FontId, Id, Key, Layout, Order, Response, Sense, TextStyle, TextWrapMode, Ui, UiKind, Vec2, WidgetInfo, WidgetType};
+use egui::{self, style::WidgetVisuals, vec2, AboveOrBelow, Align, Align2, Color32, Context, FontId, Id, Key, Layout, Order, Response, Sense, TextStyle, TextWrapMode, Ui, UiKind, Vec2};
 use std::cell::Cell;
 
 #[repr(C)]
@@ -166,8 +166,6 @@ pub(crate) fn item(ui: &mut Ui, on: bool, label: String, font: Option<FontId>, c
     let item = Item { label, font, color, pad: spacing.button_padding, min_height: spacing.interact_size.y, ..Default::default() };
     let room = if ui.wrap_mode() == TextWrapMode::Extend { 0.0 } else { ui.available_width().max(1.0) };
     let (r, resp) = c_react::row(ui, item.size(ui.ctx(), room), Sense::click());
-    let enabled = ui.is_enabled();
-    resp.widget_info(|| WidgetInfo::selected(WidgetType::SelectableLabel, enabled, on, &item.label));
     if ui.is_rect_visible(r) {
         let (hovered, pressed) = crate::ui_feel::item(&resp);
         let v = ui.visuals();
@@ -261,8 +259,6 @@ impl Field {
         all.set_height(all.height().max(min_height));
 
         let resp = c_react::at(ui, all, id, Sense::click());
-        let enabled = ui.is_enabled();
-        resp.widget_info(|| WidgetInfo::labeled(WidgetType::ComboBox, enabled, ""));
         if ui.is_rect_visible(all) {
             let (hovered, pressed) = crate::ui_feel::item(&resp);
             let w = &ui.visuals().widgets;
@@ -272,7 +268,7 @@ impl Field {
             let at = Align2::RIGHT_CENTER.align_size_within_rect(icon, place).expand(now.expansion);
             match self.arrow {
                 Arrow::Triangle => c_controls::triangle(ui.painter(), at, !below, now.fg_stroke.color),
-                a => c_controls::arrow(ui.painter(), at, pad.x, enabled, a == Arrow::HookDim),
+                a => c_controls::arrow(ui.painter(), at, pad.x, ui.is_enabled(), a == Arrow::HookDim),
             }
             ui.painter().put(Align2::LEFT_CENTER.align_size_within_rect(text.size(), place).min, &text);
         }

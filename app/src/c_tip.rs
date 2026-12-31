@@ -3,7 +3,7 @@
 
 use crate::c_controls::{self, Area, Point};
 use crate::c_text::{Line, Texts};
-use egui::{self, pos2, vec2, Align2, Context, Id, LayerId, Order, Response, Sense, TextStyle, Ui, UiKind, Vec2, ViewportId, WidgetInfo, WidgetType};
+use egui::{self, pos2, vec2, Align2, Context, Id, LayerId, Order, Response, Sense, TextStyle, Ui, UiKind, Vec2, ViewportId};
 use std::collections::HashMap;
 
 const MAX: usize = 64;
@@ -146,8 +146,7 @@ fn draw(r: &Response, text: String) {
 fn words(ui: &mut Ui, text: String, width: f32) {
     ui.set_max_width(width);
     let line = Line::new(ui.ctx(), text.as_str(), TextStyle::Body.resolve(ui.style()), ui.visuals().text_color(), 0.0, ui.available_width());
-    let (r, resp) = ui.allocate_exact_size(line.size(), Sense::hover());
-    resp.widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, &text));
+    let (r, _) = ui.allocate_exact_size(line.size(), Sense::hover());
     ui.painter().put(r.min, &line);
 }
 

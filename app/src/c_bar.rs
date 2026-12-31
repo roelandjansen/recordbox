@@ -3,7 +3,7 @@
 use crate::c_controls::{area, with_mesh, Area, Paint, Point};
 use crate::c_react;
 use crate::c_text::{Line, Texts};
-use egui::{self, vec2, Color32, Response, Sense, TextStyle, Ui, Vec2, Widget, WidgetInfo, WidgetType};
+use egui::{self, vec2, Color32, Response, Sense, TextStyle, Ui, Vec2, Widget};
 
 extern "C" {
     fn bar_draw(p: *const Paint, r: Area, done: f32, back: Color32, fill: Color32);
@@ -52,12 +52,6 @@ impl Widget for Bar {
     fn ui(self, ui: &mut Ui) -> Response {
         let width = self.width.unwrap_or_else(|| ui.available_size_before_wrap().x.max(96.0));
         let (r, resp) = c_react::space(ui, vec2(width, ui.spacing().interact_size.y), Sense::hover());
-        let enabled = ui.is_enabled();
-        resp.widget_info(|| {
-            let mut info = WidgetInfo::labeled(WidgetType::ProgressIndicator, enabled, &self.text);
-            info.value = Some((self.done as f64 * 100.0).floor());
-            info
-        });
         if !ui.is_rect_visible(r) {
             return resp;
         }
@@ -97,7 +91,6 @@ impl Bars for Ui {
 
     fn wait(&mut self) -> Response {
         let (r, resp) = c_react::space(self, Vec2::splat(self.spacing().interact_size.y), Sense::hover());
-        resp.widget_info(|| WidgetInfo::new(WidgetType::ProgressIndicator));
         if self.is_rect_visible(r) {
             self.ctx().request_repaint();
             let (time, color) = (self.input(|i| i.time), self.visuals().strong_text_color());
