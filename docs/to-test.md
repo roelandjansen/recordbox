@@ -54,6 +54,7 @@ What works moves to the second list.
 | The row above the list of tracks | Traffic Light and its deck; the four tiles; search with each choice behind the lens, and Ctrl+F; the arrows beside the name of a playlist; the tile of the Playlist Palette at the right; make the window narrow; also in the sub-browser | in C |
 | The names of the columns | A click sorts, a second one turns that around; drag a name to another place, also to the last one, and start the program again; drag an edge from both sides; the menu of the right button; the filter at the left; also in the sub-browser | in C |
 | The rows of the list of tracks | The stars; the button on the artwork and a click in the preview; edit a cell in place; tracks with real artwork, both ways to show it; the signs while tracks are analyzed, of a missing file, a locked one and one of the Tag List, with their tips; Traffic Light; drag tracks to a deck and within a playlist; the duplicates window | in C |
+| The column browser and the scroll bar of the list | Choose a genre, an artist and an album, and All again; a collection with many artists; the same in the sub-browser; drag the handle of the bar at its end and beside it, with a long list | in C |
 | Foot of the window while something runs | Analyse or export: the text, and "Stop Analyzing" or "Stop Exporting" | footer in C |
 | Input methods | Type accents, and Chinese or Japanese if installed, in a search field, on Wayland | fields in C |
 | Files from the file manager | Drop music files on the browser | SDL windows |
