@@ -1272,7 +1272,7 @@ pub struct App {
     pub dialogs: Dialogs,
     pub toasts: Vec<Toast>,
     pub drag: Option<Vec<i64>>,
-    pub textures: HashMap<String, Option<egui::TextureHandle>>,
+    pub textures: HashMap<String, Option<crate::pictures::Picture>>,
     pub ctx: egui::Context,
     pub screenshot: Option<(String, u32)>,
     pub scroll_to_selected: bool,

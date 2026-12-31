@@ -68,7 +68,7 @@ impl Title {
         let alnum = app.prefs.key_alnum;
         let (name, artist, key, cover) = app.deck.track.and_then(|id| app.track(id)).map(|t| (t.display_title().to_string(), t.artist.clone(), t.key_label(alnum).to_string(), t.artwork.clone())).unwrap_or_default();
         // (The cover is decoded off the frame and fades in: decoding it here took 6-7 ms.)
-        let artwork = crate::ui_feel::list_artwork(app, &cover).map(|t| (t.id(), t.size_vec2(), crate::ui_feel::art_tint(&cover)));
+        let artwork = crate::ui_feel::list_artwork(app, &cover).map(|t| (t.id(), t.size(), crate::ui_feel::art_tint(&cover)));
         Title {
             loaded: app.deck.track.is_some(),
             name,

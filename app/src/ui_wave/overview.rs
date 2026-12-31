@@ -131,10 +131,10 @@ enum Source<'a> {
 }
 
 fn picture(ctx: &Context, src: Source<'_>) -> TextureId {
-    use egui::{TextureHandle, TextureOptions};
+    use crate::pictures::Picture;
     use std::hash::{DefaultHasher, Hash, Hasher};
     thread_local! {
-        static CACHE: std::cell::RefCell<Vec<(u64,TextureHandle)>>=Default::default();
+        static CACHE: std::cell::RefCell<Vec<(u64, Picture)>>=Default::default();
     }
     let mut hash = DefaultHasher::new();
     src.hash(&mut hash);
@@ -148,7 +148,7 @@ fn picture(ctx: &Context, src: Source<'_>) -> TextureId {
             Source::Bands(src) => band_image(src),
             Source::Colour(src, mode) => colour_image(src, mode),
         };
-        let texture = ctx.load_texture("overview", image, TextureOptions::LINEAR);
+        let texture = Picture::new(ctx, image, true);
         if cache.len() >= 8 {
             drop(cache.remove(0));
         }

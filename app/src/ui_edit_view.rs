@@ -193,7 +193,7 @@ fn player_panel(app: &mut App, ui: &mut Ui, r: Rect, look: &mut Look) {
             length: pr.session.cur.len_ms(),
         };
         let path = tr.artwork.clone();
-        t.picture = crate::ui_feel::list_artwork(app, &path).map(|p| (p.id(), p.size_vec2()));
+        t.picture = crate::ui_feel::list_artwork(app, &path).map(|p| (p.id(), p.size()));
     }
     let (whole, d, controls) = t.show(ui, r, look);
     app.edit.map.tell(&controls, &[("eject", c::ARTWORK)]);

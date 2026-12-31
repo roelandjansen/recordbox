@@ -2,7 +2,8 @@
 //! the app icon. The SVG files of both in `assets/brand/` are for the manual.
 
 use crate::c_draw::Draw;
-use egui::{Color32, ColorImage, Context, TextureHandle, TextureId, TextureOptions, Ui};
+use crate::pictures::Picture;
+use egui::{Color32, ColorImage, Context, TextureId, Ui};
 use parking_lot::Mutex;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -32,13 +33,13 @@ fn draw_logo([w, h]: [usize; 2], word: Color32) -> Option<ColorImage> {
 
 /// The logo with its word in colour `c`, as a picture for something `height` points tall.
 pub fn logo_texture(ctx: &Context, c: Color32, height: f32) -> Option<TextureId> {
-    type Drawn = Arc<Mutex<HashMap<([usize; 2], Color32), TextureHandle>>>;
+    type Drawn = Arc<Mutex<HashMap<([usize; 2], Color32), Picture>>>;
     let scale = ctx.pixels_per_point();
     let size = [height * LOGO_ASPECT, height].map(|v| (v * scale).round().max(1.0) as usize);
     let drawn: Drawn = ctx.data_mut(|d| d.get_temp_mut_or_default::<Drawn>(egui::Id::new("logo")).clone());
     let mut drawn = drawn.lock();
     if !drawn.contains_key(&(size, c)) {
-        drawn.insert((size, c), ctx.load_texture("logo", draw_logo(size, c)?, TextureOptions::LINEAR));
+        drawn.insert((size, c), Picture::new(ctx, draw_logo(size, c)?, true));
     }
     drawn.get(&(size, c)).map(|t| t.id())
 }
