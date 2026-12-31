@@ -1018,12 +1018,9 @@ pub fn attribute_icons(app: &mut App, p: &egui::Painter, cell: egui::Rect, id: i
     }
 }
 
-/// The first header cell opens the Attribute list.
-pub fn attribute_header(app: &mut App, ui: &mut egui::Ui, resp: &egui::Response, cell: egui::Rect) {
+/// The Attribute list, under its `cell` of the column names. `hit`: that was clicked.
+pub fn attribute_list(app: &mut App, ui: &mut egui::Ui, hit: bool, cell: egui::Rect) {
     use egui::vec2;
-    let on = app.edit.attr_filter.is_some();
-    crate::icons_src::funnel(ui.painter(), egui::pos2(cell.center().x, cell.center().y - 1.0), if on { crate::theme::TILE_ON.c() } else { crate::theme::DIM.c() });
-    let hit = resp.clicked() && resp.interact_pointer_pos().map(|pp| cell.contains(pp)).unwrap_or(false);
     if hit {
         app.edit.attr_popup = !app.edit.attr_popup;
         edited_set(app);

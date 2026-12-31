@@ -62,6 +62,7 @@ mod c_strip_stems;
 mod c_tiles;
 mod c_title;
 mod c_transport;
+mod c_columns;
 mod c_list_title;
 mod c_similar;
 mod c_table;

@@ -52,6 +52,7 @@ What works moves to the second list.
 | A device in the browser | Open the tracks, a playlist and a history of a real USB stick; select with Ctrl and Shift, right click; look at the free space; pull the stick out while its list shows | the shared table in C |
 | Related Tracks and Track Suggestion beside the list | Open both with their tiles at the right; each button and list of the top, the gear, artwork, stars; double click, drag to a deck, right click | in C |
 | The row above the list of tracks | Traffic Light and its deck; the four tiles; search with each choice behind the lens, and Ctrl+F; the arrows beside the name of a playlist; the tile of the Playlist Palette at the right; make the window narrow; also in the sub-browser | in C |
+| The names of the columns | A click sorts, a second one turns that around; drag a name to another place, also to the last one, and start the program again; drag an edge from both sides; the menu of the right button; the filter at the left; also in the sub-browser | in C |
 | Foot of the window while something runs | Analyse or export: the text, and "Stop Analyzing" or "Stop Exporting" | footer in C |
 | Input methods | Type accents, and Chinese or Japanese if installed, in a search field, on Wayland | fields in C |
 | Files from the file manager | Drop music files on the browser | SDL windows |
