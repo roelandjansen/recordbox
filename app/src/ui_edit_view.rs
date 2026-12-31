@@ -3,14 +3,16 @@
 //! `rekordbox-reference/edit/`; rekordbox's own artwork (the pads' PNGs, the icons' SVGs) is
 //! read from the installed rekordbox at run time and never copied. With a track loaded there
 //! is no capture: the timeline follows the spec's numbers and colours.
+//! Its parts are drawn by the C library (c_edit.rs), but for the waveforms themselves.
 
+use crate::app::*;
+use crate::c_edit::{self as c, bar, clip, pads, tools, wave, zoom, Look, State};
+use crate::c_field::TextField;
 use crate::c_bar::{Bar, Bars};
 use crate::c_label::{Label, Labels};
-use crate::c_field::TextField;
-use crate::c_tip::Tips;
 use crate::c_menu::{Items, RightMenu};
-use crate::app::*;
-use crate::c_text::Texts;
+use crate::c_panel::Controls;
+use crate::c_tip::Tips;
 use crate::edit_audio::EDIT;
 use crate::edit_model::*;
 use crate::model::*;
@@ -18,27 +20,15 @@ use crate::theme::*;
 use crate::ui_edit::*;
 use crate::ui_kit as kit;
 use eframe::egui;
-use egui::{pos2, vec2, Align2, Color32, Pos2, Rect, Sense, Stroke, Ui};
+use egui::{pos2, vec2, Align2, Color32, Pos2, Rect, Response, Sense, Stroke, Ui};
 use std::collections::HashMap;
 
 const SKIN: &str = "/Applications/rekordbox 7/rekordbox.app/Contents/Resources/skins/";
-const ICON: Color32 = hex(0x969696);
-const ICON_OVER: Color32 = hex(0xAFAFAF);
-const ICON_DOWN: Color32 = hex(0x7D7D7D);
-const BAR: Color32 = hex(0x191919);
-const FRAME: Color32 = hex(0x323232);
-const TAB_TEXT: Color32 = hex(0xAFAFAF);
-const CURSOR: Color32 = hex(0x007DE1);
-const SEL: Color32 = hex(0x40A0FF);
 const TOOL_OPEN: f32 = 320.0;
 const TOOL_CLOSED: f32 = 22.0;
 /// A JUCE font "height" in em points (Arial: ascent + descent = 1.117 em).
 const fn em(juce: f32) -> f32 {
     juce * 0.895
-}
-
-fn st(w: f32, c: Color32) -> Stroke {
-    Stroke::new(w, c)
 }
 
 /// Where the controls were drawn this frame (for the scripted pointer run).
@@ -59,6 +49,19 @@ impl Map {
     pub fn at(&self, name: &str) -> Option<Pos2> {
         self.rects.get(name).map(|r| r.center())
     }
+
+    /// Tells where the controls of a part are.
+    fn tell(&mut self, controls: &Controls, names: &[(&str, u32)]) {
+        for (name, id) in names {
+            if let Some(r) = controls.get(*id) {
+                self.rects.insert(name.to_string(), r.rect);
+            }
+        }
+    }
+}
+
+fn clicked(controls: &Controls, id: u32) -> bool {
+    controls.get(id).is_some_and(Response::clicked)
 }
 
 // ---------------------------------------------------------------------------- skin assets
@@ -87,85 +90,6 @@ pub(crate) fn skin(app: &mut App, name: &str) -> Option<egui::TextureHandle> {
     let tex = img.map(|ci| app.ctx.load_texture(&key, ci, egui::TextureOptions::LINEAR));
     app.textures.insert(key, tex.clone());
     tex
-}
-
-fn paint_tex(p: &egui::Painter, t: &egui::TextureHandle, r: Rect, tint: Color32) {
-    p.image(t.id(), r, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), tint);
-}
-
-/// Plain shapes for when rekordbox is not installed (its icons cannot be read then).
-fn fallback_icon(p: &egui::Painter, name: &str, r: Rect, c: Color32) {
-    let (l, t, rt, b, m) = (r.min.x, r.min.y, r.max.x, r.max.y, r.center());
-    match name {
-        "edit/play.svg" => {
-            p.add(egui::Shape::convex_polygon(vec![pos2(l, t), pos2(rt, m.y), pos2(l, b)], c, Stroke::NONE));
-        }
-        "edit/pause.svg" => {
-            p.rect_filled(Rect::from_min_max(pos2(l, t), pos2(l + r.width() * 0.36, b)), 0.0, c);
-            p.rect_filled(Rect::from_min_max(pos2(rt - r.width() * 0.36, t), pos2(rt, b)), 0.0, c);
-        }
-        "edit/stop.svg" => {
-            p.rect_filled(r, 0.0, c);
-        }
-        "edit/head.svg" => {
-            p.rect_filled(Rect::from_min_max(pos2(l, t), pos2(l + 1.0, b)), 0.0, c);
-            p.add(egui::Shape::convex_polygon(vec![pos2(rt, t), pos2(rt, b), pos2(l + 2.0, m.y)], c, Stroke::NONE));
-        }
-        "edit/loop.svg" => {
-            p.rect_stroke(r.shrink2(vec2(3.0, 2.5)), 5.0, st(2.5, c), egui::StrokeKind::Middle);
-        }
-        "zoomIn.svg" | "zoomOut.svg" => {
-            p.circle_stroke(m + vec2(1.5, -1.5), r.width() * 0.36, st(1.2, c));
-            p.line_segment([pos2(l + 1.0, b - 1.0), m + vec2(-2.0, 2.0)], st(1.4, c));
-        }
-        _ => {
-            p.rect_stroke(r, 1.0, st(1.2, c), egui::StrokeKind::Inside);
-        }
-    }
-}
-
-/// An icon button in the editor's colours (#969696, lighter under the pointer, darker when
-/// pressed, 40 % when it cannot be used). `lit`: the colour while switched on.
-fn icon_btn(app: &mut App, ui: &mut Ui, r: Rect, name: &str, asset: &str, enabled: bool, lit: Option<Color32>, tip: &str) -> egui::Response {
-    let resp = ui.interact(r.expand(3.0), ui.id().with(("edit_icon", name)), if enabled { Sense::click() } else { Sense::hover() });
-    let base = lit.unwrap_or(ICON);
-    let col = if !enabled {
-        base.gamma_multiply(0.4)
-    } else if lit.is_some() {
-        crate::ui_feel::face(&resp, base, Color32::from_rgb(base.r().saturating_add(40), base.g().saturating_add(40), base.b().saturating_add(40)), base.gamma_multiply(0.8))
-    } else {
-        crate::ui_feel::face(&resp, base, ICON_OVER, ICON_DOWN)
-    };
-    let p = ui.painter().clone();
-    match skin(app, asset) {
-        Some(t) => paint_tex(&p, &t, r, col),
-        None => fallback_icon(&p, asset, r, col),
-    }
-    app.edit.map.rects.insert(name.to_string(), r);
-    if app.prefs.tooltips && !tip.is_empty() {
-        resp.tip(tip)
-    } else {
-        resp
-    }
-}
-
-/// rekordbox's tab: a trapezoid whose right edge leans out by 20 pt, the caption 15 pt in.
-fn tab(ui: &Ui, p: &egui::Painter, r: Rect, text: &str, front: bool, text_dx: f32, text_dy: f32) {
-    let fill = if front { FRAME } else { BAR };
-    // (The body as a rectangle, so that its straight edges stay sharp.)
-    p.rect_filled(Rect::from_min_max(r.min, pos2(r.max.x - 20.0, r.max.y)), 0.0, fill);
-    p.add(egui::Shape::convex_polygon(vec![pos2(r.max.x - 20.0, r.min.y), r.right_bottom(), pos2(r.max.x - 20.0, r.max.y)], fill, Stroke::NONE));
-    // Helvetica at 10.5 pt; rekordbox's text is kerned, which the letter spacing stands in for
-    // (fitted per caption on the references, to within a quarter point).
-    let tracking = match text {
-        "PALETTE" => 0.136,
-        "EDIT" => 0.08,
-        "BROWSER" => 0.25,
-        "BEAT SELECT" => 0.106,
-        _ => 0.08,
-    };
-    let g = kit::galley(ui, text, rb(10.5), TAB_TEXT, tracking);
-    p.put(pos2(r.min.x + text_dx, r.center().y + text_dy - g.size().y / 2.0), &g);
 }
 
 // ---------------------------------------------------------------------------- the panel
@@ -201,48 +125,45 @@ fn panel(app: &mut App, ui: &mut Ui) {
     let player = Rect::from_min_max(o + vec2(2.0, 34.0), pos2(o.x + l - 4.0, lower));
     let tool = Rect::from_min_max(o + vec2(l - 2.0, 34.0), pos2(o.x + l - 2.0 + t, if browser { o.y + h } else { pad_r.max.y }));
     app.edit.map.tool = tool;
-    project_bar(app, ui, Rect::from_min_size(o + vec2(2.0, 2.0), vec2(w - 4.0, 30.0)));
-    player_panel(app, ui, player);
+    let look = &mut Look::new(app);
+    project_bar(app, ui, Rect::from_min_size(o + vec2(2.0, 2.0), vec2(w - 4.0, 30.0)), look);
+    player_panel(app, ui, player, look);
     if !browser {
-        pads(app, ui, pad_r);
+        action_pads(app, ui, pad_r, look);
     }
     // The strip's arrow sits in the middle of the tool area's full height, which with the
     // browser shown reaches down behind it (rekordbox lays the area out as if it were hidden).
     let hidden_pad_bottom = ui.ctx().screen_rect().max.y - 28.0 + 5.0 - 30.0 - 2.0;
-    tool_panel(app, ui, tool, (o.y + 34.0 + hidden_pad_bottom) / 2.0 - 0.25);
+    tool_panel(app, ui, tool, (o.y + 34.0 + hidden_pad_bottom) / 2.0 - 0.25, look);
     // BROWSER tab.
     {
-        let mut p = ui.painter().clone();
-        p.set_clip_rect(Rect::from_min_max(full.min, pos2(full.max.x, full.max.y + 2.0)));
-        tab(ui, &p, tab_r, "BROWSER", browser, 15.0, 0.25);
-        let hit = Rect::from_min_max(tab_r.min, pos2(tab_r.max.x, tab_r.max.y.min(full.max.y)));
-        app.edit.map.rects.insert("browser".into(), hit);
-        let resp = ui.interact(hit, ui.id().with("edit_browser_tab"), Sense::click());
-        let resp = if app.prefs.tooltips { resp.tip("Browser tab:\nShows/hides the browser.") } else { resp };
-        if resp.clicked() {
+        let mut over = ui.new_child(egui::UiBuilder::new().max_rect(tab_r));
+        over.set_clip_rect(Rect::from_min_max(full.min, pos2(full.max.x, full.max.y + 2.0)));
+        let controls = c::browser(&over, tab_r, full.max.y, browser, app.prefs.tooltips);
+        app.edit.map.tell(&controls, &[("browser", 1)]);
+        if clicked(&controls, 1) {
             app.edit.queue.push(Cmd::Browser);
         }
     }
     drag_ghost(app, ui);
 }
 
-fn project_bar(app: &mut App, ui: &mut Ui, bar: Rect) {
-    let p = ui.painter().clone();
-    p.rect_filled(bar, 0.0, BAR);
+fn project_bar(app: &mut App, ui: &mut Ui, r: Rect, look: &Look) {
     let loaded = app.edit.project.is_some();
-    let cy = bar.min.y + 15.0;
-    // Project name and the recent projects.
-    let combo = Rect::from_min_size(bar.min + vec2(18.0, 4.0), vec2(400.0, 22.0));
+    let cur = app.edit.project.as_ref().map(|p| p.session.quantize).unwrap_or(Quantize::Auto);
     let name = app.edit.project.as_ref().map(|p| p.name()).unwrap_or_else(|| "New Project".into());
-    let g = kit::galley(ui, &name, caps(em(16.0)), WHITE.c(), 0.0);
-    p.with_clip_rect(Rect::from_min_max(combo.min, pos2(combo.max.x - 14.0, combo.max.y))).put(pos2(combo.min.x + 6.1, cy - g.size().y / 2.0 - 0.5), &g);
-    crate::c_marks::arrow_down(&p, pos2(combo.max.x - 4.25, cy + 0.5), 1.0, WHITE.c());
-    let resp = ui.interact(combo, ui.id().with("edit_project"), Sense::click());
-    app.edit.map.rects.insert("project".into(), combo);
-    let resp = if app.prefs.tooltips { resp.tip("Recently used projects:\nOpens a recently used project.") } else { resp };
+    let controls = c::Bar { name, quantize: cur.label(), loaded, playing: loaded && playing(), loops: app.prefs.edit.loop_mode }.show(ui, r, look);
+    app.edit.map.tell(&controls, &[("project", bar::PROJECT), ("head", bar::HEAD), ("play", bar::PLAY), ("loop", bar::LOOP), ("quantize", bar::QUANTIZE)]);
+    for (id, cmd) in [(bar::HEAD, Cmd::Head), (bar::PLAY, Cmd::PlayPause), (bar::LOOP, Cmd::Loop)] {
+        if clicked(&controls, id) {
+            app.edit.queue.push(cmd);
+        }
+    }
+    let (Some(project), Some(quantize)) = (controls.get(bar::PROJECT), controls.get(bar::QUANTIZE)) else { return };
+    // The recent projects.
     crate::edit_project::prune_recent(&mut app.prefs.edit.recent);
     let recent = app.prefs.edit.recent.clone();
-    crate::ui_browser::dropdown(ui, &resp, "edit_recent", |ui| {
+    crate::ui_browser::dropdown(ui, project, "edit_recent", |ui| {
         ui.set_min_width(380.0);
         if recent.is_empty() {
             ui.add_enabled(false, Label::new("No recently used projects"));
@@ -260,37 +181,7 @@ fn project_bar(app: &mut App, ui: &mut Ui, bar: Rect) {
             crate::c_list::close(ui.ctx());
         }
     });
-    // Transport, around the middle of the bar.
-    let c = bar.min.x + bar.width() / 2.0;
-    let y = bar.min.y;
-    if icon_btn(app, ui, Rect::from_min_size(pos2(c - 27.0, y + 8.0), vec2(12.0, 14.0)), "head", "edit/head.svg", loaded, None, "The play position is moved to the beginning of the timeline.").clicked() {
-        app.edit.queue.push(Cmd::Head);
-    }
-    let is_playing = loaded && playing();
-    let (asset, pr) = if is_playing { ("edit/pause.svg", Rect::from_min_size(pos2(c + 10.0, y + 8.0), vec2(14.0, 14.0))) } else { ("edit/play.svg", Rect::from_min_size(pos2(c + 12.0, y + 8.0), vec2(10.0, 14.0))) };
-    if icon_btn(app, ui, pr, "play", asset, loaded, None, "Play/Pause\nPlays or pauses.").clicked() {
-        app.edit.queue.push(Cmd::PlayPause);
-    }
-    p.rect_filled(Rect::from_min_size(pos2(c + 47.0, y + 10.0), vec2(1.0, 10.0)), 0.0, FRAME);
-    let lit = app.prefs.edit.loop_mode.then_some(LOOP);
-    if icon_btn(app, ui, Rect::from_min_size(pos2(c + 68.0, y + 7.79), vec2(23.0, 15.14)), "loop", "edit/loop.svg", true, lit, "Loop:\nLoops within the selected range if played in the ON state.").clicked() {
-        app.edit.queue.push(Cmd::Loop);
-    }
-    p.rect_filled(Rect::from_min_size(pos2(c + 111.0, y + 10.0), vec2(1.0, 10.0)), 0.0, FRAME);
-    p.write(pos2(c + 141.5, cy), Align2::CENTER_CENTER, "Q", rb(em(16.0)), hex(0xFF0000));
-    p.write(pos2(c + 159.5, cy + 0.5), Align2::CENTER_CENTER, ":", rb(em(16.0)), WHITE.c());
-    let q = Rect::from_min_size(pos2(c + 162.0, y + 6.0), vec2(100.0, 18.0));
-    let cur = app.edit.project.as_ref().map(|p| p.session.quantize).unwrap_or(Quantize::Auto);
-    p.write(pos2(q.min.x + 6.0, cy), Align2::LEFT_CENTER, cur.label(), caps(em(13.0)), WHITE.c());
-    crate::c_marks::arrow_down(&p, pos2(q.max.x - 4.25, cy + 0.5), 1.0, WHITE.c());
-    let qresp = ui.interact(q, ui.id().with("edit_quantize"), Sense::click());
-    app.edit.map.rects.insert("quantize".into(), q);
-    let qresp = if app.prefs.tooltips {
-        qresp.tip("Quantize:\nSets the unit for selection.\nClick/drag operations of the enlarged waveform can be performed for every 4 beats when zooming out over a certain amount from the enlarged waveform if set to AUTO.")
-    } else {
-        qresp
-    };
-    crate::ui_browser::dropdown(ui, &qresp, "edit_quantize", |ui| {
+    crate::ui_browser::dropdown(ui, quantize, "edit_quantize", |ui| {
         ui.set_min_width(100.0);
         for (i, v) in [Quantize::Auto, Quantize::One, Quantize::Four].into_iter().enumerate() {
             let r = ui.item_on(cur == v, v.label());
@@ -313,95 +204,35 @@ fn fmt_len(ms: f64) -> (String, String) {
     (format!("{:02}:{:02}", t / 600, (t / 10) % 60), format!(".{}", t % 10))
 }
 
-fn player_panel(app: &mut App, ui: &mut Ui, r: Rect) {
-    let p = ui.painter().with_clip_rect(r.intersect(ui.clip_rect()));
-    let w = r.width();
-    let hinfo = 30.0;
-    let loaded = app.edit.project.is_some();
-    // Artwork; with a track loaded the pointer over it shows the eject button.
-    let art = Rect::from_min_size(r.min + vec2(10.0, 10.0), vec2(58.0, 58.0));
-    let art_path = app.edit.project.as_ref().map(|p| p.track.artwork.clone()).unwrap_or_default();
-    let own = crate::ui_feel::list_artwork(app, &art_path);
-    match own.or_else(|| skin(app, "p0510_artwork50_.png")) {
-        Some(t) => paint_tex(&p, &t, art, WHITE.c()),
-        None => {
-            p.rect_filled(art, 0.0, hex(0x181818));
-            crate::icons::vinyl(&p, art);
-        }
+fn player_panel(app: &mut App, ui: &mut Ui, r: Rect, look: &mut Look) {
+    let mut t = c::Track { state: if app.edit.loading.is_some() { State::Loads } else { State::Nothing }, ..Default::default() };
+    if let Some(pr) = &app.edit.project {
+        let (title, tr) = (pr.track.display_title(), &pr.track);
+        t = c::Track {
+            state: State::Loaded,
+            picture: None,
+            about: format!("Track Title: {title}\nArtist: {}\nAlbum: {}", tr.artist, tr.album),
+            title,
+            key: tr.key_label(app.prefs.key_alnum),
+            bpm: format!("{:.2}", pr.session.cur.bpm),
+            length: pr.session.cur.len_ms(),
+        };
+        let path = tr.artwork.clone();
+        t.picture = crate::ui_feel::list_artwork(app, &path).map(|p| (p.id(), p.size_vec2()));
     }
-    if loaded {
-        let resp = ui.interact(art, ui.id().with("edit_art"), Sense::click());
-        app.edit.map.rects.insert("eject".into(), art);
-        let ha = crate::ui_feel::hover(&resp);
-        if ha > 0.0 {
-            p.rect_filled(art, 0.0, crate::motion::fade(Color32::from_black_alpha(120), ha));
-            let er = Rect::from_center_size(art.center(), vec2(19.0, 19.0));
-            match skin(app, "p10522_eject.png") {
-                Some(t) => paint_tex(&p, &t, er, crate::motion::fade(WHITE.c(), ha)),
-                None => {
-                    p.add(egui::Shape::convex_polygon(vec![pos2(er.min.x, er.center().y + 2.0), pos2(er.center().x, er.min.y), pos2(er.max.x, er.center().y + 2.0)], crate::motion::fade(WHITE.c(), ha), Stroke::NONE));
-                    p.rect_filled(Rect::from_min_max(pos2(er.min.x, er.max.y - 4.0), er.max), 0.0, crate::motion::fade(WHITE.c(), ha));
-                }
-            }
-        }
-        let resp = if app.prefs.tooltips { resp.tip("Artwork:\nClick it to unload the track.") } else { resp };
-        if resp.clicked() {
-            app.edit.queue.push(Cmd::Unload);
-        }
+    let (whole, d, controls) = t.show(ui, r, look);
+    app.edit.map.tell(&controls, &[("eject", c::ARTWORK)]);
+    if clicked(&controls, c::ARTWORK) {
+        app.edit.queue.push(Cmd::Unload);
     }
-    // Title, time, key, BPM.
-    let time_x = r.min.x + w - 182.0;
-    let cy = r.min.y + hinfo / 2.0;
-    let title_clip = Rect::from_min_max(pos2(r.min.x + 80.0, r.min.y), pos2(time_x - 8.0, r.min.y + hinfo));
-    let (title, tcol, tip) = match &app.edit.project {
-        Some(pr) => (pr.track.display_title(), WHITE.c(), format!("Track Title: {}\nArtist: {}\nAlbum: {}", pr.track.display_title(), pr.track.artist, pr.track.album)),
-        None => ("Not Loaded.".to_string(), hex(0x630000), String::new()),
-    };
-    if app.edit.loading.is_some() && !loaded {
-        p.write(pos2(title_clip.min.x + 5.5, cy - 0.5), Align2::LEFT_CENTER, "Loading…", caps(em(16.0)), hex(0x969696));
-    } else {
-        // ("Not Loaded." is 1.5 pt wider in rekordbox than the plain face sets it.)
-        let g = kit::galley(ui, &title, caps(em(16.0)), tcol, if loaded { 0.0 } else { 0.15 });
-        p.with_clip_rect(title_clip).put(pos2(title_clip.min.x + 4.7, cy - 0.5 - g.size().y / 2.0), &g);
-        if !tip.is_empty() && app.prefs.tooltips {
-            ui.interact(title_clip, ui.id().with("edit_title"), Sense::hover()).tip(tip);
-        }
-    }
-    let (len_ms, key, bpm) = match &app.edit.project {
-        Some(pr) => (pr.session.cur.len_ms(), pr.track.key_label(app.prefs.key_alnum), format!("{:.2}", pr.session.cur.bpm)),
-        None => (0.0, String::new(), String::new()),
-    };
-    let (big, small) = fmt_len(len_ms);
-    let gb = kit::galley(ui, &big, rb(em(16.0)), WHITE.c(), 0.0);
-    let gs = kit::galley(ui, &small, rb(em(12.0)), WHITE.c(), 0.0);
-    let tx = time_x + (50.0 - (gb.size().x + gs.size().x)) / 2.0 + 1.75;
-    let base = cy + gb.size().y / 2.0 + 0.5;
-    let (bw, sh) = (gb.size().x, gs.size().y);
-    p.put(pos2(tx, base - gb.size().y), &gb);
-    // (The tenths sit on the same baseline as the minutes and seconds.)
-    p.put(pos2(tx + bw, base - sh - 0.6), &gs);
-    for x in [w - 123.0, w - 72.0] {
-        p.rect_filled(Rect::from_min_size(r.min + vec2(x, 5.0), vec2(1.0, 20.0)), 0.0, FRAME);
-    }
-    if loaded {
-        p.write(pos2(r.min.x + w - 97.0, cy - 0.5), Align2::CENTER_CENTER, key, rb(em(16.0)), WHITE.c());
-        p.write(pos2(r.min.x + w - 38.0, cy - 0.5), Align2::CENTER_CENTER, bpm, rb(em(16.0)), WHITE.c());
-    }
-    if !loaded {
+    if t.state != State::Loaded {
         app.edit.map.wave = Rect::NOTHING;
         app.edit.map.whole = Rect::NOTHING;
-        drop_target(app, ui, r);
-        return;
-    }
-    whole_waveform(app, ui, Rect::from_min_size(r.min + vec2(80.0, hinfo), vec2(w - 82.0, 47.0)));
-    // The enlarged waveform between two 6 pt strips, 380 pt of content at most.
-    let content = r.height().min(380.0);
-    let top = r.min.y + hinfo + 47.0;
-    let d = Rect::from_min_max(pos2(r.min.x, top + 6.0), pos2(r.max.x, r.min.y + content - 8.0));
-    p.rect_filled(Rect::from_min_max(pos2(r.min.x, top), pos2(r.max.x, top + 6.0)), 0.0, BAR);
-    p.rect_filled(Rect::from_min_max(pos2(r.min.x, d.max.y), pos2(r.max.x, d.max.y + 6.0)), 0.0, BAR);
-    if d.height() > 30.0 {
-        detail(app, ui, d);
+    } else {
+        whole_waveform(app, ui, whole);
+        if d.height() > 30.0 {
+            detail(app, ui, d, look);
+        }
     }
     drop_target(app, ui, r);
 }
@@ -411,7 +242,7 @@ fn drop_target(app: &mut App, ui: &mut Ui, r: Rect) {
     let over = ui.ctx().pointer_latest_pos().map(|pp| r.contains(pp)).unwrap_or(false);
     if let Some(ids) = app.drag.clone() {
         if crate::ui_feel::drop_glow(ui, egui::Id::new(("feel_tgt", r.min.x as i32, r.min.y as i32)), r, over, 0.0) {
-            ui.painter().rect_stroke(r.shrink(1.0), 0.0, st(1.0, WHITE.c()), egui::StrokeKind::Inside);
+            ui.painter().rect_stroke(r.shrink(1.0), 0.0, Stroke::new(1.0_f32, WHITE.c()), egui::StrokeKind::Inside);
         }
         if over {
             if ui.input(|i| i.pointer.any_released()) {
@@ -475,55 +306,25 @@ fn score_wave(p: &egui::Painter, r: Rect, s: &ScoreSet, w: &Waveform, mode: u8, 
 fn whole_waveform(app: &mut App, ui: &mut Ui, r: Rect) {
     let Some(pr) = app.edit.project.as_ref() else { return };
     let s = pr.session.cur.clone();
-    let sel = pr.session.selection;
-    let p = ui.painter().with_clip_rect(r);
     app.edit.map.whole = r;
     let len = s.len().max(1.0);
     let ppb = r.width() as f64 / len;
-    p.rect_filled(r, 0.0, hex(0x4B4B4B));
-    let mut k = 32.0;
-    while k < len {
-        let x = r.min.x + (k * ppb) as f32;
-        p.rect_filled(Rect::from_min_max(pos2(x, r.min.y), pos2(x + 1.0, r.max.y)), 0.0, BAR);
-        k += 32.0;
-    }
+    // The part the enlarged waveform shows.
+    let vis = app.edit.map.wave.width().max(0.0) as f64 / app.edit.pt_per_beat() as f64;
+    let shows = c::Range { from: app.edit.view_start.max(0.0), to: if vis > 0.0 { (app.edit.view_start + vis).min(len) } else { 0.0 } };
+    let view = c::Whole { length: len, play: play_pos(), shows, chosen: pr.session.selection };
+    view.back(ui, r);
     if let Some(w) = &pr.wave {
-        score_wave(&p, r.shrink2(vec2(0.0, 2.0)), &s, w, app.prefs.wave_color, 0.0, ppb, 1.0, true);
+        score_wave(&ui.painter().with_clip_rect(r), r.shrink2(vec2(0.0, 2.0)), &s, w, app.prefs.wave_color, 0.0, ppb, 1.0, true);
     }
-    let x_of = |b: f64| r.min.x + (b * ppb) as f32;
-    // The part the enlarged waveform shows, and the selection.
-    if app.edit.map.wave.width() > 0.0 {
-        let vis = app.edit.map.wave.width() as f64 / app.edit.pt_per_beat() as f64;
-        let v = Rect::from_min_max(pos2(x_of(app.edit.view_start.max(0.0)), r.min.y), pos2(x_of((app.edit.view_start + vis).min(len)).max(x_of(app.edit.view_start.max(0.0)) + 2.0), r.max.y));
-        p.rect_stroke(v, 0.0, st(1.0, CURSOR), egui::StrokeKind::Inside);
-    }
-    match sel {
-        Selection::Range(a, b) => {
-            for x in [x_of(a), x_of(b)] {
-                p.rect_filled(Rect::from_min_max(pos2(x, r.min.y), pos2(x + 1.0, r.max.y)), 0.0, CURSOR);
-            }
-        }
-        Selection::Point(a) => {
-            p.rect_filled(Rect::from_min_max(pos2(x_of(a), r.min.y), pos2(x_of(a) + 1.0, r.max.y)), 0.0, CURSOR);
-        }
-        Selection::None => {}
-    }
-    // Play cursor: 3 pt blue on 4 pt black, 43 pt tall.
-    let cx = x_of(play_pos());
-    p.rect_filled(Rect::from_min_max(pos2(cx - 2.0, r.min.y + 2.0), pos2(cx + 2.0, r.max.y - 2.0)), 0.0, Color32::BLACK);
-    p.rect_filled(Rect::from_min_max(pos2(cx - 1.5, r.min.y + 2.0), pos2(cx + 1.5, r.max.y - 2.0)), 0.0, CURSOR);
+    let controls = view.show(ui, r);
     // Click or drag: the play position and the enlarged view go there.
-    let resp = ui.interact(r, ui.id().with("edit_whole"), Sense::click_and_drag());
+    let Some(resp) = controls.get(1) else { return };
     if let Some(pp) = resp.hover_pos() {
         let b = ((pp.x - r.min.x) as f64 / ppb).clamp(0.0, len);
         let (bar, beat) = s.bar_beat(b.floor() as i64);
         let (m, t) = fmt_len(b * s.beat_ms());
-        let text = format!("{m}{t}   {bar}.{beat}");
-        let g = kit::galley(ui, &text, rb(em(12.0)), WHITE.c(), 0.0);
-        let tx = (pp.x + 6.0).min(r.max.x - g.size().x - 4.0);
-        let lp = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("edit_hover")));
-        lp.rect_filled(Rect::from_min_size(pos2(tx - 3.0, r.min.y - 15.0), g.size() + vec2(6.0, 2.0)), 2.0, Color32::from_black_alpha(200));
-        lp.put(pos2(tx, r.min.y - 14.0), &g);
+        c::note(ui, pos2(pp.x + 6.0, r.min.y - 14.0), r.max.x, false, &format!("{m}{t}   {bar}.{beat}"));
     }
     if resp.clicked() || resp.dragged() {
         if let Some(pp) = resp.interact_pointer_pos() {
@@ -543,146 +344,72 @@ fn clamp_view(st: &mut EditState, len: f64, width: f32) {
     st.view_start = st.view_start.clamp(lo, hi);
 }
 
-fn detail(app: &mut App, ui: &mut Ui, d: Rect) {
+/// Hot cues with their letters, and memory cues.
+fn cues(p: &Prepared) -> Vec<crate::c_overview::Cue> {
+    let hot = p.hot.iter().map(|c| crate::c_overview::Cue {
+        start: c.pos_in,
+        end: if c.is_loop() { c.pos_out } else { 0.0 },
+        letter: b'A' + c.cue_id.clamp(0, 25) as u8,
+        color: hotcue_color(if c.appended.color == 0 { hotcue_default_color(c.cue_id, c.is_loop()) } else { c.appended.color }),
+    });
+    let memory = p.memory.iter().map(|c| crate::c_overview::Cue { start: c.pos_in, end: 0.0, letter: 0, color: hex(0xFF0000) });
+    hot.chain(memory).collect()
+}
+
+fn detail(app: &mut App, ui: &mut Ui, d: Rect, look: &Look) {
     let Some(pr) = app.edit.project.as_ref() else { return };
     let s = pr.session.cur.clone();
     let sel = pr.session.selection;
     let wave_data = pr.wave.clone();
     let len = s.len();
-    let ruler = Rect::from_min_max(d.min, pos2(d.max.x, d.min.y + 16.0));
-    let wave = Rect::from_min_max(pos2(d.min.x, ruler.max.y), d.max);
-    app.edit.map.wave = wave;
     let pos = play_pos();
-    let is_playing = playing();
     // While playing the view turns the page when the cursor leaves it.
     {
-        let vis = wave.width() as f64 / app.edit.pt_per_beat() as f64;
-        if is_playing && app.edit.gesture == Gesture::None && (pos < app.edit.view_start || pos > app.edit.view_start + vis) {
+        let vis = d.width() as f64 / app.edit.pt_per_beat() as f64;
+        if playing() && app.edit.gesture == Gesture::None && (pos < app.edit.view_start || pos > app.edit.view_start + vis) {
             app.edit.view_start = pos - vis * 0.1;
         }
     }
-    clamp_view(&mut app.edit, len, wave.width());
+    clamp_view(&mut app.edit, len, d.width());
     let ppb = app.edit.pt_per_beat() as f64;
     let v0 = app.edit.view_start;
-    let x_of = |b: f64| wave.min.x + ((b - v0) * ppb) as f32;
-    let b_of = |x: f32| v0 + (x - wave.min.x) as f64 / ppb;
-    let p = ui.painter().with_clip_rect(d.intersect(ui.clip_rect()));
-    p.rect_filled(d, 0.0, Color32::BLACK);
-    let (x0, x1) = (x_of(0.0).max(d.min.x), x_of(len).min(d.max.x));
-    p.rect_filled(Rect::from_min_max(pos2(x0, ruler.min.y), pos2(x1, ruler.max.y)), 0.0, FRAME);
-    p.rect_filled(Rect::from_min_max(pos2(x0, wave.min.y), pos2(x1, wave.max.y)), 0.0, BAR);
-    // Beat lines (bars stronger), thinned out as the view zooms out; "bar.beat" on the ruler.
-    let first = b_of(d.min.x).floor().max(0.0) as i64;
-    let last = b_of(d.max.x).ceil().min(len) as i64;
-    let line_step: i64 = if ppb >= 5.0 { 1 } else if ppb * 4.0 >= 5.0 { 4 } else if ppb * 16.0 >= 5.0 { 16 } else { 64 };
-    let label_step: i64 = [1i64, 4, 8, 16, 32, 64, 128, 256].into_iter().find(|n| *n as f64 * ppb >= 38.0).unwrap_or(512);
-    let off = s.bar_offset.rem_euclid(4) as i64;
-    let mut lines = kit::Bars::new();
-    for k in first..=last {
-        let rel = k - off;
-        let is_bar = rel.rem_euclid(4) == 0;
-        if (line_step == 1 || rel.rem_euclid(line_step) == 0) && k as f64 <= len {
-            let x = (x_of(k as f64) - 0.5).round() + 0.5;
-            lines.rect(Rect::from_min_max(pos2(x - 0.5, if is_bar { ruler.min.y + 10.0 } else { ruler.min.y + 13.0 }), pos2(x + 0.5, wave.max.y)), if is_bar { hex(0x4B4B4B) } else { FRAME });
-        }
-        if rel.rem_euclid(label_step) == 0 && (label_step == 1 || is_bar) && (k as f64) < len {
-            let (bar, beat) = s.bar_beat(k);
-            p.write(pos2(x_of(k as f64) + 3.0, ruler.min.y + 7.0), Align2::LEFT_CENTER, format!("{bar}.{beat}"), rb(em(12.0)), hex(0xAFAFAF));
-        }
-    }
-    lines.paint(&p);
+    // Where a palette entry that is dragged here would be inserted.
+    let drop = match app.edit.gesture {
+        Gesture::DragPalette(_) => ui.ctx().pointer_latest_pos().filter(|pp| d.contains(*pp)).map(|pp| (v0 + (pp.x - d.min.x) as f64 / ppb).round().clamp(0.0, len)),
+        _ => None,
+    };
+    let view = c::Wave {
+        length: len,
+        play: pos,
+        from: v0,
+        scale: ppb,
+        bar: s.bar_offset,
+        bpm: s.bpm,
+        chosen: sel,
+        silent: s.mute.iter().filter(|m| m.muted).map(|m| c::Range { from: m.start, to: m.end }).collect(),
+        cues: cues(&s.prepared),
+        drop,
+    };
+    let wave = view.back(ui, d);
+    app.edit.map.wave = wave;
     if let Some(w) = &wave_data {
-        score_wave(&p, wave, &s, w, app.prefs.wave_color, v0, ppb, 1.0, false);
+        score_wave(&ui.painter().with_clip_rect(d.intersect(ui.clip_rect())), wave, &s, w, app.prefs.wave_color, v0, ppb, 1.0, false);
     }
-    // Muted ranges.
-    for m in s.mute.iter().filter(|m| m.muted) {
-        let (a, b) = (x_of(m.start).max(wave.min.x), x_of(m.end).min(wave.max.x));
-        if b > a {
-            p.rect_filled(Rect::from_min_max(pos2(a, wave.min.y), pos2(b, wave.max.y)), 0.0, Color32::from_rgba_unmultiplied(0x70, 0x70, 0x70, 204));
-        }
-    }
-    // Hot cues: a line with its letter on the ruler; loops shade their length.
-    for c in &s.prepared.hot {
-        let x = x_of(c.pos_in);
-        if x < d.min.x - 20.0 || x > d.max.x + 2.0 {
-            continue;
-        }
-        let col = hotcue_color(if c.appended.color == 0 { hotcue_default_color(c.cue_id, c.is_loop()) } else { c.appended.color });
-        if c.is_loop() {
-            p.rect_filled(Rect::from_min_max(pos2(x, wave.max.y - 5.0), pos2(x_of(c.pos_out), wave.max.y)), 0.0, col.gamma_multiply(0.6));
-        }
-        p.rect_filled(Rect::from_min_max(pos2(x - 0.5, ruler.min.y), pos2(x + 0.5, wave.max.y)), 0.0, col);
-        let flag = Rect::from_min_size(pos2(x, ruler.min.y + 1.0), vec2(12.0, 12.0));
-        p.rect_filled(flag, 1.0, col);
-        let letter = (b'A' + (c.cue_id.clamp(0, 25)) as u8) as char;
-        p.write(flag.center(), Align2::CENTER_CENTER, letter, bold(8.5), Color32::BLACK);
-    }
-    for c in &s.prepared.memory {
-        let x = x_of(c.pos_in);
-        if x >= d.min.x - 6.0 && x <= d.max.x + 6.0 {
-            crate::icons_player::mem_tri(&p, pos2(x, wave.min.y), 1.0, hex(0xFF0000));
-        }
-    }
-    // Selection: a range is shaded between two lines with its length written in it; a point
-    // is one line.
-    match sel {
-        Selection::Range(a, b) => {
-            let (xa, xb) = (x_of(a), x_of(b));
-            p.rect_filled(Rect::from_min_max(pos2(xa, wave.min.y), pos2(xb, wave.max.y)), 0.0, Color32::from_rgba_unmultiplied(0x40, 0xA0, 0xFF, 76));
-            for x in [xa, xb] {
-                p.rect_filled(Rect::from_min_max(pos2(x - 0.5, ruler.min.y), pos2(x + 0.5, wave.max.y)), 0.0, SEL);
-            }
-            let (bars, beats, time) = readout(b - a, s.bpm);
-            let cx = ((xa.max(wave.min.x) + xb.min(wave.max.x)) / 2.0).clamp(wave.min.x + 50.0, wave.max.x - 50.0);
-            let mut y = wave.center().y - 26.0;
-            for (text, size) in [(bars, 18.0), (beats, 14.0), (time, 14.0)] {
-                // White with a 1 pt black outline.
-                for dxy in [vec2(-1.0, 0.0), vec2(1.0, 0.0), vec2(0.0, -1.0), vec2(0.0, 1.0)] {
-                    p.write(pos2(cx, y) + dxy, Align2::CENTER_TOP, &text, rb(em(size)), Color32::BLACK);
-                }
-                p.write(pos2(cx, y), Align2::CENTER_TOP, &text, rb(em(size)), WHITE.c());
-                y += size + 1.0;
-            }
-        }
-        Selection::Point(a) => {
-            let x = x_of(a);
-            p.rect_filled(Rect::from_min_max(pos2(x - 0.5, ruler.min.y), pos2(x + 0.5, wave.max.y)), 0.0, SEL);
-            p.add(egui::Shape::convex_polygon(vec![pos2(x - 4.0, ruler.min.y), pos2(x + 4.0, ruler.min.y), pos2(x, ruler.min.y + 6.0)], SEL, Stroke::NONE));
-        }
-        Selection::None => {}
-    }
-    // Play cursor.
-    {
-        let x = x_of(pos);
-        p.rect_filled(Rect::from_min_max(pos2(x - 1.5, ruler.min.y), pos2(x + 1.5, wave.max.y)), 0.0, Color32::BLACK);
-        p.rect_filled(Rect::from_min_max(pos2(x - 0.5, ruler.min.y), pos2(x + 0.5, wave.max.y)), 0.0, WHITE);
-    }
-    // BPM, top left: "126." large and "00" small.
-    {
-        let b = Rect::from_min_size(d.min + vec2(0.0, 31.0), vec2(56.0, 26.0));
-        p.rect_filled(b, 0.0, Color32::from_black_alpha(153));
-        let whole = format!("{}.", s.bpm.floor() as i64);
-        let frac = format!("{:02}", ((s.bpm - s.bpm.floor()) * 100.0).round() as i64 % 100);
-        let g = kit::galley(ui, &whole, rb(em(18.0)), WHITE.c(), 0.0);
-        let gw = g.size().x;
-        p.put(pos2(b.min.x + 5.0, b.center().y - g.size().y / 2.0), &g);
-        p.write(pos2(b.min.x + 5.0 + gw, b.center().y + 2.0), Align2::LEFT_CENTER, frac, rb(em(13.0)), WHITE.c());
-    }
-    wave_input(app, ui, d, ruler, wave, &s, v0, ppb);
-    zoom_control(app, ui, Rect::from_min_size(pos2(d.min.x, d.max.y - 38.0), vec2(116.0, 30.0)));
+    let controls = view.show(ui, d);
+    wave_input(app, ui, d, wave, &controls, &s, v0, ppb);
+    zoom_control(app, ui, Rect::from_min_size(pos2(d.min.x, d.max.y - 38.0), vec2(116.0, 30.0)), look);
 }
 
 /// Pointer on the enlarged waveform: click, drag, shift-click, the context menu, the ruler,
 /// the wheel.
 #[allow(clippy::too_many_arguments)]
-fn wave_input(app: &mut App, ui: &mut Ui, d: Rect, ruler: Rect, wave: Rect, s: &ScoreSet, v0: f64, ppb: f64) {
-    let len = s.len();
+fn wave_input(app: &mut App, ui: &mut Ui, d: Rect, wave: Rect, controls: &Controls, s: &ScoreSet, v0: f64, ppb: f64) {
+    let (Some(rresp), Some(resp)) = (controls.get(wave::RULER), controls.get(wave::WAVE)) else { return };
     let b_of = |x: f32| v0 + (x - wave.min.x) as f64 / ppb;
     let unit = app.edit.unit();
     let ptr = ui.ctx().pointer_latest_pos();
     let shift = ui.input(|i| i.modifiers.shift);
     // Ruler: drag to scroll.
-    let rresp = ui.interact(ruler, ui.id().with("edit_ruler"), Sense::drag());
     if rresp.drag_started() {
         if let Some(pp) = ui.input(|i| i.pointer.press_origin()) {
             app.edit.gesture = Gesture::Scroll { start: v0, x: pp.x };
@@ -696,7 +423,6 @@ fn wave_input(app: &mut App, ui: &mut Ui, d: Rect, ruler: Rect, wave: Rect, s: &
             app.edit.gesture = Gesture::None;
         }
     }
-    let resp = ui.interact(wave, ui.id().with("edit_wave"), Sense::click_and_drag());
     if resp.clicked() {
         if let Some(pp) = resp.interact_pointer_pos() {
             let b = b_of(pp.x);
@@ -815,8 +541,6 @@ fn wave_input(app: &mut App, ui: &mut Ui, d: Rect, ruler: Rect, wave: Rect, s: &
     // A palette entry dropped here is inserted at that beat.
     if let (Gesture::DragPalette(id), Some(pp)) = (app.edit.gesture.clone(), ptr) {
         if d.contains(pp) {
-            let x = (wave.min.x + ((b_of(pp.x).round().clamp(0.0, len) - v0) * ppb) as f32 - 0.5).round() + 0.5;
-            ui.painter().with_clip_rect(d).rect_filled(Rect::from_min_max(pos2(x - 1.0, d.min.y), pos2(x + 1.0, d.max.y)), 0.0, WHITE);
             if ui.input(|i| i.pointer.any_released()) {
                 if let Some(pr) = app.edit.project.as_mut() {
                     pr.session.insert_palette(id, b_of(pp.x));
@@ -845,178 +569,82 @@ fn wave_input(app: &mut App, ui: &mut Ui, d: Rect, ruler: Rect, wave: Rect, s: &
     }
 }
 
-fn zoom_control(app: &mut App, ui: &mut Ui, r: Rect) {
-    let p = ui.painter().clone();
-    let open = app.edit.zoom_ctrl_open;
-    let arrow = Rect::from_min_size(pos2(r.min.x + if open { 90.0 } else { 0.0 }, r.min.y), vec2(26.0, 30.0));
-    p.rect_filled(if open { r } else { arrow }, 0.0, Color32::from_black_alpha(153));
-    if open {
-        if icon_btn(app, ui, Rect::from_min_size(r.min + vec2(10.0, 7.5), vec2(15.0, 15.0)), "zoom_in", "zoomIn.svg", app.edit.zoom > 1, None, "Zoom In").clicked() {
-            app.edit.queue.push(Cmd::ZoomIn);
-        }
-        let rst = Rect::from_min_size(r.min + vec2(35.0, 11.0), vec2(19.0, 8.0));
-        let resp = ui.interact(rst.expand(4.0), ui.id().with("edit_rst"), Sense::click());
-        p.write(rst.center(), Align2::CENTER_CENTER, "RST", caps(em(10.0)), crate::ui_feel::face(&resp, ICON, ICON_OVER, ICON_DOWN));
-        app.edit.map.rects.insert("zoom_rst".into(), rst);
-        if resp.tip("Reset Zoom").clicked() {
-            app.edit.queue.push(Cmd::ZoomReset);
-        }
-        if icon_btn(app, ui, Rect::from_min_size(r.min + vec2(64.0, 7.5), vec2(15.0, 15.0)), "zoom_out", "zoomOut.svg", app.edit.zoom < 15, None, "Zoom Out").clicked() {
-            app.edit.queue.push(Cmd::ZoomOut);
+fn zoom_control(app: &mut App, ui: &mut Ui, r: Rect, look: &Look) {
+    let z = c::Zoom { open: app.edit.zoom_ctrl_open, closer: app.edit.zoom > 1, farther: app.edit.zoom < 15 };
+    let controls = z.show(ui, r, look);
+    app.edit.map.tell(&controls, &[("zoom_in", zoom::CLOSER), ("zoom_rst", zoom::RESET), ("zoom_out", zoom::FARTHER)]);
+    for (id, cmd) in [(zoom::CLOSER, Cmd::ZoomIn), (zoom::RESET, Cmd::ZoomReset), (zoom::FARTHER, Cmd::ZoomOut)] {
+        if clicked(&controls, id) {
+            app.edit.queue.push(cmd);
         }
     }
-    let ar = Rect::from_center_size(arrow.center(), vec2(10.0, 6.0));
-    let resp = ui.interact(arrow, ui.id().with("edit_zoom_fold"), Sense::click());
-    let col = crate::ui_feel::hl(&resp, hex(0x646464), ICON_OVER);
-    match skin(app, if open { "downArrow.svg" } else { "upArrow.svg" }) {
-        Some(t) => paint_tex(&p, &t, ar, col),
-        None => {
-            let (a, b) = if open { (ar.max.y, ar.min.y) } else { (ar.min.y, ar.max.y) };
-            p.add(egui::Shape::line(vec![pos2(ar.min.x, a), pos2(ar.center().x, b), pos2(ar.max.x, a)], st(1.5, col)));
-        }
-    }
-    if resp.clicked() {
-        app.edit.zoom_ctrl_open = !open;
+    if clicked(&controls, zoom::FOLD) {
+        app.edit.zoom_ctrl_open = !z.open;
     }
 }
 
 // ---------------------------------------------------------------------------- action pads
 
-fn pad(app: &mut App, ui: &mut Ui, r: Rect, name: &str, asset: &str, label: &str, cmd: Cmd, tip: &str) {
-    let enabled = can(app, &cmd);
-    let resp = ui.interact(r, ui.id().with(("edit_pad", name)), if enabled { Sense::click() } else { Sense::hover() });
-    let p = ui.painter().clone();
-    let dim = if enabled { WHITE.c() } else { WHITE.gamma_multiply(0.4) };
-    match skin(app, asset) {
-        Some(t) => paint_tex(&p, &t, r, dim),
-        None => {
-            // No rekordbox to read the pad from: the same tile, with the caption only.
-            p.rect_filled(r, 0.0, hex(0x191919).gamma_multiply(if enabled { 1.0 } else { 0.4 }));
-            p.rect_filled(r.shrink(1.0), 0.0, FRAME);
-            p.rect_filled(Rect::from_min_max(pos2(r.min.x + 1.0, r.min.y + 38.0), r.max - vec2(1.0, 1.0)), 0.0, hex(0x3C3C3C).gamma_multiply(if enabled { 1.0 } else { 0.4 }));
-            p.write(pos2(r.center().x, r.min.y + 52.5), Align2::CENTER_CENTER, label, rb(11.0), dim);
-        }
-    }
-    if let Some(c) = crate::ui_feel::overlay(&resp, enabled, Color32::from_white_alpha(26), Color32::from_black_alpha(140)) {
-        p.rect_filled(r, 0.0, c);
-    }
-    app.edit.map.rects.insert(name.to_string(), r);
-    let resp = if app.prefs.tooltips { resp.tip(tip) } else { resp };
-    if resp.clicked() {
-        app.edit.queue.push(cmd);
-    }
-}
+/// What the pads do, in the order of the C library, with the names for the scripted run.
+const PADS: [(&str, Cmd); c::PADS] = [
+    ("beat1", Cmd::Select(SelectCmd::ByBeat(1))),
+    ("beat2", Cmd::Select(SelectCmd::ByBeat(2))),
+    ("beat4", Cmd::Select(SelectCmd::ByBeat(4))),
+    ("beat8", Cmd::Select(SelectCmd::ByBeat(8))),
+    ("beat16", Cmd::Select(SelectCmd::ByBeat(16))),
+    ("beat32", Cmd::Select(SelectCmd::ByBeat(32))),
+    ("beat64", Cmd::Select(SelectCmd::ByBeat(64))),
+    ("beat128", Cmd::Select(SelectCmd::ByBeat(128))),
+    ("half", Cmd::Select(SelectCmd::Half)),
+    ("double", Cmd::Select(SelectCmd::Double)),
+    ("cancel", Cmd::Select(SelectCmd::Cancel)),
+    ("clone", Cmd::Edit(EditCmd::Clone)),
+    ("copy", Cmd::Edit(EditCmd::Copy)),
+    ("paste", Cmd::Edit(EditCmd::Paste)),
+    ("insert", Cmd::Edit(EditCmd::Insert)),
+    ("delete", Cmd::Edit(EditCmd::Delete)),
+    ("clear", Cmd::Edit(EditCmd::Clear)),
+    ("undo", Cmd::Edit(EditCmd::Undo)),
+    ("redo", Cmd::Edit(EditCmd::Redo)),
+];
 
-fn pads(app: &mut App, ui: &mut Ui, r: Rect) {
-    let p = ui.painter().clone();
-    let left = Rect::from_min_max(pos2(r.min.x + 1.0, r.min.y), pos2(r.min.x + 741.0_f32.min(r.width() / 2.0 - 1.0), r.max.y));
-    let right = Rect::from_min_max(pos2(left.max.x + 1.0, r.min.y), pos2(r.max.x - 1.0, r.max.y));
-    let tab_w = left.width() / 2.0;
-    for half in [left, right] {
-        p.rect_filled(Rect::from_min_max(pos2(half.min.x, half.min.y + 30.0), half.max), 0.0, FRAME);
-    }
-    let sel_tab = app.prefs.edit.pad_tab.min(1);
-    let tabs = [("BEAT SELECT", "Action pad (beat select panel):\nSelects the range by beat units from the selected position."), ("SELECT", "Action pad (select panel):\nAdjusts the selection range.")];
-    // The tab at the back is drawn first; the one in front lies over it.
-    for pass in 0..2 {
-        for (i, (name, tip)) in tabs.iter().enumerate() {
-            let front = i as u8 == sel_tab;
-            if front != (pass == 1) {
-                continue;
-            }
-            let tr = Rect::from_min_size(pos2(left.min.x + tab_w * i as f32, left.min.y), vec2(tab_w, 30.0));
-            tab(ui, &p, tr, name, front, 15.0, 0.5);
-            let resp = ui.interact(tr, ui.id().with(("edit_padtab", i)), Sense::click());
-            app.edit.map.rects.insert(format!("tab_{}", if i == 0 { "beat" } else { "select" }), tr);
-            let resp = if app.prefs.tooltips { resp.tip(*tip) } else { resp };
-            if resp.clicked() {
-                app.prefs.edit.pad_tab = i as u8;
-                app.save_prefs();
-            }
+fn action_pads(app: &mut App, ui: &mut Ui, r: Rect, look: &Look) {
+    let controls = c::Pads { lengths: app.prefs.edit.pad_tab > 0, enabled: std::array::from_fn(|i| can(app, &PADS[i].1)) }.show(ui, r, look);
+    app.edit.map.tell(&controls, &[("tab_beat", pads::TAB), ("tab_select", pads::TAB + 1)]);
+    for (i, (name, cmd)) in PADS.into_iter().enumerate() {
+        let id = pads::PAD + i as u32;
+        app.edit.map.tell(&controls, &[(name, id)]);
+        if clicked(&controls, id) {
+            app.edit.queue.push(cmd);
         }
     }
-    let etab = Rect::from_min_size(right.min, vec2(tab_w, 30.0));
-    tab(ui, &p, etab, "EDIT", true, 15.0, 0.5);
-    if app.prefs.tooltips {
-        ui.interact(etab, ui.id().with("edit_padtab_edit"), Sense::hover()).tip("Action pad (edit panel):\nEdits the selected range.");
-    }
-    let body = |half: Rect| Rect::from_min_max(pos2(half.min.x, half.min.y + 30.0), half.max);
-    let lb = body(left);
-    if sel_tab == 0 {
-        let o = pos2((lb.center().x - 219.0).round(), (lb.center().y - 72.0).floor());
-        for (i, n) in BEAT_SELECT.iter().enumerate() {
-            let pr = Rect::from_min_size(o + vec2((i % 4) as f32 * 112.0, (i / 4) as f32 * 77.0), vec2(102.0, 67.0));
-            let tip = format!("{n} Beat{}:\nSelects the range by {n} beat{} from the selected position.", if *n == 1 { "" } else { "s" }, if *n == 1 { "" } else { "s" });
-            pad(app, ui, pr, &format!("beat{n}"), &format!("edit/{n}.png"), &format!("{n} BEAT"), Cmd::Select(SelectCmd::ByBeat(*n)), &tip);
+    for i in 0..2 {
+        if clicked(&controls, pads::TAB + i) {
+            app.prefs.edit.pad_tab = i as u8;
+            app.save_prefs();
         }
-    } else {
-        let o = pos2((lb.center().x - 221.0).round(), (lb.center().y - 72.0).floor());
-        for (i, (name, asset, label, cmd, tip)) in [
-            ("half", "edit/half.png", "HALF", SelectCmd::Half, "Half:\nThe selection range length is set to half the length."),
-            ("double", "edit/double.png", "DOUBLE", SelectCmd::Double, "Double:\nThe selection range length is set to twice the length."),
-            ("cancel", "edit/cancel.png", "CANCEL", SelectCmd::Cancel, "Cancel:\nCancels the selected range."),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            pad(app, ui, Rect::from_min_size(o + vec2(i as f32 * 113.0, 0.0), vec2(103.0, 67.0)), name, asset, label, Cmd::Select(cmd), tip);
-        }
-    }
-    let rb_ = body(right);
-    let o = pos2((rb_.center().x - 219.0).floor(), (rb_.center().y - 72.0).floor());
-    for (i, (name, asset, label, cmd, tip)) in [
-        ("clone", "edit/duplicate.png", "CLONE", EditCmd::Clone, "Clone:\nClones the selected range from the ending position of the selected range."),
-        ("copy", "edit/copy.png", "COPY", EditCmd::Copy, "Copy:\nCopies the selected range."),
-        ("paste", "edit/paste.png", "PASTE", EditCmd::Paste, "Paste:\nPastes from the selected position."),
-        ("insert", "edit/insert.png", "INSERT", EditCmd::Insert, "Insert:\nInserts to the selected position."),
-        ("delete", "edit/delete.png", "DELETE", EditCmd::Delete, "Delete:\nDeletes the selected range."),
-        ("clear", "edit/clear.png", "CLEAR", EditCmd::Clear, "Clear:\nMutes the selected range."),
-        ("undo", "edit/undo.png", "UNDO", EditCmd::Undo, "Undo:\nUndoes editing."),
-        ("redo", "edit/redo.png", "REDO", EditCmd::Redo, "Redo:\nRedoes editing."),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        pad(app, ui, Rect::from_min_size(o + vec2((i % 4) as f32 * 112.0, (i / 4) as f32 * 77.0), vec2(102.0, 67.0)), name, asset, label, Cmd::Edit(cmd), tip);
     }
 }
 
 // ---------------------------------------------------------------------------- tool area
 
-fn tool_panel(app: &mut App, ui: &mut Ui, r: Rect, glyph_y: f32) {
-    let p = ui.painter().with_clip_rect(r.intersect(ui.clip_rect()));
+fn tool_panel(app: &mut App, ui: &mut Ui, r: Rect, glyph_y: f32, look: &Look) {
     let open = app.prefs.edit.show_tool;
-    // The collapse / expand strip.
-    let strip = Rect::from_min_max(r.min, pos2(r.min.x + 22.0, r.max.y));
-    let sresp = ui.interact(strip, ui.id().with("edit_tool_strip"), Sense::click());
-    p.rect_filled(strip, 0.0, FRAME);
-    p.write(pos2(strip.center().x, glyph_y), Align2::CENTER_CENTER, if open { ">" } else { "<" }, rb(em(13.0)), crate::ui_feel::hl(&sresp, hex(0xC8C8C8), WHITE.c()));
-    app.edit.map.rects.insert("tool_strip".into(), strip);
-    let sresp = if app.prefs.tooltips { sresp.tip("Shows/hides the tool area.") } else { sresp };
-    if sresp.clicked() {
+    let count = app.edit.project.as_ref().map(|p| p.session.palettes.len()).unwrap_or(0);
+    let del = app.edit.palette_delete && count > 0;
+    // The selected range carried here from the waveform becomes an entry.
+    let carried = open && app.edit.gesture == Gesture::DragSelection;
+    let over = carried && ui.ctx().pointer_latest_pos().map(|pp| r.contains(pp)).unwrap_or(false);
+    let (body, controls) = c::Tools { open, filled: count > 0, deletes: del, takes: over, arrow: glyph_y }.show(ui, r, look);
+    app.edit.map.tell(&controls, &[("tool_strip", tools::FOLD), ("trash", tools::TRASH)]);
+    if clicked(&controls, tools::FOLD) {
         app.prefs.edit.show_tool = !open;
         app.save_prefs();
     }
     if !open {
         return;
     }
-    // 2 pt frame along the top and the right.
-    p.rect_filled(Rect::from_min_max(r.min, pos2(r.max.x, r.min.y + 2.0)), 0.0, FRAME);
-    p.rect_filled(Rect::from_min_max(pos2(r.max.x - 2.0, r.min.y), r.max), 0.0, FRAME);
-    let area = Rect::from_min_max(r.min + vec2(24.0, 4.0), pos2(r.min.x + 316.0, r.max.y));
-    let tab_r = Rect::from_min_size(area.min, vec2(146.0, 30.0));
-    tab(ui, &p, tab_r, "PALETTE", true, 15.0, 0.5);
-    if app.prefs.tooltips {
-        ui.interact(tab_r, ui.id().with("edit_palette_tab"), Sense::hover()).tip(
-            "Palette panel:\nDragging & dropping the selected range to the palette enables you to place waveforms of the selected range on the palette.\nWaveforms placed on the palette can be inserted in enlarged waveforms by dragging & dropping.",
-        );
-    }
-    let body = Rect::from_min_max(pos2(area.min.x, area.min.y + 30.0), area.max);
-    p.rect_filled(body, 0.0, FRAME);
-    let count = app.edit.project.as_ref().map(|p| p.session.palettes.len()).unwrap_or(0);
-    let del = app.edit.palette_delete && count > 0;
-    let trash = Rect::from_min_size(pos2(r.max.x - 34.0, r.min.y + 9.0), vec2(14.0, 17.0));
-    if icon_btn(app, ui, trash, "trash", "edit/trashBox.svg", count > 0, del.then_some(BLUE.c()), "Show/hide the palette delete button:\nShows/hides the delete button of each waveform.").clicked() {
+    if clicked(&controls, tools::TRASH) {
         app.edit.palette_delete = !del;
     }
     // Rows, then the "+" button; scrolls when there are more than fit.
@@ -1028,94 +656,63 @@ fn tool_panel(app: &mut App, ui: &mut Ui, r: Rect, glyph_y: f32) {
         let ids: Vec<u32> = app.edit.project.as_ref().map(|p| p.session.palettes.iter().map(|c| c.id).collect()).unwrap_or_default();
         for (i, id) in ids.into_iter().enumerate() {
             let (row, _) = ui.allocate_exact_size(vec2(body.width(), 82.0), Sense::hover());
-            palette_row(app, ui, Rect::from_min_size(row.min + vec2(2.0, 0.0), vec2(body.width() - 4.0, 80.0)), id, i, del);
+            palette_row(app, ui, Rect::from_min_size(row.min + vec2(2.0, 0.0), vec2(body.width() - 4.0, 80.0)), id, i, del, look);
         }
-        let (row, resp) = ui.allocate_exact_size(vec2(body.width(), 34.0), Sense::click());
-        let add = Rect::from_min_size(row.min + vec2(2.0, 0.0), vec2(body.width() - 4.0, 34.0));
-        let p = ui.painter().clone();
-        p.rect_filled(add, 0.0, BAR);
+        let (row, _) = ui.allocate_exact_size(vec2(body.width(), 34.0), Sense::hover());
         let can_add = can(app, &Cmd::AddToPalette);
-        let col = if !can_add { ICON.gamma_multiply(0.4) } else { crate::ui_feel::face(&resp, ICON, ICON_OVER, ICON_DOWN) };
-        let c = add.center();
-        p.rect_filled(Rect::from_center_size(c, vec2(7.0, 1.0)), 0.0, col);
-        p.rect_filled(Rect::from_center_size(c, vec2(1.0, 7.0)), 0.0, col);
-        app.edit.map.rects.insert("palette_add".into(), add);
-        let resp = if app.prefs.tooltips { resp.tip("Add to palette:\nAdds the selected range to the palette.") } else { resp };
-        if resp.clicked() && can_add {
+        let controls = c::add(ui, row, can_add, app.prefs.tooltips);
+        app.edit.map.tell(&controls, &[("palette_add", 1)]);
+        if clicked(&controls, 1) && can_add {
             app.edit.queue.push(Cmd::AddToPalette);
         }
     });
-    // The selected range carried here from the waveform becomes an entry.
-    if app.edit.gesture == Gesture::DragSelection {
-        let over = ui.ctx().pointer_latest_pos().map(|pp| r.contains(pp)).unwrap_or(false);
+    if carried && ui.input(|i| i.pointer.any_released()) {
         if over {
-            ui.painter().rect_stroke(body, 0.0, st(1.0, WHITE.c()), egui::StrokeKind::Inside);
+            app.edit.queue.push(Cmd::AddToPalette);
         }
-        if ui.input(|i| i.pointer.any_released()) {
-            if over {
-                app.edit.queue.push(Cmd::AddToPalette);
-            }
-            app.edit.gesture = Gesture::None;
-        }
+        app.edit.gesture = Gesture::None;
     }
 }
 
-fn palette_row(app: &mut App, ui: &mut Ui, r: Rect, id: u32, index: usize, del: bool) {
+fn palette_row(app: &mut App, ui: &mut Ui, r: Rect, id: u32, index: usize, del: bool, look: &Look) {
     let Some(pr) = app.edit.project.as_ref() else { return };
-    let Some(clip) = pr.session.palettes.iter().find(|c| c.id == id).cloned() else { return };
-    // (The row itself first, so that its controls, added after it, get their clicks.)
-    let row = ui.interact(r, ui.id().with(("edit_pal_row", id)), Sense::click());
-    let p = ui.painter().clone();
-    p.rect_filled(r, 0.0, BAR);
-    p.rect_stroke(r, 0.0, st(1.0, FRAME), egui::StrokeKind::Inside);
-    // Waveform of the clip: black beat lines, its own play cursor.
-    let wr = Rect::from_min_size(r.min + vec2(2.0, 2.0), vec2(r.width() - 4.0, 48.0));
-    p.rect_filled(wr, 0.0, FRAME);
-    let len = clip.clip.len().max(1.0);
-    let ppb = wr.width() as f64 / len;
-    let step = [1.0, 4.0, 16.0, 64.0].into_iter().find(|n| n * ppb >= 4.0).unwrap_or(256.0);
-    let mut k = 0.0;
-    while k < len {
-        let x = wr.min.x + (k * ppb) as f32;
-        p.rect_filled(Rect::from_min_max(pos2(x, wr.min.y), pos2(x + 1.0, wr.max.y)), 0.0, Color32::BLACK);
-        k += step;
-    }
-    if let Some(w) = &pr.wave {
-        score_wave(&p.with_clip_rect(wr), wr, &clip.clip, w, app.prefs.wave_color, 0.0, ppb, 1.2, true);
-    }
-    let (pal_playing, pal_pos) = {
+    let Some(entry) = pr.session.palettes.iter().find(|c| c.id == id).cloned() else { return };
+    let at = {
         let e = EDIT.lock();
-        (e.pal_playing(id), e.pal_of(id).map(|k| e.pals[k].pos).unwrap_or(0.0))
+        e.pal_playing(id).then(|| e.pal_of(id).map(|k| e.pals[k].pos).unwrap_or(0.0))
     };
-    if pal_playing {
-        let x = wr.min.x + (pal_pos * ppb) as f32;
-        p.rect_filled(Rect::from_min_max(pos2(x - 0.5, wr.min.y), pos2(x + 0.5, wr.max.y)), 0.0, WHITE);
+    if at.is_some() {
         ui.ctx().request_repaint();
     }
-    let wresp = ui.interact(wr, ui.id().with(("edit_pal_wave", id)), Sense::click_and_drag());
-    app.edit.map.rects.insert(format!("pal_wave{index}"), wr);
-    if wresp.clicked() {
-        if let Some(pp) = wresp.interact_pointer_pos() {
+    let length = entry.clip.len().max(1.0);
+    let renaming = app.edit.renaming.clone().filter(|(rid, _)| *rid == id);
+    let row = c::Clip { id, name: entry.name.clone(), length, at, deletes: del, named: renaming.is_some() };
+    let wr = row.back(ui, r, look);
+    let ppb = wr.width() as f64 / length;
+    if let Some(w) = &pr.wave {
+        score_wave(&ui.painter().with_clip_rect(wr.intersect(ui.clip_rect())), wr, &entry.clip, w, app.prefs.wave_color, 0.0, ppb, 1.2, true);
+    }
+    let controls = row.show(ui, r, look);
+    for (name, n) in [("pal_wave", clip::WAVE), ("pal_play", clip::PLAY), ("pal_name", clip::NAME), ("pal_del", clip::DELETE)] {
+        app.edit.map.tell(&controls, &[(&format!("{name}{index}"), n)]);
+    }
+    if let Some(wresp) = controls.get(clip::WAVE) {
+        if let Some(pp) = wresp.interact_pointer_pos().filter(|_| wresp.clicked()) {
             palette_play(app, id, Some(((pp.x - wr.min.x) as f64 / ppb).floor()));
         }
-    }
-    if wresp.drag_started_by(egui::PointerButton::Primary) {
-        app.edit.gesture = Gesture::DragPalette(id);
+        if wresp.drag_started_by(egui::PointerButton::Primary) {
+            app.edit.gesture = Gesture::DragPalette(id);
+        }
     }
     if app.edit.gesture == Gesture::DragPalette(id) && !ui.input(|i| i.pointer.any_down()) {
         app.edit.gesture = Gesture::None;
     }
-    // Play / stop, the name, and in delete mode the row's delete button.
-    let y = wr.max.y;
-    let play = Rect::from_min_size(pos2(r.min.x + 14.0, y + 7.0), vec2(14.0, 14.0));
-    let (asset, pr_) = if pal_playing { ("edit/stop.svg", Rect::from_center_size(play.center(), vec2(10.0, 10.0))) } else { ("edit/play.svg", Rect::from_center_size(play.center(), vec2(10.0, 14.0))) };
-    if icon_btn(app, ui, pr_, &format!("pal_play{index}"), asset, true, None, "Play/Stop:\nPlays/stops the waveform in the palette.").clicked() {
+    if clicked(&controls, clip::PLAY) {
         palette_play(app, id, None);
     }
-    let name_r = Rect::from_min_max(pos2(r.min.x + 50.0, y + 6.0), pos2(r.max.x - 34.0, y + 22.0));
-    app.edit.map.rects.insert(format!("pal_name{index}"), name_r);
-    if let Some((rid, mut text)) = app.edit.renaming.clone().filter(|(rid, _)| *rid == id) {
-        let resp = ui.put(name_r, TextField::new(&mut text).font(rb(em(13.0))).margin(vec2(2.0, 0.0)));
+    let name = controls.get(clip::NAME);
+    if let (Some((rid, mut text)), Some(name)) = (renaming, name) {
+        let resp = ui.put(name.rect, TextField::new(&mut text).font(rb(em(13.0))).margin(vec2(2.0, 0.0)));
         if !resp.has_focus() && !resp.lost_focus() {
             resp.request_focus();
         }
@@ -1131,27 +728,23 @@ fn palette_row(app: &mut App, ui: &mut Ui, r: Rect, id: u32, index: usize, del: 
         } else {
             app.edit.renaming = Some((rid, text));
         }
-    } else {
-        p.with_clip_rect(name_r).write(pos2(name_r.min.x + 2.0, name_r.center().y), Align2::LEFT_CENTER, &clip.name, rb(em(13.0)), hex(0xC8C8C8));
-        let nresp = ui.interact(name_r, ui.id().with(("edit_pal_name", id)), Sense::click());
-        if nresp.double_clicked() {
-            app.edit.renaming = Some((id, clip.name.clone()));
-        }
+    } else if name.is_some_and(Response::double_clicked) {
+        app.edit.renaming = Some((id, entry.name.clone()));
     }
-    if del {
-        let tr = Rect::from_min_size(pos2(r.max.x - 26.0, y + 6.0), vec2(14.0, 17.0));
-        if icon_btn(app, ui, tr, &format!("pal_del{index}"), "edit/trashBox.svg", true, None, "Delete button:\nDeletes the waveform in the palette.").clicked() {
-            palette_remove(app, id);
-        }
+    if clicked(&controls, clip::DELETE) {
+        palette_remove(app, id);
     }
-    row.right_menu(|ui| {
-        if ui.item("Copy").clicked() {
-            if let Some(pr) = app.edit.project.as_mut() {
-                pr.session.copy_palette(id);
+    // (Its waveform and its name lie over it.)
+    for on in [clip::ROW, clip::WAVE, clip::NAME].iter().filter_map(|n| controls.get(*n)) {
+        on.right_menu(|ui| {
+            if ui.item("Copy").clicked() {
+                if let Some(pr) = app.edit.project.as_mut() {
+                    pr.session.copy_palette(id);
+                }
+                ui.close_menu();
             }
-            ui.close_menu();
-        }
-    });
+        });
+    }
 }
 
 /// What is being carried under the pointer: the selected range, or a palette entry.
@@ -1162,11 +755,7 @@ fn drag_ghost(app: &mut App, ui: &mut Ui) {
         _ => None,
     };
     let (Some(label), Some(pp)) = (label, ui.ctx().pointer_latest_pos()) else { return };
-    let lp = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("edit_drag")));
-    let g = lp.measure(label, rb(11.0), WHITE.c());
-    let rr = Rect::from_min_size(pp + vec2(12.0, 6.0), g.size() + vec2(10.0, 6.0));
-    lp.rect_filled(rr, 2.0, Color32::from_rgba_unmultiplied(0x40, 0xA0, 0xFF, 178));
-    lp.put(rr.min + vec2(5.0, 3.0), &g);
+    c::note(ui, pp + vec2(17.0, 9.0), f32::INFINITY, true, &label);
     if !ui.input(|i| i.pointer.any_down()) {
         app.edit.gesture = Gesture::None;
     }

@@ -85,18 +85,28 @@ static struct text_style style_of(const struct panel *p, const struct panel_text
 	return (struct text_style){ .family = p->families[t->font], .size = t->size, .color = t->color };
 }
 
-struct rect panel_write(struct panel *p, const struct panel_text *t, struct point at, struct point align, const char *s, size_t length)
+struct rect panel_write_spaced(struct panel *p, const struct panel_text *t, float spacing, struct point at, struct point align, const char *s, size_t length)
 {
-	const struct text_style style = style_of(p, t);
-	const struct point size = text_extent(p->text, p->scale, &style, s, length);
-	const struct point from = { at.x - align.x * size.x, at.y - align.y * size.y };
-	const struct rect area = { from.x, from.y, from.x + size.x, from.y + size.y };
-	const struct paint paint = begin(p, PANEL_LETTERS);
+	struct text_style style = style_of(p, t);
+	struct point size;
+	struct point from;
+	struct rect area;
+	struct paint paint;
 
+	style.spacing = spacing;
+	size = text_extent(p->text, p->scale, &style, s, length);
+	from = (struct point){ at.x - align.x * size.x, at.y - align.y * size.y };
+	area = (struct rect){ from.x, from.y, from.x + size.x, from.y + size.y };
+	paint = begin(p, PANEL_LETTERS);
 	text_draw(p->text, &paint, &style, from, s, length);
 	if (p->host.wrote)
 		p->host.wrote(p->host.data, area, t->color, s, length);
 	return area;
+}
+
+struct rect panel_write(struct panel *p, const struct panel_text *t, struct point at, struct point align, const char *s, size_t length)
+{
+	return panel_write_spaced(p, t, 0, at, align, s, length);
 }
 
 float panel_width(struct panel *p, const struct panel_text *t, const char *s, size_t length)
@@ -104,6 +114,13 @@ float panel_width(struct panel *p, const struct panel_text *t, const char *s, si
 	const struct text_style style = style_of(p, t);
 
 	return text_extent(p->text, p->scale, &style, s, length).x;
+}
+
+struct point panel_size(struct panel *p, const struct panel_text *t, const char *s, size_t length)
+{
+	const struct text_style style = style_of(p, t);
+
+	return text_extent(p->text, p->scale, &style, s, length);
 }
 
 bool panel_write_in(struct panel *p, const struct panel_text *t, struct rect r, const char *s, size_t length)

@@ -72,6 +72,7 @@ mod c_track_row;
 mod c_tree;
 mod c_wave_marks;
 mod c_wave_strip;
+mod c_edit;
 mod c_wave_view;
 mod c_tip;
 mod c_waveform;

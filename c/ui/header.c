@@ -140,7 +140,7 @@ static void project(struct panel *p, struct rect r, const struct header *h, stru
 		} else {
 			const struct paint paint = panel_paint(p);
 
-			paint_outline_inside(&paint, b, 1, 1.2f, color);
+			mark_file(&paint, b, (enum mark_file)i, color);
 		}
 		tip(p, h, HEADER_NEW + i, buttons[i].tip);
 	}

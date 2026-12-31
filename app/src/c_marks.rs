@@ -33,6 +33,8 @@ extern "C" {
     #[cfg(test)]
     fn mark_record(p: *const Paint, at: Point, color: Color32);
     #[cfg(test)]
+    fn mark_file(p: *const Paint, r: Area, file: u32, color: Color32);
+    #[cfg(test)]
     fn mark_star(p: *const Paint, at: Point, filled: bool, color: Color32);
     #[cfg(test)]
     fn icon_draw(p: *const Paint, r: Area, icon: u32, color: Color32, back: Color32);
@@ -245,4 +247,10 @@ pub fn scissors(p: &Painter, at: Pos2, color: Color32) {
 #[cfg(test)]
 pub fn capture(p: &Painter, r: Rect, color: Color32) {
     draw(p, r.min, |p, _| unsafe { mark_capture(p, crate::c_controls::area(r), color) });
+}
+
+/// Of the project in EDIT: new, save, render.
+#[cfg(test)]
+pub fn file(p: &Painter, r: Rect, file: u32, color: Color32) {
+    draw(p, r.min, |p, _| unsafe { mark_file(p, area(r), file, color) });
 }
