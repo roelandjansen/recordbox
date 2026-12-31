@@ -9,6 +9,7 @@
 //! LookAndFeel_V4 draws them with those colours (buttons 6 pt corners, combo boxes 3 pt, tabs
 //! of LookAndFeel_V3). What that leaves unverified is listed in PARITY-GAPS.md.
 
+use crate::keep::Keep as _;
 use crate::c_dialog::Dialog;
 use crate::c_midi::{self, Clicked};
 use crate::c_field::TextField;
@@ -607,7 +608,7 @@ fn add_menu(app: &mut App, ui: &mut Ui, resp: &egui::Response) {
             }
         }
         let open_id = id.with("open_cat");
-        let open: Option<String> = ui.ctx().data(|d| d.get_temp(open_id));
+        let open: Option<String> = ui.ctx().kept(|d| d.get(open_id));
         let tag_of = |f: &Func| reg.funcs.iter().position(|g| std::ptr::eq(g, f)).map(|i| i as u32 + 1).unwrap_or(0);
         // Each with its function, or the category that it opens.
         let mut shown: Vec<(c_midi::Item, Option<&Func>)> = vec![];
@@ -641,7 +642,7 @@ fn add_menu(app: &mut App, ui: &mut Ui, resp: &egui::Response) {
             }
             match clicked.map(|n| (funcs[n], items[n].name)) {
                 Some((Some(f), _)) => pick = Some(tag_of(f)),
-                Some((None, c)) => ui.ctx().data_mut(|d| if open.as_deref() == Some(c) { d.remove::<String>(open_id) } else { d.insert_temp(open_id, c.to_string()) }),
+                Some((None, c)) => ui.ctx().kept(|d| if open.as_deref() == Some(c) { d.take::<String>(open_id); } else { d.set(open_id, c.to_string()) }),
                 None => {}
             }
         });

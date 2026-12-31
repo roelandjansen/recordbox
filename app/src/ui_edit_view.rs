@@ -5,6 +5,7 @@
 //! is no capture: the timeline follows the spec's numbers and colours.
 //! Its parts are drawn by the C library (c_edit.rs), but for the waveforms themselves.
 
+use crate::keep::Keep as _;
 use crate::c_dialog::Dialog;
 use crate::c_draw::Draw;
 use crate::app::*;
@@ -461,11 +462,11 @@ fn wave_input(app: &mut App, ui: &mut Ui, d: Rect, wave: Rect, controls: &Contro
     let ctx_id = egui::Id::new("edit_ctx_beat");
     if resp.secondary_clicked() {
         if let Some(pp) = resp.interact_pointer_pos() {
-            ui.ctx().data_mut(|dd| dd.insert_temp(ctx_id, b_of(pp.x)));
+            ui.ctx().kept(|dd| dd.set(ctx_id, b_of(pp.x)));
         }
     }
     resp.right_menu(|ui| {
-        let at: f64 = ui.ctx().data(|dd| dd.get_temp(ctx_id)).unwrap_or(0.0);
+        let at: f64 = ui.ctx().kept(|dd| dd.get(ctx_id)).unwrap_or(0.0);
         let mut pick: Option<Cmd> = None;
         let mut select_range = false;
         if ui.item("Select the range").clicked() {
@@ -531,7 +532,7 @@ fn wave_input(app: &mut App, ui: &mut Ui, d: Rect, wave: Rect, controls: &Contro
             app.edit.view_start -= scroll.x as f64 / ppb;
         } else if scroll.y != 0.0 || pinch != 1.0 {
             let acc_id = egui::Id::new("edit_wheel_acc");
-            let mut acc: f32 = ui.ctx().data(|dd| dd.get_temp(acc_id)).unwrap_or(0.0);
+            let mut acc: f32 = ui.ctx().kept(|dd| dd.get(acc_id)).unwrap_or(0.0);
             acc += scroll.y + (pinch - 1.0) * 200.0;
             let steps = (acc / 40.0).trunc();
             if steps != 0.0 {
@@ -539,7 +540,7 @@ fn wave_input(app: &mut App, ui: &mut Ui, d: Rect, wave: Rect, controls: &Contro
                 let z = (app.edit.zoom as i32 - steps as i32).clamp(1, 15) as usize;
                 app.edit.set_zoom(z, pp.x - wave.min.x);
             }
-            ui.ctx().data_mut(|dd| dd.insert_temp(acc_id, acc));
+            ui.ctx().kept(|dd| dd.set(acc_id, acc));
         }
     }
 }

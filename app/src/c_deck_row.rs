@@ -1,6 +1,7 @@
 //! The row of buttons of each deck when EXPORT has two of them, from the C library (c/ui/deck_row.h). Here is only what it
 //! tells, what its buttons do, and the field for the tempo.
 
+use crate::keep::Keep as _;
 use crate::app::App;
 use crate::c_controls::Area;
 use crate::c_field::TextField;
@@ -168,9 +169,9 @@ pub(crate) fn click_or_repeat(ui: &Ui, resp: &egui::Response) -> bool {
         let now = ui.input(|i| i.time);
         let held = ui.input(|i| i.pointer.press_start_time()).map(|s| now - s).unwrap_or(0.0);
         if held > 0.4 {
-            let last = ui.ctx().data(|d| d.get_temp::<f64>(key)).unwrap_or(0.0);
+            let last = ui.ctx().kept(|d| d.get::<f64>(key)).unwrap_or(0.0);
             if now - last >= 0.05 {
-                ui.ctx().data_mut(|d| d.insert_temp(key, now));
+                ui.ctx().kept(|d| d.set(key, now));
                 return true;
             }
         }

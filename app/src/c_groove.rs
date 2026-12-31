@@ -1,6 +1,7 @@
 //! GROOVE CIRCUIT of PERFORMANCE and DRUM CAPTURE, from the C library (c/ui/groove.h). Here is what they tell and do, and
 //! their lists and menus. The windows, and what is dropped on the slots, are in ui_groove.rs.
 
+use crate::keep::Keep as _;
 use crate::app::App;
 use crate::c_controls::{area, Area};
 use crate::c_menu::Items;
@@ -419,10 +420,10 @@ mod tests {
             // (The value stays the same here, so that a turn adds up in `rest`. The old one keeps it elsewhere.)
             let all = compare(seed, size, &aims, some_groove, old::groove, |s, ui, r| {
                 let id = ui.id().with("rest");
-                let mut now = Groove { rest: ui.data(|d| d.get_temp(id)).unwrap_or(0.0), ..s.clone() };
+                let mut now = Groove { rest: ui.kept(|d| d.get(id)).unwrap_or(0.0), ..s.clone() };
                 let used = now.show(ui, r).0;
                 let gains = |g: &Groove| g.gain + g.slots.iter().map(|s| s.gain).sum::<f32>();
-                ui.data_mut(|d| d.insert_temp(id, gains(&now) - gains(s) + now.rest));
+                ui.kept(|d| d.set(id, gains(&now) - gains(s) + now.rest));
                 now.rest = 0.0;
                 (used, now)
             });

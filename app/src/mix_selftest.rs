@@ -5,6 +5,7 @@
 //! the screen cannot be taken over. The controls are found through the rectangles the panes
 //! record when they draw, so the run follows the layout.
 
+use crate::keep::Keep as _;
 use crate::app::*;
 use crate::automix::State;
 use egui::Pos2;
@@ -94,7 +95,7 @@ pub fn shot_setup(app: &mut App) {
             app.prefs.mixx.mpl = Default::default();
             app.dialogs.prefs_open = true;
             app.dialogs.prefs_tab = 7;
-            app.ctx.data_mut(|d| d.insert_temp(egui::Id::new("prefs_subtab_7"), 4usize));
+            app.ctx.kept(|d| d.set(egui::Id::new("prefs_subtab_7"), 4usize));
         }
         "sampler" => {
             app.side = SideMode::Sampler;

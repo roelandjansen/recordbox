@@ -1,6 +1,7 @@
 //! The windows of the dialogs, from the C library (c/ui/dialog.h): their sheet, title and cross, where they are and how
 //! large. egui still has the layer of each, moves it while it is dragged, and places what is in it.
 
+use crate::keep::Keep as _;
 use crate::c_controls::{area, with_mesh, Area, Paint, Point};
 use crate::c_panel::{rect, show_in, Pictures, RawPanel};
 use egui::{self, pos2, vec2, Align2, Color32, Context, CursorIcon, Id, Order, Pos2, Rect, Sense, Shape, Ui, UiBuilder, UiKind, Vec2};
@@ -169,7 +170,7 @@ impl<'a> Dialog<'a> {
         let (id, kept) = (self.id, self.id.with("dialog"));
         let screen = area(ctx.screen_rect());
         let last = ctx.memory(|m| m.area_rect(id));
-        let mut state = ctx.data(|d| d.get_temp::<State>(kept)).unwrap_or(State { room: self.size, contents: Vec2::ZERO, size: Vec2::ZERO, placed: false });
+        let mut state = ctx.kept(|d| d.get::<State>(kept)).unwrap_or(State { room: self.size, contents: Vec2::ZERO, size: Vec2::ZERO, placed: false });
         let around = |at: Pos2, size: Vec2| rect(unsafe { dialog_around(&raw, point(at.x, at.y), point(size.x, size.y)) });
 
         // Which edges the mouse is on, and pulls.
@@ -246,7 +247,7 @@ impl<'a> Dialog<'a> {
             closed = show_in(ui, id.with("bar"), r, &Pictures::default(), |p, r| unsafe { dialog_show(p, r, &raw, over, lit) }).0;
             done
         });
-        ctx.data_mut(|d| d.insert_temp(kept, state));
+        ctx.kept(|d| d.set(kept, state));
         if let (true, Some(open)) = (closed, self.open) {
             *open = false;
         }

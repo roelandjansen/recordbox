@@ -1,6 +1,7 @@
 //! Windows: Preferences, track Property editor, intelligent playlist editor, export to device,
 //! confirmations.
 
+use crate::keep::Keep as _;
 use crate::c_dialog::Dialog;
 use crate::c_slider::Slider;
 use crate::c_bar::{Bar, Bars};
@@ -29,10 +30,10 @@ fn info_window(app: &mut App, ctx: &Context) {
     // The track as it was when the window opened (for this track), so only fields edited here
     // are saved. One slot: switching the window to another track starts a new snapshot.
     let orig_id = egui::Id::new("prop_orig");
-    let orig: Track = match ctx.data(|d| d.get_temp::<Track>(orig_id)).filter(|o| o.id == t.id) {
+    let orig: Track = match ctx.kept(|d| d.get::<Track>(orig_id)).filter(|o| o.id == t.id) {
         Some(o) => o,
         None => {
-            ctx.data_mut(|d| d.insert_temp(orig_id, t.clone()));
+            ctx.kept(|d| d.set(orig_id, t.clone()));
             t.clone()
         }
     };
@@ -118,10 +119,10 @@ fn info_window(app: &mut App, ctx: &Context) {
         }
         app.save_track(id);
         app.dialogs.info_track = None;
-        ctx.data_mut(|d| d.remove::<Track>(orig_id));
+        ctx.kept(|d| d.take::<Track>(orig_id));
     } else if !open || app.dialogs.info_track.is_none() {
         app.dialogs.info_track = None;
-        ctx.data_mut(|d| d.remove::<Track>(orig_id));
+        ctx.kept(|d| d.take::<Track>(orig_id));
     } else {
         app.dialogs.info_track = Some(t);
     }
@@ -524,7 +525,7 @@ fn confirm_windows(app: &mut App, ctx: &Context) {
             });
             ui.horizontal(|ui| {
                 let confirm_id = egui::Id::new("cleanup_confirm");
-                let armed: bool = ui.ctx().data(|d| d.get_temp(confirm_id)).unwrap_or(false);
+                let armed: bool = ui.ctx().kept(|d| d.get(confirm_id)).unwrap_or(false);
                 let label = if armed { format!("Click again to delete {} file(s)", files.len()) } else { format!("Delete {} File(s)", files.len()) };
                 if ui.add(btn(label)).clicked() {
                     if armed && app.export_job.is_some() {
@@ -537,10 +538,10 @@ fn confirm_windows(app: &mut App, ctx: &Context) {
                         }
                         close = true;
                     }
-                    ui.ctx().data_mut(|d| d.insert_temp(confirm_id, !armed));
+                    ui.ctx().kept(|d| d.set(confirm_id, !armed));
                 }
                 if ui.add(btn("Cancel")).clicked() {
-                    ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("cleanup_confirm"), false));
+                    ui.ctx().kept(|d| d.set(egui::Id::new("cleanup_confirm"), false));
                     close = true;
                 }
             });
@@ -595,13 +596,13 @@ fn confirm_windows(app: &mut App, ctx: &Context) {
                 }
                 // Two clicks: the entries cannot be restored afterwards.
                 let confirm_id = egui::Id::new("trash_confirm");
-                let armed: bool = ui.ctx().data(|d| d.get_temp(confirm_id)).unwrap_or(false);
+                let armed: bool = ui.ctx().kept(|d| d.get(confirm_id)).unwrap_or(false);
                 let label = if armed { format!("Click again to forget {} permanently", picked.len()) } else { "Delete Permanently".to_string() };
                 if ui.add_enabled(!picked.is_empty(), btn(label)).tip("Forget these entries now; they can't be restored afterwards. The music files are not affected.").clicked() {
                     if armed {
                         act = Some(false);
                     }
-                    ui.ctx().data_mut(|d| d.insert_temp(confirm_id, !armed));
+                    ui.ctx().kept(|d| d.set(confirm_id, !armed));
                 }
             });
         });

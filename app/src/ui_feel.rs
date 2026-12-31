@@ -22,6 +22,7 @@
 //! - Waveforms: the drawn play position advances with the frame clock between audio
 //!   callbacks (`shown_pos`), so a playing deck scrolls by the same amount every frame.
 
+use crate::keep::Keep as _;
 use crate::c_button::Buttons;
 use crate::c_draw::Draw;
 use crate::app::App;
@@ -311,14 +312,14 @@ fn small_steps(ui: &Ui, resp: &Response, value: f32, travel: f32, along: f32) ->
     let small = |(v0, a0): (f32, f32)| (v0 + (along - a0) / travel.max(1.0) * 0.1).clamp(0.0, 1.0);
     if !held {
         // It was let go just now, and stays where the last small step put it.
-        let from = ui.data_mut(|d| d.remove_temp::<(f32, f32)>(key));
+        let from = ui.kept(|d| d.take::<(f32, f32)>(key));
         return from.filter(|_| shift).map(small);
     }
     if !shift {
-        ui.data_mut(|d| d.remove::<(f32, f32)>(key));
+        ui.kept(|d| d.take::<(f32, f32)>(key));
         return None;
     }
-    Some(small(ui.data_mut(|d| *d.get_temp_mut_or_insert_with(key, || (value, along)))))
+    Some(small(ui.kept(|d| *d.get_or(key, || (value, along)))))
 }
 
 /// For the controls of C, see c/ui/panel.h.

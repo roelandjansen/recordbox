@@ -1,6 +1,7 @@
 //! Fields to type in, and those for numbers: the text, the cursor, undo and what shows, from the C library (c/ui/field.h and
 //! c/ui/number.h). egui still says which field has the keyboard.
 
+use crate::keep::Keep as _;
 use crate::c_button::Button;
 use crate::c_controls::{self, with_mesh, Area, Face, Faces, Paint, Point};
 use crate::c_react;
@@ -126,7 +127,7 @@ impl Drop for State {
 type States = Arc<Mutex<HashMap<Id, State>>>;
 
 fn states(ctx: &Context) -> States {
-    ctx.data_mut(|d| d.get_temp_mut_or_default::<States>(Id::new("c_field")).clone())
+    ctx.kept(|d| d.get_or::<States>(Id::new("c_field"), Default::default).clone())
 }
 
 /// Something with this id is a field to type in, and shows.
@@ -561,12 +562,12 @@ impl<N: egui::emath::Numeric> egui::Widget for NumberField<'_, N> {
         let steps = if open { ctx.input_mut(|i| i.count_and_consume_key(Modifiers::NONE, Key::ArrowUp) as i32 - i.count_and_consume_key(Modifiers::NONE, Key::ArrowDown) as i32) } else { 0 };
         if steps != 0 {
             value = unsafe { number_step(&still, value, steps) };
-            ctx.data_mut(|d| d.remove::<String>(id));
+            ctx.kept(|d| d.take::<String>(id));
         }
 
         let style = ui.style().drag_value_text_style.clone();
         let mut resp = if open {
-            let mut text = ctx.data_mut(|d| d.remove_temp::<String>(id)).unwrap_or_else(|| shown(value));
+            let mut text = ctx.kept(|d| d.take::<String>(id)).unwrap_or_else(|| shown(value));
             if !is_field(&ctx, id) {
                 // All of it is selected, so that typing replaces it.
                 with(&ctx, id, |s| unsafe {
@@ -581,11 +582,11 @@ impl<N: egui::emath::Numeric> egui::Widget for NumberField<'_, N> {
             if let Some(v) = resp.changed().then(|| read(&text)).flatten() {
                 value = v;
             }
-            ctx.data_mut(|d| d.insert_temp(id, text));
+            ctx.kept(|d| d.set(id, text));
             resp
         } else {
             // What was typed the last time.
-            ctx.data_mut(|d| d.remove::<String>(id));
+            ctx.kept(|d| d.take::<String>(id));
             let label = shown(value) + self.suffix;
             let button = Button::new(label).in_one_line().sense(Sense::click_and_drag()).min_size(ui.spacing().interact_size);
             let icon = if value <= self.least {
@@ -597,7 +598,7 @@ impl<N: egui::emath::Numeric> egui::Widget for NumberField<'_, N> {
             };
             let resp = ui.add(button).on_hover_cursor(icon);
             if ctx.input(|i| i.pointer.any_pressed() || i.pointer.any_released()) {
-                ctx.data_mut(|d| d.remove::<f64>(id));
+                ctx.kept(|d| d.take::<f64>(id));
             }
             if resp.clicked() {
                 // It opens anew, also if it was open until now.
@@ -609,9 +610,9 @@ impl<N: egui::emath::Numeric> egui::Widget for NumberField<'_, N> {
                 // Up and to the right makes it larger.
                 let moved = moved.x - moved.y;
                 if moved != 0.0 {
-                    let mut exact = ctx.data_mut(|d| d.get_temp::<f64>(id)).unwrap_or(value);
+                    let mut exact = ctx.kept(|d| d.get::<f64>(id)).unwrap_or(value);
                     value = unsafe { number_drag(&n, &mut exact, moved) };
-                    ctx.data_mut(|d| d.insert_temp(id, exact));
+                    ctx.kept(|d| d.set(id, exact));
                 }
             }
             resp
@@ -903,7 +904,7 @@ mod tests {
                 let first = now.filter(|_| now != focus).map(|id| unsafe { field_span(states(&both[1]).lock().unwrap()[&id].raw) });
                 focus = now;
                 if let Some(s) = first {
-                    let text = both[1].data_mut(|d| d.get_temp::<String>(now.unwrap())).unwrap_or_default();
+                    let text = both[1].kept(|d| d.get::<String>(now.unwrap())).unwrap_or_default();
                     let mut state = egui::text_edit::TextEditState::load(&both[0], now.unwrap()).unwrap_or_default();
                     let range = egui::text::CCursorRange::two(egui::text::CCursor::new(s.other), egui::text::CCursor::new(s.cursor));
                     state.cursor.set_char_range(Some(range));
@@ -912,7 +913,7 @@ mod tests {
                     undo.feed_state(time, &(range, text.clone()));
                     state.set_undoer(undo);
                     state.store(&both[0], now.unwrap());
-                    both[0].data_mut(|d| d.insert_temp(now.unwrap(), text));
+                    both[0].kept(|d| d.set(now.unwrap(), text));
                     values[0] = values[1].clone();
                     rounded = true;
                     continue;

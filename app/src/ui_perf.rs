@@ -7,6 +7,7 @@
 //! platter panel, button and font sizes). Positions below are in points from the top-left of
 //! the player area (just under the 28 pt top bar).
 
+use crate::keep::Keep as _;
 use crate::app::*;
 use crate::c_draw::Draw;
 use crate::theme::*;
@@ -224,12 +225,12 @@ pub(crate) fn knob(ui: &mut Ui, c: Pos2, id: impl std::hash::Hash, value: f32, r
 pub(crate) fn read_meters(app: &mut App, ui: &Ui) {
     let now = ui.input(|i| i.time);
     let key = egui::Id::new("perf_meter_time");
-    let last = ui.ctx().data(|d| d.get_temp::<f64>(key)).unwrap_or(0.0);
+    let last = ui.ctx().kept(|d| d.get::<f64>(key)).unwrap_or(0.0);
     let dt = (now - last) as f32;
     if dt < 0.036 {
         return;
     }
-    ui.ctx().data_mut(|d| d.insert_temp(key, now));
+    ui.ctx().kept(|d| d.set(key, now));
     let dt = dt.min(0.5);
     let act = app.px.active as usize;
     let _ = act;

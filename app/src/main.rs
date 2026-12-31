@@ -127,6 +127,7 @@ mod icons_src;
 mod importer;
 mod itunes;
 mod jobs;
+mod keep;
 mod keycmd_data;
 mod keycmd;
 mod keytest_selftest;

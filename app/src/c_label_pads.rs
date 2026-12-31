@@ -1,6 +1,7 @@
 //! The pads for BEAT JUMP, BEAT LOOP, KEY SHIFT, KEYBOARD, SLICER, ACT. CENSOR and USER of a deck in PERFORMANCE, and what is below them, from the C
 //! library (c/ui/perf_pads.h). Here is only what they tell and what they do.
 
+use crate::keep::Keep as _;
 use crate::app::App;
 use crate::c_controls::Area;
 use crate::c_label::Label;
@@ -402,10 +403,10 @@ pub(crate) fn slicer(app: &mut App, ui: &mut Ui, r: Rect, below: Rect, n: u8, fo
     let held = Id::new(("slicer_pad_held", n));
     if let Some(i) = pressed {
         app.slicer_pad(i as u8, true);
-        ui.data_mut(|d| d.insert_temp(held, i as u8));
+        ui.kept(|d| d.set(held, i as u8));
     }
     if ui.input(|i| i.pointer.any_released() || !i.pointer.any_down()) {
-        if let Some(i) = ui.data_mut(|d| d.remove_temp::<u8>(held)) {
+        if let Some(i) = ui.kept(|d| d.take::<u8>(held)) {
             app.slicer_pad(i, false);
         }
     }

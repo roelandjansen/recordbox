@@ -1,5 +1,6 @@
 //! Preferences: the Keyboard page.
 
+use crate::keep::Keep as _;
 use crate::c_dialog::Dialog;
 use crate::c_draw::Draw;
 use crate::c_prefs::{Key, KEY_HEIGHT};
@@ -400,9 +401,9 @@ pub fn page(app: &mut App, ui: &mut Ui, mode: Mode) {
     let wait_id = egui::Id::new("prefs_key_wait");
     let open_id = egui::Id::new(("prefs_key_open", mode.index()));
     let rename_id = egui::Id::new("prefs_key_rename");
-    let mut waiting: Option<u16> = ui.ctx().data(|d| d.get_temp(wait_id)).flatten();
-    let mut open: std::collections::BTreeSet<String> = ui.ctx().data(|d| d.get_temp(open_id)).unwrap_or_default();
-    let mut renaming: Option<String> = ui.ctx().data(|d| d.get_temp(rename_id)).flatten();
+    let mut waiting: Option<u16> = ui.ctx().kept(|d| d.get(wait_id)).flatten();
+    let mut open: std::collections::BTreeSet<String> = ui.ctx().kept(|d| d.get(open_id)).unwrap_or_default();
+    let mut renaming: Option<String> = ui.ctx().kept(|d| d.get(rename_id)).flatten();
     let rows = commands(mode);
     let mut act: Option<&'static str> = None;
     let mut pick: Option<String> = None;
@@ -556,7 +557,7 @@ pub fn page(app: &mut App, ui: &mut Ui, mode: Mode) {
     if let Some(old) = renaming.clone() {
         let mut close = false;
         let text_id = egui::Id::new("prefs_key_rename_text");
-        let mut text: String = ui.ctx().data(|d| d.get_temp(text_id)).unwrap_or_else(|| old.clone());
+        let mut text: String = ui.ctx().kept(|d| d.get(text_id)).unwrap_or_else(|| old.clone());
         Dialog::new("Rename").centered(0.0).show(ui.ctx(), |ui| {
             crate::ui_kit::apply_style(ui);
             ui.set_width(320.0);
@@ -577,16 +578,16 @@ pub fn page(app: &mut App, ui: &mut Ui, mode: Mode) {
                 None => {}
             }
         });
-        ui.ctx().data_mut(|d| d.insert_temp(text_id, text));
+        ui.ctx().kept(|d| d.set(text_id, text));
         if close {
             renaming = None;
-            ui.ctx().data_mut(|d| d.remove::<String>(text_id));
+            ui.ctx().kept(|d| d.take::<String>(text_id));
         }
     }
-    ui.ctx().data_mut(|d| {
-        d.insert_temp(wait_id, waiting);
-        d.insert_temp(open_id, open);
-        d.insert_temp(rename_id, renaming);
+    ui.ctx().kept(|d| {
+        d.set(wait_id, waiting);
+        d.set(open_id, open);
+        d.set(rename_id, renaming);
     });
     if dirty {
         app.save_prefs();

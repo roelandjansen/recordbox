@@ -3,6 +3,7 @@
 mod grid_edit;
 mod key_analysis;
 
+use crate::keep::Keep as _;
 use crate::analysis::{AnalysisSettings, BPM_RANGES};
 use crate::audio::{Decoded, Player};
 use crate::db::Db;
@@ -1550,7 +1551,7 @@ impl App {
                             Some((it.next()??, it.next().flatten().unwrap_or(0)))
                         }).unwrap_or((1, 0));
                         app.dialogs.prefs_tab = t as u8;
-                        egui_ctx.data_mut(|d| d.insert_temp(egui::Id::new(format!("prefs_subtab_{t}")), st));
+                        egui_ctx.kept(|d| d.set(egui::Id::new(format!("prefs_subtab_{t}")), st));
                     }
                     "mytag" => app.prefs.show_mytag = true,
                     "shortcuts" => app.dialogs.ext.shortcuts_open = true,

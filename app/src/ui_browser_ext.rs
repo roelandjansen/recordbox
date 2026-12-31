@@ -3,6 +3,7 @@
 //! CUE Analysis Playlist's [Start] button, the "+" of a selected playlist and the sub-browser
 //! (beside or under the browser). The logic is in browser_ext.rs.
 
+use crate::keep::Keep as _;
 use crate::c_dialog::Dialog;
 use crate::c_draw::{Draw, Tagged};
 use crate::c_similar;
@@ -643,9 +644,9 @@ pub fn column_view(app: &mut App, ui: &mut Ui, drop: &mut Vec<(Rect, i64)>) {
     let n_cols = cols.len();
     // A newly shown node brings the last column into view.
     let last_key = egui::Id::new("cv_last_shown");
-    let last: Option<i64> = ui.ctx().data(|d| d.get_temp(last_key)).unwrap_or(None);
+    let last: Option<i64> = ui.ctx().kept(|d| d.get(last_key)).unwrap_or(None);
     if last != shown {
-        ui.ctx().data_mut(|d| d.insert_temp(last_key, shown));
+        ui.ctx().kept(|d| d.set(last_key, shown));
         app.ext.cv_scroll_end = true;
     }
     let scroll_end = std::mem::take(&mut app.ext.cv_scroll_end);

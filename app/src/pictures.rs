@@ -1,6 +1,7 @@
 //! The pictures that meshes can show: covers, waveforms, the logo and the letters. Their pixels go to the windows
 //! (c/ui/draw.c), which keep them until the last `Picture` of one is dropped.
 
+use crate::keep::Keep as _;
 use egui::{ColorImage, Context, Id, TextureId, Vec2};
 use parking_lot::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -24,7 +25,7 @@ pub struct Change {
 type Shared = Arc<Mutex<News>>;
 
 fn shared(ctx: &Context) -> Shared {
-    ctx.data_mut(|d| d.get_temp_mut_or_default::<Shared>(Id::new("pictures")).clone())
+    ctx.kept(|d| d.get_or::<Shared>(Id::new("pictures"), Default::default).clone())
 }
 
 /// All that is new since the last time.

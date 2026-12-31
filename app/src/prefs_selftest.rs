@@ -6,6 +6,7 @@
 //! be taken over. The places clicked are the ones the page itself laid out
 //! (`ui_prefs_item::TRACE`), so the run fails loudly when a page has nothing to click.
 
+use crate::keep::Keep as _;
 use crate::app::*;
 use crate::prefs_rb::{self as rb, Mode};
 
@@ -185,5 +186,5 @@ impl App {
 
 /// The tab the window has open for a category (kept in the UI's memory).
 fn raw_tab(_app: &App, key: egui::Id) -> Option<usize> {
-    crate::ui_prefs::last_ctx().and_then(|c| c.data(|d| d.get_temp::<usize>(key)))
+    crate::ui_prefs::last_ctx().and_then(|c| c.kept(|d| d.get::<usize>(key)))
 }

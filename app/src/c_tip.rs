@@ -1,6 +1,7 @@
 //! Tips, the short texts that show while the mouse rests on something: when and where, and their text, from the C library
 //! (c/ui/tip.h). egui still has the layer and the frame of a tip.
 
+use crate::keep::Keep as _;
 use crate::c_controls::{self, Area, Point};
 use crate::c_text::{Line, Texts};
 use egui::{self, pos2, vec2, Align2, Context, Id, LayerId, Order, Response, Sense, TextStyle, Ui, UiKind, Vec2, ViewportId};
@@ -77,8 +78,8 @@ impl Default for State {
 /// The tips, with the picture of this window begun, and the window.
 fn with<R>(ctx: &Context, f: impl FnOnce(&mut RawTips, u64) -> R) -> R {
     let (window, picture) = (ctx.viewport_id(), ctx.cumulative_pass_nr());
-    ctx.data_mut(|d| {
-        let s: &mut State = d.get_temp_mut_or_default(Id::new("c_tip"));
+    ctx.kept(|d| {
+        let s: &mut State = d.get_or(Id::new("c_tip"), Default::default);
         let last = s.pictures.insert(window, picture).unwrap_or(0);
         // (Twice if there was one without any control that has a tip.)
         for _ in 0..(picture - last.min(picture)).min(2) {
