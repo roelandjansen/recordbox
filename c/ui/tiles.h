@@ -14,7 +14,6 @@
 struct sources {
 	uint32_t shown;
 	uint32_t lit;
-	uint32_t itunes;		// its own picture, see panel.h; PANEL_COLORS: there is none, and the icon shows
 	bool strong;			// the tree was used last, not the list
 	bool syncing;			// with rekordbox's library
 	bool sub_browser;		// those of the sub-browser: smaller, and without the sign to sync

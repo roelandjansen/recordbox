@@ -3,14 +3,13 @@
 use crate::app::{App, SideMode, View};
 use crate::c_controls::Area;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
-use egui::{Rect, TextureId, Ui};
+use egui::{Rect, Ui};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]
 struct RawSources {
     shown: u32,
     lit: u32,
-    itunes: u32,
     strong: bool,
     syncing: bool,
     sub_browser: bool,
@@ -65,11 +64,9 @@ fn bits(is: impl Fn(Source, &str) -> bool) -> u32 {
     SOURCES.iter().enumerate().map(|(n, s)| (is(s.0, s.1) as u32) << n).sum()
 }
 
-fn show_sources(ui: &Ui, r: Rect, s: RawSources, itunes: Option<TextureId>) -> u32 {
-    let mut pictures = Pictures::default();
-    let s = RawSources { itunes: pictures.add(itunes), ..s };
+fn show_sources(ui: &Ui, r: Rect, s: RawSources) -> u32 {
     // SAFETY: `s` lives until it returns.
-    show_in(ui, ui.id().with("sources"), r, &pictures, |p, r| unsafe { sources_show(p, r, &s) }).0
+    show_in(ui, ui.id().with("sources"), r, &Pictures::default(), |p, r| unsafe { sources_show(p, r, &s) }).0
 }
 
 fn show_sides(ui: &Ui, r: Rect, s: RawSides) -> (u32, Controls) {
@@ -133,10 +130,7 @@ pub fn sources(app: &mut App, ui: &Ui, r: Rect) {
         tips: app.prefs.tooltips,
         ..Default::default()
     };
-    // rekordbox's own logo.
-    let on = app.side == SideMode::Itunes;
-    let itunes = crate::ui_perf_layouts::skin(ui.ctx(), if on { "MediaSelect/brws_icon_iTunes_on.png" } else { "MediaSelect/brws_icon_iTunes_off.png" });
-    match show_sources(ui, r, state, itunes.map(|t| t.id())) {
+    match show_sources(ui, r, state) {
         0 => {}
         SYNC => app.start_rekordbox_sync(),
         n => open(app, SOURCES[n as usize - 1].0),
@@ -153,7 +147,7 @@ pub fn sub_sources(app: &mut App, ui: &Ui, r: Rect) {
         tips: app.prefs.tooltips,
         ..Default::default()
     };
-    match show_sources(ui, r, state, None) {
+    match show_sources(ui, r, state) {
         0 => {}
         n if SOURCES[n as usize - 1].0 == Source::Side(History) => {
             app.side = History;
@@ -318,7 +312,7 @@ mod tests {
                                     (0, 0) => old_sources(ui, r, &left),
                                     (1, 0) => old_sub_sources(ui, r, &left),
                                     (_, 0) => old_sides(ui, r, &right),
-                                    (0 | 1, _) => show_sources(ui, r, left, None),
+                                    (0 | 1, _) => show_sources(ui, r, left),
                                     _ => show_sides(ui, r, right).0,
                                 };
                             });

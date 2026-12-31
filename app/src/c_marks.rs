@@ -103,10 +103,6 @@ mod tests {
 
     // As they were drawn before.
 
-    fn ring(p: &Painter, c: Pos2, r: f32, w: f32, col: Color32) {
-        p.circle_stroke(c, r - w / 2.0, Stroke::new(w, col));
-    }
-
     fn fill(p: &Painter, pts: Vec<Pos2>, c: Color32) {
         p.add(Shape::convex_polygon(pts, c, Stroke::NONE));
     }

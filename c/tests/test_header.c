@@ -88,13 +88,6 @@ static void test_performance(void)
 	h.midi = true;
 	CHECK(clicked(&h, WIDTH - 442) == HEADER_MIDI);
 
-	// All that can be a picture is one.
-	h.layout_picture = PICTURE;
-	h.about_picture = PICTURE;
-	for (uint32_t i = 0; i < HEADER_PANELS; i++)
-		h.tiles[i].picture = PICTURE;
-	show(&h, nowhere, NULL, &s);
-	CHECK(strcmp(s.written, "PERFORMANCE|LINK|PAD|MIDI|9:41|") == 0);
 	h.tile_count = 0;
 	CHECK(clicked(&h, 205) == HEADER_NOTHING);
 }

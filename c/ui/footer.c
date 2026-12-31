@@ -42,10 +42,7 @@ static bool split_button(struct panel *p, struct rect r, const struct footer *f)
 	const struct color white = panel_color(p, THEME_WHITE);
 	const struct panel_use a = panel_react(p, SPLIT, (struct rect){ b.x0 - 3, b.y0 - 3, b.x1 + 3, b.y1 + 3 }, REACT_CLICK);
 
-	if (f->split_picture != PANEL_COLORS)
-		panel_picture(p, f->split_picture, b, white);
-	else
-		panel_outline(p, (struct rect){ b.x0, b.y0 + 3.2f, b.x0 + 14.4f, b.y1 - 1.6f }, 0.8f, white);
+	panel_outline(p, (struct rect){ b.x0, b.y0 + 3.2f, b.x0 + 14.4f, b.y1 - 1.6f }, 0.8f, white);
 	if (f->tips)
 		panel_tip(p, SPLIT, tip, sizeof(tip) - 1);
 	return a.clicked;

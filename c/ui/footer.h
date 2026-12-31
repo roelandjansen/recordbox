@@ -14,11 +14,7 @@ enum footer_line {
 };
 
 struct footer {
-	//
-	// Pictures, see panel.h
-	//
-	uint32_t logo;
-	uint32_t split_picture;		// PANEL_COLORS: there is none, so a frame shows in its place
+	uint32_t logo;			// a picture, see panel.h
 
 	//
 	// What goes on

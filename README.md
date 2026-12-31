@@ -29,7 +29,7 @@ Work in progress: keep a backup of anything that matters, and check an exported 
 
 By design the program does not modify an existing rekordbox library or the original audio files.
 
-Some features read files of an installed rekordbox (samples, skins, analysis models). Those files
+Some features read files of an installed rekordbox (samples, analysis models). Those files
 do not exist on Linux, so these features are off or use the program's own replacement.
 
 ## Building

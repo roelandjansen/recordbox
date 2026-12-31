@@ -7,10 +7,10 @@ use crate::c_bar::Bars;
 use crate::c_menu::Items;
 use crate::c_panel::{show, Controls, Pictures, RawPanel};
 use crate::c_tip::Tips;
-use crate::theme::{is_light, WHITE};
+use crate::theme::{WHITE};
 use crate::ui_browser::dropdown;
 use crate::ui_perf_layouts as lay;
-use egui::{pos2, vec2, Id, Rect, Response, TextureId, Ui};
+use egui::{pos2, vec2, Id, Rect, Response, Ui};
 use std::sync::atomic::Ordering::Relaxed;
 use std::time::Duration;
 
@@ -40,13 +40,12 @@ const REC: u32 = 4;
 const GROOVE: u32 = 5;
 const PANELS: usize = 6;
 
-const EDIT_BUTTONS: [(&str, &str, f32, f32, f32); 3] = [("new", "edit/newProject.svg", 0.0, 15.0, 17.0), ("save", "edit/saveProject.svg", 35.0, 13.0, 14.0), ("render", "edit/renderAudio.svg", 68.0, 19.0, 14.0)];
+const EDIT_BUTTONS: [(&str, f32, f32, f32); 3] = [("new", 0.0, 15.0, 17.0), ("save", 35.0, 13.0, 14.0), ("render", 68.0, 19.0, 14.0)];
 
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
 struct RawTile {
     kind: u32,
-    picture: u32,
     lit: bool,
     there: bool,
     dim: bool,
@@ -56,9 +55,6 @@ struct RawTile {
 struct RawHeader {
     mode: u32,
     layout: u32,
-    layout_picture: u32,
-    about_picture: u32,
-    edit_pictures: [u32; 3],
     tiles: [RawTile; PANELS],
     tile_count: u32,
     recorder: bool,
@@ -88,7 +84,6 @@ extern "C" {
 #[derive(Default)]
 struct Tile {
     kind: u32,
-    picture: Option<TextureId>,
     lit: bool,
     there: bool,
     dim: bool,
@@ -98,9 +93,6 @@ struct Tile {
 struct Header {
     mode: u32,
     layout: u32,
-    layout_picture: Option<TextureId>,
-    about_picture: Option<TextureId>,
-    edit_pictures: [Option<TextureId>; 3],
     tiles: Vec<Tile>,
     recorder: bool,
     project: bool,
@@ -117,17 +109,13 @@ struct Header {
 
 impl Header {
     fn show(&self, ui: &Ui) -> (Use, Controls) {
-        let mut pictures = Pictures::default();
         let mut tiles = [RawTile::default(); PANELS];
         for (raw, t) in tiles.iter_mut().zip(&self.tiles) {
-            *raw = RawTile { kind: t.kind, picture: pictures.add(t.picture), lit: t.lit, there: t.there, dim: t.dim };
+            *raw = RawTile { kind: t.kind, lit: t.lit, there: t.there, dim: t.dim };
         }
         let raw = RawHeader {
             mode: self.mode,
             layout: self.layout,
-            layout_picture: pictures.add(self.layout_picture),
-            about_picture: pictures.add(self.about_picture),
-            edit_pictures: self.edit_pictures.map(|p| pictures.add(p)),
             tiles,
             tile_count: self.tiles.len().min(PANELS) as u32,
             recorder: self.recorder,
@@ -143,7 +131,7 @@ impl Header {
             clock_length: self.clock.len(),
         };
         // SAFETY: the clock lives until it returns.
-        show(ui, &pictures, |p, r| unsafe { header_show(p, r, &raw) })
+        show(ui, &Pictures::default(), |p, r| unsafe { header_show(p, r, &raw) })
     }
 }
 
@@ -173,33 +161,25 @@ fn clock() -> String {
 }
 
 /// The tiles in the order of rekordbox; GROOVE CIRCUIT only while it is enabled.
-fn tiles(app: &mut App, ui: &Ui) -> Vec<Tile> {
-    let picture = |name: &str, lit: bool| {
-        let mut file = format!("globalsection/glb_{name}_{}.svg", if lit { "ON" } else { "OFF" });
-        // The Light appearance has other grays in the tile of what is off.
-        if !lit && is_light() {
-            file.push_str("#swap:282828>C8C8C8,FFFFFF>000000");
-        }
-        lay::skin(ui.ctx(), &file).map(|t| t.id())
-    };
+fn tiles(app: &App) -> Vec<Tile> {
     let mut tiles = vec![];
-    for (kind, name, lit) in [
-        (FX, "FX", app.prefs.perf_fx),
-        (GROOVE, "", app.groove_visible()),
-        (MIX_POINT, "mix_point_link", crate::app_hooks::mpl_shown(app)),
-        (SAMPLER, "sampler", app.prefs.perf_sampler),
-        (MIXER, "mixer", lay::mixer_shown(app)),
-        (REC, "rec", app.prefs.rec.panel),
+    for (kind, lit) in [
+        (FX, app.prefs.perf_fx),
+        (GROOVE, app.groove_visible()),
+        (MIX_POINT, crate::app_hooks::mpl_shown(app)),
+        (SAMPLER, app.prefs.perf_sampler),
+        (MIXER, lay::mixer_shown(app)),
+        (REC, app.prefs.rec.panel),
     ] {
         if kind == GROOVE {
             if app.prefs.groove.enable {
-                tiles.push(Tile { kind, picture: None, lit, there: true, dim: false });
+                tiles.push(Tile { kind, lit, there: true, dim: false });
             }
             continue;
         }
         let there = lay::panel_enabled(app, kind as usize);
         let dim = kind == MIX_POINT && !crate::app_hooks::mpl_available(app);
-        tiles.push(Tile { kind, picture: picture(name, lit && there), lit, there, dim });
+        tiles.push(Tile { kind, lit, there, dim });
     }
     tiles
 }
@@ -265,9 +245,7 @@ fn decks_list(app: &mut App, ui: &mut Ui, button: &Response) {
         for (i, name) in lay::LAYOUT_NAMES.iter().enumerate() {
             let item = ui.item_on(row == i, format!("        {name}"));
             let at = pos2(item.rect.min.x + 15.0, item.rect.center().y);
-            if !lay::skin_at(ui.painter(), lay::LAYOUT_MARKS[i], Rect::from_center_size(at, vec2(18.0, 18.0)), WHITE.c()) {
-                crate::c_marks::decks(ui.painter(), at, i, WHITE.c());
-            }
+            crate::c_marks::decks(ui.painter(), at, i, WHITE.c());
             if item.clicked() {
                 lay::set_row(app, i);
                 crate::c_list::close(ui.ctx());
@@ -295,7 +273,7 @@ fn tell_places(app: &mut App, ui: &Ui, controls: &Controls) {
         app.midi.win.at.insert("MIDI".into(), r.rect.center());
     }
     if controls.get(NEW).is_some() {
-        for (name, _, x, w, h) in EDIT_BUTTONS {
+        for (name, x, w, h) in EDIT_BUTTONS {
             app.edit.map.rects.insert(name.into(), Rect::from_min_size(ui.max_rect().min + vec2(165.0 + x, 7.0), vec2(w, h)));
         }
     }
@@ -313,7 +291,6 @@ pub fn header(app: &mut App, ui: &mut Ui) {
     let mut h = Header {
         mode,
         layout: if mode == PERFORMANCE { decks as u32 } else { app.player_layout() as u32 },
-        about_picture: lay::skin(ui.ctx(), "globalArea_header_info.svg").map(|t| t.id()),
         recorder: app.prefs.rec.panel_export,
         project: app.edit.project.is_some(),
         pad_editor: app.pads.editor_open,
@@ -327,11 +304,9 @@ pub fn header(app: &mut App, ui: &mut Ui) {
         ..Default::default()
     };
     if mode == PERFORMANCE {
-        h.layout_picture = lay::skin(ui.ctx(), lay::LAYOUT_MARKS[decks]).map(|t| t.id());
-        h.tiles = tiles(app, ui);
+        h.tiles = tiles(app);
     }
     if mode == EDIT {
-        h.edit_pictures = EDIT_BUTTONS.map(|b| crate::ui_edit_view::skin(app, b.1).map(|t| t.id()));
         h.levels = edit_levels(app);
         if app.analysis_total > 0 || app.edit.job.is_some() || app.edit.loading.is_some() || app.importing.is_some() {
             ui.ctx().request_repaint_after(Duration::from_millis(50));
@@ -420,7 +395,7 @@ mod tests {
             p.circle_filled(b.center(), 3.5, WHITE.c());
         }
         if h.mode == EDIT {
-            for (i, (_, _, x, w, high)) in EDIT_BUTTONS.into_iter().enumerate() {
+            for (i, (_, x, w, high)) in EDIT_BUTTONS.into_iter().enumerate() {
                 let b = Rect::from_min_size(at(165.0 + x, 7.0), vec2(w, high));
                 let gray = hex(0x969696);
                 let c = if h.project { face(&button(b.expand(3.0), NEW + i as u32), gray, hex(0xAFAFAF), hex(0x7D7D7D)) } else { gray.gamma_multiply(0.4) };
@@ -520,7 +495,7 @@ mod tests {
         Header {
             mode,
             layout: rng.gen_range(0..5),
-            tiles: kinds.iter().map(|&kind| Tile { kind, picture: None, lit: rng.gen(), there: kind == GROOVE || rng.gen(), dim: rng.gen() }).collect(),
+            tiles: kinds.iter().map(|&kind| Tile { kind, lit: rng.gen(), there: kind == GROOVE || rng.gen(), dim: rng.gen() }).collect(),
             recorder: rng.gen(),
             project: rng.gen_bool(0.8),
             pad_editor: rng.gen(),

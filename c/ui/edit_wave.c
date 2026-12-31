@@ -260,11 +260,10 @@ void edit_wave_show(struct panel *p, struct rect r, const struct edit_wave *w)
 
 void edit_zoom_show(struct panel *p, struct rect r, const struct edit_zoom *z)
 {
-	struct player_view v = { .p = p, .r = r, .tips = z->look.tips };
+	struct player_view v = { .p = p, .r = r, .tips = z->tips };
 	const float x = r.x0 + (z->open ? 90 : 0);
 	const struct rect fold = { x, r.y0, x + 26, r.y0 + 30 };
 	const struct point m = player_middle(fold);
-	const enum edit_picture sign = z->open ? EDIT_ARROW_DOWN : EDIT_ARROW_UP;
 	struct panel_use a;
 	struct color c;
 
@@ -272,21 +271,18 @@ void edit_zoom_show(struct panel *p, struct rect r, const struct edit_zoom *z)
 	if (z->open) {
 		const struct rect reset = { r.x0 + 35, r.y0 + 11, r.x0 + 54, r.y0 + 19 };
 
-		edit_sign(&v, &z->look, EDIT_ZOOM_CLOSER, (struct rect){ r.x0 + 10, r.y0 + 7.5f, r.x0 + 25, r.y0 + 22.5f }, EDIT_ZOOM_IN, z->closer, COLOR_NONE, "Zoom In");
+		edit_sign(&v, EDIT_ZOOM_CLOSER, (struct rect){ r.x0 + 10, r.y0 + 7.5f, r.x0 + 25, r.y0 + 22.5f }, EDIT_ZOOM_IN, z->closer, COLOR_NONE, "Zoom In");
 		a = player_react(&v, EDIT_ZOOM_RESET, fx_inside(reset, -4, -4));
 		c = color_mix(color_mix(color_rgb(0x969696), color_rgb(0xafafaf), a.hover), color_rgb(0x7d7d7d), a.press);
 		player_write(&v, player_middle(reset), PANEL_FONT_BOLD, letters(10), c, "RST", 3);
 		player_tip(&v, EDIT_ZOOM_RESET, "Reset Zoom");
-		edit_sign(&v, &z->look, EDIT_ZOOM_FARTHER, (struct rect){ r.x0 + 64, r.y0 + 7.5f, r.x0 + 79, r.y0 + 22.5f }, EDIT_ZOOM_OUT, z->farther, COLOR_NONE, "Zoom Out");
+		edit_sign(&v, EDIT_ZOOM_FARTHER, (struct rect){ r.x0 + 64, r.y0 + 7.5f, r.x0 + 79, r.y0 + 22.5f }, EDIT_ZOOM_OUT, z->farther, COLOR_NONE, "Zoom Out");
 	}
 	a = player_react(&v, EDIT_ZOOM_FOLD, fold);
 	c = color_mix(color_rgb(0x646464), color_rgb(0xafafaf), a.hover);
-	if (z->look.pictures[sign] != PANEL_COLORS) {
-		panel_picture(p, z->look.pictures[sign], player_around(m, 10, 6), c);
-	} else {
-		const struct paint paint = panel_paint(p);
-		const float tip = z->open ? 3 : -3;
 
-		paint_line(&paint, (struct point[]){ { m.x - 5, m.y - tip }, { m.x, m.y + tip }, { m.x + 5, m.y - tip } }, 3, 1.5f, c);
-	}
+	const struct paint paint = panel_paint(p);
+	const float tip = z->open ? 3 : -3;
+
+	paint_line(&paint, (struct point[]){ { m.x - 5, m.y - tip }, { m.x, m.y + tip }, { m.x + 5, m.y - tip } }, 3, 1.5f, c);
 }

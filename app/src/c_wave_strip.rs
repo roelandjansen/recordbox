@@ -180,7 +180,7 @@ mod tests {
     use crate::c_deck_side::tests::compare;
     use egui::vec2;
     use rand::rngs::StdRng;
-    use rand::{Rng, SeedableRng};
+    use rand::Rng;
 
     #[test]
     fn strip_as_before() {

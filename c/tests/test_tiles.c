@@ -16,8 +16,8 @@ static uint32_t show_sources(const struct sources *s, float x, float y, struct s
 
 	*seen = (struct seen){ .click = { x, y } };
 	clicked = sources_show(&p, column, s);
-	// (All in colours, but for the picture of iTunes.)
-	CHECK(!p.mesh.failed && p.mesh.index_count > 0 && p.part_count == (s->itunes ? 3 : 1));
+	// (All in colours.)
+	CHECK(!p.mesh.failed && p.mesh.index_count > 0 && p.part_count == 1);
 	mesh_free(&p.mesh);
 	return clicked;
 }
@@ -50,7 +50,7 @@ static void test_sources(void)
 	CHECK(show_sources(&s, 20, 880, &seen) == 0);
 
 	// Without some, the others move up. More bits than there are sources do no harm.
-	s = (struct sources){ .shown = 1u << ICON_ITUNES | 1u << ICON_RECORDINGS | 1u << 20, .lit = UINT32_MAX, .itunes = 2 };
+	s = (struct sources){ .shown = 1u << ICON_ITUNES | 1u << ICON_RECORDINGS | 1u << 20, .lit = UINT32_MAX };
 	CHECK(show_sources(&s, 16, 354, &seen) == ICON_RECORDINGS + 1);
 	CHECK(seen.controls == 3 && seen.tip[0] == '\0');
 

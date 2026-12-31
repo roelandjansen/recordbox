@@ -56,13 +56,11 @@ static void finish(struct panel *p)
 // The tip of a tab with its soft edge is a little further out.
 #define OUT(r) ((struct rect){ (r).x0 - 1, (r).y0 - 1, (r).x1 + 1, (r).y1 + 1 })
 
-static const uint32_t NONE[EDIT_PICTURES];
-static const struct edit_look LOOK = { NONE, true };
 
 static void test_bar(void)
 {
 	const struct rect r = { 2, 2, 1510, 32 };
-	struct edit_bar b = { .look = LOOK, .name = T("New Project"), .quantize = T("AUTO") };
+	struct edit_bar b = { .tips = true, .name = T("New Project"), .quantize = T("AUTO") };
 	struct panel p = new_panel(100, 15);
 
 	edit_bar_show(&p, r, &b);
@@ -81,7 +79,7 @@ static void test_bar(void)
 static void test_track(void)
 {
 	const struct rect r = { 2, 34, 1186, 260 };
-	struct edit_track t = { .look = LOOK, .title = T("Night Drive"), .about = T("Track Title: Night Drive"), .key = T("Am"), .bpm = T("124.00"), .length = 48870 };
+	struct edit_track t = { .tips = true, .title = T("Night Drive"), .about = T("Track Title: Night Drive"), .key = T("Am"), .bpm = T("124.00"), .length = 48870 };
 	struct panel p = new_panel(0, 0);
 	struct edit_places places;
 
@@ -102,7 +100,7 @@ static void test_track(void)
 static void test_pads(void)
 {
 	const struct rect r = { 2, 600, 1484, 809 };
-	struct edit_pads e = { .look = LOOK, .enabled = 0xff };
+	struct edit_pads e = { .tips = true, .enabled = 0xff };
 	struct panel p = new_panel(0, 0);
 
 	edit_pads_show(&p, r, &e);
@@ -120,8 +118,8 @@ static void test_pads(void)
 static void test_palette(void)
 {
 	const struct rect r = { 1190, 34, 1510, 292 }, row = { 1216, 70, 1504, 150 };
-	struct edit_tools t = { .look = LOOK, .arrow = 100 };
-	struct edit_clip c = { .look = LOOK, .name = T("4.0 Bars"), .length = 16, .playing = true, .at = 8, .deletes = true };
+	struct edit_tools t = { .tips = true, .arrow = 100 };
+	struct edit_clip c = { .tips = true, .name = T("4.0 Bars"), .length = 16, .playing = true, .at = 8, .deletes = true };
 	struct panel p = new_panel(0, 0);
 	struct rect at;
 
@@ -242,7 +240,7 @@ static void test_many(void)
 static void test_zoom(void)
 {
 	const struct rect r = { 2, 214, 118, 244 };
-	struct edit_zoom z = { .look = LOOK, .open = true, .closer = true };
+	struct edit_zoom z = { .tips = true, .open = true, .closer = true };
 	struct panel p = new_panel(0, 0);
 
 	edit_zoom_show(&p, r, &z);

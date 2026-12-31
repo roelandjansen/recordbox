@@ -191,7 +191,7 @@ mod tests {
     use crate::c_deck_side::tests::{compare, compare_in};
     use egui::{vec2, Vec2};
     use rand::rngs::StdRng;
-    use rand::{Rng, SeedableRng};
+    use rand::Rng;
 
     const SIZE: Vec2 = vec2(700.0, 68.0);
 

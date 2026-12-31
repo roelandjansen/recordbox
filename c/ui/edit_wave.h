@@ -83,7 +83,7 @@ enum edit_zoom_control {
 };
 
 struct edit_zoom {
-	struct edit_look look;
+	bool tips;
 	bool open;
 	bool closer;			// it goes further
 	bool farther;

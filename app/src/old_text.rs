@@ -21,11 +21,6 @@ pub fn galley(ui: &egui::Ui, s: &str, h: f32, bold: bool, color: Color32) -> std
     ui.painter().layout_job(job)
 }
 
-/// What `juce::Font(h).getStringWidth(s)` gives.
-pub fn width(ui: &egui::Ui, s: &str, h: f32, bold: bool) -> f32 {
-    galley(ui, s, h, bold, Color32::WHITE).size().x
-}
-
 /// Height of a galley made by `galley` (its rows are `h` apart, the last one included).
 pub fn height(g: &egui::Galley, h: f32) -> f32 {
     g.rows.len().max(1) as f32 * h

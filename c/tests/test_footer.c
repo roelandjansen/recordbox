@@ -36,7 +36,7 @@ static void test_footer(struct text *t, int family)
 	const struct point nowhere = { -1, -1 };
 	const struct point split = { 1492, 114 };
 	const struct point stop = { 1512 - 300 - 60, 113 };
-	struct footer f = { .logo = LOGO, .split_picture = PICTURE, .shown = 1, .tracks = 1234, .seconds = 7384, .bytes = 12949999999 };
+	struct footer f = { .logo = LOGO, .shown = 1, .tracks = 1234, .seconds = 7384, .bytes = 12949999999 };
 	struct seen s;
 	char words[400] = "";
 
@@ -48,7 +48,6 @@ static void test_footer(struct text *t, int family)
 	CHECK(show(t, family, &f, split, &s) == FOOTER_SPLIT && s.tip[0] == '\0');
 	CHECK(show(t, family, &f, nowhere, &s) == 0);
 	f.tips = true;
-	f.split_picture = PANEL_COLORS;
 	CHECK(show(t, family, &f, nowhere, &s) == 0 && strncmp(s.tip, "Split Screen: ", 14) == 0);
 	f.split = false;
 

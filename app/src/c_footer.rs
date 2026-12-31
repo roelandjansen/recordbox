@@ -11,7 +11,6 @@ use std::time::Duration;
 #[repr(C)]
 struct RawFooter {
     logo: u32,
-    split_picture: u32,
     line: u32,
     message: *const u8,
     message_length: usize,
@@ -57,12 +56,10 @@ struct Footer {
 impl Footer {
     fn show(&self, ui: &Ui) -> u32 {
         let mut pictures = Pictures::default();
-        let logo = pictures.add(crate::brand::logo_texture(ui, WHITE.c(), 14.0));
-        let split_picture = self.split.and_then(|on| crate::ui_perf_layouts::skin(ui.ctx(), if on { "split_on.svg" } else { "split_off.svg" }));
+        let logo = pictures.add(crate::brand::logo_texture(ui.ctx(), WHITE.c(), 14.0));
         let l = &self.line;
         let raw = RawFooter {
             logo,
-            split_picture: pictures.add(split_picture.map(|t| t.id())),
             line: l.kind,
             message: l.text.as_ptr(),
             message_length: l.text.len(),

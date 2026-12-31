@@ -64,12 +64,8 @@ static bool source(struct panel *p, struct rect r, struct rect tile, uint32_t n,
 		paint = panel_paint(p);
 		paint_outline_inside(&paint, tile, ROUND, 1, color_mix(color_rgb(0x646464), color_rgb(0x8c8c8c), a.hover));
 	}
-	if (n == ICON_ITUNES && s->itunes != PANEL_COLORS) {
-		panel_picture(p, s->itunes, tile, panel_color(p, THEME_WHITE));
-	} else {
-		paint = panel_paint(p);
-		icon_draw(&paint, tile, (enum icon)n, white, back);
-	}
+	paint = panel_paint(p);
+	icon_draw(&paint, tile, (enum icon)n, white, back);
 	tip(p, s->tips, n + 1, names[n]);
 	return a.clicked;
 }
