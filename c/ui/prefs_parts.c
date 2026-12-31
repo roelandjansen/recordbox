@@ -1,6 +1,7 @@
 #include "prefs_parts.h"
 
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "controls.h"
@@ -238,4 +239,58 @@ uint32_t prefs_keys_show(struct panel *p, struct rect r, const struct prefs_key 
 			clicked = i + 1;
 	}
 	return clicked;
+}
+
+//
+// What is silence
+//
+
+#define SILENCE_LOW -78.0f
+#define SILENCE_RANGE 72.0f
+#define SILENCE_USUAL -38.0f
+#define SILENCE_HANDLE 5.0f
+
+// From the left end of r.
+static float level_at(struct rect r, float db)
+{
+	return r.x0 + (r.x1 - r.x0) * ((fminf(fmaxf(db, SILENCE_LOW), SILENCE_LOW + SILENCE_RANGE) - SILENCE_LOW) / SILENCE_RANGE);
+}
+
+float prefs_silence_show(struct panel *p, struct rect r, const struct prefs_silence *s)
+{
+	const struct rect field = at_size(r, 84, 0, 100, 20), track = at_size(r, 200, 0, 398, 20);
+	const float way = track.x1 - track.x0 - SILENCE_HANDLE, middle = (track.y0 + track.y1) / 2;
+	const struct panel_text number = { PANEL_FONT_DIALOG, 13.5f, color_rgb(0) }, ends = { PANEL_FONT_DIALOG, 12, panel_color(p, THEME_WHITE) };
+	const struct panel_use use = panel_react(p, 1, track, REACT_CLICK | REACT_DRAG);
+	const struct paint paint = panel_paint(p);
+	float value = s->value;
+	char now[16];
+
+	if (use.double_clicked || (use.clicked && use.with_key))
+		value = SILENCE_USUAL;
+	else if (use.has_at)
+		value = roundf(SILENCE_LOW + SILENCE_RANGE * fminf(fmaxf((use.at.x - track.x0 - SILENCE_HANDLE) / way, 0), 1));
+
+	const float x = track.x0 + (value - SILENCE_LOW) / SILENCE_RANGE * way + 2.5f;
+
+	snprintf(now, sizeof(now), "%ddB", (int)roundf(value));
+	panel_rect(p, field, panel_color(p, THEME_ON_ACCENT));
+	panel_rect(p, (struct rect){ track.x0, middle - 2, track.x1, middle + 2 }, theme_gray(0x0F0F0F, p->light));
+	paint_rect(&paint, (struct rect){ x, track.y0, x + SILENCE_HANDLE, track.y1 }, 0.5f, theme_gray(0xE6E6E6, p->light));
+
+	// (rekordbox draws each 280 x 12 with a black edge of 1, and makes it larger.)
+	for (uint32_t i = 0; i < 2; i++) {
+		const struct rect row = at_size(r, 164, 36 + 15 * (float)i, 300, 15);
+
+		panel_rect(p, row, color_rgb(0));
+		panel_rect(p, (struct rect){ row.x0 + 1.3f, row.y0 + 1.25f, row.x1 - 1, row.y1 - 1 }, panel_color(p, THEME_WHITE));
+		if (s->levels[i] > SILENCE_LOW)
+			panel_rect(p, (struct rect){ row.x0, row.y0, level_at(row, s->levels[i]), row.y1 }, color_rgb(0));
+		if (s->peaks[i] > SILENCE_LOW)
+			panel_rect(p, (struct rect){ level_at(row, s->peaks[i]), row.y0, fminf(level_at(row, s->peaks[i]) + 2, row.x1), row.y1 }, color_rgb(0));
+	}
+	panel_write(p, &number, (struct point){ (field.x0 + field.x1) / 2, middle }, (struct point){ 0.5f, 0.5f }, now, strlen(now));
+	panel_write(p, &ends, (struct point){ r.x0 + 169, r.y0 + 73.5f }, (struct point){ 0, 0.5f }, "-78dB", 5);
+	panel_write(p, &ends, (struct point){ r.x0 + 458.5f, r.y0 + 73.5f }, (struct point){ 1, 0.5f }, "-6dB", 4);
+	return value;
 }

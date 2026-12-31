@@ -59,6 +59,9 @@ What works moves to the second list.
 | EDIT mode | With sound: play, the loop, a row of the palette; drag a track from the list and one with real artwork; select by dragging, move the ruler, the wheel sideways; drag a range to the palette and back; rename a row; the pads and their second tab; save, open and render; close the browser and the palette | in C |
 | Dialogs | Move them, pull their edges and corners, close with the cross, Enter and Escape; with a real stick: Property, Sync Manager, delete a track, import, the question to synchronize; a Hot Cue Bank List; tips and lists in a dialog; Automix settings; the filter (Alt+F) |
 | Preferences | Every page and tab; the search; the lists of categories and of ways to sort (DJ System); change a key, and Copy, Rename, Export and Import of a mapping (Keyboard); in Light too |
+| MIDI setting | With a controller: choose it, LEARN, ADD, DUPLICATE and DELETE a row, type in a cell, sort and pull columns, IMPORT and EXPORT; move and close the window |
+| File managers | Display All Duplicated Files: choose, Delete, merge; Display All Missing Files: Relocate, Auto Relocate, the menu of a row |
+| Information window, Palette | Summary: type a title; a long location with the bar below; reload the tags. Palette: assign a playlist by click and by dragging, drop tracks on it |
 | Foot of the window while something runs | Analyse or export: the text, and "Stop Analyzing" or "Stop Exporting" | footer in C |
 | Input methods | Type accents, and Chinese or Japanese if installed, in a search field, on Wayland | fields in C |
 | Files from the file manager | Drop music files on the browser | SDL windows |

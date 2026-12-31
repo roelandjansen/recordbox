@@ -15,7 +15,7 @@ use crate::c_text::Texts;
 use eframe::egui;
 use egui::{pos2, vec2, Align2, Color32, FontId, Rect, Response, Sense, Stroke, Ui, Vec2};
 pub use crate::prefs_font::{pref, pref_bold, Just};
-pub use crate::theme::{CARD_W, GREY, ROW_H, SEP};
+pub use crate::theme::{CARD_W, ROW_H, SEP};
 
 /// The size of a switch, radio button or check box, and of its caption's font, in a row of ROW_H.
 pub const CTL: f32 = 0.85 * ROW_H;

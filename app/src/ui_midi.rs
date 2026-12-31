@@ -10,47 +10,31 @@
 //! of LookAndFeel_V3). What that leaves unverified is listed in PARITY-GAPS.md.
 
 use crate::c_dialog::Dialog;
-use crate::c_label::Label;
+use crate::c_midi::{self, Clicked};
 use crate::c_field::TextField;
-use crate::c_tip::Tips;
 use crate::app::*;
-use crate::c_text::Texts;
 use crate::midi::*;
 use crate::midi_csv::CsvFile;
 use crate::midi_map::{LearnEntry, LearnFilter, Reject, NO_FUNCTION};
 use crate::theme::*;
 use eframe::egui;
-use egui::{pos2, vec2, Align2, Color32, FontId, Pos2, Rect, Sense, Stroke, Ui};
+use egui::{pos2, vec2, Pos2, Rect, Sense, Stroke, Ui};
 use std::collections::HashMap;
 use std::sync::atomic::Ordering::Relaxed;
 
-/// Content size of the window, and its title bar.
+/// Content size of the window.
 pub const W: f32 = 1000.0;
 pub const H: f32 = 600.0;
-const TITLE_H: f32 = 28.0;
-/// Table row and header heights (JUCE's defaults: 22 and 28).
-const ROW: f32 = 22.0;
-const HEAD: f32 = 28.0;
 
-/// (header, width): the six columns rekordbox shows. CSVNAME, Encoder Mode and Color exist
+/// How wide the six columns are that rekordbox shows. CSVNAME, Encoder Mode and Color exist
 /// in its table and are hidden: `MidiLearnTableComponent` (0x101663738) adds every column with
 /// flags 19 (visible, resizable, sortable; not on a column menu, not draggable), width limits
 /// 50..400, then hides columns 2, 6 and 8, so they cannot be brought back on screen. The
 /// Encoder Mode cell's list (" ", "7F/01", "41/3F") is therefore never seen.
-const COLS: [(&str, f32); 6] = [("Function", 200.0), ("Deck", 100.0), ("MIDI IN", 100.0), ("Type", 150.0), ("MIDI OUT", 100.0), ("Comment", 200.0)];
+const WIDTHS: [f32; c_midi::COLUMNS] = [200.0, 100.0, 100.0, 150.0, 100.0, 200.0];
 
-const TEXT: Tc = gr(0xEDEDED);
-const BTN_BG: Tc = gr(0x0A0A0A);
-const BTN_ON: Tc = gr(0x808080);
 const BOX_BG: Tc = gr(0x202020);
-const MENU_HI: Tc = gr(0x555555);
-const TAB: Tc = gr(0x555555);
 
-/// A font of JUCE height `h` px: Arial's point size is 0.895 of its height. (Helvetica
-/// stands in for Arial regular, which recordbox does not load.)
-fn jf(h: f32) -> FontId {
-    rb(h * 0.895)
-}
 
 /// One row of the table.
 #[derive(Clone, Debug, PartialEq)]
@@ -94,8 +78,6 @@ pub struct Win {
     /// Column widths after the user dragged a header edge (None: rekordbox's widths).
     pub widths: Option<[f32; 6]>,
     pub open: bool,
-    /// Top-left of the content on screen.
-    pub pos: Option<Pos2>,
     /// The selected device ("" = Please Select).
     pub device: String,
     pub tab: usize,
@@ -493,49 +475,7 @@ fn sort_rows(w: &mut Win, col: usize) {
 
 // ---------------------------------------------------------------------- drawing
 
-/// A text button as JUCE's LookAndFeel_V4 draws it: 6 pt corners (square on a side joined to
-/// its neighbour), 1 pt outline, text at 0.6 of the height.
-fn text_button(ui: &mut Ui, r: Rect, id: &str, label: &str, on: bool, enabled: bool, join: (bool, bool)) -> egui::Response {
-    let resp = ui.interact(r, ui.id().with(id), if enabled { Sense::click() } else { Sense::hover() });
-    let mut bg = if on { BTN_ON.c() } else { BTN_BG.c() };
-    let (hv, dn) = (crate::ui_feel::hover_if(&resp, enabled), crate::ui_feel::press_if(&resp, enabled));
-    if hv > 0.0 || dn > 0.0 {
-        bg = mix(bg, 0.05 * hv + (0.2 - 0.05 * hv) * dn);
-    }
-    let a = if enabled { 1.0 } else { 0.5 };
-    let cr = |sq: bool| if sq { 0 } else { 6 };
-    let rounding = egui::CornerRadius { nw: cr(join.0), sw: cr(join.0), ne: cr(join.1), se: cr(join.1) };
-    let p = ui.painter();
-    p.rect_filled(r.shrink(0.5), rounding, bg.gamma_multiply(a));
-    p.rect_stroke(r.shrink(0.5), rounding, Stroke::new(1.0_f32, Color32::BLACK), egui::StrokeKind::Middle);
-    p.write(r.center(), Align2::CENTER_CENTER, label, jf((r.height() * 0.6).min(16.0)), TEXT.gamma_multiply(a));
-    resp
-}
-
-/// JUCE's `Colour::contrasting(amount)` for the greys used here: towards white for a dark
-/// colour, towards black for a light one.
-fn mix(c: Color32, amount: f32) -> Color32 {
-    let to = if c.r() as u32 + c.g() as u32 + c.b() as u32 >= 384 { 0.0 } else { 255.0 };
-    let f = |v: u8| (v as f32 + (to - v as f32) * amount).round() as u8;
-    Color32::from_rgb(f(c.r()), f(c.g()), f(c.b()))
-}
-
-/// A combo box as LookAndFeel_V4 draws it: 3 pt corners, the arrow in the 20 pt zone 30 pt
-/// from the right edge.
-fn combo_box(ui: &mut Ui, r: Rect, id: impl std::hash::Hash, text: &str, dim: bool, enabled: bool) -> egui::Response {
-    let resp = ui.interact(r, ui.id().with(id), if enabled { Sense::click() } else { Sense::hover() });
-    let p = ui.painter();
-    p.rect_filled(r, 3.0, BOX_BG);
-    p.rect_stroke(r.shrink(0.5), 3.0, Stroke::new(1.0_f32, Color32::BLACK), egui::StrokeKind::Middle);
-    let (ax, cy) = (r.max.x - 30.0, r.center().y);
-    let col = WHITE.c().gamma_multiply(if enabled { 0.9 } else { 0.2 });
-    p.add(egui::Shape::line(vec![pos2(ax + 3.0, cy - 2.0), pos2(ax + 10.0, cy + 3.0), pos2(ax + 17.0, cy - 2.0)], Stroke::new(2.0_f32, col)));
-    let tc = TEXT.gamma_multiply(if dim || !enabled { 0.5 } else { 1.0 });
-    p.with_clip_rect(Rect::from_min_max(r.min, pos2(r.max.x - 30.0, r.max.y))).write(pos2(r.min.x + 6.0, cy), Align2::LEFT_CENTER, text, jf((r.height() * 0.85).min(15.0)), tc);
-    resp
-}
-
-/// A popup list in the window's menu colours. Returns the index picked.
+/// One of the window's lists. Returns the item picked.
 fn menu_popup(ui: &mut Ui, resp: &egui::Response, id: egui::Id, width: f32, items: &[String], at: &mut HashMap<String, Pos2>) -> Option<usize> {
     if resp.clicked() {
         crate::c_list::toggle(ui.ctx(), id);
@@ -544,14 +484,12 @@ fn menu_popup(ui: &mut Ui, resp: &egui::Response, id: egui::Id, width: f32, item
     menu_style(ui);
     crate::c_list::show(ui, id, resp, egui::AboveOrBelow::Below, crate::c_list::Closes::Elsewhere, |ui| {
         ui.set_min_width(width);
-        ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-        for (i, it) in items.iter().enumerate() {
-            let r = menu_item(ui, it, false);
-            at.insert(format!("item:{it}"), r.rect.center());
-            if r.clicked() {
-                hit = Some(i);
-                crate::c_list::close(ui.ctx());
-            }
+        let all: Vec<_> = items.iter().map(|name| c_midi::Item { name, ..Default::default() }).collect();
+        let (clicked, r) = c_midi::items(ui, 140.0, &all);
+        at.extend(items.iter().enumerate().map(|(n, it)| (format!("item:{it}"), c_midi::item_at(r, n))));
+        hit = clicked;
+        if hit.is_some() {
+            crate::c_list::close(ui.ctx());
         }
     });
     hit
@@ -566,19 +504,6 @@ fn menu_style(ui: &mut Ui) {
     v.menu_corner_radius = egui::CornerRadius::same(0);
 }
 
-fn menu_item(ui: &mut Ui, label: &str, sub: bool) -> egui::Response {
-    let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width().max(140.0), 22.0), Sense::click());
-    if let Some(c) = crate::ui_feel::hover_fill(&resp, MENU_HI) {
-        ui.painter().rect_filled(r, 0.0, c);
-    }
-    ui.painter().write(pos2(r.min.x + 10.0, r.center().y), Align2::LEFT_CENTER, label, jf(15.0), TEXT.c());
-    if sub {
-        let c = pos2(r.max.x - 10.0, r.center().y);
-        ui.painter().add(egui::Shape::convex_polygon(vec![c + vec2(-3.0, -4.0), c + vec2(3.0, 0.0), c + vec2(-3.0, 4.0)], TEXT, Stroke::NONE));
-    }
-    resp
-}
-
 /// The window, when it is open.
 pub fn window(app: &mut App, ctx: &egui::Context) {
     if !app.midi.win.open {
@@ -590,165 +515,80 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
     if app.midi.win.rows.len() != TABS.len() {
         rebuild_rows(app);
     }
-    let origin = *app.midi.win.pos.get_or_insert(pos2(100.0, 128.0));
-    let outer = Rect::from_min_size(origin - vec2(0.0, TITLE_H), vec2(W, H + TITLE_H));
     let modal = app.midi.win.alert.is_some() || app.midi.win.ask.is_some();
-    let mut close_now = false;
-    egui::Area::new(egui::Id::new("midi_setting")).order(egui::Order::Foreground).fixed_pos(outer.min).show(ctx, |ui| {
-        ui.set_clip_rect(outer.expand(1.0));
-        let (_, bg) = ui.allocate_exact_size(outer.size(), Sense::click());
-        let _ = bg;
-        let p = ui.painter().clone();
-        // The title bar (a native one in rekordbox): the close button and the title.
-        let title = Rect::from_min_size(outer.min, vec2(W, TITLE_H));
-        p.rect_filled(outer.expand(1.0), 6.0, gy(0x3A3A3A));
-        p.rect_filled(title, egui::CornerRadius { nw: 6, ne: 6, sw: 0, se: 0 }, gy(0x2A2A2C));
-        p.write(title.center(), Align2::CENTER_CENTER, "MIDI setting", bold(13.0), gy(0xD0D0D0));
-        let drag = ui.interact(title, ui.id().with("title"), Sense::drag());
-        if drag.dragged() {
-            if let Some(pos) = app.midi.win.pos.as_mut() {
-                *pos += drag.drag_delta();
-            }
-        }
-        let cb = Rect::from_center_size(pos2(title.min.x + 14.0, title.center().y), vec2(12.0, 12.0));
-        let cresp = ui.interact(cb.expand(3.0), ui.id().with("close"), Sense::click());
-        p.circle_filled(cb.center(), 6.0, hex(0xFF5F57));
-        let ch = crate::ui_feel::hover(&cresp);
-        if ch > 0.0 {
-            let c = cb.center();
-            p.line_segment([c + vec2(-2.5, -2.5), c + vec2(2.5, 2.5)], Stroke::new(1.2_f32, crate::motion::fade(hex(0x4D0000), ch)));
-            p.line_segment([c + vec2(-2.5, 2.5), c + vec2(2.5, -2.5)], Stroke::new(1.2_f32, crate::motion::fade(hex(0x4D0000), ch)));
-        }
-        app.midi.win.at.insert("close".into(), cb.center());
-        if cresp.clicked() && !modal {
-            close_now = true;
-        }
-        let body = Rect::from_min_size(origin, vec2(W, H));
-        p.rect_filled(body, 0.0, gy(0x000000));
-        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(body).id_salt("midi_body"));
-        child.set_clip_rect(body);
+    let mut open = true;
+    Dialog::new("MIDI setting").id(egui::Id::new("midi_setting")).open(&mut open).size([W, H]).on_top().flat(gy(0x000000)).show(ctx, |ui| {
+        let (r, _) = ui.allocate_exact_size(vec2(W, H), Sense::hover());
         if modal {
-            child.disable();
+            ui.disable();
         }
-        content(app, &mut child, origin, !modal);
+        content(app, ui, r, !modal);
     });
-    if close_now {
+    if !open && !modal {
         close(app);
         return;
     }
     dialogs(app, ctx);
 }
 
-fn content(app: &mut App, ui: &mut Ui, o: Pos2, live: bool) {
-    let p = ui.painter().clone();
-    let at = |x: f32, y: f32, w: f32, h: f32| Rect::from_min_size(o + vec2(x, y), vec2(w, h));
-    let has_dev = device(app).is_some();
-    let tips = app.prefs.tooltips;
-    let tip = move |r: egui::Response, t: &str| if tips { r.tip(t) } else { r };
-
-    // ---- the device
-    p.write(o + vec2(32.0 + 5.0, 24.0), Align2::LEFT_CENTER, "Connected device", jf(15.0), WHITE.c());
+fn content(app: &mut App, ui: &mut Ui, all: Rect, live: bool) {
     let names = app.midi.devices.clone();
     let cur = app.midi.win.device.clone();
-    let shown = if !cur.is_empty() { cur.clone() } else if names.is_empty() { "(no choices)".to_string() } else { "Please Select".to_string() };
-    let cr = at(16.0, 40.0, 208.0, 24.0);
-    let cresp = combo_box(ui, cr, "device", &shown, cur.is_empty(), live);
-    app.midi.win.at.insert("device".into(), cr.center());
-    let cresp = tip(cresp, "Display devices connected to the computer that can set MIDI setting.\nWhen multiple rekordbox dj supporting devices are connected, only one device will be displayed. \nYou can edit MIDI setting of the selected device.");
-    let mut at_map = std::mem::take(&mut app.midi.win.at);
-    if let Some(i) = menu_popup(ui, &cresp, ui.id().with("device_pop"), 208.0, &names, &mut at_map) {
-        app.midi.win.at = at_map;
-        select_device(app, &names[i]);
-    } else {
-        app.midi.win.at = at_map;
-    }
-    if let Some(d) = device(app).filter(|d| d.needs_auth) {
-        p.write(o + vec2(240.0, 52.0), Align2::LEFT_CENTER, format!("{}: rekordbox unlocks this model with a hardware handshake that recordbox does not have. It may not respond.", d.name), jf(13.0), hex(0xE04848));
-    }
-
-    // ---- DEFAULT
-    let r = at(W - 184.0, 40.0, 150.0, 24.0);
-    app.midi.win.at.insert("DEFAULT".into(), r.center());
-    if tip(text_button(ui, r, "default", "DEFAULT", false, has_dev && live, (false, false)), "Reset MIDI setting of the selected equipment back to default.").clicked() {
-        app.midi.win.ask = Some(Ask::Default);
-    }
-
-    // ---- tabs
+    let dev = device(app);
+    let note = dev.as_ref().filter(|d| d.needs_auth).map(|d| format!("{}: rekordbox unlocks this model with a hardware handshake that recordbox does not have. It may not respond.", d.name));
     let tabs = shown_tabs();
-    let mut tx = o.x + 8.0;
-    for ti in &tabs {
-        let name = TABS[*ti].1;
-        let wd = (ui.painter().measure(name.to_string(), jf(18.0), WHITE.c()).size().x - 2.0).clamp(60.0, 240.0).round();
-        let r = Rect::from_min_size(pos2(tx, o.y + 72.0), vec2(wd, 30.0));
-        let resp = ui.interact(r, ui.id().with(("tab", *ti)), Sense::click());
-        let front = app.midi.win.tab == *ti;
-        if front {
-            p.rect_filled(r, 0.0, TAB);
-        } else {
-            // LookAndFeel_V3: lighter at the bottom, darker at the top.
-            let mut m = egui::Mesh::default();
-            let (top, bot) = (gy(0x4D4D4D), gy(0x717171));
-            m.colored_vertex(r.left_top(), top);
-            m.colored_vertex(r.right_top(), top);
-            m.colored_vertex(r.right_bottom(), bot);
-            m.colored_vertex(r.left_bottom(), bot);
-            m.add_triangle(0, 1, 2);
-            m.add_triangle(0, 2, 3);
-            p.add(egui::Shape::mesh(m));
-        }
-        p.write(r.center(), Align2::CENTER_CENTER, name, jf(15.0), WHITE.c().gamma_multiply(0.8 + 0.2 * crate::ui_feel::hover(&resp)));
-        app.midi.win.at.insert(format!("tab:{name}"), r.center());
-        if resp.clicked() {
-            app.midi.win.tab = *ti;
+    let tab_names: Vec<_> = tabs.iter().map(|t| TABS[*t].1).collect();
+    let tab = app.midi.win.tab;
+    let (clicked, controls) = c_midi::Window {
+        device: if !cur.is_empty() { &cur } else if names.is_empty() { "(no choices)" } else { "Please Select" },
+        none: cur.is_empty(),
+        note: note.as_deref().unwrap_or(""),
+        tabs: &tab_names,
+        tab: tabs.iter().position(|t| *t == tab).unwrap_or(tabs.len()),
+        live,
+        has_device: dev.is_some(),
+        has_row: app.midi.win.sel.get(tab).copied().flatten().is_some(),
+        learns: app.midi.win.learn,
+        tips: app.prefs.tooltips,
+    }
+    .show(ui, ui.id().with("midi"), all);
+
+    // (The scripted run clicks them.)
+    let mut at = std::mem::take(&mut app.midi.win.at);
+    let place = |c: Clicked| controls.get(c.control()).map(|r| r.rect.center());
+    let buttons = [("device", Clicked::Device), ("DEFAULT", Clicked::Default), ("LEARN", Clicked::Learn), ("ADD", Clicked::Add), ("DUPLICATE", Clicked::Duplicate), ("DELETE", Clicked::Delete), ("IMPORT", Clicked::Import), ("EXPORT", Clicked::Export)];
+    at.extend(buttons.iter().filter_map(|(name, c)| Some((name.to_string(), place(*c)?))));
+    at.extend(tab_names.iter().enumerate().filter_map(|(n, name)| Some((format!("tab:{name}"), place(Clicked::Tab(n))?))));
+    at.insert("close".into(), crate::c_dialog::cross(all, 0.0));
+    let device = controls.get(Clicked::Device.control()).and_then(|r| menu_popup(ui, r, ui.id().with("device_pop"), 208.0, &names, &mut at));
+    app.midi.win.at = at;
+
+    if let Some(i) = device {
+        select_device(app, &names[i]);
+    }
+    if let Some(r) = controls.get(Clicked::Add.control()) {
+        add_menu(app, ui, r);
+    }
+    match clicked {
+        Some(Clicked::Tab(n)) => {
+            app.midi.win.tab = tabs[n];
             app.midi.win.edit = None;
         }
-        tx += wd + 1.0;
+        Some(Clicked::Default) => app.midi.win.ask = Some(Ask::Default),
+        Some(Clicked::Learn) => {
+            let on = !app.midi.win.learn;
+            set_learn(app, on);
+        }
+        Some(Clicked::Duplicate) => duplicate_row(app),
+        Some(Clicked::Delete) => app.midi.win.ask = Some(Ask::Delete),
+        Some(Clicked::Import) => app.midi.win.ask = Some(Ask::Import),
+        Some(Clicked::Export) => drop(export(app)),
+        Some(Clicked::Device | Clicked::Add) | None => {}
     }
-    // The tab's content: a 1 pt outline, then the table.
-    let frame = at(8.0, 102.0, W - 18.0, H - 117.0 - 30.0);
-    p.rect_filled(frame, 0.0, hex(0x8E989B));
-    let tr = frame.shrink(1.0);
-    p.rect_filled(tr, 0.0, gy(0x1B1B1E));
-    table(app, ui, tr, live && has_dev);
-
-    // ---- the buttons along the bottom
-    let by = H - 33.0;
-    let tab = app.midi.win.tab;
-    let has_sel = app.midi.win.sel.get(tab).copied().flatten().is_some();
-    let en = has_dev && live;
-    let r = at(16.0, by, 150.0, 24.0);
-    app.midi.win.at.insert("LEARN".into(), r.center());
-    if tip(text_button(ui, r, "learn", "LEARN", app.midi.win.learn, en, (false, false)), "Click to enter the MIDI LEARN standby mode. \nUsing a MIDI controller, you can operate selected feature.").clicked() {
-        let on = !app.midi.win.learn;
-        set_learn(app, on);
-    }
-    let r = at(176.0, by, 150.0, 24.0);
-    app.midi.win.at.insert("ADD".into(), r.center());
-    let add = tip(text_button(ui, r, "add", "ADD", false, en, (false, true)), "Add functions that can be selected for MIDI LEARN");
-    add_menu(app, ui, &add);
-    let r = at(328.0, by, 150.0, 24.0);
-    app.midi.win.at.insert("DUPLICATE".into(), r.center());
-    if tip(text_button(ui, r, "dup", "DUPLICATE", false, en && has_sel, (true, true)), "Duplicate the selected item").clicked() {
-        duplicate_row(app);
-    }
-    let r = at(480.0, by, 150.0, 24.0);
-    app.midi.win.at.insert("DELETE".into(), r.center());
-    if tip(text_button(ui, r, "del", "DELETE", false, en && has_sel, (true, false)), "Delete the selected item").clicked() {
-        app.midi.win.ask = Some(Ask::Delete);
-    }
-    let r = at(W - 336.0, by, 150.0, 24.0);
-    app.midi.win.at.insert("IMPORT".into(), r.center());
-    if tip(text_button(ui, r, "import", "IMPORT", false, en, (false, true)), "Import MIDI setting file").clicked() {
-        app.midi.win.ask = Some(Ask::Import);
-    }
-    let r = at(W - 184.0, by, 150.0, 24.0);
-    app.midi.win.at.insert("EXPORT".into(), r.center());
-    if tip(text_button(ui, r, "export", "EXPORT", false, en, (true, false)), "Export MIDI setting file").clicked() {
-        export(app);
-    }
+    table(app, ui, all, live && dev.is_some());
 }
 
-/// The ADD menu: the current tab's commands, grouped in submenus by category.
+/// The ADD menu: the current tab's commands, those of each category below its name.
 fn add_menu(app: &mut App, ui: &mut Ui, resp: &egui::Response) {
     let id = ui.id().with("add_pop");
     if resp.clicked() {
@@ -761,57 +601,49 @@ fn add_menu(app: &mut App, ui: &mut Ui, resp: &egui::Response) {
     menu_style(ui);
     crate::c_list::show(ui, id, resp, egui::AboveOrBelow::Above, crate::c_list::Closes::Elsewhere, |ui| {
         ui.set_min_width(190.0);
-        ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
+        let mut cats: Vec<&'static str> = vec![];
+        for f in reg.of_tab(tab) {
+            if !cats.contains(&f.category) {
+                cats.push(f.category);
+            }
+        }
+        let open_id = id.with("open_cat");
+        let open: Option<String> = ui.ctx().data(|d| d.get_temp(open_id));
+        let tag_of = |f: &Func| reg.funcs.iter().position(|g| std::ptr::eq(g, f)).map(|i| i as u32 + 1).unwrap_or(0);
+        // Each with its function, or the category that it opens.
+        let mut shown: Vec<(c_midi::Item, Option<&Func>)> = vec![];
+        for c in cats {
+            let is_open = open.as_deref() == Some(c);
+            if !c.is_empty() {
+                shown.push((c_midi::Item { name: c, opens: true, ..Default::default() }, None));
+            }
+            if c.is_empty() || is_open {
+                shown.extend(reg.of_tab(tab).filter(|f| f.category == c).map(|f| (c_midi::Item { name: &f.display, inside: !c.is_empty(), ..Default::default() }, Some(f))));
+            }
+        }
+        if shown.is_empty() {
+            shown.push((c_midi::Item { name: "(no functions)", off: true, ..Default::default() }, None));
+        }
         egui::ScrollArea::vertical().max_height(430.0).show(ui, |ui| {
-            let mut cats: Vec<&'static str> = vec![];
-            for f in reg.of_tab(tab) {
-                if !cats.contains(&f.category) {
-                    cats.push(f.category);
-                }
-            }
-            if cats.is_empty() {
-                ui.add_enabled(false, Label::new("(no functions)").font(jf(15.0)).color(TEXT));
-            }
-            let open_id = id.with("open_cat");
-            let open: Option<String> = ui.ctx().data(|d| d.get_temp(open_id));
-            let tag_of = |f: &Func| reg.funcs.iter().position(|g| std::ptr::eq(g, f)).map(|i| i as u32 + 1).unwrap_or(0);
+            let (items, funcs): (Vec<_>, Vec<_>) = shown.into_iter().unzip();
+            let (clicked, r) = c_midi::items(ui, 140.0, &items);
             // (A function listed twice keeps the place of its first entry under its name.)
-            let mut seen: std::collections::HashSet<String> = Default::default();
-            for c in cats {
-                if c.is_empty() {
-                    for f in reg.of_tab(tab).filter(|f| f.category.is_empty()) {
-                        let r = menu_item(ui, &f.display, false);
-                        if seen.insert(f.name.clone()) {
-                            at.insert(format!("add:{}", f.name), r.rect.center());
-                        }
-                        at.insert(format!("add:{}#{}", f.name, f.display), r.rect.center());
-                        if r.clicked() {
-                            pick = Some(tag_of(f));
-                        }
-                    }
-                } else {
-                    let r = menu_item(ui, c, true);
-                    at.insert(format!("cat:{c}"), r.rect.center());
-                    let is_open = open.as_deref() == Some(c);
-                    if r.clicked() {
-                        ui.ctx().data_mut(|d| if is_open { d.remove::<String>(open_id) } else { d.insert_temp(open_id, c.to_string()) });
-                    }
-                    if is_open {
-                        for f in reg.of_tab(tab).filter(|f| f.category == c) {
-                            ui.horizontal(|ui| {
-                                ui.add_space(14.0);
-                                let r = menu_item(ui, &f.display, false);
-                                if seen.insert(f.name.clone()) {
-                                    at.insert(format!("add:{}", f.name), r.rect.center());
-                                }
-                                at.insert(format!("add:{}#{}", f.name, f.display), r.rect.center());
-                                if r.clicked() {
-                                    pick = Some(tag_of(f));
-                                }
-                            });
-                        }
-                    }
+            let mut seen: std::collections::HashSet<&str> = Default::default();
+            for (n, f) in funcs.iter().enumerate() {
+                let place = c_midi::item_at(r, n);
+                let Some(f) = f else {
+                    at.insert(format!("cat:{}", items[n].name), place);
+                    continue;
+                };
+                if seen.insert(&f.name) {
+                    at.insert(format!("add:{}", f.name), place);
                 }
+                at.insert(format!("add:{}#{}", f.name, f.display), place);
+            }
+            match clicked.map(|n| (funcs[n], items[n].name)) {
+                Some((Some(f), _)) => pick = Some(tag_of(f)),
+                Some((None, c)) => ui.ctx().data_mut(|d| if open.as_deref() == Some(c) { d.remove::<String>(open_id) } else { d.insert_temp(open_id, c.to_string()) }),
+                None => {}
             }
         });
     });
@@ -822,55 +654,24 @@ fn add_menu(app: &mut App, ui: &mut Ui, resp: &egui::Response) {
     }
 }
 
-fn table(app: &mut App, ui: &mut Ui, tr: Rect, live: bool) {
-    let p = ui.painter().clone();
-    // The header: #242428, 1 pt separators over its lower 18 pt, text #C0C0C0 at 13.
-    let head = Rect::from_min_size(tr.min, vec2(tr.width(), HEAD));
-    p.rect_filled(head, 0.0, gy(0x242428));
-    let mut x = tr.min.x;
-    let mut xs = [0.0f32; 7];
-    let mut ws = app.midi.win.widths.unwrap_or(COLS.map(|c| c.1));
-    for (i, (name, _)) in COLS.iter().enumerate() {
-        let w = &ws[i];
-        xs[i] = x;
-        let hr = Rect::from_min_size(pos2(x, head.min.y), vec2(*w, HEAD));
-        let resp = ui.interact(hr, ui.id().with(("head", i)), if live { Sense::click() } else { Sense::hover() });
-        p.rect_filled(Rect::from_min_size(pos2(x + w - 1.0, head.max.y - 18.0), vec2(1.0, 18.0)), 0.0, gy(0x404042));
-        p.with_clip_rect(hr).write(pos2(x + 4.0, head.center().y), Align2::LEFT_CENTER, *name, jf(13.0), gy(0xC0C0C0));
-        if let Some((c, asc)) = app.midi.win.sort {
-            if c == i {
-                let c0 = pos2(x + w - 12.0, head.center().y);
-                let d = if asc { -1.0 } else { 1.0 };
-                p.add(egui::Shape::convex_polygon(vec![c0 + vec2(-4.0, -2.5 * d), c0 + vec2(4.0, -2.5 * d), c0 + vec2(0.0, 2.5 * d)], gy(0xC0C0C0), Stroke::NONE));
-            }
-        }
-        if resp.clicked() {
-            sort_rows(&mut app.midi.win, i);
-        }
-        // Each column's right edge is a resize handle (widths 50..400, as rekordbox sets them).
-        let edge = Rect::from_center_size(pos2(x + w - 0.5, head.center().y), vec2(6.0, HEAD));
-        let er = ui.interact(edge, ui.id().with(("headsize", i)), if live { Sense::drag() } else { Sense::hover() });
-        if er.hovered() || er.dragged() {
-            ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
-        }
-        let mut grown = 0.0;
-        if er.dragged() {
-            grown = er.drag_delta().x;
-        }
-        x += w;
-        if grown != 0.0 {
-            ws[i] = (ws[i] + grown).clamp(50.0, 400.0);
+fn table(app: &mut App, ui: &mut Ui, all: Rect, live: bool) {
+    let (head, body) = c_midi::table_places(all);
+    let tab = app.midi.win.tab;
+    let mut ws = app.midi.win.widths.unwrap_or(WIDTHS);
+    match c_midi::heads(ui, ui.id().with("midi_heads"), head, &ws, app.midi.win.sort, live) {
+        Some(c_midi::Head::Sort(i)) => sort_rows(&mut app.midi.win, i),
+        Some(c_midi::Head::Width(i, w)) => {
+            ws[i] = w;
             app.midi.win.widths = Some(ws);
         }
+        None => {}
     }
-    xs[6] = x;
-    let tab = app.midi.win.tab;
     let n = app.midi.win.rows.get(tab).map(|r| r.len()).unwrap_or(0);
-    let body = Rect::from_min_max(pos2(tr.min.x, head.max.y), tr.max);
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(body).id_salt(("midi_table", tab)));
-    child.set_clip_rect(body);
+    child.set_clip_rect(body.intersect(ui.clip_rect()));
     {
         let s = child.style_mut();
+        s.spacing.item_spacing = vec2(0.0, 0.0);
         s.spacing.scroll.bar_width = 8.0;
         s.spacing.scroll.floating = false;
         s.visuals.extreme_bg_color = gy(0x1B1B1B);
@@ -879,81 +680,59 @@ fn table(app: &mut App, ui: &mut Ui, tr: Rect, live: bool) {
         s.visuals.widgets.active.bg_fill = gy(0x878787);
     }
     let mut actions: Vec<(usize, RowAct)> = vec![];
-    egui::ScrollArea::vertical().auto_shrink([false, false]).show_rows(&mut child, ROW, n, |ui, range| {
-        ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-        for r in range {
-            let (rr, resp) = ui.allocate_exact_size(vec2(body.width() - 10.0, ROW), if live { Sense::click() } else { Sense::hover() });
-            let row = app.midi.win.rows[tab][r].clone();
-            let selected = app.midi.win.sel[tab] == Some(r);
-            let p = ui.painter().clone();
-            p.rect_filled(rr, 0.0, if selected { hex(0x352A79) } else if r % 2 == 1 { gy(0x131314) } else { gy(0x0A0A0B) });
-            if resp.clicked() {
-                actions.push((r, RowAct::Select));
+    egui::ScrollArea::vertical().auto_shrink([false, false]).show_rows(&mut child, c_midi::ROW_HEIGHT, n, |ui, range| {
+        let first = range.start;
+        let win = &app.midi.win;
+        let hex = |v: Option<u16>| v.map(|v| format!("{v:04X}")).unwrap_or_default();
+        let shown: Vec<_> = range.map(|r| {
+            let row = &win.rows[tab][r];
+            c_midi::Row {
+                number: r,
+                cells: [row.display.clone(), if row.deck == 0 { String::new() } else { row.deck.to_string() }, hex(row.input), type_text(row.ty).to_string(), hex(row.output), row.comment.clone()],
+                lists: [false, row.deck != 0, false, !type_choices(row.ty).is_empty(), false, false],
+                chosen: win.sel[tab] == Some(r),
+                typing: win.edit.as_ref().filter(|e| e.0 == r).map(|e| e.1),
             }
+        }).collect();
+        let (all, _) = crate::c_react::space(ui, vec2(body.width() - 10.0, c_midi::ROW_HEIGHT * shown.len() as f32), Sense::hover());
+        let (clicked, controls) = c_midi::rows(ui, ui.id().with("midi_rows"), all, &shown, &ws, live);
+        if let Some(c) = clicked {
+            let row = &shown[c.row];
+            actions.push((row.number, RowAct::Select));
+            if let Some(n @ (2 | 4 | 5)) = c.column.filter(|_| row.chosen || c.twice) {
+                actions.push((row.number, RowAct::Edit(n, row.cells[n].clone())));
+            }
+        }
+        for (i, row) in shown.iter().enumerate() {
+            let r = first + i;
+            let at = Rect::from_min_size(all.min + vec2(0.0, c_midi::ROW_HEIGHT * i as f32), vec2(all.width(), c_midi::ROW_HEIGHT));
             if r < 12 {
-                app.midi.win.at.insert(format!("row:{r}"), pos2(xs[0] + 60.0, rr.center().y));
+                app.midi.win.at.insert(format!("row:{r}"), pos2(all.min.x + 60.0, at.center().y));
             }
-            for (c, w) in ws.iter().enumerate() {
-                let cell = Rect::from_min_size(pos2(xs[c], rr.min.y), vec2(*w, ROW));
-                // The column separator: white at 20 %.
-                p.rect_filled(Rect::from_min_size(pos2(cell.max.x - 1.0, cell.min.y), vec2(1.0, ROW)), 0.0, WHITE.c().gamma_multiply(0.2));
-                let editing = app.midi.win.edit.as_ref().map(|e| e.0 == r && e.1 == c).unwrap_or(false);
-                let text = match c {
-                    0 => row.display.clone(),
-                    1 => if row.deck == 0 { String::new() } else { row.deck.to_string() },
-                    2 => row.input.map(|v| format!("{v:04X}")).unwrap_or_default(),
-                    3 => type_text(row.ty).to_string(),
-                    4 => row.output.map(|v| format!("{v:04X}")).unwrap_or_default(),
-                    _ => row.comment.clone(),
-                };
-                match c {
-                    1 | 3 => {
-                        // A list in the cell: decks 1 to 4, or the types of the row's family.
-                        let per_deck = row.deck != 0;
-                        let choices: Vec<String> = if c == 1 { if per_deck { (1..=4).map(|d| d.to_string()).collect() } else { vec![] } } else { type_choices(row.ty).iter().map(|t| type_text(*t).to_string()).collect() };
-                        let en = live && !choices.is_empty();
-                        let cresp = combo_box(ui, cell.shrink2(vec2(1.0, 1.0)), ("cell", r, c), &text, false, en);
-                        if cresp.clicked() {
-                            actions.push((r, RowAct::Select));
-                        }
-                        let mut none = HashMap::new();
-                        if let Some(i) = menu_popup(ui, &cresp, ui.id().with(("cellpop", r, c)), *w - 2.0, &choices, &mut none) {
-                            actions.push((r, if c == 1 { RowAct::Deck(i as u8 + 1) } else { RowAct::Type(type_choices(row.ty)[i]) }));
-                        }
-                    }
-                    2 | 4 | 5 if editing => {
-                        let mut t = app.midi.win.edit.as_ref().map(|e| e.2.clone()).unwrap_or_default();
-                        let te = TextField::new(&mut t).font(jf(18.0)).text_color(WHITE.c()).frame(false).margin(egui::Margin::symmetric(2, 0)).char_limit(if c == 5 { 120 } else { 4 });
-                        let er = ui.put(cell.shrink2(vec2(1.0, 0.0)), te);
-                        if !er.has_focus() && !er.lost_focus() {
-                            er.request_focus();
-                        }
-                        let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
-                        let esc = ui.input(|i| i.key_pressed(egui::Key::Escape));
-                        if esc {
-                            actions.push((r, RowAct::EndEdit(None)));
-                        } else if er.lost_focus() || enter {
-                            actions.push((r, RowAct::EndEdit(Some((c, t.clone())))));
-                        } else if let Some(e) = app.midi.win.edit.as_mut() {
-                            e.2 = t;
-                        }
-                    }
-                    _ => {
-                        p.with_clip_rect(cell.shrink2(vec2(1.0, 0.0))).write(pos2(cell.min.x + 2.0, cell.center().y), Align2::LEFT_CENTER, &text, jf(18.0), WHITE.c());
-                        if matches!(c, 2 | 4 | 5) && live {
-                            let cr = ui.interact(cell, ui.id().with(("cellhit", r, c)), Sense::click());
-                            if cr.clicked() {
-                                actions.push((r, RowAct::Select));
-                                if selected {
-                                    actions.push((r, RowAct::Edit(c, text.clone())));
-                                }
-                            }
-                            if cr.double_clicked() {
-                                actions.push((r, RowAct::Edit(c, text.clone())));
-                            }
-                        }
-                    }
+            // Decks 1 to 4, or the types of the row's family.
+            for c in [1, 3] {
+                let Some(resp) = controls.get(c_midi::cell_control(r, c)).filter(|_| live && row.lists[c]) else { continue };
+                let types = type_choices(app.midi.win.rows[tab][r].ty);
+                let choices: Vec<String> = if c == 1 { (1..=4).map(|d| d.to_string()).collect() } else { types.iter().map(|t| type_text(*t).to_string()).collect() };
+                if let Some(i) = menu_popup(ui, resp, ui.id().with(("cellpop", r, c)), ws[c] - 2.0, &choices, &mut HashMap::new()) {
+                    actions.push((r, if c == 1 { RowAct::Deck(i as u8 + 1) } else { RowAct::Type(types[i]) }));
                 }
+            }
+            let Some(c) = row.typing else { continue };
+            let mut t = app.midi.win.edit.as_ref().map(|e| e.2.clone()).unwrap_or_default();
+            let te = TextField::new(&mut t).font(rb(18.0 * 0.895)).text_color(WHITE.c()).frame(false).margin(egui::Margin::symmetric(2, 0)).char_limit(if c == 5 { 120 } else { 4 });
+            let er = ui.put(c_midi::cell(at, &ws, c).shrink2(vec2(1.0, 0.0)), te);
+            if !er.has_focus() && !er.lost_focus() {
+                er.request_focus();
+            }
+            let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
+            let esc = ui.input(|i| i.key_pressed(egui::Key::Escape));
+            if esc {
+                actions.push((r, RowAct::EndEdit(None)));
+            } else if er.lost_focus() || enter {
+                actions.push((r, RowAct::EndEdit(Some((c, t)))));
+            } else if let Some(e) = app.midi.win.edit.as_mut() {
+                e.2 = t;
             }
         }
     });
@@ -1582,7 +1361,7 @@ mod tests {
         r.ty = T_KNOB14;
         assert_eq!(r.entry().kind, Kind::KnobSliderHiRes);
         // The six columns rekordbox shows, at its widths.
-        assert_eq!(COLS.iter().map(|c| c.1).sum::<f32>(), 850.0);
+        assert_eq!(WIDTHS.iter().sum::<f32>(), 850.0);
         assert_eq!(shown_tabs().len(), 9);
     }
 }

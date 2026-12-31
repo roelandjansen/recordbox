@@ -40,6 +40,13 @@ void paint_outline_inside(const struct paint *p, struct rect r, float radius, fl
 // Both, with the outline inside.
 void paint_box(const struct paint *p, struct rect r, float radius, struct color fill, float width, struct color edge);
 
+// Filled, with its outline as paint_outline draws it, for a button that touches its neighbours: its corners are not round at
+// the sides in `square`.
+#define PAINT_LEFT 1u
+#define PAINT_RIGHT 2u
+
+void paint_joined(const struct paint *p, struct rect r, float radius, uint32_t square, struct color fill, float width, struct color edge);
+
 // Of something that lies over the rest: it fades out over `blur` points, half of them outside of r.
 void paint_shadow(const struct paint *p, struct rect r, float radius, float blur, struct color color);
 

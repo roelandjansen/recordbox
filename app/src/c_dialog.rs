@@ -265,6 +265,12 @@ fn cursor(sides: u32) -> Option<CursorIcon> {
     })
 }
 
+/// The middle of the cross of a window with this inside, for a scripted click.
+pub fn cross(inside: Rect, margin: f32) -> Pos2 {
+    let half = (18.0 + 2.0 * margin) / 2.0;
+    pos2(inside.max.x + margin - half, inside.min.y - margin - 1.0 - half)
+}
+
 /// The sheet of a list or a tip, as large as what is on it, in the colours of `style`.
 pub(crate) fn sheet<R>(ui: &mut Ui, style: &egui::Style, add: impl FnOnce(&mut Ui) -> R) -> R {
     let v = &style.visuals;
