@@ -365,7 +365,8 @@ static void round_corner(struct point *points, uint32_t *count, struct point cen
 		points[(*count)++] = add(center, times(on_circle(which * steps + i, 4 * steps), radius));
 }
 
-static void rect_path(struct path *path, struct rect r, float radius)
+// Those at the sides `square` are not round.
+static void rect_path(struct path *path, struct rect r, float radius, uint32_t square)
 {
 	const float w = r.x1 - r.x0;
 	const float h = r.y1 - r.y0;
@@ -374,27 +375,29 @@ static void rect_path(struct path *path, struct rect r, float radius)
 	uint32_t n = 0;
 
 	radius = fmaxf(fminf(radius, fminf(w * 0.5f, h * 0.5f)), 0);
-	if (radius == 0) {
+	if (radius == 0 || square == (PAINT_LEFT | PAINT_RIGHT)) {
 		points[n++] = (struct point){ r.x0, r.y0 };
 		points[n++] = (struct point){ r.x1, r.y0 };
 		points[n++] = (struct point){ r.x1, r.y1 };
 		points[n++] = (struct point){ r.x0, r.y1 };
 	} else {
+		const float left = square & PAINT_LEFT ? 0 : radius, right = square & PAINT_RIGHT ? 0 : radius;
+
 		// Where two corners meet without a side between them, their common point counts once.
-		round_corner(points, &n, (struct point){ r.x1 - radius, r.y1 - radius }, radius, 0);
-		n -= w <= radius + radius + eps;
-		round_corner(points, &n, (struct point){ r.x0 + radius, r.y1 - radius }, radius, 1);
-		n -= h <= radius + radius + eps;
-		round_corner(points, &n, (struct point){ r.x0 + radius, r.y0 + radius }, radius, 2);
-		n -= w <= radius + radius + eps;
-		round_corner(points, &n, (struct point){ r.x1 - radius, r.y0 + radius }, radius, 3);
-		n -= h <= radius + radius + eps;
+		round_corner(points, &n, (struct point){ r.x1 - right, r.y1 - right }, right, 0);
+		n -= w <= left + right + eps;
+		round_corner(points, &n, (struct point){ r.x0 + left, r.y1 - left }, left, 1);
+		n -= h <= left + left + eps;
+		round_corner(points, &n, (struct point){ r.x0 + left, r.y0 + left }, left, 2);
+		n -= w <= left + right + eps;
+		round_corner(points, &n, (struct point){ r.x1 - right, r.y0 + right }, right, 3);
+		n -= h <= right + right + eps;
 	}
 	close_loop(path, points, n);
 }
 
 // A line is always drawn inside of r, so for one on the edge r is made larger first.
-static void draw_rect(const struct paint *p, struct rect r, float radius, struct color fill, float width, enum side side, struct color line)
+static void draw_rect(const struct paint *p, struct rect r, float radius, uint32_t square, struct color fill, float width, enum side side, struct color line)
 {
 	const float pixel = 1.0f / p->scale;
 	const float grow = side == MIDDLE ? width / 2.0f : 0;
@@ -405,7 +408,7 @@ static void draw_rect(const struct paint *p, struct rect r, float radius, struct
 
 		if (fminf(all.x1 - all.x0, all.y1 - all.y0) <= 2.0f * width + 0.5f * pixel) {
 			// The line covers all.
-			draw_rect(p, all, radius, line, 0, side, COLOR_NONE);
+			draw_rect(p, all, radius, square, line, 0, side, COLOR_NONE);
 			return;
 		}
 	} else {
@@ -430,7 +433,7 @@ static void draw_rect(const struct paint *p, struct rect r, float radius, struct
 	if (radius != 0)
 		radius = fmaxf(radius + grow + 0.4f, width + 0.1f);
 
-	rect_path(&path, r, radius);
+	rect_path(&path, r, radius, square);
 	if (width > 0 && !color_same(line, COLOR_NONE))
 		stroke_path(p, &path, true, INSIDE, width, line, fill);
 	else
@@ -439,12 +442,12 @@ static void draw_rect(const struct paint *p, struct rect r, float radius, struct
 
 void paint_rect(const struct paint *p, struct rect r, float radius, struct color fill)
 {
-	draw_rect(p, r, roundf(radius), fill, 0, MIDDLE, COLOR_NONE);
+	draw_rect(p, r, roundf(radius), 0, fill, 0, MIDDLE, COLOR_NONE);
 }
 
 void paint_box(const struct paint *p, struct rect r, float radius, struct color fill, float width, struct color edge)
 {
-	draw_rect(p, r, roundf(radius), fill, width, INSIDE, width > 0 ? edge : COLOR_NONE);
+	draw_rect(p, r, roundf(radius), 0, fill, width, INSIDE, width > 0 ? edge : COLOR_NONE);
 }
 
 void paint_shadow(const struct paint *p, struct rect r, float radius, float blur, struct color color)
@@ -454,20 +457,27 @@ void paint_shadow(const struct paint *p, struct rect r, float radius, float blur
 
 	r = (struct rect){ to_pixel(r.x0, p->scale), to_pixel(r.y0, p->scale), to_pixel(r.x1, p->scale), to_pixel(r.y1, p->scale) };
 	blur = fmaxf(fminf(blur, fminf(r.x1 - r.x0, r.y1 - r.y0) - 0.1f), 0);
-	rect_path(&path, r, roundf(radius) + 0.5f * blur + 0.4f);
+	rect_path(&path, r, roundf(radius) + 0.5f * blur + 0.4f, 0);
 	fill_path(p, &path, color, fmaxf(blur, pixel));
 }
 
 void paint_outline(const struct paint *p, struct rect r, float radius, float width, struct color color)
 {
 	if (width > 0 && !color_same(color, COLOR_NONE))
-		draw_rect(p, r, roundf(radius), COLOR_NONE, width, MIDDLE, color);
+		draw_rect(p, r, roundf(radius), 0, COLOR_NONE, width, MIDDLE, color);
+}
+
+void paint_joined(const struct paint *p, struct rect r, float radius, uint32_t square, struct color fill, float width, struct color edge)
+{
+	draw_rect(p, r, roundf(radius), square, fill, 0, MIDDLE, COLOR_NONE);
+	if (width > 0 && !color_same(edge, COLOR_NONE))
+		draw_rect(p, r, roundf(radius), square, COLOR_NONE, width, MIDDLE, edge);
 }
 
 void paint_outline_inside(const struct paint *p, struct rect r, float radius, float width, struct color color)
 {
 	if (width > 0 && !color_same(color, COLOR_NONE))
-		draw_rect(p, r, roundf(radius), COLOR_NONE, width, INSIDE, color);
+		draw_rect(p, r, roundf(radius), 0, COLOR_NONE, width, INSIDE, color);
 }
 
 void paint_disc(const struct paint *p, struct point center, float radius, struct color fill, float width, struct color edge)

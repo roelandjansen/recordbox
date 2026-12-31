@@ -20,7 +20,7 @@ use crate::recorder::{self as rec, CueHead, CueTrack, Recorded, TagInfo};
 use crate::theme::*;
 use crate::ui_kit::{self as kit, btn, card, inter, inter_bold, radio, separator, toggle};
 use eframe::egui;
-use egui::{pos2, vec2, Align2, Color32, Pos2, Rect, Sense, Stroke, Ui};
+use egui::{pos2, vec2, Align2, Color32, Pos2, Rect, Sense, Ui};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
@@ -1293,41 +1293,12 @@ pub fn prefs_page(app: &mut App, ui: &mut Ui) {
         separator(ui);
         // ---- Silence Level Threshold: the value, the slider, and the level of what would
         // be recorded under it.
-        let sub_y = ui.cursor().min.y + 13.5 + 10.0;
+        let help = Rect::from_min_size(pos2(top.x + 327.0, ui.cursor().min.y + 16.5), vec2(14.0, 11.6));
         sub_t(ui, "Silence Level Threshold", 0.12);
-        let p = ui.painter().clone();
-        let hr = Rect::from_min_size(pos2(top.x + 327.0, sub_y - 7.0), vec2(14.0, 12.0));
-        let hresp = ui.interact(hr, ui.id().with("rec_silence_help"), Sense::hover());
-        p.rect_stroke(hr, 1.5, Stroke::new(1.0_f32, crate::ui_feel::hl(&hresp, gy(0x4A4A4A), gy(0x8A8A8A))), egui::StrokeKind::Inside);
-        p.write(pos2(hr.center().x, hr.center().y + 0.25), Align2::CENTER_CENTER, "?", inter_bold(9.5), crate::ui_feel::hl(&hresp, gy(0x8A8A8A), WHITE.c()));
-        let _ = hresp.tip(HELP_SILENCE);
+        kit::help_in(ui, help, HELP_SILENCE);
         ui.add_space(13.5);
-        let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 20.0), Sense::hover());
-        let o = row.min;
-        let vr = Rect::from_min_size(pos2(o.x + 84.0, o.y), vec2(100.0, 20.0));
-        p.rect_filled(vr, 0.0, ON_ACCENT);
-        p.write(vr.center(), Align2::CENTER_CENTER, format!("{}dB", app.prefs.rec.silence_db.round() as i32), inter(13.5), Color32::BLACK);
-        let tr = Rect::from_min_size(pos2(o.x + 200.0, o.y), vec2(398.0, 20.0));
-        let resp = ui.interact(tr, ui.id().with("rec_silence"), Sense::click_and_drag());
-        let handle = 5.0;
-        if resp.double_clicked() || (resp.clicked() && ui.input(|i| i.modifiers.alt)) {
-            app.prefs.rec.silence_db = -38.0;
-            changed = true;
-        } else if let Some(pp) = resp.interact_pointer_pos() {
-            let t = ((pp.x - tr.min.x - handle / 2.0 - 2.5) / (tr.width() - handle)).clamp(0.0, 1.0);
-            let v = (-78.0 + 72.0 * t).round();
-            if v != app.prefs.rec.silence_db {
-                app.prefs.rec.silence_db = v;
-                changed = true;
-            }
-        }
-        p.rect_filled(Rect::from_min_max(pos2(tr.min.x, tr.center().y - 2.0), pos2(tr.max.x, tr.center().y + 2.0)), 0.0, gy(0x0F0F0F));
-        let hx = tr.min.x + (app.prefs.rec.silence_db + 78.0) / 72.0 * (tr.width() - handle) + 2.5;
-        p.rect_filled(Rect::from_min_size(pos2(hx, tr.min.y), vec2(handle, 20.0)), 0.5, gy(0xE6E6E6));
-        ui.add_space(16.0);
-        // The live level, -78 dB at the left end and -6 dB at the right: two rows 300 x 15.
-        let (mr, _) = ui.allocate_exact_size(vec2(ui.available_width(), 45.0), Sense::hover());
-        let m = mr.min + vec2(164.0, 0.0);
+        let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), crate::c_prefs::SILENCE_HEIGHT), Sense::hover());
+        // What would be recorded now.
         let e = rec::engine();
         let dt = (now - app.rec.noise_at) as f32;
         if dt >= 0.036 {
@@ -1341,22 +1312,11 @@ pub fn prefs_page(app: &mut App, ui: &mut Ui) {
                 }
             }
         }
-        for c in 0..2 {
-            let br = Rect::from_min_size(m + vec2(0.0, 15.0 * c as f32), vec2(300.0, 15.0));
-            // (rekordbox draws each row 280 x 12 with a 1 px black frame and stretches it.)
-            p.rect_filled(br, 0.0, Color32::BLACK);
-            p.rect_filled(Rect::from_min_max(br.min + vec2(1.3, 1.25), br.max - vec2(1.0, 1.0)), 0.0, WHITE);
-            let x = |db: f32| br.min.x + br.width() * ((db.clamp(-78.0, -6.0) + 78.0) / 72.0);
-            if app.rec.noise[c] > -78.0 {
-                p.rect_filled(Rect::from_min_max(br.min, pos2(x(app.rec.noise[c]), br.max.y)), 0.0, Color32::BLACK);
-            }
-            if app.rec.noise_hold[c].0 > -78.0 {
-                let hx = x(app.rec.noise_hold[c].0);
-                p.rect_filled(Rect::from_min_max(pos2(hx, br.min.y), pos2((hx + 2.0).min(br.max.x), br.max.y)), 0.0, Color32::BLACK);
-            }
+        let value = crate::c_prefs::silence(ui, row, app.prefs.rec.silence_db, app.rec.noise, app.rec.noise_hold.map(|h| h.0));
+        if value != app.prefs.rec.silence_db {
+            app.prefs.rec.silence_db = value;
+            changed = true;
         }
-        p.write(m + vec2(5.0, 37.5), Align2::LEFT_CENTER, "-78dB", inter(12.0), WHITE.c());
-        p.write(m + vec2(294.5, 37.5), Align2::RIGHT_CENTER, "-6dB", inter(12.0), WHITE.c());
         if app.rec.noise.iter().any(|d| *d > -100.0) {
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(36));
         }

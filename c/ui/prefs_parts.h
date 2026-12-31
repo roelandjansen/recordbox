@@ -89,3 +89,18 @@ struct prefs_key {
 
 // `fixed`: the keys cannot be changed. Returns the one that was clicked, from 1, or 0.
 uint32_t prefs_keys_show(struct panel *p, struct rect r, const struct prefs_key *keys, uint32_t count, bool fixed);
+
+//
+// How loud something has to be to be recorded, with what comes in now below it
+//
+
+#define PREFS_SILENCE_HEIGHT 81.0f
+
+struct prefs_silence {
+	float value;			// dB, from -78 to -6
+	float levels[2];		// of the left and the right, dB
+	float peaks[2];			// that they had a moment ago
+};
+
+// Returns the value, which a double click or a click with a key held sets back.
+float prefs_silence_show(struct panel *p, struct rect r, const struct prefs_silence *s);

@@ -59,7 +59,7 @@ pub fn col_text(app: &App, t: &Track, c: Col) -> Option<String> {
         Col::Bitrate => if t.bitrate > 0 { format!("{} Kbps", t.bitrate) } else { String::new() },
         Col::SampleRate => if t.sample_rate > 0 { format!("{:.1} kHz", t.sample_rate as f64 / 1000.0) } else { String::new() },
         Col::FileType => t.file_type.to_uppercase(),
-        Col::Size => format!("{:.1} MB", t.file_size as f64 / 1e6),
+        Col::Size => megabytes(t.file_size),
         Col::Location => t.path.clone(),
         Col::FileName => t.file_name(),
         Col::PlayCount => t.play_count.to_string(),
@@ -909,54 +909,32 @@ pub fn tree_top_rows(app: &mut App, ui: &mut Ui, drop: &mut Vec<(Rect, i64)>) {
 /// Playlist Palette: four slots under the track list. Click opens the playlist, tracks dropped
 /// on a slot are added to it, a playlist dragged from the tree is assigned to it.
 pub fn palette_bar(app: &mut App, ui: &mut Ui, r: Rect, drop: &mut Vec<(Rect, i64)>) {
-    let p = ui.painter().clone();
-    p.rect_filled(r, 0.0, BG2);
-    p.write(pos2(r.min.x + 8.0, r.center().y), Align2::LEFT_CENTER, "Playlist Palette", FontId::proportional(10.5), DIM2.c());
-    let x0 = r.min.x + 96.0;
-    let w = ((r.max.x - 6.0 - x0) / PALETTE_SLOTS as f32).max(40.0);
+    use crate::c_track_info as c;
     app.prefs.palette.resize(PALETTE_SLOTS, 0);
-    for slot in 0..PALETTE_SLOTS {
-        let sr = Rect::from_min_size(pos2(x0 + slot as f32 * w, r.min.y + 3.0), vec2(w - 4.0, r.height() - 6.0));
-        let pl = app.prefs.palette[slot];
-        let node = app.node(pl).cloned();
-        let resp = ui.interact(sr, ui.id().with(("palette", slot)), Sense::click());
-        let showing = node.as_ref().map(|n| app.view == View::Playlist(n.id)).unwrap_or(false);
-        p.rect_filled(sr, 2.0, if showing { ROW_SEL.c() } else { crate::ui_feel::hl(&resp, BTN.c(), gy(0x3A3A3A)) });
-        p.write(pos2(sr.min.x + 7.0, sr.center().y), Align2::LEFT_CENTER, (slot + 1).to_string(), bold(10.0), DIM2.c());
-        let clip = p.with_clip_rect(Rect::from_min_max(pos2(sr.min.x + 20.0, sr.min.y), pos2(sr.max.x - 30.0, sr.max.y)));
-        match &node {
-            Some(n) => {
-                clip.write(pos2(sr.min.x + 20.0, sr.center().y), Align2::LEFT_CENTER, &n.name, FontId::proportional(11.5), WHITE.c());
-                p.write(pos2(sr.max.x - 7.0, sr.center().y), Align2::RIGHT_CENTER, app.node_counts.get(&n.id).copied().unwrap_or(0).to_string(), FontId::proportional(11.0), WHITE.c());
-                drop.push((sr, n.id));
-            }
-            None => {
-                clip.write(pos2(sr.min.x + 20.0, sr.center().y), Align2::LEFT_CENTER, "not assigned", FontId::proportional(11.0), DIM.c());
-            }
-        }
+    let nodes: [Option<(i64, String)>; c::SLOTS] = std::array::from_fn(|n| app.node(app.prefs.palette[n]).map(|n| (n.id, n.name.clone())));
+    let slots = std::array::from_fn(|n| nodes[n].as_ref().map_or_else(Default::default, |(id, name)| c::Slot { name: Some(name.clone()), tracks: app.node_counts.get(id).copied().unwrap_or(0), shown: app.view == View::Playlist(*id) }));
+    let dragged = app.node_drag.filter(|d| app.node(*d).is_some_and(|n| n.kind == NodeKind::Playlist));
+    let (clicked, controls) = c::palette(ui, r, &slots, dragged.is_some(), app.prefs.tooltips);
+    match clicked.map(|n| (n, &nodes[n])) {
+        Some((_, Some((id, _)))) => app.jump_to_playlist(*id),
+        Some((slot, None)) => app.ext.palette_pick = Some(slot),
+        None => {}
+    }
+    for (slot, node) in nodes.iter().enumerate() {
+        let sr = c::slot_place(r, slot);
+        drop.extend(node.as_ref().map(|n| (sr, n.0)));
         // A playlist dragged from the tree lands here.
-        if let Some(dragged) = app.node_drag {
-            if ui.ctx().pointer_latest_pos().map(|pp| sr.contains(pp)).unwrap_or(false) && app.node(dragged).map(|n| n.kind == NodeKind::Playlist).unwrap_or(false) {
-                p.rect_stroke(sr, 2.0, Stroke::new(1.5_f32, BLUE), egui::StrokeKind::Inside);
-                if ui.input(|i| i.pointer.any_released()) {
-                    app.palette_assign(slot, dragged);
-                    app.node_drag = None;
-                }
-            }
+        if let Some(dragged) = dragged.filter(|_| ui.input(|i| i.pointer.any_released()) && ui.ctx().pointer_latest_pos().is_some_and(|at| sr.contains(at))) {
+            app.palette_assign(slot, dragged);
+            app.node_drag = None;
         }
-        let resp = if app.prefs.tooltips { resp.tip("You can assign a playlist to a palette. You can drag and drop a track to the playlist of the palette. ") } else { resp };
-        if resp.clicked() {
-            match &node {
-                Some(n) => app.jump_to_playlist(n.id),
-                None => app.ext.palette_pick = Some(slot),
-            }
-        }
+        let Some(resp) = controls.get(slot as u32) else { continue };
         let pid = ui.id().with(("palette_pick", slot));
         if app.ext.palette_pick == Some(slot) {
             crate::c_list::open(ui.ctx(), pid);
             app.ext.palette_pick = None;
         }
-        crate::c_list::show(ui, pid, &resp, egui::AboveOrBelow::Above, crate::c_list::Closes::Elsewhere, |ui| {
+        crate::c_list::show(ui, pid, resp, egui::AboveOrBelow::Above, crate::c_list::Closes::Elsewhere, |ui| {
             ui.set_min_width(180.0);
             egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
                 let pls: Vec<(i64, String)> = app.nodes.iter().filter(|n| n.kind == NodeKind::Playlist).map(|n| (n.id, n.name.clone())).collect();
@@ -1180,11 +1158,6 @@ pub fn related_panel(app: &mut App, ui: &mut Ui) {
     related_criteria(app, ui);
 }
 
-pub const INFO_TAB_FONT: f32 = 14.25;
-pub const INFO_LABEL_FONT: f32 = 12.5;
-pub const INFO_ROW_FONT: f32 = 14.0;
-pub const INFO_SMALL_FONT: f32 = 11.5;
-pub const INFO_VALUE_FONT: f32 = 13.5;
 
 /// The criteria of the selected "Related Tracks" list.
 pub fn related_criteria(app: &mut App, ui: &mut Ui) {
@@ -1568,34 +1541,27 @@ fn common_of<T: PartialEq + Clone>(app: &App, ids: &[i64], f: impl Fn(&Track) ->
     it.all(|s| s == first).then_some(first)
 }
 
-/// A value of the Summary page that can be typed over: click to edit, Return or a click
-/// elsewhere applies it to the shown track(s), Esc leaves it.
-fn summary_value(app: &mut App, ui: &mut Ui, r: Rect, col: Col, ids: &[i64], font: FontId) {
-    let common = common_text(app, ids, col);
-    let editing = matches!(&app.ext.info_edit, Some((c, _)) if *c == col);
-    if editing {
-        let mut s = app.ext.info_edit.as_ref().map(|x| x.1.clone()).unwrap_or_default();
-        let resp = ui.put(r, TextField::new(&mut s).font(font).margin(egui::Margin::symmetric(2, 0)));
-        // Whether the field just gave up focus must be read before focus is asked for again.
-        let gave_up = resp.lost_focus();
-        if !gave_up {
-            resp.request_focus();
-            app.ext.info_edit = Some((col, s));
-        } else {
-            let esc = ui.input(|i| i.key_pressed(egui::Key::Escape));
-            app.ext.info_edit = None;
-            if !esc {
-                commit_info(app, ids, col, &s);
-            }
-        }
+/// A value of the Summary page that is typed over: Return or a click elsewhere applies it to the shown track(s), Esc
+/// leaves it.
+fn summary_typing(app: &mut App, ui: &mut Ui, r: Rect, col: Col, ids: &[i64]) {
+    let Some((_, mut s)) = app.ext.info_edit.clone().filter(|e| e.0 == col) else { return };
+    let resp = ui.put(r, TextField::new(&mut s).font(rb(13.5)).margin(egui::Margin::symmetric(2, 0)));
+    // Whether the field just gave up focus must be read before focus is asked for again.
+    if !resp.lost_focus() {
+        resp.request_focus();
+        app.ext.info_edit = Some((col, s));
         return;
     }
-    let resp = ui.interact(r, ui.id().with(("summary_value", col)), Sense::click());
-    ui.painter().with_clip_rect(r.intersect(ui.clip_rect())).write(pos2(r.min.x, r.center().y), Align2::LEFT_CENTER, common.clone().unwrap_or_default(), font, WHITE.c());
-    if resp.clicked() && !ids.is_empty() {
-        app.ext.info_edit = Some((col, common.unwrap_or_default()));
-        ui.ctx().request_repaint();
+    let esc = ui.input(|i| i.key_pressed(egui::Key::Escape));
+    app.ext.info_edit = None;
+    if !esc {
+        commit_info(app, ids, col, &s);
     }
+}
+
+/// As rekordbox counts them, of 1024 x 1024 bytes.
+fn megabytes(size: u64) -> String {
+    if size > 0 { format!("{:.1} MB", size as f64 / 1048576.0) } else { String::new() }
 }
 
 fn file_type_name(t: &Track) -> String {
@@ -1619,45 +1585,24 @@ fn date_dmy(s: &str) -> String {
 
 pub const INFO_LABEL: Tc = gr(0x878787);
 
-/// Information window at the right of the browser (reference 13), 445 pt wide on #1E1E1E:
-/// Summary / Info / Artwork tabs 21 pt high from 8.5 pt down (the chosen one blue with dark
-/// text, the others #323232 with grey text) and the reload mark 17 pt from the right. Summary:
-/// the artwork in a 111 pt box 9.5 pt in and 42 pt down; Track Title, Artist and Album 174 pt
-/// in on a 39 pt pitch, each a grey label over its value with a #313131 line under it; then
-/// 24 pt rows between #313131 lines from 168 pt down, labels at the left, values 174 pt in
-/// behind a short divider. Shown for the selected track(s), or the track in the player.
+/// Information window at the right of the browser (reference 13), 445 pt wide on #1E1E1E, with
+/// its tabs Summary, Info and Artwork, and the reload mark. Shown for the selected track(s), or
+/// the track in the player.
 pub fn info_panel(app: &mut App, ui: &mut Ui, r: Rect) {
-    let p = ui.painter().with_clip_rect(r.intersect(ui.clip_rect()));
-    p.rect_filled(r, 0.0, BG2);
+    use crate::c_track_info as c;
     let (l, t, right) = (r.min.x, r.min.y, r.max.x);
     let sel: Vec<i64> = app.list.iter().copied().filter(|t| app.selected.contains(t)).collect();
     let mut seen = HashSet::new();
     let sel: Vec<i64> = sel.into_iter().filter(|t| seen.insert(*t)).collect();
     let ids: Vec<i64> = if !sel.is_empty() { sel } else { app.deck.track.into_iter().collect() };
-    // Tabs.
-    let (x0, x1, gap) = (l + 13.5, right - 37.0, 3.75);
-    let w = (x1 - x0 - 2.0 * gap) / 3.0;
-    for (i, name) in ["Summary", "Info", "Artwork"].iter().enumerate() {
-        let on = app.ext.info_tab == i as u8;
-        let rr = Rect::from_min_size(pos2(x0 + i as f32 * (w + gap), t + 8.5), vec2(w, 21.0));
-        let resp = ui.interact(rr, ui.id().with(("info_tab", i)), Sense::click());
-        p.rect_filled(rr, 0.0, if on { BLUE.c() } else { crate::ui_feel::hl(&resp, gy(0x323232), gy(0x3A3A3A)) });
-        p.write(rr.center(), Align2::CENTER_CENTER, *name, rb(INFO_TAB_FONT), if on { hex(0x00021E) } else { DIM.c() });
-        if resp.clicked() {
-            app.ext.info_tab = i as u8;
+    match c::window(ui, r, app.ext.info_tab, app.prefs.tooltips) {
+        Some(c::Clicked::Tab(n)) => {
+            app.ext.info_tab = n;
             app.ext.info_edit = None;
         }
+        Some(c::Clicked::Reload) if !ids.is_empty() => app.reload_tags_from_files(&ids),
+        _ => {}
     }
-    // Reload Tags (skin brws_refresh).
-    let rc = pos2(right - 17.0, t + 19.0);
-    let rresp = ui.interact(Rect::from_center_size(rc, vec2(18.0, 20.0)), ui.id().with("info_reload"), Sense::click());
-    crate::icons_src::refresh(&p, rc, crate::ui_feel::hl(&rresp, gy(0xDCDCDC), WHITE.c()));
-    let rresp = if app.prefs.tooltips { rresp.tip("Reload Tags") } else { rresp };
-    if rresp.clicked() && !ids.is_empty() {
-        app.reload_tags_from_files(&ids);
-    }
-    let _first = ids.first().and_then(|id| app.track(*id)).cloned().unwrap_or_default();
-    let multi = ids.len() > 1;
     let art = common_of(app, &ids, |t| t.artwork.clone()).unwrap_or_default();
     let body = Rect::from_min_max(pos2(l + 3.0, t + 34.0), pos2(right, r.max.y - 3.0));
     let mut bui = ui.new_child(egui::UiBuilder::new().max_rect(body).id_salt("info_body"));
@@ -1669,61 +1614,38 @@ pub fn info_panel(app: &mut App, ui: &mut Ui, r: Rect) {
     bui.visuals_mut().widgets.active.bg_fill = gy(0x5A5A5A);
     if app.ext.info_tab == 0 {
         let ro = |f: &dyn Fn(&Track) -> String| if ids.is_empty() { String::new() } else { common_of(app, &ids, |t| f(t)).unwrap_or_default() };
-        let rows: [(&str, String); 8] = [
-            ("Time", ro(&|t| if t.duration > 0.0 { fmt_time(t.duration, false) } else { String::new() })),
-            ("File Type", ro(&|t| file_type_name(t))),
-            ("Size", ro(&|t| if t.file_size > 0 { format!("{:.1} MB", t.file_size as f64 / 1048576.0) } else { String::new() })),
-            ("Date Created", ro(&|t| date_dmy(&t.date_created))),
-            ("Sample Rate", ro(&|t| if t.sample_rate > 0 { format!("{} Hz", t.sample_rate) } else { String::new() })),
-            ("Bitrate", ro(&|t| if t.bitrate > 0 { format!("{} kbps", t.bitrate) } else { String::new() })),
-            ("DJ Play Count", ro(&|t| t.play_count.to_string())),
-            ("Location", ro(&|t| t.path.clone())),
+        let rows = [
+            ro(&|t| if t.duration > 0.0 { fmt_time(t.duration, false) } else { String::new() }),
+            ro(&|t| file_type_name(t)),
+            ro(&|t| megabytes(t.file_size)),
+            ro(&|t| date_dmy(&t.date_created)),
+            ro(&|t| if t.sample_rate > 0 { format!("{} Hz", t.sample_rate) } else { String::new() }),
+            ro(&|t| if t.bitrate > 0 { format!("{} kbps", t.bitrate) } else { String::new() }),
+            ro(&|t| t.play_count.to_string()),
+            ro(&|t| t.path.clone()),
         ];
-        let font = rb(INFO_ROW_FONT);
-        let widest = rows.iter().map(|(_, v)| ui.painter().measure(v.clone(), font.clone(), WHITE.c()).size().x).fold(0.0, f32::max);
-        let content_w = (171.0 + widest + 8.0).max(body.width());
+        const COLS: [Col; 3] = [Col::Title, Col::Artist, Col::Album];
+        let summary = c::Summary {
+            picture: artwork_large(app, &art).map(|t| t.id()),
+            texts: COLS.map(|c| common_text(app, &ids, c).unwrap_or_default()),
+            typing: app.ext.info_edit.as_ref().and_then(|e| COLS.iter().position(|c| *c == e.0)),
+            rows,
+            tracks: ids.len(),
+        };
+        let content_w = summary.width(ui).max(body.width());
         // The horizontal scroll bar's black track: 12 pt along the body's foot (reference 13).
         bui.painter().rect_filled(Rect::from_min_max(pos2(body.min.x, body.max.y - 12.0), body.max), 0.0, gy(0x000000));
         egui::ScrollArea::horizontal().id_salt("info_summary_h").auto_shrink([false, false]).scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible).show(&mut bui, |ui| {
             let (cr, _) = ui.allocate_exact_size(vec2(content_w, ui.available_height()), Sense::hover());
-            let p = ui.painter().clone();
-            // Coordinates below are from the window's corner as measured.
-            let (l, t) = (cr.min.x - 3.0, cr.min.y - 34.0);
-            let line_right = cr.max.x;
-            let ar = Rect::from_min_size(pos2(l + 9.5, t + 42.0), vec2(111.0, 111.0));
-            p.rect_filled(ar, 0.0, gy(0x101010));
-            match artwork_large(app, &art) {
-                Some(tex) => {
-                    p.image(tex.id(), ar.shrink(1.0), Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
+            if let Some(n) = summary.show(ui, cr) {
+                // (One that is still typed has to be applied first.)
+                if let Some((col, text)) = app.ext.info_edit.take() {
+                    commit_info(app, &ids, col, &text);
                 }
-                None => {
-                    // The original's "no artwork" record.
-                    p.circle_filled(ar.center(), 48.5, gy(0x1E1E1E));
-                    p.circle_filled(ar.center(), 14.0, gy(0x101010));
-                }
-            }
-            p.rect_stroke(ar, 0.0, Stroke::new(1.0_f32, gy(0x4C4C4C)), egui::StrokeKind::Inside);
-            let vx = l + 174.0;
-            for (i, (label, col)) in [("Track Title", Col::Title), ("Artist", Col::Artist), ("Album", Col::Album)].into_iter().enumerate() {
-                let y = t + 49.5 + 39.0 * i as f32;
-                p.write(pos2(vx, y), Align2::LEFT_CENTER, label, rb(INFO_SMALL_FONT), INFO_LABEL.c());
-                summary_value(app, ui, Rect::from_min_max(pos2(vx, y + 8.5), pos2(line_right, y + 27.0)), col, &ids, rb(INFO_VALUE_FONT));
-                if i < 2 {
-                    p.rect_filled(Rect::from_min_max(pos2(vx, y + 29.0), pos2(line_right, y + 30.0)), 0.0, gy(0x313131));
-                }
-            }
-            for (i, (label, value)) in rows.iter().enumerate() {
-                let y = t + 168.0 + 24.0 * i as f32;
-                p.rect_filled(Rect::from_min_max(pos2(l + 9.5, y), pos2(line_right, y + 1.0)), 0.0, gy(0x313131));
-                p.rect_filled(Rect::from_min_max(pos2(vx - 4.5, y + 3.5), pos2(vx - 3.5, y + 21.5)), 0.0, gy(0x313131));
-                // (Text 1.5 pt under the row's middle: reference 13.)
-                p.write(pos2(l + 9.5, y + 14.0), Align2::LEFT_CENTER, *label, rb(INFO_LABEL_FONT), INFO_LABEL.c());
-                p.write(pos2(vx, y + 14.0), Align2::LEFT_CENTER, value, font.clone(), WHITE.c());
-            }
-            let y = t + 168.0 + 24.0 * rows.len() as f32;
-            p.rect_filled(Rect::from_min_max(pos2(l + 9.5, y), pos2(line_right, y + 1.0)), 0.0, gy(0x313131));
-            if multi {
-                p.write(pos2(l + 9.5, y + 14.0), Align2::LEFT_CENTER, format!("{} tracks selected", ids.len()), rb(11.0), DIM.c());
+                app.ext.info_edit = Some((COLS[n], summary.texts[n].clone()));
+                ui.ctx().request_repaint();
+            } else if let Some(n) = summary.typing {
+                summary_typing(app, ui, c::text_place(cr, n), COLS[n], &ids);
             }
         });
         return;
@@ -1814,7 +1736,7 @@ pub fn info_panel(app: &mut App, ui: &mut Ui, r: Rect) {
                     let ro = |f: &dyn Fn(&Track) -> String| common_of(app, &ids, |t| f(t)).unwrap_or_default();
                     info_readonly(ui, "Duration", ro(&|t| if t.duration > 0.0 { fmt_time(t.duration, false) } else { String::new() }));
                     info_readonly(ui, "File Type", ro(&|t| file_type_name(t)));
-                    info_readonly(ui, "Size", ro(&|t| format!("{:.1} MB", t.file_size as f64 / 1e6)));
+                    info_readonly(ui, "Size", ro(&|t| megabytes(t.file_size)));
                     info_readonly(ui, "Sample Rate", ro(&|t| if t.sample_rate > 0 { format!("{} Hz", t.sample_rate) } else { String::new() }));
                     info_readonly(ui, "Bitrate", ro(&|t| if t.bitrate > 0 { format!("{} kbps", t.bitrate) } else { String::new() }));
                     info_readonly(ui, "Bitdepth", ro(&|t| if t.bit_depth > 0 { format!("{} bit", t.bit_depth) } else { String::new() }));
@@ -1975,24 +1897,24 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
 /// (Auto Relocate on all of them when none is chosen); the search folders are in the table's
 /// right-click menu.
 fn missing_file_manager(app: &mut App, ctx: &egui::Context) {
+    use crate::c_managers::{self as managers, Missing};
     if !app.ext.missing_open {
         return;
     }
     let mut open = true;
-    let missing: Vec<Track> = app.tracks.iter().filter(|t| t.missing).cloned().collect();
-    let ids: HashSet<i64> = missing.iter().map(|t| t.id).collect();
+    let missing: Vec<managers::Track> = app.tracks.iter().filter(|t| t.missing).map(|t| managers::Track { id: t.id as u32, title: t.display_title(), artist: t.artist.clone(), album: t.album.clone(), place: t.path.clone(), chosen: app.ext.missing_sel.contains(&t.id) }).collect();
+    let ids: Vec<i64> = app.tracks.iter().filter(|t| t.missing).map(|t| t.id).collect();
     app.ext.missing_sel.retain(|t| ids.contains(t));
     let busy = app.ext.reloc_rx.is_some() || app.relocate_rx.is_some();
-    // (The window is #191919 in reference 16, not the browser's #1E1E1E.)
     Dialog::new("Missing File Manager").open(&mut open).centered(0.0).flat(gy(0x191919)).show(ctx, |ui| {
-        let (r, _) = ui.allocate_exact_size(vec2(602.0, 528.0), Sense::hover());
-        let p = ui.painter().clone();
-        p.rect_filled(r, 0.0, gy(0x191919));
-        let table = Rect::from_min_max(pos2(r.min.x + 4.0, r.min.y + 4.5), pos2(r.max.x - 4.0, r.min.y + 453.5));
-        p.rect_filled(table, 0.0, BG);
-        let font = rb(MFM_FONT);
-        let loc_w = missing.iter().map(|t| p.measure(t.path.clone(), font.clone(), WHITE.c()).size().x).fold(0.0, f32::max);
-        let content_w = (360.0 + loc_w + 16.0).max(table.width());
+        let (r, _) = ui.allocate_exact_size(managers::MISSING, Sense::hover());
+        let picked: Vec<i64> = ids.iter().copied().filter(|t| app.ext.missing_sel.contains(t)).collect();
+        let done = managers::missing(ui, r, ids.len(), busy, picked.len() == 1, !picked.is_empty());
+        if busy {
+            ui.ctx().request_repaint_after(std::time::Duration::from_millis(200));
+        }
+        let table = managers::missing_place(r);
+        let content_w = managers::wide(ui, &missing).max(table.width());
         let mut tui = ui.new_child(egui::UiBuilder::new().max_rect(table).id_salt("mfm_table"));
         tui.set_clip_rect(table);
         crate::ui_browser_ext::bar_style(&mut tui);
@@ -2001,50 +1923,23 @@ fn missing_file_manager(app: &mut App, ctx: &egui::Context) {
         let cmd = ui.input(|i| i.modifiers.command);
         let bg = tui.interact(table, tui.id().with("mfm_bg"), Sense::click());
         egui::ScrollArea::horizontal().id_salt("mfm_h").auto_shrink([false, false]).scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible).show(&mut tui, |ui| {
-            ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-            let cols: [(&str, f32); 4] = [("Track Title", 120.0), ("artist", 120.0), ("album", 120.0), ("location", content_w - 360.0)];
-            let (hr, _) = ui.allocate_exact_size(vec2(content_w, 27.0), Sense::hover());
-            ui.painter().rect_filled(hr, 0.0, gy(0x191919));
-            let mut x = hr.min.x;
-            for (i, (label, cw)) in cols.iter().enumerate() {
-                if i > 0 {
-                    ui.painter().rect_filled(Rect::from_min_max(pos2(x - 1.0, hr.min.y), pos2(x, hr.max.y)), 0.0, BG);
+            let (hr, _) = ui.allocate_exact_size(vec2(content_w, managers::HEAD_HEIGHT), Sense::hover());
+            managers::missing_heads(ui, hr);
+            egui::ScrollArea::vertical().id_salt("mfm_rows").auto_shrink([false, false]).show_rows(ui, managers::ROW_HEIGHT, missing.len(), |ui, range| {
+                let first = range.start;
+                let shown = &missing[range];
+                let (r, _) = crate::c_react::space(ui, vec2(content_w, managers::ROW_HEIGHT * shown.len() as f32), Sense::hover());
+                let (clicked, controls) = managers::missing_rows(ui, r, shown);
+                if let Some(id) = clicked.map(|n| ids[first + n]) {
+                    if !cmd {
+                        app.ext.missing_sel.clear();
+                        app.ext.missing_sel.insert(id);
+                    } else if !app.ext.missing_sel.remove(&id) {
+                        app.ext.missing_sel.insert(id);
+                    }
                 }
-                ui.painter().write(pos2(x + 7.0, hr.center().y), Align2::LEFT_CENTER, *label, font.clone(), DIM.c());
-                x += cw;
-            }
-            egui::ScrollArea::vertical().id_salt("mfm_rows").auto_shrink([false, false]).show_rows(ui, 25.0, missing.len(), |ui, range| {
-                for i in range {
-                    let t = &missing[i];
-                    let (rr, resp) = ui.allocate_exact_size(vec2(content_w, 25.0), Sense::click());
-                    let on = app.ext.missing_sel.contains(&t.id);
-                    // (A selected row keeps rekordbox's fixed blue and white text in Light: `ListViewer::findTextColour`.)
-                    let _sel_dark = crate::theme::dark_scope(on);
-                    if on {
-                        ui.painter().rect_filled(Rect::from_min_max(pos2(rr.min.x, rr.min.y + 0.5), rr.max), 0.0, ROW_SEL);
-                    } else if let Some(c) = crate::ui_feel::hover_fill(&resp, BG1) {
-                        ui.painter().rect_filled(rr, 0.0, c);
-                    }
-                    let mut x = rr.min.x;
-                    for (k, (v, (_, cw))) in [t.display_title(), t.artist.clone(), t.album.clone(), t.path.clone()].into_iter().zip(cols.iter()).enumerate() {
-                        if k > 0 && on {
-                            ui.painter().rect_filled(Rect::from_min_max(pos2(x - 1.0, rr.min.y), pos2(x, rr.max.y)), 0.0, hex(0x1F3A52));
-                        }
-                        let cr = Rect::from_min_size(pos2(x, rr.min.y), vec2(*cw - 2.0, rr.height()));
-                        ui.painter().with_clip_rect(cr.intersect(ui.clip_rect())).write(pos2(cr.min.x + 5.0, cr.center().y), Align2::LEFT_CENTER, v, font.clone(), WHITE.c());
-                        x += cw;
-                    }
-                    if resp.clicked() {
-                        if cmd {
-                            if !app.ext.missing_sel.remove(&t.id) {
-                                app.ext.missing_sel.insert(t.id);
-                            }
-                        } else {
-                            app.ext.missing_sel.clear();
-                            app.ext.missing_sel.insert(t.id);
-                        }
-                    }
-                    let id = t.id;
+                for (n, t) in shown.iter().enumerate() {
+                    let (Some(resp), id) = (controls.get(t.id), ids[first + n]) else { continue };
                     resp.right_menu(|ui| {
                         if !app.ext.missing_sel.contains(&id) {
                             app.ext.missing_sel.clear();
@@ -2067,43 +1962,16 @@ fn missing_file_manager(app: &mut App, ctx: &egui::Context) {
             });
         });
         bg.right_menu(|ui| search_folders_menu(app, ui));
-        // Count, and what is going on.
-        let n = missing.len();
-        p.write(pos2(r.max.x - 15.5, r.min.y + 473.0), Align2::RIGHT_CENTER, format!("{n} Track{}", if n == 1 { "" } else { "s" }), font.clone(), gy(0xC8C8C8));
-        if busy {
-            p.write(pos2(r.min.x + 15.0, r.min.y + 473.0), Align2::LEFT_CENTER, "Searching…", font.clone(), DIM.c());
-            ui.ctx().request_repaint_after(std::time::Duration::from_millis(200));
-        }
-        let picked: Vec<i64> = missing.iter().map(|t| t.id).filter(|t| app.ext.missing_sel.contains(t)).collect();
-        let all: Vec<i64> = missing.iter().map(|t| t.id).collect();
-        let target = if picked.is_empty() { all } else { picked.clone() };
-        // Buttons (reference 16): 110 x 30 pt from x 14 / 138 / 262 / 474, y 488, a 0.5 pt black
-        // outline and a fill from #474747 at the top to #3D3D3D at the foot.
-        for (k, (label, x)) in [("Auto Relocate", 14.0), ("Relocate", 138.0), ("Delete", 262.0), ("OK", 474.0)].into_iter().enumerate() {
-            let br = Rect::from_min_size(pos2(r.min.x + x, r.min.y + 488.0), vec2(110.0, 30.0));
-            let enabled = match k {
-                0 => !target.is_empty() && !busy,
-                1 => picked.len() == 1,
-                2 => !picked.is_empty(),
-                _ => true,
-            };
-            let resp = ui.interact(br, ui.id().with(("mfm_btn", k)), if enabled { Sense::click() } else { Sense::hover() });
-            p.rect_filled(br, 2.0, gy(0x000000));
-            let (top, foot) = (crate::ui_feel::face_if(&resp, enabled, gy(0x474747), gy(0x525252), gy(0x2E2E2E)), crate::ui_feel::face_if(&resp, enabled, gy(0x3D3D3D), gy(0x484848), gy(0x2E2E2E)));
-            kit::vgrad_rect(&p, br.shrink(0.5), top, foot);
-            p.write(br.center(), Align2::CENTER_CENTER, label, font.clone(), if enabled { gy(0xC8C8C8) } else { gy(0x787878) });
-            if resp.clicked() {
-                match k {
-                    0 => app.auto_relocate(Some(target.clone())),
-                    1 => {
-                        if let Some(f) = rfd::FileDialog::new().set_title("Relocate").pick_file() {
-                            app.relocate_to(picked[0], &f);
-                        }
-                    }
-                    2 => app.dialogs.confirm_remove = Some(picked.clone()),
-                    _ => app.ext.missing_open = false,
+        match done {
+            Some(Missing::Auto) => app.auto_relocate(Some(if picked.is_empty() { ids.clone() } else { picked })),
+            Some(Missing::Relocate) => {
+                if let Some(f) = rfd::FileDialog::new().set_title("Relocate").pick_file() {
+                    app.relocate_to(picked[0], &f);
                 }
             }
+            Some(Missing::Delete) => app.dialogs.confirm_remove = Some(picked),
+            Some(Missing::Ok) => app.ext.missing_open = false,
+            None => {}
         }
     });
     if !open {
@@ -2111,7 +1979,6 @@ fn missing_file_manager(app: &mut App, ctx: &egui::Context) {
     }
 }
 
-pub const MFM_FONT: f32 = 14.0;
 
 /// Folders Auto Relocate looks in.
 fn search_folders_menu(app: &mut App, ui: &mut Ui) {

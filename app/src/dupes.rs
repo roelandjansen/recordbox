@@ -35,14 +35,14 @@
 //! column (`extension.svg` at half opacity, for a row flag that was not identified).
 
 use crate::c_dialog::Dialog;
+use crate::c_managers::{self as managers, Duplicates};
 use crate::c_label::Label;
 use crate::app::*;
-use crate::c_text::Texts;
 use crate::model::*;
 use crate::theme::*;
 use crate::ui_kit as kit;
 use eframe::egui;
-use egui::{pos2, vec2, Align2, Rect, Sense};
+use egui::{pos2, vec2, Rect, Sense};
 use std::collections::{BTreeSet, HashMap};
 
 #[derive(Default)]
@@ -182,30 +182,14 @@ fn col_w(app: &App, c: (Col, f32)) -> f32 {
 }
 const PATH_W: f32 = 20.0;
 
-/// rekordbox's `brws_list_pathsystem_pulldown.svg`: two grey chevrons, 10 x 16 pt.
-fn path_icon(p: &egui::Painter, c: egui::Pos2) {
-    let col = gy(0x646464);
-    let o = c - vec2(5.0, 8.0);
-    let up = vec![o + vec2(5.092, 0.0), o + vec2(10.0, 5.998), o + vec2(7.817, 5.998), o + vec2(5.089, 2.79), o + vec2(2.367, 5.998), o + vec2(0.0, 5.998)];
-    let down = vec![o + vec2(4.908, 16.0), o + vec2(0.0, 10.001), o + vec2(2.183, 10.001), o + vec2(4.911, 13.21), o + vec2(7.633, 10.001), o + vec2(10.0, 10.001)];
-    for pts in [up, down] {
-        p.add(egui::Shape::Path(egui::epaint::PathShape { points: pts, closed: true, fill: col, stroke: egui::epaint::PathStroke::NONE }));
-    }
-}
-
 /// A list of tracks in the manager's look. `pick_one`: a click chooses one row (the
 /// representative); else rows are selected with click, Ctrl-click and Shift-click.
 fn track_table(app: &mut App, ui: &mut egui::Ui, table: Rect, ids: &[i64], salt: &str, pick_one: Option<&mut Option<i64>>) {
-    let p = ui.painter().clone();
-    p.rect_filled(table, 0.0, BG);
-    let font = rb(11.5);
     let tracks: Vec<Track> = ids.iter().filter_map(|id| app.track(*id).cloned()).collect();
     let paths: Vec<Vec<String>> = tracks.iter().map(|t| app.dupes.paths.get(&t.id).cloned().unwrap_or_default()).collect();
-    let loc_w = tracks.iter().map(|t| p.measure(t.path.clone(), font.clone(), WHITE.c()).size().x).fold(0.0, f32::max);
     let cols: Vec<(Col, f32)> = COLS.iter().map(|c| (c.0, col_w(app, *c))).collect();
     let fixed: f32 = cols.iter().map(|c| c.1).sum::<f32>() + PATH_W;
     // (Location takes the width that is left; a long path is cut, as in rekordbox's list.)
-    let _ = loc_w;
     let content_w = (fixed + 120.0).max(table.width());
     let loc = content_w - fixed;
     let mut tui = ui.new_child(egui::UiBuilder::new().max_rect(table).id_salt(salt));
@@ -218,19 +202,10 @@ fn track_table(app: &mut App, ui: &mut egui::Ui, table: Rect, ids: &[i64], salt:
     let row_h = crate::ui_browser::row_height(app);
     egui::ScrollArea::horizontal().id_salt((salt, "h")).auto_shrink([false, false]).show(&mut tui, |ui| {
         ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-        let (hr, _) = ui.allocate_exact_size(vec2(content_w, 22.0), Sense::hover());
-        ui.painter().rect_filled(hr, 0.0, gy(0x1A1A1A));
-        let mut x = hr.min.x;
-        for (i, (c, cw)) in cols.iter().enumerate() {
-            if i > 0 {
-                ui.painter().rect_filled(Rect::from_min_max(pos2(x - 1.0, hr.min.y), pos2(x, hr.max.y)), 0.0, BG);
-            }
-            let label = if *c == Col::Status { "" } else { c.label() };
-            ui.painter().with_clip_rect(Rect::from_min_size(pos2(x, hr.min.y), vec2(if *cw > 0.0 { *cw } else { loc }, hr.height()))).write(pos2(x + 6.0, hr.center().y), Align2::LEFT_CENTER, label, font.clone(), DIM.c());
-            x += if *cw > 0.0 { *cw } else { loc };
-        }
-        ui.painter().rect_filled(Rect::from_min_max(pos2(x - 1.0, hr.min.y), pos2(x, hr.max.y)), 0.0, BG);
         let columns: Vec<(Col, f32)> = cols.iter().map(|(c, w)| (*c, if *w > 0.0 { *w } else { loc })).collect();
+        let heads: Vec<(&str, f32)> = columns.iter().map(|(c, w)| (if *c == Col::Status { "" } else { c.label() }, *w)).collect();
+        let (hr, _) = ui.allocate_exact_size(vec2(content_w, 22.0), Sense::hover());
+        managers::heads(ui, hr, &heads);
         egui::ScrollArea::vertical().id_salt((salt, "v")).auto_shrink([false, false]).show_rows(ui, row_h, tracks.len(), |ui, range| {
             for i in range {
                 let t = &tracks[i];
@@ -250,7 +225,7 @@ fn track_table(app: &mut App, ui: &mut egui::Ui, table: Rect, ids: &[i64], salt:
                 mark(format!("{salt}_path_{i}"), pr.intersect(table));
                 let mut path_click = false;
                 if !paths[i].is_empty() {
-                    path_icon(&ui.painter().with_clip_rect(pr.intersect(ui.clip_rect())), pr.center());
+                    managers::path(&ui.painter().with_clip_rect(pr.intersect(ui.clip_rect())), pr.center());
                     path_click = resp.clicked() && resp.interact_pointer_pos().map(|pp| pr.contains(pp)).unwrap_or(false);
                 }
                 if path_click && pick_one.is_none() {
@@ -293,7 +268,9 @@ fn track_table(app: &mut App, ui: &mut egui::Ui, table: Rect, ids: &[i64], salt:
         let list = app.dupes.paths.get(&id).cloned().unwrap_or_default();
         let mut close = false;
         let area = egui::Area::new(egui::Id::new((salt, "paths"))).order(egui::Order::Tooltip).fixed_pos(at).show(ui.ctx(), |ui| {
-            egui::Frame::popup(ui.style()).fill(gy(0x202020)).show(ui, |ui| {
+            let mut style = (**ui.style()).clone();
+            style.visuals.window_fill = gy(0x202020);
+            crate::c_dialog::sheet(ui, &style, |ui| {
                 ui.set_min_width(200.0);
                 for l in &list {
                     if ui.add(Label::new(l).font(rb(11.5)).color(WHITE).sense(Sense::click())).clicked() {
@@ -327,15 +304,12 @@ fn dlg_buttons(ui: &mut egui::Ui, key: &str, labels: &[&str]) -> Option<usize> {
     kit::dialog_buttons_at(ui, labels, |label, r| mark(format!("{key}_{label}"), r))
 }
 
-/// A dialog button of the manager (rekordbox's sizes; the look of the Missing File Manager's).
-fn button(ui: &mut egui::Ui, r: Rect, id: &str, label: &str, enabled: bool) -> bool {
-    let resp = ui.interact(r, ui.id().with(id), if enabled { Sense::click() } else { Sense::hover() });
-    mark(id.to_string(), r);
-    let p = ui.painter();
-    p.rect_filled(r, 2.0, gy(0x141414));
-    p.rect_filled(r.shrink(1.0), 1.5, crate::ui_feel::face_if(&resp, enabled, gy(0x3C3C3C), gy(0x4A4A4A), gy(0x2E2E2E)));
-    p.write(r.center(), Align2::CENTER_CENTER, label, rb(13.0), if enabled { gy(0xC8C8C8) } else { gy(0x787878) });
-    resp.clicked()
+fn mark_buttons(controls: &crate::c_panel::Controls, all: &[(Duplicates, &str)]) {
+    for (button, name) in all {
+        if let Some(r) = button.place(controls) {
+            mark(name.to_string(), r);
+        }
+    }
 }
 
 /// The manager's windows and message boxes. Called every frame.
@@ -380,28 +354,20 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
     Dialog::new("Duplicated File Manager").id(egui::Id::new("dupes_manager")).open(&mut open).sizes([520.0, 320.0]).size([830.0, 600.0]).flat(gy(0x191919)).show(ctx, |ui| {
         let size = ui.available_size().max(vec2(520.0, 320.0));
         let (r, _) = ui.allocate_exact_size(size, Sense::hover());
-        let (w, h) = (r.width(), r.height());
-        let p = ui.painter().clone();
-        p.rect_filled(r, 0.0, gy(0x191919));
-        let list = Rect::from_min_size(pos2(r.min.x + 20.0, r.min.y + 20.0), vec2(w - 40.0, h - 100.0));
+        let (done, controls) = managers::duplicates(ui, r, ids.len(), app.dupes.sel.len(), modal);
+        mark_buttons(&controls, &[(Duplicates::Delete, "dupes_delete"), (Duplicates::Merge, "dupes_merge"), (Duplicates::Ok, "dupes_ok")]);
         if !modal {
-            track_table(app, ui, list, &ids, "dupes_table", None);
-        } else {
-            p.rect_filled(list, 0.0, BG);
+            track_table(app, ui, managers::tracks_place(r, false), &ids, "dupes_table", None);
         }
-        // "<n> Track", 16 pt.
-        p.write(pos2(r.min.x + 20.0, r.max.y - 70.0 + 9.0), Align2::LEFT_CENTER, format!("{} Track", ids.len()), rb(16.0), WHITE.c());
-        let y = r.max.y - 42.0;
         let n = app.dupes.sel.len();
-        if button(ui, Rect::from_min_size(pos2(r.min.x + 20.0, y), vec2(80.0, 32.0)), "dupes_delete", "Delete", n > 0 && !modal) {
-            app.dupes.confirm_delete = true;
-        }
-        if button(ui, Rect::from_min_size(pos2(r.min.x + 120.0, y), vec2(200.0, 32.0)), "dupes_merge", "Merge Duplicate Files", n > 1 && !modal) {
-            let chosen: Vec<i64> = ids.iter().copied().filter(|id| app.dupes.sel.contains(id)).collect();
-            app.dupes.merge = Some((chosen, None));
-        }
-        if button(ui, Rect::from_min_size(pos2(r.max.x - 100.0, y), vec2(80.0, 32.0)), "dupes_ok", "OK", !modal) {
-            app.dupes.open = false;
+        match done {
+            Some(Duplicates::Delete) => app.dupes.confirm_delete = true,
+            Some(Duplicates::Merge) => {
+                let chosen: Vec<i64> = ids.iter().copied().filter(|id| app.dupes.sel.contains(id)).collect();
+                app.dupes.merge = Some((chosen, None));
+            }
+            Some(_) => app.dupes.open = false,
+            None => {}
         }
         // Delete key: the same as the Delete button.
         if !modal && n > 0 && ui.input(|i| i.key_pressed(egui::Key::Delete) || i.key_pressed(egui::Key::Backspace)) && ui.memory(|m| m.focused().is_none()) {
@@ -435,22 +401,10 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
         Dialog::new("Select Representative File").id(egui::Id::new("dupes_merge_window")).sizes([520.0, 320.0]).size([830.0, 600.0]).on_top().flat(gy(0x191919)).show(ctx, |ui| {
             let size = ui.available_size().max(vec2(520.0, 320.0));
             let (r, _) = ui.allocate_exact_size(size, Sense::hover());
-            let (w, h) = (r.width(), r.height());
-            let p = ui.painter().clone();
-            p.rect_filled(r, 0.0, gy(0x191919));
-            let tr = Rect::from_min_size(pos2(r.min.x + 20.0, r.min.y + 20.0), vec2(w - 40.0, 40.0));
-            // Two centred lines (rekordbox: a centred 16 pt label 40 pt tall).
-            p.write(pos2(tr.center().x, tr.min.y + 10.0), Align2::CENTER_CENTER, "Selected files will be merged.", rb(16.0), WHITE.c());
-            p.write(pos2(tr.center().x, tr.min.y + 30.0), Align2::CENTER_CENTER, "Please select a representative file as the merge destination.", rb(16.0), WHITE.c());
-            let table = Rect::from_min_size(pos2(r.min.x + 20.0, r.min.y + 80.0), vec2(w - 40.0, h - 160.0));
-            track_table(app, ui, table, &chosen, "dupes_merge_table", Some(&mut keep));
-            let cx = r.min.x + w / 2.0;
-            if button(ui, Rect::from_min_size(pos2(cx - 90.0, r.max.y - 70.0), vec2(80.0, 32.0)), "dupes_merge_cancel", "Cancel", true) {
-                answer = Some(false);
-            }
-            if button(ui, Rect::from_min_size(pos2(cx + 10.0, r.max.y - 70.0), vec2(80.0, 32.0)), "dupes_merge_go", "Merge", keep.is_some()) {
-                answer = Some(true);
-            }
+            let (done, controls) = managers::merge(ui, r, keep.is_some());
+            mark_buttons(&controls, &[(Duplicates::Cancel, "dupes_merge_cancel"), (Duplicates::Merge, "dupes_merge_go")]);
+            track_table(app, ui, managers::tracks_place(r, true), &chosen, "dupes_merge_table", Some(&mut keep));
+            answer = done.map(|d| d == Duplicates::Merge);
         });
         match answer {
             Some(true) => {

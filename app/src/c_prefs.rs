@@ -4,7 +4,7 @@ use crate::c_controls::{area, with_mesh, Area, Paint, Point};
 use crate::c_panel::{rect, show_in, Controls, Pictures, RawPanel};
 use crate::prefs_rb as rb;
 use crate::theme::is_light;
-use eframe::egui::{vec2, Color32, Id, Painter, Pos2, Rect, Response, Sense, Shape, Ui, Vec2};
+use eframe::egui::{vec2, Color32, Id, Painter, Pos2, Rect, Response, Shape, Ui, Vec2};
 
 /// struct fx_text.
 #[repr(C)]
@@ -69,6 +69,7 @@ struct RawKey {
 }
 
 extern "C" {
+    fn prefs_silence_show(p: *mut RawPanel, r: Area, s: *const RawSilence) -> f32;
     fn prefs_page_control(page: u32) -> u32;
     fn prefs_tab_control(page: u32, tab: u32) -> u32;
     fn prefs_search_place(r: Area) -> Area;
@@ -272,6 +273,21 @@ pub fn place(controls: &Controls, id: u32) -> Option<Rect> {
     controls.get(id).map(|r: &Response| r.rect)
 }
 
+#[repr(C)]
+struct RawSilence {
+    value: f32,
+    levels: [f32; 2],
+    peaks: [f32; 2],
+}
+
+pub const SILENCE_HEIGHT: f32 = 81.0;
+
+/// How loud something has to be to be recorded, with what comes in now below it, all in dB. Returns the value.
+pub fn silence(ui: &Ui, r: Rect, value: f32, levels: [f32; 2], peaks: [f32; 2]) -> f32 {
+    let raw = RawSilence { value, levels, peaks };
+    show_in(ui, ui.id().with("prefs_silence"), r, &Pictures::default(), |p, r| unsafe { prefs_silence_show(p, r, &raw) }).0
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -282,7 +298,7 @@ mod tests {
     use crate::theme::*;
     use crate::ui_feel::{hl, hl_if, hover_if, press_if, sel_amt};
     use crate::ui_kit::{inter, inter_bold, paint_button_t, PBLUE};
-    use eframe::egui::{pos2, Align2, Stroke, StrokeKind};
+    use eframe::egui::{pos2, Align2, Sense, Stroke, StrokeKind};
     use rand::Rng;
 
     fn stroke(w: f32, c: Color32) -> Stroke {
@@ -629,7 +645,7 @@ mod tests {
         p.rect_filled(r, 0.0, gy(0x000000));
         p.circle_stroke(r.center(), 46.0, stroke(1.0, gy(0x323232).into()));
         let r = Rect::from_min_size(r.min + vec2(0.0, 120.0), vec2(80.0, 22.0));
-        p.rect_filled(r, 0.0, crate::ui_kit::GREY);
+        p.rect_filled(r, 0.0, crate::theme::GREY);
         p.circle_filled(pos2(r.min.x + 20.0, r.center().y), 5.0, Color32::GREEN);
         let (w, m) = (r.max.x - 10.0, r.center().y.floor());
         p.add(Shape::line(vec![pos2(w - 17.0, m - 2.0), pos2(w - 10.0, m + 3.0), pos2(w - 3.0, m - 2.0)], Stroke::new(2.0_f32, BG2)));
@@ -653,5 +669,55 @@ mod tests {
         for seed in 0..12 {
             compare(seed, vec2(600.0, 300.0), &[vec2(0.0, 0.0)], |rng| (if rng.gen_bool(0.2) { 0.0 } else { rng.gen() }, rng.gen(), rng.gen_range(0..3)), old_drawings, new_drawings);
         }
+    }
+
+    /// (value, levels, peaks)
+    type Silence = (f32, [f32; 2], [f32; 2]);
+
+    fn old_silence(s: &Silence, ui: &mut Ui, r: Rect) -> f32 {
+        ui.ctx().tessellation_options_mut(|o| o.coarse_tessellation_culling = false);
+        let p = ui.painter().clone();
+        let mut value = s.0;
+        let o = r.min;
+        let vr = Rect::from_min_size(pos2(o.x + 84.0, o.y), vec2(100.0, 20.0));
+        p.rect_filled(vr, 0.0, ON_ACCENT);
+        let tr = Rect::from_min_size(pos2(o.x + 200.0, o.y), vec2(398.0, 20.0));
+        let resp = ui.interact(tr, ui.id().with("rec_silence"), Sense::click_and_drag());
+        let handle = 5.0;
+        if resp.double_clicked() || (resp.clicked() && ui.input(|i| i.modifiers.alt)) {
+            value = -38.0;
+        } else if let Some(pp) = resp.interact_pointer_pos() {
+            let t = ((pp.x - tr.min.x - handle / 2.0 - 2.5) / (tr.width() - handle)).clamp(0.0, 1.0);
+            value = (-78.0 + 72.0 * t).round();
+        }
+        p.write(vr.center(), Align2::CENTER_CENTER, format!("{}dB", value.round() as i32), inter(13.5), Color32::BLACK);
+        p.rect_filled(Rect::from_min_max(pos2(tr.min.x, tr.center().y - 2.0), pos2(tr.max.x, tr.center().y + 2.0)), 0.0, gy(0x0F0F0F));
+        let hx = tr.min.x + (value + 78.0) / 72.0 * (tr.width() - handle) + 2.5;
+        p.rect_filled(Rect::from_min_size(pos2(hx, tr.min.y), vec2(handle, 20.0)), 0.5, gy(0xE6E6E6));
+        let m = o + vec2(164.0, 36.0);
+        for c in 0..2 {
+            let br = Rect::from_min_size(m + vec2(0.0, 15.0 * c as f32), vec2(300.0, 15.0));
+            p.rect_filled(br, 0.0, Color32::BLACK);
+            p.rect_filled(Rect::from_min_max(br.min + vec2(1.3, 1.25), br.max - vec2(1.0, 1.0)), 0.0, WHITE);
+            let x = |db: f32| br.min.x + br.width() * ((db.clamp(-78.0, -6.0) + 78.0) / 72.0);
+            if s.1[c] > -78.0 {
+                p.rect_filled(Rect::from_min_max(br.min, pos2(x(s.1[c]), br.max.y)), 0.0, Color32::BLACK);
+            }
+            if s.2[c] > -78.0 {
+                let hx = x(s.2[c]);
+                p.rect_filled(Rect::from_min_max(pos2(hx, br.min.y), pos2((hx + 2.0).min(br.max.x), br.max.y)), 0.0, Color32::BLACK);
+            }
+        }
+        p.write(m + vec2(5.0, 37.5), Align2::LEFT_CENTER, "-78dB", inter(12.0), WHITE.c());
+        p.write(m + vec2(294.5, 37.5), Align2::RIGHT_CENTER, "-6dB", inter(12.0), WHITE.c());
+        value
+    }
+
+    #[test]
+    fn silence_as_before() {
+        let aims = [210.0, 300.0, 400.0, 500.0, 590.0].map(|x| vec2(x, 10.0));
+        let some = |rng: &mut rand::rngs::StdRng| (rng.gen_range(-78..=-6) as f32, std::array::from_fn(|_| rng.gen_range(-90.0..0.0)), std::array::from_fn(|_| rng.gen_range(-90.0..0.0)));
+        let all: Vec<_> = (0..40).flat_map(|seed| compare(seed, vec2(640.0, SILENCE_HEIGHT), &aims, some, old_silence, |s, ui, r| silence(ui, r, s.0, s.1, s.2))).collect();
+        assert!(all.iter().any(|v| *v == -78.0) && all.iter().any(|v| *v == -6.0));
     }
 }
