@@ -98,6 +98,8 @@ computer, and recovering a change that was cut short. `c_tags.rs` reads the tags
 | `ui/browse.[ch]` | The column browser: genres, artists and albums |
 | `ui/scroll.[ch]` | The scroll bar of the list of tracks |
 | `ui/wave_view.[ch]` | What belongs to an enlarged waveform: beats, loops, cues, phrases, vocals |
+| `ui/edit_panel.[ch]` | EDIT mode without its waveforms: the bar of the project, the track, the pads, the palette |
+| `ui/edit_wave.[ch]` | What belongs to the two waveforms of EDIT mode, and its zoom |
 | `ui/tree.[ch]` | The rows of the trees of the browser: playlists, devices, histories, folders, samples |
 | `ui/loops.[ch]` | the buttons for a loop, for that row and for the strip of a single player |
 | `ui/player_parts.[ch]` | what the panels of the players have in common: colours and buttons |

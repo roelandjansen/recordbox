@@ -424,7 +424,7 @@ mod tests {
                 let b = Rect::from_min_size(at(165.0 + x, 7.0), vec2(w, high));
                 let gray = hex(0x969696);
                 let c = if h.project { face(&button(b.expand(3.0), NEW + i as u32), gray, hex(0xAFAFAF), hex(0x7D7D7D)) } else { gray.gamma_multiply(0.4) };
-                p.rect_stroke(b, 1.0, Stroke::new(1.2_f32, c), egui::StrokeKind::Inside);
+                crate::c_marks::file(&p, b, i as u32, c);
             }
         }
         if h.mode == PERFORMANCE {

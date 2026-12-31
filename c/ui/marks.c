@@ -356,3 +356,28 @@ void mark_capture(const struct paint *p, struct rect r, struct color color)
 	paint_outline_inside(p, (struct rect){ r.x0, r.y0, r.x1 - 3, r.y1 - 3 }, 2, 1.2f, color);
 	paint_disc(p, (struct point){ r.x1 - 2, r.y1 - 2 }, 1.6f, COLOR_NONE, 1.2f, color);
 }
+
+void mark_file(const struct paint *p, struct rect r, enum mark_file file, struct color color)
+{
+	static const float bars[] = { 0.3f, 0.7f, 1, 0.55f, 0.85f, 0.4f };
+	const float x0 = r.x0 + 0.6f, y0 = r.y0 + 0.6f, x1 = r.x1 - 0.6f, y1 = r.y1 - 0.6f;
+	const float cut = file == MARK_NEW ? 5 : 3, middle = (r.y0 + r.y1) / 2;
+
+	if (file == MARK_RENDER) {
+		const float step = (r.x1 - r.x0 - 1.5f) / 5;
+
+		for (int i = 0; i < 6; i++) {
+			const float x = r.x0 + (float)i * step, half = bars[i] * (r.y1 - r.y0) / 2;
+
+			paint_rect(p, (struct rect){ x, middle - half, x + 1.5f, middle + half }, 0, color);
+		}
+		return;
+	}
+	paint_loop(p, (struct point[]){ { x0, y0 }, { x1 - cut, y0 }, { x1, y0 + cut }, { x1, y1 }, { x0, y1 } }, 5, 1.2f, color);
+	if (file == MARK_NEW) {
+		paint_line(p, (struct point[]){ { x1 - cut, y0 }, { x1 - cut, y0 + cut }, { x1, y0 + cut } }, 3, 1.2f, color);
+	} else {
+		paint_rect(p, (struct rect){ r.x0 + 3, r.y0, r.x1 - 5, r.y0 + 4.5f }, 0, color);
+		paint_line(p, (struct point[]){ { r.x0 + 3, y1 }, { r.x0 + 3, y1 - 5 }, { r.x1 - 3, y1 - 5 }, { r.x1 - 3, y1 } }, 4, 1.2f, color);
+	}
+}

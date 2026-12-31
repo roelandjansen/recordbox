@@ -134,7 +134,13 @@ void panel_photo_part(struct panel *p, uint32_t picture, struct rect r, struct r
 // `align`: which place of the text is at `at`: 0 is its left or top, 0.5 its middle, 1 its right or bottom. Returns where it is.
 struct rect panel_write(struct panel *p, const struct panel_text *t, struct point at, struct point align, const char *s, size_t length);
 
+// With more room between the letters.
+struct rect panel_write_spaced(struct panel *p, const struct panel_text *t, float spacing, struct point at, struct point align, const char *s, size_t length);
+
 float panel_width(struct panel *p, const struct panel_text *t, const char *s, size_t length);
+
+// How much room it takes.
+struct point panel_size(struct panel *p, const struct panel_text *t, const char *s, size_t length);
 
 // In one line from the left of r to its right, and in the middle of its height; "…" is in place of what does not fit.
 // Returns whether something does not.

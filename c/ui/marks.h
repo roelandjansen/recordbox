@@ -111,3 +111,12 @@ void mark_scissors(const struct paint *p, struct point at, struct color color);
 
 // Of DRUM CAPTURE: a frame with a dot at its corner.
 void mark_capture(const struct paint *p, struct rect r, struct color color);
+
+// Of the project in EDIT, some 15 x 15: a new sheet, a disk to save it on, or a waveform, which is made of it.
+enum mark_file {
+	MARK_NEW,
+	MARK_SAVE,
+	MARK_RENDER,
+};
+
+void mark_file(const struct paint *p, struct rect r, enum mark_file file, struct color color);
