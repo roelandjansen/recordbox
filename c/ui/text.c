@@ -96,7 +96,9 @@ static int add_face(struct text *t, const struct text_face *how)
 	struct font *font;
 
 	for (int i = 0; i < t->face_count; i++) {
-		if (t->faces[i].how.data == how->data && t->faces[i].how.index == how->index)
+		const struct text_face *f = &t->faces[i].how;
+
+		if (f->data == how->data && f->index == how->index && f->scale == how->scale && f->skip_from == how->skip_from && f->skip_to == how->skip_to)
 			return i;
 	}
 	if (t->face_count == FACES || !how->data)

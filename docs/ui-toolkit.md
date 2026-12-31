@@ -142,6 +142,7 @@ scrolling are the ones we would miss.
    The second is `egui_extras`, which only drew SVG pictures. The logo is drawn by `c/ui/logo.c` from the outlines of its SVG, with what draws the letters, and is sharper when it is small. Every other SVG was read from an installed rekordbox on a Mac, so none ever showed on Linux: that is gone, and our own signs, which always stood in for them, are the only ones now.
    The third is egui's tessellator, which made triangles of shapes. All that shows is triangles already when the C library has drawn it, so these go straight to `c/ui/draw.c`, which draws together what can be. The last shapes that egui drew, the ground of every other row in two lists of keys and in the hot cue banks, are drawn by `striped` in `app/src/c_draw.rs`. What is left of egui: the layers of the windows, the places of what is on them, the mouse and the keyboard, and what it remembers.
    The fourth are the pictures (`app/src/pictures.rs`): covers, waveforms, the logo and the letters go straight to `c/ui/draw.c`, and shapes of one colour need no picture any more.
+   The fifth are the fonts (`app/src/fonts.rs`): egui gets none, as it has no text to show, and our files with their licences are in `app/assets/fonts`. Hack, a font that nothing used, is gone.
 
 As with the library, each step can be merged on its own, and we can stop after any of them.
 

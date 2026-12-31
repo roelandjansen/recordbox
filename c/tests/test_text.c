@@ -247,6 +247,13 @@ int main(int argc, char **argv)
 	CHECK(!font_open(none, 0) && !font_open((const uint8_t *)"no font at all, only some words", 0));
 	CHECK(text_add_family(t, &(struct text_face){ .data = none, .scale = 1 }, 1) < 0 && text_add_family(t, NULL, 0) < 0);
 	f = text_add_family(t, (struct text_face[]){ { .data = none, .scale = 1 }, { .data = data, .scale = 1 } }, 2);
+	// Letters that are not taken from a font count as missing in it.
+	{
+		const int some = text_add_family(t, &(struct text_face){ .data = data, .scale = 1, .skip_from = 'a', .skip_to = 'c' }, 1);
+
+		CHECK(width(t, some, "a") == width(t, f, "\U0010fffd") && width(t, some, "c") == width(t, some, "a"));
+		CHECK(width(t, some, "d") == width(t, f, "d") && width(t, some, "m") != width(t, some, "a"));
+	}
 	CHECK(f >= 0);
 	test_sizes(t, f);
 	test_broken(t, f);

@@ -20,21 +20,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 static ARIAL: AtomicBool = AtomicBool::new(false);
 
-/// Registers the families "pref" and "pref-bold" (called from `theme::apply`, which has
-/// registered the fonts).
-pub fn install(fonts: &mut egui::FontDefinitions) {
-    let mut ok = true;
-    for (fam, face, fallback) in [("pref", "arial", "inter"), ("pref-bold", "arial-bold", "inter-bold")] {
-        let mut list = vec![];
-        if fonts.font_data.contains_key(face) {
-            list.push(face.to_owned());
-        } else {
-            ok = false;
-        }
-        list.extend(fonts.families.get(&egui::FontFamily::Name(fallback.into())).cloned().unwrap_or_default());
-        fonts.families.insert(egui::FontFamily::Name(fam.into()), list);
-    }
-    ARIAL.store(ok, Ordering::Relaxed);
+/// `arial`: that or a font of the same widths is installed (called from fonts.rs).
+pub fn install(arial: bool) {
+    ARIAL.store(arial, Ordering::Relaxed);
 }
 
 /// Em size per point of JUCE font height.

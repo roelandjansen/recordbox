@@ -1,6 +1,7 @@
 //! Texts: letters and lines from the C library (c/ui/text.h, and c/ui/label.h for Preferences), as triangles that show a
-//! picture of the letters. egui draws them with the rest.
+//! picture of the letters.
 
+use crate::fonts::Families;
 use crate::c_controls::{area, with_mesh, Area, Paint, Point};
 use egui::{self, Align2, Color32, FontFamily, FontId, Pos2, Rect, Vec2};
 use std::sync::{Arc, Mutex};
@@ -72,14 +73,11 @@ extern "C" {
     fn label_draw(t: *mut RawText, p: *const Paint, style: *const Style, r: Area, place: u32, s: *const u8, length: usize) -> Area;
 }
 
-/// Each family with its fonts; egui has them too.
-type Fonts = Vec<(FontFamily, Vec<Arc<egui::FontData>>)>;
-static FONTS: Mutex<Option<Arc<Fonts>>> = Mutex::new(None);
+static FONTS: Mutex<Option<Arc<Families>>> = Mutex::new(None);
 
-/// Called when egui gets its fonts.
-pub fn install(fonts: &egui::FontDefinitions) {
-    let all = fonts.families.iter().map(|(name, list)| (name.clone(), list.iter().filter_map(|f| fonts.font_data.get(f).cloned()).collect())).collect();
-    *FONTS.lock().unwrap() = Some(Arc::new(all));
+/// Texts of contexts from here on are in these.
+pub fn install(fonts: Families) {
+    *FONTS.lock().unwrap() = Some(Arc::new(fonts));
 }
 
 /// The letters drawn so far for one egui context.
@@ -91,7 +89,7 @@ struct Text {
     texture: Option<crate::pictures::Picture>,
     frame: u64,
     /// `raw` reads them all its life.
-    _fonts: Arc<Fonts>,
+    _fonts: Arc<Families>,
 }
 
 // SAFETY: nothing in it belongs to a thread, and the lock around it lets in one at a time.
@@ -116,12 +114,11 @@ impl Text {
                 let faces: Vec<Face> = list
                     .iter()
                     .map(|f| Face {
-                        data: f.font.as_ptr(),
+                        data: f.bytes.as_ptr(),
                         index: f.index as i32,
-                        scale: f.tweak.scale,
-                        // (The face of egui with symbols, which is drawn at 0.9, has wrong wide letters S to Y.)
-                        skip_from: 'Ｓ' as u32,
-                        skip_to: if f.tweak.scale == 0.9 { 'Ｙ' as u32 } else { 0 },
+                        scale: f.scale,
+                        skip_from: f.skip[0],
+                        skip_to: f.skip[1],
                     })
                     .collect();
                 (name.clone(), unsafe { text_add_family(raw, faces.as_ptr(), faces.len()) })
@@ -588,7 +585,7 @@ mod tests {
         "\nfirst one empty, last one too\n",
         "tab\tand thin\u{2009}space",
         "arrows → ← ↑ √ ∞ ♥ ☺ ✔ 🎵 🔥",
-        "not there: \u{10fffd} 漢字かな Ｓ",
+        "not there: \u{10fffd} 漢字かな",
         "0123456789:.,;!?+-=*/@#$€£",
         "…“quotes” – — • ™ © ®",
         "  spaces  at  the  ends  ",
@@ -633,7 +630,7 @@ mod tests {
         for scale in [1.0, 1.25, 1.5, 2.0] {
             for size in [8.0, 10.5, 11.0, 13.5, 24.7] {
                 let mut screen = Screen::new();
-                let families: Vec<FontFamily> = screen.ctx.fonts(|f| f.families());
+                let families: Vec<FontFamily> = crate::fonts::load().into_iter().map(|f| f.0).collect();
                 for family in families {
                     let font = FontId::new(size, family);
                     let mut one = |s: &str, spacing: f32, wrap: f32, anchor: Align2| {
@@ -680,7 +677,7 @@ mod tests {
         for scale in [1.0, 1.25, 1.5, 2.0] {
             for size in [8.0, 11.5, 13.5, 24.7] {
                 let mut screen = Screen::new();
-                let families: Vec<FontFamily> = screen.ctx.fonts(|f| f.families());
+                let families: Vec<FontFamily> = crate::fonts::load().into_iter().map(|f| f.0).collect();
                 for family in families {
                     let font = FontId::new(size, family);
                     for s in TEXTS {
