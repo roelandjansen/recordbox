@@ -9,14 +9,13 @@
 //! and the captures `rekordbox-reference/performance/01` to `05` at 1512 pt. Positions are in
 //! points; "player" coordinates start just under the 28 pt top bar.
 
-use crate::c_menu::RightMenu;
-use crate::c_wave_marks::{Dragged, Wave};
+use crate::c_wave_marks::Dragged;
+use crate::c_wave_view::{self, Form};
 use crate::app::*;
-use crate::c_text::Texts;
 use crate::model::*;
 use crate::theme::*;
 use eframe::egui;
-use egui::{pos2, vec2, Align2, Color32, FontId, Painter, Pos2, Rect, Sense, Stroke, Ui};
+use egui::{pos2, vec2, Color32, FontId, Painter, Pos2, Rect, Ui};
 use serde::{Deserialize, Serialize};
 use std::cell::Cell;
 
@@ -570,281 +569,6 @@ pub(crate) fn beat_count_text(app: &App, pos: f64) -> String {
     crate::player_ext::beat_count_label(&app.deck.beats, &mem, pos, app.prefs.beat_count_mode)
 }
 
-/// The enlarged waveform of the active deck drawn vertically in `lane`: time runs from top to
-/// bottom and the playhead is a line across the middle. It is the horizontal waveform with x
-/// and y exchanged: what the horizontal one has along its top edge (beat marks, hot cue
-/// letters) is along the left edge here, what it has along its bottom (the current cue,
-/// memory cues, phrases) along the right. The waveform is one mesh, as `ui_kit::Bars`.
-pub(crate) fn draw_detail_vertical(app: &mut App, ui: &mut Ui, lane: Rect, pos: f64) -> Wave {
-    let p = ui.painter_at(lane);
-    let span = crate::ui_feel::zoom_span(ui, lane, span(app).unwrap_or(2.0));
-    // (The deck's tempo scales it: `wave_drag::tempo_scale`.)
-    let pps = lane.height() as f64 / (span * crate::wave_drag::tempo_scale(app));
-    let shown = Wave { down: true, position: pos, scale: pps };
-    let cy = lane.center().y;
-    // The beat marks' outer ends: 1 pt in from the left, 2.5 pt in from the right.
-    let (xl, xr) = (lane.min.x + 1.0, lane.max.x - 2.5);
-    let xc = (xl + xr) / 2.0;
-    let y_of = |t: f64| cy + ((t - pos) * pps) as f32;
-    let t_of = |y: f32| pos + (y - cy) as f64 / pps;
-    let dur = app.deck.duration;
-    let (tt, tb) = (t_of(lane.min.y), t_of(lane.max.y));
-    // Loops: the running one shaded across the lane, saved ones as a band along the right.
-    if app.loop_active().is_none() {
-        app.deck.x.loop_adjust = 0;
-        app.deck.x.adjust_drag = None;
-    }
-    if let Some((a, b)) = app.loop_active() {
-        p.rect_filled(Rect::from_min_max(pos2(xl, y_of(a)), pos2(xr, y_of(b))), 0.0, LOOP.gamma_multiply(0.22));
-        let adj = app.deck.x.loop_adjust;
-        if adj != 0 {
-            let y = y_of(if adj == 1 { a } else { b });
-            p.line_segment([pos2(xl, y), pos2(xr, y)], Stroke::new(2.0_f32, LOOP));
-        }
-    }
-    for c in &app.deck.cues {
-        if let Some(e) = c.end.filter(|e| *e > c.start) {
-            p.rect_filled(Rect::from_min_max(pos2(xr - 6.0, y_of(c.start)), pos2(xr, y_of(e))), 0.0, LOOP.gamma_multiply(0.6));
-        }
-    }
-    // Beat lines behind the waveform: dim grey between the marks (bars get a white line on top).
-    let i0 = app.deck.beats.partition_point(|b| b.time < tt);
-    {
-        let mut lines = crate::ui_kit::Bars::new();
-        for b in app.deck.beats[i0..].iter().take_while(|b| b.time <= tb) {
-            let y = (y_of(b.time) - 0.5).round() + 0.5;
-            lines.rect(Rect::from_min_max(pos2(xl + 5.0, y - 0.5), pos2(xr - 5.0, y + 0.5)), gy(0x4C4C4C));
-        }
-        lines.paint(&p);
-    }
-    let stem_view = app.stem_wave_shown();
-    if app.stem_wave_preparing() {
-        ui.ctx().request_repaint_after(std::time::Duration::from_millis(50));
-    } else if let Some(w) = app.deck.x.stem_wave.as_ref().filter(|_| stem_view).map(|s| &s.1).or(app.deck.wave.as_ref()) {
-        let mut detail = crate::ui_wave::Detail::new(w, app.prefs.wave_color, (!stem_view).then_some(&app.deck));
-        let half = app.prefs.wave_half;
-        detail.paint(&p, crate::ui_wave::Lane {
-            range: lane.min.y..lane.max.y,
-            baseline: if half { xr } else { xc },
-            vertical: true, half, down: false,
-            full: crate::analysis::rb_wave::zoom::performance_span(lane.width(), true, half),
-            duration: dur, pps, zero: f64::from(cy) - pos * pps,
-        });
-    } else if app.deck.track.is_some() {
-        p.write(pos2(xc, cy + 20.0), Align2::CENTER_CENTER, if app.deck.loading.is_some() { "Loading…" } else { "Analyzing…" }, arial(11.0), DIM.c());
-    }
-    // Vocal positions: a thin band just inside the beat marks (left); phrases: a band along
-    // the right edge, each with its name at its start.
-    if let (true, Some(v)) = (app.prefs.vocal_enlarged, &app.deck.vocal) {
-        let (step, levels) = (v.0, &v.1);
-        let mut band = crate::ui_kit::Bars::new();
-        let mut y = lane.min.y;
-        while y < lane.max.y {
-            let t0 = t_of(y);
-            if t0 >= 0.0 && t0 <= dur {
-                let a = (t0 / step) as usize;
-                let b = ((t_of(y + 1.0) / step) as usize).max(a + 1);
-                let lvl = levels.get(a.min(levels.len())..b.min(levels.len())).and_then(|s| s.iter().max().copied()).unwrap_or(0);
-                if lvl > 0 {
-                    band.rect(Rect::from_min_max(pos2(xl + 5.0, y), pos2(xl + 7.0, y + 1.0)), hex(0x4FC3D9).gamma_multiply(0.35 + 0.65 * (lvl.min(4) as f32 / 4.0)));
-                }
-            }
-            y += 1.0;
-        }
-        band.paint(&p);
-    }
-    if let (true, Some(st), false) = (app.prefs.phrase_enlarged, &app.deck.phrases, app.deck.beats.is_empty()) {
-        let beat_t = |b: u16| app.deck.beats.get((b.max(1) - 1) as usize).map(|x| x.time).unwrap_or(dur);
-        let hover = ui.ctx().pointer_latest_pos().filter(|pp| lane.contains(*pp));
-        for (k, ph) in st.phrases.iter().enumerate() {
-            let t0 = beat_t(ph.beat);
-            let t1 = st.phrases.get(k + 1).map(|n| beat_t(n.beat)).unwrap_or_else(|| beat_t(st.end_beat));
-            let (y0, y1) = (y_of(t0), y_of(t1));
-            if y1 < lane.min.y || y0 > lane.max.y {
-                continue;
-            }
-            let col = hex(crate::phrase::color(st.mood, ph.kind));
-            p.rect_filled(Rect::from_min_max(pos2(xr - 3.0, y0.max(lane.min.y) + 0.5), pos2(xr, (y1.min(lane.max.y) - 0.5).max(y0 + 1.0))), 0.0, col);
-            let hovered = hover.map(|pp| pp.y >= y0 && pp.y < y1).unwrap_or(false);
-            if (app.prefs.phrase_types_always || hovered) && y0 >= lane.min.y - 12.0 {
-                let name = crate::phrase::label(st.mood, ph.kind);
-                let tw = (name.len() as f32 * 5.2 + 7.0).min(xr - xl - 8.0);
-                let tag = Rect::from_min_size(pos2(xr - 4.0 - tw, y0 + 1.0), vec2(tw, 11.0));
-                p.rect_filled(tag, 1.0, col);
-                p.with_clip_rect(tag).write(tag.center(), Align2::CENTER_CENTER, name, FontId::proportional(8.5), Color32::BLACK);
-            }
-        }
-    }
-    // The beat grid's marks at both ends of each line.
-    let cap = |p: &Painter, x: f32, y: f32, dir: f32, col: Color32, bar: bool| {
-        if bar {
-            p.add(egui::Shape::convex_polygon(vec![pos2(x, y - 2.5), pos2(x, y + 2.5), pos2(x + dir * 4.0, y)], col, Stroke::NONE));
-        } else {
-            p.add(egui::Shape::convex_polygon(vec![pos2(x, y - 1.5), pos2(x, y + 1.5), pos2(x + dir * 3.0, y)], col, Stroke::NONE));
-            p.rect_filled(Rect::from_two_pos(pos2(x, y - 0.5), pos2(x + dir * 4.0, y + 0.5)), 0.0, col);
-        }
-    };
-    for b in app.deck.beats[i0..].iter().take_while(|b| b.time <= tb) {
-        let y = (y_of(b.time) - 0.5).round() + 0.5;
-        if b.beat == 1 {
-            cap(&p, xl, y, 1.0, BAR_RED, true);
-            cap(&p, xr, y, -1.0, BAR_RED, true);
-            if app.deck.wave.is_some() {
-                crate::ui_wave::downbeat(&p, Rect::from_min_max(pos2(xl + 5.0, y - 0.5), pos2(xr - 5.0, y + 0.5)), true);
-            }
-        } else {
-            cap(&p, xl, y, 1.0, gy(0x7C7C7C), false);
-            cap(&p, xr, y, -1.0, gy(0x7C7C7C), false);
-        }
-    }
-    // Cues: hot cues as a line with the letter box at the left, memory cues as a triangle at
-    // the right, the current cue as rekordbox's orange triangle at the right.
-    for c in &app.deck.cues {
-        let y = y_of(c.start);
-        if y < lane.min.y - 12.0 || y > lane.max.y + 12.0 {
-            continue;
-        }
-        if c.kind == CueKind::Hot {
-            let col = hotcue_color(c.color);
-            p.line_segment([pos2(xl, y), pos2(xr, y)], Stroke::new(1.0_f32, col));
-            let lr = Rect::from_center_size(pos2(xl + 5.5, y), vec2(11.0, 11.0));
-            p.rect_filled(lr, 0.0, col);
-            p.write(lr.center(), Align2::CENTER_CENTER, ((b'A' + c.slot as u8) as char).to_string(), FontId::proportional(10.0), Color32::BLACK);
-        } else {
-            let col = if c.color > 0 { label_color(c.color) } else { BAR_RED };
-            p.add(egui::Shape::convex_polygon(vec![pos2(xr - 7.2, y), pos2(xr, y - 6.0), pos2(xr, y + 6.0)], col, Stroke::NONE));
-        }
-    }
-    if app.deck.track.is_some() {
-        let y = y_of(app.deck.cue_point);
-        p.add(egui::Shape::convex_polygon(vec![pos2(xr - 8.5, y), pos2(xr, y - 5.35), pos2(xr, y + 5.35)], CUE_MARK, Stroke::NONE));
-        // Playhead: a 1 pt line across the lane with a half-black edge on both sides.
-        let ph = Rect::from_min_max(pos2(lane.min.x, cy - 0.5), pos2(lane.max.x - 1.5, cy + 0.5));
-        p.rect_filled(ph.expand2(vec2(0.0, 1.0)), 0.0, Color32::from_black_alpha(128));
-        p.rect_filled(ph, 0.0, hex(0xE0E0E0));
-    }
-    // Interaction: drag to scrub, scroll to move, Cmd / Ctrl + scroll to zoom, right-click for
-    // the waveform menu (or PLAY / CUE with "Click on the waveform for PLAY and CUE").
-    let resp = ui.interact(lane, ui.id().with("vdetail"), Sense::click_and_drag());
-    let click_mode = app.prefs.wave_click_play_cue;
-    let (alt, sec_pressed, sec_down) = ui.input(|i| (i.modifiers.alt, i.pointer.button_pressed(egui::PointerButton::Secondary), i.pointer.button_down(egui::PointerButton::Secondary)));
-    if app.deck.audio.is_none() {
-        return shown;
-    }
-    if resp.hovered() && sec_pressed {
-        if click_mode && !alt {
-            app.deck.x.wave_cue_held = true;
-            app.cue_down();
-        } else if let Some(pp) = resp.hover_pos() {
-            app.deck.x.menu_time = Some(t_of(pp.y));
-        }
-    }
-    if app.deck.x.wave_cue_held && !sec_down {
-        app.deck.x.wave_cue_held = false;
-        app.cue_up();
-    }
-    if click_mode && resp.clicked() {
-        app.play_pause();
-    }
-    if !click_mode || alt || resp.right_menu_open() {
-        let t = app.deck.x.menu_time.unwrap_or(pos);
-        resp.right_menu(|ui| crate::ui_player2::wave_menu(app, ui, t));
-    }
-    // Cue markers can be dragged along the lane as on the horizontal waveforms (hot cues by
-    // their letter box at the left, memory cues by the triangle at the right; quantized,
-    // Escape cancels): the same rule as `ui_player::draw_detail_at`, turned upright.
-    let hit = |cues: &[Cue], pp: Pos2| -> Option<i64> {
-        let mut best: Option<(f32, i64)> = None;
-        for c in cues {
-            let y = y_of(c.start);
-            let (ok, d) = match c.kind {
-                CueKind::Hot => (pp.x >= xl && pp.x <= xl + 12.0 && (pp.y - y).abs() <= 6.0, (pp.y - y).abs()),
-                _ => (pp.x >= xr - 9.0 && pp.x <= xr + 1.0 && (pp.y - y).abs() <= 7.0, (pp.y - y).abs()),
-            };
-            if ok && best.map(|b| d < b.0).unwrap_or(true) {
-                best = Some((d, c.id));
-            }
-        }
-        best.map(|b| b.1)
-    };
-    if app.deck.cue_drag.is_none() {
-        if let Some(hp) = resp.hover_pos() {
-            if hit(&app.deck.cues, hp).is_some() {
-                ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeVertical);
-            }
-        }
-    }
-    if resp.drag_started() {
-        let pp = ui.input(|i| i.pointer.press_origin()).or(resp.interact_pointer_pos());
-        let adj = app.deck.x.loop_adjust;
-        if adj != 0 && app.loop_active().is_some() {
-            let (a, b) = app.loop_active().unwrap_or((0.0, 0.0));
-            app.deck.x.adjust_drag = Some((pp.map(|p| p.y).unwrap_or(cy), if adj == 1 { a } else { b }));
-        } else if let Some((id, pp)) = pp.and_then(|pp| hit(&app.deck.cues, pp).map(|id| (id, pp))) {
-            let start = app.deck.cues.iter().find(|c| c.id == id).map(|c| c.start).unwrap_or(0.0);
-            app.deck.cue_drag = Some((id, app.deck.cues.clone(), t_of(pp.y) - start));
-        } else {
-            let down = pp.map(|p| p.y).unwrap_or(cy);
-            let now = resp.interact_pointer_pos().map_or(down, |p| p.y);
-            crate::wave_drag::start(app, down, pos, now, resp.drag_delta().y);
-        }
-    }
-    if let Some((id, _, grab)) = app.deck.cue_drag.clone() {
-        ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeVertical);
-        if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
-            app.commit_cue_drag(true);
-        } else if resp.dragged() {
-            if let Some(pp) = resp.interact_pointer_pos() {
-                let t = app.quantized(t_of(pp.y) - grab);
-                if let Some(c) = app.deck.cues.iter_mut().find(|c| c.id == id) {
-                    *c = crate::ui_player::moved_cue(c, t, dur);
-                }
-            }
-        }
-        if resp.drag_stopped() {
-            app.commit_cue_drag(false);
-        }
-    } else if let Some((y0, t0)) = app.deck.x.adjust_drag {
-        if let (true, Some(pp)) = (resp.dragged(), resp.interact_pointer_pos()) {
-            app.loop_adjust_to(t0 + (pp.y - y0) as f64 / pps);
-        }
-        if resp.drag_stopped() || !resp.dragged() {
-            app.deck.x.adjust_drag = None;
-        }
-    } else if resp.dragged() {
-        if let (Some((y0, p0)), Some(pp)) = (app.deck.drag_origin, resp.interact_pointer_pos()) {
-            let t = p0 - (pp.y - y0) as f64 / pps;
-            let dt = ui.input(|i| i.unstable_dt) as f64;
-            let step = -f64::from(resp.drag_delta().y) / pps;
-            app.deck.x.scrub += crate::wave_drag::to(app, t, step, dt);
-            ui.ctx().request_repaint();
-        }
-    }
-    if (resp.drag_stopped() || !ui.input(|i| i.pointer.primary_down())) && app.deck.drag_origin.is_some() {
-        app.deck.drag_origin = None;
-        crate::wave_drag::end(app);
-        if !app.playing() {
-            let q = app.quantized(app.pos());
-            app.deck.cue_point = q;
-            app.seek(q);
-        }
-    }
-    if resp.hovered() {
-        let (scroll, zoom_mod) = ui.input(|i| (i.raw_scroll_delta, i.modifiers.command || i.modifiers.ctrl));
-        if zoom_mod && scroll.y.abs() > 0.5 {
-            zoom_step(app, if scroll.y > 0.0 { -1 } else { 1 });
-        } else if scroll.y.abs() > 0.5 || scroll.x.abs() > 0.5 {
-            let d = if scroll.y.abs() >= scroll.x.abs() { scroll.y } else { scroll.x };
-            let t = pos - d as f64 / pps;
-            app.deck.x.scrub += t.clamp(0.0, dur.max(0.0)) - app.pos();
-            let was = app.pos();
-            app.seek(t);
-            crate::ui_feel::shift_pos(app, app.pos() - was);
-        }
-    }
-    shown
-}
-
 /// The lanes of the horizontal layouts: decks in the order they are stacked (4-deck: 1 to 4,
 /// 12 pt in from both sides, with the deck numbers in the margins) and each lane's rectangle
 /// inside the waveform area `wa` (rekordbox's `PlayerWaveView`).
@@ -854,7 +578,7 @@ pub(crate) fn h_lanes(wa: Rect, count: u8) -> Vec<Rect> {
     (0..count).map(|n| Rect::from_min_size(pos2(wa.min.x + inset, wa.min.y + lh * n as f32), vec2(wa.width() - 2.0 * inset, lh))).collect()
 }
 
-/// A horizontal lane's waveform: `draw_detail_at` between the beat marks (1 pt under the
+/// A horizontal lane's waveform: `c_wave_view` between the beat marks (1 pt under the
 /// lane's top, 2.5 pt above its bottom), with the Performance zoom and wheel zoom.
 pub(crate) fn h_lane(app: &mut App, ui: &mut Ui, lane: Rect, n: u8) {
     let r = Rect::from_min_max(pos2(lane.min.x, lane.min.y + 1.0), pos2(lane.max.x, lane.max.y - 2.5));
@@ -862,10 +586,8 @@ pub(crate) fn h_lane(app: &mut App, ui: &mut Ui, lane: Rect, n: u8) {
     child.set_clip_rect(lane.intersect(ui.clip_rect()));
     app.with_deck(n, |app| {
         let pos = crate::ui_feel::shown_pos(app);
-        crate::ui_player::draw_detail_at(app, &mut child, r, pos, 0.0, crate::ui_player::DetailMode::Full);
-        if let Some((r, position, scale)) = app.deck.detail_map {
-            crate::c_wave_marks::show(app, &child, r, n, Wave { down: false, position, scale });
-        }
+        let wave = c_wave_view::show(app, &child, r, pos, 0.0, Form::Whole);
+        crate::c_wave_marks::show(app, &child, r, n, wave);
         // (The waveform draws the letters of the hot cues above its beats, where a lane has no room.)
         crate::c_wave_strip::lane(app, &child, lane, pos);
     });
@@ -992,7 +714,7 @@ fn vertical(app: &mut App, ui: &mut Ui) {
         child.set_clip_rect(lane.intersect(ui.clip_rect()));
         let label = app.with_deck(*n, |app| {
             let pos = crate::ui_feel::shown_pos(app);
-            let wave = draw_detail_vertical(app, &mut child, lane, pos);
+            let wave = c_wave_view::show(app, &child, lane, pos, 0.0, Form::Upright);
             crate::c_wave_marks::show(app, &child, lane, *n, wave);
             beat_count_text(app, pos)
         });

@@ -11,7 +11,7 @@ use crate::c_menu::Items;
 use crate::app::*;
 use crate::player_ext::{beats_text, JUMP_BARS, JUMP_BEATS, LOOP_SIZES};
 use crate::theme::*;
-use crate::ui_player::{draw_detail_at, DetailMode};
+use crate::c_wave_view::{self, Form};
 use eframe::egui;
 use egui::{pos2, Rect, Stroke, Ui};
 
@@ -316,10 +316,10 @@ fn deck_rows(app: &mut App, ui: &mut Ui, g: &TwoGeom, rows: &DeckRows, n: u8, is
 
     // ---- enlarged waveform (this deck's half of the shared area)
     let wr = Rect::from_min_max(pos2(mx0, t + rows.wave.0), pos2(mx1, t + rows.wave.1));
-    let mode = if n == 0 { DetailMode::HalfUp } else { DetailMode::HalfDown };
+    let form = if n == 0 { Form::Up } else { Form::Down };
     // (Black in both appearances, as rekordbox's waveform views.)
     ui.painter().rect_filled(wr, 0.0, WAVE_BG);
-    draw_detail_at(app, ui, wr, pos, if g.dual { 0.5 } else { 0.0 }, mode);
+    c_wave_view::show(app, ui, wr, pos, if g.dual { 0.5 } else { 0.0 }, form);
 
     // ---- the row of buttons
     crate::c_deck_row::show(app, ui, Rect::from_min_max(pos2(mx0, t + rows.strip), pos2(mx1, t + rows.strip + 26.0)));
