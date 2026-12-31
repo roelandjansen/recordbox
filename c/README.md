@@ -100,6 +100,9 @@ computer, and recovering a change that was cut short. `c_tags.rs` reads the tags
 | `ui/wave_view.[ch]` | What belongs to an enlarged waveform: beats, loops, cues, phrases, vocals |
 | `ui/edit_panel.[ch]` | EDIT mode without its waveforms: the bar of the project, the track, the pads, the palette |
 | `ui/edit_wave.[ch]` | What belongs to the two waveforms of EDIT mode, and its zoom |
+| `ui/dialog.[ch]`, `ui/sheet.[ch]` | The window of a dialog: its title, its cross, its edges to pull; and the sheet with a shadow that dialogs, lists and tips are on |
+| `ui/automix_settings.[ch]` | The settings of Automix |
+| `ui/filter.[ch]` | The stars and the colours of the filter over the list of tracks |
 | `ui/tree.[ch]` | The rows of the trees of the browser: playlists, devices, histories, folders, samples |
 | `ui/loops.[ch]` | the buttons for a loop, for that row and for the strip of a single player |
 | `ui/player_parts.[ch]` | what the panels of the players have in common: colours and buttons |

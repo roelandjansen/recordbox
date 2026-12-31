@@ -4,7 +4,7 @@
 use crate::c_controls::{self, Area, Face, Faces, Point};
 use crate::c_react;
 use crate::c_text::{Item, Line, Texts};
-use eframe::egui::{self, style::WidgetVisuals, vec2, Align2, AboveOrBelow, Color32, Context, FontId, Id, Key, PopupCloseBehavior, Response, ScrollArea, Sense, TextStyle, TextWrapMode, Ui, Vec2, WidgetInfo, WidgetType};
+use eframe::egui::{self, style::WidgetVisuals, vec2, AboveOrBelow, Align, Align2, Color32, Context, FontId, Id, Key, Layout, Order, Response, ScrollArea, Sense, TextStyle, TextWrapMode, Ui, UiKind, Vec2, WidgetInfo, WidgetType};
 use std::cell::Cell;
 
 #[repr(C)]
@@ -78,6 +78,11 @@ pub fn is_open(ctx: &Context, id: Id) -> bool {
     state(ctx, |l| unsafe { list_is_open(l, id.value()) })
 }
 
+/// Whether one is open, which Escape then closes.
+pub fn any_open(ctx: &Context) -> bool {
+    state(ctx, |l| l.count > 0)
+}
+
 /// What closes a list, besides Escape and `close`.
 #[derive(Clone, Copy, PartialEq)]
 pub enum Closes {
@@ -98,11 +103,11 @@ pub fn show(ui: &Ui, id: Id, field: &Response, side: AboveOrBelow, closes: Close
     if !is_open(ctx, id) {
         return;
     }
-    // egui makes the layer for one that it takes for its own; its own tips hide too.
+    // egui makes the layer for it, and takes it for a popup of its own.
     crate::c_tip::menu(ctx, ui.layer_id());
     let around = DRAWING.replace(Some(id));
     ctx.memory_mut(|m| m.open_popup(id));
-    egui::popup::popup_above_or_below_widget(ui, id, field, side, PopupCloseBehavior::IgnoreClicks, add);
+    popup(ui, id, field, side, add);
     ctx.memory_mut(|m| match around {
         Some(id) => m.open_popup(id),
         None => m.close_popup(),
@@ -123,6 +128,29 @@ pub fn show(ui: &Ui, id: Id, field: &Response, side: AboveOrBelow, closes: Close
         list: part(layer.as_ref(), rect),
     };
     state(ctx, |l| unsafe { list_end(l, id.value(), &input) });
+}
+
+/// Its sheet, at least as wide as the field.
+fn popup(ui: &Ui, id: Id, field: &Response, side: AboveOrBelow, add: impl FnOnce(&mut Ui)) {
+    #[cfg(test)]
+    if crate::old_controls::POPUP.get() {
+        egui::popup::popup_above_or_below_widget(ui, id, field, side, egui::PopupCloseBehavior::IgnoreClicks, add);
+        return;
+    }
+    let (at, corner) = match side {
+        AboveOrBelow::Above => (field.rect.left_top(), Align2::LEFT_BOTTOM),
+        AboveOrBelow::Below => (field.rect.left_bottom(), Align2::LEFT_TOP),
+    };
+    let style = ui.style().clone();
+    let width = (field.rect.width() - 2.0 * crate::c_dialog::sheet_margin(ui)).max(0.0);
+    egui::Area::new(id).kind(UiKind::Popup).order(Order::Foreground).fixed_pos(at).pivot(corner).default_width(width).show(ui.ctx(), |ui| {
+        crate::c_dialog::sheet(ui, &style, |ui| {
+            ui.with_layout(Layout::top_down_justified(Align::LEFT), |ui| {
+                ui.set_min_width(width);
+                add(ui)
+            })
+        })
+    });
 }
 
 pub(crate) fn face(v: &WidgetVisuals, there: bool) -> Face {
@@ -368,7 +396,7 @@ mod tests {
                     if resp.clicked() {
                         ui.memory_mut(|m| m.toggle_popup(id));
                     }
-                    let closes = if n == 4 { PopupCloseBehavior::CloseOnClickOutside } else { PopupCloseBehavior::CloseOnClick };
+                    let closes = if n == 4 { egui::PopupCloseBehavior::CloseOnClickOutside } else { egui::PopupCloseBehavior::CloseOnClick };
                     egui::popup::popup_above_or_below_widget(ui, id, &resp, side, closes, add);
                 } else {
                     if resp.clicked() {

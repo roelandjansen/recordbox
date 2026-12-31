@@ -3,6 +3,8 @@
 //! dropping tracks or playlists on a device. Everything that writes to a drive goes through
 //! the journaled writer in export/usb.rs.
 
+use crate::c_dialog::Dialog;
+use crate::ui_kit as kit;
 use crate::c_bar::{Bar, Bars};
 use crate::c_label::{Label, Labels};
 use crate::c_button::{Button, Buttons, Tick};
@@ -788,37 +790,39 @@ fn import_progress(app: &mut App, ctx: &Context) {
         return;
     }
     let (done, total, device) = (job.done, job.total, job.device.clone());
-    egui::Window::new("Import To Collection").collapsible(false).resizable(false).show(ctx, |ui| {
+    Dialog::new("Import To Collection").centered(0.0).show(ctx, |ui| {
+        kit::apply_style(ui);
         ui.put_text(format!("Copying tracks from {device}"));
-        ui.add(Bar::new(done as f32 / total as f32).text(format!("{done} / {total}  ({} remaining)", total - done)));
+        ui.add(Bar::new(done as f32 / total as f32).width(340.0).text(format!("{done} / {total}  ({} remaining)", total - done)));
     });
     ctx.request_repaint();
 }
 
 fn confirm_windows(app: &mut App, ctx: &Context) {
     if let Some((root, ids)) = app.device_ui.confirm_delete.clone() {
-        egui::Window::new(if ids.len() == 1 { "Delete Track" } else { "Delete Tracks" }).collapsible(false).resizable(false).show(ctx, |ui| {
-            ui.put_text(format!("Delete {} track(s) from the device?", ids.len()));
-            ui.put_text(Label::new("They are removed from the device's playlists and play histories, and their music, analysis and artwork files are deleted from the device. Your collection is not changed.").size(11.0).color(DIM));
+        let mut answer = None;
+        Dialog::new(if ids.len() == 1 { "Delete Track" } else { "Delete Tracks" }).id(egui::Id::new("device_delete")).centered(0.0).show(ctx, |ui| {
+            kit::apply_style(ui);
+            ui.set_width(400.0);
+            kit::message(ui, &if ids.len() == 1 { "Delete the track from the device?".to_string() } else { format!("Delete {} tracks from the device?", ids.len()) });
+            kit::message_note(ui, "They are removed from the device's playlists and play histories, and their music, analysis and artwork files are deleted from the device. Your collection is not changed.");
             if usb::has_onelibrary(Path::new(&root)) {
+                ui.add_space(4.0);
                 ui.put_text(Label::new("This drive also has a OneLibrary database that recordbox can't read: the files are left in place, only the standard device library is changed.").size(11.0).color(CAUTION_TX));
             }
-            ui.horizontal(|ui| {
-                if ui.push("Delete").clicked() {
-                    app.device_ui.confirm_delete = None;
-                    app.delete_device_tracks(&root, &ids);
-                }
-                if crate::ui_feel::key_button(ui, "Cancel").clicked() {
-                    app.device_ui.confirm_delete = None;
-                }
-            });
+            answer = kit::dialog_buttons(ui, &["Delete", "Cancel"]);
         });
+        if answer.is_some() {
+            app.device_ui.confirm_delete = None;
+        }
+        if answer == Some(0) {
+            app.delete_device_tracks(&root, &ids);
+        }
     }
     if let Some(h) = app.device_ui.confirm_history.clone() {
-        use crate::ui_kit as kit;
         let device = app.devices.iter().find(|d| d.root == h.root).map(|d| d.name.clone()).unwrap_or_default();
         let mut answer = None;
-        kit::dialog(ctx, "Delete History").id(egui::Id::new("device_history_confirm")).resizable(false).anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0)).show(ctx, |ui| {
+        Dialog::new("Delete History").id(egui::Id::new("device_history_confirm")).centered(0.0).show(ctx, |ui| {
             kit::apply_style(ui);
             ui.set_width(400.0);
             kit::message(ui, "Are you sure you want to delete this play history from the device?");
@@ -839,40 +843,40 @@ fn confirm_windows(app: &mut App, ctx: &Context) {
         }
     }
     if let Some(root) = app.device_ui.confirm_delete_settings.clone() {
-        egui::Window::new("Delete My Settings").collapsible(false).resizable(false).show(ctx, |ui| {
-            ui.put_text("Do you want to delete My Settings file in the device?");
-            ui.horizontal(|ui| {
-                if crate::ui_feel::key_button(ui, "Yes").clicked() {
-                    app.device_ui.confirm_delete_settings = None;
-                    if !app.device_busy() {
-                        let n = usb::delete_my_settings(Path::new(&root));
-                        app.toast(format!("{n} My Settings file(s) deleted from the device."));
-                    }
-                }
-                if crate::ui_feel::key_button(ui, "No").clicked() {
-                    app.device_ui.confirm_delete_settings = None;
-                }
-            });
+        let mut answer = None;
+        Dialog::new("Delete My Settings").centered(0.0).show(ctx, |ui| {
+            kit::apply_style(ui);
+            ui.set_width(360.0);
+            kit::message(ui, "Do you want to delete My Settings file in the device?");
+            answer = kit::dialog_buttons(ui, &["Yes", "No"]);
         });
+        if answer.is_some() {
+            app.device_ui.confirm_delete_settings = None;
+        }
+        if answer == Some(0) && !app.device_busy() {
+            let n = usb::delete_my_settings(Path::new(&root));
+            app.toast(format!("{n} My Settings file(s) deleted from the device."));
+        }
     }
     if let Some(root) = app.device_ui.auto_prompt.clone() {
         let name = app.devices.iter().find(|d| d.root == root).map(|d| d.name.clone()).unwrap_or_default();
-        egui::Window::new("Synchronization").collapsible(false).resizable(false).show(ctx, |ui| {
+        let mut answer = None;
+        Dialog::new("Synchronization").centered(0.0).show(ctx, |ui| {
+            kit::apply_style(ui);
+            ui.set_width(400.0);
             ui.put_text(Label::new(name).strong());
-            ui.put_text("The selected lists are synchronized automatically \nat each connection.");
-            ui.put_text("Do you want to synchronize the modifications now?");
-            ui.horizontal(|ui| {
-                if crate::ui_feel::key_button(ui, "Yes").clicked() {
-                    app.device_ui.auto_prompt = None;
-                    if let Some(cfg) = device_import::read_sync(Path::new(&root)) {
-                        app.synchronize_device(&root, &cfg);
-                    }
-                }
-                if crate::ui_feel::key_button(ui, "No").clicked() {
-                    app.device_ui.auto_prompt = None;
-                }
-            });
+            ui.add_space(4.0);
+            kit::message(ui, "The selected lists are synchronized automatically \nat each connection.\nDo you want to synchronize the modifications now?");
+            answer = kit::dialog_buttons(ui, &["Yes", "No"]);
         });
+        if answer.is_some() {
+            app.device_ui.auto_prompt = None;
+        }
+        if answer == Some(0) {
+            if let Some(cfg) = device_import::read_sync(Path::new(&root)) {
+                app.synchronize_device(&root, &cfg);
+            }
+        }
     }
 }
 
@@ -883,7 +887,8 @@ fn property_window(app: &mut App, ctx: &Context) {
     let Some(dev) = app.devices.iter().find(|d| d.root == st.root).map(|d| (d.name.clone(), d.fs.clone())) else { return };
     let mut open = true;
     let mut close = false;
-    egui::Window::new("Property").id(egui::Id::new("device_property")).open(&mut open).collapsible(false).default_size([640.0, 560.0]).show(ctx, |ui| {
+    Dialog::new("Property").id(egui::Id::new("device_property")).open(&mut open).size([640.0, 560.0]).sizes([96.0, 32.0]).show(ctx, |ui| {
+        kit::apply_style(ui);
         ui.put_text(Label::new(format!("{}  ({})", dev.0, App::fs_label(&dev.1))).strong());
         ui.horizontal(|ui| {
             for (i, t) in PROPERTY_TABS.iter().enumerate() {
@@ -945,7 +950,8 @@ fn sync_window(app: &mut App, ctx: &Context) {
     let Some(dev) = app.devices.iter().find(|d| d.root == st.root).map(|d| (d.name.clone(), d.lib.clone())) else { return };
     let mut open = true;
     let mut close = false;
-    egui::Window::new("Sync Manager").id(egui::Id::new("sync_manager")).open(&mut open).collapsible(false).default_width(520.0).show(ctx, |ui| {
+    Dialog::new("Sync Manager").id(egui::Id::new("sync_manager")).open(&mut open).width(520.0).sizes([96.0, 32.0]).show(ctx, |ui| {
+        kit::apply_style(ui);
         ui.put_text(Label::new(format!("Synchronize playlists with a device: {}", dev.0)).strong());
         if st.other_computer {
             ui.put_text(Label::new("This device is synchronized with another computer.").color(CAUTION_TX));

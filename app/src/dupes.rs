@@ -34,6 +34,7 @@
 //! Status, Preview, Artwork, Track Title, Artist, Location), and the second icon of the last
 //! column (`extension.svg` at half opacity, for a row flag that was not identified).
 
+use crate::c_dialog::Dialog;
 use crate::c_label::Label;
 use crate::app::*;
 use crate::c_text::Texts;
@@ -323,21 +324,7 @@ fn rect_of(key: &str) -> Option<Rect> {
 
 /// `kit::dialog_buttons`, also noting where each button is.
 fn dlg_buttons(ui: &mut egui::Ui, key: &str, labels: &[&str]) -> Option<usize> {
-    let mut hit = None;
-    ui.add_space(14.0);
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 8.0;
-        let w: f32 = labels.len() as f32 * 96.0 + (labels.len().saturating_sub(1)) as f32 * 8.0;
-        ui.add_space(((ui.available_width() - w) / 2.0).max(0.0));
-        for (i, l) in labels.iter().enumerate() {
-            let r = ui.add(kit::btn(*l).min_size(vec2(96.0, 24.0)));
-            mark(format!("{key}_{l}"), r.rect);
-            if r.clicked() {
-                hit = Some(i);
-            }
-        }
-    });
-    hit
+    kit::dialog_buttons_at(ui, labels, |label, r| mark(format!("{key}_{label}"), r))
 }
 
 /// A dialog button of the manager (rekordbox's sizes; the look of the Missing File Manager's).
@@ -353,11 +340,10 @@ fn button(ui: &mut egui::Ui, r: Rect, id: &str, label: &str, enabled: bool) -> b
 
 /// The manager's windows and message boxes. Called every frame.
 pub fn windows(app: &mut App, ctx: &egui::Context) {
-    let center = Align2::CENTER_CENTER;
     match app.dupes.prompt {
         1 => {
             let mut answer = None;
-            kit::dialog(ctx, "Duplicated tracks are found.").resizable(false).anchor(center, vec2(0.0, 0.0)).show(ctx, |ui| {
+            Dialog::new("Duplicated tracks are found.").centered(0.0).show(ctx, |ui| {
                 kit::apply_style(ui);
                 ui.set_width(400.0);
                 kit::message(ui, "Check the database and display duplicate tracks?\nThis operation can take few minutes.");
@@ -373,7 +359,7 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
         }
         2 => {
             let mut close = false;
-            kit::dialog(ctx, "Duplicated Files").resizable(false).anchor(center, vec2(0.0, 0.0)).show(ctx, |ui| {
+            Dialog::new("Duplicated Files").centered(0.0).show(ctx, |ui| {
                 kit::apply_style(ui);
                 ui.set_width(320.0);
                 kit::message(ui, "No duplicate track found.");
@@ -391,7 +377,7 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
     let mut open = true;
     let ids: Vec<i64> = app.dupes.rows.iter().map(|(id, _)| *id).collect();
     let modal = app.dupes.confirm_delete || app.dupes.merge.is_some() || app.dupes.merged_msg;
-    kit::dialog(ctx, "Duplicated File Manager").id(egui::Id::new("dupes_manager")).open(&mut open).resizable(true).default_pos(ctx.screen_rect().center() - vec2(415.0, 315.0)).default_size([830.0, 600.0]).min_size([520.0, 320.0]).frame(egui::Frame::window(&ctx.style()).fill(gy(0x191919)).inner_margin(egui::Margin::ZERO)).show(ctx, |ui| {
+    Dialog::new("Duplicated File Manager").id(egui::Id::new("dupes_manager")).open(&mut open).sizes([520.0, 320.0]).size([830.0, 600.0]).flat(gy(0x191919)).show(ctx, |ui| {
         let size = ui.available_size().max(vec2(520.0, 320.0));
         let (r, _) = ui.allocate_exact_size(size, Sense::hover());
         let (w, h) = (r.width(), r.height());
@@ -427,7 +413,7 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
     }
     if app.dupes.confirm_delete {
         let mut answer = None;
-        kit::dialog(ctx, "Remove").id(egui::Id::new("dupes_remove")).resizable(false).anchor(center, vec2(0.0, 0.0)).order(egui::Order::Foreground).show(ctx, |ui| {
+        Dialog::new("Remove").id(egui::Id::new("dupes_remove")).centered(0.0).on_top().show(ctx, |ui| {
             kit::apply_style(ui);
             ui.set_width(400.0);
             kit::message(ui, "Are you sure you want to remove the selected tracks?");
@@ -446,7 +432,7 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
     }
     if let Some((chosen, mut keep)) = app.dupes.merge.clone() {
         let mut answer = None;
-        kit::dialog(ctx, "Select Representative File").id(egui::Id::new("dupes_merge_window")).resizable(true).default_pos(ctx.screen_rect().center() - vec2(415.0, 315.0)).default_size([830.0, 600.0]).min_size([520.0, 320.0]).order(egui::Order::Foreground).frame(egui::Frame::window(&ctx.style()).fill(gy(0x191919)).inner_margin(egui::Margin::ZERO)).show(ctx, |ui| {
+        Dialog::new("Select Representative File").id(egui::Id::new("dupes_merge_window")).sizes([520.0, 320.0]).size([830.0, 600.0]).on_top().flat(gy(0x191919)).show(ctx, |ui| {
             let size = ui.available_size().max(vec2(520.0, 320.0));
             let (r, _) = ui.allocate_exact_size(size, Sense::hover());
             let (w, h) = (r.width(), r.height());
@@ -481,7 +467,7 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
     }
     if app.dupes.merged_msg {
         let mut close = false;
-        kit::dialog(ctx, " ").id(egui::Id::new("dupes_merged")).resizable(false).anchor(center, vec2(0.0, 0.0)).order(egui::Order::Foreground).show(ctx, |ui| {
+        Dialog::new(" ").id(egui::Id::new("dupes_merged")).centered(0.0).on_top().show(ctx, |ui| {
             kit::apply_style(ui);
             ui.set_width(320.0);
             kit::message(ui, "Selected files have been merged.");

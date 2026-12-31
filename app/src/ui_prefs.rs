@@ -2,6 +2,7 @@
 //! Analysis, DJ System, Keyboard, Advanced), tabs across the top, cards of settings. Also the
 //! Keyboard Shortcuts window and the Backup / Restore Library windows.
 
+use crate::c_dialog::Dialog;
 use crate::c_slider::Slider;
 use crate::c_bar::{Bar, Bars};
 use crate::c_label::{Label, Labels};
@@ -422,9 +423,8 @@ fn prefs_embedded(app: &mut App, ctx: &Context) {
         return;
     }
     let mut open = true;
-    let frame = egui::Frame::window(&ctx.style()).fill(BG.c()).inner_margin(0.0);
     let h = (ctx.screen_rect().height() - 90.0).clamp(480.0, WIN.y);
-    egui::Window::new("Preferences").open(&mut open).default_size(vec2(WIN.x, h)).collapsible(false).resizable(false).frame(frame).show(ctx, |ui| prefs_body(app, ui, h));
+    Dialog::new("Preferences").open(&mut open).size(vec2(WIN.x, h)).flat(BG.c()).show(ctx, |ui| prefs_body(app, ui, h));
     app.dialogs.prefs_open = open;
 }
 
@@ -1462,7 +1462,7 @@ fn shortcuts_window(app: &mut App, ctx: &Context) {
         return;
     }
     let mut open = true;
-    kit::dialog(ctx, "Keyboard Shortcuts").open(&mut open).default_size(vec2(520.0, 560.0)).show(ctx, |ui| {
+    Dialog::new("Keyboard Shortcuts").open(&mut open).size(vec2(520.0, 560.0)).sizes([96.0, 32.0]).show(ctx, |ui| {
         kit::apply_style(ui);
         egui::ScrollArea::vertical().max_height(520.0).show(ui, |ui| {
             for cat in ACTION_CATEGORIES {
@@ -1502,10 +1502,9 @@ fn shortcuts_window(app: &mut App, ctx: &Context) {
 }
 
 fn backup_windows(app: &mut App, ctx: &Context) {
-    let center = egui::Align2::CENTER_CENTER;
     if app.dialogs.ext.backup_ask {
         let mut choice: Option<Option<bool>> = None;
-        kit::dialog(ctx, "Library Backup").resizable(false).anchor(center, vec2(0.0, 0.0)).show(ctx, |ui| {
+        Dialog::new("Library Backup").centered(0.0).show(ctx, |ui| {
             kit::apply_style(ui);
             ui.set_width(400.0);
             kit::message(ui, "Do you want to back up music files as well?");
@@ -1533,7 +1532,7 @@ fn backup_windows(app: &mut App, ctx: &Context) {
     }
     if let Some(path) = app.dialogs.ext.restore_ask.clone() {
         let mut choice = None;
-        kit::dialog(ctx, "Library Restoration").resizable(false).anchor(center, vec2(0.0, 0.0)).show(ctx, |ui| {
+        Dialog::new("Library Restoration").centered(0.0).show(ctx, |ui| {
             kit::apply_style(ui);
             ui.set_width(440.0);
             kit::message(ui, "Are you sure you want to overwrite the present library with a backup?");
@@ -1560,7 +1559,7 @@ fn backup_windows(app: &mut App, ctx: &Context) {
         let (done, total, what) = job.progress.lock().clone();
         let restore = job.restore;
         let mut cancel = false;
-        kit::dialog(ctx, if restore { "Library Restoration" } else { "Library Backup" }).resizable(false).anchor(center, vec2(0.0, 0.0)).show(ctx, |ui| {
+        Dialog::new(if restore { "Library Restoration" } else { "Library Backup" }).centered(0.0).show(ctx, |ui| {
             kit::apply_style(ui);
             ui.set_width(380.0);
             ui.put_text(Label::new(if total == 0 { if restore { "Preparing restore..." } else { "Preparing backup..." } } else if restore { "Restore Collection" } else { "Back up Collection" }).size(14.0).color(WHITE));
@@ -1579,7 +1578,7 @@ fn backup_windows(app: &mut App, ctx: &Context) {
     }
     if let Some((title, text)) = app.dialogs.ext.backup_done.clone() {
         let mut close = false;
-        kit::dialog(ctx, title).resizable(false).anchor(center, vec2(0.0, 0.0)).show(ctx, |ui| {
+        Dialog::new(title).centered(0.0).show(ctx, |ui| {
             kit::apply_style(ui);
             ui.set_max_width(460.0);
             for (i, line) in text.lines().enumerate() {

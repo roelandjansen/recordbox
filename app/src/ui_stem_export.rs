@@ -3,6 +3,7 @@
 //! shown at the first export and the group on Preferences >
 //! Extensions > STEMS. Everything is drawn with the kits the surrounding screens use.
 
+use crate::c_dialog::Dialog;
 use crate::c_bar::Bars;
 use crate::c_button::Buttons;
 use crate::c_menu::Items;
@@ -11,7 +12,7 @@ use crate::stem_export::{self as sx, Part};
 use crate::ui_kit as kit;
 use crate::ui_kit::Just;
 use eframe::egui;
-use egui::{vec2, Align2, Ui};
+use egui::Ui;
 
 /// Each frame: follow the exports and show the explanation while it waits for an answer.
 pub fn frame(app: &mut App, ctx: &egui::Context) {
@@ -31,21 +32,9 @@ pub fn shown_dir(p: &std::path::Path) -> String {
 /// Dialog buttons as `kit::dialog_buttons` draws them, with their places noted for the
 /// scripted run ("ok", "cancel").
 fn buttons(app: &mut App, ui: &mut Ui, labels: &[&str]) -> Option<usize> {
-    let mut hit = None;
-    ui.add_space(14.0);
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 8.0;
-        let w: f32 = labels.len() as f32 * 96.0 + (labels.len().saturating_sub(1)) as f32 * 8.0;
-        ui.add_space(((ui.available_width() - w) / 2.0).max(0.0));
-        for (i, l) in labels.iter().enumerate() {
-            let r = ui.add(kit::btn(*l).min_size(vec2(96.0, 24.0)));
-            app.stemx.rects.insert(l.to_lowercase(), r.rect);
-            if r.clicked() {
-                hit = Some(i);
-            }
-        }
-    });
-    hit
+    kit::dialog_buttons_at(ui, labels, |label, r| {
+        app.stemx.rects.insert(label.to_lowercase(), r);
+    })
 }
 
 /// The first export's explanation: the tracks are added to the library (and where the files
@@ -55,7 +44,7 @@ fn explanation(app: &mut App, ctx: &egui::Context) {
     let Some(mut ask) = app.stemx.ask.take() else { return };
     let dir = shown_dir(&sx::export_dir(&app.prefs.stemx));
     let mut answer = None;
-    kit::dialog(ctx, "Export Stems").id(egui::Id::new("stem_export_explain")).resizable(false).anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0)).order(egui::Order::Foreground).show(ctx, |ui| {
+    Dialog::new("Export Stems").id(egui::Id::new("stem_export_explain")).centered(0.0).on_top().show(ctx, |ui| {
         kit::apply_style(ui);
         ui.set_width(500.0);
         kit::message(ui, "Exported stem tracks are added to the library.");

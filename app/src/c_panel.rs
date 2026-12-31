@@ -60,7 +60,7 @@ pub(crate) struct RawPanel {
     text: *mut RawText,
     scale: f32,
     light: bool,
-    families: [i32; 2],
+    families: [i32; 4],
     host: RawHost,
     wheel: Point,
     mesh: RawMesh,
@@ -104,7 +104,7 @@ unsafe fn string(s: *const u8, length: usize) -> String {
     if length == 0 { String::new() } else { String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(s, length) }).into_owned() }
 }
 
-fn rect(a: Area) -> Rect {
+pub(crate) fn rect(a: Area) -> Rect {
     Rect::from_min_max(pos2(a.x0, a.y0), pos2(a.x1, a.y1))
 }
 

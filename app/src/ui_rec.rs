@@ -8,6 +8,7 @@
 //! panel is 344 x 38 pt, the Export one 438 x 44) and measurements of
 //! `rekordbox-reference/performance/09-recording.jpg` and `preferences/11`.
 
+use crate::c_dialog::Dialog;
 use crate::c_table;
 use crate::c_bar::Bar;
 use crate::c_field::TextField;
@@ -626,7 +627,7 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
         Stage::AskSplit => split_window(app, ctx, &mut post),
         Stage::Working => {
             if let Some(job) = &post.job {
-                kit::dialog(ctx, "recordbox").id(egui::Id::new("rec_progress")).resizable(false).anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0)).show(ctx, |ui| {
+                Dialog::new("recordbox").id(egui::Id::new("rec_progress")).centered(0.0).show(ctx, |ui| {
                     kit::apply_style(ui);
                     ui.set_width(360.0);
                     kit::message(ui, job.label);
@@ -661,24 +662,13 @@ fn quit_guard(app: &mut App, ctx: &egui::Context) {
     }
     let mut answer = None;
     let mut pts = None;
-    kit::dialog(ctx, " ").id(egui::Id::new("rec_quit")).resizable(false).anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0)).order(egui::Order::Foreground).show(ctx, |ui| {
+    Dialog::new(" ").id(egui::Id::new("rec_quit")).centered(0.0).on_top().show(ctx, |ui| {
         kit::apply_style(ui);
         ui.set_width(360.0);
         kit::message(ui, MSG_QUIT);
-        ui.add_space(14.0);
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 8.0;
-            ui.add_space(((ui.available_width() - 200.0) / 2.0).max(0.0));
-            let y = ui.add(btn("Yes").min_size(vec2(96.0, 24.0)));
-            let n = ui.add(btn("No").min_size(vec2(96.0, 24.0)));
-            pts = Some((y.rect.center(), n.rect.center()));
-            if y.clicked() {
-                answer = Some(0);
-            }
-            if n.clicked() {
-                answer = Some(1);
-            }
-        });
+        let mut at = vec![];
+        answer = kit::dialog_buttons_at(ui, &["Yes", "No"], |_, r| at.push(r.center()));
+        pts = Some((at[0], at[1]));
     });
     app.rec.quit_pts = pts;
     match answer {
@@ -701,7 +691,7 @@ fn split_window(app: &mut App, ctx: &egui::Context, post: &mut Post) {
     let lengths = rec::split_lengths(total, &post.splits);
     let mut answer: Option<bool> = None;
     let mut split_o = None;
-    kit::dialog(ctx, "recordbox").id(egui::Id::new("rec_split")).resizable(false).anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0)).show(ctx, |ui| {
+    Dialog::new("recordbox").id(egui::Id::new("rec_split")).centered(0.0).show(ctx, |ui| {
         kit::apply_style(ui);
         let (r, _) = ui.allocate_exact_size(vec2(580.0 - 32.0, 400.0 - 32.0), Sense::hover());
         let o = r.min - vec2(16.0, 16.0);
@@ -792,7 +782,7 @@ fn tag_window(app: &mut App, ctx: &egui::Context, post: &mut Post) {
     }
     let (mut go, mut ok, mut delete) = (0i32, false, false);
     let mut pts = None;
-    kit::dialog(ctx, "recordbox").id(egui::Id::new("rec_tags")).resizable(false).anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0)).show(ctx, |ui| {
+    Dialog::new("recordbox").id(egui::Id::new("rec_tags")).centered(0.0).show(ctx, |ui| {
         kit::apply_style(ui);
         let (r, _) = ui.allocate_exact_size(vec2(600.0 - 32.0, 400.0 - 32.0), Sense::hover());
         let o = r.min - vec2(16.0, 16.0);
@@ -1204,7 +1194,7 @@ fn play(app: &mut App, t: &crate::model::Track, frac: f64) {
 fn remove_window(app: &mut App, ctx: &egui::Context) {
     let Some(f) = app.rec.remove_ask.clone() else { return };
     let mut done = None;
-    kit::dialog(ctx, "Remove Recording File").id(egui::Id::new("rec_remove")).resizable(false).anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0)).show(ctx, |ui| {
+    Dialog::new("Remove Recording File").id(egui::Id::new("rec_remove")).centered(0.0).show(ctx, |ui| {
         kit::apply_style(ui);
         ui.set_width(380.0);
         kit::message(ui, "Are you sure you want to delete the selected file(s)?");

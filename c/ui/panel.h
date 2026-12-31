@@ -20,6 +20,8 @@
 enum panel_font {
 	PANEL_FONT,			// of the browser
 	PANEL_FONT_BOLD,
+	PANEL_FONT_DIALOG,		// of the dialogs and of Preferences
+	PANEL_FONT_DIALOG_BOLD,
 	PANEL_FONT_COUNT
 };
 

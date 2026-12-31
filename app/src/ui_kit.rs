@@ -13,7 +13,7 @@ use crate::c_tip::Tips;
 use crate::theme::*;
 use crate::c_text::Texts;
 use eframe::egui;
-use egui::{pos2, vec2, Align2, Color32, FontId, Rect, Response, RichText, Sense, Stroke, Ui, Vec2};
+use egui::{pos2, vec2, Align2, Color32, FontId, Rect, Response, Sense, Stroke, Ui, Vec2};
 pub use crate::prefs_font::{pref, pref_bold, Just};
 pub use crate::theme::{CARD_W, GREY, ROW_H, SEP};
 
@@ -68,10 +68,6 @@ pub fn apply_style(ui: &mut Ui) {
     s.spacing.scroll.foreground_color = false;
 }
 
-/// The look of a dialog window: #1E1E1E, hairline outline, 16 pt margin.
-pub fn dialog_frame(ctx: &egui::Context) -> egui::Frame {
-    egui::Frame::window(&ctx.style()).fill(BG2.c()).stroke(Stroke::new(1.0_f32, WIN_EDGE)).inner_margin(DIALOG_MARGIN).corner_radius(DIALOG_RADIUS)
-}
 
 // ------------------------------------------------------------------ layout flow
 
@@ -542,9 +538,14 @@ impl egui::Widget for Btn {
     }
 }
 
-/// Dialog buttons as the original orders them, right-aligned: the confirming button first,
+/// Dialog buttons as the original orders them, in the middle: the confirming button first,
 /// "Cancel" (or "No") last. Returns the index of the clicked one.
 pub fn dialog_buttons(ui: &mut Ui, labels: &[&str]) -> Option<usize> {
+    dialog_buttons_at(ui, labels, |_, _| {})
+}
+
+/// The same; `at` is told where each of them is, for the scripted runs.
+pub fn dialog_buttons_at(ui: &mut Ui, labels: &[&str], mut at: impl FnMut(&str, Rect)) -> Option<usize> {
     let mut hit = None;
     ui.add_space(14.0);
     ui.horizontal(|ui| {
@@ -553,6 +554,7 @@ pub fn dialog_buttons(ui: &mut Ui, labels: &[&str]) -> Option<usize> {
         ui.add_space(((ui.available_width() - w) / 2.0).max(0.0));
         for (i, l) in labels.iter().enumerate() {
             let b = ui.add(btn(*l).min_size(vec2(96.0, 24.0)));
+            at(l, b.rect);
             // (Return: the confirming button, first; Escape: the last; a lone one both.)
             use crate::ui_feel::KeyRole;
             crate::ui_feel::dialog_key(&b, if labels.len() == 1 { Some(KeyRole::Both) } else if i == 0 { Some(KeyRole::Return) } else if i + 1 == labels.len() { Some(KeyRole::Escape) } else { None });
@@ -575,11 +577,6 @@ pub fn message_note(ui: &mut Ui, s: &str) {
     ui.add(text(s, 11.0).color(DIM).wrap());
 }
 
-/// A dialog window in the kit's look: bold 13 pt title, #1E1E1E panel, not collapsible.
-/// Call `apply_style(ui)` first thing inside it.
-pub fn dialog<'a>(ctx: &egui::Context, title: impl Into<String>) -> egui::Window<'a> {
-    egui::Window::new(RichText::new(title).font(inter_bold(13.0)).color(Tc(hex(0xB3B3B4), hex(0x000000)))).collapsible(false).frame(dialog_frame(ctx))
-}
 
 /// A dropdown with the kit's arrow and the regular face for its value.
 pub fn combo_plain(id: impl std::hash::Hash) -> crate::c_list::Field {

@@ -40,6 +40,9 @@ void paint_outline_inside(const struct paint *p, struct rect r, float radius, fl
 // Both, with the outline inside.
 void paint_box(const struct paint *p, struct rect r, float radius, struct color fill, float width, struct color edge);
 
+// Of something that lies over the rest: it fades out over `blur` points, half of them outside of r.
+void paint_shadow(const struct paint *p, struct rect r, float radius, float blur, struct color color);
+
 void paint_circle(const struct paint *p, struct point center, float radius, struct color fill);
 
 // With an edge around it, outside of `radius`.
