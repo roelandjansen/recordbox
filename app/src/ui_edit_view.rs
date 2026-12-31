@@ -652,7 +652,7 @@ fn tool_panel(app: &mut App, ui: &mut Ui, r: Rect, glyph_y: f32, look: &Look) {
     // Rows, then the "+" button; scrolls when there are more than fit.
     let mut cui = ui.new_child(egui::UiBuilder::new().max_rect(body));
     cui.set_clip_rect(body.intersect(ui.clip_rect()));
-    egui::ScrollArea::vertical().id_salt("edit_palette").auto_shrink([false, false]).show(&mut cui, |ui| {
+    crate::c_area::ScrollArea::vertical().id_salt("edit_palette").auto_shrink([false, false]).show(&mut cui, |ui| {
         ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
         ui.add_space(2.0);
         let ids: Vec<u32> = app.edit.project.as_ref().map(|p| p.session.palettes.iter().map(|c| c.id).collect()).unwrap_or_default();

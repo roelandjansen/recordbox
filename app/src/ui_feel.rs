@@ -489,13 +489,13 @@ thread_local! {
 
 /// Scroll `sa` (the scroll area whose state id is `state_id`) to `y`: at once when motion is
 /// Off or Reduced, else smoothly (`scroll_anim` applies it frame by frame).
-pub fn scroll_to(ui: &Ui, sa: egui::ScrollArea, state_id: Id, y: f32) -> egui::ScrollArea {
+pub fn scroll_to(ui: &Ui, sa: crate::c_area::ScrollArea, state_id: Id, y: f32) -> crate::c_area::ScrollArea {
     if !motion::moves() {
-        return sa.vertical_scroll_offset(y);
+        return sa.scroll_to(y);
     }
-    let cur = egui::scroll_area::State::load(ui.ctx(), state_id).map(|s| s.offset.y).unwrap_or(y);
+    let cur = crate::c_area::scrolled(ui.ctx(), state_id).unwrap_or(y);
     if (cur - y).abs() < 0.5 {
-        return sa.vertical_scroll_offset(y);
+        return sa.scroll_to(y);
     }
     // The first step is taken on this frame, so the list starts moving with the key press.
     let t0 = motion::now() - motion::frame_lead() as f64;
@@ -506,14 +506,14 @@ pub fn scroll_to(ui: &Ui, sa: egui::ScrollArea, state_id: Id, y: f32) -> egui::S
         s.push((state_id, ScrollAnim { from: cur, to: y, t0, applied: first }));
     });
     motion::keep_alive();
-    sa.vertical_scroll_offset(first)
+    sa.scroll_to(first)
 }
 
 /// The in-flight smooth scroll of `state_id`, if any, applied to `sa`. A wheel, trackpad or
 /// scroll-bar move by the user cancels it.
-pub fn scroll_anim(ui: &Ui, sa: egui::ScrollArea, state_id: Id) -> egui::ScrollArea {
+pub fn scroll_anim(ui: &Ui, sa: crate::c_area::ScrollArea, state_id: Id) -> crate::c_area::ScrollArea {
     let user = ui.input(|i| i.raw_scroll_delta != egui::Vec2::ZERO || i.smooth_scroll_delta != egui::Vec2::ZERO);
-    let cur = egui::scroll_area::State::load(ui.ctx(), state_id).map(|s| s.offset.y);
+    let cur = crate::c_area::scrolled(ui.ctx(), state_id);
     let now = motion::now();
     SCROLLS.with(|s| {
         let mut s = s.borrow_mut();
@@ -522,7 +522,7 @@ pub fn scroll_anim(ui: &Ui, sa: egui::ScrollArea, state_id: Id) -> egui::ScrollA
         let moved_by_someone = cur.map_or(false, |c| (c - a.applied).abs() > 1.0);
         if user || moved_by_someone || !motion::moves() {
             s.remove(k);
-            return if motion::moves() { sa } else { sa.vertical_scroll_offset(a.to) };
+            return if motion::moves() { sa } else { sa.scroll_to(a.to) };
         }
         let p = ((now - a.t0) as f32 / motion::SCROLL).clamp(0.0, 1.0);
         let v = if p >= 1.0 { a.to } else { a.from + (a.to - a.from) * motion::ease(p) };
@@ -532,7 +532,7 @@ pub fn scroll_anim(ui: &Ui, sa: egui::ScrollArea, state_id: Id) -> egui::ScrollA
             s[k].1.applied = v;
             motion::keep_alive();
         }
-        sa.vertical_scroll_offset(v)
+        sa.scroll_to(v)
     })
 }
 

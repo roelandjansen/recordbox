@@ -126,6 +126,7 @@ freely, subject to the following restrictions:
 `c/ui/button.c` gives buttons, boxes to tick and radio buttons the sizes and shapes of egui's, and `paint_disc` and `paint_ellipse` in `c/ui/paint.c` draw discs and ellipses as epaint does.
 `c/ui/slider.c` and `c/ui/bar.c` give sliders and progress bars the rules and the looks of egui.
 `c/ui/tip.c` shows and places tips by the rules of egui.
+`c/ui/area.c` scrolls lists and draws their bars by the rules of egui, but for some differences.
 `c/ui/field.c` and `c/ui/number.c` are fields for text and numbers by the rules of egui, but for some differences.
 
 ```text

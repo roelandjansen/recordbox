@@ -13,6 +13,7 @@ mod cfx;
 mod cfx_space;
 mod browser_ext;
 mod db;
+mod c_area;
 mod c_automix;
 mod c_bar;
 mod c_beats;

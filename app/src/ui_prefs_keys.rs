@@ -479,7 +479,7 @@ pub fn page(app: &mut App, ui: &mut Ui, mode: Mode) {
             }
         }
         let mut child = it.ui.new_child(egui::UiBuilder::new().max_rect(area.shrink(1.0)).layout(egui::Layout::top_down(egui::Align::Min)));
-        egui::ScrollArea::vertical().id_salt(("prefs_key_list", mode.index())).auto_shrink([false, false]).show_rows(&mut child, KEY_HEIGHT, shown.len(), |ui, range| {
+        crate::c_area::ScrollArea::vertical().id_salt(("prefs_key_list", mode.index())).auto_shrink([false, false]).show_rows(&mut child, KEY_HEIGHT, shown.len(), |ui, range| {
             let first = range.start;
             let keys: Vec<_> = shown[range].iter().map(|(id, row)| {
                 let Some(id) = *id else {

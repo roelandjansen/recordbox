@@ -504,7 +504,7 @@ fn effect_list(app: &mut App, ui: &mut Ui, controls: &Controls, u: usize, s: usi
     let params = &app.px.fx[u].params;
     let kind: Kind = if single { params.one.kind } else { params.slots[s].kind };
     dropdown(ui, button, &format!("fxpop{u}{s}"), |ui| {
-        egui::ScrollArea::vertical().max_height(420.0).show(ui, |ui| {
+        crate::c_area::ScrollArea::vertical().max_height(420.0).show(ui, |ui| {
             // (rekordbox draws a line before the last nine, its "FX+ pack".)
             let n = fx::list(single).count();
             for (i, info) in fx::list(single).enumerate() {

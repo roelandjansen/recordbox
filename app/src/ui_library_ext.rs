@@ -108,7 +108,7 @@ pub fn header_menu(app: &mut App, ui: &mut Ui, c: Col) {
 }
 
 pub fn column_checklist(app: &mut App, ui: &mut Ui) {
-    egui::ScrollArea::vertical().max_height(420.0).show(ui, |ui| {
+    crate::c_area::ScrollArea::vertical().max_height(420.0).show(ui, |ui| {
         let playlist_like = app.prefs.columns_for_playlist;
         for c in ALL_COLS {
             if c == Col::Status || (c == Col::Num && !playlist_like) {
@@ -315,7 +315,7 @@ pub fn filter_bar(app: &mut App, ui: &mut Ui) {
     }
     crate::c_list::show(ui, tpid, &tb, egui::AboveOrBelow::Below, crate::c_list::Closes::Elsewhere, |ui| {
         ui.set_min_width(200.0);
-        egui::ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
+        crate::c_area::ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
             let cats: Vec<MyTag> = app.mytags.iter().filter(|t| t.parent == 0).cloned().collect();
             for c in cats {
                 ui.put_text(Label::new(&c.name).size(11.0).color(DIM2).strong());
@@ -919,7 +919,7 @@ pub fn palette_bar(app: &mut App, ui: &mut Ui, r: Rect, drop: &mut Vec<(Rect, i6
         }
         crate::c_list::show(ui, pid, resp, egui::AboveOrBelow::Above, crate::c_list::Closes::Elsewhere, |ui| {
             ui.set_min_width(180.0);
-            egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
+            crate::c_area::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
                 let pls: Vec<(i64, String)> = app.nodes.iter().filter(|n| n.kind == NodeKind::Playlist).map(|n| (n.id, n.name.clone())).collect();
                 if pls.is_empty() {
                     ui.put_text(Label::new("No playlists yet").color(DIM));
@@ -965,7 +965,7 @@ pub fn history_tree(app: &mut App, ui: &mut Ui) {
             ui.close_menu();
         }
     });
-    egui::ScrollArea::vertical().id_salt("history_tree").auto_shrink([false, false]).show(ui, |ui| {
+    crate::c_area::ScrollArea::vertical().id_salt("history_tree").auto_shrink([false, false]).show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
         let groups = history_groups(&app.ext.histories);
         let newest = groups.first().map(|y| (y.0.clone(), y.1.first().map(|m| m.0.clone()).unwrap_or_default()));
@@ -1268,7 +1268,7 @@ pub fn source_tree(app: &mut App, ui: &mut Ui, kind: u8) {
         }
         return;
     };
-    egui::ScrollArea::vertical().id_salt(("src_tree", kind)).auto_shrink([false, false]).show(ui, |ui| {
+    crate::c_area::ScrollArea::vertical().id_salt(("src_tree", kind)).auto_shrink([false, false]).show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
         let all = View::Source { kind, node: String::new() };
         if tree_row(ui, 0, "All Tracks", Some(lib.tracks.len()), app.view == all, TreeIcon::Note, 15.0).clicked() {
@@ -1618,7 +1618,7 @@ pub fn info_panel(app: &mut App, ui: &mut Ui, r: Rect) {
         let content_w = summary.width(ui).max(body.width());
         // The horizontal scroll bar's black track: 12 pt along the body's foot (reference 13).
         bui.painter().fill(Rect::from_min_max(pos2(body.min.x, body.max.y - 12.0), body.max), 0.0, gy(0x000000));
-        egui::ScrollArea::horizontal().id_salt("info_summary_h").auto_shrink([false, false]).scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible).show(&mut bui, |ui| {
+        crate::c_area::ScrollArea::horizontal().id_salt("info_summary_h").auto_shrink([false, false]).always_bar().show(&mut bui, |ui| {
             let (cr, _) = ui.allocate_exact_size(vec2(content_w, ui.available_height()), Sense::hover());
             if let Some(n) = summary.show(ui, cr) {
                 // (One that is still typed has to be applied first.)
@@ -1640,7 +1640,7 @@ pub fn info_panel(app: &mut App, ui: &mut Ui, r: Rect) {
     let mut pui = bui.new_child(egui::UiBuilder::new().max_rect(pad));
     let ui = &mut pui;
     let field_w = (ui.available_width() - 130.0).max(80.0);
-    egui::ScrollArea::vertical().id_salt("info_panel").auto_shrink([false, false]).show(ui, |ui| {
+    crate::c_area::ScrollArea::vertical().id_salt("info_panel").auto_shrink([false, false]).show(ui, |ui| {
         match app.ext.info_tab {
             1 => {
                 egui::Grid::new("info_fields").num_columns(2).spacing(vec2(6.0, 3.0)).show(ui, |ui| {
@@ -1893,10 +1893,10 @@ fn missing_file_manager(app: &mut App, ctx: &egui::Context) {
         tui.spacing_mut().item_spacing = vec2(0.0, 0.0);
         let cmd = ui.input(|i| i.modifiers.command);
         let bg = tui.interact(table, tui.id().with("mfm_bg"), Sense::click());
-        egui::ScrollArea::horizontal().id_salt("mfm_h").auto_shrink([false, false]).scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible).show(&mut tui, |ui| {
+        crate::c_area::ScrollArea::horizontal().id_salt("mfm_h").auto_shrink([false, false]).always_bar().show(&mut tui, |ui| {
             let (hr, _) = ui.allocate_exact_size(vec2(content_w, managers::HEAD_HEIGHT), Sense::hover());
             managers::missing_heads(ui, hr);
-            egui::ScrollArea::vertical().id_salt("mfm_rows").auto_shrink([false, false]).show_rows(ui, managers::ROW_HEIGHT, missing.len(), |ui, range| {
+            crate::c_area::ScrollArea::vertical().id_salt("mfm_rows").auto_shrink([false, false]).show_rows(ui, managers::ROW_HEIGHT, missing.len(), |ui, range| {
                 let first = range.start;
                 let shown = &missing[range];
                 let (r, _) = crate::c_react::space(ui, vec2(content_w, managers::ROW_HEIGHT * shown.len() as f32), Sense::hover());

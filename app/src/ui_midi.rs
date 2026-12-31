@@ -624,7 +624,7 @@ fn add_menu(app: &mut App, ui: &mut Ui, resp: &egui::Response) {
         if shown.is_empty() {
             shown.push((c_midi::Item { name: "(no functions)", off: true, ..Default::default() }, None));
         }
-        egui::ScrollArea::vertical().max_height(430.0).show(ui, |ui| {
+        crate::c_area::ScrollArea::vertical().max_height(430.0).show(ui, |ui| {
             let (items, funcs): (Vec<_>, Vec<_>) = shown.into_iter().unzip();
             let (clicked, r) = c_midi::items(ui, 140.0, &items);
             // (A function listed twice keeps the place of its first entry under its name.)
@@ -680,7 +680,7 @@ fn table(app: &mut App, ui: &mut Ui, all: Rect, live: bool) {
         s.visuals.widgets.active.bg_fill = gy(0x878787);
     }
     let mut actions: Vec<(usize, RowAct)> = vec![];
-    egui::ScrollArea::vertical().auto_shrink([false, false]).show_rows(&mut child, c_midi::ROW_HEIGHT, n, |ui, range| {
+    crate::c_area::ScrollArea::vertical().auto_shrink([false, false]).show_rows(&mut child, c_midi::ROW_HEIGHT, n, |ui, range| {
         let first = range.start;
         let win = &app.midi.win;
         let hex = |v: Option<u16>| v.map(|v| format!("{v:04X}")).unwrap_or_default();

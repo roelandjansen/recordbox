@@ -200,13 +200,13 @@ fn track_table(app: &mut App, ui: &mut egui::Ui, table: Rect, ids: &[i64], salt:
     let mut pick_one = pick_one;
     let mut open_paths: Option<(i64, egui::Pos2)> = None;
     let row_h = crate::ui_browser::row_height(app);
-    egui::ScrollArea::horizontal().id_salt((salt, "h")).auto_shrink([false, false]).show(&mut tui, |ui| {
+    crate::c_area::ScrollArea::horizontal().id_salt((salt, "h")).auto_shrink([false, false]).show(&mut tui, |ui| {
         ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
         let columns: Vec<(Col, f32)> = cols.iter().map(|(c, w)| (*c, if *w > 0.0 { *w } else { loc })).collect();
         let heads: Vec<(&str, f32)> = columns.iter().map(|(c, w)| (if *c == Col::Status { "" } else { c.label() }, *w)).collect();
         let (hr, _) = ui.allocate_exact_size(vec2(content_w, 22.0), Sense::hover());
         managers::heads(ui, hr, &heads);
-        egui::ScrollArea::vertical().id_salt((salt, "v")).auto_shrink([false, false]).show_rows(ui, row_h, tracks.len(), |ui, range| {
+        crate::c_area::ScrollArea::vertical().id_salt((salt, "v")).auto_shrink([false, false]).show_rows(ui, row_h, tracks.len(), |ui, range| {
             for i in range {
                 let t = &tracks[i];
                 let (rr, resp) = ui.allocate_exact_size(vec2(content_w, row_h), Sense::click());

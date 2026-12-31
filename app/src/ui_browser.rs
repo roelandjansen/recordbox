@@ -304,7 +304,7 @@ pub(crate) fn tree_pane(app: &mut App, ui: &mut Ui, drop: &mut Vec<(Rect, i64)>)
             ui.painter().write(pos2(hr.min.x + 5.0, hr.center().y), Align2::LEFT_CENTER, "Collection", rb(TREE_FONT), WHITE.c());
             let (lr, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
             ui.painter().fill(Rect::from_min_max(lr.min, pos2(lr.max.x + 7.0, lr.max.y)), 0.0, BG);
-            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+            crate::c_area::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 0.0;
                 let sel = app.view == View::Collection;
                 let all = collection_row(ui, "All", None, 0.0, None, sel, 17.0);
@@ -393,7 +393,7 @@ pub(crate) fn tree_pane(app: &mut App, ui: &mut Ui, drop: &mut Vec<(Rect, i64)>)
             if app.ext.tree_search_open {
                 crate::ui_library_ext::tree_search_field(app, ui);
             }
-            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+            crate::c_area::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 0.0;
                 let all_sel = app.view == View::Collection;
                 // Preferences > View > Layout: "Display All Tracks in the Playlists".
@@ -732,7 +732,7 @@ fn explorer_tree(app: &mut App, ui: &mut Ui) {
     for path in crate::drives::mounted_folders() {
         roots.push((path.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default(), path));
     }
-    egui::ScrollArea::vertical().id_salt("explorer_tree").auto_shrink([false, false]).show(ui, |ui| {
+    crate::c_area::ScrollArea::vertical().id_salt("explorer_tree").auto_shrink([false, false]).show(ui, |ui| {
         for (name, path) in roots {
             explorer_node(app, ui, &name, &path, 1);
         }
@@ -1036,7 +1036,7 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
     all_cols.extend(cols.iter().copied().filter(|c| *c != Col::Status));
     let total_w: f32 = all_cols.iter().map(|c| col_width(app, *c)).sum::<f32>() + 12.0;
     let manual = app.is_manual_playlist();
-    egui::ScrollArea::horizontal().id_salt("hscroll").auto_shrink([false, false]).scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible).show(&mut aui, |ui| {
+    crate::c_area::ScrollArea::horizontal().id_salt("hscroll").auto_shrink([false, false]).always_bar().show(&mut aui, |ui| {
         ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
         let w = total_w.max(ui.available_width());
         c_columns::show(app, ui, w, &all_cols, area.max.y);
@@ -1045,10 +1045,10 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
         }
         let n = app.list.len();
         let rh = row_height(app);
-        let mut sa = egui::ScrollArea::vertical().id_salt("vscroll").auto_shrink([false, false]).scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden);
+        let mut sa = crate::c_area::ScrollArea::vertical().id_salt("vscroll").auto_shrink([false, false]).no_bar();
         sa = crate::ui_feel::scroll_anim(ui, sa, ui.make_persistent_id("vscroll"));
         if let Some(y) = app.list_scroll_to.take() {
-            sa = sa.vertical_scroll_offset(y);
+            sa = sa.scroll_to(y);
         }
         if app.scroll_to_selected {
             if let Some(i) = app.anchor {
@@ -1059,7 +1059,7 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
                 } else {
                     // Scroll only as far as needed to show the row.
                     let id = ui.make_persistent_id("vscroll");
-                    let cur = egui::scroll_area::State::load(ui.ctx(), id).map(|s| s.offset.y).unwrap_or(0.0);
+                    let cur = crate::c_area::scrolled(ui.ctx(), id).unwrap_or(0.0);
                     let view_h = (h - rh).max(rh);
                     if y < cur {
                         sa = crate::ui_feel::scroll_to(ui, sa, id, y);
@@ -1211,8 +1211,8 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
                 });
             }
         });
-        vstate = Some((vout.inner_rect, vout.state.offset.y, vout.content_size.y));
-        crate::feel_selftest::list_offset_seen(vout.state.offset.y);
+        vstate = Some((vout.inner_rect, vout.at, vout.content_size.y));
+        crate::feel_selftest::list_offset_seen(vout.at);
         // Reorder inside a playlist (only when sorted by #)
         if let (Some(pl), Some(to), Some(ids)) = (manual, drop_line, app.drag.clone()) {
             if ui.input(|i| i.pointer.any_released()) && app.prefs.sort_col == Col::Num && app.prefs.sort_asc && app.search.is_empty() {

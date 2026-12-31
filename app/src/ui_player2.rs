@@ -139,7 +139,7 @@ pub fn strip_menu_extra(app: &mut App, ui: &mut Ui) {
 
 /// Auto beat loop sizes: picking one starts a loop of that length.
 pub fn loop_size_menu(app: &mut App, ui: &mut Ui) {
-    egui::ScrollArea::vertical().max_height(420.0).show(ui, |ui| {
+    crate::c_area::ScrollArea::vertical().max_height(420.0).show(ui, |ui| {
         for v in LOOP_SIZES {
             if ui.item_on(app.prefs.loop_beats == v, format!("{} Beat Loop", beats_text(v))).clicked() {
                 app.pick_auto_loop(v);

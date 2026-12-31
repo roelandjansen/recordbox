@@ -116,7 +116,7 @@ pub fn mytag_panel(app: &mut App, ui: &mut Ui, r: Rect) {
     bar_style(&mut bui);
     bui.spacing_mut().item_spacing = vec2(0.0, 0.0);
     let bg_resp = bui.interact(body, bui.id().with("mytag_bg"), Sense::click());
-    egui::ScrollArea::vertical().id_salt("mytag_scroll").auto_shrink([false, false]).scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible).show(&mut bui, |ui| {
+    crate::c_area::ScrollArea::vertical().id_salt("mytag_scroll").auto_shrink([false, false]).always_bar().show(&mut bui, |ui| {
         ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
         let w = ui.available_width();
         for c in cats {
@@ -294,7 +294,7 @@ fn panel_menu(app: &mut App, ui: &mut Ui) {
 fn target_menu(app: &mut App, ui: &mut Ui, which: usize) {
     let cur = if which == 0 { app.prefs.bx.related_target } else { app.prefs.bx.suggest_target };
     let mut pick: Option<i64> = None;
-    egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
+    crate::c_area::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
         if ui.item_on(cur == 0, "Collection").clicked() {
             pick = Some(0);
         }
@@ -463,7 +463,7 @@ pub fn related_window(app: &mut App, ui: &mut Ui, r: Rect, which: usize) {
     let alnum = app.prefs.key_alnum;
     // (A track can have been removed since the list was made.)
     let rows: Vec<(i64, f64)> = rows.iter().copied().filter(|(id, _)| app.track(*id).is_some()).collect();
-    egui::ScrollArea::vertical().id_salt(("relwin_rows", which)).auto_shrink([false, false]).scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible).show_rows(&mut bui, c_similar::row_height(), rows.len(), |ui, range| {
+    crate::c_area::ScrollArea::vertical().id_salt(("relwin_rows", which)).auto_shrink([false, false]).always_bar().show_rows(&mut bui, c_similar::row_height(), rows.len(), |ui, range| {
         let shown: Vec<c_similar::Row> = range.clone().filter_map(|i| {
             let tr = app.track(rows[i].0).cloned()?;
             Some(c_similar::Row {
@@ -650,9 +650,9 @@ pub fn column_view(app: &mut App, ui: &mut Ui, drop: &mut Vec<(Rect, i64)>) {
         app.ext.cv_scroll_end = true;
     }
     let scroll_end = std::mem::take(&mut app.ext.cv_scroll_end);
-    let mut sa = egui::ScrollArea::horizontal().id_salt("cv_h").auto_shrink([false, false]);
+    let mut sa = crate::c_area::ScrollArea::horizontal().id_salt("cv_h").auto_shrink([false, false]);
     if scroll_end {
-        sa = sa.horizontal_scroll_offset((n_cols as f32 * CV_COL_W - area.width()).max(0.0));
+        sa = sa.scroll_to((n_cols as f32 * CV_COL_W - area.width()).max(0.0));
     }
     sa.show(&mut aui, |ui| {
         ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
@@ -665,7 +665,7 @@ pub fn column_view(app: &mut App, ui: &mut Ui, drop: &mut Vec<(Rect, i64)>) {
             let mut cui = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_max(pos2(cr.min.x + 1.0, cr.min.y), cr.max)).id_salt(("cv_col", ci)));
             cui.set_clip_rect(cr.intersect(ui.clip_rect()));
             cui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-            egui::ScrollArea::vertical().id_salt(("cv_rows", ci)).auto_shrink([false, false]).show(&mut cui, |ui| {
+            crate::c_area::ScrollArea::vertical().id_salt(("cv_rows", ci)).auto_shrink([false, false]).show(&mut cui, |ui| {
                 ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
                 if ci == 0 {
                     let all = crate::c_tree::column_row(ui, "All Tracks", TreeIcon::Note, Some(app.tracks.len()), app.view == View::Collection);
