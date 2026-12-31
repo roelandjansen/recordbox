@@ -1296,7 +1296,7 @@ fn shortcuts_window(app: &mut App, ctx: &Context) {
             for cat in ACTION_CATEGORIES {
                 ui.add_space(4.0);
                 ui.put_text(Label::new(cat).font(bold(14.0)).color(WHITE));
-                egui::Grid::new(("all_keys", cat)).num_columns(2).striped(true).spacing(vec2(24.0, 3.0)).min_col_width(250.0).show(ui, |ui| {
+                crate::c_draw::striped(ui, egui::Grid::new(("all_keys", cat)).num_columns(2).min_col_width(250.0), vec2(24.0, 3.0), |ui, rows| {
                     for (id, label, _, c) in ACTIONS {
                         if c != cat {
                             continue;
@@ -1306,17 +1306,17 @@ fn shortcuts_window(app: &mut App, ctx: &Context) {
                             Some(k) => ui.put_text(Label::new(k.label()).size(12.5).color(WHITE)),
                             None => ui.put_text(Label::new("—").size(12.5).color(OFF)),
                         };
-                        ui.end_row();
+                        rows.end(ui);
                     }
                 });
             }
             ui.add_space(4.0);
             ui.put_text(Label::new("Menus").font(bold(14.0)).color(WHITE));
-            egui::Grid::new("menu_keys").num_columns(2).striped(true).spacing(vec2(24.0, 3.0)).min_col_width(250.0).show(ui, |ui| {
+            crate::c_draw::striped(ui, egui::Grid::new("menu_keys").num_columns(2).min_col_width(250.0), vec2(24.0, 3.0), |ui, rows| {
                 for (n, k) in [("Create New Playlist", "Ctrl+N"), ("Export to USB Device", "Ctrl+E"), ("Property", "Ctrl+I"), ("Search in the collection", "Ctrl+F"), ("Select All", "Ctrl+A"), ("Undo / Redo", "Ctrl+Z / Ctrl+Shift+Z")] {
                     ui.put_text(Label::new(n).size(12.5));
                     ui.put_text(Label::new(k).size(12.5).color(WHITE));
-                    ui.end_row();
+                    rows.end(ui);
                 }
             });
         });

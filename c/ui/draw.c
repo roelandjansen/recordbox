@@ -1,5 +1,6 @@
 #include "window_parts.h"
 
+#include <math.h>
 #include <stdlib.h>
 
 // SDL's textures belong to one window, but the app's pictures are for all. So they are kept here, and go to a window when
@@ -20,9 +21,19 @@ static struct picture *pictures;
 static size_t picture_count;
 static size_t picture_room;
 
-static SDL_FColor *colors;
-static SDL_FPoint *points;
-static size_t vertex_room;
+// Meshes that follow each other with the same picture and clip go to SDL as one.
+static struct {
+	uint64_t picture;
+	SDL_Rect clip;
+	SDL_FColor *colors;
+	SDL_FPoint *points;		// of the window
+	SDL_FPoint *places;		// in the picture
+	size_t vertex_count;
+	size_t vertex_room;
+	uint32_t *indices;
+	size_t index_count;
+	size_t index_room;
+} batch;
 
 static struct picture *find(uint64_t id)
 {
@@ -127,13 +138,13 @@ void draw_stop(void)
 	while (picture_count > 0)
 		win_picture_free(pictures[0].id);
 	free(pictures);
-	free(colors);
-	free(points);
+	free(batch.colors);
+	free(batch.points);
+	free(batch.places);
+	free(batch.indices);
 	pictures = NULL;
-	colors = NULL;
-	points = NULL;
+	SDL_zero(batch);
 	picture_room = 0;
-	vertex_room = 0;
 }
 
 static SDL_Texture *texture_for(struct win *w, struct picture *p)
@@ -156,28 +167,60 @@ static SDL_Texture *texture_for(struct win *w, struct picture *p)
 	return *t;
 }
 
-static bool make_room(size_t count)
+static bool grow(void **list, size_t room, size_t size)
 {
-	SDL_FColor *c;
-	SDL_FPoint *q;
+	void *more = realloc(*list, room * size);
 
-	if (count <= vertex_room)
-		return true;
-	count += count / 2;
-	c = realloc(colors, count * sizeof(*c));
-	if (c)
-		colors = c;
-	q = realloc(points, count * sizeof(*q));
-	if (q)
-		points = q;
-	if (!c || !q)
+	if (more)
+		*list = more;
+	return more != NULL;
+}
+
+static bool make_room(size_t vertices, size_t indices)
+{
+	vertices += batch.vertex_count;
+	indices += batch.index_count;
+	if (vertices > INT32_MAX / 2 || indices > INT32_MAX / 2)
 		return false;
-	vertex_room = count;
+	if (vertices > batch.vertex_room) {
+		vertices += vertices / 2;
+		if (!grow((void **)&batch.colors, vertices, sizeof(*batch.colors)) || !grow((void **)&batch.points, vertices, sizeof(*batch.points)) ||
+				!grow((void **)&batch.places, vertices, sizeof(*batch.places)))
+			return false;
+		batch.vertex_room = vertices;
+	}
+	if (indices > batch.index_room) {
+		indices += indices / 2;
+		if (!grow((void **)&batch.indices, indices, sizeof(*batch.indices)))
+			return false;
+		batch.index_room = indices;
+	}
 	return true;
+}
+
+static bool draw_batch(struct win *w)
+{
+	const int vertices = (int)batch.vertex_count;
+	const int indices = (int)batch.index_count;
+	struct picture *p = find(batch.picture);
+	SDL_Texture *texture;
+
+	batch.vertex_count = 0;
+	batch.index_count = 0;
+	if (indices == 0)
+		return true;
+	texture = p ? texture_for(w, p) : NULL;
+	if (!texture)
+		return false;
+	SDL_SetRenderClipRect(w->renderer, &batch.clip);
+	return SDL_RenderGeometryRaw(w->renderer, texture, &batch.points->x, sizeof(*batch.points), batch.colors, sizeof(*batch.colors),
+		&batch.places->x, sizeof(*batch.places), vertices, batch.indices, indices, sizeof(*batch.indices));
 }
 
 bool win_draw_begin(struct win *w)
 {
+	batch.vertex_count = 0;
+	batch.index_count = 0;
 	SDL_SetRenderClipRect(w->renderer, NULL);
 	SDL_SetRenderDrawColor(w->renderer, 0, 0, 0, 255);
 	w->drawable = SDL_RenderClear(w->renderer);
@@ -187,37 +230,56 @@ bool win_draw_begin(struct win *w)
 bool win_draw_mesh(struct win *w, const struct win_rect *clip, uint64_t picture, const struct vertex *vertices, size_t vertex_count,
 	const uint32_t *indices, size_t index_count, float scale)
 {
-	struct picture *p = find(picture);
 	const SDL_Rect rect = { clip->x, clip->y, clip->w, clip->h };
-	SDL_Texture *texture;
+	float x0 = INFINITY, y0 = INFINITY, x1 = -INFINITY, y1 = -INFINITY;
+	bool ok = true;
+	size_t first;
 
 	if (clip->w <= 0 || clip->h <= 0 || index_count == 0)
 		return true;
-	if (!p || !make_room(vertex_count) || vertex_count > INT32_MAX || index_count > INT32_MAX)
+	for (size_t i = 0; i < vertex_count; i++) {
+		x0 = SDL_min(x0, vertices[i].x * scale);
+		y0 = SDL_min(y0, vertices[i].y * scale);
+		x1 = SDL_max(x1, vertices[i].x * scale);
+		y1 = SDL_max(y1, vertices[i].y * scale);
+	}
+	// Nothing of it shows.
+	if (!(x1 >= (float)rect.x && x0 <= (float)(rect.x + rect.w) && y1 >= (float)rect.y && y0 <= (float)(rect.y + rect.h)))
+		return true;
+	for (size_t i = 0; i < index_count; i++) {
+		if (indices[i] >= vertex_count)
+			return false;
+	}
+	if (picture != batch.picture || !SDL_RectsEqual(&rect, &batch.clip))
+		ok = draw_batch(w);
+	if (!make_room(vertex_count, index_count))
 		return false;
-	texture = texture_for(w, p);
-	if (!texture)
-		return false;
+	batch.picture = picture;
+	batch.clip = rect;
+	first = batch.vertex_count;
 	for (size_t i = 0; i < vertex_count; i++) {
 		const struct vertex *v = &vertices[i];
 
-		points[i] = (SDL_FPoint){ v->x * scale, v->y * scale };
-		colors[i] = (SDL_FColor){ (float)v->color.r / 255.0f, (float)v->color.g / 255.0f, (float)v->color.b / 255.0f,
+		batch.points[first + i] = (SDL_FPoint){ v->x * scale, v->y * scale };
+		batch.places[first + i] = (SDL_FPoint){ v->u, v->v };
+		batch.colors[first + i] = (SDL_FColor){ (float)v->color.r / 255.0f, (float)v->color.g / 255.0f, (float)v->color.b / 255.0f,
 			(float)v->color.a / 255.0f };
 	}
-	SDL_SetRenderClipRect(w->renderer, &rect);
-	return SDL_RenderGeometryRaw(w->renderer, texture, &points->x, sizeof(*points), colors, sizeof(*colors), &vertices->u, sizeof(*vertices),
-		(int)vertex_count, indices, (int)index_count, sizeof(*indices));
+	for (size_t i = 0; i < index_count; i++)
+		batch.indices[batch.index_count + i] = (uint32_t)first + indices[i];
+	batch.vertex_count += vertex_count;
+	batch.index_count += index_count;
+	return ok;
 }
 
 bool win_draw_read(struct win *w, uint8_t *rgba, int32_t width, int32_t height)
 {
 	SDL_Surface *s;
-	bool ok;
+	bool ok = draw_batch(w);
 
 	SDL_SetRenderClipRect(w->renderer, NULL);
 	s = SDL_RenderReadPixels(w->renderer, NULL);
-	ok = s && s->w == width && s->h == height &&
+	ok = ok && s && s->w == width && s->h == height &&
 		SDL_ConvertPixels(width, height, s->format, s->pixels, s->pitch, SDL_PIXELFORMAT_RGBA32, rgba, width * 4);
 	SDL_DestroySurface(s);
 	return ok;
@@ -225,7 +287,9 @@ bool win_draw_read(struct win *w, uint8_t *rgba, int32_t width, int32_t height)
 
 void win_draw_end(struct win *w)
 {
-	if (w->drawable)
+	if (w->drawable) {
+		draw_batch(w);
 		SDL_RenderPresent(w->renderer);
+	}
 	w->drawable = false;
 }

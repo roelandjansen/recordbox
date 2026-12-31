@@ -9,6 +9,23 @@ pub(super) const MANY_DB: &str = "Holzhaus__rekordcrate/data/pdb/num_rows/export
 pub(super) const OTHER_DB: &str = "fragmede__rekordbox-pdb/tests/data/bigger-export.pdb";
 pub(super) const ANALYSES: [&str; 2] = ["P016/0000875E/ANLZ0000", "P053/0001D21F/ANLZ0000"];
 
+/// Where the tests export to. What runs before this one left there goes, but for what is less than an hour old.
+pub(super) fn exports() -> PathBuf {
+    static CLEARED: std::sync::Once = std::sync::Once::new();
+    let base = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target").join("export_test");
+    CLEARED.call_once(|| {
+        for old in std::fs::read_dir(&base).into_iter().flatten().flatten() {
+            // Each has the time or the process in its name; `src` stays.
+            let ours = old.file_name().to_string_lossy().rsplit('_').next().is_some_and(|n| n.parse::<u64>().is_ok());
+            let age = old.metadata().ok().filter(|m| m.is_dir()).and_then(|m| m.modified().ok()?.elapsed().ok());
+            if ours && age.is_some_and(|a| a.as_secs() > 3600) {
+                let _ = std::fs::remove_dir_all(old.path());
+            }
+        }
+    });
+    base
+}
+
 pub(super) fn root() -> Option<PathBuf> {
     if let Some(value) = std::env::var_os("PREPDECK_FORMAT_ORACLES") {
         let path = PathBuf::from(value);

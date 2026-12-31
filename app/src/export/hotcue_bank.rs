@@ -253,7 +253,7 @@ pub fn windows(app: &mut App, ctx: &Context) {
             None => ui.put_text(Label::new("Select or load a track to put its hot cues into the slots.").size(11.0).color(DIM)),
         };
         ui.line();
-        egui::Grid::new("bank_slots").num_columns(4).spacing([10.0, 6.0]).striped(true).show(ui, |ui| {
+        crate::c_draw::striped(ui, egui::Grid::new("bank_slots").num_columns(4), egui::vec2(10.0, 6.0), |ui, rows| {
             for i in 0..SLOTS {
                 ui.put_text(Label::new(slot_letter(i).to_string()).strong());
                 match &bank.slots[i] {
@@ -287,7 +287,7 @@ pub fn windows(app: &mut App, ctx: &Context) {
                         changed |= banks.clear_slot(id, i);
                     }
                 });
-                ui.end_row();
+                rows.end(ui);
             }
         });
         ui.line();
