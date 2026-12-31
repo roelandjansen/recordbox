@@ -9,7 +9,6 @@ use crate::app::*;
 use crate::edit_audio::EDIT;
 use crate::edit_model::*;
 use crate::ui_edit::*;
-use eframe::egui;
 use egui::{pos2, Pos2};
 
 const STEP: u32 = 30;

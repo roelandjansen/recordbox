@@ -11,7 +11,6 @@
 use crate::c_dialog::Dialog;
 use crate::app::*;
 use crate::prefs_rb::{Mode, ModeShell};
-use eframe::egui;
 
 /// The mode asked for while something plays: waiting for the answer.
 static PENDING: parking_lot::Mutex<Option<u8>> = parking_lot::Mutex::new(None);

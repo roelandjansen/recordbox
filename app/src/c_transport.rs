@@ -5,7 +5,7 @@ use crate::app::App;
 use crate::c_controls::Area;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::ui_browser::dropdown;
-use eframe::egui::{Rect, Ui};
+use egui::{Rect, Ui};
 
 // The controls.
 const PREVIOUS: u32 = 1;
@@ -105,7 +105,7 @@ mod tests {
     use crate::icons_player as icons;
     use crate::theme::*;
     use crate::ui_player::{icon_button, lighten, press_fired};
-    use eframe::egui::{self, pos2, vec2, Align2, Context, Event, Key, Modifiers, PointerButton, Pos2, RawInput, Sense, ViewportId, ViewportInfo};
+    use egui::{self, pos2, vec2, Align2, Context, Event, Key, Modifiers, PointerButton, Pos2, RawInput, Sense, ViewportId, ViewportInfo};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 

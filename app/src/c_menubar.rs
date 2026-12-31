@@ -2,7 +2,7 @@
 
 use crate::c_controls::Area;
 use crate::c_panel::{show, Pictures, RawPanel};
-use eframe::egui::Ui;
+use egui::Ui;
 
 #[repr(C)]
 struct Title {
@@ -31,7 +31,7 @@ mod tests {
     use super::*;
     use crate::c_button::tests::{missing, shapes};
     use crate::c_menu::{tests as old, Items};
-    use eframe::egui::{self, pos2, vec2, Context, Event, Key, Modifiers, PointerButton, Pos2, RawInput, Rect, ViewportId, ViewportInfo};
+    use egui::{self, pos2, vec2, Context, Event, Key, Modifiers, PointerButton, Pos2, RawInput, Rect, ViewportId, ViewportInfo};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 

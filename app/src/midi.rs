@@ -1492,7 +1492,7 @@ pub struct Hub {
     overlay: Mutex<Vec<(u8, Param, f32, u64)>>,
     seq: AtomicU64,
     tx: crossbeam_channel::Sender<UiEvent>,
-    pub ctx: Mutex<Option<eframe::egui::Context>>,
+    pub ctx: Mutex<Option<egui::Context>>,
     /// Where the user's mappings are kept: `<data folder>/MidiMappings`.
     pub user_dir: PathBuf,
     pub factory_dir: PathBuf,

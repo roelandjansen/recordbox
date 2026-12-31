@@ -1,7 +1,6 @@
 //! The texts of Preferences as egui drew them before c/ui/label.c did: what the test of c_text.rs compares with.
 
 use crate::prefs_font::{pref, pref_bold, Just};
-use eframe::egui;
 use egui::{pos2, Color32, Rect};
 
 /// Text laid out at JUCE height `h`; lines are `h` apart, and the top of the galley is the

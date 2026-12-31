@@ -3,7 +3,7 @@
 
 use crate::c_controls::Area;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
-use eframe::egui::{Color32, Rect, TextureId, Ui};
+use egui::{Color32, Rect, TextureId, Ui};
 
 #[cfg(test)]
 mod old;
@@ -161,7 +161,7 @@ pub fn rows(ui: &Ui, r: Rect, first: u32, rows: &[Row]) -> Controls {
 mod tests {
     use super::*;
     use crate::c_deck_side::tests::compare_in;
-    use eframe::egui::{vec2, Vec2};
+    use egui::{vec2, Vec2};
     use rand::rngs::StdRng;
     use rand::Rng;
     use std::collections::BTreeSet;

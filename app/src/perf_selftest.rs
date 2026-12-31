@@ -5,7 +5,6 @@
 //! 1512 pt screenshot window.
 
 use crate::app::*;
-use eframe::egui;
 use egui::pos2;
 
 impl App {

@@ -3,7 +3,7 @@
 use crate::app::{App, SideMode, View};
 use crate::c_controls::Area;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
-use eframe::egui::{Rect, TextureId, Ui};
+use egui::{Rect, TextureId, Ui};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]
@@ -192,7 +192,7 @@ mod tests {
     use crate::c_button::tests::{missing, shapes};
     use crate::theme::*;
     use crate::ui_feel::{hl, hover};
-    use eframe::egui::{self, pos2, vec2, Color32, Context, Event, Modifiers, Painter, PointerButton, Pos2, RawInput, Sense, Stroke, ViewportId, ViewportInfo};
+    use egui::{self, pos2, vec2, Color32, Context, Event, Modifiers, Painter, PointerButton, Pos2, RawInput, Sense, Stroke, ViewportId, ViewportInfo};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 

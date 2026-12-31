@@ -1,4 +1,4 @@
-//! The app in windows of SDL 3 (c/ui/window.h) instead of eframe's: egui still works out the picture.
+//! The app's windows, of SDL 3 (c/ui/window.h): egui still works out the picture.
 //!
 //! The windows are where they were at the last time, on a Wayland desktop as well, see c/ui/window.c.
 
@@ -6,11 +6,10 @@ use std::cell::RefCell;
 use std::ffi::{c_char, CStr, CString};
 use std::path::PathBuf;
 use std::ptr::null;
-use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use eframe::egui::{self, epaint, Event, ImeEvent, Key, Modifiers, OutputCommand, PointerButton, ViewportCommand, ViewportId, ViewportIdMap, ViewportInfo};
+use egui::{self, epaint, Event, ImeEvent, Key, Modifiers, OutputCommand, PointerButton, ViewportCommand, ViewportId, ViewportIdMap, ViewportInfo};
 use parking_lot::Mutex;
 
 use crate::Gui;
@@ -128,14 +127,6 @@ fn c_string(s: &str) -> CString {
 }
 
 // ------------------------------------------------------------------ for the rest of the app
-
-static RUNNING: AtomicBool = AtomicBool::new(false);
-
-/// The app has SDL's windows. The clipboard is then SDL's too: to ask for our own text in another way would wait for
-/// an answer from ourselves.
-pub fn running() -> bool {
-    RUNNING.load(Relaxed)
-}
 
 /// The text of the clipboard; None if there is none. For the main thread.
 pub fn paste() -> Option<String> {
@@ -438,7 +429,7 @@ fn number(id: egui::TextureId) -> u64 {
     }
 }
 
-/// A part of the window in whole pixels, rounded as eframe does.
+/// A part of the window in whole pixels.
 fn pixels(r: egui::Rect, scale: f32) -> Area {
     let at = |v: f32| (v * scale).round().clamp(-1.0e6, 1.0e6) as i32;
     let (x, y) = (at(r.min.x).max(0), at(r.min.y).max(0));
@@ -465,7 +456,7 @@ fn cursor(icon: egui::CursorIcon) -> u32 {
     }
 }
 
-/// As eframe does: Ctrl with X, C and V are events of their own, and a key that gives no Latin character counts as the one
+/// Ctrl with X, C and V are events of their own, and a key that gives no Latin character counts as the one
 /// at its place.
 fn key(events: &mut Vec<Event>, text: &str, physical: &str, pressed: bool, modifiers: Modifiers) {
     let physical_key = Key::from_name(physical);
@@ -548,7 +539,6 @@ pub fn run(plain: bool, app: impl FnOnce(&egui::Context) -> Gui) -> Result<(), S
     if !unsafe { win_start(places.as_ref().map_or(null(), |p| p.as_ptr())) } {
         return Err(error());
     }
-    RUNNING.store(true, Relaxed);
 
     let shared = std::rc::Rc::new(RefCell::new(Shared { windows: vec![], freed: vec![], start: Instant::now(), cursor: None }));
     let builder = egui::ViewportBuilder::default().with_title("recordbox").with_inner_size(crate::WINDOW).with_min_inner_size(crate::WINDOW_MIN);
@@ -641,7 +631,6 @@ pub fn run(plain: bool, app: impl FnOnce(&egui::Context) -> Gui) -> Result<(), S
     shared.borrow_mut().windows.clear();
     // SAFETY: closes the windows, none of which is used after this.
     unsafe { win_stop() };
-    RUNNING.store(false, Relaxed);
     Ok(())
 }
 

@@ -4,7 +4,7 @@
 use super::{Analysis, Kind, State, TrackRow};
 use crate::c_text::Texts;
 use crate::theme::*;
-use eframe::egui::{pos2, vec2, Align2, Color32, FontId, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, Ui};
+use egui::{pos2, vec2, Align2, Color32, FontId, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, Ui};
 
 fn attribute_icon(p: &Painter, o: Pos2, k: f32, col: Color32) {
     let at = |x: f32, y: f32| o + vec2(x * k, y * k);

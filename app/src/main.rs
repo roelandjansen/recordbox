@@ -1,6 +1,5 @@
 //! Recordbox: local DJ library, track analysis, set preparation and Pioneer-compatible USB export.
 
-use eframe::egui;
 mod analysis;
 mod app;
 mod app_hooks;
@@ -244,7 +243,6 @@ mod ui_player2;
 mod xmlexport;
 mod vocal_rb;
 mod wave_drag;
-#[cfg(feature = "sdl")]
 mod windows;
 mod vocal_rb_mp3;
 mod vocal_rb_net;
@@ -279,7 +277,7 @@ impl Gui {
                 0 => raw.events.push(egui::Event::Cut),
                 1 => raw.events.push(egui::Event::Copy),
                 2 => {
-                    if let Some(t) = clipboard_text() {
+                    if let Some(t) = windows::paste() {
                         raw.events.push(egui::Event::Paste(t));
                     }
                 }
@@ -670,31 +668,6 @@ impl Gui {
     }
 }
 
-/// The same with eframe's window.
-struct Framed(Gui);
-
-impl eframe::App for Framed {
-    fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
-        self.0.raw_input(ctx, raw);
-    }
-
-    fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
-        self.0.update(ctx, frame.info().cpu_usage);
-    }
-
-    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
-        self.0.on_exit();
-    }
-}
-
-fn clipboard_text() -> Option<String> {
-    #[cfg(feature = "sdl")]
-    if windows::running() {
-        return windows::paste();
-    }
-    arboard::Clipboard::new().ok()?.get_text().ok()
-}
-
 fn bench_on() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| std::env::var("PREPDECK_BENCH").is_ok())
@@ -889,49 +862,15 @@ fn shortcuts(app: &mut App, ctx: &egui::Context) {
     }
 }
 
-fn main() -> eframe::Result<()> {
+fn main() {
     let args: Vec<String> = std::env::args().collect();
     if midi::cli(&args) {
-        return Ok(());
+        return;
     }
     let screenshot = args.iter().position(|a| a == "--screenshot").and_then(|i| args.get(i + 1).cloned());
     let shot_mode = screenshot.is_some();
-    // SDL's windows, but for PREPDECK_WINDOW=winit, to compare the two.
-    #[cfg(feature = "sdl")]
-    if std::env::var("PREPDECK_WINDOW").map_or(true, |v| v != "winit") {
-        let run = windows::run(shot_mode, |ctx| Gui { app: App::new(ctx, screenshot.clone()) });
-        if let Err(e) = run {
-            eprintln!("recordbox: no window: {e}");
-            std::process::exit(1);
-        }
-        return Ok(());
+    if let Err(e) = windows::run(shot_mode, |ctx| Gui { app: App::new(ctx, screenshot) }) {
+        eprintln!("recordbox: no window: {e}");
+        std::process::exit(1);
     }
-    let mut viewport = egui::ViewportBuilder::default().with_title("recordbox").with_inner_size(WINDOW).with_min_inner_size(WINDOW_MIN);
-    // The recordbox mark as the window icon.
-    if let Some(icon) = brand::app_icon(desktop::dark()) {
-        viewport = viewport.with_icon(std::sync::Arc::new(icon));
-    }
-    if shot_mode {
-        viewport = viewport.with_active(false);
-        // PREPDECK_SHOT_FULL=1: no title bar, so the window gets rekordbox's full 921 pt of
-        // content even on a screen too short for 921 pt plus a title bar (pixel comparisons).
-        if std::env::var("PREPDECK_SHOT_FULL").is_ok() {
-            viewport = viewport.with_decorations(false);
-        }
-    }
-    let mut options = eframe::NativeOptions { viewport, ..Default::default() };
-    if shot_mode {
-        options.event_loop_builder = Some(Box::new(|b| {
-            let _ = b;
-        }));
-        options.run_and_return = false;
-    }
-    let t0 = std::time::Instant::now();
-    eframe::run_native("recordbox", options, Box::new(move |cc| {
-        let app = App::new(&cc.egui_ctx, screenshot);
-        if bench_on() {
-            eprintln!("bench: ready to draw {:.0} ms after launch", t0.elapsed().as_secs_f32() * 1000.0);
-        }
-        Ok(Box::new(Framed(Gui { app })))
-    }))
 }

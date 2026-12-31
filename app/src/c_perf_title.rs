@@ -6,7 +6,7 @@ use crate::c_controls::Area;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::c_title::{RawText, RawTitle, Title};
 use crate::ui_perf_layouts::Dk;
-use eframe::egui::{Rect, Ui};
+use egui::{Rect, Ui};
 
 // The controls.
 const ARTWORK: u32 = 1;
@@ -162,7 +162,7 @@ mod tests {
     use crate::ui_feel::{hl, hl_if};
     use crate::ui_perf_layouts::{arial, arial_b};
     use crate::ui_player::{draw_note_icon, fit_rect, lighten, split_time};
-    use eframe::egui::{self, pos2, vec2, Align2, Pos2, Sense, Stroke, Vec2};
+    use egui::{self, pos2, vec2, Align2, Pos2, Sense, Stroke, Vec2};
     use rand::rngs::StdRng;
     use rand::Rng;
 

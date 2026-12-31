@@ -6,7 +6,7 @@ use crate::c_controls::Area;
 use crate::c_field::TextField;
 use crate::c_panel::{show_in, Pictures, RawPanel};
 use crate::theme::{gy, label_color, WHITE};
-use eframe::egui::{pos2, Color32, FontId, Rect, Ui};
+use egui::{pos2, Color32, FontId, Rect, Ui};
 
 const COLORS: usize = 9;
 
@@ -135,7 +135,7 @@ mod tests {
     use crate::c_button::tests::{missing, shapes};
     use crate::c_text::Texts;
     use crate::theme::*;
-    use eframe::egui::{self, vec2, Align2, Context, Event, Key, Modifiers, PointerButton, Pos2, RawInput, Sense, Stroke, ViewportId, ViewportInfo};
+    use egui::{self, vec2, Align2, Context, Event, Key, Modifiers, PointerButton, Pos2, RawInput, Sense, Stroke, ViewportId, ViewportInfo};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 

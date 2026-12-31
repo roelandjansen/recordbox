@@ -98,7 +98,7 @@ pub fn load_selected_here(app: &mut App) {
 /// Advanced > Browse > "Display the menu when long-pressing a track for 1 second." A track row
 /// held for a second without moving opens its menu, as a right-click would (the click is
 /// given to egui at the start of the next frame by `raw_input`).
-pub fn long_press_menu(app: &mut App, ui: &eframe::egui::Ui, resp: &eframe::egui::Response, _id: i64, _row: usize) {
+pub fn long_press_menu(app: &mut App, ui: &egui::Ui, resp: &egui::Response, _id: i64, _row: usize) {
     if !app.prefs.rb.long_press_menu || !resp.is_pointer_button_down_on() || resp.dragged() {
         return;
     }
@@ -117,8 +117,8 @@ pub fn long_press_menu(app: &mut App, ui: &eframe::egui::Ui, resp: &eframe::egui
 }
 
 /// Before a frame: input that features ask for (the long press's right-click).
-pub fn raw_input(app: &mut App, raw: &mut eframe::egui::RawInput) {
-    use eframe::egui::{Event, PointerButton};
+pub fn raw_input(app: &mut App, raw: &mut egui::RawInput) {
+    use egui::{Event, PointerButton};
     if let Some(pos) = app.wiring.long_press.take() {
         let m = raw.modifiers;
         raw.events.push(Event::PointerButton { pos, button: PointerButton::Primary, pressed: false, modifiers: m });

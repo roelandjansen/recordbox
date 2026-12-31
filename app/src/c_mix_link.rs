@@ -8,7 +8,7 @@ use crate::model::CueKind;
 use crate::mpl::{self, MODE_IN, MODE_OUT};
 use crate::theme::{hex, hotcue_color};
 use crate::ui_mpl::lane_wave;
-use eframe::egui::{pos2, Color32, Rect, Ui};
+use egui::{pos2, Color32, Rect, Ui};
 
 #[cfg(test)]
 mod old;
@@ -394,7 +394,7 @@ fn show_lane(app: &mut App, ui: &Ui, r: Rect, d: usize, scale: f64, small: bool)
 mod tests {
     use super::*;
     use crate::c_deck_side::tests::compare;
-    use eframe::egui::vec2;
+    use egui::vec2;
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
     use std::collections::BTreeSet;

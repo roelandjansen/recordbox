@@ -4,7 +4,7 @@ use crate::c_controls::{area, with_mesh, Area, Paint, Point};
 use crate::c_panel::{rect, show_in, Controls, Pictures, RawPanel};
 use crate::prefs_rb as rb;
 use crate::theme::is_light;
-use eframe::egui::{vec2, Color32, Id, Painter, Pos2, Rect, Response, Shape, Ui, Vec2};
+use egui::{vec2, Color32, Id, Painter, Pos2, Rect, Response, Shape, Ui, Vec2};
 
 /// struct fx_text.
 #[repr(C)]
@@ -298,7 +298,7 @@ mod tests {
     use crate::theme::*;
     use crate::ui_feel::{hl, hl_if, hover_if, press_if, sel_amt};
     use crate::ui_kit::{inter, inter_bold, paint_button_t, PBLUE};
-    use eframe::egui::{pos2, Align2, Sense, Stroke, StrokeKind};
+    use egui::{pos2, Align2, Sense, Stroke, StrokeKind};
     use rand::Rng;
 
     fn stroke(w: f32, c: Color32) -> Stroke {
@@ -620,7 +620,7 @@ mod tests {
         let mut pts = vec![pos2(x0, y1)];
         pts.extend((0..=24).map(|i| i as f32 / 24.0).map(|t| pos2(x0 + t * 24.0, y1 - (f(t) * 15.0).max(if kind == 0 { 1.5 } else { 0.0 }))));
         pts.push(pos2(x0 + 24.0, y1));
-        let mut m = eframe::egui::Mesh::default();
+        let mut m = egui::Mesh::default();
         pts.iter().for_each(|q| m.colored_vertex(*q, WHITE.c()));
         (1..pts.len() as u32 - 1).for_each(|i| m.add_triangle(pts.len() as u32 - 1, i - 1, i));
         p.add(Shape::mesh(m));

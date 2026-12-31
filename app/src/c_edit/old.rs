@@ -5,7 +5,7 @@ use super::*;
 use crate::c_text::Texts;
 use crate::theme::*;
 use crate::ui_kit::{self as kit, Bars};
-use eframe::egui::{vec2, Align2, Painter, Response, Sense, Shape, Stroke, StrokeKind};
+use egui::{vec2, Align2, Painter, Response, Sense, Shape, Stroke, StrokeKind};
 
 const ICON: Color32 = hex(0x969696);
 const ICON_OVER: Color32 = hex(0xAFAFAF);

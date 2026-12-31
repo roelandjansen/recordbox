@@ -16,7 +16,6 @@
 use crate::c_bar::Bars;
 use crate::c_menu::Items;
 use crate::app::*;
-use eframe::egui;
 use std::path::PathBuf;
 
 pub fn setting_key(id: i64) -> String {

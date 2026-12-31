@@ -20,7 +20,6 @@ use crate::app::*;
 use crate::model::*;
 use crate::theme::*;
 use crate::ui_browser::{tree_row, TreeIcon};
-use eframe::egui;
 use egui::{Context, Ui};
 use serde::{Deserialize, Serialize};
 

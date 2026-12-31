@@ -12,7 +12,7 @@ use crate::c_tip::Tips;
 use crate::theme::WHITE;
 use crate::ui_browser::dropdown;
 use crate::ui_player2::grid_repeat;
-use eframe::egui::{pos2, vec2, Align, FontId, Key, Rect, Response, Ui};
+use egui::{pos2, vec2, Align, FontId, Key, Rect, Response, Ui};
 
 #[cfg(test)]
 #[path = "old_grid.rs"]
@@ -223,7 +223,7 @@ pub fn show(app: &mut App, ui: &mut Ui, r: Rect) {
 mod tests {
     use super::*;
     use crate::c_button::tests::{missing, shapes};
-    use eframe::egui::{self, Context, Event, Modifiers, PointerButton, Pos2, RawInput, ViewportId, ViewportInfo};
+    use egui::{self, Context, Event, Modifiers, PointerButton, Pos2, RawInput, ViewportId, ViewportInfo};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 

@@ -8,7 +8,6 @@ use crate::c_label::{Label, Labels};
 use crate::c_field::{NumberField, TextField};
 use crate::c_tip::Tips;
 use crate::c_menu::Items;
-use eframe::egui;
 use crate::app::*;
 use crate::model::*;
 use crate::smart::*;

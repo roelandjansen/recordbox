@@ -5,7 +5,7 @@
 use crate::app::*;
 use crate::sampler::{self, PADS};
 use crate::sequencer::PATTERNS;
-use eframe::egui::Color32;
+use egui::Color32;
 
 /// rekordbox's pad colour table (index = colour code, 1..62 are colours), as its static
 /// initialiser fills it (`__GLOBAL__sub_I_SamplerControlPanel.cpp` 0x100b1d124, 65

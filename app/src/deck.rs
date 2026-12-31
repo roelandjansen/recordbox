@@ -12,7 +12,6 @@
 
 use crate::app::*;
 use crate::model::*;
-use eframe::egui;
 use serde::{Deserialize, Serialize};
 
 // ---------------------------------------------------------------------- constants (traced)

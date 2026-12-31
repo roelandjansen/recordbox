@@ -5,7 +5,7 @@ use crate::c_strip::{MENU, QUANTIZE};
 use crate::c_text::Texts;
 use crate::theme::*;
 use crate::ui_player::{button, icon_button, lighten, seg_button};
-use eframe::egui::{self, pos2, vec2, Align2, Color32, FontId, Painter, Pos2, Rect, Response, Sense, Shape, Stroke, Ui};
+use egui::{self, pos2, vec2, Align2, Color32, FontId, Painter, Pos2, Rect, Response, Sense, Shape, Stroke, Ui};
 
 /// Icons of the GRID panel, drawn after the original skin's 30 × 30 pt buttons
 /// (Grid_Export_Button_*): `m` maps a point of that 30 pt square into the button.

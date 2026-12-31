@@ -8,7 +8,7 @@ use crate::c_text::Texts;
 use crate::c_tip::Tips;
 use crate::ui_feel::{hl, hl_if, hot_col, knob_dy, knob_shown, press};
 use crate::ui_player::{lighten, press_fired};
-use eframe::egui::{vec2, Align2, Color32, Pos2, Response, Sense, Shape, Stroke, StrokeKind};
+use egui::{vec2, Align2, Color32, Pos2, Response, Sense, Shape, Stroke, StrokeKind};
 
 /// rekordbox lays the FX panel out in design units, 1280 across (`EffectPanelLayout`,
 /// `SimpleMultiFxUnitLayout`, `SimpleSingleFxUnitLayout`, `SimpleReleaseFxLayout`,

@@ -7,7 +7,7 @@ use crate::c_panel::{show_in, Pictures, RawPanel};
 use crate::model::CueKind;
 use crate::theme::hotcue_color;
 use crate::ui_perf_layouts as lay;
-use eframe::egui::{pos2, Color32, Rect, Ui};
+use egui::{pos2, Color32, Rect, Ui};
 
 #[cfg(test)]
 mod old;
@@ -178,7 +178,7 @@ fn show_columns(ui: &Ui, r: Rect, decks: &[RawDeck]) {
 mod tests {
     use super::*;
     use crate::c_deck_side::tests::compare;
-    use eframe::egui::vec2;
+    use egui::vec2;
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 

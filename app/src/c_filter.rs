@@ -3,7 +3,7 @@
 use crate::c_controls::Area;
 use crate::c_panel::{show_in, Pictures, RawPanel};
 use crate::c_react;
-use eframe::egui::{vec2, Color32, Sense, Ui};
+use egui::{vec2, Color32, Sense, Ui};
 
 const COLORS: usize = 8;
 

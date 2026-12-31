@@ -10,7 +10,7 @@ use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::sampler::SAMPLER;
 use crate::ui_padfx::{self, NAMES};
 use crate::ui_perf_layouts::Dk;
-use eframe::egui::{Color32, Id, Rect, Ui};
+use egui::{Color32, Id, Rect, Ui};
 
 const PADS: usize = 8;
 
@@ -307,7 +307,7 @@ mod tests {
     use crate::theme::*;
     use crate::ui_feel::{hl, hl_if};
     use crate::ui_player::{lighten, press_fired};
-    use eframe::egui::{self, pos2, vec2, Align2, FontId, Sense, Stroke, Vec2};
+    use egui::{self, pos2, vec2, Align2, FontId, Sense, Stroke, Vec2};
     use rand::rngs::StdRng;
     use rand::Rng;
 

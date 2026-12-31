@@ -10,7 +10,7 @@ use crate::theme::{rb, OFF};
 use crate::traffic::target_label;
 use crate::ui_browser::{dropdown, view_title};
 use crate::ui_browser_ext::{path_menu, set_right_panel};
-use eframe::egui::{self, pos2, Rect, Ui};
+use egui::{self, pos2, Rect, Ui};
 
 #[cfg(test)]
 mod old;
@@ -226,7 +226,7 @@ fn palette(app: &mut App, ui: &mut Ui, y: f32) {
 mod tests {
     use super::*;
     use crate::c_deck_side::tests::compare_in;
-    use eframe::egui::{vec2, Vec2};
+    use egui::{vec2, Vec2};
     use rand::rngs::StdRng;
     use rand::Rng;
     use std::collections::BTreeSet;

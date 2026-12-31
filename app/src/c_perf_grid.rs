@@ -9,7 +9,7 @@ use crate::deck::{again_db, again_pos};
 use crate::ui_browser::dropdown;
 use crate::ui_perf_layouts::Dk;
 use crate::ui_player2::grid_repeat;
-use eframe::egui::{pos2, Rect, Ui};
+use egui::{pos2, Rect, Ui};
 
 // The controls.
 const FIRST_BAR: u32 = 1;

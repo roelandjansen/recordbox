@@ -41,7 +41,6 @@ use crate::app::*;
 use crate::model::*;
 use crate::theme::*;
 use crate::ui_kit as kit;
-use eframe::egui;
 use egui::{pos2, vec2, Rect, Sense};
 use std::collections::{BTreeSet, HashMap};
 

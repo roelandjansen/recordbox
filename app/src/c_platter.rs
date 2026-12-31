@@ -5,7 +5,7 @@ use crate::app::App;
 use crate::c_controls::{Area, Point};
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::ui_perf_layouts::Dk;
-use eframe::egui::{self, vec2, Color32, Pos2, Rect, Response, Ui};
+use egui::{self, vec2, Color32, Pos2, Rect, Response, Ui};
 
 // The controls of the box.
 const LOOP_SIZE: u32 = 1;
@@ -262,7 +262,7 @@ mod tests {
     use crate::ui_feel::{hl, hl_if};
     use crate::ui_perf_layouts::arial_b;
     use crate::ui_player::{lighten, press_fired};
-    use eframe::egui::{pos2, Align2, Sense, Stroke};
+    use egui::{pos2, Align2, Sense, Stroke};
     use rand::rngs::StdRng;
     use rand::Rng;
 

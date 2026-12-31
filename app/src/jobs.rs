@@ -1,6 +1,5 @@
 //! Background work: analysis workers, file import, player loading and device export.
 
-use eframe::egui;
 use crate::analysis::{AnalysisResult, AnalysisSettings};
 use crate::audio::Decoded;
 use crate::model::Track;

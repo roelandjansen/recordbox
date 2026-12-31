@@ -16,7 +16,7 @@ use crate::theme::*;
 use crate::ui_browser::dropdown;
 use crate::ui_feel as feel;
 use crate::ui_fx::{release, FxUi, Snap};
-use eframe::egui::{self, pos2, Rect, Ui};
+use egui::{self, pos2, Rect, Ui};
 
 #[cfg(test)]
 mod old;
@@ -768,7 +768,7 @@ fn mfx_sample_button(app: &mut App, ui: &mut Ui, i: usize, slot: usize, enabled:
 mod tests {
     use super::*;
     use crate::c_deck_side::tests::compare;
-    use eframe::egui::{vec2, Vec2};
+    use egui::{vec2, Vec2};
     use rand::rngs::StdRng;
     use rand::seq::SliceRandom;
     use rand::Rng;

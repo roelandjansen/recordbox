@@ -4,7 +4,7 @@
 use crate::app::App;
 use crate::c_controls::Area;
 use crate::c_panel::{show_in, Pictures, RawPanel};
-use eframe::egui::{Color32, Rect, TextureId, Ui, Vec2};
+use egui::{Color32, Rect, TextureId, Ui, Vec2};
 
 // The controls.
 const ZOOM_IN: u32 = 1;
@@ -130,7 +130,7 @@ pub(crate) mod tests {
     use crate::c_text::Texts;
     use crate::theme::*;
     use crate::ui_player::{button, draw_note_icon, fit_rect, icon_button, split_time, sx, HDR_GREY};
-    use eframe::egui::{self, pos2, vec2, Align2, Context, Event, FontId, Key, Modifiers, PointerButton, Pos2, RawInput, Sense, ViewportId, ViewportInfo};
+    use egui::{self, pos2, vec2, Align2, Context, Event, FontId, Key, Modifiers, PointerButton, Pos2, RawInput, Sense, ViewportId, ViewportInfo};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 

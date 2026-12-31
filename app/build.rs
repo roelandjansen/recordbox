@@ -30,7 +30,8 @@ fn main() {
     // Sizes and places of the fields, for the test of c_api.rs.
     compiler(&c).file(c.join("tests/layout.c")).compile("crecordbox_layout");
 
-    if std::env::var_os("CARGO_FEATURE_SDL").is_some() {
+    // The tool c/tests/rustref has no windows.
+    if std::env::var("CARGO_PKG_NAME").is_ok_and(|n| n == "recordbox") {
         windows(&c, makefile.lines().find_map(|l| l.strip_prefix("UI_SRC = ")).expect("no UI_SRC in c/Makefile"));
     }
 
@@ -94,8 +95,7 @@ fn windows(c: &Path, sources: &str) {
     if !out.status.success() {
         stop("SDL 3 was not found. It opens the program's windows. Do one of these and build again:\n\
               - install its development package, if your system has one (Ubuntu 26.04: libsdl3-dev)\n\
-              - run c/ui/get_sdl.sh, once: it builds SDL into c/sdl in a few minutes, see README.md\n\
-              - build without SDL, with the older windows: cargo build --release --no-default-features");
+              - run c/ui/get_sdl.sh, once: it builds SDL into c/sdl in a few minutes, see README.md");
     }
     let flags = String::from_utf8(out.stdout).unwrap();
 

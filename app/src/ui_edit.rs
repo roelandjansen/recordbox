@@ -12,7 +12,6 @@ use crate::edit_model::*;
 use crate::edit_project::{self as proj, ProjectData, SongRef};
 use crate::edit_render as render;
 use crate::model::*;
-use eframe::egui;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

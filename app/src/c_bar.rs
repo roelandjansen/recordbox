@@ -3,7 +3,7 @@
 use crate::c_controls::{area, with_mesh, Area, Paint, Point};
 use crate::c_react;
 use crate::c_text::{Line, Texts};
-use eframe::egui::{self, vec2, Color32, Response, Sense, TextStyle, Ui, Vec2, Widget, WidgetInfo, WidgetType};
+use egui::{self, vec2, Color32, Response, Sense, TextStyle, Ui, Vec2, Widget, WidgetInfo, WidgetType};
 
 extern "C" {
     fn bar_draw(p: *const Paint, r: Area, done: f32, back: Color32, fill: Color32);

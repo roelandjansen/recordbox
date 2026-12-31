@@ -17,7 +17,6 @@ use crate::keycmd_data::CMDS;
 use crate::model::*;
 use crate::prefs_rb::Mode;
 use crate::ui_prefs_keys::{self as keys, Row};
-use eframe::egui;
 use std::sync::Arc;
 
 /// What a command does. `unit` (the deck, channel or FX unit of the row) is passed beside it.

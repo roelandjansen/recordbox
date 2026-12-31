@@ -3,7 +3,7 @@
 use crate::c_controls::{area, with_mesh, Area, Paint, Point};
 use crate::c_panel::{rect, show_in, Controls, Pictures, RawPanel};
 use crate::theme::is_light;
-use eframe::egui::{Painter, Pos2, Rect, Shape, Ui, Vec2};
+use egui::{Painter, Pos2, Rect, Shape, Ui, Vec2};
 
 /// struct fx_text.
 #[repr(C)]
@@ -174,7 +174,7 @@ mod tests {
     use crate::c_text::Texts;
     use crate::theme::*;
     use crate::ui_feel::{face_if, hover_fill};
-    use eframe::egui::{pos2, vec2, Align2, Sense, Shape, Stroke};
+    use egui::{pos2, vec2, Align2, Sense, Shape, Stroke};
     use rand::Rng;
 
     fn sense(on: bool) -> Sense {

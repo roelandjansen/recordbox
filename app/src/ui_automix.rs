@@ -29,7 +29,6 @@ use crate::automix::{Ask, State};
 use crate::theme::*;
 
 use crate::ui_kit as kit;
-use eframe::egui;
 use egui::{pos2, Rect, Ui};
 
 /// Where the pane's controls were last drawn (the scripted run aims at these).

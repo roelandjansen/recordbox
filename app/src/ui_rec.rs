@@ -19,7 +19,6 @@ use crate::c_text::{Keep, Line, Texts};
 use crate::recorder::{self as rec, CueHead, CueTrack, Recorded, TagInfo};
 use crate::theme::*;
 use crate::ui_kit::{self as kit, btn, card, inter, inter_bold, radio, separator, toggle};
-use eframe::egui;
 use egui::{pos2, vec2, Align2, Color32, Pos2, Rect, Sense, Ui};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;

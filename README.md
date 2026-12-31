@@ -64,18 +64,7 @@ that than the C compiler. The `make` in `c/` is for the command-line tool and th
 
 The windows come back at the place and size that they had, also on a Wayland desktop: the program uses X11 whenever
 there is one, there that is XWayland, as only X11 lets a program place its windows. The places are in `windows.txt` in the library
-folder. Two settings of the environment:
-
-| Setting | Does |
-|---|---|
-| `PREPDECK_WINDOW=winit` | the older windows, of eframe, for comparing |
-| `PREPDECK_WAYLAND=1` | Wayland itself; sizes are kept, places are not |
-
-This builds the program without SDL, with the older windows only:
-
-```bash
-cargo run --release --no-default-features
-```
+folder. With `PREPDECK_WAYLAND=1` in the environment it uses Wayland itself; sizes are then kept, places are not.
 
 ### Used at run time when present
 

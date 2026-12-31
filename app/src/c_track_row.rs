@@ -8,7 +8,7 @@ use crate::model::Track;
 use crate::theme::label_color;
 use crate::ui_browser::list_font;
 use crate::ui_library_ext::col_text;
-use eframe::egui::{Color32, Pos2, Rect, TextureId, Ui};
+use egui::{Color32, Pos2, Rect, TextureId, Ui};
 
 #[cfg(test)]
 mod old;
@@ -336,7 +336,7 @@ mod tests {
     use super::*;
     use crate::c_deck_side::tests::compare_in;
     use crate::theme::{BG1, BG2, ROW_SEL};
-    use eframe::egui::{pos2, vec2, Vec2};
+    use egui::{pos2, vec2, Vec2};
     use rand::rngs::StdRng;
     use rand::Rng;
 

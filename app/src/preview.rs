@@ -131,7 +131,7 @@ impl Preview {
 
     /// Play `track` from `frac` (0–1) of its length. The file is decoded on its own thread the
     /// first time; a click in the track already previewing only moves the position ("Skip").
-    pub fn play(&mut self, track: i64, path: &str, frac: f64, gain: f32, device: Option<&str>, ctx: &eframe::egui::Context) {
+    pub fn play(&mut self, track: i64, path: &str, frac: f64, gain: f32, device: Option<&str>, ctx: &egui::Context) {
         self.ensure_stream(device);
         let mut st = self.state.lock();
         st.error = None;

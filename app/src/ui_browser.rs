@@ -4,7 +4,6 @@ use crate::c_label::{Label, Labels};
 use crate::c_button::{Button, Buttons};
 use crate::c_field::TextField;
 use crate::c_tip::Tips;
-use eframe::egui;
 use crate::c_menu::{Items, RightMenu};
 use crate::app::*;
 pub(crate) use crate::c_tree::{collection_row, tree_row, TreeIcon};

@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::c_text::Texts;
-use eframe::egui::{pos2, Align2, Color32, FontId, Painter, Pos2, Stroke};
+use egui::{pos2, Align2, Color32, FontId, Painter, Pos2, Stroke};
 
 const W: f32 = 640.0;
 const TAB_H: f32 = 30.0;

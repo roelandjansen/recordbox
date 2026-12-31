@@ -109,7 +109,7 @@ fn a1_a_panic_in_the_export_thread_is_reported_as_a_failure() {
     assert!(e.contains("internal error") && e.contains("row does not fit"), "{e}");
     assert_eq!(run_guarded(|| Ok("fine".into())).unwrap(), "fine");
     // Through the job: the window receives Finished(Err) instead of waiting for ever.
-    let job = crate::jobs::spawn_export(ExportRequest { root: PathBuf::from("/nonexistent/recordbox-test-device"), ..Default::default() }, eframe::egui::Context::default());
+    let job = crate::jobs::spawn_export(ExportRequest { root: PathBuf::from("/nonexistent/recordbox-test-device"), ..Default::default() }, egui::Context::default());
     let mut finished = None;
     while let Ok(p) = job.rx.recv_timeout(std::time::Duration::from_secs(20)) {
         if let Progress::Finished(r) = p {

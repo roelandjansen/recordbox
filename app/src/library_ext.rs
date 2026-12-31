@@ -299,7 +299,7 @@ pub struct LibExt {
     /// bright then and muted otherwise, as in rekordbox.
     pub tree_focus: bool,
     /// Colour chooser open for a track at a screen position.
-    pub color_pick: Option<(i64, eframe::egui::Pos2, f64)>,
+    pub color_pick: Option<(i64, egui::Pos2, f64)>,
     pub preview: crate::preview::Preview,
     pub filter: TrackFilter,
     /// Stored playlist position (1-based) of each row of `App::list`.
@@ -352,7 +352,7 @@ pub struct LibExt {
 
 impl LibExt {
     /// The keys are for a field; also for that of a cell which opens just now.
-    pub fn typing(&self, ctx: &eframe::egui::Context) -> bool {
+    pub fn typing(&self, ctx: &egui::Context) -> bool {
         ctx.wants_keyboard_input() || self.edit.as_ref().is_some_and(|e| !e.focused)
     }
 }
@@ -1554,7 +1554,7 @@ pub fn shot_view(app: &mut App, name: &str) {
         "colorpick" => {
             app.rebuild_list();
             if let Some(id) = app.list.get(2).copied() {
-                app.ext.color_pick = Some((id, eframe::egui::pos2(420.0, 420.0), 0.0));
+                app.ext.color_pick = Some((id, egui::pos2(420.0, 420.0), 0.0));
             }
         }
         "preview" => {

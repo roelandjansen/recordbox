@@ -28,7 +28,6 @@ use crate::app::App;
 use crate::c_text::Texts;
 use crate::motion::{self, Kind};
 use crate::theme::Tc;
-use eframe::egui;
 use egui::{pos2, vec2, Color32, CursorIcon, Id, Pos2, Rect, Response, Stroke, Ui};
 use std::cell::RefCell;
 

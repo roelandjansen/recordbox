@@ -5,7 +5,7 @@ use crate::c_controls::{area, Area, Point, RawMesh};
 use crate::c_react;
 use crate::c_text::RawText;
 use crate::c_tip::Tips;
-use eframe::egui::{self, epaint, pos2, Color32, Id, Rect, Response, Sense, TextureId, Ui};
+use egui::{self, epaint, pos2, Color32, Id, Rect, Response, Sense, TextureId, Ui};
 use std::ffi::c_void;
 
 const PARTS: usize = 192;

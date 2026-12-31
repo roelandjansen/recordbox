@@ -12,7 +12,6 @@ use crate::c_draw::Draw;
 use crate::theme::*;
 use crate::ui_perf_layouts as lay;
 
-use eframe::egui;
 use egui::{pos2, vec2, Rect, Ui};
 #[cfg(test)]
 use egui::{Color32, Pos2, Sense};

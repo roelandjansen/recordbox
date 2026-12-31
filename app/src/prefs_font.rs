@@ -15,7 +15,6 @@
 //! Arial, or a free font of the same widths (Liberation Sans, Arimo), is used where installed.
 //! Without it the bundled Inter stands in, at the size that gives the same height.
 
-use eframe::egui;
 use egui::{pos2, Color32, FontId, Rect};
 use std::sync::atomic::{AtomicBool, Ordering};
 

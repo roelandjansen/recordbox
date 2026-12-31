@@ -14,7 +14,6 @@ pub(crate) mod release;
 
 use crate::app::*;
 use crate::fx::{self, Kind, UnitParams};
-use eframe::egui;
 use egui::{pos2, vec2, Rect, Ui};
 use serde::{Deserialize, Serialize};
 

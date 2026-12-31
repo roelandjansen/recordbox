@@ -11,7 +11,7 @@ use crate::c_wave_marks::Wave;
 use crate::model::{Cue, CueKind};
 use crate::ui_perf_layouts::{span, zoom_step};
 use crate::ui_wave::{Detail, Lane};
-use eframe::egui::{self, CursorIcon, Key, PointerButton, Pos2, Rect, Response, Ui};
+use egui::{self, CursorIcon, Key, PointerButton, Pos2, Rect, Response, Ui};
 use std::sync::Arc;
 
 #[cfg(test)]
@@ -412,7 +412,7 @@ fn moved_cue(c: &Cue, t: f64, duration: f64) -> Cue {
 mod tests {
     use super::*;
     use crate::c_deck_side::tests::compare_in;
-    use eframe::egui::{vec2, Color32, Vec2};
+    use egui::{vec2, Color32, Vec2};
     use rand::rngs::StdRng;
     use rand::Rng;
 

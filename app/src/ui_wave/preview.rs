@@ -6,7 +6,7 @@ use super::overview::{band_image, colour_image};
 use crate::db::Db;
 use crate::model::{WaveOverview, Waveform};
 use crate::theme::*;
-use eframe::egui::{self, Color32, ColorImage, Painter, Rect, TextureHandle, TextureOptions};
+use egui::{self, Color32, ColorImage, Painter, Rect, TextureHandle, TextureOptions};
 use std::sync::Arc;
 
 const CACHE_LIMIT: usize = 160;

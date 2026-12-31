@@ -11,7 +11,7 @@ use crate::c_perf_pads::Form;
 use crate::model::CueKind;
 use crate::pads::*;
 use crate::theme::hotcue_color;
-use eframe::egui::{Color32, Id, Rect, Ui};
+use egui::{Color32, Id, Rect, Ui};
 
 const PADS: usize = 32;
 
@@ -480,7 +480,7 @@ mod tests {
     use crate::theme::*;
     use crate::ui_feel::{hl, hl_if, press_if};
     use crate::ui_player::press_fired;
-    use eframe::egui::{self, pos2, vec2, Align2, FontId, Painter, Pos2, Sense, Stroke, Vec2};
+    use egui::{self, pos2, vec2, Align2, FontId, Painter, Pos2, Sense, Stroke, Vec2};
     use rand::rngs::StdRng;
     use rand::Rng;
     use std::cell::Cell;

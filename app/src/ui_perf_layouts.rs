@@ -15,7 +15,6 @@ use crate::app::*;
 use crate::c_draw::Draw;
 use crate::model::*;
 use crate::theme::*;
-use eframe::egui;
 use egui::{pos2, vec2, Color32, Painter, Pos2, Rect, Ui};
 #[cfg(test)]
 use egui::FontId;

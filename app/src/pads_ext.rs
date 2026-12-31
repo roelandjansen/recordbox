@@ -84,7 +84,7 @@ pub struct PadsState {
     /// The PAD EDITOR shows (c_pad_editor.rs).
     pub editor_open: bool,
     /// Where each deck's pad panel was last drawn (for the scripted run), and in which layout.
-    pub rects: [eframe::egui::Rect; 4],
+    pub rects: [egui::Rect; 4],
     pub c4: bool,
     /// The censor's tables exist in the database.
     tables: bool,
@@ -92,7 +92,7 @@ pub struct PadsState {
 
 impl Default for PadsState {
     fn default() -> PadsState {
-        PadsState { deck: Default::default(), editor_open: false, rects: [eframe::egui::Rect::NOTHING; 4], c4: false, tables: false }
+        PadsState { deck: Default::default(), editor_open: false, rects: [egui::Rect::NOTHING; 4], c4: false, tables: false }
     }
 }
 

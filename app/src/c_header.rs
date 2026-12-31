@@ -10,7 +10,7 @@ use crate::c_tip::Tips;
 use crate::theme::{is_light, WHITE};
 use crate::ui_browser::dropdown;
 use crate::ui_perf_layouts as lay;
-use eframe::egui::{pos2, vec2, Id, Rect, Response, TextureId, Ui};
+use egui::{pos2, vec2, Id, Rect, Response, TextureId, Ui};
 use std::sync::atomic::Ordering::Relaxed;
 use std::time::Duration;
 
@@ -375,7 +375,7 @@ mod tests {
     use crate::c_text::Texts;
     use crate::theme::{bold, caps, gy, hex, BLUE, BTN, HEADER};
     use crate::ui_feel::{face, hl, hover_fill};
-    use eframe::egui::{self, Align2, Context, Event, Modifiers, PointerButton, Pos2, RawInput, Sense, Stroke, ViewportId, ViewportInfo};
+    use egui::{self, Align2, Context, Event, Modifiers, PointerButton, Pos2, RawInput, Sense, Stroke, ViewportId, ViewportInfo};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 

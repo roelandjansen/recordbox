@@ -3,7 +3,7 @@
 
 use crate::c_controls::{area, with_mesh, Area, Paint, Point};
 use crate::c_panel::{rect, show_in, Pictures, RawPanel};
-use eframe::egui::{self, pos2, vec2, Align2, Color32, Context, CursorIcon, Id, Order, Pos2, Rect, Sense, Shape, Ui, UiBuilder, UiKind, Vec2};
+use egui::{self, pos2, vec2, Align2, Color32, Context, CursorIcon, Id, Order, Pos2, Rect, Sense, Shape, Ui, UiBuilder, UiKind, Vec2};
 
 #[repr(C)]
 struct RawDialog {

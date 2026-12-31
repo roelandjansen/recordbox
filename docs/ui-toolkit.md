@@ -137,14 +137,15 @@ scrolling are the ones we would miss.
    The forty-seventh are all shapes that the program still drew by itself: grounds, edges, lines, where something can be dropped, and the small signs of the browser (`c/ui/signs.[ch]`, `app/src/c_draw.rs`). The program says where, and `c/ui/paint.c` draws them. The old signs are only in the tests, that compare them. New is that the stars of the Information window light up under the mouse, as those of the filter do. What Rust still draws are the waveforms, and the menus and fields of egui itself.
    The forty-eighth is how lists and pages are scrolled (`c/ui/area.[ch]`, `app/src/c_area.rs`): the wheel, dragging and rolling on, going to a row, which rows show, and the bar. It feels as with egui, by the same rules. New is that a list without a bar does not keep rolling at its end, that a press just beside the handle of a bar does not make the list jump, and that a press on the end of a very short handle does not either. The program still shows the content, and egui still gives the turns of the wheel smoothly.
    The forty-ninth are the sheets of menus and of the two lists that are not a menu (colours of a track, attributes in EDIT), the grounds of the panels, and what closes a menu (`app/src/c_menu.rs`, `c/ui/sheet.[ch]`). With that nothing of what egui draws itself is left, so the part of `app/src/ui_feel.rs` that searched its drawings for buttons, to light them up slowly, is gone. egui still has the layers of the windows, the places of what is on them, the mouse and the keyboard, and makes triangles of the waveforms that Rust draws.
-4. **When no panel uses egui,** it goes, with eframe and winit.
+4. **egui goes, with eframe and winit,** in parts.
+   The first are eframe and winit: the older windows, which were kept for comparing, are gone, and with them the build without SDL (`--no-default-features`) and 163 packages that only they needed. The clipboard is always that of SDL.
 
 As with the library, each step can be merged on its own, and we can stop after any of them.
 
 ## The trial
 
 Step 1 is made: `c/ui` and `app/src/windows.rs`. These windows are the standard ones now, see the [README](../README.md).
-Those of eframe are still there for comparing: `PREPDECK_WINDOW=winit` starts them in the same program, and `--no-default-features` builds without SDL.
+Those of eframe were kept for comparing until step 4.
 
 What was seen, on displays without a graphics card:
 

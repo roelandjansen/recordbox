@@ -11,7 +11,6 @@ use crate::c_bar::Bars;
 use crate::c_menu::Items;
 use crate::app::*;
 use crate::model::*;
-use eframe::egui;
 use egui::Ui;
 
 /// Height of the menu bar.

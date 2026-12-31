@@ -5,7 +5,7 @@ use crate::c_controls::{self, area, with_mesh, Area, Face, Faces, Paint, Point};
 use crate::c_list::face;
 use crate::c_react;
 use crate::c_text::{draw_with, measure_with, RawText};
-use eframe::egui::{self, pos2, style::WidgetVisuals, vec2, Color32, FontId, Rect, Response, Sense, Stroke, TextStyle, TextWrapMode, Ui, Vec2, Widget, WidgetInfo, WidgetType};
+use egui::{self, pos2, style::WidgetVisuals, vec2, Color32, FontId, Rect, Response, Sense, Stroke, TextStyle, TextWrapMode, Ui, Vec2, Widget, WidgetInfo, WidgetType};
 
 #[repr(C)]
 struct RawCaption {

@@ -346,7 +346,7 @@ pub struct Job {
     pub rx: crossbeam_channel::Receiver<Outcome>,
 }
 
-fn spawn(restore: bool, ctx: eframe::egui::Context, work: impl FnOnce(Progress, &AtomicBool) -> Outcome + Send + 'static) -> Job {
+fn spawn(restore: bool, ctx: egui::Context, work: impl FnOnce(Progress, &AtomicBool) -> Outcome + Send + 'static) -> Job {
     let cancel = Arc::new(AtomicBool::new(false));
     let progress = Arc::new(parking_lot::Mutex::new((0u64, 0u64, String::new())));
     let (tx, rx) = crossbeam_channel::bounded(1);
@@ -364,13 +364,13 @@ fn spawn(restore: bool, ctx: eframe::egui::Context, work: impl FnOnce(Progress, 
     Job { restore, cancel, progress, rx }
 }
 
-pub fn start_backup(ctx: eframe::egui::Context, dest: PathBuf, with_music: bool) -> Job {
+pub fn start_backup(ctx: egui::Context, dest: PathBuf, with_music: bool) -> Job {
     let db = crate::db::data_dir().join("library.db");
     let art = crate::db::artwork_dir();
     spawn(false, ctx, move |p, c| Outcome::Backup(write_backup(&db, &art, &dest, with_music, p, c), dest.clone()))
 }
 
-pub fn start_restore(ctx: eframe::egui::Context, archive: PathBuf) -> Job {
+pub fn start_restore(ctx: egui::Context, archive: PathBuf) -> Job {
     let work = crate::db::data_dir().join("restore-work");
     let art = crate::db::artwork_dir();
     spawn(true, ctx, move |p, c| Outcome::Restore(stage_restore(&archive, &work, &art, true, p, c)))

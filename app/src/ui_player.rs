@@ -8,7 +8,6 @@ use crate::c_label::Labels;
 #[cfg(test)]
 use crate::c_tip::Tips;
 use crate::c_wave_view::{self, Form};
-use eframe::egui;
 use crate::c_menu::Items;
 use crate::app::*;
 #[cfg(test)]

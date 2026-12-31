@@ -18,7 +18,6 @@ use crate::browser_ext::*;
 use crate::model::*;
 use crate::theme::*;
 use crate::ui_browser::{dropdown, tree_row, TreeIcon};
-use eframe::egui;
 use egui::{pos2, vec2, Align2, Rect, Sense, Ui};
 use std::collections::HashSet;
 

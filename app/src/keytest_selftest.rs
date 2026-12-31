@@ -11,7 +11,6 @@
 use crate::app::*;
 use crate::prefs_rb::Mode;
 use crate::ui_prefs_keys as keys;
-use eframe::egui;
 
 /// (mode 0 EXPORT / 1 PERFORMANCE / 2 EDIT, command id, held, key to give it in the user
 /// mapping when its preset has none, what it is)
