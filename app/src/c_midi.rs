@@ -138,7 +138,7 @@ impl Clicked {
     fn of(control: u32) -> Option<Clicked> {
         match control {
             0 => None,
-            n => Some(Clicked::BUTTONS.get(n as usize - 1).copied().unwrap_or(Clicked::Tab(n as usize - 9))),
+            n => Some(Clicked::BUTTONS.get(n as usize - 1).copied().unwrap_or_else(|| Clicked::Tab(n as usize - 9))),
         }
     }
 }
