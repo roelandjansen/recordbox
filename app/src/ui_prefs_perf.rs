@@ -152,32 +152,6 @@ pub fn hot_cue_item(ui: &mut Ui, p: &mut Prefs) -> bool {
 
 // ------------------------------------------------------------------ Mixer
 
-/// The three channel fader curve glyphs (24 x 12 pt), drawn from the curves themselves.
-fn curve_glyph(it: &mut Item, x: f32, y: f32, kind: u8) {
-    let (p, o) = it.painter();
-    let (x0, y1, w, h) = (o.x + x, o.y + y + 14.0, 24.0, 15.0);
-    let f = |t: f32| match kind {
-        0 => t.powf(4.0),
-        1 => t,
-        _ => 0.6 + 0.4 * t.powf(0.35),
-    };
-    let mut pts = vec![egui::pos2(x0, y1)];
-    for i in 0..=24 {
-        let t = i as f32 / 24.0;
-        pts.push(egui::pos2(x0 + t * w, y1 - (f(t) * h).max(if kind == 0 { 1.5 } else { 0.0 })));
-    }
-    pts.push(egui::pos2(x0 + w, y1));
-    let mut m = egui::Mesh::default();
-    for q in &pts {
-        m.colored_vertex(*q, crate::theme::WHITE.c());
-    }
-    for i in 1..pts.len() as u32 - 1 {
-        // (a fan from the bottom-right corner keeps every triangle inside the shape)
-        m.add_triangle(pts.len() as u32 - 1, i - 1, i);
-    }
-    p.add(egui::Shape::mesh(m));
-}
-
 pub fn page_mixer(app: &mut App, ui: &mut Ui) {
     let mut changed = false;
     let p = &mut app.prefs;
@@ -222,7 +196,7 @@ pub fn page_mixer(app: &mut App, ui: &mut Ui) {
             let o = it.painter().1;
             crate::ui_kit::paint_radio_at(it.ui.painter(), egui::pos2(o.x + 52.0, o.y + y), 19.0, p.ch_fader_curve == i as u8, true);
             crate::prefs_font::draw(it.ui, egui::Rect::from_min_size(egui::pos2(o.x + 102.0, o.y + y + 2.0), egui::vec2(400.0, 19.0)), name, crate::ui_kit::CTL, false, crate::theme::WHITE.c(), Just::TopLeft);
-            curve_glyph(it, 73.0, y, i as u8);
+            crate::c_prefs::curve(it.painter().0, egui::pos2(o.x + 73.0, o.y + y + 14.0), i as u8, crate::theme::WHITE.c());
         }
         it.changed
     });
@@ -236,14 +210,8 @@ pub fn page_mixer(app: &mut App, ui: &mut Ui) {
         // The two curve pictures beside the knob (rekordbox's p4355/p4356 glyphs): a smooth
         // cross on the left, a sharp cut on the right.
         let (pa, o) = it.painter();
-        let s = egui::Stroke::new(1.5_f32, crate::theme::WHITE);
-        let at = |x: f32, y: f32| egui::pos2(o.x + x, o.y + y);
-        pa.line_segment([at(56.0, 87.0), at(76.0, 87.0)], s);
-        pa.line_segment([at(57.0, 98.0), at(75.0, 88.0)], s);
-        pa.line_segment([at(57.0, 88.0), at(75.0, 98.0)], s);
-        pa.line_segment([at(146.0, 87.0), at(166.0, 87.0)], s);
-        pa.line_segment([at(147.0, 98.0), at(152.0, 87.5)], s);
-        pa.line_segment([at(165.0, 98.0), at(160.0, 87.5)], s);
+        crate::c_prefs::crossfade(pa, o + egui::vec2(56.0, 87.0), false, crate::theme::WHITE.c());
+        crate::c_prefs::crossfade(pa, o + egui::vec2(146.0, 87.0), true, crate::theme::WHITE.c());
         it.changed
     });
     changed |= item(ui, "ControllerOutPutLevel", 132.0, |it| {
@@ -433,12 +401,7 @@ pub fn page_dvs(app: &mut App, ui: &mut Ui) {
         // The four signal scopes (one per deck): without an input they are empty frames.
         for (i, (x, y)) in [(20.0, 56.0), (324.0, 56.0), (20.0, 288.0), (324.0, 288.0)].into_iter().enumerate() {
             let (pa, o) = it.painter();
-            let r = egui::Rect::from_min_size(egui::pos2(o.x + x, o.y + y), egui::vec2(294.0, 222.0));
-            pa.rect_filled(r, 0.0, crate::theme::gy(0x191919));
-            let scope = egui::Rect::from_min_size(egui::pos2(r.min.x + 12.0, r.min.y + 36.0), egui::vec2(120.0, 120.0));
-            pa.rect_filled(scope, 0.0, egui::Color32::BLACK);
-            pa.line_segment([scope.center_top(), scope.center_bottom()], egui::Stroke::new(1.0_f32, crate::theme::gy(0x323232)));
-            pa.line_segment([scope.left_center(), scope.right_center()], egui::Stroke::new(1.0_f32, crate::theme::gy(0x323232)));
+            crate::c_prefs::signal(pa, egui::pos2(o.x + x, o.y + y));
             it.text(x + 8.0, y + 8.0, 120.0, 18.0, &format!("DECK{}", i + 1), 16.0, Just::Left);
         }
     });
@@ -472,14 +435,12 @@ pub fn page_dvs(app: &mut App, ui: &mut Ui) {
             // Two decks above the mixer channels they are wired to.
             for (i, x) in [64.0, 354.0].into_iter().enumerate() {
                 let (pa, o) = it.painter();
-                let r = egui::Rect::from_min_size(egui::pos2(o.x + x, o.y + 32.0 + 27.0), egui::vec2(150.0, 133.0));
-                pa.rect_stroke(r, 4.0, egui::Stroke::new(1.0_f32, crate::theme::gy(0x646464)), egui::StrokeKind::Inside);
-                pa.circle_stroke(r.center(), 44.0, egui::Stroke::new(1.0_f32, crate::theme::gy(0x646464)));
+                crate::c_prefs::turntable(pa, egui::pos2(o.x + x, o.y + 32.0 + 27.0));
                 it.text(x + 33.0, 32.0, 84.0, 27.0, &format!("Deck {}", i + 1), 20.0, Just::Centre);
             }
             for (i, x) in [74.0, 152.0, 230.0, 308.0, 386.0, 464.0].into_iter().enumerate() {
                 let (pa, o) = it.painter();
-                pa.circle_stroke(egui::pos2(o.x + x + 15.0, o.y + 256.0 + 15.0), 9.0, egui::Stroke::new(1.5_f32, crate::theme::gy(0x646464)));
+                crate::c_prefs::channel(pa, egui::pos2(o.x + x + 15.0, o.y + 256.0 + 15.0));
                 it.text(x - 5.0, 256.0 + 30.0, 40.0, 30.0, &format!("{}", i + 1), 20.0, Just::Centre);
             }
             it.text(64.0, 322.0, 440.0, 22.0, "AUDIO IF CHANNEL", 20.0, Just::Centre);

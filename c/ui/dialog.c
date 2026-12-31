@@ -101,7 +101,8 @@ static bool cross_show(struct panel *p, struct rect top)
 	const struct rect r = { to_pixel(p, middle.x - CROSS / 2), to_pixel(p, middle.y - CROSS / 2), to_pixel(p, middle.x + CROSS / 2),
 		to_pixel(p, middle.y + CROSS / 2) };
 	const struct panel_use use = panel_react(p, CLOSE, r, REACT_CLICK);
-	const struct color color = color_mix(panel_color(p, THEME_DIM2), panel_color(p, THEME_WHITE), use.active > use.hover ? use.active : use.hover);
+	const struct color rest = color_rgb(p->light ? 0x3C3C3C : 0xB4B4B4);
+	const struct color color = color_mix(rest, panel_color(p, THEME_WHITE), use.active > use.hover ? use.active : use.hover);
 	const struct paint paint = panel_paint(p);
 
 	paint_straight(&paint, (struct point){ r.x0 + 2, r.y0 + 2 }, (struct point){ r.x1 - 2, r.y1 - 2 }, 1, color);

@@ -20,7 +20,7 @@ use crate::c_tip::Tips;
 use crate::c_menu::Items;
 use crate::prefs_font as pf;
 use crate::theme::*;
-use crate::ui_kit::{self as kit, Just, CTL, GREY, PBLUE, ROW_H, SEP};
+use crate::ui_kit::{self as kit, Just, CTL, ROW_H, SEP};
 use eframe::egui;
 use egui::{pos2, vec2, Color32, Pos2, Rect, Response, Sense, Ui, Vec2};
 
@@ -456,21 +456,7 @@ impl Item<'_> {
 
 /// The rotary control: JUCE's arc slider (track from 1.2 pi to 2.8 pi) in rekordbox's colours.
 pub fn paint_knob(p: &egui::Painter, r: Rect, t: f32, enabled: bool) {
-    // (Measured on Controller > Mixer: centre 30, 25 in the 60 x 50 box, outer radius 23,
-    // ring 4.5 pt, the track #323232, the value arc #1473EB, a 1.5 pt white mark 9 pt long.)
-    let c = pos2(r.min.x + 30.0, r.min.y + 25.0);
-    let (rad, wd) = (20.25_f32, 5.5_f32);
-    let (a0, a1) = (1.2 * std::f32::consts::PI, 2.8 * std::f32::consts::PI);
-    let pt = |a: f32, rr: f32| pos2(c.x + rr * a.sin(), c.y - rr * a.cos());
-    let arc = |from: f32, to: f32| -> Vec<Pos2> { (0..=40).map(|i| pt(from + (to - from) * i as f32 / 40.0, rad)).collect() };
-    let fade = |col: Color32| if enabled { col } else { col.gamma_multiply(0.35) };
-    p.add(egui::Shape::line(arc(a0, a1), egui::Stroke::new(wd, fade(SEP.c()))));
-    let av = a0 + (a1 - a0) * t.clamp(0.0, 1.0);
-    if t > 0.0 {
-        p.add(egui::Shape::line(arc(a0, av), egui::Stroke::new(wd, fade(PBLUE))));
-    }
-    p.line_segment([pt(av, rad - wd / 2.0 - 2.0), pt(av, rad + wd / 2.0 + 2.5)], egui::Stroke::new(1.5_f32, fade(WHITE.c())));
-    let _ = GREY;
+    crate::c_prefs::knob(p, r.min, t, enabled);
 }
 
 /// Size of a galley-less caption: the width `s` takes as a toggle caption.

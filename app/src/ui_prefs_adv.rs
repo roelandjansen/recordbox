@@ -487,9 +487,7 @@ pub fn dj_general_more(app: &mut App, ui: &mut Ui) {
             p.jog_custom_image = custom;
         }
         let o = it.painter().1;
-        let r = egui::Rect::from_min_size(egui::pos2(o.x + 88.0, o.y + 142.0), egui::vec2(100.0, 100.0));
-        it.ui.painter().rect_filled(r, 0.0, crate::theme::gy(0x000000));
-        it.ui.painter().circle_stroke(r.center(), 46.0, egui::Stroke::new(1.0_f32, gy(0x323232)));
+        crate::c_prefs::jog(it.ui.painter(), o + egui::vec2(88.0, 142.0));
         it.en = false;
         it.text(245.0, 163.0, 325.0, 20.0, "Import image file", 15.0, Just::Left);
         it.text(245.0, 201.0, 325.0, 20.0, "Delete image", 15.0, Just::Left);

@@ -11,13 +11,12 @@ use crate::c_tip::Tips;
 use crate::c_menu::Items;
 use crate::analysis::BPM_RANGES;
 use crate::app::*;
-use crate::c_text::Texts;
 use crate::export::settings::{SettingFile, DEV_OVERVIEW_TYPE, DEV_WAVEFORM_COLOR, DEV_WAVEFORM_POSITION};
 use crate::prefs_ext::{ACTIONS, ACTION_CATEGORIES};
 use crate::theme::*;
 use eframe::egui;
-use crate::ui_kit::{self as kit, btn, card, inter, inter_bold, note, radio, separator, sub, toggle, PBLUE};
-use egui::{pos2, vec2, Color32, Context, Rect, Ui};
+use crate::ui_kit::{self as kit, btn, card, inter, note, radio, separator, sub, toggle};
+use egui::{pos2, vec2, Context, Rect, Ui};
 
 // Settings another part of the app has to act on. While one is false its control is shown
 // switched off with the reason, so nothing in the window pretends to work.
@@ -282,100 +281,6 @@ fn toggle_if(app: &mut App, ui: &mut Ui, wired: bool, pick: fn(&mut Prefs) -> &m
     }
 }
 
-/// The category icons of the sidebar, in a 30 pt box at `o` (shapes as the original's).
-pub(crate) fn side_icon_drawn(p: &egui::Painter, o: egui::Pos2, page: u8, c: Color32, bg: Color32) {
-    let at = |x: f32, y: f32| pos2(o.x + x, o.y + y);
-    let bar = |x: f32, y: f32, w: f32, h: f32, col: Color32| p.rect_filled(Rect::from_min_size(at(x, y), vec2(w, h)), 0.0, col);
-    match page {
-        // View: an eye.
-        0 => {
-            let n = 28;
-            let half = |sign: f32| (0..=n).map(move |i| {
-                let u = -1.0 + 2.0 * i as f32 / n as f32;
-                (15.005 + u * 8.27 * sign, 15.005 - sign * 5.79 * (u * std::f32::consts::FRAC_PI_2).cos().powf(0.92))
-            });
-            let pts: Vec<egui::Pos2> = half(1.0).chain(half(-1.0)).map(|(x, y)| at(x, y)).collect();
-            p.add(egui::Shape::closed_line(pts, egui::Stroke::new(1.29_f32, c)));
-            p.circle_filled(at(15.005, 15.005), 3.86, c);
-        }
-        // Audio: a speaker.
-        5 => {
-            p.add(egui::Shape::convex_polygon(vec![at(8.45, 8.68), at(16.17, 12.54), at(16.17, 17.69), at(8.45, 21.55)], c, egui::Stroke::NONE));
-            bar(17.45, 12.54, 3.86, 5.15, c);
-        }
-        // Analysis: seven bars, the middle one tall.
-        1 => {
-            bar(14.36, 7.29, 1.29, 15.44, c);
-            for x in [6.64, 9.22, 11.79, 16.93, 19.51, 22.08] {
-                bar(x, 11.15, 1.29, 7.72, c);
-            }
-        }
-        // DJ System: a player seen from above.
-        2 => {
-            bar(6.0, 8.57, 18.01, 12.87, c);
-            p.circle_filled(at(11.147, 15.005), 3.86, bg);
-            p.circle_filled(at(11.146, 15.005), 1.29, c);
-            for y in [10.50, 13.08, 15.65, 18.22] {
-                bar(16.29, y, 2.57, 1.29, bg);
-                bar(20.15, y, 2.57, 1.29, bg);
-            }
-        }
-        // Keyboard: a key cap with an A.
-        3 => {
-            p.rect_filled(Rect::from_min_max(at(7.66, 7.40), at(23.10, 22.83)), 1.29, c);
-            p.write(at(15.38, 15.3), egui::Align2::CENTER_CENTER, "A", inter_bold(10.6), bg);
-        }
-        // PLAN: a disc with two quarter arcs cut out.
-        100 => {
-            p.circle_filled(at(15.007, 15.005), 7.72, c);
-            let arc = |a0: f32| (0..=10).map(|i| { let a = a0 + i as f32 / 10.0 * std::f32::consts::FRAC_PI_2; at(15.007 + 5.145 * a.cos(), 15.005 + 5.145 * a.sin()) }).collect::<Vec<_>>();
-            p.add(egui::Shape::line(arc(std::f32::consts::PI), egui::Stroke::new(2.57_f32, bg)));
-            p.add(egui::Shape::line(arc(0.0), egui::Stroke::new(2.57_f32, bg)));
-            p.circle_filled(at(15.007, 15.005), 2.57, bg);
-        }
-        // CLOUD: a cloud with the two sync arrows.
-        101 => {
-            p.circle_filled(at(14.36, 14.2), 5.63, c);
-            p.circle_filled(at(9.86, 17.58), 3.86, c);
-            p.circle_filled(at(20.0, 16.6), 4.2, c);
-            p.rect_filled(Rect::from_min_max(at(9.86, 16.5), at(20.15, 21.44)), 1.0, c);
-            let arc = |a0: f32| (0..=8).map(|i| { let a = a0 + i as f32 / 8.0 * 2.4; at(15.004 + 3.43 * a.cos(), 15.97 + 3.43 * a.sin()) }).collect::<Vec<_>>();
-            p.add(egui::Shape::line(arc(std::f32::consts::PI), egui::Stroke::new(0.86_f32, bg)));
-            p.add(egui::Shape::line(arc(0.0), egui::Stroke::new(0.86_f32, bg)));
-            p.add(egui::Shape::line(vec![at(18.43, 12.11), at(18.43, 14.68), at(15.86, 14.68)], egui::Stroke::new(0.86_f32, bg)));
-            p.add(egui::Shape::line(vec![at(11.57, 19.83), at(11.57, 17.26), at(14.15, 17.26)], egui::Stroke::new(0.86_f32, bg)));
-        }
-        // Controller: a box with two rings (skins/preferece_controller_off.svg).
-        7 => {
-            p.rect_filled(Rect::from_min_max(at(6.0, 8.57), at(24.01, 21.44)), 0.0, c);
-            for cx in [11.145, 18.864] {
-                p.circle_filled(at(cx, 15.005), 2.573, bg);
-                p.circle_filled(at(cx, 15.005), 1.286, c);
-            }
-        }
-        // Extensions: two gears (skins/preferece_extensions_off.svg: 9 pt across, eight teeth,
-        // a 3.86 pt hole; centres 19.51, 11.79 and 10.50, 18.22).
-        6 => {
-            for (cx, cy) in [(19.508, 11.789), (10.504, 18.221)] {
-                let c0 = at(cx, cy);
-                p.circle_filled(c0, 3.5, c);
-                for k in 0..8 {
-                    let a = k as f32 * std::f32::consts::FRAC_PI_4;
-                    let (dir, side) = (vec2(a.sin(), -a.cos()), vec2(a.cos(), a.sin()));
-                    p.add(egui::Shape::convex_polygon(vec![c0 + dir * 2.8 - side * 1.04, c0 + dir * 4.5 - side * 0.9, c0 + dir * 4.5 + side * 0.9, c0 + dir * 2.8 + side * 1.04], c, egui::Stroke::NONE));
-                }
-                p.circle_filled(c0, 1.93, bg);
-            }
-        }
-        // Advanced: three lines.
-        _ => {
-            for y in [10.61, 14.47, 18.33] {
-                bar(8.82, y, 12.86, 1.29, c);
-            }
-        }
-    }
-}
-
 // ------------------------------------------------------------------ window
 
 /// Width and height of the window's content (the original's 800 x 828 window less its
@@ -480,77 +385,42 @@ fn prefs_body(app: &mut App, ui: &mut Ui, height: f32) {
     let o = ui.cursor().min;
     let (full, _) = ui.allocate_exact_size(vec2(WIN.x, height), egui::Sense::hover());
     let at = |x: f32, y: f32| pos2(o.x + x, o.y + y);
-    ui.painter().rect_filled(full, 0.0, BG);
-    // Sidebar 160 pt, #1E1E1E: search field, then the categories 33 pt apart.
-    ui.painter().rect_filled(Rect::from_min_max(o, at(160.0, height)), 0.0, BG2);
-    let sr = Rect::from_min_max(at(8.0, 16.0), at(152.0, 40.0));
-    ui.painter().rect_filled(sr, 0.0, BG);
-    let lens = egui::Stroke::new(1.0_f32, gy(0x555555));
-    ui.painter().circle_stroke(at(12.0 + 6.857, 20.0 + 6.857), 5.214, lens);
-    ui.painter().line_segment([at(12.0 + 10.64, 20.0 + 11.075), at(12.0 + 14.07, 20.0 + 14.5)], lens);
-    let field = Rect::from_min_max(pos2(sr.min.x + 24.0, sr.min.y + 3.0), pos2(sr.max.x - 2.0, sr.max.y));
-    ui.put(field, TextField::new(&mut app.dialogs.ext.prefs_search).frame(false).font(inter(13.0)).text_color(WHITE.c()));
     let mode = prefs_mode(app);
     let cats = rb::categories(mode);
     // A category the mode does not have (the mode was changed since): the first real one.
     if !cats.contains(&app.dialogs.prefs_tab) || app.dialogs.prefs_tab >= 100 {
         app.dialogs.prefs_tab = rb::VIEW;
     }
-    for (n, i) in cats.iter().enumerate() {
-        let name = rb::category_name(*i);
-        let r = Rect::from_min_size(at(8.0, 56.0 + n as f32 * 33.0), vec2(144.0, 30.0));
-        if let Some(why) = absent_reason(*i) {
-            crate::ui_prefs_keys::side_icon(ui, r.min, *i, false, true);
-            crate::prefs_font::draw(ui, Rect::from_min_size(pos2(r.min.x + 40.0, r.min.y), vec2(104.0, 30.0)), name, 15.0, false, OFF.c(), kit::Just::Left);
-            ui.interact(r, ui.id().with(("prefs_absent", *i)), egui::Sense::hover()).tip(why);
-            continue;
-        }
-        let sel = app.dialogs.prefs_tab == *i && app.dialogs.ext.prefs_search.trim().is_empty();
-        let resp = ui.interact(r, ui.id().with(("prefs_page", *i)), egui::Sense::click());
-        let bg = crate::motion::mix(crate::ui_feel::hl(&resp, BG2.c(), gy(0x2A2A2A)), PBLUE.into(), crate::ui_feel::sel_amt(resp.id, sel));
-        if bg != BG2 {
-            ui.painter().rect_filled(r, 0.0, bg);
-        }
-        crate::ui_prefs_keys::side_icon(ui, r.min, *i, sel, false);
-        crate::prefs_font::draw(ui, Rect::from_min_size(pos2(r.min.x + 40.0, r.min.y), vec2(104.0, 30.0)), name, 15.0, false, crate::ui_feel::sel_col(resp.id, sel, PREF_CAT.c(), ON_ACCENT.c()), kit::Just::Left);
-        crate::ui_prefs_item::tab_seen(name, r);
-        if resp.clicked() {
-            app.dialogs.prefs_tab = *i;
-            app.dialogs.ext.prefs_search.clear();
-        }
-    }
     let page = app.dialogs.prefs_tab;
+    let searching = !app.dialogs.ext.prefs_search.trim().is_empty();
     let tabs = tabs_of(page, mode);
     let key = format!("prefs_subtab_{page}");
     let mut sub_tab: usize = ui.ctx().data_mut(|d| *d.get_temp_mut_or(egui::Id::new(&key), 0usize)).min(tabs.len() - 1);
     if rb::tab_out_of_scope(page, tabs[sub_tab]).is_some() {
         sub_tab = tabs.iter().position(|t| rb::tab_out_of_scope(page, t).is_none()).unwrap_or(0);
     }
-    let searching = !app.dialogs.ext.prefs_search.trim().is_empty();
-    // Tab strip on black, 30 pt tall: the active tab blue, the others #1E1E1E with #AAAAAA
-    // text; a tab is its text and 4 pt wide more, 4 pt apart. (Measured on the captures: the
-    // tab captions fit Font(14), the category names Font(15).)
-    let mut x = 164.0;
-    let names: Vec<&str> = if searching { vec!["Search results"] } else { tabs.to_vec() };
-    for (i, t) in names.iter().enumerate() {
-        let sel = searching || sub_tab == i;
-        let out = if searching { None } else { rb::tab_out_of_scope(page, t) };
-        let w = crate::prefs_font::width(ui, t, 14.0, false).round() + 4.0;
-        if x + w > WIN.x - 2.0 {
-            break;
+    let pages: Vec<_> = cats.iter().map(|c| crate::c_prefs::Page { page: *c, name: rb::category_name(*c), why: absent_reason(*c) }).collect();
+    let names: Vec<_> = if searching { vec![("Search results", None)] } else { tabs.iter().map(|t| (*t, rb::tab_out_of_scope(page, t))).collect() };
+    let open = cats.iter().position(|c| *c == page).filter(|_| !searching);
+    let (clicked, controls) = crate::c_prefs::Side { pages: &pages, open, tabs: &names, tab: if searching { 0 } else { sub_tab } }.show(ui, full);
+    // (The scripted run clicks them.)
+    let places = pages.iter().enumerate().filter(|p| p.1.why.is_none()).map(|(n, p)| (p.name, crate::c_prefs::page_control(n)));
+    for (name, id) in places.chain(names.iter().enumerate().map(|(n, t)| (t.0, crate::c_prefs::tab_control(open.unwrap_or(pages.len()), n)))) {
+        if let Some(r) = crate::c_prefs::place(&controls, id) {
+            crate::ui_prefs_item::tab_seen(name, r);
         }
-        let r = Rect::from_min_size(at(x, 4.0), vec2(w, 30.0));
-        let resp = ui.interact(r, ui.id().with(("prefs_tab", page, i)), egui::Sense::click());
-        ui.painter().rect_filled(r, 0.0, crate::motion::mix(crate::ui_feel::hl_if(&resp, out.is_none(), BG2.c(), gy(0x2A2A2A)), PBLUE.into(), crate::ui_feel::sel_amt(resp.id, sel)));
-        crate::prefs_font::draw(ui, r, t, 14.0, false, crate::ui_feel::sel_col(resp.id, sel, if out.is_some() { OFF.c() } else { PREF_CAT.c() }, ON_ACCENT.c()), kit::Just::Centre);
-        crate::ui_prefs_item::tab_seen(t, r);
-        if let Some(why) = out {
-            resp.tip(why);
-        } else if resp.clicked() && !searching {
-            sub_tab = i;
-        }
-        x += w + 4.0;
     }
+    ui.put(crate::c_prefs::search_place(full), TextField::new(&mut app.dialogs.ext.prefs_search).frame(false).font(inter(13.0)).text_color(WHITE.c()));
+    match clicked {
+        Some(crate::c_prefs::Clicked::Page(n)) => {
+            app.dialogs.prefs_tab = cats[n];
+            ui.ctx().request_repaint();
+            app.dialogs.ext.prefs_search.clear();
+        }
+        Some(crate::c_prefs::Clicked::Tab(n)) if !searching => sub_tab = n,
+        _ => {}
+    }
+    let searching = searching && !app.dialogs.ext.prefs_search.trim().is_empty();
     ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(&key), sub_tab));
     app.prefs.rb.last_page[mode.index()] = (page, sub_tab as u8);
     crate::ui_prefs_item::begin_frame();
@@ -1124,24 +994,9 @@ fn page_analysis(app: &mut App, ui: &mut Ui, tab: usize) {
 
 // ------------------------------------------------------------------ DJ System
 
-/// A widget at an exact place inside a card that is laid out by coordinates.
-fn place(ui: &mut Ui, r: Rect, enabled: bool, w: impl egui::Widget) -> egui::Response {
-    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(r).layout(egui::Layout::left_to_right(egui::Align::Center)));
-    child.add_enabled(enabled, w)
-}
-
-/// The grey 20 pt square with a white arrow head under the Active list.
-fn order_button(ui: &mut Ui, r: Rect, up: bool, enabled: bool, tip: &str) -> bool {
-    let resp = ui.interact(r, ui.id().with(("order", up, r.min.x as i32)), if enabled { egui::Sense::click() } else { egui::Sense::hover() });
-    ui.painter().rect_filled(r, 2.0, if !enabled { gy(0x3A3A3A) } else { crate::ui_feel::hl(&resp, gy(0x555555), gy(0x666666)) });
-    let (a, b) = if up { (r.min.y + 12.0, r.min.y + 8.0) } else { (r.min.y + 8.0, r.min.y + 12.0) };
-    let pts = vec![pos2(r.min.x + 6.0, a), pos2(r.min.x + 10.0, b), pos2(r.min.x + 14.0, a)];
-    ui.painter().add(egui::Shape::line(pts, egui::Stroke::new(1.0_f32, if enabled { WHITE } else { OFF })));
-    resp.tip(tip).clicked()
-}
-
 /// rekordbox's two lists: pick a name, then move it with the arrows.
 fn dual_list(app: &mut App, ui: &mut Ui, is_cat: bool) {
+    use crate::c_prefs::{Move, Name};
     use crate::export::usb::{column_name, UsbBrowse, FIXED_CATEGORIES, FIXED_SORTS};
     let all = if is_cat { UsbBrowse::all_categories() } else { UsbBrowse::all_sorts() };
     let fixed: &[u16] = if is_cat { &FIXED_CATEGORIES } else { &FIXED_SORTS };
@@ -1152,76 +1007,48 @@ fn dual_list(app: &mut App, ui: &mut Ui, is_cat: bool) {
     let mut sel: (Option<u16>, Option<u16>) = ui.ctx().data(|d| d.get_temp(sel_id)).unwrap_or((None, None));
     let mut inactive: Vec<(u16, &str)> = all.iter().copied().filter(|(id, _)| !active.contains(id)).collect();
     inactive.sort_by_key(|x| x.1.to_uppercase());
-    let row = |ui: &mut Ui, name: &str, selected: bool, greyed: bool| -> bool {
-        let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 20.0), egui::Sense::click());
-        if selected {
-            ui.painter().rect_filled(r, 0.0, PBLUE);
-        }
-        ui.painter().write(pos2(r.min.x + 6.0, r.center().y), egui::Align2::LEFT_CENTER, name.to_uppercase(), inter(13.0), if greyed { OFF.c() } else { WHITE.c() });
-        resp.clicked()
-    };
-    // The card and everything in it at the original's coordinates (628 x 484 pt).
-    let w = ui.available_width().min(kit::CARD_W);
-    let (card, _) = ui.allocate_exact_size(vec2(w, 484.0), egui::Sense::hover());
-    ui.painter().rect_filled(card, 0.0, BG2);
-    let at = |x: f32, y: f32| pos2(card.min.x + x, card.min.y + y);
-    let left = Rect::from_min_max(at(20.0, 54.0), at(284.0, 464.0));
-    let right = Rect::from_min_max(at(344.0, 54.0), at(608.0, 441.0));
-    ui.painter().write(pos2(left.center().x, card.min.y + 29.5), egui::Align2::CENTER_CENTER, if is_cat { "Inactive Categories" } else { "Inactive Sort Options" }, inter_bold(14.0), WHITE.c());
-    ui.painter().write(pos2(right.center().x, card.min.y + 30.75), egui::Align2::CENTER_CENTER, if is_cat { "Active Categories" } else { "Active Sort Options" }, inter_bold(15.75), WHITE.c());
-    ui.painter().rect_filled(left, 0.0, BG);
-    ui.painter().rect_filled(right, 0.0, BG);
-    let list = |ui: &mut Ui, r: Rect, salt: &str, add: &mut dyn FnMut(&mut Ui)| {
-        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(r).layout(egui::Layout::top_down(egui::Align::Min)));
-        egui::ScrollArea::vertical().id_salt((salt, is_cat)).max_height(r.height()).auto_shrink([false, false]).show(&mut child, |ui| {
-            ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-            ui.add_space(1.0);
-            add(ui);
-        });
-    };
-    list(ui, left, "dl_in", &mut |ui| {
-        for (id, name) in &inactive {
-            if row(ui, name, sel.0 == Some(*id), false) {
-                sel = (Some(*id), None);
-            }
-        }
-    });
-    list(ui, right, "dl_ac", &mut |ui| {
-        for id in &active {
-            let name = column_name(*id).unwrap_or("?");
-            if row(ui, name, sel.1 == Some(*id), fixed.contains(id)) {
-                sel = (None, Some(*id));
-            }
-        }
-    });
-    let can_add = sel.0.is_some();
-    if place(ui, Rect::from_min_size(at(304.0, 221.0), vec2(20.0, 20.0)), can_add, btn(">").exact(vec2(20.0, 20.0)).font_size(12.0)).tip("Make active").clicked() {
-        if let Some(id) = sel.0.take() {
-            next.push(id);
-            sel.1 = Some(id);
-        }
-    }
-    let can_remove = sel.1.map(|id| !fixed.contains(&id)).unwrap_or(false);
-    if place(ui, Rect::from_min_size(at(304.0, 251.0), vec2(20.0, 20.0)), can_remove, btn("<").exact(vec2(20.0, 20.0)).font_size(12.0)).tip("Make inactive").tip_disabled("Greyed items are always shown on the players.").clicked() {
-        if let Some(id) = sel.1.take() {
-            next.retain(|x| *x != id);
-            sel.0 = Some(id);
-        }
-    }
-    // Order: categories move freely; fixed sort options stay where the players put them.
+
+    // Categories move freely; fixed sort options stay where the players put them.
     let pos = sel.1.and_then(|id| active.iter().position(|x| *x == id));
     let movable = |i: usize| is_cat || !fixed.contains(&active[i]);
-    let can_down = pos.map(|i| i + 1 < active.len() && movable(i) && movable(i + 1)).unwrap_or(false);
-    let can_up = pos.map(|i| i > 0 && movable(i) && movable(i - 1)).unwrap_or(false);
-    if order_button(ui, Rect::from_min_size(at(452.0, 446.0), vec2(20.0, 20.0)), false, can_down, "Down") {
-        if let Some(i) = pos {
-            next.swap(i, i + 1);
-        }
+    let can_remove = sel.1.is_some_and(|id| !fixed.contains(&id));
+    let can_down = pos.is_some_and(|i| i + 1 < active.len() && movable(i) && movable(i + 1));
+    let can_up = pos.is_some_and(|i| i > 0 && movable(i) && movable(i - 1));
+    let (card, _) = ui.allocate_exact_size(vec2(ui.available_width().min(kit::CARD_W), crate::c_prefs::ORDER.y), egui::Sense::hover());
+    let card = Rect::from_min_size(card.min, crate::c_prefs::ORDER);
+    let done = crate::c_prefs::order(ui, card, is_cat, [sel.0.is_some(), can_remove, can_down, can_up]);
+
+    let lists = [
+        inactive.iter().map(|(id, name)| Name { name: name.to_uppercase(), chosen: sel.0 == Some(*id), fixed: false }).collect::<Vec<_>>(),
+        active.iter().map(|id| Name { name: column_name(*id).unwrap_or("?").to_uppercase(), chosen: sel.1 == Some(*id), fixed: fixed.contains(id) }).collect(),
+    ];
+    for (n, r) in crate::c_prefs::order_lists(card).into_iter().enumerate() {
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(r).layout(egui::Layout::top_down(egui::Align::Min)));
+        egui::ScrollArea::vertical().id_salt((["dl_in", "dl_ac"][n], is_cat)).max_height(r.height()).auto_shrink([false, false]).show(&mut child, |ui| {
+            ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
+            ui.add_space(1.0);
+            let (r, _) = crate::c_react::space(ui, vec2(ui.available_width(), crate::c_prefs::NAME_HEIGHT * lists[n].len() as f32), egui::Sense::hover());
+            if let Some(i) = crate::c_prefs::names(ui, r, &lists[n]) {
+                sel = if n == 0 { (Some(inactive[i].0), None) } else { (None, Some(active[i])) };
+            }
+        });
     }
-    if order_button(ui, Rect::from_min_size(at(478.0, 446.0), vec2(20.0, 20.0)), true, can_up, "Up") {
-        if let Some(i) = pos {
-            next.swap(i, i - 1);
+    match (done, pos) {
+        (Some(Move::Add), _) => {
+            if let Some(id) = sel.0.take() {
+                next.push(id);
+                sel.1 = Some(id);
+            }
         }
+        (Some(Move::Remove), _) => {
+            if let Some(id) = sel.1.take() {
+                next.retain(|x| *x != id);
+                sel.0 = Some(id);
+            }
+        }
+        (Some(Move::Down), Some(i)) => next.swap(i, i + 1),
+        (Some(Move::Up), Some(i)) => next.swap(i, i - 1),
+        _ => {}
     }
     ui.add_space(4.0);
     ui.ctx().data_mut(|d| d.insert_temp(sel_id, sel));

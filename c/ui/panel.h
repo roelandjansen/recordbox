@@ -1,5 +1,6 @@
 #pragma once
 
+#include "label.h"
 #include "menu.h"
 #include "react.h"
 #include "text.h"
@@ -172,3 +173,12 @@ float panel_glide(struct panel *p, uint32_t id, float value, float far);
 // For a fader, after panel_react with this area. Its value is 0 at the place `from` and 1 at `to`, from left to right if
 // `across`, otherwise from top to bottom. Returns whether the mouse has moved it.
 bool panel_slide(struct panel *p, uint32_t id, struct rect area, float from, float to, bool across, float *value);
+
+//
+// Texts as Preferences has them, see label.h
+//
+
+struct point panel_label_size(struct panel *p, bool bold, float height, const char *s, size_t length);
+
+// Returns where it is.
+struct rect panel_label(struct panel *p, bool bold, float height, struct color color, struct rect box, enum label_place place, const char *s, size_t length);

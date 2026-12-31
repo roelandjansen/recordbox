@@ -392,11 +392,7 @@ fn color(app: &mut App, ui: &mut Ui, mode: Mode) {
                     it.text(x, y, 110.0, 22.0, n, 16.0, Just::Left);
                     let o = it.painter().1;
                     let r = egui::Rect::from_min_size(egui::pos2(o.x + x + 110.0, o.y + y), egui::vec2(80.0, 22.0));
-                    let pa = it.ui.painter();
-                    pa.rect_filled(r, 0.0, crate::ui_kit::GREY);
-                    pa.circle_filled(egui::pos2(r.min.x + 20.0, r.center().y), 5.0, pad_color(cur));
-                    let (w, m) = (r.max.x - 10.0, r.center().y.floor());
-                    pa.add(egui::Shape::line(vec![egui::pos2(w - 17.0, m - 2.0), egui::pos2(w - 10.0, m + 3.0), egui::pos2(w - 3.0, m - 2.0)], egui::Stroke::new(2.0_f32, BG2)));
+                    crate::c_prefs::color(it.ui.painter(), r, pad_color(cur));
                     if it.sense(x + 110.0, y, 80.0, 22.0, "color", n).tip(PAD_COLORS[cur as usize - 1]).clicked() {
                         p.pad_fx_colors.insert(key, cur % 9 + 1);
                     }
