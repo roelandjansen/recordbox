@@ -305,7 +305,7 @@ pub fn prefs_window(app: &mut App, ctx: &Context) {
             prefs_embedded(app, vctx);
             return;
         }
-        egui::CentralPanel::default().frame(egui::Frame::NONE).show(vctx, |ui| {
+        crate::c_main_view::whole(vctx, |ui| {
             crate::c_draw::ground(ui, BG.c());
             let h = ui.available_height();
             prefs_body(app, ui, h)
