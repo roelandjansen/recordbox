@@ -441,7 +441,7 @@ impl Item<'_> {
     }
 
     /// The painter and the item's origin, for the few things drawn by hand.
-    pub fn painter(&self) -> (&egui::Painter, Pos2) {
+    pub fn painter(&self) -> (&crate::painter::Painter, Pos2) {
         (self.ui.painter(), self.o)
     }
 
@@ -456,7 +456,7 @@ impl Item<'_> {
 }
 
 /// The rotary control: JUCE's arc slider (track from 1.2 pi to 2.8 pi) in rekordbox's colours.
-pub fn paint_knob(p: &egui::Painter, r: Rect, t: f32, enabled: bool) {
+pub fn paint_knob(p: &crate::painter::Painter, r: Rect, t: f32, enabled: bool) {
     crate::c_prefs::knob(p, r.min, t, enabled);
 }
 

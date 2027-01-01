@@ -4,7 +4,8 @@
 
 use super::Detail;
 use crate::analysis::rb_wave::{colour, zoom};
-use egui::{pos2, Color32, Mesh, Painter, Rect};
+use egui::{pos2, Color32, Mesh, Rect};
+use crate::painter::Painter;
 use std::ops::Range;
 
 pub(crate) struct Lane {
@@ -142,7 +143,7 @@ impl Detail<'_> {
             }
         }
         if !mesh.is_empty() {
-            p.add(egui::Shape::mesh(mesh));
+            p.mesh(mesh);
         }
     }
 }

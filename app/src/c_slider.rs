@@ -114,7 +114,7 @@ impl<'a, N: Numeric> Slider<'a, N> {
                 knob: Faces { rest: knob(&w.inactive), over: knob(&w.hovered), down: knob(&w.active), hovered, pressed },
             };
             let mesh = with_mesh(ui.ctx().pixels_per_point(), |p| unsafe { slider_draw(&p, &s, value, &look) }).0;
-            ui.painter().add(egui::Shape::mesh(mesh));
+            ui.painter().mesh(mesh);
         }
         if value != old {
             resp.mark_changed();

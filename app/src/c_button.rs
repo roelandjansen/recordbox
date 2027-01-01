@@ -313,7 +313,7 @@ impl Widget for Tick<'_> {
             let marks = Marks { rest: line(w.inactive.fg_stroke), over: line(w.hovered.fg_stroke), down: line(w.active.fg_stroke) };
             let state = if partly { PARTLY } else if on { ON } else { OFF };
             let mesh = with_mesh(ui.ctx().pixels_per_point(), |p| unsafe { tick_face(&p, &raw(0, Color32::WHITE, state), area(r), &faces, &marks) }).0;
-            ui.painter().add(egui::Shape::mesh(mesh));
+            ui.painter().mesh(mesh);
             if !caption.text.is_empty() {
                 let color = caption.own_color(ui).unwrap_or(ui.style().interact(&resp).text_color());
                 let at = draw_with(ui.painter(), &font.id.family, |t, p, family| unsafe { tick_caption(t, p, &raw(family, color, state), area(r), room) });

@@ -37,7 +37,7 @@ pub(crate) fn lighten(c: Color32) -> Color32 {
 #[cfg(test)]
 /// An icon button: a box (optional) with a vector icon drawn by `draw`.
 #[cfg(test)]
-pub fn icon_button(ui: &mut Ui, rect: Rect, id: &str, fill: Option<Color32>, draw: impl FnOnce(&egui::Painter, Rect, Color32)) -> Response {
+pub fn icon_button(ui: &mut Ui, rect: Rect, id: &str, fill: Option<Color32>, draw: impl FnOnce(&crate::painter::Painter, Rect, Color32)) -> Response {
     let r = crate::c_react::at(ui, rect, ui.id().with(id), Sense::click());
     if let Some(f) = fill {
         let f = crate::ui_feel::face(&r, f, lighten(f), f.gamma_multiply(0.7));
@@ -84,7 +84,7 @@ pub(crate) fn sx(main: Rect, x: f32) -> f32 {
 /// The round CUE button (rekordbox's 36-unit button drawn `dia` pt across; 40 in the 1 Player
 /// layout): a ring 1.5 units thick around a face of radius 15 units. `lit`: full-colour ring;
 /// `loaded`: raised face, white label. Hover and press are amounts (`ui_feel::hover`, `ui_feel::press`).
-pub(crate) fn cue_button_face_t(p: &egui::Painter, c: Pos2, dia: f32, lit: bool, loaded: bool, hovered: f32, pressed: f32) {
+pub(crate) fn cue_button_face_t(p: &crate::painter::Painter, c: Pos2, dia: f32, lit: bool, loaded: bool, hovered: f32, pressed: f32) {
     let k = dia / 36.0;
     // Unlit: the ring at 40 % over the #1E1E1E column.
     crate::icons_player::ring(p, c, 17.25 * k, 1.5 * k, if lit { CUE_ORANGE } else { hex(0x785C28) });
@@ -96,7 +96,7 @@ pub(crate) fn cue_button_face_t(p: &egui::Painter, c: Pos2, dia: f32, lit: bool,
 #[cfg(test)]
 /// The round PLAY button on the same grid: stopped, a 40 % green ring and a grey triangle;
 /// playing, the full ring, a raised face and white pause bars. Hover and press are amounts.
-pub(crate) fn play_button_face_t(p: &egui::Painter, c: Pos2, dia: f32, playing: bool, hovered: f32, pressed: f32) {
+pub(crate) fn play_button_face_t(p: &crate::painter::Painter, c: Pos2, dia: f32, playing: bool, hovered: f32, pressed: f32) {
     let k = dia / 36.0;
     crate::icons_player::ring(p, c, 17.25 * k, 1.5 * k, if playing { PLAY_GREEN } else { hex(0x246822) });
     let face = crate::motion::mix((if playing { BTN } else { BG2 }).c(), gy(0x2A2A2A), hovered);
@@ -182,7 +182,7 @@ pub(crate) fn split_time(t: f64) -> (String, String) {
 #[cfg(test)]
 /// (c/ui/marks.h has it now; this is for the tests.)
 #[cfg(test)]
-pub(crate) fn draw_note_icon(p: &egui::Painter, r: Rect) {
+pub(crate) fn draw_note_icon(p: &crate::painter::Painter, r: Rect) {
     let c = r.center();
     p.circle_filled(c + vec2(-4.0, 8.0), 5.0, OFF);
     p.line_segment([c + vec2(0.5, 8.0), c + vec2(0.5, -12.0)], Stroke::new(2.0_f32, OFF));
@@ -211,7 +211,7 @@ pub fn wave_bars(mode: u8, v: [u8; 4]) -> Vec<(f32, Color32)> {
 }
 
 #[cfg(test)]
-pub(crate) fn tri_up(p: &egui::Painter, tip: Pos2, s: f32, c: Color32) {
+pub(crate) fn tri_up(p: &crate::painter::Painter, tip: Pos2, s: f32, c: Color32) {
     p.add(Shape::convex_polygon(vec![tip, tip + vec2(s, s * 1.2), tip + vec2(-s, s * 1.2)], c, Stroke::NONE));
 }
 

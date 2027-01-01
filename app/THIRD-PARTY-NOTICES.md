@@ -127,6 +127,7 @@ freely, subject to the following restrictions:
 `c/ui/held.c` tells which keys repeat and which modifiers fit, by the rules of egui.
 `c/ui/wake.c` tells when the next picture is due, by the rules of egui.
 `c/ui/layout.c` tells where the next control goes, by the rules of egui.
+`c/ui/scene.c` makes what cannot be used paler, and puts layers in order, as egui does.
 `c/ui/menu.c` opens, places and closes menus by the rules of egui as well.
 `c/ui/list.c` opens and closes lists by the rules of egui, and `control_face` in `c/ui/controls.c` draws its fields and items.
 `c/ui/button.c` gives buttons, boxes to tick and radio buttons the sizes and shapes of egui's, and `paint_disc` and `paint_ellipse` in `c/ui/paint.c` draw discs and ellipses as epaint does.

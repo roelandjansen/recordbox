@@ -5,7 +5,8 @@ use crate::c_controls::{area, Area};
 use crate::c_controls::{with_mesh, Paint, Point};
 #[cfg(test)]
 use egui::Rect;
-use egui::{Color32, Painter, Pos2, Shape};
+use egui::{Color32, Pos2};
+use crate::painter::Painter;
 
 #[repr(C)]
 struct Knob {
@@ -47,7 +48,7 @@ extern "C" {
 fn draw(p: &Painter, at: Pos2, f: impl FnOnce(*const Paint, Point)) {
     let mesh = with_mesh(p.ctx().pixels_per_point(), |paint| f(&paint, Point { x: at.x, y: at.y })).0;
     if !mesh.is_empty() {
-        p.add(Shape::mesh(mesh));
+        p.mesh(mesh);
     }
 }
 
@@ -96,6 +97,7 @@ pub fn related(p: &Painter, r: Rect, color: Color32, back: Color32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use egui::Shape;
     use crate::c_button::tests::shapes;
     use egui::{self, pos2, vec2, Context, Stroke, ViewportId, ViewportInfo};
     use rand::rngs::StdRng;
@@ -203,7 +205,7 @@ mod tests {
                     ..Default::default()
                 };
                 let out = ctx.run(input, |ctx| {
-                    let p = &ctx.debug_painter();
+                    let p = &Painter::of(&ctx.debug_painter());
                     match (what, old) {
                         (0, true) => chevron_down(p, at, k, color()),
                         (0, false) => arrow_down(p, at, k, color()),

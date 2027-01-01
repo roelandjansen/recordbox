@@ -203,7 +203,7 @@ fn paint_swaps(ctx: &egui::Context) {
         if s.is_empty() {
             return;
         }
-        let lp = ctx.layer_painter(egui::LayerId::background());
+        let lp = crate::painter::Painter::on(ctx, egui::LayerId::background());
         for (r, c) in s.drain(..) {
             lp.with_clip_rect(r).fill(r, 0.0, c);
         }
@@ -265,7 +265,7 @@ pub fn state_amt(id: Id, on: bool) -> f32 {
 #[cfg(test)]
 /// The round CUE (`cue`) or PLAY face of the players, lit / loaded as before, with eased
 /// hover and a press that darkens the face on its own frame.
-pub fn round_face(p: &egui::Painter, c: Pos2, dia: f32, lit: bool, loaded: bool, resp: &Response, cue: bool) {
+pub fn round_face(p: &crate::painter::Painter, c: Pos2, dia: f32, lit: bool, loaded: bool, resp: &Response, cue: bool) {
     let (h, d) = (hover(resp), press(resp));
     if cue {
         crate::ui_player::cue_button_face_t(p, c, dia, lit, loaded, h, d);
@@ -423,7 +423,7 @@ pub fn readout(ui: &Ui, id: Id, at: Pos2, active: bool, text: impl FnOnce() -> S
         return;
     }
     let text = text();
-    let lp = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, Id::new("feel_readout")));
+    let lp = crate::painter::Painter::on(ui.ctx(), egui::LayerId::new(egui::Order::Tooltip, Id::new("feel_readout")));
     let font = crate::theme::rb_bold(10.0);
     let g = lp.measure(text, font, motion::fade(READOUT_TX.c(), a));
     let r = Rect::from_center_size(pos2(at.x, at.y - 8.0 - 2.0 * (1.0 - a)), vec2(g.size().x + 10.0, 15.0));
@@ -533,7 +533,7 @@ pub fn column_guide(ui: &Ui, x: f32, top: f32, bottom: f32, strength: f32) {
     if !motion::extras() || strength <= 0.0 {
         return;
     }
-    let lp = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Foreground, Id::new("feel_guide")));
+    let lp = crate::painter::Painter::on(ui.ctx(), egui::LayerId::new(egui::Order::Foreground, Id::new("feel_guide")));
     lp.fill(Rect::from_min_max(pos2(x - 0.5, top), pos2(x + 0.5, bottom)), 0.0, motion::fade(GUIDE.c(), 0.8 * strength));
 }
 
@@ -573,7 +573,7 @@ pub fn drop_glow(ui: &Ui, id: Id, rect: Rect, over: bool, rounding: f32) -> bool
     }
     let a = motion::toward(id.with("feel_drop"), over as u8 as f32, motion::FEEDBACK, motion::HOVER_OUT, Kind::Fade);
     if a > 0.0 {
-        let lp = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Foreground, Id::new("feel_drop")));
+        let lp = crate::painter::Painter::on(ui.ctx(), egui::LayerId::new(egui::Order::Foreground, Id::new("feel_drop")));
         let r = rect.intersect(ui.clip_rect());
         lp.fill(r, rounding, motion::fade(DROP_WASH.c(), 0.16 * a));
         lp.edge(r, rounding, 1.5, motion::fade(crate::theme::BLUE.c(), a));
@@ -602,7 +602,7 @@ pub fn drag_label(ui: &Ui, pp: Pos2, label: &str) -> bool {
 }
 
 fn paint_label(ctx: &egui::Context, pp: Pos2, label: &str, a: f32) {
-    let lp = ctx.layer_painter(egui::LayerId::new(egui::Order::Tooltip, Id::new("dragl")));
+    let lp = crate::painter::Painter::on(ctx, egui::LayerId::new(egui::Order::Tooltip, Id::new("dragl")));
     let font = crate::theme::rb(11.0);
     let g = lp.measure(label.to_string(), font, motion::fade(crate::theme::ON_ACCENT.c(), a));
     let rr = Rect::from_min_size(pp + vec2(12.0, 6.0), vec2(g.size().x + 12.0, 18.0));
@@ -703,7 +703,7 @@ fn paint_veils(ctx: &egui::Context) {
             return;
         }
         let now = motion::now();
-        let lp = ctx.layer_painter(egui::LayerId::background());
+        let lp = crate::painter::Painter::on(ctx, egui::LayerId::background());
         vs.retain(|(_, v)| {
             let dur = if motion::moves() { motion::PANEL } else { motion::PANEL * 0.7 };
             let p = ((now - v.t0) as f32 / dur).clamp(0.0, 1.0);
@@ -779,7 +779,7 @@ fn kb_input(events: &[egui::Event]) {
     }
 }
 
-fn ring(p: &egui::Painter, r: Rect, a: f32) {
+fn ring(p: &crate::painter::Painter, r: Rect, a: f32) {
     p.edge(r, 3.0, 2.0, motion::fade(FOCUS_RING.c(), 0.9 * a));
 }
 
@@ -832,7 +832,7 @@ fn focus_end_frame(ctx: &egui::Context) {
         }
     });
     if let Some((layer, r)) = shown.filter(|_| a > 0.0) {
-        ring(&ctx.layer_painter(layer), r, a);
+        ring(&crate::painter::Painter::on(ctx, layer), r, a);
     }
 }
 

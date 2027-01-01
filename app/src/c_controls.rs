@@ -116,40 +116,40 @@ pub(crate) fn with_mesh<R>(scale: f32, draw: impl FnOnce(Paint) -> R) -> (egui::
     (m, r)
 }
 
-fn add(p: &egui::Painter, enabled: bool, draw: impl FnOnce(*const Look)) {
-    p.add(egui::Shape::mesh(with_mesh(p.ctx().pixels_per_point(), |paint| draw(&Look { paint, light: light(), enabled })).0));
+fn add(p: &crate::painter::Painter, enabled: bool, draw: impl FnOnce(*const Look)) {
+    p.mesh(with_mesh(p.ctx().pixels_per_point(), |paint| draw(&Look { paint, light: light(), enabled })).0);
 }
 
 // SAFETY, for all of these: the look and its mesh live until the function returns, and any numbers will do.
 
 /// `min` is the left top of a row `h` pt tall, as in `radio`.
-pub fn switch(p: &egui::Painter, min: Pos2, h: f32, on: f32, enabled: bool, hovered: f32) {
+pub fn switch(p: &crate::painter::Painter, min: Pos2, h: f32, on: f32, enabled: bool, hovered: f32) {
     add(p, enabled, |l| unsafe { control_switch(l, point(min), h, on, hovered) });
 }
 
-pub fn radio(p: &egui::Painter, min: Pos2, h: f32, on: f32, enabled: bool) {
+pub fn radio(p: &crate::painter::Painter, min: Pos2, h: f32, on: f32, enabled: bool) {
     add(p, enabled, |l| unsafe { control_radio(l, point(min), h, on) });
 }
 
-pub fn check(p: &egui::Painter, min: Pos2, size: f32, on: f32, enabled: bool) {
+pub fn check(p: &crate::painter::Painter, min: Pos2, size: f32, on: f32, enabled: bool) {
     add(p, enabled, |l| unsafe { control_check(l, point(min), size, on) });
 }
 
 /// `x` is the left of the handle.
-pub fn slider(p: &egui::Painter, track: Rect, x: f32, enabled: bool, hovered: f32) {
+pub fn slider(p: &crate::painter::Painter, track: Rect, x: f32, enabled: bool, hovered: f32) {
     add(p, enabled, |l| unsafe { control_slider(l, area(track), x, hovered) });
 }
 
-pub fn button(p: &egui::Painter, r: Rect, hovered: f32, pressed: f32) {
+pub fn button(p: &crate::painter::Painter, r: Rect, hovered: f32, pressed: f32) {
     add(p, true, |l| unsafe { control_button(l, area(r), hovered, pressed) });
 }
 
 /// `padding` is what the field goes on to the right of `r`.
-pub fn arrow(p: &egui::Painter, r: Rect, padding: f32, enabled: bool, dimmed: bool) {
+pub fn arrow(p: &crate::painter::Painter, r: Rect, padding: f32, enabled: bool, dimmed: bool) {
     add(p, enabled, |l| unsafe { control_arrow(l, area(r), padding, dimmed) });
 }
 
-pub fn hint(p: &egui::Painter, r: Rect) {
+pub fn hint(p: &crate::painter::Painter, r: Rect) {
     add(p, true, |l| unsafe { control_hint(l, area(r)) });
 }
 
@@ -178,15 +178,15 @@ pub(crate) fn face_mesh(scale: f32, r: Rect, f: &Faces) -> egui::Mesh {
     with_mesh(scale, |paint| unsafe { control_face(&paint, area(r), f) }).0
 }
 
-pub fn face(p: &egui::Painter, r: Rect, f: &Faces) {
+pub fn face(p: &crate::painter::Painter, r: Rect, f: &Faces) {
     let mesh = face_mesh(p.ctx().pixels_per_point(), r, f);
     if !mesh.is_empty() {
-        p.add(egui::Shape::mesh(mesh));
+        p.mesh(mesh);
     }
 }
 
-pub fn triangle(p: &egui::Painter, r: Rect, above: bool, color: egui::Color32) {
-    p.add(egui::Shape::mesh(with_mesh(p.ctx().pixels_per_point(), |paint| unsafe { control_triangle(&paint, area(r), above, color) }).0));
+pub fn triangle(p: &crate::painter::Painter, r: Rect, above: bool, color: egui::Color32) {
+    p.mesh(with_mesh(p.ctx().pixels_per_point(), |paint| unsafe { control_triangle(&paint, area(r), above, color) }).0);
 }
 
 #[cfg(test)]
@@ -196,13 +196,13 @@ mod tests {
     use egui::{pos2, vec2};
 
     /// The triangles of what `draw` paints. Without egui's ready pictures of small discs, which C does not have.
-    fn triangles(ctx: &egui::Context, scale: f32, draw: &dyn Fn(&egui::Painter)) -> (Vec<epaint::Vertex>, Vec<u32>) {
+    fn triangles(ctx: &egui::Context, scale: f32, draw: &dyn Fn(&crate::painter::Painter)) -> (Vec<epaint::Vertex>, Vec<u32>) {
         let input = egui::RawInput {
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1000.0, 1000.0))),
             viewports: std::iter::once((egui::ViewportId::ROOT, egui::ViewportInfo { native_pixels_per_point: Some(scale), ..Default::default() })).collect(),
             ..Default::default()
         };
-        let out = ctx.run(input, |c| draw(&c.debug_painter()));
+        let out = ctx.run(input, |c| draw(&crate::painter::Painter::of(&c.debug_painter())));
         assert_eq!(out.pixels_per_point, scale);
         let mut all = egui::Mesh::default();
         for p in ctx.tessellate(out.shapes, scale) {
@@ -217,7 +217,7 @@ mod tests {
         let ctx = egui::Context::default();
         ctx.tessellation_options_mut(|o| o.prerasterized_discs = false);
         let mut count = 0;
-        let mut same = |what: &str, scale: f32, new: &dyn Fn(&egui::Painter), before: &dyn Fn(&egui::Painter)| {
+        let mut same = |what: &str, scale: f32, new: &dyn Fn(&crate::painter::Painter), before: &dyn Fn(&crate::painter::Painter)| {
             let (a, b) = (triangles(&ctx, scale, new), triangles(&ctx, scale, before));
             assert!(!b.0.is_empty(), "{what}");
             assert_eq!(a.0.len(), b.0.len(), "{what}, {scale}");

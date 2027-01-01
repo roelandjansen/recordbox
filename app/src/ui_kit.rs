@@ -274,26 +274,26 @@ fn faded(c: Color32, enabled: bool, opacity: f32) -> Color32 {
 
 /// The pill switch at `min`, in a row `h` pt tall: a track 2t x t (t = 0.85 h) with fully
 /// round ends, and a white knob 0.8 t across, 0.1 t in from the left end or 1.1 t when on.
-pub fn paint_pill(p: &egui::Painter, min: egui::Pos2, h: f32, on: bool, enabled: bool, hovered: bool) {
+pub fn paint_pill(p: &crate::painter::Painter, min: egui::Pos2, h: f32, on: bool, enabled: bool, hovered: bool) {
     paint_pill_t(p, min, h, on as u8 as f32, enabled, hovered as u8 as f32);
 }
 
 /// `paint_pill` with the on state and the hover as amounts (0..1, from `ui_feel`): the knob
 /// slides and the track's colour and hover light fade. At 0 and 1 it draws exactly what
 /// `paint_pill` draws.
-pub fn paint_pill_t(p: &egui::Painter, min: egui::Pos2, h: f32, on: f32, enabled: bool, hovered: f32) {
+pub fn paint_pill_t(p: &crate::painter::Painter, min: egui::Pos2, h: f32, on: f32, enabled: bool, hovered: f32) {
     crate::c_controls::switch(p, min, h, on, enabled, hovered);
 }
 
 /// The radio button at `min`: a disc t across (t = 0.85 h), blue with a white dot 0.425 h
 /// across when chosen.
-pub fn paint_radio_at(p: &egui::Painter, min: egui::Pos2, h: f32, on: bool, enabled: bool) {
+pub fn paint_radio_at(p: &crate::painter::Painter, min: egui::Pos2, h: f32, on: bool, enabled: bool) {
     paint_radio_t(p, min, h, on as u8 as f32, enabled);
 }
 
 /// `paint_radio_at` with the choice as an amount (0..1): the disc's blue fades in and the dot
 /// grows. Exactly `paint_radio_at` at 0 and 1.
-pub fn paint_radio_t(p: &egui::Painter, min: egui::Pos2, h: f32, on: f32, enabled: bool) {
+pub fn paint_radio_t(p: &crate::painter::Painter, min: egui::Pos2, h: f32, on: f32, enabled: bool) {
     crate::c_controls::radio(p, min, h, on, enabled);
 }
 
@@ -365,7 +365,7 @@ pub fn slider(ui: &mut Ui, t: &mut f32) -> Response {
 /// A slider's track and handle as rekordbox draws them: the track is the middle fifth of the
 /// height (#0F0F0F), the handle a 5 pt wide bar from `x`, white at 0.9 to full by `hot`, the
 /// handle's light as an amount (0..1, eased by `ui_feel::hot`).
-pub fn paint_slider_t(p: &egui::Painter, track: Rect, x: f32, enabled: bool, hot: f32) {
+pub fn paint_slider_t(p: &crate::painter::Painter, track: Rect, x: f32, enabled: bool, hot: f32) {
     crate::c_controls::slider(p, track, x, enabled, hot);
 }
 
@@ -389,7 +389,7 @@ pub fn radio(ui: &mut Ui, on: bool, label: &str) -> bool {
 
 /// The check box at `min`: a square t across with a 1 pt grey outline; blue with JUCE's tick when ticked, which is an
 /// amount (0..1).
-pub fn paint_check_t(p: &egui::Painter, min: egui::Pos2, t: f32, on: f32, enabled: bool) {
+pub fn paint_check_t(p: &crate::painter::Painter, min: egui::Pos2, t: f32, on: f32, enabled: bool) {
     crate::c_controls::check(p, min, t, on, enabled);
 }
 
@@ -465,13 +465,13 @@ pub fn labeled<R>(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui) -> R) -> R
 }
 
 /// The dark push button: black outline, light hairline on top, #242427 to #1A1A1C.
-pub fn paint_button(p: &egui::Painter, r: Rect, hovered: bool, down: bool) {
+pub fn paint_button(p: &crate::painter::Painter, r: Rect, hovered: bool, down: bool) {
     paint_button_t(p, r, hovered as u8 as f32, down as u8 as f32);
 }
 
 /// `paint_button` with hover and press as amounts (0..1, from `ui_feel`); exactly
 /// `paint_button` at 0 and 1.
-pub fn paint_button_t(p: &egui::Painter, r: Rect, hovered: f32, down: f32) {
+pub fn paint_button_t(p: &crate::painter::Painter, r: Rect, hovered: f32, down: f32) {
     crate::c_controls::button(p, r, hovered, down);
 }
 
@@ -610,9 +610,9 @@ impl Bars {
     pub fn into_mesh(self) -> egui::Mesh {
         self.mesh
     }
-    pub fn paint(self, p: &egui::Painter) {
+    pub fn paint(self, p: &crate::painter::Painter) {
         if !self.mesh.is_empty() {
-            p.add(egui::Shape::mesh(self.mesh));
+            p.mesh(self.mesh);
         }
     }
 }

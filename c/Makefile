@@ -10,7 +10,7 @@ DB_SRC = src/database.c src/database_open.c src/database_write.c
 # The windows of the app. Need SDL 3.
 UI_SRC = ui/places.c ui/window.c ui/input.c ui/keys.c ui/draw.c
 # What the app draws with. Needs no SDL.
-PAINT_SRC = ui/mesh.c ui/color.c ui/theme.c ui/paint.c ui/controls.c ui/signs.c ui/area.c ui/react.c ui/menu.c ui/list.c ui/tip.c ui/sheet.c ui/dialog.c ui/prefs_side.c ui/prefs_parts.c ui/midi.c ui/managers.c ui/track_info.c ui/automix_settings.c ui/filter.c ui/field.c ui/number.c ui/button.c ui/slider.c ui/bar.c ui/stb_truetype.c ui/font.c ui/logo.c ui/text.c ui/label.c ui/marks.c ui/panel.c ui/footer.c ui/header.c ui/recorder.c ui/menubar.c ui/icons.c ui/tiles.c ui/player_parts.c ui/transport.c ui/title.c ui/deck_title.c ui/perf_title.c ui/perf_deck.c ui/perf_pads.c ui/perf_play.c ui/platter.c ui/overview.c ui/perf_grid.c ui/sampler.c ui/sequencer.c ui/fx_parts.c ui/beat_fx.c ui/color_fx.c ui/merge_fx.c ui/groove.c ui/mix_link.c ui/wave_strip.c ui/wave_marks.c ui/pad_editor.c ui/automix.c ui/table.c ui/similar.c ui/list_title.c ui/columns.c ui/track_row.c ui/browse.c ui/scroll.c ui/wave_view.c ui/edit_panel.c ui/edit_wave.c ui/tree.c ui/deck_row.c ui/deck_side.c ui/decks.c ui/simple.c ui/mixer.c ui/mixer_row.c ui/cues.c ui/info.c ui/strip_parts.c ui/loops.c ui/strip.c ui/strip_grid.c ui/grid_icons.c ui/strip_stems.c ui/main_view.c ui/grid.c ui/focus.c ui/layers.c ui/mouse.c ui/held.c ui/wake.c ui/layout.c
+PAINT_SRC = ui/mesh.c ui/color.c ui/theme.c ui/paint.c ui/controls.c ui/signs.c ui/area.c ui/react.c ui/menu.c ui/list.c ui/tip.c ui/sheet.c ui/dialog.c ui/prefs_side.c ui/prefs_parts.c ui/midi.c ui/managers.c ui/track_info.c ui/automix_settings.c ui/filter.c ui/field.c ui/number.c ui/button.c ui/slider.c ui/bar.c ui/stb_truetype.c ui/font.c ui/logo.c ui/text.c ui/label.c ui/marks.c ui/panel.c ui/footer.c ui/header.c ui/recorder.c ui/menubar.c ui/icons.c ui/tiles.c ui/player_parts.c ui/transport.c ui/title.c ui/deck_title.c ui/perf_title.c ui/perf_deck.c ui/perf_pads.c ui/perf_play.c ui/platter.c ui/overview.c ui/perf_grid.c ui/sampler.c ui/sequencer.c ui/fx_parts.c ui/beat_fx.c ui/color_fx.c ui/merge_fx.c ui/groove.c ui/mix_link.c ui/wave_strip.c ui/wave_marks.c ui/pad_editor.c ui/automix.c ui/table.c ui/similar.c ui/list_title.c ui/columns.c ui/track_row.c ui/browse.c ui/scroll.c ui/wave_view.c ui/edit_panel.c ui/edit_wave.c ui/tree.c ui/deck_row.c ui/deck_side.c ui/decks.c ui/simple.c ui/mixer.c ui/mixer_row.c ui/cues.c ui/info.c ui/strip_parts.c ui/loops.c ui/strip.c ui/strip_grid.c ui/grid_icons.c ui/strip_stems.c ui/main_view.c ui/grid.c ui/focus.c ui/layers.c ui/mouse.c ui/held.c ui/wake.c ui/layout.c ui/scene.c
 APP_SRC = src/file.c src/rewrite.c src/export_list.c
 HDR = $(wildcard src/*.h) $(wildcard ui/*.h) $(wildcard third_party/*.h)
 LIB_OBJ = $(LIB_SRC:src/%.c=$(B)/%.o)
@@ -101,6 +101,10 @@ $(B)/test_wake: tests/test_wake.c ui/wake.c $(HDR)
 
 $(B)/test_layout: tests/test_layout.c ui/layout.c $(HDR)
 	@mkdir -p $(B)
+
+
+$(B)/test_scene: tests/test_scene.c ui/scene.c ui/color.c ui/mesh.c $(HDR)
+	@mkdir -p $(B)
 	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -lm -o $@
 
 $(B)/test_grid: tests/test_grid.c ui/grid.c ui/paint.c ui/mesh.c ui/color.c $(HDR)
@@ -155,7 +159,7 @@ $(B)/test_paint: tests/test_paint.c $(PAINT_SRC) $(HDR)
 	@mkdir -p $(B)
 	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -lm -o $@
 
-test: $(B)/test_format $(B)/test_drive $(B)/test_tags $(B)/test_database $(B)/test_database_write $(B)/test_database_open $(B)/test_key $(B)/test_loudness $(B)/test_waveform $(B)/test_beats $(B)/test_places $(B)/test_paint $(B)/test_text $(B)/test_react $(B)/test_button $(B)/test_slider $(B)/test_footer $(B)/test_header $(B)/test_recorder $(B)/test_menubar $(B)/test_tiles $(B)/test_strip $(B)/test_strip_grid $(B)/test_strip_stems $(B)/test_transport $(B)/test_title $(B)/test_deck_title $(B)/test_perf_title $(B)/test_perf_deck $(B)/test_perf_pads $(B)/test_perf_play $(B)/test_platter $(B)/test_overview $(B)/test_perf_grid $(B)/test_sampler $(B)/test_fx $(B)/test_groove $(B)/test_mix_link $(B)/test_wave_strip $(B)/test_wave_marks $(B)/test_pad_editor $(B)/test_automix $(B)/test_table $(B)/test_similar $(B)/test_list_title $(B)/test_columns $(B)/test_track_row $(B)/test_area $(B)/test_logo $(B)/test_browse $(B)/test_wave_view $(B)/test_edit $(B)/test_dialog $(B)/test_prefs $(B)/test_midi $(B)/test_track_info $(B)/test_tree $(B)/test_deck_row $(B)/test_deck_side $(B)/test_decks $(B)/test_simple $(B)/test_mixer $(B)/test_mixer_row $(B)/test_cues $(B)/test_info $(B)/test_menu $(B)/test_list $(B)/test_tip $(B)/test_field $(B)/test_main_view $(B)/test_grid $(B)/test_focus $(B)/test_layers $(B)/test_mouse $(B)/test_held $(B)/test_wake $(B)/test_layout
+test: $(B)/test_format $(B)/test_drive $(B)/test_tags $(B)/test_database $(B)/test_database_write $(B)/test_database_open $(B)/test_key $(B)/test_loudness $(B)/test_waveform $(B)/test_beats $(B)/test_places $(B)/test_paint $(B)/test_text $(B)/test_react $(B)/test_button $(B)/test_slider $(B)/test_footer $(B)/test_header $(B)/test_recorder $(B)/test_menubar $(B)/test_tiles $(B)/test_strip $(B)/test_strip_grid $(B)/test_strip_stems $(B)/test_transport $(B)/test_title $(B)/test_deck_title $(B)/test_perf_title $(B)/test_perf_deck $(B)/test_perf_pads $(B)/test_perf_play $(B)/test_platter $(B)/test_overview $(B)/test_perf_grid $(B)/test_sampler $(B)/test_fx $(B)/test_groove $(B)/test_mix_link $(B)/test_wave_strip $(B)/test_wave_marks $(B)/test_pad_editor $(B)/test_automix $(B)/test_table $(B)/test_similar $(B)/test_list_title $(B)/test_columns $(B)/test_track_row $(B)/test_area $(B)/test_logo $(B)/test_browse $(B)/test_wave_view $(B)/test_edit $(B)/test_dialog $(B)/test_prefs $(B)/test_midi $(B)/test_track_info $(B)/test_tree $(B)/test_deck_row $(B)/test_deck_side $(B)/test_decks $(B)/test_simple $(B)/test_mixer $(B)/test_mixer_row $(B)/test_cues $(B)/test_info $(B)/test_menu $(B)/test_list $(B)/test_tip $(B)/test_field $(B)/test_main_view $(B)/test_grid $(B)/test_focus $(B)/test_layers $(B)/test_mouse $(B)/test_held $(B)/test_wake $(B)/test_layout $(B)/test_scene
 	$(B)/test_format
 	$(B)/test_drive
 	$(B)/test_tags
@@ -174,6 +178,7 @@ test: $(B)/test_format $(B)/test_drive $(B)/test_tags $(B)/test_database $(B)/te
 	$(B)/test_held
 	$(B)/test_wake
 	$(B)/test_layout
+	$(B)/test_scene
 	$(B)/test_menu
 	$(B)/test_list
 	$(B)/test_tip

@@ -65,7 +65,7 @@ fn sign(p: &egui::Painter, cr: Rect, sign: Sign) {
     let deck = |number: &str, active: bool| {
         let br = Rect::from_center_size(c, vec2(13.0, 11.0));
         p.rect_filled(br, 1.5, if active { BLUE.c() } else { gy(0x505050) });
-        p.write(br.center(), Align2::CENTER_CENTER, number, caps(8.0), WHITE.c());
+        crate::painter::Painter::of(p).write(br.center(), Align2::CENTER_CENTER, number, caps(8.0), WHITE.c());
     };
     match sign {
         Sign::None => {}

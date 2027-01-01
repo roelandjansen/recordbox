@@ -259,7 +259,7 @@ mod tests {
                         bars.column(x0 + i as f32 + 0.5, base, base - h, if played { c.gamma_multiply(0.45) } else { *c });
                     }
                 }
-                bars.paint(p);
+                bars.paint(&crate::painter::Painter::of(p));
             }
         }
     }
@@ -277,7 +277,7 @@ mod tests {
                 bars.column(x0 + i as f32 + 0.5, y0, y1, hex(0x4FC3D9).gamma_multiply(0.35 + 0.65 * (lvl.min(4) as f32 / 4.0)));
             }
         }
-        bars.paint(p);
+        bars.paint(&crate::painter::Painter::of(p));
     }
 
     fn old_use(ui: &Ui, hit: Rect, x0: f32, width: f32) -> f32 {
