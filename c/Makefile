@@ -40,7 +40,17 @@ $(B)/rbtool: $(B)/rbtool.o $(APP_OBJ) $(B)/libcrecordbox.a
 $(B)/parity: tests/parity.c $(APP_OBJ) $(B)/libcrecordbox.a $(HDR)
 	$(CC) -std=c11 $(WARN) $(CFLAGS) $(LDFLAGS) $(filter-out %.h,$^) -lm -o $@
 
-$(B)/test_format: tests/test_format.c $(LIB_SRC) $(APP_SRC) $(HDR)
+# The tests stop at the first mistake with memory or numbers. Their sources are compiled once for all of them.
+$(B)/san/%.o: %.c $(HDR)
+	@mkdir -p $(@D)
+	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g -c $< -o $@
+
+# These calculate a lot.
+$(B)/san2/%.o: %.c $(HDR)
+	@mkdir -p $(@D)
+	$(CC) -std=c11 $(WARN) $(SAN) -O2 -g -c $< -o $@
+
+$(B)/test_format: tests/test_format.c $(LIB_SRC:%.c=$(B)/san/%.o) $(APP_SRC:%.c=$(B)/san/%.o) $(HDR)
 	@mkdir -p $(B)
 	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -lm -o $@
 
@@ -49,11 +59,11 @@ $(B)/test_drive: tests/test_drive.c src/file.c $(LIB_SRC) $(HDR)
 	$(CC) -std=c11 $(WARN) $(SAN) -DDRIVE_FAULTS -O1 -g $(filter-out %.h,$^) -lm -o $@
 
 # For the exports of tests/parity_export.sh.
-$(B)/rbtool_san: src/rbtool.c $(APP_SRC) $(LIB_SRC) $(HDR)
+$(B)/rbtool_san: $(B)/san/src/rbtool.o $(APP_SRC:%.c=$(B)/san/%.o) $(LIB_SRC:%.c=$(B)/san/%.o) $(HDR)
 	@mkdir -p $(B)
 	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -lm -o $@
 
-$(B)/test_tags: tests/test_tags.c $(LIB_SRC) $(HDR)
+$(B)/test_tags: tests/test_tags.c $(LIB_SRC:%.c=$(B)/san/%.o) $(HDR)
 	@mkdir -p $(B)
 	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -lm -o $@
 
@@ -63,99 +73,99 @@ $(B)/libcrecordbox_db.a: $(DB_OBJ)
 
 database: $(B)/libcrecordbox_db.a
 
-$(B)/test_database $(B)/test_database_file $(B)/test_database_open $(B)/test_database_write: $(B)/%: tests/%.c $(DB_SRC) src/buf.c src/text.c $(HDR)
+$(B)/test_database $(B)/test_database_file $(B)/test_database_open $(B)/test_database_write: $(B)/%: tests/%.c $(DB_SRC:%.c=$(B)/san/%.o) $(B)/san/src/buf.o $(B)/san/src/text.o $(HDR)
 	@mkdir -p $(B)
 	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -lsqlite3 -lm -o $@
 
-$(B)/test_key $(B)/test_loudness $(B)/test_waveform $(B)/test_beats: $(B)/%: tests/%.c $(LIB_SRC) $(HDR)
+$(B)/test_key $(B)/test_loudness $(B)/test_waveform $(B)/test_beats: $(B)/%: tests/%.c $(LIB_SRC:%.c=$(B)/san2/%.o) $(HDR)
 	@mkdir -p $(B)
 	$(CC) -std=c11 $(WARN) $(SAN) -O2 -g $(filter-out %.h,$^) -lm -o $@
 
-$(B)/test_places: tests/test_places.c ui/places.c $(HDR)
+$(B)/test_places: tests/test_places.c $(B)/san/ui/places.o $(HDR)
 	@mkdir -p $(B)
 	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -o $@
 
-$(B)/test_text: tests/test_text.c $(PAINT_SRC) $(HDR)
+$(B)/test_text: tests/test_text.c $(PAINT_SRC:%.c=$(B)/san/%.o) $(HDR)
 	@mkdir -p $(B)
 	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -lm -o $@
 
-$(B)/test_layers: tests/test_layers.c ui/layers.c $(HDR)
+$(B)/test_layers: tests/test_layers.c $(B)/san/ui/layers.o $(HDR)
 	@mkdir -p $(B)
 	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -lm -o $@
 
-$(B)/test_focus: tests/test_focus.c ui/focus.c $(HDR)
+$(B)/test_focus: tests/test_focus.c $(B)/san/ui/focus.o $(HDR)
 	@mkdir -p $(B)
 	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -lm -o $@
 
-$(B)/test_mouse: tests/test_mouse.c ui/mouse.c $(HDR)
+$(B)/test_mouse: tests/test_mouse.c $(B)/san/ui/mouse.o $(HDR)
 	@mkdir -p $(B)
 	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -lm -o $@
 
-$(B)/test_held: tests/test_held.c ui/held.c $(HDR)
+$(B)/test_held: tests/test_held.c $(B)/san/ui/held.o $(HDR)
 	@mkdir -p $(B)
 	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -lm -o $@
 
-$(B)/test_wake: tests/test_wake.c ui/wake.c $(HDR)
+$(B)/test_wake: tests/test_wake.c $(B)/san/ui/wake.o $(HDR)
 	@mkdir -p $(B)
 	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -lm -o $@
 
-$(B)/test_layout: tests/test_layout.c ui/layout.c $(HDR)
-	@mkdir -p $(B)
-
-
-$(B)/test_scene: tests/test_scene.c ui/scene.c ui/color.c ui/mesh.c $(HDR)
+$(B)/test_layout: tests/test_layout.c $(B)/san/ui/layout.o $(HDR)
 	@mkdir -p $(B)
 	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -lm -o $@
 
-$(B)/test_grid: tests/test_grid.c ui/grid.c ui/paint.c ui/mesh.c ui/color.c $(HDR)
+$(B)/test_scene: tests/test_scene.c $(B)/san/ui/scene.o $(B)/san/ui/color.o $(B)/san/ui/mesh.o $(HDR)
 	@mkdir -p $(B)
 	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -lm -o $@
 
-$(B)/test_main_view: tests/test_main_view.c ui/main_view.c $(HDR)
+$(B)/test_grid: tests/test_grid.c $(B)/san/ui/grid.o $(B)/san/ui/paint.o $(B)/san/ui/mesh.o $(B)/san/ui/color.o $(HDR)
 	@mkdir -p $(B)
 	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -lm -o $@
 
-$(B)/test_react: tests/test_react.c ui/react.c $(HDR)
+$(B)/test_main_view: tests/test_main_view.c $(B)/san/ui/main_view.o $(HDR)
 	@mkdir -p $(B)
 	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -lm -o $@
 
-$(B)/test_menu: tests/test_menu.c $(PAINT_SRC) $(HDR)
+$(B)/test_react: tests/test_react.c $(B)/san/ui/react.o $(HDR)
 	@mkdir -p $(B)
 	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -lm -o $@
 
-$(B)/test_button: tests/test_button.c $(PAINT_SRC) $(HDR)
+$(B)/test_menu: tests/test_menu.c $(PAINT_SRC:%.c=$(B)/san/%.o) $(HDR)
 	@mkdir -p $(B)
 	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -lm -o $@
 
-$(B)/test_slider: tests/test_slider.c $(PAINT_SRC) $(HDR)
+$(B)/test_button: tests/test_button.c $(PAINT_SRC:%.c=$(B)/san/%.o) $(HDR)
 	@mkdir -p $(B)
 	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -lm -o $@
 
-$(B)/test_footer $(B)/test_header $(B)/test_recorder $(B)/test_menubar $(B)/test_tiles $(B)/test_strip $(B)/test_strip_grid $(B)/test_strip_stems $(B)/test_transport $(B)/test_title $(B)/test_deck_title $(B)/test_perf_title $(B)/test_perf_deck $(B)/test_perf_pads $(B)/test_perf_play $(B)/test_platter $(B)/test_overview $(B)/test_perf_grid $(B)/test_sampler $(B)/test_fx $(B)/test_groove $(B)/test_mix_link $(B)/test_wave_strip $(B)/test_wave_marks $(B)/test_pad_editor $(B)/test_automix $(B)/test_table $(B)/test_similar $(B)/test_list_title $(B)/test_columns $(B)/test_track_row $(B)/test_browse $(B)/test_wave_view $(B)/test_edit $(B)/test_dialog $(B)/test_prefs $(B)/test_midi $(B)/test_track_info $(B)/test_tree $(B)/test_deck_row $(B)/test_deck_side $(B)/test_decks $(B)/test_simple $(B)/test_mixer $(B)/test_mixer_row $(B)/test_cues $(B)/test_info: $(B)/%: tests/%.c tests/fake_panel.h $(PAINT_SRC) $(HDR)
+$(B)/test_slider: tests/test_slider.c $(PAINT_SRC:%.c=$(B)/san/%.o) $(HDR)
 	@mkdir -p $(B)
 	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -lm -o $@
 
-$(B)/test_list: tests/test_list.c $(PAINT_SRC) $(HDR)
+$(B)/test_footer $(B)/test_header $(B)/test_recorder $(B)/test_menubar $(B)/test_tiles $(B)/test_strip $(B)/test_strip_grid $(B)/test_strip_stems $(B)/test_transport $(B)/test_title $(B)/test_deck_title $(B)/test_perf_title $(B)/test_perf_deck $(B)/test_perf_pads $(B)/test_perf_play $(B)/test_platter $(B)/test_overview $(B)/test_perf_grid $(B)/test_sampler $(B)/test_fx $(B)/test_groove $(B)/test_mix_link $(B)/test_wave_strip $(B)/test_wave_marks $(B)/test_pad_editor $(B)/test_automix $(B)/test_table $(B)/test_similar $(B)/test_list_title $(B)/test_columns $(B)/test_track_row $(B)/test_browse $(B)/test_wave_view $(B)/test_edit $(B)/test_dialog $(B)/test_prefs $(B)/test_midi $(B)/test_track_info $(B)/test_tree $(B)/test_deck_row $(B)/test_deck_side $(B)/test_decks $(B)/test_simple $(B)/test_mixer $(B)/test_mixer_row $(B)/test_cues $(B)/test_info: $(B)/%: tests/%.c tests/fake_panel.h $(PAINT_SRC:%.c=$(B)/san/%.o) $(HDR)
 	@mkdir -p $(B)
 	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -lm -o $@
 
-$(B)/test_field: tests/test_field.c $(PAINT_SRC) $(HDR)
+$(B)/test_list: tests/test_list.c $(PAINT_SRC:%.c=$(B)/san/%.o) $(HDR)
 	@mkdir -p $(B)
 	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -lm -o $@
 
-$(B)/test_area: tests/test_area.c $(PAINT_SRC) $(HDR)
+$(B)/test_field: tests/test_field.c $(PAINT_SRC:%.c=$(B)/san/%.o) $(HDR)
 	@mkdir -p $(B)
 	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -lm -o $@
 
-$(B)/test_logo: tests/test_logo.c ui/logo.c ui/stb_truetype.c ui/logo.h ui/logo_outline.h
+$(B)/test_area: tests/test_area.c $(PAINT_SRC:%.c=$(B)/san/%.o) $(HDR)
 	@mkdir -p $(B)
 	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -lm -o $@
 
-$(B)/test_tip: tests/test_tip.c $(PAINT_SRC) $(HDR)
+$(B)/test_logo: tests/test_logo.c $(B)/san/ui/logo.o $(B)/san/ui/stb_truetype.o ui/logo.h ui/logo_outline.h
 	@mkdir -p $(B)
 	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -lm -o $@
 
-$(B)/test_paint: tests/test_paint.c $(PAINT_SRC) $(HDR)
+$(B)/test_tip: tests/test_tip.c $(PAINT_SRC:%.c=$(B)/san/%.o) $(HDR)
+	@mkdir -p $(B)
+	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -lm -o $@
+
+$(B)/test_paint: tests/test_paint.c $(PAINT_SRC:%.c=$(B)/san/%.o) $(HDR)
 	@mkdir -p $(B)
 	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -lm -o $@
 
