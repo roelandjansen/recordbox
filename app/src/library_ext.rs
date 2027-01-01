@@ -606,7 +606,7 @@ impl App {
             return false;
         };
         let entries = self.playlist_entries(node);
-        match std::fs::write(path, plf::encode(format, &entries)) {
+        match plf::save(path, format, &entries) {
             Ok(()) => {
                 self.toast("Playlist export complete");
                 true
@@ -636,7 +636,7 @@ impl App {
                     walk(app, k.id, &sub, n, err);
                 } else {
                     let entries = app.playlist_entries(k.id);
-                    match std::fs::write(dir.join(format!("{name}.txt")), plf::encode(plf::Format::Txt, &entries)) {
+                    match plf::save(&dir.join(format!("{name}.txt")), plf::Format::Txt, &entries) {
                         Ok(()) => *n += 1,
                         Err(e) => {
                             err.get_or_insert(e.to_string());

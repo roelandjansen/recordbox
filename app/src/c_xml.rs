@@ -344,8 +344,8 @@ impl Writer {
         if self.0.failed {
             return Err(std::io::ErrorKind::OutOfMemory.into());
         }
-        let path = std::ffi::CString::new(path.as_os_str().as_bytes())?;
-        if unsafe { files_save(path.as_ptr(), self.0.data, self.0.len) } { Ok(()) } else { Err(std::io::Error::last_os_error()) }
+        // SAFETY: the buffer has that many bytes.
+        save_file(path, unsafe { list(self.0.data, self.0.len) })
     }
 }
 
@@ -353,4 +353,11 @@ impl Drop for Writer {
     fn drop(&mut self) {
         unsafe { buf_free(&mut self.0) }
     }
+}
+
+/// Writes a file when it is complete; the one that was there stays when that fails.
+pub fn save_file(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let path = std::ffi::CString::new(path.as_os_str().as_bytes())?;
+    // SAFETY: the path and the bytes are there during the call.
+    if unsafe { files_save(path.as_ptr(), bytes.as_ptr(), bytes.len()) } { Ok(()) } else { Err(std::io::Error::last_os_error()) }
 }

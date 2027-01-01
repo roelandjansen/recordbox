@@ -711,7 +711,7 @@ pub fn device_node_menu(app: &mut App, ui: &mut Ui, root: &str, node: &usb::DevN
         if let Some(lib) = &lib {
             if let Some(path) = rfd::FileDialog::new().set_file_name(format!("{}.m3u8", node.name)).add_filter("M3U8 playlist", &["m3u8"]).save_file() {
                 let entries: Vec<crate::playlist_files::Entry> = node.entries.iter().filter_map(|t| lib.tracks.get(t)).map(|t| device_entry(root, t)).collect();
-                match std::fs::write(&path, crate::playlist_files::write_m3u8(&entries)) {
+                match crate::playlist_files::save(&path, crate::playlist_files::Format::M3u8, &entries) {
                     Ok(_) => app.toast(format!("Playlist saved to {}", path.display())),
                     Err(e) => app.toast_err(format!("Could not save the playlist: {e}")),
                 }

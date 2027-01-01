@@ -570,6 +570,7 @@ mod tests {
     use crate::backup::{BackupContents, BackupRequest, BackupUnpacked};
     use crate::db::c_stored::{RuleKey, RuleNames, RuleTag, StoredBeat, StoredCondition, StoredGrid, StoredRule};
     use crate::c_rule::{CRule, RuleTrack};
+    use crate::playlist_files::{PlaylistEntry, PlaylistFile};
     use crate::c_xml::{CCollection, CollectionItem, CollectionMark, Xml, XmlAttribute};
     use crate::sampler_lib::archive::{CPack, CPackList, CPackMember, CPackTrack};
     use std::mem::{offset_of, size_of};
@@ -628,6 +629,8 @@ mod tests {
             StoredGrid: part_count beats beat_count beats_for bar_start memory;
             StoredCondition: value2 field test months;
             StoredRule: count all auto_update memory texts;
+            PlaylistEntry: title artist album genre key date_added bpm duration rating;
+            PlaylistFile: count memory text paths;
             RuleTrack: path artist album album_artist genre label remixer original_artist composer comments mix_name grouping file_type date_added release_date bpm duration year key bitrate sample_rate play_count rating color tags tag_count;
             CRule: conditions texts scratch;
             RuleTag: category name;
