@@ -273,6 +273,7 @@ static bool keep(sqlite3 *db, const struct db_track *t, int64_t time, struct tex
 {
 	sqlite3_stmt *s = sql_prepare(db, "INSERT INTO trash(track_id, path, title, artist, removed_at, json, wave, preview) VALUES(?1, ?2, ?3, ?4, ?5, ?6, "
 		"(SELECT data FROM waves WHERE track_id = ?1), (SELECT preview FROM waves WHERE track_id = ?1))");
+
 	return sql_run(db, s, s && sql_bind_number(s, 1, t->id) && sql_bind_text(s, 2, t->texts[DB_PATH])
 		&& sql_bind_text(s, 3, title_of(t)) && sql_bind_text(s, 4, t->texts[DB_ARTIST]) && sql_bind_number(s, 5, time) && sql_bind_text(s, 6, json), error);
 }

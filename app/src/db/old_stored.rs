@@ -32,6 +32,7 @@ pub(crate) struct TrashEntry {
     #[serde(default)]
     pub histories: Vec<(i64, i64, i64)>,
 }
+
 #[derive(Serialize, Deserialize)]
 struct Steady {
     anchors: [GridAnchor; 1],
