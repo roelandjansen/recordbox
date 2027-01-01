@@ -227,7 +227,8 @@ pub fn show(app: &mut App, ui: &mut Ui, r: Rect) {
 mod tests {
     use super::*;
     use crate::c_button::tests::{missing, shapes};
-    use egui::{self, Event, Modifiers, PointerButton, Pos2, RawInput, ViewportId, ViewportInfo};
+    use egui::{self, Pos2};
+    use crate::gui::{Event, Modifiers, PointerButton, RawInput, ViewportInfo};
     use crate::context::Context;
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
@@ -294,7 +295,7 @@ mod tests {
                     let [a, b] = [0, 1].map(|i| {
                         let input = RawInput {
                             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(width + 120.0, 70.0))),
-                            viewports: std::iter::once((ViewportId::ROOT, ViewportInfo { native_pixels_per_point: Some(scale), ..Default::default() })).collect(),
+                            window: ViewportInfo { native_pixels_per_point: Some(scale), ..Default::default() },
                             time: Some(time),
                             events: events.clone(),
                             ..Default::default()

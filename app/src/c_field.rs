@@ -633,7 +633,8 @@ impl<N: crate::gui::Numeric> crate::ui::Widget for NumberField<'_, N> {
 mod tests {
     use super::*;
     use crate::ui::Old;
-    use egui::{epaint, PointerButton, Pos2};
+    use egui::{epaint, Pos2};
+    use crate::gui::{PointerButton};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 
@@ -742,7 +743,7 @@ mod tests {
 
     fn a_key(rng: &mut StdRng) -> Event {
         let ctrl = rng.gen_range(0..3) == 0;
-        let m = Modifiers { ctrl, command: ctrl, shift: rng.gen_range(0..3) == 0, alt: rng.gen_range(0..12) == 0, mac_cmd: false };
+        let m = Modifiers { ctrl, command: ctrl, shift: rng.gen_range(0..3) == 0, alt: rng.gen_range(0..12) == 0 };
         use Key::*;
         let key = match rng.gen_range(0..30) {
             0 => Enter,
@@ -762,14 +763,14 @@ mod tests {
         for step in 0..200 {
             let events = if step % 47 == 3 { vec![Event::Text("a".into())] } else { vec![] };
             let [a, b] = [0, 1].map(|i| {
-                let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, SIZE)), time: Some(0.07 * step as f64), events: events.clone(), ..Default::default() };
+                let input = crate::gui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, SIZE)), time: Some(0.07 * step as f64), events: events.clone(), ..Default::default() };
                 let mut out = both[i].run(input, |ctx| {
                     crate::ui::panel(ctx, |ui| {
                         let r = if i == 0 { ui.add(Old(egui::TextEdit::singleline(&mut texts[i]))) } else { ui.add(TextField::new(&mut texts[i])) };
                         crate::focus::ask(&r.ctx, r.id);
                     });
                 });
-                (drawn(&both[i], &mut out)[0].len(), out.viewport_output[&ViewportId::ROOT].repaint_delay)
+                (drawn(&both[i], &mut out)[0].len(), out.viewport_output[&egui::ViewportId::ROOT].repaint_delay)
             });
             assert!(a.0 == b.0 && (a.1.as_secs_f32() - b.1.as_secs_f32()).abs() < 0.001, "{step}: {a:?} {b:?}");
             lines += a.0;
@@ -789,7 +790,7 @@ mod tests {
             for step in 0..12 {
                 let key = |pressed| Event::Key { key: Key::ArrowDown, physical_key: None, pressed, repeat: false, modifiers: Modifiers::NONE };
                 let events = if step == hit || step == hit + 1 { vec![key(true), key(false)] } else { vec![] };
-                let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, SIZE)), time: Some(0.05 * step as f64), events, ..Default::default() };
+                let input = crate::gui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, SIZE)), time: Some(0.05 * step as f64), events, ..Default::default() };
                 let _ = ctx.run(input, |ctx| {
                     crate::ui::panel(ctx, |ui| {
                         let r = Rect::from_min_size(pos2(5.0, 5.0), vec2(120.0, 20.0));
@@ -892,15 +893,15 @@ mod tests {
                 let before = values[1].clone();
                 let [a, b] = [0, 1].map(|i| {
                     let modifiers = Modifiers { shift: down && shift, ..Default::default() };
-                    let viewports = std::iter::once((ViewportId::ROOT, egui::ViewportInfo { native_pixels_per_point: Some(scale), ..Default::default() })).collect();
-                    let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, SIZE)), time: Some(time), events: events.clone(), modifiers, viewports, ..Default::default() };
+                    let window = crate::gui::ViewportInfo { native_pixels_per_point: Some(scale), ..Default::default() };
+                    let input = crate::gui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, SIZE)), time: Some(time), events: events.clone(), modifiers, window, ..Default::default() };
                     let (mut seen, mut ids, mut focused) = (Vec::new(), Vec::new(), None);
                     let mut out = both[i].run(input, |ctx| {
                         crate::ui::panel(ctx, |ui| (seen, ids, focused) = show(ui, &all, &mut values[i], i == 0));
                     });
                     let copies: Vec<String> = out.platform_output.commands.iter().filter_map(|c| if let egui::OutputCommand::CopyText(t) = c { Some(t.clone()) } else { None }).collect();
                     let [drawn, hidden] = drawn(&both[i], &mut out);
-                    (seen, copies, out.viewport_output[&ViewportId::ROOT].repaint_delay, out.platform_output.cursor_icon, drawn, ids, focused, hidden)
+                    (seen, copies, out.viewport_output[&egui::ViewportId::ROOT].repaint_delay, out.platform_output.cursor_icon, drawn, ids, focused, hidden)
                 });
                 let what = format!("seed {seed}, step {step}, scale {scale}, {events:?}");
                 let spans = || both[0].memory(|m| m.focused()).map(|id| (egui::text_edit::TextEditState::load(&both[0], id).and_then(|s| s.cursor.char_range()).map(|r| (r.primary.index, r.secondary.index)), states(&both[1]).lock().unwrap().get(&id).map(|s| unsafe { field_span(s.raw) })));
@@ -966,7 +967,7 @@ mod tests {
         let mut text = String::from("128.00");
         // As the tempo of a deck does it: it asks for the keys itself.
         let mut show = |events: Vec<Event>, text: &mut String| {
-            let input = egui::RawInput { events, ..Default::default() };
+            let input = crate::gui::RawInput { events, ..Default::default() };
             let _ = ctx.run(input, |ctx| {
                 crate::ui::panel(ctx, |ui| {
                     let r = ui.add(TextField::new(text).id(Id::new("tempo")).select_all());

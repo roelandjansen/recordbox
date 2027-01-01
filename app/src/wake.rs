@@ -157,7 +157,8 @@ pub fn on_its_way(ctx: &Context, id: Id, there: bool) -> f32 {
 mod tests {
     use super::*;
     use crate::input::Seen as _;
-    use egui::{pos2, vec2, Event, MouseWheelUnit, RawInput};
+    use egui::{pos2, vec2};
+    use crate::gui::{Event, MouseWheelUnit, RawInput};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
     use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
@@ -192,7 +193,7 @@ mod tests {
                     seen[0] += at_once as usize;
                     seen[1] += (a > 0.0 && a < 1.0) as usize;
                 });
-                let (a, b) = (all(&ctx).lock().windows[&ViewportId::ROOT].wait, out.viewport_output[&ViewportId::ROOT].repaint_delay);
+                let (a, b) = (all(&ctx).lock().windows[&ViewportId::ROOT].wait, out.viewport_output[&egui::ViewportId::ROOT].repaint_delay);
                 assert!(if b == Duration::MAX { a.is_infinite() } else { (a - b.as_secs_f64()).abs() < 1e-6 }, "seed {seed}, step {step}: {a} {b:?}");
                 seen[2] += a.is_infinite() as usize;
                 seen[3] += (a > 0.0 && a.is_finite()) as usize;

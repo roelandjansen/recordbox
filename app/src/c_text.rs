@@ -497,9 +497,9 @@ mod tests {
         }
 
         fn draw(&mut self, scale: f32, f: &dyn Fn(&crate::ui::Ui) -> Rect) -> Drawn {
-            let input = egui::RawInput {
+            let input = crate::gui::RawInput {
                 screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(2000.0, 6000.0))),
-                viewports: std::iter::once((egui::ViewportId::ROOT, egui::ViewportInfo { native_pixels_per_point: Some(scale), ..Default::default() })).collect(),
+                window: crate::gui::ViewportInfo { native_pixels_per_point: Some(scale), ..Default::default() },
                 ..Default::default()
             };
             let mut place = Rect::NOTHING;

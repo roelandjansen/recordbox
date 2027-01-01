@@ -488,7 +488,7 @@ mod tests {
     static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
     fn frame(ctx: &crate::context::Context, t: f64, f: impl FnOnce()) {
-        let raw = egui::RawInput { time: Some(t), predicted_dt: 1.0 / 120.0, ..Default::default() };
+        let raw = crate::gui::RawInput { time: Some(t), predicted_dt: 1.0 / 120.0, ..Default::default() };
         let mut f = Some(f);
         let _ = ctx.run(raw, |ctx| {
             let (now, dt) = ctx.input(|i| (i.time, i.stable_dt));

@@ -416,7 +416,8 @@ pub fn at(ui: &Ui, r: crate::gui::Rect, id: crate::gui::Id, sense: Sense) -> Res
 mod tests {
     use super::*;
     use egui::response::Flags;
-    use egui::{vec2, Modifiers, Order, Pos2, Rect, Vec2};
+    use egui::{vec2, Order, Pos2, Rect, Vec2};
+    use crate::gui::{Modifiers};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 
@@ -568,7 +569,7 @@ mod tests {
                     crate::focus::ask(&ctx, focus);
                 }
                 let order = if rng.gen_range(0..2) == 0 { [1, 2, 3] } else { [2, 3, 1] };
-                let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), SIZE)), time: Some(time), events, ..Default::default() };
+                let input = crate::gui::RawInput { screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), SIZE)), time: Some(time), events, ..Default::default() };
                 let _ = ctx.run(input, |ctx| {
                     let had = ctx.memory(|m| m.focused());
                     for resp in show(ctx, &things, &order, seed % 2 == 0) {
@@ -576,7 +577,7 @@ mod tests {
                         // egui took the focus away already, so C is asked as if it were still there.
                         let what = format!("seed {seed}, step {step}, {:?} at {:?}", resp.id, resp.rect);
                         let focused = had == Some(resp.id);
-                        let enter = ctx.input(|i| i.key_pressed(Key::Space) || i.key_pressed(Key::Enter));
+                        let enter = ctx.input(|i| i.key_pressed(egui::Key::Space) || i.key_pressed(egui::Key::Enter));
                         let who = Who { id: resp.id.value(), senses: senses(resp.sense), enabled: resp.enabled(), focused, enter };
                         let windows = windows(ctx);
                         let windows = windows.lock().unwrap();
@@ -601,8 +602,8 @@ mod tests {
                             ("drag started", a.drag_started, resp.drag_started()),
                             ("dragged", a.dragged, resp.dragged()),
                             ("drag stopped", a.drag_stopped, resp.drag_stopped()),
-                            ("left click", a.clicked && (1..4).any(|n| clicks(0, n)), resp.clicked_by(PointerButton::Primary)),
-                            ("right click", a.clicked && (1..4).any(|n| clicks(1, n)), resp.clicked_by(PointerButton::Secondary)),
+                            ("left click", a.clicked && (1..4).any(|n| clicks(0, n)), resp.clicked_by(egui::PointerButton::Primary)),
+                            ("right click", a.clicked && (1..4).any(|n| clicks(1, n)), resp.clicked_by(egui::PointerButton::Secondary)),
                             ("double click", a.clicked && clicks(0, 2), resp.double_clicked()),
                             ("triple click", a.clicked && clicks(0, 3), resp.triple_clicked()),
                             ("focus lost", a.loses_focus, lost),

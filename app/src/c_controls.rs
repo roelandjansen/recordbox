@@ -197,9 +197,9 @@ mod tests {
 
     /// The triangles of what `draw` paints. Without egui's ready pictures of small discs, which C does not have.
     fn triangles(ctx: &crate::context::Context, scale: f32, draw: &dyn Fn(&crate::painter::Painter)) -> (Vec<Vertex>, Vec<u32>) {
-        let input = egui::RawInput {
+        let input = crate::gui::RawInput {
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1000.0, 1000.0))),
-            viewports: std::iter::once((egui::ViewportId::ROOT, egui::ViewportInfo { native_pixels_per_point: Some(scale), ..Default::default() })).collect(),
+            window: crate::gui::ViewportInfo { native_pixels_per_point: Some(scale), ..Default::default() },
             ..Default::default()
         };
         let out = ctx.run(input, |c| draw(&crate::painter::Painter::of(&c.debug_painter())));

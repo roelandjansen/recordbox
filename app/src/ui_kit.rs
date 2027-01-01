@@ -652,7 +652,8 @@ pub(crate) fn slider_pos(ui: &Ui, resp: &crate::response::Response, hit: Rect) -
 #[cfg(test)]
 mod slider_tests {
     use super::*;
-    use egui::{pos2, vec2, Event, PointerButton, RawInput, Sense};
+    use egui::{pos2, vec2, Sense};
+    use crate::gui::{Event, PointerButton, RawInput};
 
     /// Run one frame with these pointer events over a 100 pt fader at x 100..200 and return
     /// the value it would be set to.

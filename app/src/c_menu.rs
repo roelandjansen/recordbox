@@ -291,7 +291,8 @@ impl RightMenu for Response {
 pub(crate) mod tests {
     use super::*;
     use crate::ui::Old;
-    use egui::{vec2, Align2, Area as Place, Event, Modifiers, PointerButton, Vec2};
+    use egui::{vec2, Align2, Area as Place, Vec2};
+    use crate::gui::{Event, Modifiers, PointerButton};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 
@@ -457,7 +458,7 @@ pub(crate) mod tests {
                 }
                 time += [0.016, 0.05, 0.3][rng.gen_range(0..3)];
                 let [a, b] = [0, 1].map(|i| {
-                    let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, SIZE)), time: Some(time), events: events.clone(), ..Default::default() };
+                    let input = crate::gui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, SIZE)), time: Some(time), events: events.clone(), ..Default::default() };
                     let mut seen = Seen::new();
                     // (The last pass counts, if there are more.)
                     let _ = both[i].run(input, |ctx| seen = picture(ctx, &menus, i == 0));

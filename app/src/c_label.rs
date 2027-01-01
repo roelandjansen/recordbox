@@ -140,7 +140,8 @@ pub fn cut(ui: &mut Ui, text: &str, font: FontId, color: Color32) -> Response {
 mod tests {
     use super::*;
     use crate::ui::Old;
-    use egui::{self, pos2, vec2, Event, Id, LayerId, Order, Rect, RichText, ViewportId, ViewportInfo};
+    use egui::{self, pos2, vec2, Id, LayerId, Order, Rect, RichText};
+    use crate::gui::{Event, ViewportInfo};
     use crate::context::Context;
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
@@ -167,12 +168,12 @@ mod tests {
                 for step in 0..4 {
                     let events = match step {
                         1 => vec![Event::PointerMoved(mouse)],
-                        2 => vec![Event::Key { key: egui::Key::Tab, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() }],
+                        2 => vec![Event::Key { key: crate::gui::Key::Tab, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() }],
                         _ => vec![],
                     };
-                    let input = egui::RawInput {
+                    let input = crate::gui::RawInput {
                         screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(1500.0, 3000.0))),
-                        viewports: std::iter::once((ViewportId::ROOT, ViewportInfo { native_pixels_per_point: Some(scale), ..Default::default() })).collect(),
+                        window: ViewportInfo { native_pixels_per_point: Some(scale), ..Default::default() },
                         time: Some(step as f64),
                         events,
                         ..Default::default()
@@ -278,9 +279,9 @@ mod tests {
                 let mut places = vec![];
                 for step in 0..8 {
                     let events = if step == 1 { vec![Event::PointerMoved(pos2(24.0, 27.0))] } else { vec![] };
-                    let input = egui::RawInput {
+                    let input = crate::gui::RawInput {
                         screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(600.0, 400.0))),
-                        viewports: std::iter::once((ViewportId::ROOT, ViewportInfo { native_pixels_per_point: Some(scale), ..Default::default() })).collect(),
+                        window: ViewportInfo { native_pixels_per_point: Some(scale), ..Default::default() },
                         time: Some(step as f64),
                         events,
                         ..Default::default()

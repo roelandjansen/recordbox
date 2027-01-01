@@ -122,7 +122,7 @@ struct Run {
 static RUN: parking_lot::Mutex<Option<Run>> = parking_lot::Mutex::new(None);
 
 fn mods_of(sc: &Shortcut) -> crate::gui::Modifiers {
-    crate::gui::Modifiers { alt: sc.alt, ctrl: sc.ctrl, shift: sc.shift, mac_cmd: false, command: sc.ctrl }
+    crate::gui::Modifiers { alt: sc.alt, ctrl: sc.ctrl, shift: sc.shift, command: sc.ctrl }
 }
 
 /// What the commands change, compact: the decks, the mixer, effects, sampler, view.

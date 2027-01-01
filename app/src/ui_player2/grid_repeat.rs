@@ -64,13 +64,14 @@ pub(crate) fn steps(ui: &Ui, resp: &Response) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use egui::{self, pos2, Event, PointerButton};
+    use egui::{self, pos2};
+    use crate::gui::{Event, PointerButton};
 
     #[test]
     fn repeats_after_one_second_and_releases_only_over_the_original_button() {
         let ctx = crate::context::Context::default();
         let frame = |time, x, click: Option<bool>| {
-            let mut raw = egui::RawInput {
+            let mut raw = crate::gui::RawInput {
                 time: Some(time),
                 ..Default::default()
             };

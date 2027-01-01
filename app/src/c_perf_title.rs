@@ -386,9 +386,9 @@ mod tests {
         crate::theme::apply(&ctx);
         let show = |x: f32, pressed: Option<bool>| {
             let mut done = (0, false);
-            let mut events = vec![egui::Event::PointerMoved(pos2(x, 15.0))];
-            events.extend(pressed.map(|pressed| egui::Event::PointerButton { pos: pos2(x, 15.0), button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE }));
-            let _ = ctx.run(egui::RawInput { events, ..Default::default() }, |ctx| {
+            let mut events = vec![crate::gui::Event::PointerMoved(pos2(x, 15.0))];
+            events.extend(pressed.map(|pressed| crate::gui::Event::PointerButton { pos: pos2(x, 15.0), button: crate::gui::PointerButton::Primary, pressed, modifiers: crate::gui::Modifiers::NONE }));
+            let _ = ctx.run(crate::gui::RawInput { events, ..Default::default() }, |ctx| {
                 crate::ui::panel(ctx, |ui| done = new(&state, ui, Rect::from_min_size(Pos2::ZERO, vec2(632.0, 54.0))));
             });
             done

@@ -359,7 +359,8 @@ impl Buttons for Ui {
 pub(crate) mod tests {
     use super::*;
     use crate::ui::Old;
-    use egui::{epaint, Event, Key, Modifiers, PointerButton, Pos2, RichText};
+    use egui::{epaint, Pos2, RichText};
+    use crate::gui::{Event, Key, Modifiers, PointerButton};
     use crate::context::Context;
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
@@ -575,9 +576,9 @@ pub(crate) mod tests {
                     time += 0.1;
                     let still = events.is_empty();
                     let [a, b] = [0, 1].map(|i| {
-                        let input = egui::RawInput {
+                        let input = crate::gui::RawInput {
                             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, SIZE)),
-                            viewports: std::iter::once((egui::ViewportId::ROOT, egui::ViewportInfo { native_pixels_per_point: Some(scale), ..Default::default() })).collect(),
+                            window: crate::gui::ViewportInfo { native_pixels_per_point: Some(scale), ..Default::default() },
                             time: Some(time),
                             events: events.clone(),
                             ..Default::default()

@@ -183,7 +183,8 @@ impl Tips for Response {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use egui::{Event, Modifiers, PointerButton, Pos2, Rect};
+    use egui::{Pos2, Rect};
+    use crate::gui::{Event, Modifiers, PointerButton};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 
@@ -294,7 +295,7 @@ mod tests {
                 // (In the picture in which a layer is only measured, egui takes a guess of its place for the mouse; here it has none yet.)
                 match if fresh || step < 2 { 39 } else { rng.gen_range(0..40) } {
                     0 => events.push(Event::PointerGone),
-                    1 => events.push(Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: vec2(0.0, rng.gen_range(-60.0..60.0)), modifiers: Modifiers::NONE }),
+                    1 => events.push(Event::MouseWheel { unit: crate::gui::MouseWheelUnit::Point, delta: vec2(0.0, rng.gen_range(-60.0..60.0)), modifiers: Modifiers::NONE }),
                     2 => some = rng.gen_range(0..9),
                     3..=8 => {
                         let to = all[rng.gen_range(0..8)].area;
@@ -313,14 +314,14 @@ mod tests {
                 }
                 time += [0.016, 0.05, 0.1, 0.6][rng.gen_range(0..4)];
                 let [a, b] = [0, 1].map(|i| {
-                    let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, SIZE)), time: Some(time), events: events.clone(), ..Default::default() };
+                    let input = crate::gui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, SIZE)), time: Some(time), events: events.clone(), ..Default::default() };
                     let mut seen = Seen::new();
                     let out = both[i].run(input, |ctx| {
                         crate::old_controls::POPUP.set(i == 0);
                         seen = picture(ctx, &all, i == 0, some);
                         crate::old_controls::POPUP.set(false);
                     });
-                    (seen, out.viewport_output[&ViewportId::ROOT].repaint_delay)
+                    (seen, out.viewport_output[&egui::ViewportId::ROOT].repaint_delay)
                 });
                 let near = |a: &(String, Rect), b: &(String, Rect)| a.0 == b.0 && (a.1.min - b.1.min).length() < 0.01 && (a.1.max - b.1.max).length() < 0.01;
                 let same = a.0.len() == b.0.len() && a.0.iter().zip(&b.0).all(|(a, b)| near(a, b)) && a.1 == b.1;

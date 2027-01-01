@@ -153,7 +153,7 @@ mod tests {
             };
             let window = Rect::from_min_size(Pos2::ZERO, Vec2::new(rng.gen_range(1100..2600) as f32, rng.gen_range(3000..6000) as f32 / 4.0));
             let mut seen = None;
-            let input = egui::RawInput { screen_rect: Some(window), ..Default::default() };
+            let input = crate::gui::RawInput { screen_rect: Some(window), ..Default::default() };
             drop(Context::default().run(input, |ctx| seen = Some(old(ctx, &s))));
             let (old, new) = (seen.unwrap(), places(window, &s));
             let pairs = [

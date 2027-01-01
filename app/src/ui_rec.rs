@@ -1488,7 +1488,7 @@ impl App {
         if let Some(rest) = name.strip_prefix("KEY:") {
             let combo = rest.split('|').next().unwrap_or("");
             if let Some(sc) = Shortcut::parse(combo) {
-                let modifiers = crate::gui::Modifiers { alt: sc.alt, ctrl: sc.ctrl, shift: sc.shift, mac_cmd: false, command: sc.ctrl };
+                let modifiers = crate::gui::Modifiers { alt: sc.alt, ctrl: sc.ctrl, shift: sc.shift, command: sc.ctrl };
                 let key = |pressed: bool| crate::gui::Event::Key { key: sc.key, physical_key: None, pressed, repeat: false, modifiers };
                 match f {
                     3 => {
@@ -1532,7 +1532,7 @@ impl App {
                 3 => raw.events.push(button(pt, true)),
                 5 => raw.events.push(button(pt, false)),
                 8 if typed.is_some() => {
-                    raw.modifiers = crate::gui::Modifiers::COMMAND | crate::gui::Modifiers::MAC_CMD;
+                    raw.modifiers = crate::gui::Modifiers::COMMAND;
                     raw.events.push(crate::gui::Event::Key { key: crate::gui::Key::A, physical_key: None, pressed: true, repeat: false, modifiers: raw.modifiers });
                 }
                 11 if typed.is_some() => raw.events.push(crate::gui::Event::Text(typed.unwrap().to_string())),

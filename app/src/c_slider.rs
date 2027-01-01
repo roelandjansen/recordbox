@@ -154,7 +154,8 @@ mod tests {
     use super::*;
     use crate::ui::Old;
     use crate::c_button::tests::shapes;
-    use egui::{pos2, Event, Modifiers, PointerButton, Rect, RawInput, ViewportId, ViewportInfo};
+    use egui::{pos2, Rect};
+    use crate::gui::{Event, Modifiers, PointerButton, RawInput, ViewportInfo};
     use crate::context::Context;
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
@@ -234,7 +235,7 @@ mod tests {
                     let [a, b] = [0, 1].map(|i| {
                         let input = RawInput {
                             screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(600.0, 300.0))),
-                            viewports: std::iter::once((ViewportId::ROOT, ViewportInfo { native_pixels_per_point: Some(scale), ..Default::default() })).collect(),
+                            window: ViewportInfo { native_pixels_per_point: Some(scale), ..Default::default() },
                             time: Some(time),
                             events: events.clone(),
                             ..Default::default()
