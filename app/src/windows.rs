@@ -215,7 +215,10 @@ impl Shared {
         raw.max_texture_side = Some(info.max_texture as usize);
         raw.time = Some(self.start.elapsed().as_secs_f64());
         raw.focused = info.focused;
-        w.close = false;
+        // What it leads to, such as this window being gone, shows in the picture after this one.
+        if std::mem::take(&mut w.close) {
+            ctx.request_repaint();
+        }
         raw
     }
 

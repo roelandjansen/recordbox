@@ -7,6 +7,9 @@ What works moves to the second list.
 
 | What | How | Since |
 |---|---|---|
+| The form of the mouse's cursor | Over a field to type in, the edges of columns and of dialogs, a jog wheel; on Wayland too | windows asked through output.rs |
+| Typing with an input method or a compose key | In the search field: é, ß, or Japanese if that is set up; its window shows at the field | windows asked through output.rs |
+| The wheel and a touch pad | Lists, waveforms (with Ctrl: zoom) and knobs: as fast and as smooth as before | mouse in C |
 | The keys Tab and the arrows | In a dialog: Tab and Shift+Tab go around in it and never to what is behind it, Return and Escape press its buttons; in a field the arrows move the cursor, on a slider they change it; typing in the search field while a dialog is not open | keyboard focus in C |
 | A long menu or drop-down list near the bottom of the window | It moves up into the window; every item can be chosen, and a click next to the items does nothing | layers in C |
 | MIDI button in the top row | PERFORMANCE, with a controller connected: MIDI is bright, opens its window and closes it; it closes when the controller is unplugged | header row in C |
