@@ -145,6 +145,8 @@ mod icons_player;
 mod icons_src;
 mod importer;
 mod itunes;
+#[cfg(test)]
+mod old_itunes;
 mod jobs;
 mod keep;
 mod keycmd_data;
