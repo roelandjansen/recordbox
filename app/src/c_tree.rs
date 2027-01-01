@@ -2,7 +2,8 @@
 
 use crate::c_controls::Area;
 use crate::c_panel::{show_in, Pictures, RawPanel};
-use egui::{vec2, Response, Sense, Ui};
+use egui::{vec2, Response, Sense};
+use crate::ui::Ui;
 
 #[cfg(test)]
 mod old;

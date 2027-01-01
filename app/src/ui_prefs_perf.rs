@@ -9,7 +9,7 @@ use crate::app::*;
 use crate::prefs_rb::{QRow, Q_BEATS};
 use crate::ui_kit::Just;
 use crate::ui_prefs_item::{item, item_bare, Item};
-use egui::Ui;
+use crate::ui::Ui;
 
 /// What recordbox does with a setting it only stores.
 pub const STORED: &str = "recordbox keeps this setting; nothing acts on it yet.";

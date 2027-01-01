@@ -5,7 +5,7 @@ use egui::{pos2, Color32, Rect};
 
 /// Text laid out at JUCE height `h`; lines are `h` apart, and the top of the galley is the
 /// font's ascender line, as in a JUCE text box.
-pub fn galley(ui: &egui::Ui, s: &str, h: f32, bold: bool, color: Color32) -> std::sync::Arc<egui::Galley> {
+pub fn galley(ui: &crate::ui::Ui, s: &str, h: f32, bold: bool, color: Color32) -> std::sync::Arc<egui::Galley> {
     let mut job = egui::text::LayoutJob::default();
     let mut f = egui::TextFormat::simple(if bold { pref_bold(h) } else { pref(h) }, color);
     f.line_height = Some(h);
@@ -28,7 +28,7 @@ pub fn height(g: &egui::Galley, h: f32) -> f32 {
 
 /// Draws text as `juce::Graphics::drawText(s, r, just)` does at font height `h`; returns the
 /// rectangle the text takes.
-pub fn draw(ui: &egui::Ui, r: Rect, s: &str, h: f32, bold: bool, color: Color32, just: Just) -> Rect {
+pub fn draw(ui: &crate::ui::Ui, r: Rect, s: &str, h: f32, bold: bool, color: Color32, just: Just) -> Rect {
     let g = galley(ui, s, h, bold, color);
     let (w, th) = (g.size().x, height(&g, h));
     let x = match just {

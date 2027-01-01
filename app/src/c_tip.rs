@@ -6,7 +6,8 @@ use crate::input::Seen as _;
 use crate::keep::Keep as _;
 use crate::c_controls::{self, Area, Point};
 use crate::c_text::{Line, Texts};
-use egui::{self, pos2, vec2, Align2, Context, Id, LayerId, Order, Response, Sense, TextStyle, Ui, UiKind, Vec2, ViewportId};
+use egui::{self, pos2, vec2, Align2, Context, Id, LayerId, Order, Response, Sense, TextStyle, UiKind, Vec2, ViewportId};
+use crate::ui::Ui;
 use std::collections::HashMap;
 
 const MAX: usize = 64;
@@ -231,7 +232,7 @@ mod tests {
                 crate::c_list::toggle(ui.ctx(), list);
             }
             crate::c_list::show(ui, list, &resp, egui::AboveOrBelow::Below, crate::c_list::Closes::Elsewhere, |ui| {
-                let item = ui.label("in the list");
+                let item = ui.add(crate::ui::Old(egui::Label::new("in the list")));
                 seen.push(("in the list".into(), item.rect));
                 if old {
                     item.on_hover_text("tip of the item");
@@ -244,18 +245,18 @@ mod tests {
 
     fn picture(ctx: &Context, all: &[Thing], old: bool, some: usize) -> Seen {
         let mut seen = Seen::new();
-        egui::CentralPanel::default().show(ctx, |ui| {
+        crate::ui::panel(ctx, |ui| {
             for (n, t) in all[..some].iter().enumerate() {
                 put(ui, n, t, old, &mut seen);
             }
-            egui::ScrollArea::vertical().max_height(40.0).show(ui, |ui| ui.allocate_space(vec2(30.0, 200.0)));
+            ui.egui(|ui| egui::ScrollArea::vertical().max_height(40.0).show(ui, |ui| ui.allocate_space(vec2(30.0, 200.0))));
         });
         let over = |ui: &mut Ui| {
             let r = ui.allocate_space(vec2(100.0, 60.0)).1;
             put(ui, 10, &Thing { area: r, enabled: true, tips: vec![(0, true)], clicks: true, opens: false }, old, &mut seen);
         };
         if old {
-            egui::Area::new(Id::new("over")).fixed_pos(pos2(150.0, 100.0)).show(ctx, over);
+            egui::Area::new(Id::new("over")).fixed_pos(pos2(150.0, 100.0)).show(ctx, |ui| Ui::within(ui, over));
         } else {
             crate::c_layers::Layer::new(Id::new("over"), Order::Middle, UiKind::GenericArea).at(pos2(150.0, 100.0)).show(ctx, over);
         }

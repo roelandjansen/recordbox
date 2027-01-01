@@ -10,7 +10,8 @@ use crate::c_menu::Items;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::pads::*;
 use crate::theme::hex;
-use egui::{self, vec2, AboveOrBelow, Id, Rect, Response, Sense, Ui, Vec2};
+use egui::{self, vec2, AboveOrBelow, Id, Rect, Response, Sense, Vec2};
+use crate::ui::Ui;
 
 #[cfg(test)]
 mod old;

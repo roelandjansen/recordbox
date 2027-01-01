@@ -20,7 +20,8 @@ use crate::export::settings::{SettingFile, DEV_OVERVIEW_TYPE, DEV_WAVEFORM_COLOR
 use crate::prefs_ext::{ACTIONS, ACTION_CATEGORIES};
 use crate::theme::*;
 use crate::ui_kit::{self as kit, btn, card, inter, note, radio, separator, sub, toggle};
-use egui::{pos2, vec2, Context, Rect, Ui};
+use egui::{pos2, vec2, Context, Rect};
+use crate::ui::Ui;
 
 // Settings another part of the app has to act on. While one is false its control is shown
 // switched off with the reason, so nothing in the window pretends to work.
@@ -1468,7 +1469,7 @@ mod tests {
                 events, ..Default::default()
             };
             let _ = ctx.run(raw, |ctx| {
-                egui::CentralPanel::default().frame(egui::Frame::NONE).show(ctx, |ui| {
+                crate::ui::bare_panel(ctx, |ui| {
                     manual_cue_page(&mut p.manual_cues, ui);
                 });
             });

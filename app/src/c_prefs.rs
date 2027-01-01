@@ -4,7 +4,8 @@ use crate::c_controls::{area, with_mesh, Area, Paint, Point};
 use crate::c_panel::{rect, show_in, Controls, Pictures, RawPanel};
 use crate::prefs_rb as rb;
 use crate::theme::is_light;
-use egui::{vec2, Color32, Id, Painter, Pos2, Rect, Response, Shape, Ui, Vec2};
+use egui::{vec2, Color32, Id, Painter, Pos2, Rect, Response, Shape, Vec2};
+use crate::ui::Ui;
 
 /// struct fx_text.
 #[repr(C)]
@@ -684,7 +685,7 @@ mod tests {
         let tr = Rect::from_min_size(pos2(o.x + 200.0, o.y), vec2(398.0, 20.0));
         let resp = crate::c_react::at(ui, tr, ui.id().with("rec_silence"), Sense::click_and_drag());
         let handle = 5.0;
-        if resp.double_clicked() || (resp.clicked() && ui.input(|i| i.modifiers.alt)) {
+        if resp.double_clicked() || (resp.clicked() && ui.ctx().input(|i| i.modifiers.alt)) {
             value = -38.0;
         } else if let Some(pp) = resp.interact_pointer_pos() {
             let t = ((pp.x - tr.min.x - handle / 2.0 - 2.5) / (tr.width() - handle)).clamp(0.0, 1.0);

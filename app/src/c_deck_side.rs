@@ -6,7 +6,8 @@ use crate::app::App;
 use crate::c_controls::Area;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::player_ext::{gain_angle, jump_label, GAIN_RANGE_DB};
-use egui::{Rect, Response, Ui};
+use egui::{Rect, Response};
+use crate::ui::Ui;
 
 const BANDS: usize = 3;
 
@@ -277,7 +278,7 @@ pub(crate) mod tests {
                     };
                     let mut done = None;
                     let out = both[i].run(input, |ctx| {
-                        egui::CentralPanel::default().frame(egui::Frame::NONE).show(ctx, |ui| done = Some(if i == 0 { old(&now, ui, r) } else { new(&now, ui, r) }));
+                        crate::ui::bare_panel(ctx, |ui| done = Some(if i == 0 { old(&now, ui, r) } else { new(&now, ui, r) }));
                     });
                     let (flat, letters) = shapes_in(&both[i], out.shapes, scale, cut);
                     (done, flat, letters)

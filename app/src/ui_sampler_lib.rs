@@ -29,7 +29,8 @@ use crate::sampler_lib::*;
 use crate::theme::*;
 use crate::ui_browser::{TREE_FONT};
 use crate::ui_kit as kit;
-use egui::{pos2, vec2, Align2, FontId, Rect, Sense, Ui};
+use egui::{pos2, vec2, Align2, FontId, Rect, Sense};
+use crate::ui::Ui;
 
 /// The Sampler tile is shown in PERFORMANCE mode only (rekordbox's Export strip has none).
 pub fn tile_shown(app: &App, name: &str) -> bool {

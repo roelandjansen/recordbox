@@ -4,7 +4,8 @@
 use crate::app::App;
 use crate::c_controls::Area;
 use crate::c_panel::{show_in, Pictures, RawPanel};
-use egui::{Color32, Rect, TextureId, Ui, Vec2};
+use egui::{Color32, Rect, TextureId, Vec2};
+use crate::ui::Ui;
 
 // The controls.
 const ZOOM_IN: u32 = 1;
@@ -256,7 +257,7 @@ pub(crate) mod tests {
                         };
                         let mut clicked = 0;
                         let out = both[i].run(input, |ctx| {
-                            egui::CentralPanel::default().frame(egui::Frame::NONE).show(ctx, |ui| clicked = if i == 0 { old(&now, ui, r) } else { now.show(ui, r) });
+                            crate::ui::bare_panel(ctx, |ui| clicked = if i == 0 { old(&now, ui, r) } else { now.show(ui, r) });
                         });
                         let (flat, letters) = shapes(&both[i], out.shapes, scale);
                         (clicked, flat, letters)

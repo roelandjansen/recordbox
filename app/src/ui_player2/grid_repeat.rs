@@ -3,7 +3,8 @@
 use crate::wake::Again as _;
 use crate::input::Seen as _;
 use crate::keep::Keep as _;
-use egui::{Response, Ui};
+use egui::{Response};
+use crate::ui::Ui;
 use std::time::Duration;
 
 #[derive(Clone, Copy, Default)]
@@ -85,7 +86,7 @@ mod tests {
             }
             let mut step = 0;
             let _ = ctx.run(raw, |ctx| {
-                egui::CentralPanel::default().show(ctx, |ui| {
+                crate::ui::panel(ctx, |ui| {
                     let r = egui::Rect::from_min_max(pos2(10., 10.), pos2(50., 50.));
                     let button = crate::c_react::at(ui, r, ui.id().with("move"), egui::Sense::click());
                     step = steps(ui, &button);

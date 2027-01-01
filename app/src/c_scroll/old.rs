@@ -2,7 +2,8 @@
 
 use super::Scroll;
 use crate::theme::*;
-use egui::{pos2, vec2, Rect, Sense, Ui};
+use egui::{pos2, vec2, Rect, Sense};
+use crate::ui::Ui;
 
 pub fn show(s: &Scroll, ui: &mut Ui, r: Rect) {
     let track = Rect::from_min_max(pos2(r.min.x, r.min.y + s.top), pos2(r.max.x, r.min.y + s.top + s.shown));

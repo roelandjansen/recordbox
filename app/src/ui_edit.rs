@@ -975,7 +975,7 @@ pub fn attribute_pass(app: &App, id: i64) -> bool {
 }
 
 /// The Attribute list, under its `cell` of the column names. `hit`: that was clicked.
-pub fn attribute_list(app: &mut App, ui: &mut egui::Ui, hit: bool, cell: egui::Rect) {
+pub fn attribute_list(app: &mut App, ui: &mut crate::ui::Ui, hit: bool, cell: egui::Rect) {
     use egui::vec2;
     if hit {
         app.edit.attr_popup = !app.edit.attr_popup;

@@ -6,7 +6,8 @@ use crate::c_list::in_list;
 use crate::c_menu::{in_menu, Items, RightMenu};
 use crate::c_text::{Keep, Line, Texts};
 use crate::c_tip::Tips;
-use egui::{Color32, FontId, FontSelection, Response, Sense, TextWrapMode, Ui, Widget};
+use egui::{Color32, FontId, FontSelection, Response, Sense, TextWrapMode};
+use crate::ui::{Ui, Widget};
 
 /// For the right mouse button only; the Tab key does not stop here.
 fn click() -> Sense {
@@ -137,6 +138,7 @@ pub fn cut(ui: &mut Ui, text: &str, font: FontId, color: Color32) -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ui::Old;
     use egui::{self, pos2, vec2, Context, Event, Id, LayerId, Order, Rect, RichText, ViewportId, ViewportInfo};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
@@ -176,6 +178,7 @@ mod tests {
                     seen.clear();
                     let out = both[i].run(input, |ctx| {
                         egui::Area::new(Id::new("a")).fixed_pos(pos2(20.0, 20.0)).fade_in(false).show(ctx, |ui| {
+                            Ui::within(ui, |ui| {
                             ui.set_max_width(width);
                             if dialog {
                                 crate::ui_kit::apply_style(ui);
@@ -207,7 +210,7 @@ mod tests {
                                     t = t.strong();
                                 }
                                 let l = egui::Label::new(t);
-                                ui.add(if wrap { l.wrap() } else { l })
+                                ui.add(Old(if wrap { l.wrap() } else { l }))
                             };
                             let each = |ui: &mut Ui| (0..4).map(|n| one(ui, n)).collect::<Vec<_>>();
                             seen = match layout {
@@ -217,16 +220,17 @@ mod tests {
                                 3 => ui.with_layout(egui::Layout::top_down(egui::Align::Max), each).inner,
                                 4 => ui.horizontal_top(each).inner,
                                 5 => (0..4).map(|n| ui.add_sized([300.0, 22.0], |ui: &mut Ui| one(ui, n))).collect(),
-                                _ => egui::Grid::new("g").show(ui, |ui| {
+                                _ => ui.egui(|ui| egui::Grid::new("g").show(ui, |ui| {
                                     (0..4).map(|n| {
-                                        let r = one(ui, n);
+                                        let r = Ui::within(ui, |ui| one(ui, n));
                                         if n % 2 == 1 {
                                             ui.end_row();
                                         }
                                         r
                                     }).collect()
-                                }).inner,
+                                }).inner),
                             };
+                            });
                         });
                     });
                     drawn = crate::c_button::tests::shapes(&both[i], out.shapes, scale).1;
@@ -284,23 +288,23 @@ mod tests {
                         let all = |ui: &mut Ui| {
                             ui.set_max_width(width);
                             let mut one = |ui: &mut Ui, s: &str| {
-                                let r = if i == 0 { ui.add(egui::Label::new(RichText::new(s).size(size)).truncate()) } else { cut(ui, s, FontId::proportional(size), Color32::WHITE) };
+                                let r = if i == 0 { ui.add(Old(egui::Label::new(RichText::new(s).size(size)).truncate())) } else { cut(ui, s, FontId::proportional(size), Color32::WHITE) };
                                 let tip = LayerId::new(Order::Tooltip, r.id.with(0usize));
                                 places.push((r.rect, if i == 0 { ctx.memory(|m| m.areas().is_visible(&tip)) } else { crate::c_layers::shows(ctx, tip.id) }));
                             };
                             if grid {
-                                egui::Grid::new("g").num_columns(1).show(ui, |ui| {
+                                ui.egui(|ui| egui::Grid::new("g").num_columns(1).show(ui, |ui| {
                                     for s in &texts {
-                                        one(ui, s);
+                                        Ui::within(ui, |ui| one(ui, s));
                                         ui.end_row();
                                     }
-                                });
+                                }));
                             } else {
                                 texts.iter().for_each(|s| one(ui, s));
                             }
                         };
                         if i == 0 {
-                            egui::Area::new(Id::new("a")).fixed_pos(pos2(20.0, 20.0)).fade_in(false).show(ctx, all);
+                            egui::Area::new(Id::new("a")).fixed_pos(pos2(20.0, 20.0)).fade_in(false).show(ctx, |ui| Ui::within(ui, all));
                         } else {
                             crate::c_layers::Layer::new(Id::new("a"), Order::Middle, egui::UiKind::GenericArea).at(pos2(20.0, 20.0)).show(ctx, all);
                         }

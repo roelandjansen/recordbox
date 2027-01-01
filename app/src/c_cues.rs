@@ -10,7 +10,8 @@ use crate::c_menu::{Items, RightMenu};
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::model::{Cue, CueKind};
 use crate::theme::{hotcue_color, label_color, BAR_RED, DIM};
-use egui::{pos2, Color32, FontId, Rect, Response, Ui, UiBuilder};
+use egui::{pos2, Color32, FontId, Rect, Response, UiBuilder};
+use crate::ui::Ui;
 
 const ROWS: usize = 10;
 
@@ -358,7 +359,7 @@ mod tests {
                         let new = Rect::from_min_max(pos2(r.min.x - 7.0, r.min.y), pos2(r.max.x - 3.0, r.max.y));
                         let mut clicked = 0;
                         let out = both[i].run(input, |ctx| {
-                            egui::CentralPanel::default().frame(egui::Frame::NONE).show(ctx, |ui| clicked = if i == 0 { old(&now, ui, r) } else { now.show(ui, new).0 });
+                            crate::ui::bare_panel(ctx, |ui| clicked = if i == 0 { old(&now, ui, r) } else { now.show(ui, new).0 });
                         });
                         let (flat, letters) = shapes(&both[i], out.shapes, scale);
                         (clicked, flat, letters)

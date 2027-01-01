@@ -18,7 +18,8 @@ use crate::app::*;
 use crate::c_draw::Draw;
 use crate::model::*;
 use crate::theme::*;
-use egui::{pos2, vec2, Pos2, Rect, Ui};
+use egui::{pos2, vec2, Pos2, Rect};
+use crate::ui::Ui;
 #[cfg(test)]
 use egui::FontId;
 use serde::{Deserialize, Serialize};

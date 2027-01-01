@@ -250,7 +250,7 @@ mod tests {
                 let was = own.now();
                 own.begin(&list);
                 let _ = ctx.run(input, |ctx| {
-                    let ui = egui::Ui::new(ctx.clone(), Id::new("all"), egui::UiBuilder::new());
+                    let ui = crate::ui::Ui::new(ctx.clone(), Id::new("all"), egui::UiBuilder::new());
                     for k in 0..n {
                         if k == when {
                             if let Some(a) = asks {

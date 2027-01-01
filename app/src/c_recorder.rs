@@ -9,7 +9,8 @@ use crate::c_tip::Tips;
 use crate::recorder as rec;
 #[cfg(test)]
 use egui::Color32;
-use egui::{Rect, Ui};
+use egui::{Rect};
+use crate::ui::Ui;
 
 const SOURCE: u32 = 1;
 
@@ -234,7 +235,7 @@ mod tests {
                         let mut done = Default::default();
                         let now = Recorder { level: levels[i], ..s };
                         let out = both[i].run(input, |ctx| {
-                            egui::CentralPanel::default().frame(egui::Frame::NONE).show(ctx, |ui| {
+                            crate::ui::bare_panel(ctx, |ui| {
                                 done = if i == 0 {
                                     old(&now, ui, row)
                                 } else {

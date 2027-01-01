@@ -9,7 +9,8 @@ use crate::c_menu::RightMenu;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::theme::BLUE;
 use crate::ui_browser::col_width;
-use egui::{self, pos2, vec2, Rect, Sense, Ui};
+use egui::{self, pos2, vec2, Rect, Sense};
+use crate::ui::Ui;
 
 #[cfg(test)]
 mod old;

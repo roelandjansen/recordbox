@@ -3,7 +3,8 @@
 use crate::app::{App, SideMode, View};
 use crate::c_controls::Area;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
-use egui::{Rect, Ui};
+use egui::{Rect};
+use crate::ui::Ui;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]
@@ -307,7 +308,7 @@ mod tests {
                         };
                         let mut clicked = 0;
                         let out = both[i].run(input, |ctx| {
-                            egui::CentralPanel::default().frame(egui::Frame::NONE).show(ctx, |ui| {
+                            crate::ui::bare_panel(ctx, |ui| {
                                 clicked = match (kind, i) {
                                     (0, 0) => old_sources(ui, r, &left),
                                     (1, 0) => old_sub_sources(ui, r, &left),

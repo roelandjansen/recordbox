@@ -33,7 +33,8 @@ use crate::app::App;
 use crate::c_text::Texts;
 use crate::motion::{self, Kind};
 use crate::theme::Tc;
-use egui::{pos2, vec2, Color32, CursorIcon, Id, Pos2, Rect, Response, Stroke, Ui};
+use egui::{pos2, vec2, Color32, CursorIcon, Id, Pos2, Rect, Response, Stroke};
+use crate::ui::Ui;
 use std::cell::RefCell;
 
 // ---- Colours of what this layer adds.
@@ -294,7 +295,7 @@ pub fn grab_cursor(resp: &Response) {
 /// adjustment; Shift has no other meaning on a knob).
 pub fn knob_dy(ui: &Ui, resp: &Response) -> f32 {
     let dy = resp.drag_delta().y;
-    if motion::extras() && ui.input(|i| i.modifiers.shift) {
+    if motion::extras() && ui.ctx().input(|i| i.modifiers.shift) {
         dy * 0.1
     } else {
         dy
@@ -408,7 +409,7 @@ pub fn fmt_mid(v: f32) -> String {
 #[cfg(test)]
 /// True on the frame a press starts on `resp` (the pointer went down on it).
 pub fn press_started(ui: &Ui, resp: &Response) -> bool {
-    resp.is_pointer_button_down_on() && ui.input(|i| i.pointer.primary_pressed())
+    resp.is_pointer_button_down_on() && ui.ctx().input(|i| i.pointer.primary_pressed())
 }
 
 /// A small value label at `at` (its bottom centre) that fades in while `active` and out after.
@@ -1391,7 +1392,7 @@ mod tests {
             let mut events = vec![egui::Event::PointerMoved(pos2(x, 20.0))];
             events.extend(pressed.map(|pressed| egui::Event::PointerButton { pos: pos2(x, 20.0), button: egui::PointerButton::Primary, pressed, modifiers }));
             let _ = ctx.run(egui::RawInput { events, modifiers, ..Default::default() }, |ctx| {
-                egui::CentralPanel::default().show(ctx, |ui| {
+                crate::ui::panel(ctx, |ui| {
                     let r = Rect::from_min_size(pos2(10.0, 10.0), vec2(100.0, 20.0));
                     let fader = crate::c_react::at(ui, r, Id::new("fader"), egui::Sense::click_and_drag());
                     if let Some(at) = crate::ui_kit::slider_pos(ui, &fader, r) {

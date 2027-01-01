@@ -13,7 +13,7 @@ use crate::c_bar::Bars;
 use crate::c_menu::Items;
 use crate::app::*;
 use crate::model::*;
-use egui::Ui;
+use crate::ui::Ui;
 
 /// Height of the menu bar.
 pub const BAR_H: f32 = 22.0;

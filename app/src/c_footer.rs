@@ -5,7 +5,7 @@ use crate::app::{App, View};
 use crate::c_controls::Area;
 use crate::c_panel::{show, Pictures, RawPanel};
 use crate::theme::WHITE;
-use egui::Ui;
+use crate::ui::Ui;
 use std::sync::atomic::Ordering::Relaxed;
 use std::time::Duration;
 
@@ -190,7 +190,7 @@ mod tests {
                         };
                         let mut done = 0;
                         let out = both[i].run(input, |ctx| {
-                            egui::CentralPanel::default().frame(egui::Frame::NONE).show(ctx, |ui| done = if i == 0 { old(&f, ui) } else { f.show(ui) });
+                            crate::ui::bare_panel(ctx, |ui| done = if i == 0 { old(&f, ui) } else { f.show(ui) });
                         });
                         // (The logo is not in the old one.)
                         let logo = |v: &(i32, i32, [u8; 4])| v.0 > 50 * 116;
@@ -227,7 +227,7 @@ mod tests {
                 let time = seen.len() as f64 * 10.0 + if step < 8 { step as f64 * 0.02 } else { step as f64 * 0.2 };
                 let input = RawInput { screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(1100.0, 400.0))), time: Some(time), events, ..Default::default() };
                 let out = ctx.run(input, |ctx| {
-                    egui::TopBottomPanel::bottom("foot").exact_height(26.0).show_separator_line(false).frame(egui::Frame::NONE).show(ctx, |ui| f.show(ui));
+                    egui::TopBottomPanel::bottom("foot").exact_height(26.0).show_separator_line(false).frame(egui::Frame::NONE).show(ctx, |ui| Ui::within(ui, |ui| f.show(ui)));
                 });
                 letters.push(shapes(&ctx, out.shapes, 1.0).1.iter().filter(|v| v.1 < 50 * 370).count() / 4);
             }

@@ -8,7 +8,8 @@ use crate::c_field::NumberField;
 use crate::c_label::Labels;
 use crate::c_list::face;
 use crate::c_react;
-use egui::{self, emath::Numeric, style::WidgetVisuals, vec2, Color32, Key, Response, Sense, TextStyle, Ui, Widget};
+use egui::{self, emath::Numeric, style::WidgetVisuals, vec2, Color32, Key, Response, Sense, TextStyle};
+use crate::ui::{Ui, Widget};
 use std::ops::RangeInclusive;
 
 #[repr(C)]
@@ -149,6 +150,7 @@ impl<N: Numeric> Widget for Slider<'_, N> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ui::Old;
     use crate::c_button::tests::shapes;
     use egui::{pos2, Context, Event, Modifiers, PointerButton, Rect, RawInput, ViewportId, ViewportInfo};
     use rand::rngs::StdRng;
@@ -161,11 +163,11 @@ mod tests {
         ui.spacing_mut().interact_size.y = 18.0;
         let mut all = vec![];
         if old {
-            all.push(ui.add(egui::Slider::new(&mut v.0, 0..=5)));
-            all.push(ui.add(egui::Slider::new(&mut v.1, -20.0..=-5.0).suffix(" LUFS").text("Reference loudness")));
+            all.push(ui.add(Old(egui::Slider::new(&mut v.0, 0..=5))));
+            all.push(ui.add(Old(egui::Slider::new(&mut v.1, -20.0..=-5.0).suffix(" LUFS").text("Reference loudness"))));
             ui.spacing_mut().slider_width = 70.0;
-            all.push(ui.add(egui::Slider::new(&mut v.2, 0.0..=16.0).step_by(1.0).show_value(false)));
-            all.push(ui.add_enabled(false, egui::Slider::new(&mut v.3, 0.25..=1234.5)));
+            all.push(ui.add(Old(egui::Slider::new(&mut v.2, 0.0..=16.0).step_by(1.0).show_value(false))));
+            all.push(ui.add_enabled(false, Old(egui::Slider::new(&mut v.3, 0.25..=1234.5))));
         } else {
             all.push(ui.add(Slider::new(&mut v.0, 0..=5)));
             all.push(ui.add(Slider::new(&mut v.1, -20.0..=-5.0).suffix(" LUFS").text("Reference loudness")));
@@ -236,7 +238,7 @@ mod tests {
                         };
                         let mut seen = vec![];
                         let out = both[i].run(input, |ctx| {
-                            egui::CentralPanel::default().show(ctx, |ui| {
+                            crate::ui::panel(ctx, |ui| {
                                 if dialog {
                                     crate::ui_kit::apply_style(ui);
                                 }

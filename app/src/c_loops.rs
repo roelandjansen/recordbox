@@ -5,7 +5,7 @@ use crate::wake::Again as _;
 use crate::input::Seen as _;
 use crate::app::App;
 use crate::c_panel::Controls;
-use egui::Ui;
+use crate::ui::Ui;
 
 // The controls, after the first one that the panel has for them.
 const SHORTER: u32 = 0;

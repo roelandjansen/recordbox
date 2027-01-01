@@ -14,7 +14,8 @@ use crate::c_tip::Tips;
 use crate::theme::WHITE;
 use crate::ui_browser::dropdown;
 use crate::ui_player2::grid_repeat;
-use egui::{pos2, vec2, Align, FontId, Key, Rect, Response, Ui};
+use egui::{pos2, vec2, Align, FontId, Key, Rect, Response};
+use crate::ui::Ui;
 
 #[cfg(test)]
 #[path = "old_grid.rs"]
@@ -299,7 +300,7 @@ mod tests {
                         let (mut clicked, mut typing) = (0, false);
                         let text = &mut texts[i];
                         let out = both[i].run(input, |ctx| {
-                            egui::CentralPanel::default().frame(egui::Frame::NONE).show(ctx, |ui| {
+                            crate::ui::bare_panel(ctx, |ui| {
                                 let field = |ui: &mut Ui, r: Rect| typing = bpm_field(ui, r, text, now.loaded).has_keys();
                                 clicked = if i == 0 { old_grid::grid_strip(ui, r, &now, field) } else { now.show(ui, r, field).0 };
                             });

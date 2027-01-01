@@ -184,7 +184,7 @@ const PATH_W: f32 = 20.0;
 
 /// A list of tracks in the manager's look. `pick_one`: a click chooses one row (the
 /// representative); else rows are selected with click, Ctrl-click and Shift-click.
-fn track_table(app: &mut App, ui: &mut egui::Ui, table: Rect, ids: &[i64], salt: &str, pick_one: Option<&mut Option<i64>>) {
+fn track_table(app: &mut App, ui: &mut crate::ui::Ui, table: Rect, ids: &[i64], salt: &str, pick_one: Option<&mut Option<i64>>) {
     let tracks: Vec<Track> = ids.iter().filter_map(|id| app.track(*id).cloned()).collect();
     let paths: Vec<Vec<String>> = tracks.iter().map(|t| app.dupes.paths.get(&t.id).cloned().unwrap_or_default()).collect();
     let cols: Vec<(Col, f32)> = COLS.iter().map(|c| (c.0, col_w(app, *c))).collect();
@@ -300,7 +300,7 @@ fn rect_of(key: &str) -> Option<Rect> {
 }
 
 /// `kit::dialog_buttons`, also noting where each button is.
-fn dlg_buttons(ui: &mut egui::Ui, key: &str, labels: &[&str]) -> Option<usize> {
+fn dlg_buttons(ui: &mut crate::ui::Ui, key: &str, labels: &[&str]) -> Option<usize> {
     kit::dialog_buttons_at(ui, labels, |label, r| mark(format!("{key}_{label}"), r))
 }
 

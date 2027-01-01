@@ -5,7 +5,8 @@ use crate::app::App;
 use crate::c_controls::Area;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::ui_feel as feel;
-use egui::{pos2, Rect, Ui};
+use egui::{pos2, Rect};
+use crate::ui::Ui;
 
 const DECKS: usize = 4;
 
@@ -153,7 +154,7 @@ mod tests {
         let rr = Rect::from_min_max(pos2(fl - 6.0, cy - 12.0), pos2(fr + 6.0, cy + 12.0));
         let resp = crate::c_react::at(ui, rr, ui.id().with("xfader"), if s.locked { Sense::hover() } else { Sense::click_and_drag() });
         let mut xf = m.fader;
-        if resp.double_clicked() || (resp.clicked() && ui.input(|i| i.modifiers.any())) {
+        if resp.double_clicked() || (resp.clicked() && ui.ctx().input(|i| i.modifiers.any())) {
             xf = 0.5;
             changed = true;
         } else if let Some(pp) = crate::ui_kit::slider_pos(ui, &resp, rr) {

@@ -8,7 +8,8 @@ use crate::c_button::{Button, Buttons};
 use crate::c_controls::{Area, Point};
 use crate::c_react;
 use crate::c_text::Item;
-use egui::{self, pos2, Align, Color32, Context, Id, Key, LayerId, Layout, Order, Pos2, Rect, Response, Sense, Stroke, Ui};
+use egui::{self, pos2, Align, Color32, Context, Id, Key, LayerId, Layout, Order, Pos2, Rect, Response, Sense, Stroke};
+use crate::ui::Ui;
 use std::cell::RefCell;
 use std::sync::{Arc, Mutex};
 
@@ -249,7 +250,7 @@ impl Items for Ui {
         let open = unsafe { !menu_panel(&*menu.lock().unwrap(), level + 1, id.value()).is_null() };
         let resp = draw(self, Item { label: label.into(), arrow: true, open, ..Default::default() }, true);
         let (margin, gap) = margin_gap(self.style());
-        let over = self.response().contains_pointer();
+        let over = self.has_mouse();
         let on_its_way = unsafe { menu_item_opens(&mut *menu.lock().unwrap(), level, id.value(), area(resp.rect), resp.hovered(), over, margin, gap, &mouse(self.ctx())) };
         if on_its_way {
             self.ctx().again();
@@ -286,6 +287,7 @@ impl RightMenu for Response {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use crate::ui::Old;
     use egui::{vec2, Align2, Area as Place, Event, Modifiers, PointerButton, Vec2};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
@@ -337,23 +339,23 @@ pub(crate) mod tests {
         for e in all {
             match e {
                 Entry::Line => {
-                    ui.separator();
+                    ui.egui(|ui| ui.separator());
                 }
                 Entry::One(label, on) => {
-                    let resp = if old { ui.add_enabled(*on, egui::Button::new(label)) } else { ui.item_if(*on, label) };
+                    let resp = if old { ui.add_enabled(*on, Old(egui::Button::new(label))) } else { ui.item_if(*on, label) };
                     seen.push((label.clone(), resp.rect, resp.clicked()));
                     if resp.clicked() {
-                        if old { ui.close_menu() } else { ui.close_menus() }
+                        if old { ui.egui(|ui| ui.close_menu()) } else { ui.close_menus() }
                     }
                 }
                 Entry::On(label) => {
                     // (Chosen without closing the menu.)
-                    let resp = if old { ui.selectable_label(true, label) } else { ui.item_on(true, label) };
+                    let resp = if old { ui.egui(|ui| ui.selectable_label(true, label)) } else { ui.item_on(true, label) };
                     seen.push((label.clone(), resp.rect, resp.clicked()));
                 }
                 Entry::More(label, more) => {
                     let mut inner = Vec::new();
-                    let resp = if old { ui.menu_button(label, |ui| show(ui, more, old, &mut inner)).response } else { ui.menu(label, |ui| show(ui, more, old, &mut inner)) };
+                    let resp = if old { ui.egui(|ui| ui.menu_button(label, |ui| Ui::within(ui, |ui| show(ui, more, old, &mut inner)))).response } else { ui.menu(label, |ui| show(ui, more, old, &mut inner)) };
                     seen.push((label.clone(), resp.rect, resp.clicked()));
                     seen.append(&mut inner);
                 }
@@ -364,19 +366,19 @@ pub(crate) mod tests {
     /// A menu bar, two things for the right button that touch, and a pane over them with a button that opens a menu.
     fn picture(ctx: &Context, menus: &[Vec<Entry>], old: bool) -> Seen {
         let mut seen = Vec::new();
-        egui::CentralPanel::default().show(ctx, |ui| {
+        crate::ui::panel(ctx, |ui| {
             let titles = |ui: &mut Ui| {
                 for (i, m) in menus[..3].iter().enumerate() {
                     let name = ["File", "View", "Track"][i];
                     if old {
-                        ui.menu_button(name, |ui| show(ui, m, old, &mut seen));
+                        ui.egui(|ui| ui.menu_button(name, |ui| Ui::within(ui, |ui| show(ui, m, old, &mut seen))));
                     } else {
                         title(ui, name, |ui| show(ui, m, old, &mut seen));
                     }
                 }
             };
             if old {
-                egui::menu::bar(ui, titles);
+                ui.egui(|ui| egui::menu::bar(ui, |ui| Ui::within(ui, titles)));
             } else {
                 bar(ui, titles);
             }
@@ -386,19 +388,19 @@ pub(crate) mod tests {
                 let open = if old { resp.context_menu_opened() } else { resp.right_menu_open() };
                 seen.push((format!("thing {i}"), resp.rect, open));
                 if old {
-                    resp.context_menu(|ui| show(ui, m, old, &mut seen));
+                    resp.context_menu(|ui| Ui::within(ui, |ui| show(ui, m, old, &mut seen)));
                 } else {
                     resp.right_menu(|ui| show(ui, m, old, &mut seen));
                 }
             }
         });
-        Place::new(Id::new("pane")).order(Order::Middle).anchor(Align2::RIGHT_BOTTOM, vec2(-30.0, -60.0)).show(ctx, |ui| {
+        Place::new(Id::new("pane")).order(Order::Middle).anchor(Align2::RIGHT_BOTTOM, vec2(-30.0, -60.0)).show(ctx, |ui| Ui::within(ui, |ui| {
             if old {
-                ui.menu_button("More", |ui| show(ui, &menus[5], old, &mut seen));
+                ui.egui(|ui| ui.menu_button("More", |ui| Ui::within(ui, |ui| show(ui, &menus[5], old, &mut seen))));
             } else {
                 ui.menu("More", |ui| show(ui, &menus[5], old, &mut seen));
             }
-        });
+        }));
         seen
     }
 

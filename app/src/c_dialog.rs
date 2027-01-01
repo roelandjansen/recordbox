@@ -8,7 +8,8 @@ use crate::c_layers::Layer;
 use crate::keep::Keep as _;
 use crate::c_controls::{area, with_mesh, Area, Paint, Point};
 use crate::c_panel::{rect, show_in, Pictures, RawPanel};
-use egui::{self, pos2, vec2, Align2, Color32, Context, CursorIcon, Id, Order, Pos2, Rect, Sense, Shape, Ui, UiBuilder, UiKind, Vec2};
+use egui::{self, pos2, vec2, Align2, Color32, Context, CursorIcon, Id, Order, Pos2, Rect, Sense, Shape, UiBuilder, UiKind, Vec2};
+use crate::ui::Ui;
 
 #[repr(C)]
 struct RawDialog {
@@ -330,7 +331,7 @@ mod tests {
         let title = RichText::new(c.title.unwrap_or("none")).font(crate::ui_kit::inter_bold(13.0)).color(Color32::from_rgb(0xB3, 0xB3, 0xB4));
         let w = egui::Window::new(title).collapsible(false).resizable(false).title_bar(c.title.is_some()).frame(frame).anchor(Align2::CENTER_CENTER, vec2(0.0, -c.above));
         let w = if c.closes { w.open(open) } else { w };
-        w.show(ctx, |ui| contents(ui, c.contents))?.inner
+        w.show(ctx, |ui| Ui::within(ui, |ui| contents(ui, c.contents)))?.inner
     }
 
     fn new(ctx: &Context, c: &Case, open: &mut bool) -> Option<Rect> {

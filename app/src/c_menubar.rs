@@ -2,7 +2,7 @@
 
 use crate::c_controls::Area;
 use crate::c_panel::{show, Pictures, RawPanel};
-use egui::Ui;
+use crate::ui::Ui;
 
 #[repr(C)]
 struct Title {
@@ -91,7 +91,7 @@ mod tests {
                     };
                     let (mut chosen, mut open) = (vec![], None);
                     let out = both[i].run(input, |ctx| {
-                        egui::TopBottomPanel::top("menubar").exact_height(22.0).show_separator_line(false).frame(egui::Frame::NONE).show(ctx, |ui| {
+                        egui::TopBottomPanel::top("menubar").exact_height(22.0).show_separator_line(false).frame(egui::Frame::NONE).show(ctx, |ui| Ui::within(ui, |ui| {
                             let mut menu = |ui: &mut Ui, n| {
                                 open = Some(n);
                                 items(ui, n, &mut chosen);
@@ -107,7 +107,7 @@ mod tests {
                                     old::title(ui, *name, |ui| menu(ui, n));
                                 }
                             });
-                        });
+                        }));
                     });
                     let (flat, letters) = shapes(&both[i], out.shapes, scale);
                     (chosen, open, flat, letters)

@@ -22,7 +22,8 @@ use crate::c_track_row;
 use crate::c_text::Texts;
 use crate::model::*;
 use crate::theme::*;
-use egui::{pos2, vec2, Align2, FontId, Rect, Sense, Ui};
+use egui::{pos2, vec2, Align2, FontId, Rect, Sense};
+use crate::ui::Ui;
 use std::collections::HashMap;
 
 /// Track list row pitch, as measured in the original (15 pt).

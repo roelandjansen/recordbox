@@ -7,7 +7,8 @@ use crate::c_controls::{Area, Point};
 use crate::c_overview::Cue;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::edit_model::Selection;
-use egui::{pos2, Color32, Pos2, Rect, TextureId, Ui, Vec2};
+use egui::{pos2, Color32, Pos2, Rect, TextureId, Vec2};
+use crate::ui::Ui;
 
 #[cfg(test)]
 mod old;
