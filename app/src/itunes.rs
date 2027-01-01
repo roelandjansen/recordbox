@@ -262,7 +262,7 @@ pub fn parse_plist(text: &str) -> anyhow::Result<Pl> {
 pub fn location_path(loc: &str) -> String {
     let Some(rest) = loc.strip_prefix("file://") else { return if loc.starts_with('/') { loc.to_string() } else { String::new() } };
     let rest = rest.strip_prefix("localhost").unwrap_or(rest);
-    crate::playlist_files::percent_decode(rest)
+    crate::c_xml::read_location(rest)
 }
 
 /// The library an iTunes Library XML describes: tracks with a local file, and the user's

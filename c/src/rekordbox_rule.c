@@ -6,6 +6,7 @@
 
 #include "json.h"
 #include "key_name.h"
+#include "text_number.h"
 #include "xml.h"
 
 // The tests in the order of their numbers in rekordbox, from 1
@@ -72,28 +73,6 @@ static uint8_t place_of(const char *name, const char *const *list, uint8_t count
 	return 0;
 }
 
-static bool read_whole(struct text t, int64_t *out)
-{
-	bool minus;
-	int64_t n = 0;
-
-	t = text_trim(t);
-	minus = t.len && t.s[0] == '-';
-	if (t.len && (minus || t.s[0] == '+')) {
-		t.s++;
-		t.len--;
-	}
-	if (t.len == 0 || t.len > 18)
-		return false;
-	for (size_t i = 0; i < t.len; i++) {
-		if (t.s[i] < '0' || t.s[i] > '9')
-			return false;
-		n = n * 10 + (t.s[i] - '0');
-	}
-	*out = minus ? -n : n;
-	return true;
-}
-
 // Each of these adds the value as ours has it. False when there is no such value.
 
 static bool add_tag(struct buf *out, struct text value, const struct rb_rule_names *names)
@@ -101,7 +80,7 @@ static bool add_tag(struct buf *out, struct text value, const struct rb_rule_nam
 	char id[24];
 	int64_t n;
 
-	if (!read_whole(value, &n))
+	if (!text_whole(value, &n))
 		return false;
 	// Numbers above 2^31 are written as negative ones.
 	snprintf(id, sizeof(id), "%" PRId64, n < 0 ? n + (INT64_C(1) << 32) : n);
@@ -165,7 +144,7 @@ static bool read_condition(const struct xml *x, const struct rb_rule_names *name
 		if (text_equal(name, text_of(properties[i].name)))
 			p = &properties[i];
 	}
-	if (!p || !read_whole(value_of(x, TEXT("Operator")), &test) || test < IS || test > ENDS_WITH || !(p->tests & BIT(test)))
+	if (!p || !text_whole(value_of(x, TEXT("Operator")), &test) || test < IS || test > ENDS_WITH || !(p->tests & BIT(test)))
 		return false;
 	c.field = place_of(p->field, stored_fields, STORED_FIELDS);
 	c.test = place_of(tests[test], stored_tests, STORED_TESTS);

@@ -6,8 +6,8 @@
 #include <string.h>
 
 #include "fold.h"
-#include "json.h"
 #include "key_name.h"
+#include "text_number.h"
 
 // In the order of stored_fields
 enum {
@@ -68,61 +68,6 @@ struct condition {
 //
 // Values
 //
-
-static bool read_whole(struct text t, int64_t *out)
-{
-	struct json in;
-
-	t = text_trim(t);
-	while (t.len > 1 && (t.s[0] == '+' || t.s[0] == '0')) {
-		t.s++;
-		t.len--;
-	}
-	in = (struct json){ (const uint8_t *)t.s, (const uint8_t *)t.s + t.len };
-	return t.len && json_whole(&in, INT64_MIN, INT64_MAX, out) && json_end(&in);
-}
-
-// 0 when it is no number. The sign between a number and its fraction can be a comma.
-static double number_of(struct text t)
-{
-	char s[64];
-	size_t len = 0;
-	struct json in = { (const uint8_t *)s, NULL };
-	double n;
-
-	t = text_trim(t);
-	if (t.len && t.s[0] == '+')
-		t = (struct text){ t.s + 1, t.len - 1 };
-	if (!t.len || t.len > sizeof(s) - 2)
-		return 0;
-	if (t.s[0] == '.' || t.s[0] == ',')
-		s[len++] = '0';
-	for (size_t i = 0; i < t.len; i++) {
-		// (JSON knows no zeros before a number.)
-		if (len == 1 && s[0] == '0' && t.s[i] >= '0' && t.s[i] <= '9')
-			len = 0;
-		s[len++] = t.s[i] == ',' ? '.' : t.s[i];
-	}
-	if (s[len - 1] == '.')
-		len--;
-	in.end = (const uint8_t *)s + len;
-	return json_number(&in, &n) && json_end(&in) ? n : 0;
-}
-
-// "5:30", "1:02:03" or seconds
-static double time_of(struct text t)
-{
-	double s = 0;
-
-	for (size_t i = 0; i < t.len; i++) {
-		if (t.s[i] != ':')
-			continue;
-		s = (s + number_of((struct text){ t.s, i })) * 60;
-		t = (struct text){ t.s + i + 1, t.len - i - 1 };
-		i = (size_t)-1;
-	}
-	return s + number_of(t);
-}
 
 static size_t digits(struct text t, size_t at, size_t max, int64_t *n)
 {
@@ -188,7 +133,7 @@ bool rule_start(struct rule *r, const struct stored_rule *s, int64_t today)
 			// The days from `day[0]` to today
 			int64_t n = 0;
 
-			if (!read_whole(from->value, &n) || n < -1000000 || n > 1000000)
+			if (!text_whole(from->value, &n) || n < -1000000 || n > 1000000)
 				n = n > 0 ? 1000000 : 0;
 			c.day[0] = today - (from->months ? n * 30 : n);
 			c.day[1] = today;
@@ -196,12 +141,12 @@ bool rule_start(struct rule *r, const struct stored_rule *s, int64_t today)
 			c.has_day[0] = rule_day(from->value, &c.day[0]);
 			c.has_day[1] = rule_day(from->value2, &c.day[1]);
 		} else if (is_number(c.field)) {
-			c.number[0] = c.field == TIME ? time_of(from->value) : number_of(from->value);
-			c.number[1] = c.field == TIME ? time_of(from->value2) : number_of(from->value2);
+			c.number[0] = c.field == TIME ? text_time(from->value) : text_number(from->value);
+			c.number[1] = c.field == TIME ? text_time(from->value2) : text_number(from->value2);
 		} else if (c.field == KEY) {
 			c.whole = key_from_name(from->value);
 		} else if (c.field == COLOR || c.field == MY_TAG) {
-			if (!read_whole(from->value, &c.whole) || (c.field == COLOR && (c.whole < 0 || c.whole > 255)))
+			if (!text_whole(from->value, &c.whole) || (c.field == COLOR && (c.whole < 0 || c.whole > 255)))
 				c.whole = c.field == COLOR ? 0 : -1;
 		} else {
 			fold_text(&r->texts, text_trim(from->value));

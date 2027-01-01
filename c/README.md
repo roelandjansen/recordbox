@@ -37,6 +37,8 @@ computer, and recovering a change that was cut short. `c_tags.rs` reads the tags
 | `src/rule.[ch]` | which tracks are in an intelligent playlist |
 | `src/fold.[ch]` | texts as they are compared and searched: without capitals and accents (the letters are in `src/fold_table.h`) |
 | `src/key_name.[ch]` | the key that a name such as "Am" or "8A" stands for |
+| `src/playlist_file.[ch]` | files with a playlist: m3u, pls and the table of rekordbox |
+| `src/text_number.[ch]` | numbers that people or other programs wrote |
 | `src/backup.[ch]` | backups of that library in one zip file, and putting one back. In the same library |
 | `src/zip.[ch]`, `src/files.[ch]` | making and reading zip files of any size; writing to files, making folders and giving files their name, which several parts do |
 | `src/xml.[ch]` | reading XML element by element, and writing texts for it |

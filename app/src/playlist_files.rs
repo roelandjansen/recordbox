@@ -1,7 +1,11 @@
 //! Playlist files: m3u / m3u8, pls and rekordbox's tab-separated playlist text
-//! ("Export a playlist to a file (*.txt)", UTF-16 with a header row), written and read.
+//! ("Export a playlist to a file (*.txt)", UTF-16 with a header row), written and read through the C library
+//! (`c/src/playlist_file.h`).
 
-use std::path::{Path, PathBuf};
+use crate::export::c_api::{buf_free, given, text, Buf, Text};
+use std::mem::zeroed;
+use std::os::unix::ffi::OsStrExt;
+use std::path::Path;
 
 /// One playlist entry as the file formats carry it.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -26,275 +30,101 @@ pub enum Format {
     Txt,
 }
 
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub(crate) struct PlaylistEntry {
+    pub path: Text,
+    pub title: Text,
+    pub artist: Text,
+    pub album: Text,
+    pub genre: Text,
+    pub key: Text,
+    pub date_added: Text,
+    pub bpm: f64,
+    pub duration: f64,
+    pub rating: u8,
+}
+
+#[repr(C)]
+pub(crate) struct PlaylistFile {
+    pub entries: *const PlaylistEntry,
+    pub count: usize,
+    pub memory: Buf,
+    pub text: Buf,
+    pub paths: Buf,
+}
+
+extern "C" {
+    fn playlist_format_of(path: Text) -> i32;
+    fn playlist_write(out: *mut Buf, format: i32, entries: *const PlaylistEntry, count: usize);
+    fn playlist_read(p: *mut PlaylistFile, format: i32, data: *const u8, len: usize, folder: Text) -> bool;
+    fn playlist_free(p: *mut PlaylistFile);
+    fn playlist_file_name(out: *mut Buf, name: Text);
+}
+
 impl Format {
     /// From a file name's extension (m3u and m3u8 are the same format; m3u8 is UTF-8 by name).
     pub fn of(path: &Path) -> Option<Format> {
-        match path.extension()?.to_str()?.to_ascii_lowercase().as_str() {
-            "m3u" | "m3u8" => Some(Format::M3u8),
-            "pls" => Some(Format::Pls),
-            "txt" => Some(Format::Txt),
+        // SAFETY: the text is there during the call.
+        match unsafe { playlist_format_of(text(&path.to_string_lossy())) } {
+            0 => Some(Format::M3u8),
+            1 => Some(Format::Pls),
+            2 => Some(Format::Txt),
             _ => None,
         }
     }
 }
 
-fn artist_title(e: &Entry) -> String {
-    if e.artist.trim().is_empty() {
-        e.title.clone()
-    } else {
-        format!("{} - {}", e.artist, e.title)
+/// What `write` adds to a buffer.
+fn written(write: impl FnOnce(*mut Buf)) -> Vec<u8> {
+    // SAFETY: a buffer of zeros is an empty one; its bytes are copied before it is freed.
+    unsafe {
+        let mut b: Buf = zeroed();
+        write(&mut b);
+        assert!(!b.failed, "out of memory");
+        let bytes = if b.len == 0 { vec![] } else { std::slice::from_raw_parts(b.data, b.len).to_vec() };
+        buf_free(&mut b);
+        bytes
     }
-}
-
-pub fn write_m3u8(entries: &[Entry]) -> String {
-    let mut s = String::from("#EXTM3U\n");
-    for e in entries {
-        s.push_str(&format!("#EXTINF:{},{}\n{}\n", e.duration.round() as i64, artist_title(e).replace(['\n', '\r'], " "), e.path));
-    }
-    s
-}
-
-pub fn write_pls(entries: &[Entry]) -> String {
-    let mut s = String::from("[playlist]\n");
-    for (i, e) in entries.iter().enumerate() {
-        let n = i + 1;
-        s.push_str(&format!("File{n}={}\nTitle{n}={}\nLength{n}={}\n", e.path, artist_title(e).replace(['\n', '\r'], " "), e.duration.round() as i64));
-    }
-    s.push_str(&format!("NumberOfEntries={}\nVersion=2\n", entries.len()));
-    s
-}
-
-/// Columns of the playlist text file, in order (rekordbox writes the track list's columns under
-/// their header names; Location is what lets the file be imported again).
-pub const TXT_COLUMNS: [&str; 11] = ["#", "Track Title", "Artist", "Album", "Genre", "BPM", "Rating", "Time", "Key", "Date Added", "Location"];
-
-fn clean(s: &str) -> String {
-    s.replace(['\t', '\n', '\r'], " ")
-}
-
-fn time_text(secs: f64) -> String {
-    let t = secs.round().max(0.0) as i64;
-    format!("{:02}:{:02}", t / 60, t % 60)
-}
-
-fn parse_time(s: &str) -> f64 {
-    let parts: Vec<f64> = s.trim().split(':').map(|p| p.parse::<f64>().unwrap_or(0.0)).collect();
-    parts.iter().fold(0.0, |acc, p| acc * 60.0 + p)
-}
-
-/// The text of a rekordbox playlist file (tab-separated, CRLF lines).
-pub fn write_txt(entries: &[Entry]) -> String {
-    let mut s = TXT_COLUMNS.join("\t");
-    s.push_str("\r\n");
-    for (i, e) in entries.iter().enumerate() {
-        let cols = [
-            (i + 1).to_string(),
-            clean(&e.title),
-            clean(&e.artist),
-            clean(&e.album),
-            clean(&e.genre),
-            if e.bpm > 0.0 { format!("{:.2}", e.bpm) } else { String::new() },
-            "*".repeat(e.rating.min(5) as usize) + &" ".repeat(5 - e.rating.min(5) as usize),
-            time_text(e.duration),
-            clean(&e.key),
-            clean(&e.date_added),
-            clean(&e.path),
-        ];
-        s.push_str(&cols.join("\t"));
-        s.push_str("\r\n");
-    }
-    s
-}
-
-/// rekordbox saves its playlist text as UTF-16 (little endian, with a byte order mark).
-pub fn utf16le_bom(text: &str) -> Vec<u8> {
-    let mut out = vec![0xFF, 0xFE];
-    for u in text.encode_utf16() {
-        out.extend_from_slice(&u.to_le_bytes());
-    }
-    out
 }
 
 /// File bytes for `format`.
 pub fn encode(format: Format, entries: &[Entry]) -> Vec<u8> {
-    match format {
-        Format::M3u8 => write_m3u8(entries).into_bytes(),
-        Format::Pls => write_pls(entries).into_bytes(),
-        Format::Txt => utf16le_bom(&write_txt(entries)),
-    }
+    let list: Vec<_> = entries
+        .iter()
+        .map(|e| PlaylistEntry { path: text(&e.path), title: text(&e.title), artist: text(&e.artist), album: text(&e.album), genre: text(&e.genre), key: text(&e.key), date_added: text(&e.date_added), bpm: e.bpm, duration: e.duration, rating: e.rating })
+        .collect();
+    // SAFETY: the list and its texts are there during the call.
+    written(|out| unsafe { playlist_write(out, format as i32, list.as_ptr(), list.len()) })
 }
 
-/// Text of a playlist file: UTF-16 (either byte order, by its mark), UTF-8 (mark dropped), or
-/// Latin-1 for old .m3u files that are not valid UTF-8.
-pub fn decode_text(bytes: &[u8]) -> String {
-    let u16s = |le: bool| -> String {
-        let units: Vec<u16> = bytes[2..].chunks_exact(2).map(|c| if le { u16::from_le_bytes([c[0], c[1]]) } else { u16::from_be_bytes([c[0], c[1]]) }).collect();
-        String::from_utf16_lossy(&units)
-    };
-    if bytes.starts_with(&[0xFF, 0xFE]) {
-        return u16s(true);
-    }
-    if bytes.starts_with(&[0xFE, 0xFF]) {
-        return u16s(false);
-    }
-    let body = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
-    match std::str::from_utf8(body) {
-        Ok(s) => s.to_string(),
-        Err(_) => body.iter().map(|b| *b as char).collect(),
-    }
+/// Writes a playlist file when it is complete; one that was there stays when that fails.
+pub fn save(path: &Path, format: Format, entries: &[Entry]) -> std::io::Result<()> {
+    crate::c_xml::save_file(path, &encode(format, entries))
 }
 
-/// A path written in a playlist: absolute as it is, `file://` URLs decoded, anything else
-/// relative to the playlist file's folder.
-pub fn resolve(base: &Path, raw: &str) -> String {
-    let raw = raw.trim();
-    if let Some(rest) = raw.strip_prefix("file://") {
-        let rest = rest.strip_prefix("localhost").unwrap_or(rest);
-        return percent_decode(rest);
-    }
-    let p = PathBuf::from(raw);
-    if p.is_absolute() {
-        raw.to_string()
-    } else {
-        base.join(p).to_string_lossy().to_string()
-    }
-}
-
-pub fn percent_decode(s: &str) -> String {
-    let b = s.as_bytes();
-    let mut out = Vec::with_capacity(b.len());
-    let mut i = 0;
-    while i < b.len() {
-        if b[i] == b'%' && i + 3 <= b.len() {
-            let hex = |c: u8| (c as char).to_digit(16);
-            if let (Some(h), Some(l)) = (hex(b[i + 1]), hex(b[i + 2])) {
-                out.push((h * 16 + l) as u8);
-                i += 3;
-                continue;
-            }
-        }
-        out.push(b[i]);
-        i += 1;
-    }
-    String::from_utf8_lossy(&out).to_string()
-}
-
-fn split_artist_title(s: &str) -> (String, String) {
-    match s.split_once(" - ") {
-        Some((a, t)) => (a.trim().to_string(), t.trim().to_string()),
-        None => (String::new(), s.trim().to_string()),
-    }
-}
-
-pub fn parse_m3u(text: &str, base: &Path) -> Vec<Entry> {
-    let mut out = vec![];
-    let mut pending: Option<(f64, String)> = None;
-    for line in text.lines() {
-        let l = line.trim();
-        if l.is_empty() {
-            continue;
-        }
-        if let Some(info) = l.strip_prefix("#EXTINF:") {
-            let (len, name) = info.split_once(',').unwrap_or((info, ""));
-            pending = Some((len.trim().parse::<f64>().unwrap_or(0.0).max(0.0), name.to_string()));
-            continue;
-        }
-        if l.starts_with('#') {
-            continue;
-        }
-        let mut e = Entry { path: resolve(base, l), ..Default::default() };
-        if let Some((len, name)) = pending.take() {
-            e.duration = len;
-            (e.artist, e.title) = split_artist_title(&name);
-        }
-        out.push(e);
-    }
-    out
-}
-
-pub fn parse_pls(text: &str, base: &Path) -> Vec<Entry> {
-    let mut map: std::collections::BTreeMap<usize, Entry> = Default::default();
-    for line in text.lines() {
-        let Some((k, v)) = line.trim().split_once('=') else { continue };
-        let k = k.trim().to_ascii_lowercase();
-        let v = v.trim();
-        let num = |prefix: &str| k.strip_prefix(prefix).and_then(|n| n.parse::<usize>().ok());
-        if let Some(n) = num("file") {
-            map.entry(n).or_default().path = resolve(base, v);
-        } else if let Some(n) = num("title") {
-            let e = map.entry(n).or_default();
-            (e.artist, e.title) = split_artist_title(v);
-        } else if let Some(n) = num("length") {
-            map.entry(n).or_default().duration = v.parse::<f64>().unwrap_or(0.0).max(0.0);
-        }
-    }
-    map.into_values().filter(|e| !e.path.is_empty()).collect()
-}
-
-/// rekordbox playlist text: the header row names the columns (any order, any subset). Entries
-/// without a Location keep their title and artist, for matching against the collection.
-pub fn parse_txt(text: &str) -> Vec<Entry> {
-    let mut lines = text.lines().map(|l| l.trim_end_matches('\r'));
-    let Some(header) = lines.next() else { return vec![] };
-    let cols: Vec<String> = header.split('\t').map(|c| c.trim().to_ascii_lowercase()).collect();
-    let find = |names: &[&str]| cols.iter().position(|c| names.contains(&c.as_str()));
-    let (title, artist, album, genre, bpm, rating, time, key, date, loc) = (
-        find(&["track title", "title"]),
-        find(&["artist"]),
-        find(&["album"]),
-        find(&["genre"]),
-        find(&["bpm"]),
-        find(&["rating"]),
-        find(&["time"]),
-        find(&["key"]),
-        find(&["date added"]),
-        find(&["location"]),
-    );
-    if title.is_none() && loc.is_none() {
-        return vec![];
-    }
-    let mut out = vec![];
-    for l in lines {
-        if l.trim().is_empty() {
-            continue;
-        }
-        let f: Vec<&str> = l.split('\t').collect();
-        let get = |i: Option<usize>| i.and_then(|i| f.get(i)).map(|s| s.trim().to_string()).unwrap_or_default();
-        out.push(Entry {
-            path: get(loc),
-            title: get(title),
-            artist: get(artist),
-            album: get(album),
-            genre: get(genre),
-            bpm: get(bpm).parse().unwrap_or(0.0),
-            rating: get(rating).chars().filter(|c| *c == '*' || *c == '★').count().min(5) as u8,
-            duration: parse_time(&get(time)),
-            key: get(key),
-            date_added: get(date),
-        });
-    }
-    out
-}
-
-/// Read any supported playlist file.
+/// Read any supported playlist file, which is in the folder `base`.
 pub fn parse(format: Format, bytes: &[u8], base: &Path) -> Vec<Entry> {
-    let text = decode_text(bytes);
-    match format {
-        Format::M3u8 => parse_m3u(&text, base),
-        Format::Pls => parse_pls(&text, base),
-        Format::Txt => parse_txt(&text),
+    // SAFETY: a list of zeros is an empty one; the texts are copied before it is freed.
+    unsafe {
+        let base = base.as_os_str().as_bytes();
+        let mut p: PlaylistFile = zeroed();
+        playlist_read(&mut p, format as i32, bytes.as_ptr(), bytes.len(), Text { s: base.as_ptr().cast(), len: base.len() });
+        let list = if p.count == 0 { &[] } else { std::slice::from_raw_parts(p.entries, p.count) };
+        let own = |t| given(t).into_owned();
+        let entries = list
+            .iter()
+            .map(|e| Entry { path: own(e.path), title: own(e.title), artist: own(e.artist), album: own(e.album), genre: own(e.genre), bpm: e.bpm, rating: e.rating, duration: e.duration, key: own(e.key), date_added: own(e.date_added) })
+            .collect();
+        playlist_free(&mut p);
+        entries
     }
 }
 
 /// A file name safe on every file system for a playlist called `name`.
 pub fn safe_file_name(name: &str) -> String {
-    let s: String = name.chars().map(|c| if matches!(c, '/' | '\\' | ':' | '?' | '*' | '"' | '<' | '>' | '|') || c.is_control() { '_' } else { c }).collect();
-    let s = s.trim().trim_end_matches('.').to_string();
-    if s.is_empty() {
-        "Untitled Playlist".into()
-    } else {
-        s
-    }
+    // SAFETY: the text is there during the call.
+    String::from_utf8_lossy(&written(|out| unsafe { playlist_file_name(out, text(name)) })).into_owned()
 }
 
 #[cfg(test)]
@@ -310,7 +140,7 @@ mod tests {
 
     #[test]
     fn m3u8_round_trip() {
-        let text = write_m3u8(&sample());
+        let text = String::from_utf8(encode(Format::M3u8, &sample())).unwrap();
         assert!(text.starts_with("#EXTM3U\n#EXTINF:321,Ann - One\n/Music/A/One.mp3\n"));
         let back = parse(Format::M3u8, text.as_bytes(), Path::new("/x"));
         assert_eq!(back.len(), 2);
@@ -321,15 +151,15 @@ mod tests {
     #[test]
     fn m3u_relative_urls_and_latin1() {
         let text = "one.mp3\r\nsub/two.mp3\r\nfile:///Vol/My%20Music/three.mp3\r\n# note\r\n";
-        let e = parse_m3u(text, Path::new("/lists"));
+        let e = parse(Format::M3u8, text.as_bytes(), Path::new("/lists"));
         assert_eq!(e.iter().map(|e| e.path.as_str()).collect::<Vec<_>>(), ["/lists/one.mp3", "/lists/sub/two.mp3", "/Vol/My Music/three.mp3"]);
         // 0xE9 alone is not UTF-8: read as Latin-1.
-        assert_eq!(decode_text(&[b'/', b'a', 0xE9, b'.', b'm', b'p', b'3']), "/aé.mp3");
+        assert_eq!(parse(Format::M3u8, &[b'/', b'a', 0xE9, b'.', b'm', b'p', b'3'], Path::new("/"))[0].path, "/aé.mp3");
     }
 
     #[test]
     fn pls_round_trip() {
-        let text = write_pls(&sample());
+        let text = String::from_utf8(encode(Format::Pls, &sample())).unwrap();
         assert!(text.contains("NumberOfEntries=2") && text.contains("File2=/Music/B/Zwei – ü.flac"));
         let back = parse(Format::Pls, text.as_bytes(), Path::new("/x"));
         assert_eq!(back.len(), 2);
@@ -340,7 +170,7 @@ mod tests {
     fn txt_round_trip_utf16() {
         let bytes = encode(Format::Txt, &sample());
         assert_eq!(&bytes[..2], &[0xFF, 0xFE]);
-        let text = decode_text(&bytes);
+        let text = String::from_utf16(&bytes[2..].chunks(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect::<Vec<_>>()).unwrap();
         assert!(text.starts_with("#\tTrack Title\tArtist\tAlbum\tGenre\tBPM\tRating\tTime\tKey\tDate Added\tLocation\r\n1\tOne\tAnn\tFirst\tHouse\t126.00\t***  \t05:21\t8A\t2026-01-02\t/Music/A/One.mp3\r\n"));
         let back = parse(Format::Txt, &bytes, Path::new("/x"));
         let mut want = sample();
@@ -352,10 +182,10 @@ mod tests {
     fn txt_from_rekordbox_without_location() {
         // rekordbox's own file: its visible columns only, in its order.
         let text = "#\tArtwork\tTrack Title\tArtist\tBPM\tTime\r\n1\t\tSong\tSomeone\t128.00\t06:10\r\n";
-        let e = parse_txt(text);
+        let e = parse(Format::Txt, text.as_bytes(), Path::new("/"));
         assert_eq!(e.len(), 1);
         assert_eq!((e[0].title.as_str(), e[0].artist.as_str(), e[0].bpm, e[0].duration, e[0].path.as_str()), ("Song", "Someone", 128.0, 370.0, ""));
-        assert!(parse_txt("just some text\nmore").is_empty());
+        assert!(parse(Format::Txt, b"just some text\nmore", Path::new("/")).is_empty());
     }
 
     #[test]
@@ -366,6 +196,5 @@ mod tests {
         assert_eq!(Format::of(Path::new("a.xml")), None);
         assert_eq!(safe_file_name("A/B: C?."), "A_B_ C_");
         assert_eq!(safe_file_name(" . "), "Untitled Playlist");
-        assert_eq!(percent_decode("a%20b%zz%2"), "a b%zz%2");
     }
 }

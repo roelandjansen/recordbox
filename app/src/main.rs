@@ -89,6 +89,8 @@ mod c_wave_view;
 mod c_rule;
 mod c_xml;
 #[cfg(test)]
+mod old_playlist_files;
+#[cfg(test)]
 mod old_smart;
 #[cfg(test)]
 mod old_xml;
