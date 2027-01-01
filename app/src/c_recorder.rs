@@ -1,5 +1,6 @@
 //! The strip with which one records, from the C library (c/ui/recorder.h). Here is only what it tells, and the list.
 
+use crate::input::Seen as _;
 use crate::app::App;
 use crate::c_controls::Area;
 use crate::c_menu::Items;
@@ -56,7 +57,7 @@ impl Recorder {
 
 /// `r`: the row of EXPORT, or that under the decks, where it is at the right.
 pub fn strip(app: &mut App, ui: &mut Ui, r: Rect) {
-    let now = ui.input(|i| i.time);
+    let now = ui.seen(|i| i.time);
     let recording = app.rec.recording();
     let recorded = if recording { rec::engine().elapsed() as u64 } else { 0 };
     let level = app.rec_level();

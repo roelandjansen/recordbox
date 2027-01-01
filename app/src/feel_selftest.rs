@@ -14,6 +14,7 @@
 //! - `PREPDECK_IDLE_PROBE=<seconds>`: from frame 150 the run stops asking for frames and counts
 //!   the frames drawn anyway for that long ("idle: ..."), then quits.
 
+use crate::input::Seen as _;
 use crate::app::App;
 use crate::motion;
 use egui::{pos2, Pos2};
@@ -149,7 +150,7 @@ pub fn frame_end(app: &mut App, ctx: &egui::Context) {
         if (T0..T0 + span(s)).contains(&frame) {
             let shown = crate::ui_feel::shown_pos(app);
             let ask = WAVE.with(|w| w.get()).zip(WAVE_X.with(|w| w.get())).map(|((r, _, pps), x)| (x - r.center().x) as f64 / pps);
-            eprintln!("feeltest: {s} frame {} t {:.4} drawn {:.4} real {:.4} pointer-offset-s {}", frame - T0, ctx.input(|i| i.time), shown, app.pos(), ask.map_or("-".into(), |a| format!("{a:.4}")));
+            eprintln!("feeltest: {s} frame {} t {:.4} drawn {:.4} real {:.4} pointer-offset-s {}", frame - T0, ctx.seen(|i| i.time), shown, app.pos(), ask.map_or("-".into(), |a| format!("{a:.4}")));
         }
     }
     let b = bench();
@@ -160,7 +161,7 @@ pub fn frame_end(app: &mut App, ctx: &egui::Context) {
     let mut g = STRIP.lock().unwrap();
     if let Some(s) = g.as_mut() {
         if !s.done && frame >= s.start && (frame - s.start) % s.every == 0 && s.asked < s.n {
-            let t = ctx.input(|i| i.time);
+            let t = ctx.seen(|i| i.time);
             ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::new(StripTag(s.asked, t, frame))));
             s.asked += 1;
         }

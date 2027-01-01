@@ -2,6 +2,7 @@
 //! Track Filter, the docked Information window, Missing File Manager, Histories, Tag List,
 //! Matching, Related Tracks lists, the Playlist Palette and the iTunes / rekordbox xml sources.
 
+use crate::input::Seen as _;
 use crate::focus::Keys as _;
 use crate::c_grid::{Cells, Grid};
 use crate::keep::Keep as _;
@@ -164,7 +165,7 @@ pub fn inline_editor(app: &mut App, ui: &mut Ui, r: Rect) {
 /// The 8-colour chooser opened from a Color cell.
 pub fn color_picker(app: &mut App, ctx: &egui::Context) {
     let Some((id, pos, opened)) = app.ext.color_pick else { return };
-    let now = ctx.input(|i| i.time);
+    let now = ctx.seen(|i| i.time);
     let mut chosen: Option<u8> = None;
     let area = crate::c_layers::Layer::new(egui::Id::new("color_pick"), egui::Order::Foreground, egui::UiKind::GenericArea).at(pos).show(ctx, |ui| {
         let style = ui.style().clone();
@@ -196,7 +197,7 @@ pub fn color_picker(app: &mut App, ctx: &egui::Context) {
         app.ext.color_pick = None;
         return;
     }
-    let outside = ctx.input(|i| i.pointer.any_pressed() && i.pointer.interact_pos().map(|p| !area.area.contains(p)).unwrap_or(false));
+    let outside = ctx.seen(|i| i.pointer.any_pressed() && i.pointer.interact_pos().map(|p| !area.area.contains(p)).unwrap_or(false));
     if (outside && now - opened > 0.15) || ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
         app.ext.color_pick = None;
     }
@@ -911,7 +912,7 @@ pub fn palette_bar(app: &mut App, ui: &mut Ui, r: Rect, drop: &mut Vec<(Rect, i6
         let sr = c::slot_place(r, slot);
         drop.extend(node.as_ref().map(|n| (sr, n.0)));
         // A playlist dragged from the tree lands here.
-        if let Some(dragged) = dragged.filter(|_| ui.input(|i| i.pointer.any_released()) && ui.ctx().pointer_latest_pos().is_some_and(|at| sr.contains(at))) {
+        if let Some(dragged) = dragged.filter(|_| ui.seen(|i| i.pointer.any_released()) && ui.mouse().is_some_and(|at| sr.contains(at))) {
             app.palette_assign(slot, dragged);
             app.node_drag = None;
         }
@@ -1384,7 +1385,7 @@ pub fn source_list(app: &mut App, ui: &mut Ui, kind: u8, node: &str) {
             let sel = app.ext.sources[k].sel.contains(&ti);
             let have = present[ri];
             if resp.clicked() || (resp.secondary_clicked() && !sel) {
-                let (cmd, shift) = ui.input(|i| (i.modifiers.command, i.modifiers.shift));
+                let (cmd, shift) = ui.seen(|i| (i.modifiers.command, i.modifiers.shift));
                 let s = &mut app.ext.sources[k];
                 if shift && s.anchor.is_some() {
                     let a = s.anchor.unwrap().min(rows.len() - 1);
@@ -1893,7 +1894,7 @@ fn missing_file_manager(app: &mut App, ctx: &egui::Context) {
         crate::ui_browser_ext::bar_style(&mut tui);
         tui.spacing_mut().scroll.bar_width = 4.0;
         tui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-        let cmd = ui.input(|i| i.modifiers.command);
+        let cmd = ui.seen(|i| i.modifiers.command);
         let bg = crate::c_react::at(&tui, table, tui.id().with("mfm_bg"), Sense::click());
         crate::c_area::ScrollArea::horizontal().id_salt("mfm_h").auto_shrink([false, false]).always_bar().show(&mut tui, |ui| {
             let (hr, _) = ui.allocate_exact_size(vec2(content_w, managers::HEAD_HEIGHT), Sense::hover());

@@ -1,5 +1,6 @@
 //! The browser: sidebar tree, track list, My Tag panel, devices. The row above it is in c_header.rs, the footer in c_footer.rs.
 
+use crate::input::Seen as _;
 use crate::focus::Keys as _;
 use crate::keep::Keep as _;
 use crate::c_label::{Label, Labels};
@@ -106,7 +107,7 @@ pub fn browser(app: &mut App, ui: &mut Ui) {
     let tree = Rect::from_min_max(pos2(strip.max.x, full.min.y), pos2(full.min.x + tw, full.max.y));
     let right_strip = Rect::from_min_max(pos2(full.max.x - 25.0, full.min.y), full.max);
     // Which side was clicked last decides how bright the lit source tile is (not a click in a menu over them).
-    let pressed = ui.input(|i| i.pointer.interact_pos().filter(|_| i.pointer.primary_pressed()));
+    let pressed = ui.seen(|i| i.pointer.interact_pos().filter(|_| i.pointer.primary_pressed()));
     if let Some(pp) = pressed.filter(|pp| crate::c_layers::under(ui.ctx(), *pp).is_none_or(|l| l == ui.layer_id())) {
         if strip.contains(pp) || tree.contains(pp) {
             app.ext.tree_focus = true;
@@ -196,9 +197,9 @@ pub fn browser(app: &mut App, ui: &mut Ui) {
     // A playlist drag that ends anywhere other than on a tree row is cancelled; while it runs
     // its name follows the pointer.
     if let Some(id) = app.node_drag {
-        if ui.input(|i| i.pointer.any_released()) {
+        if ui.seen(|i| i.pointer.any_released()) {
             app.node_drag = None;
-        } else if let (Some(pp), Some(n)) = (ui.ctx().pointer_latest_pos(), app.node(id)) {
+        } else if let (Some(pp), Some(n)) = (ui.mouse(), app.node(id)) {
             if !crate::ui_feel::drag_label(ui, pp, &n.name) {
                 ui.painter().write(pp + vec2(12.0, 4.0), Align2::LEFT_CENTER, &n.name, rb(11.5), WHITE.c());
             }
@@ -240,7 +241,7 @@ pub fn browser(app: &mut App, ui: &mut Ui) {
 
     // drag & drop of tracks onto playlists
     if let Some(ids) = app.drag.clone() {
-        let ptr = ui.ctx().pointer_latest_pos();
+        let ptr = ui.mouse();
         if let Some(pp) = ptr {
             let label = if ids.len() == 1 { app.track(ids[0]).map(|t| t.display_title()).unwrap_or_default() } else { format!("{} tracks", ids.len()) };
             let lp = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("dragl")));
@@ -257,7 +258,7 @@ pub fn browser(app: &mut App, ui: &mut Ui) {
                 }
             }
         }
-        if ui.input(|i| i.pointer.any_released()) {
+        if ui.seen(|i| i.pointer.any_released()) {
             if let Some(pp) = ptr {
                 if let Some((_, id)) = drop_targets.iter().find(|(r, _)| r.contains(pp)) {
                     match *id {
@@ -502,7 +503,7 @@ fn node_rows(app: &mut App, ui: &mut Ui, parent: i64, depth: usize, drop: &mut V
         }
         if let Some(dragged) = app.node_drag {
             if dragged != n.id {
-                if let Some(pp) = ui.ctx().pointer_latest_pos().filter(|pp| resp.rect.contains(*pp)) {
+                if let Some(pp) = ui.mouse().filter(|pp| resp.rect.contains(*pp)) {
                     let h = resp.rect.height();
                     let rel = (pp.y - resp.rect.min.y) / h;
                     let zone: i8 = if n.kind == NodeKind::Folder && (0.3..0.7).contains(&rel) { 0 } else if rel < 0.5 { -1 } else { 1 };
@@ -516,7 +517,7 @@ fn node_rows(app: &mut App, ui: &mut Ui, parent: i64, depth: usize, drop: &mut V
                             painter.straight(pos2(resp.rect.min.x + depth as f32 * 15.0, y), pos2(resp.rect.max.x, y), 2.0, BLUE);
                         }
                     }
-                    if ui.input(|i| i.pointer.any_released()) {
+                    if ui.seen(|i| i.pointer.any_released()) {
                         app.node_drag = None;
                         app.drop_node(dragged, n.id, zone);
                         return;
@@ -618,9 +619,9 @@ fn devices_tree(app: &mut App, ui: &mut Ui) {
         // Tracks or a playlist dragged from the library and dropped on the device open the
         // export for them.
         if app.drag.is_some() || app.node_drag.is_some() {
-            if let Some(pp) = ui.ctx().pointer_latest_pos().filter(|p| resp.rect.contains(*p)) {
+            if let Some(pp) = ui.mouse().filter(|p| resp.rect.contains(*p)) {
                 ui.painter().edge(resp.rect, 2.0, 1.5, BLUE);
-                if ui.input(|i| i.pointer.any_released()) {
+                if ui.seen(|i| i.pointer.any_released()) {
                     let _ = pp;
                     let (lists, tracks) = (app.node_drag.take().into_iter().collect::<Vec<i64>>(), app.drag.take().unwrap_or_default());
                     open_export(app, lists, tracks);
@@ -754,7 +755,7 @@ fn explorer_node(app: &mut App, ui: &mut Ui, name: &str, path: &std::path::Path,
     if open && depth < 14 {
         // Subfolder listings are cached for five seconds instead of read every frame.
         let ck = egui::Id::new(("exp_dirs", path.to_string_lossy().to_string()));
-        let now = ui.input(|i| i.time);
+        let now = ui.seen(|i| i.time);
         let cached: Option<(f64, Vec<std::path::PathBuf>)> = ui.ctx().kept(|d| d.get(ck));
         let dirs_ = match cached {
             Some((t, v)) if now - t < 5.0 => v,
@@ -783,7 +784,7 @@ fn explorer_list(app: &mut App, ui: &mut Ui, dir: &str) {
     // The folder listing is cached for two seconds rather than read on every frame.
     let cache_key = egui::Id::new(("explorer_files", dir.to_string()));
     let cached: Option<(f64, Vec<(std::path::PathBuf, u64)>)> = ui.ctx().kept(|d| d.get(cache_key));
-    let now = ui.input(|i| i.time);
+    let now = ui.seen(|i| i.time);
     let files_sz: Vec<(std::path::PathBuf, u64)> = match cached {
         Some((t, v)) if now - t < 2.0 => v,
         _ => {
@@ -936,7 +937,7 @@ fn device_list(app: &mut App, ui: &mut Ui, root: &str, node: Option<u32>, histor
             let t = &tracks[i];
             // Click selects; Ctrl adds or removes one; Shift extends from the last clicked row.
             if row.clicked() || (row.secondary_clicked() && !app.device_ui.sel.contains(&t.id)) {
-                let m = ui.input(|i| i.modifiers);
+                let m = ui.seen(|i| i.modifiers);
                 if m.shift && app.device_ui.anchor.is_some() && !row.secondary_clicked() {
                     let a = app.device_ui.anchor.unwrap().min(tracks.len() - 1);
                     app.device_ui.sel = tracks[a.min(i)..=a.max(i)].iter().map(|x| x.id).collect();
@@ -1103,8 +1104,8 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
                 }
                 let hit = resp.interact_pointer_pos().and_then(|pp| c_track_row::at(&columns, rr, pp.x).map(|(c, cr)| (c, cr, pp)));
                 if resp.clicked() {
-                    let (cmd, shift) = ui.input(|inp| (inp.modifiers.command, inp.modifiers.shift));
-                    let now = ui.input(|inp| inp.time);
+                    let (cmd, shift) = ui.seen(|inp| (inp.modifiers.command, inp.modifiers.shift));
+                    let now = ui.seen(|inp| inp.time);
                     let was_sole = sel && app.selected.len() == 1;
                     let mut keep_preview = false;
                     if let Some((c, cr, pp)) = hit {
@@ -1166,7 +1167,7 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
                     // Library Edit "Double-click" (`ListViewer::cellClickedWithLeftButton`
                     // 0x100408b50): the cell double-clicked is edited.
                     if let Some((c, _, _)) = hit {
-                        app.ext.edit_pending = Some((id, c, ui.input(|inp| inp.time) - 1.0));
+                        app.ext.edit_pending = Some((id, c, ui.seen(|inp| inp.time) - 1.0));
                     }
                 } else if resp.double_clicked() {
                     app.ext.edit_pending = None;
@@ -1189,7 +1190,7 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
                     app.drag = Some(ids);
                 }
                 if app.drag.is_some() && manual.is_some() {
-                    if let Some(pp) = ui.ctx().pointer_latest_pos() {
+                    if let Some(pp) = ui.mouse() {
                         if rr.contains(pp) {
                             let idx = if pp.y < rr.center().y { i } else { i + 1 };
                             drop_line = Some(idx);
@@ -1217,7 +1218,7 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
         crate::feel_selftest::list_offset_seen(vout.at);
         // Reorder inside a playlist (only when sorted by #)
         if let (Some(pl), Some(to), Some(ids)) = (manual, drop_line, app.drag.clone()) {
-            if ui.input(|i| i.pointer.any_released()) && app.prefs.sort_col == Col::Num && app.prefs.sort_asc && app.search.is_empty() {
+            if ui.seen(|i| i.pointer.any_released()) && app.prefs.sort_col == Col::Num && app.prefs.sort_asc && app.search.is_empty() {
                 app.move_in_playlist(pl, &ids, to);
                 app.drag = None;
             }
@@ -1229,7 +1230,7 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
     }
     // A single click on a selected row's cell becomes an edit once it was not a double-click.
     if let Some((id, c, t0)) = app.ext.edit_pending {
-        let now = ui.input(|i| i.time);
+        let now = ui.seen(|i| i.time);
         if now - t0 > 0.33 {
             app.ext.edit_pending = None;
             if app.selected.len() == 1 && app.selected.contains(&id) && app.drag.is_none() {
@@ -1354,7 +1355,7 @@ pub(crate) fn preview_cell(app: &App, ui: &Ui, t: &Track, r: Rect, row: usize, p
                     crate::c_draw::played(&p, Rect::from_min_max(pos2(x0, r.min.y), pos2(x1, r.max.y)), x, WHITE.c());
                 }
                 None => {
-                    let a = (app.ctx.input(|i| i.time) * 6.0).sin() as f32 * 0.5 + 0.5;
+                    let a = (app.ctx.seen(|i| i.time) * 6.0).sin() as f32 * 0.5 + 0.5;
                     p.fill(Rect::from_min_size(pos2(x0, r.max.y - 3.0), vec2(x1 - x0, 2.0)), 0.0, WHITE.gamma_multiply(0.3 + 0.6 * a));
                 }
             }

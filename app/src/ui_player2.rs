@@ -4,6 +4,7 @@
 
 pub(crate) mod grid_repeat;
 
+use crate::input::Seen as _;
 use crate::c_bar::Bars;
 use crate::c_label::{Label, Labels};
 use crate::c_button::{Button, Buttons};
@@ -177,14 +178,14 @@ pub fn drop_to_load(app: &mut App, ui: &mut Ui, rect: Rect) {
     if id.is_none() && sample.is_none() {
         return;
     }
-    let Some(pp) = ui.ctx().pointer_latest_pos() else { return };
+    let Some(pp) = ui.mouse() else { return };
     if crate::ui_feel::drop_glow(ui, egui::Id::new(("feel_tgt", rect.min.x as i32, rect.min.y as i32)), rect, rect.contains(pp), 0.0) {
         ui.painter().edge(rect.shrink(1.0), 0.0, 2.0, BLUE);
     }
     if !rect.contains(pp) {
         return;
     }
-    if ui.input(|i| i.pointer.primary_released()) {
+    if ui.seen(|i| i.pointer.primary_released()) {
         if let Some(id) = id {
             app.load_track_here(id);
         } else if let Some(s) = sample {
@@ -247,7 +248,7 @@ pub fn two_players(app: &mut App, ui: &mut Ui) {
         p.fill(Rect::from_min_max(pos2(l + 73.0, t + 1.0), pos2(l + 121.0, full.max.y)), 0.0, BG2);
     }
     let g = TwoGeom { full, mx0: l + if dual { 124.0 } else { 79.0 }, mx1: full.max.x - 212.0, dual };
-    let pressed = ui.input(|i| if i.pointer.any_pressed() { i.pointer.interact_pos() } else { None });
+    let pressed = ui.seen(|i| if i.pointer.any_pressed() { i.pointer.interact_pos() } else { None });
     let mid = t + 188.0;
     let mut scrub = [0.0f64; 2];
     let mut jumped: Option<(u8, f64)> = None;

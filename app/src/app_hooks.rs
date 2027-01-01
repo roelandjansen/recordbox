@@ -2,6 +2,7 @@
 //! Performance layouts, the pad and platter switch, Automix and the sample pack imports.
 //! One place to connect them keeps `menus.rs` free of the details.
 
+use crate::input::Seen as _;
 use crate::app::*;
 
 /// The Performance layouts in rekordbox's View menu order: 0 = 2 Deck Horizontal,
@@ -102,7 +103,7 @@ pub fn long_press_menu(app: &mut App, ui: &egui::Ui, resp: &egui::Response, _id:
     if !app.prefs.rb.long_press_menu || !resp.is_pointer_button_down_on() || resp.dragged() {
         return;
     }
-    let (now, start, down, pos) = ui.input(|i| (i.time, i.pointer.press_start_time(), i.pointer.primary_down(), i.pointer.interact_pos()));
+    let (now, start, down, pos) = ui.seen(|i| (i.time, i.pointer.press_start_time(), i.pointer.primary_down(), i.pointer.interact_pos()));
     let (Some(start), true, Some(pos)) = (start, down, pos) else { return };
     if app.wiring.long_press_done == Some(start) {
         return;

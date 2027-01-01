@@ -13,6 +13,7 @@
 //!   (`BrowsePopupMenuManager::addSamplerMenu` 0x1001147e4).
 //! The list's columns and the rows' glyphs are recordbox's own.
 
+use crate::input::Seen as _;
 use crate::focus::Keys as _;
 use crate::c_dialog::Dialog;
 use crate::c_draw::Draw;
@@ -64,8 +65,8 @@ pub fn tree(app: &mut App, ui: &mut Ui, _drop: &mut Vec<(Rect, i64)>) {
     }
     app.smplib_ready();
     let mut map: Vec<(String, Rect)> = vec![];
-    let released = ui.input(|i| i.pointer.any_released());
-    let ptr = ui.ctx().pointer_latest_pos();
+    let released = ui.seen(|i| i.pointer.any_released());
+    let ptr = ui.mouse();
     ui.add_space(2.0);
     crate::c_area::ScrollArea::vertical().id_salt("sampler_tree").auto_shrink([false, false]).show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
@@ -223,12 +224,12 @@ pub fn start_drag(app: &mut App, picked: Vec<Sample>) {
 /// Keep the sample rows until the target has seen the release event.
 pub fn drag_frame(app: &mut App, ctx: &egui::Context) {
     let Some(rows) = app.mixx.lib.drag.as_ref() else { return };
-    if !ctx.input(|i| i.pointer.primary_down() || i.pointer.primary_released()) {
+    if !ctx.seen(|i| i.pointer.primary_down() || i.pointer.primary_released()) {
         app.mixx.lib.drag = None;
         app.drag = None;
         return;
     }
-    if let Some(pp) = ctx.pointer_latest_pos() {
+    if let Some(pp) = ctx.mouse() {
         let lp = ctx.layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("smplib_drag")));
         let name = if rows.len() == 1 { rows[0].name.clone() } else { format!("{} samples", rows.len()) };
         let r = Rect::from_min_size(pp + vec2(12.0, 6.0), vec2(8.0 + name.chars().count().min(40) as f32 * 6.5, 18.0));
@@ -305,7 +306,7 @@ pub fn list(app: &mut App, ui: &mut Ui, id: i64) {
             }
             let sel = app.mixx.lib.selected.contains(&ri);
             if resp.clicked() || (resp.secondary_clicked() && !sel) {
-                let cmd = ui.input(|i| i.modifiers.command);
+                let cmd = ui.seen(|i| i.modifiers.command);
                 let st = &mut app.mixx.lib.selected;
                 if cmd {
                     if !st.insert(ri) {

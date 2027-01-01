@@ -7,6 +7,7 @@
 //! Items are enabled and ticked from the app's state each time a menu is drawn, and they show
 //! the keys of Preferences > Keyboard.
 
+use crate::input::Seen as _;
 use crate::c_bar::Bars;
 use crate::c_menu::Items;
 use crate::app::*;
@@ -764,7 +765,7 @@ pub fn handle(app: &mut App, id: &str) {
             // rekordbox (`ListViewer::returnKeyPressed`): player A, or player B with Shift held
             // in the layouts that have two players.
             if let Some(t) = sel.first() {
-                let shift = app.ctx.input(|i| i.modifiers.shift);
+                let shift = app.ctx.seen(|i| i.modifiers.shift);
                 if !app.performance() && app.two_players() && shift {
                     app.load_track_to(1, *t);
                 } else {

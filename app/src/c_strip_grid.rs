@@ -1,6 +1,7 @@
 //! What the tab GRID shows in the strip below the player's waveform, from the C library (c/ui/strip_grid.h). Here is only
 //! what it tells, what its buttons do, the field for the BPM, and the two lists.
 
+use crate::input::Seen as _;
 use crate::focus::Keys as _;
 use crate::app::App;
 use crate::c_button::Buttons;
@@ -158,7 +159,7 @@ pub fn show(app: &mut App, ui: &mut Ui, r: Rect) {
             let n = if state.partial { 0 } else { steps(id) };
             if n != 0 {
                 // With Shift a click is five milliseconds.
-                let fine = ui.input(|i| i.modifiers.shift) && n == 1;
+                let fine = ui.seen(|i| i.modifiers.shift) && n == 1;
                 app.grid_shift(way * if fine { 0.005 } else { n as f64 / 1000.0 });
             }
         }

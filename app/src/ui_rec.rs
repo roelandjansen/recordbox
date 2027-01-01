@@ -8,6 +8,7 @@
 //! panel is 344 x 38 pt, the Export one 438 x 44) and measurements of
 //! `rekordbox-reference/performance/09-recording.jpg` and `preferences/11`.
 
+use crate::input::Seen as _;
 use crate::keep::Keep as _;
 use crate::c_dialog::Dialog;
 use crate::c_table;
@@ -418,7 +419,7 @@ impl App {
     /// Once per frame: the level and the trigger, the three-hour limit, the on-air log, and
     /// the steps after a recording.
     pub fn poll_rec(&mut self) {
-        let now = self.ctx.input(|i| i.time);
+        let now = self.ctx.seen(|i| i.time);
         // (`prefs_seen` is 0 until the page has been drawn: not "open" at launch.)
         let prefs_open = self.rec.prefs_seen > 0.0 && now - self.rec.prefs_seen < 0.5;
         let wanted = self.rec_panel_shown() || self.rec.session.is_some() || self.rec.armed || prefs_open;
@@ -944,7 +945,7 @@ pub fn tree(app: &mut App, ui: &mut Ui) {
     use crate::ui_browser::{tree_row, TreeIcon};
     let root = rec_dir(&app.prefs.rec);
     let rs = root.to_string_lossy().to_string();
-    let now = ui.input(|i| i.time);
+    let now = ui.seen(|i| i.time);
     // Folder listings are read twice a second at most.
     let listing = |ui: &Ui, dir: &Path| -> Vec<PathBuf> {
         let key = egui::Id::new(("rec_dirs", dir.to_string_lossy().to_string()));
@@ -1029,7 +1030,7 @@ pub fn rec_columns(app: &App) -> Vec<(Col, f32)> {
 /// File".
 pub fn list(app: &mut App, ui: &mut Ui, dir: &str) {
     let r = ui.max_rect();
-    let now = ui.input(|i| i.time);
+    let now = ui.seen(|i| i.time);
     let key = egui::Id::new(("rec_files", dir.to_string()));
     let cached: Option<(f64, Vec<(PathBuf, u64, f64)>)> = ui.ctx().kept(|d| d.get(key));
     let files = match cached {
@@ -1064,7 +1065,7 @@ pub fn list(app: &mut App, ui: &mut Ui, dir: &str) {
         .collect();
     // A dragged recording that had to be imported first: the drag carries it once it is in.
     if let Some(df) = app.rec.drag_file.clone() {
-        if !ui.input(|i| i.pointer.any_down()) {
+        if !ui.seen(|i| i.pointer.any_down()) {
             app.rec.drag_file = None;
         } else if let Some(id) = app.tracks.iter().find(|t| t.path == df).map(|t| t.id) {
             app.drag = Some(vec![id]);
@@ -1242,7 +1243,7 @@ fn sub_t(ui: &mut Ui, text: &str, tracking: f32) {
 
 /// Preferences > Controller > Recordings, laid out as rekordbox's (reference preferences/11).
 pub fn prefs_page(app: &mut App, ui: &mut Ui) {
-    let now = ui.input(|i| i.time);
+    let now = ui.seen(|i| i.time);
     app.rec.prefs_seen = now;
     let mut changed = false;
     // (The card's heading is set a little wider than the kit's other headings: drawn here.)

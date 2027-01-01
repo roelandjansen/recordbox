@@ -19,6 +19,7 @@
 //! Not here on purpose: any hardware authentication handshake (controllers that need one
 //! stay unsupported), HID players and PRO DJ LINK.
 
+use crate::input::Seen as _;
 use crate::app::*;
 use crate::audio::PlayState;
 use crate::midi_csv::{Entry, Kind};
@@ -3453,7 +3454,7 @@ pub fn apply(app: &mut App, hub: &Arc<Hub>, device: &str, f: &Func, deck: u8, va
         }
         Act::FxTap(u) => {
             if press {
-                let now = app.ctx.input(|i| i.time);
+                let now = app.ctx.seen(|i| i.time);
                 let fx = &mut app.px.fx[u as usize % 2];
                 fx.tempo.tap(now);
             }
@@ -3794,7 +3795,7 @@ pub fn apply(app: &mut App, hub: &Arc<Hub>, device: &str, f: &Func, deck: u8, va
         Act::FxTapLong(u) => {
             let u = u as usize % 2;
             if press {
-                let now = app.ctx.input(|i| i.time);
+                let now = app.ctx.seen(|i| i.time);
                 let fx = &mut app.px.fx[u];
                 fx.tempo.tap(now);
                 app.midi.tap_held[u] = Some(Instant::now());

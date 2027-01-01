@@ -2,6 +2,7 @@
 //! menus, the fields for the BPM and the name of a pattern, and what is dragged to and from it. The samples and patterns
 //! themselves are in ui_sampler.rs and sampler_ext.rs.
 
+use crate::input::Seen as _;
 use crate::focus::Keys as _;
 use crate::app::App;
 use crate::c_bar::Bars;
@@ -274,13 +275,13 @@ fn with_engine<R>(f: impl FnOnce(&mut Engine) -> R) -> Option<R> {
 }
 
 fn let_go(ui: &Ui) -> bool {
-    ui.input(|i| i.pointer.any_released())
+    ui.seen(|i| i.pointer.any_released())
 }
 
 /// The sampler. `r`: 118 high, the full width of the window.
 pub(crate) fn panel(app: &mut App, ui: &mut Ui, r: Rect) {
     let bank = app.prefs.sampler.bank.min(3) as usize;
-    let dt = ui.input(|i| i.stable_dt).min(0.1);
+    let dt = ui.seen(|i| i.stable_dt).min(0.1);
 
     // Levels and play positions of the visible bank, and the sequencer, read once.
     let mut states = [(false, 0.0f32); PADS];
@@ -333,7 +334,7 @@ pub(crate) fn panel(app: &mut App, ui: &mut Ui, r: Rect) {
 /// files wait for the pointer's next move (it comes at once when the mouse is let go): on a slot the first audio file
 /// loads there, anywhere else the files are imported as the browser does it.
 fn dropped_files(app: &mut App, ui: &Ui, r: Rect, bank: usize) {
-    let now = ui.input(|i| i.time);
+    let now = ui.seen(|i| i.time);
     let files: Vec<std::path::PathBuf> = ui.ctx().input(|i| i.raw.dropped_files.iter().filter_map(|f| f.path.clone()).collect());
     if !files.is_empty() {
         ui.ctx().input_mut(|i| i.raw.dropped_files.clear());
@@ -346,7 +347,7 @@ fn dropped_files(app: &mut App, ui: &Ui, r: Rect, bank: usize) {
         return;
     }
     app.px.sampler.dropped = None;
-    let pointer = ui.ctx().pointer_latest_pos().filter(|_| moved);
+    let pointer = ui.mouse().filter(|_| moved);
     match pointer.and_then(|at| (0..app.sampler_pads()).find(|pad| slot_place(r, *pad).contains(at))) {
         Some(pad) => match crate::importer::collect_audio(&files).into_iter().find(|f| f.is_file()) {
             Some(f) => {
@@ -387,7 +388,7 @@ fn show_slots(app: &mut App, ui: &mut Ui, r: Rect, bank: usize, states: &[(bool,
     let idx = bank * PADS + pad;
     match used / PADS as u32 * PADS as u32 {
         PLAY => {
-            app.sampler_pad_down(pad, 1.0, ui.input(|i| i.modifiers.shift), true);
+            app.sampler_pad_down(pad, 1.0, ui.seen(|i| i.modifiers.shift), true);
             app.px.sampler.held = Some(idx);
         }
         MUTE => {
@@ -463,7 +464,7 @@ fn color_menu(app: &mut App, button: &Response, idx: usize) {
 
 /// Tracks, samples of the sampler lists and those of other slots are dragged here.
 fn drop_on_slots(app: &mut App, ui: &Ui, r: Rect, bank: usize, count: usize) {
-    let pointer = ui.ctx().pointer_latest_pos();
+    let pointer = ui.mouse();
     let released = let_go(ui);
     let mut from_slot = None;
     for pad in 0..count {
@@ -502,7 +503,7 @@ fn drop_on_slots(app: &mut App, ui: &Ui, r: Rect, bank: usize, count: usize) {
             p.write(r.left_center() + vec2(4.0, 0.0), Align2::LEFT_CENTER, &s.name, FontId::proportional(10.5), WHITE.c());
         });
     }
-    if released || !ui.input(|i| i.pointer.any_down()) {
+    if released || !ui.seen(|i| i.pointer.any_down()) {
         app.px.sampler.drag_slot = None;
         if let Some((from, to)) = from_slot {
             app.sampler_move(from, to);
@@ -602,7 +603,7 @@ fn type_bpm(app: &mut App, ui: &mut Ui, r: Rect) -> bool {
 
 /// It is dragged up and down, changed by the mouse wheel, and typed after a double click.
 fn drag_bpm(app: &mut App, ui: &Ui, field: &Response) -> bool {
-    let wheel = if field.hovered() { ui.input(|i| i.raw_scroll_delta.y) } else { 0.0 };
+    let wheel = if field.hovered() { ui.seen(|i| i.raw_scroll_delta.y) } else { 0.0 };
     let by = if field.dragged() { field.drag_delta().y * -0.2 } else { 0.0 } + if wheel != 0.0 { 0.01 * wheel.signum() } else { 0.0 };
     let bpm = &mut app.prefs.sampler.bpm;
     if by != 0.0 {
@@ -617,7 +618,7 @@ fn drag_bpm(app: &mut App, ui: &Ui, field: &Response) -> bool {
 /// + and -: 0.01 when it is pressed. While it is held, it repeats every 100 ms after 500 ms: nine steps of 0.01, twenty
 /// of 0.1, then 0.2.
 fn step_bpm(app: &mut App, ui: &Ui, clicked: u32, controls: &Controls) -> bool {
-    let now = ui.input(|i| i.time);
+    let now = ui.seen(|i| i.time);
     let round = |v: f32| ((v * 100.0).round() / 100.0).clamp(40.0, 499.0);
     let bpm = &mut app.prefs.sampler.bpm;
     let mut changed = false;
@@ -650,7 +651,7 @@ fn show_sequencer(app: &mut App, ui: &mut Ui, r: Rect, pattern: &Pattern) {
     let seq = &app.prefs.sampler.seq;
     let saved = seq.patterns.get(pattern.current).is_some_and(|x| x.is_some());
     // The one that waits for its bar blinks.
-    let blink = (ui.input(|i| i.time) / 0.3) as i64 % 2 == 0;
+    let blink = (ui.seen(|i| i.time) / 0.3) as i64 % 2 == 0;
     let now = Sequencer {
         recording: pattern.recording,
         playing: pattern.playing,
@@ -743,7 +744,7 @@ fn drag_pattern(app: &mut App, ui: &Ui, name: &Response) {
     if !app.px.sampler.drag_seq {
         return;
     }
-    let pointer = ui.ctx().pointer_latest_pos();
+    let pointer = ui.mouse();
     let deck = pointer.and_then(|at| (0..app.deck_count()).find(|d| app.px.sampler.deck_rects[*d as usize].contains(at)));
     if let Some(at) = pointer {
         if let Some(d) = deck {
@@ -754,7 +755,7 @@ fn drag_pattern(app: &mut App, ui: &Ui, name: &Response) {
             p.write(r.center(), Align2::CENTER_CENTER, "Sequence Load", FontId::proportional(10.5), WHITE.c());
         });
     }
-    if let_go(ui) || !ui.input(|i| i.pointer.any_down()) {
+    if let_go(ui) || !ui.seen(|i| i.pointer.any_down()) {
         app.px.sampler.drag_seq = false;
         if let Some(d) = deck {
             app.sampler_sequence_load(d);

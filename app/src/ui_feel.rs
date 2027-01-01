@@ -22,6 +22,7 @@
 //! - Waveforms: the drawn play position advances with the frame clock between audio
 //!   callbacks (`shown_pos`), so a playing deck scrolls by the same amount every frame.
 
+use crate::input::Seen as _;
 use crate::focus::Keys as _;
 use crate::keep::Keep as _;
 use crate::c_button::Buttons;
@@ -308,7 +309,7 @@ pub fn fader_fine(ui: &Ui, resp: &Response, value: f32, travel: f32, along: f32)
 
 fn small_steps(ui: &Ui, resp: &Response, value: f32, travel: f32, along: f32) -> Option<f32> {
     let key = resp.id.with("feel_fine");
-    let shift = ui.input(|i| i.modifiers.shift);
+    let shift = ui.seen(|i| i.modifiers.shift);
     let held = resp.is_pointer_button_down_on() || resp.dragged();
     let small = |(v0, a0): (f32, f32)| (v0 + (along - a0) / travel.max(1.0) * 0.1).clamp(0.0, 1.0);
     if !held {
@@ -459,7 +460,7 @@ pub fn row_bg(ui: &Ui, key: Id, rect: Rect, selected: bool, base: Color32, sel: 
 
 /// The pointer is over `rect` and nothing is being dragged or pressed elsewhere.
 fn hover_row(ui: &Ui, rect: Rect) -> bool {
-    let Some(p) = ui.ctx().pointer_hover_pos() else { return false };
+    let Some(p) = ui.mouse() else { return false };
     rect.contains(p) && ui.clip_rect().contains(p) && !ui.ctx().dragged_id().is_some() && crate::c_layers::under(ui.ctx(), p).map_or(true, |l| l == ui.layer_id())
 }
 
@@ -500,7 +501,7 @@ pub fn scroll_to(ui: &Ui, sa: crate::c_area::ScrollArea, state_id: Id, y: f32) -
 /// The in-flight smooth scroll of `state_id`, if any, applied to `sa`. A wheel, trackpad or
 /// scroll-bar move by the user cancels it.
 pub fn scroll_anim(ui: &Ui, sa: crate::c_area::ScrollArea, state_id: Id) -> crate::c_area::ScrollArea {
-    let user = ui.input(|i| i.raw_scroll_delta != egui::Vec2::ZERO || i.smooth_scroll_delta != egui::Vec2::ZERO);
+    let user = ui.seen(|i| i.raw_scroll_delta != egui::Vec2::ZERO || i.smooth_scroll_delta != egui::Vec2::ZERO);
     let cur = crate::c_area::scrolled(ui.ctx(), state_id);
     let now = motion::now();
     SCROLLS.with(|s| {
@@ -586,7 +587,7 @@ pub fn drag_label(ui: &Ui, pp: Pos2, label: &str) -> bool {
     DROP.with(|d| {
         let mut d = d.borrow_mut();
         if !d.was_dragging || d.origin.is_none() {
-            d.origin = ui.input(|i| i.pointer.press_origin()).or(Some(pp));
+            d.origin = ui.seen(|i| i.pointer.press_origin()).or(Some(pp));
         }
         d.label.clear();
         d.label.push_str(label);
@@ -614,7 +615,7 @@ fn drops_end_frame(app: &App, ctx: &egui::Context) {
     DROP.with(|d| {
         let mut d = d.borrow_mut();
         if d.was_dragging && !dragging && motion::moves() {
-            let at = ctx.input(|i| i.pointer.latest_pos()).or(d.last);
+            let at = ctx.seen(|i| i.pointer.latest_pos()).or(d.last);
             let over_target = at.map_or(false, |p| d.targets.iter().any(|r| r.contains(p)));
             if let (Some(from), Some(to), false) = (at, d.origin, over_target) {
                 if from.distance(to) > 8.0 {

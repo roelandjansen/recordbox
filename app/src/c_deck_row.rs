@@ -1,6 +1,7 @@
 //! The row of buttons of each deck when EXPORT has two of them, from the C library (c/ui/deck_row.h). Here is only what it
 //! tells, what its buttons do, and the field for the tempo.
 
+use crate::input::Seen as _;
 use crate::focus::Keys as _;
 use crate::keep::Keep as _;
 use crate::app::App;
@@ -96,7 +97,7 @@ pub fn show(app: &mut App, ui: &mut Ui, r: Rect) {
         for (id, way) in [(GRID_LEFT, -1.0), (GRID_RIGHT, 1.0)] {
             let steps = controls.get(id).map_or(0, |b| grid_repeat::steps(ui, b));
             if steps != 0 {
-                let fine = steps == 1 && ui.input(|i| i.modifiers.shift);
+                let fine = steps == 1 && ui.seen(|i| i.modifiers.shift);
                 app.grid_shift(way * if fine { 0.005 } else { steps as f64 / 1000.0 });
             }
         }
@@ -167,8 +168,8 @@ pub(crate) fn click_or_repeat(ui: &Ui, resp: &egui::Response) -> bool {
     if resp.is_pointer_button_down_on() {
         ui.ctx().request_repaint();
         let key = resp.id.with("repeat");
-        let now = ui.input(|i| i.time);
-        let held = ui.input(|i| i.pointer.press_start_time()).map(|s| now - s).unwrap_or(0.0);
+        let now = ui.seen(|i| i.time);
+        let held = ui.seen(|i| i.pointer.press_start_time()).map(|s| now - s).unwrap_or(0.0);
         if held > 0.4 {
             let last = ui.ctx().kept(|d| d.get::<f64>(key)).unwrap_or(0.0);
             if now - last >= 0.05 {

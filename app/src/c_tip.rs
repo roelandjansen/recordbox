@@ -1,6 +1,7 @@
 //! Tips, the short texts that show while the mouse rests on something: when and where, and their text, from the C library
 //! (c/ui/tip.h). egui still has the layer and the frame of a tip.
 
+use crate::input::Seen as _;
 use crate::keep::Keep as _;
 use crate::c_controls::{self, Area, Point};
 use crate::c_text::{Line, Texts};
@@ -101,9 +102,9 @@ pub fn menu(ctx: &Context, layer: LayerId) {
 fn wanted(r: &Response) -> bool {
     let ctx = &r.ctx;
     let set = ctx.style().interaction.clone();
-    let hovered = if r.enabled() { r.hovered() && ctx.input(|i| i.pointer.has_pointer()) } else { crate::c_layers::mouse_on(ctx, r.layer_id, r.rect) };
+    let hovered = if r.enabled() { r.hovered() && ctx.seen(|i| i.pointer.latest_pos().is_some()) } else { crate::c_layers::mouse_on(ctx, r.layer_id, r.rect) };
     let dragging = crate::c_react::dragging(ctx);
-    let mouse = ctx.input(|i| Mouse {
+    let mouse = ctx.seen(|i| Mouse {
         time: i.time,
         since_click: i.pointer.time_since_last_click(),
         since_move: i.pointer.time_since_last_movement(),
@@ -111,7 +112,7 @@ fn wanted(r: &Response) -> bool {
         still: !set.show_tooltips_only_when_still || (i.pointer.is_still() && i.smooth_scroll_delta == Vec2::ZERO),
         dragging,
         hovered,
-        inside: i.pointer.hover_pos().is_some_and(|p| r.rect.contains(p)),
+        inside: i.pointer.latest_pos().is_some_and(|p| r.rect.contains(p)),
         delay: set.tooltip_delay,
         again: set.tooltip_grace_time,
     });

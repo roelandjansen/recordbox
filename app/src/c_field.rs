@@ -1,6 +1,7 @@
 //! Fields to type in, and those for numbers: the text, the cursor, undo and what shows, from the C library (c/ui/field.h and
 //! c/ui/number.h). egui still says which field has the keyboard.
 
+use crate::input::Seen as _;
 use crate::keep::Keep as _;
 use crate::c_button::Button;
 use crate::c_controls::{self, with_mesh, Area, Face, Faces, Paint, Point};
@@ -328,7 +329,7 @@ impl<'a> TextField<'a> {
         resp.intrinsic_size = Some(vec2(width, size.y));
         // (The space bar is for the text.)
         resp.flags -= Flags::FAKE_PRIMARY_CLICKED;
-        let time = ctx.input(|i| i.time);
+        let time = ctx.seen(|i| i.time);
         let before = self.text.clone();
         let has_keys = || self.interactive && crate::focus::has(&ctx, id);
 
@@ -344,7 +345,7 @@ impl<'a> TextField<'a> {
                     ctx.output_mut(|o| o.mutable_text_under_cursor = true);
                     ctx.set_cursor_icon(CursorIcon::Text);
                 }
-                let (pressed, shift) = ctx.input(|i| (i.pointer.any_pressed(), i.modifiers.shift));
+                let (pressed, shift) = ctx.seen(|i| (i.pointer.any_pressed(), i.modifiers.shift));
                 let how = if resp.double_clicked() {
                     Some(WORD)
                 } else if resp.triple_clicked() {
@@ -354,7 +355,7 @@ impl<'a> TextField<'a> {
                 } else {
                     resp.dragged().then_some(DRAG)
                 };
-                if let (Some(how), Some(at)) = (how, ctx.pointer_interact_pos()) {
+                if let (Some(how), Some(at)) = (how, ctx.seen(|i| i.pointer.interact_pos())) {
                     unsafe { field_point(f, at.x - rect.min.x, how) };
                 }
                 if how.is_some() || resp.clicked() {
@@ -540,7 +541,7 @@ impl<N: egui::emath::Numeric> egui::Widget for NumberField<'_, N> {
         // The same one while it is typed in.
         let id = ui.next_auto_id();
         let still = n;
-        if ctx.is_being_dragged(id) && ctx.input(|i| i.modifiers.shift_only()) {
+        if ctx.is_being_dragged(id) && ctx.seen(|i| i.modifiers.shift_only()) {
             unsafe { number_slow(&mut n) };
         }
         let shown = |v: f64| {
@@ -595,7 +596,7 @@ impl<N: egui::emath::Numeric> egui::Widget for NumberField<'_, N> {
                 CursorIcon::ResizeWest
             };
             let resp = ui.add(button).on_hover_cursor(icon);
-            if ctx.input(|i| i.pointer.any_pressed() || i.pointer.any_released()) {
+            if ctx.seen(|i| i.pointer.any_pressed() || i.pointer.any_released()) {
                 ctx.kept(|d| d.take::<f64>(id));
             }
             if resp.clicked() {

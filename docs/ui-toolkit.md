@@ -150,6 +150,7 @@ scrolling are the ones we would miss.
    The tenth is which control the keyboard is for: `c/ui/focus.c`, used by `app/src/focus.rs`. New is that the Tab key goes around in a dialog; it went to the menu bar behind it after the last control. It does not stop any more at the ground of a dialog or a list either, where nothing could be seen of it.
    The eleventh are the layers of a window, for dialogs, menus, lists and tips: where they are, which is before which other and which one is under the mouse. They are in `c/ui/layers.c`, used by `app/src/c_layers.rs`. egui still draws them, in the order that C tells it. New is that the mouse counts for a list or menu where it shows, also when it had to be moved into the window.
    The twelfth is the list of controls: each says to C itself where it is and what it takes (`react_shows` in `c/ui/react.h`), so C does not read it from egui any more.
+   The thirteenth is what the mouse did and the time: `c/ui/mouse.c`, used by `app/src/input.rs` (`ui.seen(|i| …)`).
 
 As with the library, each step can be merged on its own, and we can stop after any of them.
 

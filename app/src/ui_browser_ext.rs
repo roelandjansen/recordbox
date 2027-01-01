@@ -3,6 +3,7 @@
 //! CUE Analysis Playlist's [Start] button, the "+" of a selected playlist and the sub-browser
 //! (beside or under the browser). The logic is in browser_ext.rs.
 
+use crate::input::Seen as _;
 use crate::focus::Keys as _;
 use crate::keep::Keep as _;
 use crate::c_dialog::Dialog;
@@ -206,7 +207,7 @@ pub fn mytag_panel(app: &mut App, ui: &mut Ui, r: Rect) {
                 crate::c_draw::tag_box(pt, pos2(rr.min.x + 8.0, rr.center().y), tagged);
                 pt.with_clip_rect(Rect::from_min_max(rr.min, pos2(rr.max.x - 24.0, rr.max.y))).write(pos2(rr.min.x + 27.0, rr.center().y + 0.75), Align2::LEFT_CENTER, &tg.name, rb(MYTAG_FONT), if filtering { CUE_ORANGE } else { WHITE.c() });
                 if resp.clicked() && !plus_clicked {
-                    if ui.input(|i| i.modifiers.alt) {
+                    if ui.seen(|i| i.modifiers.alt) {
                         if !app.filter_tags.insert(tg.id) {
                             app.filter_tags.remove(&tg.id);
                         }
@@ -441,7 +442,7 @@ pub fn related_window(app: &mut App, ui: &mut Ui, r: Rect, which: usize) {
         });
     }
     // Rows (re-read at most once a second, or when what they depend on changes).
-    let now = ui.input(|i| i.time);
+    let now = ui.seen(|i| i.time);
     let key = format!("{:?}|{}|{}|{:?}|{}|{}", src, target, app.tracks.len(), if which == 0 { format!("{:?}", app.prefs.related) } else { app.prefs.bx.suggest_kind.to_string() }, app.ext.matches.len(), app.prefs.related_sel);
     let rows = match app.ext.panel_cache[which].clone().filter(|c| c.0 == key && now - c.1 < 1.0) {
         Some(c) => c.2,
@@ -853,8 +854,8 @@ pub fn sub_browser(app: &mut App, ui: &mut Ui, r: Rect, drop: &mut Vec<(Rect, i6
     let pane = Rect::from_min_max(r.min, pos2(tree_right.min(r.max.x), r.max.y));
     p.fill(pane, 0.0, BG2);
     p.fill(Rect::from_min_max(pos2(tree_right, r.min.y), pos2(tree_right + 5.0, r.max.y)), 0.0, BG1);
-    if ui.input(|i| i.pointer.primary_pressed()) {
-        if let Some(pp) = ui.input(|i| i.pointer.interact_pos()) {
+    if ui.seen(|i| i.pointer.primary_pressed()) {
+        if let Some(pp) = ui.seen(|i| i.pointer.interact_pos()) {
             if r.contains(pp) {
                 app.ext.sub_focus = true;
             } else if ui.max_rect().contains(pp) {

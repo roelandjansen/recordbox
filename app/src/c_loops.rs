@@ -1,6 +1,7 @@
 //! The buttons for the loop of a player, from the C library (c/ui/loops.h). They are in the strip of c_strip.rs and in
 //! the row of c_deck_row.rs. Here is only what they tell, what they do, and the list of the lengths.
 
+use crate::input::Seen as _;
 use crate::app::App;
 use crate::c_panel::Controls;
 use egui::Ui;
@@ -47,7 +48,7 @@ impl Loops {
             loop_start: app.deck.loop_in.is_some(),
             can_reloop: app.deck.last_loop.is_some(),
             moves: app.deck.x.loop_adjust,
-            blink: (ui.input(|i| i.time) * 2.5) as i64 % 2 == 0,
+            blink: (ui.seen(|i| i.time) * 2.5) as i64 % 2 == 0,
             beats: crate::player_ext::beats_text(app.prefs.loop_beats),
         }
     }

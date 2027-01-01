@@ -5,6 +5,7 @@
 //!
 //! The capture area on the waveform: `drawDrumCaptureAreaGL` 0x102126b20.
 
+use crate::input::Seen as _;
 use crate::focus::Keys as _;
 use crate::c_dialog::Dialog;
 use crate::c_draw::Draw;
@@ -44,7 +45,7 @@ pub fn row(app: &mut App, ui: &mut Ui, decks: &[Rect]) {
         dropped_on_slots(app, &child, r, n);
     }
     // No slot accepted the release. A later click must not replay that drag.
-    if !ui.input(|i| i.pointer.primary_down()) {
+    if !ui.seen(|i| i.pointer.primary_down()) {
         app.gc.drag_capture = None;
     }
     capture_dragged(app, ui);
@@ -61,7 +62,7 @@ fn dropped_on_slots(app: &mut App, ui: &Ui, panel: Rect, deck: usize) {
     for row in 0..ROWS {
         let r = crate::c_groove::slot_place(panel, row);
         let (over, idx) = (crate::c_layers::mouse_in(ui, r), row + ROWS * bank);
-        if over && ui.input(|i| i.pointer.primary_released()) {
+        if over && ui.seen(|i| i.pointer.primary_released()) {
             if let Some(clip) = app.gc.drag_capture.take() {
                 app.capture_clip(deck, idx, clip);
             }
@@ -70,7 +71,7 @@ fn dropped_on_slots(app: &mut App, ui: &Ui, panel: Rect, deck: usize) {
         if crate::ui_feel::drop_glow(ui, egui::Id::new(("feel_tgt", r.min.x as i32, r.min.y as i32)), r, over, 0.0) {
             ui.painter().edge(r, 0.0, 2.0, BLUE);
         }
-        if over && ui.input(|i| i.pointer.any_released()) {
+        if over && ui.seen(|i| i.pointer.any_released()) {
             if let Some(id) = ids.first() {
                 app.groove_load_track(deck, idx, *id);
             }
@@ -138,7 +139,7 @@ fn dialogs(app: &mut App, ctx: &egui::Context) {
 /// registers a dropped file before it loads it); the window is told the pointer's place only
 /// with its next move, so they wait for that.
 fn dropped_files(app: &mut App, ui: &mut Ui) {
-    let now = ui.input(|i| i.time);
+    let now = ui.seen(|i| i.time);
     let files: Vec<std::path::PathBuf> = ui.ctx().input(|i| i.raw.dropped_files.iter().filter_map(|f| f.path.clone()).collect());
     if !files.is_empty() {
         app.gc.dropped = Some((files, now));
@@ -150,7 +151,7 @@ fn dropped_files(app: &mut App, ui: &mut Ui) {
         return;
     }
     app.gc.dropped = None;
-    let Some(pp) = ui.ctx().pointer_latest_pos().filter(|_| moved) else { return };
+    let Some(pp) = ui.mouse().filter(|_| moved) else { return };
     let hit = (0..DECKS).flat_map(|d| (0..ROWS).map(move |r| (d, r))).find(|(d, r)| app.gc.panel_rects[*d].contains(pp) && app.gc.slot_rects[*d][*r].contains(pp));
     if let Some((d, r)) = hit {
         let bank = app.gc.set.decks[d].bank.min(1) as usize;
@@ -167,7 +168,7 @@ fn dropped_files(app: &mut App, ui: &mut Ui) {
 /// DRUM CAPTURE's part of a waveform (c_wave_marks.rs) while it is dragged.
 fn capture_dragged(app: &mut App, ui: &Ui) {
     if app.gc.drag_capture.is_some() {
-        if let Some(at) = ui.ctx().pointer_latest_pos() {
+        if let Some(at) = ui.mouse() {
             crate::c_wave_marks::dragged(ui.ctx(), at, crate::c_wave_marks::Dragged::Drums);
         }
     }

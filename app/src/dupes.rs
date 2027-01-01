@@ -34,6 +34,7 @@
 //! Status, Preview, Artwork, Track Title, Artist, Location), and the second icon of the last
 //! column (`extension.svg` at half opacity, for a row flag that was not identified).
 
+use crate::input::Seen as _;
 use crate::c_dialog::Dialog;
 use crate::c_managers::{self as managers, Duplicates};
 use crate::c_label::Label;
@@ -195,7 +196,7 @@ fn track_table(app: &mut App, ui: &mut egui::Ui, table: Rect, ids: &[i64], salt:
     tui.set_clip_rect(table);
     crate::ui_browser_ext::bar_style(&mut tui);
     tui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-    let (cmd, shift) = ui.input(|i| (i.modifiers.command, i.modifiers.shift));
+    let (cmd, shift) = ui.seen(|i| (i.modifiers.command, i.modifiers.shift));
     let mut pick_one = pick_one;
     let mut open_paths: Option<(i64, egui::Pos2)> = None;
     let row_h = crate::ui_browser::row_height(app);
@@ -278,7 +279,7 @@ fn track_table(app: &mut App, ui: &mut egui::Ui, table: Rect, ids: &[i64], salt:
                 }
             });
         });
-        if close || (ui.input(|i| i.pointer.any_pressed()) && !area.area.contains(ui.input(|i| i.pointer.interact_pos().unwrap_or_default())) && open_paths.is_none()) {
+        if close || (ui.seen(|i| i.pointer.any_pressed()) && !area.area.contains(ui.seen(|i| i.pointer.interact_pos().unwrap_or_default())) && open_paths.is_none()) {
             app.dupes.path_popup = None;
         }
     }
