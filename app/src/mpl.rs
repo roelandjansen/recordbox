@@ -13,6 +13,7 @@
 //! of every audio block (`pre_render`). Nothing here is written to the library: the points
 //! live for the session and go when another track is loaded, as in rekordbox.
 
+use crate::wake::Again as _;
 use crate::app::*;
 use crate::audio::PlayState;
 use crate::model::*;
@@ -1089,7 +1090,7 @@ impl App {
             self.mpl_resend();
         }
         if self.mixx.mpl.any_linked() {
-            self.ctx.request_repaint_after(std::time::Duration::from_millis(50));
+            self.ctx.again_after(std::time::Duration::from_millis(50));
         }
     }
 }

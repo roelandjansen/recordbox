@@ -1,6 +1,7 @@
 //! Tips, the short texts that show while the mouse rests on something: when and where, and their text, from the C library
 //! (c/ui/tip.h). egui still has the layer and the frame of a tip.
 
+use crate::wake::Again as _;
 use crate::input::Seen as _;
 use crate::keep::Keep as _;
 use crate::c_controls::{self, Area, Point};
@@ -119,9 +120,9 @@ fn wanted(r: &Response) -> bool {
     let mut wait = -1.0;
     let shows = with(ctx, |t, window| unsafe { tips_wanted(t, window, number(r.layer_id), r.id.value(), &mouse, &mut wait) });
     if wait > 0.0 {
-        ctx.request_repaint_after_secs(wait);
+        ctx.again_after_secs(wait);
     } else if wait == 0.0 {
-        ctx.request_repaint();
+        ctx.again();
     }
     shows
 }

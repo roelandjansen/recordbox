@@ -10,6 +10,7 @@
 //! (a field of `Prefs`). The functions a controller would call are the `pub fn`s of `impl App`
 //! below; each acts on the active deck (`App::with_deck` for another).
 
+use crate::wake::Again as _;
 use crate::input::Seen as _;
 use crate::app::*;
 use crate::model::*;
@@ -1414,7 +1415,7 @@ pub fn platter_jog(app: &mut App, ui: &egui::Ui, n: u8, resp: &egui::Response, c
         return;
     }
     if resp.dragged() {
-        ui.ctx().request_repaint();
+        ui.ctx().again();
         let v = pp - c;
         let (a0, t0, _) = app.deck.x.dk.platter.unwrap_or((0.0, now, 0.0));
         let dt = now - t0;

@@ -2,6 +2,7 @@
 //! waveforms with beat grid and cue markers, transport, hot cues, memory cues, loops,
 //! grid editing and the MEMORY / HOT CUE / INFO side panel.
 
+use crate::wake::Again as _;
 use crate::input::Seen as _;
 use crate::keep::Keep as _;
 use crate::c_bar::Bars;
@@ -151,7 +152,7 @@ pub fn player_panel(app: &mut App, ui: &mut Ui) {
     crate::ui_player2::drop_to_load(app, ui, full);
 
     if playing || app.searching() != 0 || app.deck.loading.is_some() {
-        ui.ctx().request_repaint();
+        ui.ctx().again();
     }
 }
 

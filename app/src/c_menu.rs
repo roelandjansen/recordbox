@@ -1,6 +1,7 @@
 //! Menus: which one is open, where, and what its items look like, from the C library (c/ui/menu.h). egui still has the
 //! layer of each menu.
 
+use crate::wake::Again as _;
 use crate::input::Seen as _;
 use crate::keep::Keep as _;
 use crate::c_button::{Button, Buttons};
@@ -251,7 +252,7 @@ impl Items for Ui {
         let over = self.response().contains_pointer();
         let on_its_way = unsafe { menu_item_opens(&mut *menu.lock().unwrap(), level, id.value(), area(resp.rect), resp.hovered(), over, margin, gap, &mouse(self.ctx())) };
         if on_its_way {
-            self.ctx().request_repaint();
+            self.ctx().again();
         }
         panel(&resp, &menu, level + 1, id, add);
         resp

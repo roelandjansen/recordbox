@@ -11,6 +11,7 @@
 //! snapshot over the open database through SQLite's online backup, so the app keeps running.
 //! Music files are only ever added: a file that exists is never written over.
 
+use crate::wake::Again as _;
 use anyhow::{anyhow, bail, Context, Result};
 use serde::{Deserialize, Serialize};
 use std::io::{Read, Write};
@@ -355,11 +356,11 @@ fn spawn(restore: bool, ctx: egui::Context, work: impl FnOnce(Progress, &AtomicB
         let ctx2 = ctx.clone();
         let report = move |d: u64, t: u64, w: &str| {
             *p2.lock() = (d, t, w.to_string());
-            ctx2.request_repaint();
+            ctx2.again();
         };
         let out = work(&report, &c2);
         let _ = tx.send(out);
-        ctx.request_repaint();
+        ctx.again();
     });
     Job { restore, cancel, progress, rx }
 }

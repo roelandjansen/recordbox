@@ -1,5 +1,6 @@
 //! The browser: sidebar tree, track list, My Tag panel, devices. The row above it is in c_header.rs, the footer in c_footer.rs.
 
+use crate::wake::Again as _;
 use crate::output::Output as _;
 use crate::input::Seen as _;
 use crate::focus::Keys as _;
@@ -1140,7 +1141,7 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
                             // then a double-click edits instead.)
                             c if crate::library_ext::editable(c) && was_sole && !cmd && !shift && !app.prefs.rb.inline_edit_dblclick => {
                                 app.ext.edit_pending = Some((id, c, now));
-                                ui.ctx().request_repaint_after(std::time::Duration::from_millis(360));
+                                ui.ctx().again_after(std::time::Duration::from_millis(360));
                             }
                             _ => {}
                         }
@@ -1239,11 +1240,11 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
                     let text = crate::library_ext::edit_text(t, c, app.prefs.key_alnum);
                     app.ext.edit = Some(crate::library_ext::CellEdit { track: id, col: c, text, focused: false });
                     // The editor is drawn by the row on the next frame: ask for that frame now.
-                    ui.ctx().request_repaint();
+                    ui.ctx().again();
                 }
             }
         } else {
-            ui.ctx().request_repaint_after(std::time::Duration::from_millis(60));
+            ui.ctx().again_after(std::time::Duration::from_millis(60));
         }
     }
     // Keys of the list (not while a text field is being typed in): Esc ends a preview, Delete
@@ -1281,7 +1282,7 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
         let bar = Rect::from_min_max(pos2(vbar_x, area.min.y), r.max);
         if let Some(to) = c_scroll::Scroll::new(inner.min.y - area.min.y, inner.height(), content_h, off).show(ui, bar) {
             app.list_scroll_to = Some(to);
-            ui.ctx().request_repaint();
+            ui.ctx().again();
         }
     }
     // Files dropped from the file manager

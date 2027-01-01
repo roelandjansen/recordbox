@@ -1,6 +1,7 @@
 //! The windows of the dialogs, from the C library (c/ui/dialog.h): their sheet, title and cross, where they are and how
 //! large. egui still has the layer of each, moves it while it is dragged, and places what is in it.
 
+use crate::wake::Again as _;
 use crate::output::Output as _;
 use crate::input::Seen as _;
 use crate::c_layers::Layer;
@@ -212,7 +213,7 @@ impl<'a> Dialog<'a> {
         state.placed |= last.is_some() && size == state.size;
         state.size = size;
         if !state.placed {
-            ctx.request_repaint();
+            ctx.again();
         }
         let lit = crate::ui_feel::near_amt(id.with("grips"), over != 0);
 

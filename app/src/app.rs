@@ -3,6 +3,7 @@
 mod grid_edit;
 mod key_analysis;
 
+use crate::wake::Again as _;
 use crate::keep::Keep as _;
 use crate::analysis::{AnalysisSettings, BPM_RANGES};
 use crate::audio::{Decoded, Player};
@@ -2383,7 +2384,7 @@ impl App {
             });
             let r = from_rb.or_else(|| if beats.is_empty() { None } else { crate::phrase::analyze_audio(a.samples(&path), &beats, bpm, key) });
             let _ = tx.send((id, r));
-            ctx.request_repaint();
+            ctx.again();
         });
         self.deck.phrases_rx = Some(rx);
     }
@@ -2417,7 +2418,7 @@ impl App {
                     .map(|v| crate::stems::vocal_levels(&v, &crate::stems::mono_44k(&a.samples, a.sr)))
             };
             let _ = tx.send((id, r));
-            ctx.request_repaint();
+            ctx.again();
         });
         self.deck.vocal_rx = Some(rx);
     }
@@ -2449,7 +2450,7 @@ impl App {
         } else {
             self.audio_retry = Some((last, true));
         }
-        self.ctx.request_repaint_after(std::time::Duration::from_secs(1));
+        self.ctx.again_after(std::time::Duration::from_secs(1));
     }
 
     pub fn poll_vocal(&mut self) {
@@ -2621,7 +2622,7 @@ impl App {
             let hw = crate::stems::assess();
             let m = wanted.as_deref().and_then(crate::stems::spec).unwrap_or_else(|| crate::stems::choose(&hw));
             let _ = tx.send(StemMsg::Hardware(hw, m.id.to_string()));
-            ctx.request_repaint();
+            ctx.again();
             // The engine (GPU kernels, model) is made ready now, off the path of the first
             // separation (rekordbox loads its engine at start when STEMS is enabled).
             if enabled && crate::stems::model_ready(m) {
@@ -2634,13 +2635,13 @@ impl App {
                 let r = crate::stems::download(m, &mut |d, t, _| {
                     if last.elapsed().as_millis() > 200 {
                         let _ = tx2.send(StemMsg::Download(d, t));
-                        ctx2.request_repaint();
+                        ctx2.again();
                         last = std::time::Instant::now();
                     }
                 }, &cancel);
                 let ok = r.is_ok();
                 let _ = tx.send(StemMsg::DownloadDone(r.map_err(|e| e.to_string())));
-                ctx.request_repaint();
+                ctx.again();
                 if ok && enabled {
                     let _ = crate::stems::warm_up(m);
                 }
@@ -2666,12 +2667,12 @@ impl App {
             let r = crate::stems::download(m, &mut |d, t, _| {
                 if last.elapsed().as_millis() > 200 {
                     let _ = tx2.send(StemMsg::Download(d, t));
-                    ctx2.request_repaint();
+                    ctx2.again();
                     last = std::time::Instant::now();
                 }
             }, &cancel);
             let _ = tx.send(StemMsg::DownloadDone(r.map_err(|e| e.to_string())));
-            ctx.request_repaint();
+            ctx.again();
         });
     }
 
@@ -2709,7 +2710,7 @@ impl App {
         std::thread::spawn(move || {
             let r = crate::stems::load(&path).map(std::sync::Arc::new).map_err(|e| e.to_string());
             let _ = tx.send(StemMsg::Done(id, r));
-            ctx.request_repaint();
+            ctx.again();
         });
         true
     }
@@ -2751,7 +2752,7 @@ impl App {
                 let _ = tx.send(StemMsg::Live(id, live.clone()));
                 crate::stems::separate_live(m, &dec.samples, dec.sr, &live, &mut |p| {
                     let _ = tx2.send(StemMsg::Progress(id, p));
-                    ctx2.request_repaint();
+                    ctx2.again();
                     !cancel.load(std::sync::atomic::Ordering::Relaxed)
                 })?;
                 let st = live.stems();
@@ -2761,7 +2762,7 @@ impl App {
                 Ok(st)
             };
             let _ = tx.send(StemMsg::Done(id, run().map_err(|e| e.to_string())));
-            ctx.request_repaint();
+            ctx.again();
         });
     }
 
@@ -2872,7 +2873,7 @@ impl App {
         let dest = crate::db::data_dir().join("rekordbox-copy");
         std::thread::spawn(move || {
             let _ = tx.send(crate::rbimport::load_installed(&dest));
-            ctx.request_repaint();
+            ctx.again();
         });
         self.rb_job = Some(rx);
     }
@@ -4641,7 +4642,7 @@ impl App {
                 }
             }
             let _ = tx.send(by_name);
-            ctx.request_repaint();
+            ctx.again();
         });
         self.relocate_rx = Some(rx);
         self.toast("Searching the folder for the missing files…");

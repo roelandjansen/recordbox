@@ -121,6 +121,7 @@ mod feel_selftest;
 mod focus;
 mod input;
 mod output;
+mod wake;
 mod fonts;
 mod mfx;
 mod mfx_att;
@@ -256,6 +257,7 @@ mod windows;
 mod vocal_rb_mp3;
 mod vocal_rb_net;
 
+use crate::wake::Again as _;
 use crate::output::Output as _;
 use crate::input::Seen as _;
 use app::App;
@@ -525,8 +527,7 @@ impl Gui {
         // Dark / Light appearance (Preferences > View > Color, View menu); EDIT is always Dark.
         theme::sync(ctx, app.prefs.rb.color_theme == 2 && !ui_edit::is_edit(app));
         // Preferences > View > Tooltips off: no hover text anywhere, including the ones drawn
-        // with every tip (a delay that never runs out; infinity would panic
-        // in egui's repaint timer).
+        // with every tip (a delay that never runs out).
         let tip_delay = if app.prefs.tooltips { 0.5 } else { 1.0e9 };
         if ctx.style().interaction.tooltip_delay != tip_delay {
             ctx.all_styles_mut(|s| s.interaction.tooltip_delay = tip_delay);
@@ -600,7 +601,7 @@ impl Gui {
         }
 
         if app.analysis_total > 0 || app.importing.is_some() || app.export_job.is_some() {
-            ctx.request_repaint_after(std::time::Duration::from_millis(250));
+            ctx.again_after(std::time::Duration::from_millis(250));
         }
 
         // PREPDECK_BENCH=<frames> (with --screenshot): play the loaded track muted for that many
@@ -672,7 +673,7 @@ impl Gui {
             }
             app.screenshot = Some((path, frames + 1));
             if !feel_selftest::idle_probe() {
-                ctx.request_repaint();
+                ctx.again();
             }
         }
     }

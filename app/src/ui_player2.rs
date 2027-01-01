@@ -4,6 +4,7 @@
 
 pub(crate) mod grid_repeat;
 
+use crate::wake::Again as _;
 use crate::input::Seen as _;
 use crate::c_bar::Bars;
 use crate::c_label::{Label, Labels};
@@ -293,7 +294,7 @@ pub fn two_players(app: &mut App, ui: &mut Ui) {
     }
     let any = app.playing() || app.player.decks[app.partner() as usize].lock().playing || app.other_deck().loading.is_some() || app.deck.loading.is_some() || app.searching() != 0;
     if any {
-        ui.ctx().request_repaint();
+        ui.ctx().again();
     }
 }
 
@@ -356,6 +357,6 @@ pub fn simple_player(app: &mut App, ui: &mut Ui) {
     crate::c_info::show(app, &mut child, sheet);
     drop_to_load(app, ui, full);
     if app.playing() || app.searching() != 0 || app.deck.loading.is_some() {
-        ui.ctx().request_repaint();
+        ui.ctx().again();
     }
 }

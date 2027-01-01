@@ -18,6 +18,7 @@
 //!
 //! Nothing here runs unless the switch is given.
 
+use crate::wake::Again as _;
 use crate::output::Output as _;
 use crate::app::*;
 use crate::midi_csv::Kind;
@@ -1707,7 +1708,7 @@ fn hardware(app: &mut App, r: &mut Rig, frame: u32) {
                 MIN_SYNC.store(SYNC_SEEN.load(Relaxed), Relaxed);
                 ctx.window(egui::ViewportCommand::Minimized(false));
                 ctx.window(egui::ViewportCommand::Focus);
-                ctx.request_repaint();
+                ctx.again();
             }));
             next(r);
         }

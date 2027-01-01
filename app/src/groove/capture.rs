@@ -1,5 +1,6 @@
 //! A waveform drop carries the range it picked up. A capture requested by pressing
 //! a slot takes the range at that press. Neither follows the playhead afterwards.
+use crate::wake::Again as _;
 use super::*;
 use std::sync::Weak;
 use std::time::{Duration, Instant};
@@ -122,7 +123,7 @@ impl App {
                 self.toast_err("Invalid operation. The STEMS function analysis is not complete.");
             } else {
                 self.gc.capture_wait.push(w);
-                self.ctx.request_repaint_after(Duration::from_millis(30));
+                self.ctx.again_after(Duration::from_millis(30));
             }
         }
     }

@@ -1,6 +1,7 @@
 //! MIX POINT LINK of PERFORMANCE, from the C library (c/ui/mix_link.h). Here is what it tells and does; the waveforms in it,
 //! and its preferences, are in ui_mpl.rs.
 
+use crate::wake::Again as _;
 use crate::input::Seen as _;
 use crate::app::App;
 use crate::c_controls::{area, Area};
@@ -332,7 +333,7 @@ pub fn strip(app: &mut App, ui: &mut Ui, r: Rect) {
         app.mpl_wave_click(d, at, on_cue);
     }
     if app.player.decks.iter().any(|s| s.lock().playing) {
-        ui.ctx().request_repaint();
+        ui.ctx().again();
     }
 }
 

@@ -2,6 +2,7 @@
 //!
 //! The windows are where they were at the last time, on a Wayland desktop as well, see c/ui/window.c.
 
+use crate::wake::Again as _;
 use std::cell::RefCell;
 use std::ffi::{c_char, CStr, CString};
 use std::path::PathBuf;
@@ -10,7 +11,6 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use egui::{self, epaint, Event, ImeEvent, Key, Modifiers, PointerButton, ViewportCommand, ViewportId, ViewportIdMap, ViewportInfo};
-use parking_lot::Mutex;
 
 use crate::Gui;
 
@@ -217,7 +217,7 @@ impl Shared {
         raw.focused = info.focused;
         // What it leads to, such as this window being gone, shows in the picture after this one.
         if std::mem::take(&mut w.close) {
-            ctx.request_repaint();
+            ctx.again();
         }
         raw
     }
@@ -285,7 +285,7 @@ impl Shared {
                 let mut image = egui::ColorImage::new([info.w as usize, info.h as usize], egui::Color32::BLACK);
                 if win_draw_read(w.win, image.pixels.as_mut_ptr().cast(), info.w, info.h) {
                     w.raw.events.push(Event::Screenshot { viewport_id: w.viewport, user_data, image: Arc::new(image) });
-                    ctx.request_repaint();
+                    ctx.again();
                 }
             }
         }
@@ -559,20 +559,9 @@ pub fn run(plain: bool, app: impl FnOnce(&egui::Context) -> Gui) -> Result<(), S
 
     let ctx = egui::Context::default();
     ctx.set_embed_viewports(false);
-    // When the next picture is due.
-    let due: Arc<Mutex<Option<Instant>>> = Arc::new(Mutex::new(Some(Instant::now())));
+    // SAFETY: for any thread.
+    crate::wake::install(&ctx, || unsafe { win_wake() });
     {
-        let due = due.clone();
-        ctx.set_request_repaint_callback(move |r| {
-            // (A very long delay means never.)
-            let Some(at) = Instant::now().checked_add(r.delay) else { return };
-            let mut due = due.lock();
-            if due.map_or(true, |d| at < d) {
-                *due = Some(at);
-                // SAFETY: for any thread.
-                unsafe { win_wake() };
-            }
-        });
         let shared = shared.clone();
         egui::Context::set_immediate_viewport_renderer(move |ctx, v| child(&shared, ctx, v));
     }
@@ -581,7 +570,7 @@ pub fn run(plain: bool, app: impl FnOnce(&egui::Context) -> Gui) -> Result<(), S
 
     loop {
         // What has come, waiting for the next picture if there is nothing.
-        let mut wait = due.lock().map_or(Duration::MAX, |d| d.saturating_duration_since(Instant::now()));
+        let mut wait = crate::wake::wait(&ctx).unwrap_or(Duration::MAX);
         let mut changed = false;
         loop {
             let mut e = std::mem::MaybeUninit::<RawEvent>::uninit();
@@ -595,11 +584,11 @@ pub fn run(plain: bool, app: impl FnOnce(&egui::Context) -> Gui) -> Result<(), S
             changed = true;
             wait = Duration::ZERO;
         }
-        if !changed && due.lock().map_or(true, |d| d > Instant::now()) {
+        if !changed && crate::wake::wait(&ctx).is_none_or(|w| !w.is_zero()) {
             continue;
         }
 
-        *due.lock() = None;
+        crate::wake::start(&ctx);
         let t = Instant::now();
         let mut raw = shared.borrow_mut().input(&ctx, 0);
         let closing = raw.viewports[&ViewportId::ROOT].close_requested();
@@ -619,7 +608,7 @@ pub fn run(plain: bool, app: impl FnOnce(&egui::Context) -> Gui) -> Result<(), S
                 let off = s.commands(i, all);
                 stays |= off && i == 0;
                 if s.windows[i].close || !s.windows[i].shots.is_empty() {
-                    ctx.request_repaint();
+                    ctx.again();
                 }
             }
         }

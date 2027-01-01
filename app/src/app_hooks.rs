@@ -2,6 +2,7 @@
 //! Performance layouts, the pad and platter switch, Automix and the sample pack imports.
 //! One place to connect them keeps `menus.rs` free of the details.
 
+use crate::wake::Again as _;
 use crate::input::Seen as _;
 use crate::app::*;
 
@@ -111,9 +112,9 @@ pub fn long_press_menu(app: &mut App, ui: &egui::Ui, resp: &egui::Response, _id:
     if now - start >= 1.0 {
         app.wiring.long_press_done = Some(start);
         app.wiring.long_press = Some(pos);
-        ui.ctx().request_repaint();
+        ui.ctx().again();
     } else {
-        ui.ctx().request_repaint_after(std::time::Duration::from_millis(50));
+        ui.ctx().again_after(std::time::Duration::from_millis(50));
     }
 }
 

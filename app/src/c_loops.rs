@@ -1,6 +1,7 @@
 //! The buttons for the loop of a player, from the C library (c/ui/loops.h). They are in the strip of c_strip.rs and in
 //! the row of c_deck_row.rs. Here is only what they tell, what they do, and the list of the lengths.
 
+use crate::wake::Again as _;
 use crate::input::Seen as _;
 use crate::app::App;
 use crate::c_panel::Controls;
@@ -70,7 +71,7 @@ impl Loops {
     /// After they were shown. `clicked`: the control that was; `first`: the first of these.
     pub fn done(&self, app: &mut App, ui: &mut Ui, controls: &Controls, clicked: u32, first: u32) {
         if self.moves != 0 && controls.get(first + IN).is_some() {
-            ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
+            ui.ctx().again_after(std::time::Duration::from_millis(100));
         }
         match clicked.checked_sub(first) {
             Some(SHORTER) => app.resize_loop(0.5),

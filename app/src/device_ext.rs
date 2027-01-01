@@ -3,6 +3,7 @@
 //! dropping tracks or playlists on a device. Everything that writes to a drive goes through
 //! the journaled writer in export/usb.rs.
 
+use crate::wake::Again as _;
 use crate::input::Seen as _;
 use crate::c_grid::Grid;
 use crate::c_dialog::Dialog;
@@ -273,10 +274,10 @@ impl App {
                 if tx.send(msg).is_err() {
                     return;
                 }
-                ctx.request_repaint();
+                ctx.again();
             }
             let _ = tx.send(ImportMsg::Done);
-            ctx.request_repaint();
+            ctx.again();
         });
         self.device_ui.import = Some(DeviceImport { rx, device, total, done: 0, added: vec![], map, lists, skipped: vec![] });
     }
@@ -796,7 +797,7 @@ fn import_progress(app: &mut App, ctx: &Context) {
         ui.put_text(format!("Copying tracks from {device}"));
         ui.add(Bar::new(done as f32 / total as f32).width(340.0).text(format!("{done} / {total}  ({} remaining)", total - done)));
     });
-    ctx.request_repaint();
+    ctx.again();
 }
 
 fn confirm_windows(app: &mut App, ctx: &Context) {

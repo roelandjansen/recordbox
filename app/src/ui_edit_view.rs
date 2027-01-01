@@ -5,6 +5,7 @@
 //! is no capture: the timeline follows the spec's numbers and colours.
 //! Its parts are drawn by the C library (c_edit.rs), but for the waveforms themselves.
 
+use crate::wake::Again as _;
 use crate::input::Seen as _;
 use crate::focus::Keys as _;
 use crate::c_grid::{Cells, Grid};
@@ -442,7 +443,7 @@ fn wave_input(app: &mut App, ui: &mut Ui, d: Rect, wave: Rect, controls: &Contro
                 } else if pp.x < wave.min.x + 4.0 {
                     app.edit.view_start -= 12.0 / ppb;
                 }
-                ui.ctx().request_repaint();
+                ui.ctx().again();
             }
             sync_engine(app);
         }
@@ -659,7 +660,7 @@ fn palette_row(app: &mut App, ui: &mut Ui, r: Rect, id: u32, index: usize, del: 
         e.pal_playing(id).then(|| e.pal_of(id).map(|k| e.pals[k].pos).unwrap_or(0.0))
     };
     if at.is_some() {
-        ui.ctx().request_repaint();
+        ui.ctx().again();
     }
     let length = entry.clip.len().max(1.0);
     let renaming = app.edit.renaming.clone().filter(|(rid, _)| *rid == id);
@@ -736,7 +737,7 @@ fn drag_ghost(app: &mut App, ui: &mut Ui) {
     if !ui.seen(|i| i.pointer.any_down()) {
         app.edit.gesture = Gesture::None;
     }
-    ui.ctx().request_repaint();
+    ui.ctx().again();
 }
 
 // ---------------------------------------------------------------------------- dialogs
@@ -856,7 +857,7 @@ fn modals(app: &mut App, ctx: &egui::Context) {
             }
             if app.edit.job.is_some() {
                 keep = Some(Modal::Rendering);
-                ctx.request_repaint_after(std::time::Duration::from_millis(50));
+                ctx.again_after(std::time::Duration::from_millis(50));
             }
         }
     }

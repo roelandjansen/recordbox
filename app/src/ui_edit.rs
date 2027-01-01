@@ -4,6 +4,7 @@
 //! file, the audio engine and the renderer are `edit_model.rs`, `edit_project.rs`,
 //! `edit_audio.rs` and `edit_render.rs`. Spec: checks/re-7.2.19/edit-mode.md.
 
+use crate::wake::Again as _;
 use crate::output::Output as _;
 use crate::input::Seen as _;
 use crate::c_button::Tick;
@@ -265,7 +266,7 @@ fn decode_in_background(app: &App, path: String) -> crossbeam_channel::Receiver<
     let ctx = app.ctx.clone();
     std::thread::spawn(move || {
         let _ = tx.send(crate::audio::decode_file(&path).map(Arc::new).map_err(|e| e.to_string()));
-        ctx.request_repaint();
+        ctx.again();
     });
     rx
 }
@@ -595,7 +596,7 @@ pub fn frame(app: &mut App, ctx: &egui::Context) -> bool {
         run(app, c);
     }
     if playing() || app.edit.loading.is_some() || app.edit.job.is_some() {
-        ctx.request_repaint();
+        ctx.again();
     }
     true
 }
@@ -657,7 +658,7 @@ pub fn menu_command(app: &mut App, id: &str) -> bool {
         _ => return false,
     };
     app.edit.queue.push(c);
-    app.ctx.request_repaint();
+    app.ctx.again();
     true
 }
 

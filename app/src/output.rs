@@ -1,6 +1,7 @@
 //! What the program asks of its windows besides the picture: the form of the mouse's cursor, text for the clipboard, where
 //! somebody types, and what is to be done with the window itself. src/windows.rs takes it after each picture.
 
+use crate::wake::Again as _;
 use crate::keep::Keep as _;
 use egui::{Context, CursorIcon, Id, Rect, ViewportCommand, ViewportId};
 use std::collections::HashMap;
@@ -74,7 +75,7 @@ impl Output for Context {
     fn window(&self, command: ViewportCommand) {
         let id = self.viewport_id();
         with(self, id, |a| a.commands.push(command));
-        self.request_repaint_of(id);
+        self.again();
     }
 }
 

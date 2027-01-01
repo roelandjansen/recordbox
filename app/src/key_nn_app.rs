@@ -9,6 +9,7 @@
 //! The model is downloaded only when the user chooses Enhanced (no network use before). If the
 //! download fails the app says why and goes back to rekordbox-compatible analysis.
 
+use crate::wake::Again as _;
 use crate::c_tip::Tips;
 use crate::c_menu::Items;
 use crate::app::App;
@@ -349,14 +350,14 @@ fn start_download(app: &mut App) {
             &mut |d, t| {
                 if last.elapsed().as_millis() > 150 {
                     let _ = tx.send(Msg::Progress(d, t));
-                    ctx.request_repaint();
+                    ctx.again();
                     last = std::time::Instant::now();
                 }
             },
             &cancel,
         );
         let _ = tx.send(Msg::Done(r.map_err(|e| format!("{e:#}"))));
-        ctx.request_repaint();
+        ctx.again();
     });
 }
 

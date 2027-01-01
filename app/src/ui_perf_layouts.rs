@@ -9,6 +9,7 @@
 //! and the captures `rekordbox-reference/performance/01` to `05` at 1512 pt. Positions are in
 //! points; "player" coordinates start just under the 28 pt top bar.
 
+use crate::wake::Again as _;
 use crate::output::Output as _;
 use crate::input::Seen as _;
 use crate::c_wave_marks::Dragged;
@@ -333,7 +334,7 @@ pub(crate) fn capture_drop(app: &mut App, ui: &mut Ui, full: Rect) {
                 ui.ctx().cursor(egui::CursorIcon::Copy);
             }
         }
-        ui.ctx().request_repaint();
+        ui.ctx().again();
         return;
     }
     CAPTURE_DRAG.with(|c| c.set(None));
@@ -561,7 +562,7 @@ pub(crate) fn finish(app: &mut App, ui: &mut Ui, full: Rect, rects: &[Rect], lan
     crate::ui_perf::read_meters(app, ui);
     let any = app.player.decks.iter().any(|s| s.lock().playing) || app.px.parked.iter().any(|d| d.loading.is_some()) || app.deck.loading.is_some() || app.searching() != 0;
     if any {
-        ui.ctx().request_repaint();
+        ui.ctx().again();
     }
 }
 

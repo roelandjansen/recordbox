@@ -7,6 +7,7 @@
 //! platter panel, button and font sizes). Positions below are in points from the top-left of
 //! the player area (just under the 28 pt top bar).
 
+use crate::wake::Again as _;
 use crate::input::Seen as _;
 use crate::keep::Keep as _;
 use crate::app::*;
@@ -247,7 +248,7 @@ pub(crate) fn read_meters(app: &mut App, ui: &Ui) {
     }
     let moving = app.px.master_db.iter().chain(app.px.mix.iter().flat_map(|m| m.shown_db.iter())).any(|d| *d > -100.0);
     if moving {
-        ui.ctx().request_repaint_after(std::time::Duration::from_millis(36));
+        ui.ctx().again_after(std::time::Duration::from_millis(36));
     }
 }
 

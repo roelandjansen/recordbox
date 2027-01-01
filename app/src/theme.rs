@@ -9,6 +9,7 @@
 //! (`checks/ui-compare/light-2026-11-28/colour-inventory.tsv` has every site). Colours rekordbox
 //! keeps in both appearances (waveforms, hot cues, the accent blue, selection) are `fixed`.
 
+use crate::wake::Again as _;
 use egui::Color32;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
@@ -155,7 +156,7 @@ pub fn sync(ctx: &egui::Context, light: bool) {
         let mut style = (*ctx.style()).clone();
         visuals(&mut style.visuals);
         ctx.set_style(style);
-        ctx.request_repaint();
+        ctx.again();
     }
 }
 

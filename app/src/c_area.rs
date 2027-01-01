@@ -1,6 +1,7 @@
 //! Lists and pages that are scrolled. How they move and their bar are from the C library (c/ui/area.h); this shows
 //! the content and passes the mouse on.
 
+use crate::wake::Again as _;
 use crate::input::Seen as _;
 use crate::keep::Keep as _;
 use crate::c_controls::{area, with_mesh, Area, Paint};
@@ -237,7 +238,7 @@ impl ScrollArea {
         a.at = self.at.unwrap_or(a.at);
 
         // The place of the bar goes from that of the content.
-        let mut there = ctx.animate_bool_responsive(id.with("bar"), match self.bar {
+        let mut there = crate::wake::on_its_way(&ctx, id.with("bar"), match self.bar {
             Bar::Never => false,
             Bar::WhenNeeded => a.barred,
             Bar::Always => true,
@@ -262,7 +263,7 @@ impl ScrollArea {
             hand.speed = ui.seen(|i| i.pointer.velocity())[d];
         }
         if unsafe { area_go(&mut a, &hand) } {
-            ctx.request_repaint();
+            ctx.again();
         }
 
         let mut at = shown.min;
@@ -281,7 +282,7 @@ impl ScrollArea {
         if let Some(t) = take_target(&ctx)[d] {
             let (clip, gap) = (inner.clip_rect(), inner.spacing().item_spacing[d]);
             if unsafe { area_reveal(&mut a, t.min, t.max, clip.min[d], clip.max[d], gap, now) } {
-                ctx.request_repaint();
+                ctx.again();
             }
         }
         if around.iter().any(Option::is_some) {
@@ -310,7 +311,7 @@ impl ScrollArea {
             Bar::Always => true,
         };
         if barred && there <= 0.0 {
-            there = ctx.animate_bool_responsive(id.with("bar"), true);
+            there = crate::wake::on_its_way(&ctx, id.with("bar"), true);
         }
         if there > 0.0 {
             let along = Along { from: shown.min[d], until: shown.max[d], shown: room[d], all: size[d], least: ui.spacing().scroll.handle_min_length };
@@ -321,7 +322,7 @@ impl ScrollArea {
         unsafe { area_limit(&mut a, free) };
         ui.advance_cursor_after_rect(outer);
         if barred != a.barred {
-            ctx.request_repaint();
+            ctx.again();
         }
         a.barred = barred;
         ctx.kept(|m| {
@@ -346,7 +347,7 @@ impl ScrollArea {
             let mut r = outer;
             r.min[other] = outer.max[other] - there * look.after - look.width;
             let near = under && crate::c_layers::mouse_in(ui, r) || ctx.kept(|m| m.get(used_id)).unwrap_or(false);
-            wide = ctx.animate_bool_responsive(id.with("bar_wide"), near);
+            wide = crate::wake::on_its_way(ctx, id.with("bar_wide"), near);
         }
         let place = Place { content: shown.max[other], edge: outer.max[other], visible: ui.clip_rect().max[other], there, wide };
         let across = unsafe { area_bar_across(look, &place) };
@@ -374,7 +375,7 @@ impl ScrollArea {
         } else {
             &v.inactive
         };
-        let near = if look.floats && !used { ctx.animate_bool_responsive(id.with("bar_near"), under) } else { 1.0 };
+        let near = if look.floats && !used { crate::wake::on_its_way(ctx, id.with("bar_near"), under) } else { 1.0 };
         let handle_color = if ui.spacing().scroll.foreground_color { v.fg_stroke.color } else { v.bg_fill };
         let c = unsafe { area_bar_shown(look, Colors { ground: ui.visuals().extreme_bg_color, handle: handle_color }, used, under, near) };
         let mesh = with_mesh(ctx.pixels_per_point(), |p| unsafe { area_bar_draw(&p, area(r), area(handle), v.corner_radius.ne.into(), c.ground, c.handle) }).0;

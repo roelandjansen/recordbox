@@ -2,6 +2,7 @@
 //! histories, the Tag List, Matching, playlist files, the palette and shortcuts, missing files,
 //! track clipboard and the iTunes / rekordbox xml sources. State lives in `App::ext`.
 
+use crate::wake::Again as _;
 use crate::input::Seen as _;
 use crate::app::*;
 use crate::itunes::{SourceLib, SrcNode};
@@ -448,7 +449,7 @@ impl App {
             if !self.ctx.seen(|i| i.focused) && self.screenshot.is_none() {
                 self.ext.preview.stop();
             } else {
-                self.ctx.request_repaint_after(std::time::Duration::from_millis(33));
+                self.ctx.again_after(std::time::Duration::from_millis(33));
             }
         }
         let err = self.ext.preview.state.lock().error.take();
@@ -992,7 +993,7 @@ impl App {
         let ctx = self.ctx.clone();
         std::thread::spawn(move || {
             let _ = tx.send(scan_file_names(&folders));
-            ctx.request_repaint();
+            ctx.again();
         });
         self.ext.reloc_rx = Some((rx, ids));
         self.toast("Searching the folders for the missing files…");
@@ -1192,7 +1193,7 @@ impl App {
             let chosen = self.prefs.itunes_xml.clone();
             std::thread::spawn(move || {
                 let _ = tx.send(crate::itunes::load_itunes(chosen.as_deref()));
-                ctx.request_repaint();
+                ctx.again();
             });
         } else {
             let Some(path) = self.prefs.rekordbox_xml_path.clone().filter(|p| !p.trim().is_empty()) else {
@@ -1202,7 +1203,7 @@ impl App {
             };
             std::thread::spawn(move || {
                 let _ = tx.send(crate::itunes::load_rekordbox_xml(Path::new(&path)));
-                ctx.request_repaint();
+                ctx.again();
             });
         }
         let s = &mut self.ext.sources[k];

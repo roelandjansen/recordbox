@@ -8,6 +8,7 @@
 //! panel is 344 x 38 pt, the Export one 438 x 44) and measurements of
 //! `rekordbox-reference/performance/09-recording.jpg` and `preferences/11`.
 
+use crate::wake::Again as _;
 use crate::output::Output as _;
 use crate::input::Seen as _;
 use crate::keep::Keep as _;
@@ -178,7 +179,7 @@ impl Waves {
                 st.done.insert(key, w);
                 st.busy = false;
                 drop(st);
-                ctx.request_repaint();
+                ctx.again();
             });
         }
         None
@@ -503,7 +504,7 @@ impl App {
             }
         }
         if self.rec.session.is_some() || self.rec.armed || self.rec.shown_db.iter().any(|d| *d > -100.0) {
-            self.ctx.request_repaint_after(std::time::Duration::from_millis(36));
+            self.ctx.again_after(std::time::Duration::from_millis(36));
         }
         self.rec_post();
     }
@@ -531,7 +532,7 @@ impl App {
                                 let h = s.spawn(|| rec::normalize_file(f, target, &one));
                                 while !h.is_finished() {
                                     pr.store((i as u32 * 1000 + one.load(Relaxed)) / n.max(1), Relaxed);
-                                    ctx.request_repaint();
+                                    ctx.again();
                                     std::thread::sleep(std::time::Duration::from_millis(30));
                                 }
                                 h.join()
@@ -539,7 +540,7 @@ impl App {
                         }
                         pr.store(1000, Relaxed);
                         let _ = tx.send(Ok(files));
-                        ctx.request_repaint();
+                        ctx.again();
                     });
                     post.job = Some(Job { rx, progress, label: "Optimizing audio level of a recorded file...", next: Stage::Tags });
                     post.stage = Stage::Working;
@@ -570,7 +571,7 @@ impl App {
         if keep {
             self.rec.posts.push_front(post);
             if !matches!(self.rec.posts[0].stage, Stage::AskSplit | Stage::Tags) {
-                self.ctx.request_repaint();
+                self.ctx.again();
             }
         }
     }
@@ -740,7 +741,7 @@ fn split_window(app: &mut App, ctx: &egui::Context, post: &mut Post) {
             std::thread::spawn(move || {
                 let res = rec::split_file(&file, &lengths, &pr).map(|v| v.into_iter().map(|(p, frames)| (p, frames as f64 * 1000.0 / rec::REC_RATE as f64)).collect()).map_err(|e| format!("The recorded file could not be separated: {e}"));
                 let _ = tx.send(res);
-                ctx2.request_repaint();
+                ctx2.again();
             });
             post.job = Some(Job { rx, progress, label: "Separating the recorded file...", next: Stage::Normalize });
             post.stage = Stage::Working;
@@ -1317,7 +1318,7 @@ pub fn prefs_page(app: &mut App, ui: &mut Ui) {
             changed = true;
         }
         if app.rec.noise.iter().any(|d| *d > -100.0) {
-            ui.ctx().request_repaint_after(std::time::Duration::from_millis(36));
+            ui.ctx().again_after(std::time::Duration::from_millis(36));
         }
         ui.add_space(2.5);
         separator(ui);

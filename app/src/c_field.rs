@@ -1,6 +1,7 @@
 //! Fields to type in, and those for numbers: the text, the cursor, undo and what shows, from the C library (c/ui/field.h and
 //! c/ui/number.h). egui still says which field has the keyboard.
 
+use crate::wake::Again as _;
 use crate::output::Output as _;
 use crate::input::Seen as _;
 use crate::keep::Keep as _;
@@ -488,7 +489,7 @@ fn draw_cursor(ui: &Ui, p: &egui::Painter, r: Rect, since: f32) {
         p.add(egui::Shape::mesh(with_mesh(p.ctx().pixels_per_point(), |paint| unsafe { paint_straight(&paint, a, b, look.stroke.width, look.stroke.color) }).0));
     }
     if look.blink {
-        ui.ctx().request_repaint_after_secs(if at < look.on_duration { look.on_duration - at } else { cycle - at });
+        ui.ctx().again_after_secs(if at < look.on_duration { look.on_duration - at } else { cycle - at });
     }
 }
 

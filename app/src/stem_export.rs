@@ -18,6 +18,7 @@
 //! - When the export was started while a normal playlist is the browser's view, the new track
 //!   also goes into that playlist, right after the source track (a setting).
 
+use crate::wake::Again as _;
 use crate::app::*;
 use crate::edit_render::{self as render, Encode, Mp3Rate};
 use crate::model::*;
@@ -988,10 +989,10 @@ pub fn poll(app: &mut App) {
             if deck_stems(app, id).is_some() {
                 start_work(app);
             } else if app.stem.separating.map(|s| s.0) == Some(id) || app.stem.loading == Some(id) || (app.stem.downloading.is_some() && app.stem.pending == Some(id)) {
-                app.ctx.request_repaint_after(std::time::Duration::from_millis(100));
+                app.ctx.again_after(std::time::Duration::from_millis(100));
             } else if app.stem.model.is_none() {
                 // (The computer is still being checked for a separation model.)
-                app.ctx.request_repaint_after(std::time::Duration::from_millis(200));
+                app.ctx.again_after(std::time::Duration::from_millis(200));
             } else if !app.stemx.active.as_ref().unwrap().started_separation {
                 app.stemx.active.as_mut().unwrap().started_separation = true;
                 app.separate_loaded();
@@ -1012,13 +1013,13 @@ pub fn poll(app: &mut App) {
         } else {
             match model(app) {
                 Some(m) if crate::stems::model_ready(m) => start_work(app),
-                Some(_) if app.stem.downloading.is_some() => app.ctx.request_repaint_after(std::time::Duration::from_millis(200)),
+                Some(_) if app.stem.downloading.is_some() => app.ctx.again_after(std::time::Duration::from_millis(200)),
                 Some(_) if !app.stemx.active.as_ref().unwrap().started_separation => {
                     app.stemx.active.as_mut().unwrap().started_separation = true;
                     app.stems_download();
                 }
                 Some(_) => fail(app, app.stem.error.clone().unwrap_or_else(|| "The separation model could not be downloaded.".into())),
-                None => app.ctx.request_repaint_after(std::time::Duration::from_millis(200)),
+                None => app.ctx.again_after(std::time::Duration::from_millis(200)),
             }
         }
         return;
@@ -1093,11 +1094,11 @@ fn start_work(app: &mut App) {
             if !matches!(s, Stage::Separating(_)) || last.elapsed().as_millis() >= 200 {
                 last = std::time::Instant::now();
                 let _ = tx2.send(Msg::Stage(s));
-                ctx2.request_repaint();
+                ctx2.again();
             }
         }, &cancel);
         let _ = tx.send(Msg::Done(r));
-        ctx.request_repaint();
+        ctx.again();
     });
     if let Some(a) = app.stemx.active.as_mut() {
         a.rx = Some(rx);

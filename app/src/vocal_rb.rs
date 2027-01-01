@@ -16,6 +16,7 @@
 //! operation by operation, fused multiply-adds included; the double stages are ordinary double
 //! arithmetic (their rounding cannot reach the float32 features the network sees).
 
+use crate::wake::Again as _;
 use std::f64::consts::PI;
 
 /// Analysis rate and hop of the stored levels.
@@ -835,7 +836,7 @@ pub fn backfill_poll(app: &mut crate::app::App) {
             let ctx = app.ctx.clone();
             std::thread::spawn(move || {
                 let _ = crate::vocal_rb_net::installed();
-                ctx.request_repaint();
+                ctx.again();
             });
         }
         return;
@@ -880,7 +881,7 @@ pub fn backfill_poll(app: &mut crate::app::App) {
     std::thread::spawn(move || {
             let r = analyse_file(&path);
         let _ = tx.send((id, r));
-        ctx.request_repaint();
+        ctx.again();
     });
     app.vocal_backfill.rx = Some(rx);
 }

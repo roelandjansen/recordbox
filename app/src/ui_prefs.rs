@@ -2,6 +2,7 @@
 //! Analysis, DJ System, Keyboard, Advanced), tabs across the top, cards of settings. Also the
 //! Keyboard Shortcuts window and the Backup / Restore Library windows.
 
+use crate::wake::Again as _;
 use crate::input::Seen as _;
 use crate::c_grid::Grid;
 use crate::keep::Keep as _;
@@ -418,7 +419,7 @@ fn prefs_body(app: &mut App, ui: &mut Ui, height: f32) {
     match clicked {
         Some(crate::c_prefs::Clicked::Page(n)) => {
             app.dialogs.prefs_tab = cats[n];
-            ui.ctx().request_repaint();
+            ui.ctx().again();
             app.dialogs.ext.prefs_search.clear();
         }
         Some(crate::c_prefs::Clicked::Tab(n)) if !searching => sub_tab = n,
@@ -615,7 +616,7 @@ fn audio_info(app: &App, ui: &Ui) -> AudioInfo {
             let ctx = ui.ctx().clone();
             std::thread::spawn(move || {
                 *s2.lock() = Some(crate::audio::Player::output_devices_within(std::time::Duration::from_secs(5)));
-                ctx.request_repaint();
+                ctx.again();
             });
             ui.ctx().kept(|m| m.set(list_id, s.clone()));
             s
@@ -636,7 +637,7 @@ fn audio_info(app: &App, ui: &Ui) -> AudioInfo {
             let ctx = ui.ctx().clone();
             std::thread::spawn(move || {
                 *s2.lock() = Some(crate::prefs_ext::audio_caps_within(current, std::time::Duration::from_secs(5)));
-                ctx.request_repaint();
+                ctx.again();
             });
             ui.ctx().kept(|m| m.set(caps_id, s.clone()));
             s
@@ -1405,7 +1406,7 @@ fn backup_windows(app: &mut App, ctx: &Context) {
         if cancel {
             job.cancel.store(true, std::sync::atomic::Ordering::Relaxed);
         }
-        ctx.request_repaint_after(std::time::Duration::from_millis(200));
+        ctx.again_after(std::time::Duration::from_millis(200));
     }
     if let Some((title, text)) = app.dialogs.ext.backup_done.clone() {
         let mut close = false;

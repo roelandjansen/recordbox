@@ -17,6 +17,7 @@ pub(crate) mod archive;
 mod deck_drop;
 pub(crate) mod pack_grid;
 
+use crate::wake::Again as _;
 use crate::app::*;
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
@@ -602,7 +603,7 @@ impl App {
                 }
             }
             let _ = tx.send((-1, 0.0, 0.0));
-            ctx.request_repaint();
+            ctx.again();
         });
         self.mixx.lib.measure_job = Some(rx);
     }
@@ -688,7 +689,7 @@ impl App {
                 let ctx = self.ctx.clone();
                 std::thread::spawn(move || {
                     let _ = tx.send(unpack(&zip, &packs_dir()));
-                    ctx.request_repaint();
+                    ctx.again();
                 });
                 self.mixx.lib.osc_job = Some(rx);
             }

@@ -1,6 +1,7 @@
 //! The lower half of a deck in PERFORMANCE beside its pads, from the C library (c/ui/platter.h): the box for loops, and the
 //! platter with CUE, PLAY and the tempo. Here is only what they tell and what they do.
 
+use crate::wake::Again as _;
 use crate::output::Output as _;
 use crate::input::Seen as _;
 use crate::app::App;
@@ -235,7 +236,7 @@ pub(crate) fn show(app: &mut App, ui: &mut Ui, o: Pos2, n: u8, dk: Dk, keys: boo
         _ => {}
     }
     if app.slip_running() {
-        ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
+        ui.ctx().again_after(std::time::Duration::from_millis(100));
     }
 }
 

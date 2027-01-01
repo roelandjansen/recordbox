@@ -2,6 +2,7 @@
 //! without loading it to the player. Own decode thread and own output stream; nothing is
 //! shared with the player's audio engine.
 
+use crate::wake::Again as _;
 use crate::audio::Decoded;
 use parking_lot::Mutex;
 use std::sync::Arc;
@@ -175,7 +176,7 @@ impl Preview {
                 }
             }
             drop(st);
-            ctx.request_repaint();
+            ctx.again();
         });
     }
 
