@@ -109,10 +109,10 @@ fn panel(from: &Response, menu: &Shared, level: u32, id: Id, add: impl FnOnce(&m
     let ctx = &from.ctx;
     let _appearance = crate::theme::window_scope(ctx);
     crate::c_tip::menu(ctx, from.layer_id);
-    // egui makes the layer for it.
+
     let (layer, at) = (LayerId::new(Order::Foreground, id.with("__menu")), pos2(p.area.x0, p.area.y0));
     DRAWING.with_borrow_mut(|d| d.push(Drawing { menu: menu.clone(), level, layer, opening: 0, chosen: false }));
-    let place = egui::Area::new(layer.id).kind(egui::UiKind::Menu).order(layer.order).fixed_pos(at).default_width(ctx.style().spacing.menu_width).sense(Sense::hover());
+    let place = crate::c_layers::Layer::new(layer.id, layer.order, egui::UiKind::Menu).at(at).width(ctx.style().spacing.menu_width).no_clicks();
     let mut measured = false;
     let out = place.show(ctx, |ui| {
         measured = !ui.is_sizing_pass();
@@ -128,7 +128,7 @@ fn panel(from: &Response, menu: &Shared, level: u32, id: Id, add: impl FnOnce(&m
     });
     let chosen = DRAWING.with_borrow_mut(|d| d.pop()).is_some_and(|d| d.chosen);
     // Until its size is known it may have been moved for nothing.
-    let r = if measured { out.response.rect } else { Rect::from_min_size(at, out.response.rect.size()) };
+    let r = if measured { out.area } else { Rect::from_min_size(at, out.area.size()) };
     let mut m = menu.lock().unwrap();
     m.chosen |= chosen;
     unsafe { menu_drawn(&mut *m, level, area(r)) };
@@ -416,6 +416,8 @@ pub(crate) mod tests {
     /// egui's menus and these with the same mouse: the same ones are open, in the same places, and the same is chosen.
     #[test]
     fn same_as_egui() {
+        // (Else a submenu of egui takes the mouse from the item that opens it, for a picture.)
+        crate::c_layers::GUESSES.set(true);
         let mut deepest = 0;
         let mut chosen = 0;
         for seed in 0..120 {

@@ -980,7 +980,7 @@ pub fn attribute_list(app: &mut App, ui: &mut egui::Ui, hit: bool, cell: egui::R
     }
     if app.edit.attr_popup {
         let mut close = false;
-        let area = egui::Area::new(egui::Id::new("attr_filter_list")).order(egui::Order::Foreground).fixed_pos(cell.left_bottom() + vec2(0.0, 2.0)).show(ui.ctx(), |ui| {
+        let area = crate::c_layers::Layer::new(egui::Id::new("attr_filter_list"), egui::Order::Foreground, egui::UiKind::GenericArea).at(cell.left_bottom() + vec2(0.0, 2.0)).show(ui.ctx(), |ui| {
             let mut style = (**ui.style()).clone();
             style.visuals.window_fill = crate::theme::hex(0x202020);
             crate::c_dialog::sheet(ui, &style, |ui| {
@@ -1000,7 +1000,7 @@ pub fn attribute_list(app: &mut App, ui: &mut egui::Ui, hit: bool, cell: egui::R
                 }
             });
         });
-        if ui.input(|i| i.key_pressed(egui::Key::Escape)) || !hit && ui.input(|i| i.pointer.any_pressed()) && !area.response.rect.contains(ui.input(|i| i.pointer.interact_pos().unwrap_or_default())) {
+        if ui.input(|i| i.key_pressed(egui::Key::Escape)) || !hit && ui.input(|i| i.pointer.any_pressed()) && !area.area.contains(ui.input(|i| i.pointer.interact_pos().unwrap_or_default())) {
             close = true;
         }
         if close {

@@ -166,7 +166,7 @@ pub fn color_picker(app: &mut App, ctx: &egui::Context) {
     let Some((id, pos, opened)) = app.ext.color_pick else { return };
     let now = ctx.input(|i| i.time);
     let mut chosen: Option<u8> = None;
-    let area = egui::Area::new(egui::Id::new("color_pick")).order(egui::Order::Foreground).fixed_pos(pos).show(ctx, |ui| {
+    let area = crate::c_layers::Layer::new(egui::Id::new("color_pick"), egui::Order::Foreground, egui::UiKind::GenericArea).at(pos).show(ctx, |ui| {
         let style = ui.style().clone();
         crate::c_dialog::sheet(ui, &style, |ui| {
             ui.spacing_mut().item_spacing = vec2(0.0, 1.0);
@@ -196,7 +196,7 @@ pub fn color_picker(app: &mut App, ctx: &egui::Context) {
         app.ext.color_pick = None;
         return;
     }
-    let outside = ctx.input(|i| i.pointer.any_pressed() && i.pointer.interact_pos().map(|p| !area.response.rect.contains(p)).unwrap_or(false));
+    let outside = ctx.input(|i| i.pointer.any_pressed() && i.pointer.interact_pos().map(|p| !area.area.contains(p)).unwrap_or(false));
     if (outside && now - opened > 0.15) || ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
         app.ext.color_pick = None;
     }

@@ -646,7 +646,7 @@ pub(crate) fn slider_pos(ui: &Ui, resp: &egui::Response, hit: Rect) -> Option<eg
     let (from, to) = done?;
     // A press made in this same frame must not have gone through a menu or window lying
     // over the fader.
-    from.map_or(true, |f| ui.ctx().layer_id_at(f).map_or(true, |l| l == resp.layer_id)).then_some(to)
+    from.map_or(true, |f| crate::c_layers::under(ui.ctx(), f).map_or(true, |l| l == resp.layer_id)).then_some(to)
 }
 
 #[cfg(test)]

@@ -322,7 +322,7 @@ fn prefs_embedded(app: &mut App, ctx: &Context) {
     // Screenshots: the window's content alone at the top left of the picture, at the
     // original's size, so it can be laid over the reference.
     if app.screenshot.is_some() {
-        egui::Area::new(egui::Id::new("prefs_flat")).fixed_pos(pos2(0.0, 0.0)).order(egui::Order::Foreground).show(ctx, |ui| {
+        crate::c_layers::Layer::new(egui::Id::new("prefs_flat"), egui::Order::Foreground, egui::UiKind::GenericArea).show(ctx, |ui| {
             let r = Rect::from_min_size(pos2(0.0, 0.0), WIN);
             ui.set_min_size(WIN);
             ui.painter().fill(r, 0.0, BG);

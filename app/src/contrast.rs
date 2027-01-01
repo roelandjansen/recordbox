@@ -8,11 +8,11 @@
 /// text (tabs and line breaks replaced by spaces).
 pub fn dump(ctx: &egui::Context, path: &str) {
     let mut order: Vec<egui::LayerId> = vec![egui::LayerId::background()];
-    order.extend(ctx.memory(|m| m.layer_ids().collect::<Vec<_>>()).into_iter().filter(|l| *l != egui::LayerId::background()));
+    order.extend(crate::c_layers::all(ctx).into_iter().filter(|l| *l != egui::LayerId::background()));
     let mut out = String::from("layer\tx0\ty0\tx1\ty1\tcolour\ttext\n");
     // (The areas, back to front, so that text under a window or pop-up can be left out.)
     for id in &order {
-        if let Some(r) = ctx.memory(|m| m.area_rect(id.id)) {
+        if let Some(r) = crate::c_layers::area_of(ctx, id.id) {
             out.push_str(&format!("#area {}\t{:.1}\t{:.1}\t{:.1}\t{:.1}\t\t\n", id.short_debug_format(), r.min.x, r.min.y, r.max.x, r.max.y));
         }
     }

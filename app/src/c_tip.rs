@@ -101,7 +101,7 @@ pub fn menu(ctx: &Context, layer: LayerId) {
 fn wanted(r: &Response) -> bool {
     let ctx = &r.ctx;
     let set = ctx.style().interaction.clone();
-    let hovered = if r.enabled() { r.hovered() && ctx.input(|i| i.pointer.has_pointer()) } else { ctx.rect_contains_pointer(r.layer_id, r.rect) };
+    let hovered = if r.enabled() { r.hovered() && ctx.input(|i| i.pointer.has_pointer()) } else { crate::c_layers::mouse_on(ctx, r.layer_id, r.rect) };
     let dragging = crate::c_react::dragging(ctx);
     let mouse = ctx.input(|i| Mouse {
         time: i.time,
@@ -131,7 +131,7 @@ fn draw(r: &Response, text: String) {
     // Which tip of this control it is says how large it was, so that is asked first.
     let place = |size: Vec2| with(ctx, |t, window| unsafe { tips_place(t, window, number(r.layer_id), r.id.value(), time, c_controls::area(r.rect), Point { x: size.x, y: size.y }, c_controls::area(screen), finger) });
     let id = r.id.with(place(Vec2::ZERO).number as usize);
-    let size = ctx.memory(|m| m.area_rect(id)).map_or(vec2(64.0, 32.0), |r| r.size());
+    let size = crate::c_layers::area_of(ctx, id).map_or(vec2(64.0, 32.0), |r| r.size());
     let p = place(size);
     let corner = match (p.right, p.bottom) {
         (false, false) => Align2::LEFT_TOP,
@@ -139,8 +139,8 @@ fn draw(r: &Response, text: String) {
         (true, _) => Align2::RIGHT_TOP,
     };
     let width = ctx.style().spacing.tooltip_width;
-    let layer = egui::Area::new(id).kind(UiKind::Popup).order(Order::Tooltip).pivot(corner).fixed_pos(pos2(p.at.x, p.at.y)).default_width(width).sense(Sense::hover());
-    let area = layer.show(ctx, |ui| crate::c_dialog::sheet(ui, &ctx.style(), |ui| words(ui, text, width))).response.rect;
+    let layer = crate::c_layers::Layer::new(id, Order::Tooltip, UiKind::Popup).corner_at(corner, pos2(p.at.x, p.at.y)).width(width).no_clicks();
+    let area = layer.show(ctx, |ui| crate::c_dialog::sheet(ui, &ctx.style(), |ui| words(ui, text, width))).area;
     with(ctx, |t, window| unsafe { tips_drawn(t, window, r.id.value(), c_controls::area(area)) });
 }
 
@@ -248,16 +248,21 @@ mod tests {
             }
             egui::ScrollArea::vertical().max_height(40.0).show(ui, |ui| ui.allocate_space(vec2(30.0, 200.0)));
         });
-        egui::Area::new(Id::new("over")).fixed_pos(pos2(150.0, 100.0)).show(ctx, |ui| {
+        let over = |ui: &mut Ui| {
             let r = ui.allocate_space(vec2(100.0, 60.0)).1;
             put(ui, 10, &Thing { area: r, enabled: true, tips: vec![(0, true)], clicks: true, opens: false }, old, &mut seen);
-        });
+        };
+        if old {
+            egui::Area::new(Id::new("over")).fixed_pos(pos2(150.0, 100.0)).show(ctx, over);
+        } else {
+            crate::c_layers::Layer::new(Id::new("over"), Order::Middle, UiKind::GenericArea).at(pos2(150.0, 100.0)).show(ctx, over);
+        }
         // The tips: every area that was drawn for one.
         for n in 0..11 {
             for k in 0..2usize {
                 let id = Id::new(("thing", n)).with(k);
-                if ctx.memory(|m| m.areas().is_visible(&LayerId::new(Order::Tooltip, id))) {
-                    seen.push((format!("tip {n} {k}"), ctx.memory(|m| m.area_rect(id)).unwrap()));
+                if if old { ctx.memory(|m| m.areas().is_visible(&LayerId::new(Order::Tooltip, id))) } else { crate::c_layers::shows(ctx, id) } {
+                    seen.push((format!("tip {n} {k}"), crate::c_layers::area_of(ctx, id).unwrap()));
                 }
             }
         }
@@ -276,9 +281,12 @@ mod tests {
                 crate::theme::apply(ctx);
             }
             let (mut at, mut time, mut down, mut some) = (pos2(0.0, 0.0), 0.0, false, 8);
+            let mut before = 0;
+            let mut fresh = false;
             for step in 0..200 {
                 let mut events = Vec::new();
-                match rng.gen_range(0..40) {
+                // (In the picture in which a layer is only measured, egui takes a guess of its place for the mouse; here it has none yet.)
+                match if fresh || step < 2 { 39 } else { rng.gen_range(0..40) } {
                     0 => events.push(Event::PointerGone),
                     1 => events.push(Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: vec2(0.0, rng.gen_range(-60.0..60.0)), modifiers: Modifiers::NONE }),
                     2 => some = rng.gen_range(0..9),
@@ -312,6 +320,9 @@ mod tests {
                 let same = a.0.len() == b.0.len() && a.0.iter().zip(&b.0).all(|(a, b)| near(a, b)) && a.1 == b.1;
                 assert!(same, "seed {seed}, step {step}, {events:?}: {a:?} {b:?}");
                 let tips = a.0.iter().filter(|s| s.0.starts_with("tip")).count();
+                let layers = tips + a.0.iter().filter(|s| s.0 == "in the list").count();
+                fresh = layers != before;
+                before = layers;
                 shown += (tips > 0) as usize;
                 two += (tips > 1) as usize;
             }

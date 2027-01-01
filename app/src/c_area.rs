@@ -294,7 +294,7 @@ impl ScrollArea {
         let outer = Rect::from_min_size(shown.min, room + bar_use);
         let free = size[d] - room[d];
         a.large = free > 0.0;
-        let under = ui.rect_contains_pointer(outer);
+        let under = crate::c_layers::mouse_in(ui, outer);
         if enabled && under {
             let turned = ctx.input(|i| i.smooth_scroll_delta[d]);
             if unsafe { area_wheel(&mut a, turned, free) } {
@@ -344,7 +344,7 @@ impl ScrollArea {
         if look.floats {
             let mut r = outer;
             r.min[other] = outer.max[other] - there * look.after - look.width;
-            let near = under && ui.rect_contains_pointer(r) || ctx.kept(|m| m.get(used_id)).unwrap_or(false);
+            let near = under && crate::c_layers::mouse_in(ui, r) || ctx.kept(|m| m.get(used_id)).unwrap_or(false);
             wide = ctx.animate_bool_responsive(id.with("bar_wide"), near);
         }
         let place = Place { content: shown.max[other], edge: outer.max[other], visible: ui.clip_rect().max[other], there, wide };

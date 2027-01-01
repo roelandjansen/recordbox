@@ -8,6 +8,7 @@ What works moves to the second list.
 | What | How | Since |
 |---|---|---|
 | The keys Tab and the arrows | In a dialog: Tab and Shift+Tab go around in it and never to what is behind it, Return and Escape press its buttons; in a field the arrows move the cursor, on a slider they change it; typing in the search field while a dialog is not open | keyboard focus in C |
+| A long menu or drop-down list near the bottom of the window | It moves up into the window; every item can be chosen, and a click next to the items does nothing | layers in C |
 | MIDI button in the top row | PERFORMANCE, with a controller connected: MIDI is bright, opens its window and closes it; it closes when the controller is unplugged | header row in C |
 | New, save and render in the top row | EDIT, with a project open: each button does its work, and lights up under the mouse | header row in C |
 | Recorder strip, the rest | EXPORT and PERFORMANCE, while music plays: the indicator moves and holds its peaks, the level knob, the times run | recorder strip in C |
