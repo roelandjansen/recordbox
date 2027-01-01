@@ -6,7 +6,7 @@
 #include "text.h"
 
 //
-// Making the library on the computer ready for use, after it was opened.
+// Making the library on the computer ready for use. db_open() (database_file.h) does this.
 //
 
 struct sqlite3;

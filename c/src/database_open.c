@@ -10,6 +10,7 @@
 
 #include <sqlite3.h>
 
+#include "database_file.h"
 #include "database_write.h"
 
 #define OF_TRACK "REFERENCES tracks(id) ON DELETE CASCADE"
@@ -127,15 +128,13 @@ static struct text text_of(const char *s)
 	return (struct text){ s, strlen(s) };
 }
 
-// VACUUM INTO writes a copy that is complete, with what is in the write-ahead log. It does not write
-// over another file.
+// Beside the library itself, with its version and the time.
 static bool copy_library(sqlite3 *db, struct text path, int64_t version, struct buf *error)
 {
 	const time_t now = time(NULL);
 	struct tm t = { 0 };
 	char name[80];
 	struct buf copy = { 0 };
-	sqlite3_stmt *s = NULL;
 	size_t dir = path.len;
 	bool done;
 
@@ -146,10 +145,9 @@ static bool copy_library(sqlite3 *db, struct text path, int64_t version, struct 
 		t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec);
 	buf_add(&copy, path.s, dir);
 	buf_add(&copy, name, strlen(name));
-	done = ok(db, !copy.failed && sqlite3_prepare_v2(db, "VACUUM INTO ?1", -1, &s, NULL) == SQLITE_OK
-		&& sqlite3_bind_text64(s, 1, (const char *)copy.data, copy.len, SQLITE_STATIC, SQLITE_UTF8) == SQLITE_OK
-		&& sqlite3_step(s) == SQLITE_DONE, error);
-	sqlite3_finalize(s);
+	if (copy.failed && error)
+		buf_add(error, "out of memory", 13);
+	done = !copy.failed && db_copy(db, (struct text){ (const char *)copy.data, copy.len }, error);
 	buf_free(&copy);
 	return done;
 }

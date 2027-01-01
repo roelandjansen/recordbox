@@ -1243,7 +1243,7 @@ impl App {
         let Some(lib) = self.ext.sources[kind as usize % 2].lib.clone() else { return vec![] };
         if let Some(xml) = &lib.xml {
             let picked: Vec<&crate::importer::XmlTrack> = idx.iter().filter_map(|i| xml.tracks.get(*i)).collect();
-            let (ids, added) = self.import_xml_tracks(&picked);
+            let Some((ids, added)) = self.import_xml_tracks(&picked) else { return vec![] };
             self.toast(format!("{added} track(s) added to the collection"));
             return ids;
         }
@@ -1275,7 +1275,7 @@ impl App {
         let mut to_import: Vec<PathBuf> = vec![];
         if let Some(xml) = &lib.xml {
             let picked: Vec<&crate::importer::XmlTrack> = all.iter().filter_map(|i| xml.tracks.get(*i)).collect();
-            let (ids, _) = self.import_xml_tracks(&picked);
+            let (ids, _) = self.import_xml_tracks(&picked)?;
             for (i, id) in all.iter().zip(ids) {
                 xml_ids.insert(*i, id);
             }
@@ -1323,11 +1323,12 @@ impl App {
     }
 
     /// Add rekordbox xml tracks to the collection with their grids and cues (existing tracks
-    /// are left as they are). Returns each track's collection id, in order, and how many are new.
-    pub fn import_xml_tracks(&mut self, tracks: &[&crate::importer::XmlTrack]) -> (Vec<i64>, usize) {
+    /// are left as they are). Returns the collection id of each track, in order, and how many are new; or
+    /// nothing, after a message, when they could not be added.
+    pub fn import_xml_tracks(&mut self, tracks: &[&crate::importer::XmlTrack]) -> Option<(Vec<i64>, usize)> {
         let mut ids = vec![];
         let mut added = 0;
-        let _ = self.db.conn.execute_batch("BEGIN");
+        let _ = self.db.begin();
         for xt in tracks {
             if let Some(id) = self.db.track_by_path(&xt.track.path) {
                 ids.push(id);
@@ -1349,7 +1350,14 @@ impl App {
             if t.date_created.is_empty() {
                 t.date_created = real.date_created;
             }
-            let Ok(id) = self.db.insert_track(&t) else { continue };
+            let id = match self.db.insert_track(&t) {
+                Ok(id) => id,
+                Err(e) => {
+                    self.db.rollback();
+                    self.toast_err(format!("The tracks could not be added ({e}). Nothing was changed."));
+                    return None;
+                }
+            };
             added += 1;
             if let Some(g) = &xt.grid {
                 let _ = self.db.save_grid(id, g);
@@ -1369,7 +1377,10 @@ impl App {
             let _ = self.db.set_xml_extra(id, &extra);
             ids.push(id);
         }
-        let _ = self.db.conn.execute_batch("COMMIT");
+        if let Err(e) = self.db.commit() {
+            self.toast_err(format!("The tracks could not be added ({e}). Nothing was changed."));
+            return None;
+        }
         if added > 0 {
             self.reload_all();
             if self.prefs.auto_analysis {
@@ -1377,7 +1388,7 @@ impl App {
                 self.analyze(&todo, false);
             }
         }
-        (ids, added)
+        Some((ids, added))
     }
 
     /// "Get Info from iTunes": copy the iTunes library's title, artist, album, genre, composer,

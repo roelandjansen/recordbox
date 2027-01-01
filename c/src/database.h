@@ -8,8 +8,8 @@
 #include "text.h"
 
 //
-// The library on the computer: a database of SQLite. The caller opens and closes it, with sqlite3_open()
-// or in another way. All this only reads.
+// The library on the computer: a database of SQLite, opened with db_open() (database_file.h). All this only
+// reads.
 //
 
 struct sqlite3;

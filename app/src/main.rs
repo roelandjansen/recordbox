@@ -688,7 +688,7 @@ impl Gui {
     fn on_exit(&mut self) {
         prefs_bridge::on_exit(&mut self.app);
         self.app.save_prefs();
-        let _ = self.app.db.conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
+        self.app.db.flush(true);
     }
 }
 

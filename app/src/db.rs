@@ -2,6 +2,7 @@
 //! It never opens or writes rekordbox's library, and never writes to audio files.
 
 pub(crate) mod c_database;
+pub(crate) mod c_file;
 pub(crate) mod c_write;
 pub(crate) mod grid;
 #[cfg(test)]
@@ -12,7 +13,7 @@ mod old_reads;
 mod old_writes;
 
 use crate::model::*;
-use anyhow::Result;
+#[cfg(test)]
 use rusqlite::Connection;
 use std::path::PathBuf;
 
@@ -40,22 +41,8 @@ pub fn artwork_dir() -> PathBuf {
 }
 
 pub struct Db {
-    pub conn: Connection,
-}
-
-impl Db {
-    /// Opens a library, or makes a new one. An older library is copied and then upgraded; one of a newer
-    /// version is refused.
-    pub fn open(path: &std::path::Path) -> Result<Db> {
-        let db = Db { conn: Connection::open(path)? };
-        db.make_ready(path)?;
-        Ok(db)
-    }
-
-    pub fn wave_overview(&self, track: i64, bands: bool) -> Option<WaveOverview> {
-        let blob = self.conn.blob_open(rusqlite::MAIN_DB, "waves", "data", track, true).ok()?;
-        WaveOverview::load(blob.len(), bands, |offset, data| blob.read_at_exact(data, offset).ok())
-    }
+    /// Opened and closed by C.
+    pub conn: c_file::File,
 }
 
 /// What a trashed track had in the library.

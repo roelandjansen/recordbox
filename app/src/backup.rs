@@ -11,6 +11,8 @@
 //! snapshot over the open database through SQLite's online backup, so the app keeps running.
 //! Music files are only ever added: a file that exists is never written over.
 
+use crate::db::c_file::{check, State};
+use crate::db::Db;
 use crate::wake::Again as _;
 use anyhow::{anyhow, bail, Context, Result};
 use serde::{Deserialize, Serialize};
@@ -110,16 +112,10 @@ fn write_backup_to(db_path: &Path, artwork_dir: &Path, tmp: &Path, with_music: b
     }
     let _cleanup = Cleanup(snap.clone());
     let (schema, tracks, prefs): (i64, Vec<String>, Option<String>) = {
-        let c = rusqlite::Connection::open(db_path)?;
-        c.busy_timeout(std::time::Duration::from_secs(10))?;
-        c.execute("VACUUM INTO ?1", [snap.to_string_lossy().to_string()])?;
-        drop(c);
-        let s = rusqlite::Connection::open(&snap)?;
-        let schema = s.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-        let mut st = s.prepare("SELECT path FROM tracks ORDER BY id")?;
-        let tracks = st.query_map([], |r| r.get::<_, String>(0))?.filter_map(|x| x.ok()).collect();
-        let prefs = s.query_row("SELECT value FROM settings WHERE key='prefs'", [], |r| r.get::<_, String>(0)).ok();
-        (schema, tracks, prefs)
+        Db::open_copy(db_path)?.copy_to(&snap)?;
+        let s = Db::open_copy(&snap)?;
+        let tracks = s.all_tracks()?.into_iter().map(|t| t.path).collect();
+        (s.version(), tracks, s.setting("prefs"))
     };
     cancelled(cancel)?;
     let art: Vec<PathBuf> = std::fs::read_dir(artwork_dir).map(|d| d.flatten().map(|e| e.path()).filter(|p| p.is_file()).collect()).unwrap_or_default();
@@ -249,37 +245,16 @@ pub fn stage_restore(archive: &Path, work_dir: &Path, artwork_dir: &Path, with_m
     progress(done, total, "Database file");
     done += extract(&mut za, "library.db", &db, cancel)?;
     // The snapshot must be a sound library; an older one is upgraded here, on the copy.
-    {
-        let c = rusqlite::Connection::open(&db)?;
-        let ok: String = c.query_row("PRAGMA integrity_check", [], |r| r.get(0)).map_err(|_| anyhow!("The backup's database file is damaged."))?;
-        if ok != "ok" {
-            bail!("The backup's database file is damaged.");
-        }
-        let has: i64 = c.query_row("SELECT count(*) FROM sqlite_master WHERE name='tracks'", [], |r| r.get(0))?;
-        if has == 0 {
-            bail!("The backup's database file is not a recordbox library.");
-        }
+    match check(&db) {
+        State::Sound => {}
+        State::Damaged => bail!("The backup's database file is damaged."),
+        State::Other => bail!("The backup's database file is not a recordbox library."),
     }
     {
-        let d = crate::db::Db::open(&db)?;
+        let d = Db::open(&db)?;
         // Artwork paths are absolute: point them at this computer's artwork folder.
-        let rows: Vec<(i64, String)> = {
-            let mut st = d.conn.prepare("SELECT id, artwork FROM tracks WHERE artwork != ''")?;
-            let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.filter_map(|x| x.ok()).collect();
-            v
-        };
-        for (id, a) in rows {
-            let p = Path::new(&a);
-            if p.parent().and_then(|x| x.file_name()).map(|n| n == "artwork").unwrap_or(false) {
-                if let Some(name) = p.file_name() {
-                    let now = artwork_dir.join(name).to_string_lossy().to_string();
-                    if now != a {
-                        d.conn.execute("UPDATE tracks SET artwork=?1 WHERE id=?2", rusqlite::params![now, id])?;
-                    }
-                }
-            }
-        }
-        d.conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode=DELETE;")?;
+        d.move_artwork(artwork_dir)?;
+        d.make_single()?;
     }
     cancelled(cancel)?;
     for n in names.iter().filter(|n| n.starts_with("artwork/")) {
@@ -317,17 +292,11 @@ pub fn stage_restore(archive: &Path, work_dir: &Path, artwork_dir: &Path, with_m
 /// Put a staged backup in place of the open library: first a copy of the present library is
 /// written to `safety_dir`, then the snapshot replaces the database's contents in one step.
 /// Returns the path of the safety copy.
-pub fn apply_restore(conn: &mut rusqlite::Connection, staged: &Staged, safety_dir: &Path) -> Result<PathBuf> {
+pub fn apply_restore(db: &Db, staged: &Staged, safety_dir: &Path) -> Result<PathBuf> {
     std::fs::create_dir_all(safety_dir)?;
     let safety = safety_dir.join(format!("library-before-restore-{}.db", chrono::Local::now().format("%Y%m%d-%H%M%S%3f")));
-    conn.execute("VACUUM INTO ?1", [safety.to_string_lossy().to_string()]).context("copy of the present library")?;
-    let src = rusqlite::Connection::open(&staged.db)?;
-    {
-        let b = rusqlite::backup::Backup::new(&src, conn)?;
-        b.run_to_completion(1024, std::time::Duration::from_millis(0), None)?;
-    }
-    let _ = conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
-    drop(src);
+    db.copy_to(&safety).context("copy of the present library")?;
+    db.replace_with(&staged.db)?;
     let _ = std::fs::remove_dir_all(&staged.work_dir);
     Ok(safety)
 }
@@ -399,7 +368,7 @@ pub fn poll(app: &mut crate::app::App) {
         Outcome::Restore(Err(e)) => ("Library Restoration".into(), format!("Failed to restore the collection.\n{e:#}\nThe present library was not changed.")),
         Outcome::Restore(Ok(staged)) => {
             let safety_dir = crate::db::data_dir().join("backups");
-            match apply_restore(&mut app.db.conn, &staged, &safety_dir) {
+            match apply_restore(&app.db, &staged, &safety_dir) {
                 Ok(safety) => {
                     reload_after_restore(app);
                     let made = staged.manifest.created.get(..16).unwrap_or(&staged.manifest.created).replace('T', " ");
@@ -476,7 +445,7 @@ mod tests {
         let song = music.join("one.mp3");
         std::fs::write(&song, vec![7u8; 3000]).unwrap();
         let db_path = d.join("library.db");
-        let mut db = crate::db::Db::open(&db_path).unwrap();
+        let db = Db::open(&db_path).unwrap();
         let mut t = crate::importer::read_track(&song);
         t.title = "One".into();
         t.artwork = "/some/other/computer/artwork/aa.jpg".into();
@@ -513,7 +482,7 @@ mod tests {
         assert!(staged.music_failed.is_empty());
         // Staging leaves the open library alone.
         assert_eq!(titles(&db.conn), vec!["Changed"]);
-        let safety = apply_restore(&mut db.conn, &staged, &d.join("backups")).unwrap();
+        let safety = apply_restore(&db, &staged, &d.join("backups")).unwrap();
         assert_eq!(titles(&db.conn), vec!["Gone", "One"]);
         assert_eq!(db.setting("prefs").as_deref(), Some(r#"{"key_alnum":true}"#));
         assert_eq!(db.playlists().unwrap().len(), 1);
@@ -540,7 +509,7 @@ mod tests {
         let song = d.join("keep.mp3");
         std::fs::write(&song, b"original").unwrap();
         let db_path = d.join("library.db");
-        let mut db = crate::db::Db::open(&db_path).unwrap();
+        let db = Db::open(&db_path).unwrap();
         let mut t = crate::importer::read_track(&song);
         t.title = "Keep".into();
         db.insert_track(&t).unwrap();
@@ -593,7 +562,7 @@ mod tests {
         let e = write_backup(&db_path, &art, &out, true, &|_, _, _| {}, &cancelled).unwrap_err();
         assert!(is_cancel(&e));
         assert!(!out.exists() && !out.with_extension("partial").exists());
-        let _ = db.conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
+        db.flush(true);
         let _ = std::fs::remove_dir_all(&d);
     }
 }

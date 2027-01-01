@@ -189,7 +189,7 @@ mod dbprobe {
         let src = crate::rbimport::library_dir().unwrap();
         let dest = std::env::temp_dir().join(format!("recordbox_rbsql_{}", std::process::id()));
         let db = crate::rbimport::snapshot(&src, &dest).unwrap();
-        let c = crate::rbimport::open_snapshot(&db).unwrap();
+        let c = crate::db::c_file::File::rekordbox(&db).unwrap();
         let mut st = c.prepare(&sql).unwrap();
         let n = st.column_count();
         let names: Vec<String> = (0..n).map(|i| st.column_name(i).unwrap().to_string()).collect();
@@ -215,7 +215,7 @@ mod gainprobe {
         let src = crate::rbimport::library_dir().unwrap();
         let dest = std::env::temp_dir().join(format!("recordbox_rbgain_{}", std::process::id()));
         let db = crate::rbimport::snapshot(&src, &dest).unwrap();
-        let c = crate::rbimport::open_snapshot(&db).unwrap();
+        let c = crate::db::c_file::File::rekordbox(&db).unwrap();
         let mut st = c.prepare("SELECT c.FolderPath, m.GainHigh, m.GainLow, m.PeakHigh, m.PeakLow FROM djmdMixerParam m JOIN djmdContent c ON c.ID = m.ContentID WHERE c.rb_local_deleted = 0 AND m.rb_local_deleted = 0").unwrap();
         let rows: Vec<(String, f32, f32)> = st
             .query_map([], |r| {

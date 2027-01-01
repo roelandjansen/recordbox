@@ -5,13 +5,14 @@
 //! copy is checked against the source so a write by a running rekordbox mid-copy is detected and
 //! retried). Only that copy is opened, read-only, and synced into Recordbox's own library.
 
+use crate::db::c_file::File;
+use crate::importer::{XmlNode, XmlTrack};
+use crate::model::*;
 use anyhow::{anyhow, Context, Result};
+use rusqlite::types::Value;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
-
-/// SQLCipher passphrase of rekordbox 6/7's master.db. It is the same for every installation and
-/// has been public for years (pyrekordbox and other library tools use it).
-const MASTER_DB_KEY: &str = "402fd482c38817c35ffa8ffb8c7d93143b749e7d315df7a81732a1ff43608497";
 
 /// Where rekordbox keeps its library on this machine, if it is installed.
 pub fn library_dir() -> Option<PathBuf> {
@@ -54,86 +55,6 @@ pub fn snapshot(src_dir: &Path, dest_dir: &Path) -> Result<PathBuf> {
     }
     Err(anyhow!("rekordbox kept changing its library while it was being copied; try again in a moment"))
 }
-
-/// Open a snapshot copy made by [`snapshot`]. The connection is read-only, but SQLite still
-/// needs to read the copied WAL, so the copy (never the original) must be in a writable folder.
-pub fn open_snapshot(db: &Path) -> Result<rusqlite::Connection> {
-    let c = rusqlite::Connection::open_with_flags(db, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX)
-        .with_context(|| format!("opening {}", db.display()))?;
-    c.pragma_update(None, "key", MASTER_DB_KEY)?;
-    // Fails with "file is not a database" when the key or format does not match.
-    let n: i64 = c.query_row("SELECT count(*) FROM sqlite_master", [], |r| r.get(0)).context("the rekordbox library could not be read (unsupported version?)")?;
-    if n == 0 {
-        return Err(anyhow!("the rekordbox library is empty or unreadable"));
-    }
-    // A copy taken while rekordbox was writing could be inconsistent: check it first.
-    // Full integrity check (also verifies index contents, unlike quick_check).
-    let check: String = c.query_row("PRAGMA integrity_check", [], |r| r.get(0)).unwrap_or_default();
-    if check != "ok" {
-        return Err(anyhow!("the copy of the rekordbox library failed its integrity check ({check}); try again with rekordbox closed"));
-    }
-    check_schema(&c)?;
-    Ok(c)
-}
-
-/// The tables and columns the importer reads by name. History tables are optional.
-const REQUIRED_SCHEMA: &[(&str, &[&str])] = &[
-    ("djmdContent", &["ID", "FolderPath", "AnalysisDataPath", "FileType", "Rating", "ColorID", "DJPlayCount", "BPM", "rb_local_deleted"]),
-    ("djmdCue", &["ContentID", "InMsec", "OutMsec", "Kind", "Color", "ActiveLoop", "Comment", "updated_at", "rb_local_deleted"]),
-    ("djmdKey", &["ID", "ScaleName", "rb_local_deleted"]),
-    ("djmdMyTag", &["ID", "Name", "ParentID", "Seq", "Attribute", "rb_local_deleted"]),
-    ("djmdSongMyTag", &["ContentID", "MyTagID", "rb_local_deleted"]),
-    ("djmdPlaylist", &["ID", "Seq", "Name", "Attribute", "ParentID", "SmartList", "rb_local_deleted"]),
-    ("djmdSongPlaylist", &["PlaylistID", "ContentID", "TrackNo", "rb_local_deleted"]),
-];
-
-/// Check, before anything is imported, that the library has the layout the importer was
-/// written for (LIB-015). A rekordbox update that renames or drops something then gives one
-/// clear message naming what is missing, not a half-imported library or an SQL error.
-pub fn check_schema(c: &rusqlite::Connection) -> Result<()> {
-    let mut missing = vec![];
-    for (table, cols) in REQUIRED_SCHEMA {
-        let have: Vec<String> = c
-            .prepare(&format!("SELECT name FROM pragma_table_info('{table}')"))
-            .and_then(|mut st| st.query_map([], |r| r.get::<_, String>(0)).map(|it| it.flatten().collect()))
-            .unwrap_or_default();
-        if have.is_empty() {
-            missing.push(table.to_string());
-            continue;
-        }
-        for col in cols.iter() {
-            if !have.iter().any(|h| h.eq_ignore_ascii_case(col)) {
-                missing.push(format!("{table}.{col}"));
-            }
-        }
-    }
-    if missing.is_empty() {
-        Ok(())
-    } else {
-        Err(anyhow!("this rekordbox library has a layout recordbox does not know (missing: {}); nothing was imported", missing.join(", ")))
-    }
-}
-
-#[cfg(test)]
-mod schema_tests {
-    #[test]
-    fn schema_check_names_what_is_missing() {
-        let c = rusqlite::Connection::open_in_memory().unwrap();
-        for (t, cols) in super::REQUIRED_SCHEMA {
-            c.execute(&format!("CREATE TABLE {t} ({})", cols.join(", ")), []).unwrap();
-        }
-        assert!(super::check_schema(&c).is_ok());
-        c.execute("ALTER TABLE djmdCue RENAME COLUMN InMsec TO InMs", []).unwrap();
-        c.execute("DROP TABLE djmdKey", []).unwrap();
-        let e = super::check_schema(&c).unwrap_err().to_string();
-        assert!(e.contains("djmdCue.InMsec") && e.contains("djmdKey") && !e.contains("djmdPlaylist"), "{e}");
-    }
-}
-
-use crate::importer::{XmlNode, XmlTrack};
-use crate::model::*;
-use rusqlite::types::Value;
-use std::collections::HashMap;
 
 /// One rekordbox track as Recordbox needs it, plus what is used to notice later changes.
 pub struct RbTrack {
@@ -328,7 +249,7 @@ fn cue_slot(kind: i64) -> Option<i32> {
     }
 }
 
-/// Read everything Recordbox imports from a snapshot opened with [`open_snapshot`].
+/// Read everything Recordbox imports from a snapshot opened with [`File::rekordbox`].
 /// `share_dir` is rekordbox's "share" folder, where its analysis files and artwork live.
 pub fn read_library(c: &rusqlite::Connection, share_dir: &Path) -> Result<RbLibrary> {
     let artists = names(c, "djmdArtist")?;
@@ -511,7 +432,7 @@ pub fn read_library(c: &rusqlite::Connection, share_dir: &Path) -> Result<RbLibr
 pub fn load_installed(dest_dir: &Path) -> Result<Option<RbLibrary>> {
     let Some(src) = library_dir() else { return Ok(None) };
     let db = snapshot(&src, dest_dir)?;
-    let c = open_snapshot(&db)?;
+    let c = File::rekordbox(&db)?;
     Ok(Some(read_library(&c, &src.join("share"))?))
 }
 
@@ -527,7 +448,7 @@ mod tests {
         let dest = std::env::temp_dir().join(format!("recordbox_rb_snapshot_{}", std::process::id()));
         let before = stamp(&src.join("master.db"));
         let db = snapshot(&src, &dest).unwrap();
-        let c = open_snapshot(&db).unwrap();
+        let c = File::rekordbox(&db).unwrap();
         for t in ["djmdContent", "djmdPlaylist", "djmdSongPlaylist", "djmdCue", "djmdMyTag"] {
             let n: i64 = c.query_row(&format!("SELECT count(*) FROM {t} WHERE rb_local_deleted = 0"), [], |r| r.get(0)).unwrap();
             println!("{t}: {n}");
@@ -599,7 +520,7 @@ mod schema_dump {
     fn dump_columns() {
         let Some(src) = super::library_dir() else { return };
         let dest = std::env::temp_dir().join(format!("recordbox_rb_schema_{}", std::process::id()));
-        let c = super::open_snapshot(&super::snapshot(&src, &dest).unwrap()).unwrap();
+        let c = super::File::rekordbox(&super::snapshot(&src, &dest).unwrap()).unwrap();
         for t in ["djmdContent", "djmdCue", "djmdPlaylist", "djmdSongPlaylist", "djmdKey", "djmdArtist", "djmdAlbum", "djmdGenre", "djmdLabel", "djmdColor", "djmdMyTag", "djmdSongMyTag"] {
             let mut st = c.prepare(&format!("PRAGMA table_info({t})")).unwrap();
             let cols: Vec<String> = st.query_map([], |r| r.get::<_, String>(1)).unwrap().flatten().collect();
@@ -647,7 +568,7 @@ mod onelibrary_probe {
     fn probe_key() {
         let p = std::env::var("PREPDECK_ONELIB").unwrap();
         let c = rusqlite::Connection::open_with_flags(&p, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
-        let key = std::env::var("PREPDECK_ONELIB_KEY_FILE").ok().map(|f| std::fs::read_to_string(f).unwrap()).unwrap_or_else(|| super::MASTER_DB_KEY.to_string());
+        let key = std::env::var("PREPDECK_ONELIB_KEY_FILE").ok().map(|f| std::fs::read_to_string(f).unwrap()).unwrap_or_else(|| crate::db::c_file::REKORDBOX_KEY.to_string());
         c.pragma_update(None, "key", key.trim()).unwrap();
         match c.query_row("SELECT count(*) FROM sqlite_master", [], |r| r.get::<_, i64>(0)) {
             Ok(n) => {
@@ -686,7 +607,7 @@ mod cue_origin_probe {
     fn cue_creation_times() {
         let Some(src) = super::library_dir() else { return };
         let dest = std::env::temp_dir().join(format!("recordbox_cue_origin_{}", std::process::id()));
-        let c = super::open_snapshot(&super::snapshot(&src, &dest).unwrap()).unwrap();
+        let c = super::File::rekordbox(&super::snapshot(&src, &dest).unwrap()).unwrap();
         let mut st = c.prepare("SELECT k.Kind, k.Comment, k.ColorTableIndex, k.created_at, c.created_at, c.updated_at, c.AnalysisUpdated FROM djmdCue k JOIN djmdContent c ON c.ID = k.ContentID WHERE k.rb_local_deleted = 0 LIMIT 12").unwrap();
         for r in st.query_map([], |r| Ok((0..7).map(|i| r.get::<_, rusqlite::types::Value>(i).map(|v| format!("{v:?}")).unwrap_or_default()).collect::<Vec<_>>().join(" | "))).unwrap().flatten() {
             println!("cue: {r}");
