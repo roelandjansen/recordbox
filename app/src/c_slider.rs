@@ -199,7 +199,7 @@ mod tests {
             let (mut at, mut down, mut time) = (pos2(0.0, 0.0), false, 0.0);
             let mut places: Vec<Rect> = vec![];
             let mut row = 0;
-            let mut own: Vec<egui::Id> = vec![];
+            let mut own: Vec<crate::gui::Id> = vec![];
             for step in 0..80 {
                 let mut events = vec![];
                 match rng.gen_range(0..10) {
@@ -261,14 +261,14 @@ mod tests {
                     }
                     // How it eases is not compared.
                     for y in &b.0 {
-                        if let Some(own) = both[1].read_response(y.id).map(crate::response::Response::from) {
+                        if let Some(own) = both[1].read_response(y.id.into()).map(crate::response::Response::from) {
                             crate::motion::set(y.id.with("feel_h"), own.hovered() as u8 as f32);
                             crate::motion::set(y.id.with("feel_p"), (own.is_pointer_button_down_on() || crate::focus::both(&own, true).0) as u8 as f32);
                         }
                     }
                     if still && step > 1 {
                         let same = a.1 .0.len() == b.1 .0.len() && a.1 .0.iter().zip(&b.1 .0).all(|(x, y)| (x.pos - y.pos).length() < 0.05 && x.color == y.color);
-                        assert!(same, "triangles, {} {} {:?} {:?} {}", a.1 .0.len(), b.1 .0.len(), a.1 .0.iter().zip(&b.1 .0).find(|(x, y)| (x.pos - y.pos).length() > 0.05 || x.color != y.color), b.0.iter().map(|r| (r.id, r.has_focus(), r.rect, both[1].read_response(r.id).map(|o| o.rect))).collect::<Vec<_>>(), what());
+                        assert!(same, "triangles, {} {} {:?} {:?} {}", a.1 .0.len(), b.1 .0.len(), a.1 .0.iter().zip(&b.1 .0).find(|(x, y)| (x.pos - y.pos).length() > 0.05 || x.color != y.color), b.0.iter().map(|r| (r.id, r.has_focus(), r.rect, both[1].read_response(r.id.into()).map(|o| o.rect))).collect::<Vec<_>>(), what());
                         drawn += 1;
                         assert!(a.1 .1.iter().zip(&b.1 .1).all(|(x, y)| (x.0 - y.0).abs() <= 2 && (x.1 - y.1).abs() <= 2 && x.2 == y.2) && a.1 .1.len() == b.1 .1.len(), "letters, {}", what());
                         letters += a.1 .1.len() / 4;

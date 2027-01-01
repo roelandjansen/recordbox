@@ -131,6 +131,7 @@ freely, subject to the following restrictions:
 `app/src/style.rs` begins with the colours and distances of egui.
 `app/src/context.rs` makes pictures in the order of egui, and zooms with the same keys.
 `app/src/gui/keys.rs` and `app/src/gui/events.rs` name keys and events as egui does.
+`app/src/gui/places.rs` has the kinds of layers and the ways to lay out controls of egui.
 `c/ui/menu.c` opens, places and closes menus by the rules of egui as well.
 `c/ui/list.c` opens and closes lists by the rules of egui, and `control_face` in `c/ui/controls.c` draws its fields and items.
 `c/ui/button.c` gives buttons, boxes to tick and radio buttons the sizes and shapes of egui's, and `paint_disc` and `paint_ellipse` in `c/ui/paint.c` draw discs and ellipses as epaint does.

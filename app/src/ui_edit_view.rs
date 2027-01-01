@@ -747,7 +747,7 @@ fn drag_ghost(app: &mut App, ui: &mut Ui) {
 fn modals(app: &mut App, ctx: &crate::context::Context) {
     let Some(modal) = app.edit.modal.take() else { return };
     // Everything behind a dialog is out of reach while it is up.
-    crate::c_layers::Layer::new(crate::gui::Id::new("edit_modal_shade"), crate::gui::Order::Middle, crate::gui::UiKind::GenericArea).show(ctx, |ui| {
+    crate::c_layers::Layer::new(crate::gui::Id::new("edit_modal_shade"), crate::gui::Order::Middle).show(ctx, |ui| {
         let r = ctx.screen();
         crate::c_react::space(ui, r.size(), Sense::click_and_drag());
         ui.painter().fill(r, 0.0, Color32::from_black_alpha(110));

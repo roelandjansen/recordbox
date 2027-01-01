@@ -161,6 +161,7 @@ scrolling are the ones we would miss.
    The twenty-first is what makes the pictures: `app/src/context.rs`. Its `Context` takes the place of the one of egui. It knows which window a picture is made of, makes one twice when a size was not known, and tells the parts above when one begins and ends. The second windows (Preferences and Split Screen) are opened by `app/src/windows.rs` itself. egui does not run any more: what is left of it in the program are its types, such as `Rect`, `Id` and `Event`.
    The twenty-second is that the program names egui in one file only, `app/src/gui.rs`, which hands on the types that are left: places and sizes, colours, names of controls, keys and events. They are replaced there by our own, in parts.
    The twenty-third is what comes in: the events, the keys and what is held with them, and how a window is (`app/src/gui/events.rs`, `app/src/gui/keys.rs`).
+   The twenty-fourth is the names: the numbers by which a control or a layer is known, the kinds of layers, what a control wants to know of the mouse, how controls follow each other, and the fonts (`app/src/gui/places.rs`).
 
 As with the library, each step can be merged on its own, and we can stop after any of them.
 

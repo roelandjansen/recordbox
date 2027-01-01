@@ -104,12 +104,9 @@ impl Ui {
     /// The first one of a layer.
     pub fn new(ctx: Context, id: Id, of: UiBuilder) -> Ui {
         #[cfg(test)]
-        let egui = egui::Ui::new((*ctx).clone(), id, of.clone());
+        let egui = egui::Ui::new((*ctx).clone(), id.into(), of.clone().into());
         let room = of.max_rect.unwrap_or_else(|| crate::input::Seen::screen(&ctx));
         let layout = of.layout.unwrap_or_default();
-        #[cfg(test)]
-        let style = of.style.map_or_else(|| ctx.own_style(), |s| Style::of_egui(&s).into());
-        #[cfg(not(test))]
         let style = ctx.own_style();
         let mut ui = Ui {
             id,
@@ -140,7 +137,7 @@ impl Ui {
     /// One in it, at a place of its own; else where the next control would be.
     pub fn new_child(&mut self, of: UiBuilder) -> Ui {
         #[cfg(test)]
-        let egui = self.same().new_child(of.clone());
+        let egui = self.same().new_child(of.clone().into());
         let mut painter = self.painter.clone();
         if let Some(layer) = of.layer_id {
             painter.set_layer_id(layer);
@@ -158,7 +155,7 @@ impl Ui {
                 layout.cross_align = Align::Min;
             }
         }
-        let id = self.id.with(of.id_salt.unwrap_or_else(|| Id::from("child")));
+        let id = self.id.with(of.id_salt.unwrap_or_else(|| Id::new("child")));
         let unique_id = id.with(self.next_id);
         self.next_id = self.next_id.wrapping_add(1);
         let mut ui = Ui {
@@ -518,7 +515,7 @@ impl Ui {
         #[cfg(test)]
         {
             // (Around its middle, as egui puts an empty one on a 32nd.)
-            self.same().allocate_new_ui(UiBuilder::new().max_rect(Rect::from_center_size(r.center(), Vec2::ZERO)), |ui| ui.expand_to_include_rect(r));
+            self.same().allocate_new_ui(UiBuilder::new().max_rect(Rect::from_center_size(r.center(), Vec2::ZERO)).into(), |ui| ui.expand_to_include_rect(r));
             self.same_number();
         }
         self.check();
@@ -621,7 +618,7 @@ impl Ui {
         let near = |a: Pos2, b: Pos2| (a.x == b.x || (a.x - b.x).abs() < 0.04) && (a.y == b.y || (a.y - b.y).abs() < 0.04);
         let all = [(a.0, b.0), (a.1, b.1), (a.2, b.2), (a.3, b.3)].iter().all(|(a, b)| near(a.min, b.min) && near(a.max, b.max));
         assert!(all && near(a.4.to_pos2(), b.4.to_pos2()) && near(a.5, b.5), "{a:?}\n{b:?}");
-        assert_eq!((self.id, self.unique_id), (self.egui.id(), self.egui.unique_id()));
+        assert_eq!((self.id, self.unique_id), (self.egui.id().into(), self.egui.unique_id().into()));
     }
 
     /// It, with the style that this one has now.
@@ -637,16 +634,16 @@ impl Ui {
     /// One less: what egui counts where this does not.
     fn same_number(&mut self) {
         self.egui.skip_ahead_auto_ids(usize::MAX);
-        assert_eq!(self.next_auto_id(), self.egui.next_auto_id());
+        assert_eq!(self.next_auto_id(), self.egui.next_auto_id().into());
     }
 
     /// A control of egui, as this one has it.
     pub fn control_of_egui(&self, r: Rect, id: Id, sense: Sense) -> egui::Response {
         let clip = self.clip_rect();
         let of = UiBuilder::new().layer_id(self.layer_id()).max_rect(Rect::from_min_size(Pos2::ZERO, Vec2::ZERO));
-        let mut ui = egui::Ui::new((**self.ctx()).clone(), id.with("of egui"), if self.enabled { of } else { of.disabled() });
+        let mut ui = egui::Ui::new((**self.ctx()).clone(), id.with("of egui").into(), if self.enabled { of.into() } else { of.disabled().into() });
         ui.set_clip_rect(clip);
-        ui.interact(r, id, sense)
+        ui.interact(r, id.into(), sense.into())
     }
 
     /// For rows of a long list, from number `first` on, that each keep their number.
@@ -660,12 +657,12 @@ impl Ui {
 
     /// In the next place of one of egui.
     pub fn within<R>(of: &mut egui::Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
-        let egui = of.new_child(UiBuilder::new());
+        let egui = of.new_child(egui::UiBuilder::new());
         let (used, room, next) = (egui.min_rect(), egui.max_rect(), egui.cursor());
-        let layout = *egui.layout();
+        let layout = Layout::from(*egui.layout());
         let mut ui = Ui {
-            id: egui.id(),
-            unique_id: egui.unique_id(),
+            id: egui.id().into(),
+            unique_id: egui.unique_id().into(),
             next_id: egui.unique_id().value().wrapping_add(1),
             painter: Painter::of(egui.painter()),
             style: Style::of_egui(egui.style()).into(),
@@ -698,7 +695,7 @@ impl Ui {
         let (used, room, next) = (ui.min_rect(), ui.max_rect(), ui.cursor());
         self.places = Places { used: area(used), room: area(room), next: area(next), ..self.places };
         let now = self.egui.next_auto_id();
-        self.next_id = (0..100_000).map(|n| self.next_id.wrapping_add(n)).find(|n| Id::new(*n) == now).expect("more controls than that");
+        self.next_id = (0..100_000).map(|n| self.next_id.wrapping_add(n)).find(|n| Id::new(*n) == now.into()).expect("more controls than that");
         out.unwrap()
     }
 }

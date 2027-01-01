@@ -69,7 +69,8 @@ mod tests {
     use crate::c_text::Texts;
     use crate::theme::*;
     use crate::ui_player::{button, icon_button};
-    use egui::{pos2, vec2, Align2, Color32, Sense, Vec2};
+    use egui::{pos2, vec2, Align2, Color32, Vec2};
+    use crate::gui::{Sense};
     use rand::rngs::StdRng;
     use rand::Rng;
 

@@ -355,13 +355,14 @@ mod tests {
     use crate::c_text::Texts;
     use crate::theme::{bold, caps, gy, hex, BLUE, BTN, HEADER};
     use crate::ui_feel::{face, hl, hover_fill};
-    use egui::{self, Align2, Pos2, Sense, Stroke};
+    use egui::{self, Align2, Pos2, Stroke};
+    use crate::gui::{Sense};
     use crate::gui::{Event, Modifiers, PointerButton, RawInput, ViewportInfo};
     use crate::context::Context;
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 
-    fn arial_b(height: f32) -> egui::FontId {
+    fn arial_b(height: f32) -> crate::gui::FontId {
         caps(height / 1.1172)
     }
 

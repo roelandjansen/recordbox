@@ -138,7 +138,7 @@ impl Response {
             id: self.id,
             rect: self.rect.union(other.rect),
             interact_rect: self.interact_rect.union(other.interact_rect),
-            sense: self.sense.union(other.sense),
+            sense: self.sense | other.sense,
             now: Now {
                 enabled: a.enabled || b.enabled,
                 inside: a.inside || b.inside,
@@ -193,8 +193,8 @@ impl Now {
             inside: r.contains_pointer(),
             hovered: r.hovered(),
             held: r.is_pointer_button_down_on(),
-            left: r.clicked_by(egui::PointerButton::Primary),
-            right: r.clicked_by(egui::PointerButton::Secondary),
+            left: r.clicked_by(crate::gui::PointerButton::Primary.into()),
+            right: r.clicked_by(crate::gui::PointerButton::Secondary.into()),
             twice: r.double_clicked(),
             thrice: r.triple_clicked(),
             key: r.flags.contains(egui::response::Flags::FAKE_PRIMARY_CLICKED),
@@ -209,6 +209,6 @@ impl Now {
 #[cfg(test)]
 impl From<egui::Response> for Response {
     fn from(r: egui::Response) -> Response {
-        Response { ctx: Context::of(&r.ctx), layer_id: r.layer_id, id: r.id, rect: r.rect, interact_rect: r.interact_rect, sense: r.sense, now: Now::of(&r), at: r.interact_pointer_pos, egui: r }
+        Response { ctx: Context::of(&r.ctx), layer_id: r.layer_id.into(), id: r.id.into(), rect: r.rect, interact_rect: r.interact_rect, sense: r.sense.into(), now: Now::of(&r), at: r.interact_pointer_pos, egui: r }
     }
 }

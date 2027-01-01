@@ -267,7 +267,8 @@ mod tests {
     use crate::ui_feel::{hl, hl_if};
     use crate::ui_perf_layouts::arial_b;
     use crate::ui_player::{lighten, press_fired};
-    use egui::{pos2, Align2, Sense, Stroke};
+    use egui::{pos2, Align2, Stroke};
+    use crate::gui::{Sense};
     use rand::rngs::StdRng;
     use rand::Rng;
 

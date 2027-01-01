@@ -191,7 +191,8 @@ mod tests {
     use crate::c_text::Texts;
     use crate::theme::*;
     use crate::ui_player::{button, lighten, seg_button};
-    use egui::{Align2, Color32, Painter, Pos2, Sense};
+    use egui::{Align2, Color32, Painter, Pos2};
+    use crate::gui::{Sense};
     use crate::gui::{Event, Key, Modifiers, PointerButton, RawInput, ViewportInfo};
     use crate::context::Context;
     use crate::response::Response;
@@ -344,7 +345,7 @@ mod tests {
                             crate::ui::bare_panel(ctx, |ui| {
                                 done = if i == 0 {
                                     let clicked = old(&now, ui, r);
-                                    let held = |id: &str| ui.ctx().read_response(ui.id().with(id)).is_some_and(|r| r.is_pointer_button_down_on());
+                                    let held = |id: &str| ui.ctx().read_response(ui.id().with(id).into()).is_some_and(|r| r.is_pointer_button_down_on());
                                     (clicked, held("bendl") as u32 + 2 * held("bendr") as u32)
                                 } else {
                                     let (clicked, controls) = now.show(ui, r);

@@ -113,7 +113,8 @@ pub(crate) fn column_row(ui: &mut Ui, name: &str, sign: TreeIcon, count: Option<
 mod tests {
     use super::*;
     use crate::c_deck_side::tests::compare_in;
-    use egui::{Rect, UiBuilder, Vec2};
+    use egui::{Rect, Vec2};
+    use crate::gui::{UiBuilder};
     use rand::rngs::StdRng;
     use rand::Rng;
     use TreeIcon::*;

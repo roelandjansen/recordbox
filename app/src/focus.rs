@@ -132,20 +132,20 @@ pub fn has(ctx: &Context, id: Id) -> bool {
 pub fn ask(ctx: &Context, id: Id) {
     with(ctx, |f| f.ask(id));
     #[cfg(test)]
-    ctx.memory_mut(|m| m.request_focus(id));
+    ctx.memory_mut(|m| m.request_focus(id.into()));
 }
 
 pub fn leave(ctx: &Context, id: Id) {
     with(ctx, |f| f.leave(id));
     #[cfg(test)]
-    ctx.memory_mut(|m| m.surrender_focus(id));
+    ctx.memory_mut(|m| m.surrender_focus(id.into()));
 }
 
 /// The control wants these keys (SIDEWAYS, UPRIGHT) itself while it has the keyboard, so that they do not go to another.
 pub fn keep(ctx: &Context, id: Id, keys: u32) {
     with(ctx, |f| f.keep(id, keys));
     #[cfg(test)]
-    ctx.memory_mut(|m| m.set_focus_lock_filter(id, egui::EventFilter { tab: false, escape: false, horizontal_arrows: keys & SIDEWAYS != 0, vertical_arrows: keys & UPRIGHT != 0 }));
+    ctx.memory_mut(|m| m.set_focus_lock_filter(id.into(), egui::EventFilter { tab: false, escape: false, horizontal_arrows: keys & SIDEWAYS != 0, vertical_arrows: keys & UPRIGHT != 0 }));
 }
 
 /// Until the next picture, the Tab and arrow keys stay in this layer and those in front of it.
@@ -191,7 +191,7 @@ impl Keys for Response {
 /// For comparisons with egui: what egui says, or else C.
 #[cfg(test)]
 pub fn either(ctx: &Context, own: bool) -> Option<Id> {
-    if own { now(ctx) } else { ctx.memory(|m| m.focused()) }
+    if own { now(ctx) } else { ctx.memory(|m| m.focused()).map(Into::into) }
 }
 
 /// Like `either`: whether this one has the keyboard, and whether it just lost it.
@@ -203,7 +203,8 @@ pub fn both(r: &Response, own: bool) -> (bool, bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use egui::{pos2, vec2, Sense};
+    use egui::{pos2, vec2};
+    use crate::gui::{Sense};
     use crate::gui::{Modifiers};
     use rand::{rngs::StdRng, Rng, SeedableRng};
 
@@ -253,20 +254,20 @@ mod tests {
                 let was = own.now();
                 own.begin(&list);
                 let _ = ctx.run(input, |ctx| {
-                    let ui = crate::ui::Ui::new(ctx.clone(), Id::new("all"), egui::UiBuilder::new());
+                    let ui = crate::ui::Ui::new(ctx.clone(), Id::new("all"), crate::gui::UiBuilder::new());
                     for k in 0..n {
                         if k == when {
                             if let Some(a) = asks {
-                                ctx.memory_mut(|m| m.request_focus(id(a)));
+                                ctx.memory_mut(|m| m.request_focus(id(a).into()));
                                 own.ask(id(a));
                             }
                             if let Some(l) = leaves {
-                                ctx.memory_mut(|m| m.surrender_focus(id(l)));
+                                ctx.memory_mut(|m| m.surrender_focus(id(l).into()));
                                 own.leave(id(l));
                             }
                             if let Some((c, keep)) = keeps {
                                 let filter = egui::EventFilter { tab: keep & 1 != 0, horizontal_arrows: keep & SIDEWAYS != 0, vertical_arrows: keep & UPRIGHT != 0, escape: keep & 8 != 0 };
-                                ctx.memory_mut(|m| m.set_focus_lock_filter(id(c), filter));
+                                ctx.memory_mut(|m| m.set_focus_lock_filter(id(c).into(), filter));
                                 own.keep(id(c), keep);
                             }
                         }
@@ -280,7 +281,7 @@ mod tests {
                     }
                 });
                 own.end();
-                let egui = ctx.memory(|m| m.focused());
+                let egui = ctx.memory(|m| m.focused()).map(Id::from);
                 assert_eq!(egui, own.now(), "seed {seed}, step {step}, {list:?}");
                 if own.now() != was {
                     events.iter().for_each(|e| moves[e.0] += 1);

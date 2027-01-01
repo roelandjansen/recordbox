@@ -118,7 +118,7 @@ fn panel(from: &Response, menu: &Shared, level: u32, id: Id, add: impl FnOnce(&m
 
     let (layer, at) = (LayerId::new(Order::Foreground, id.with("__menu")), pos2(p.area.x0, p.area.y0));
     DRAWING.with_borrow_mut(|d| d.push(Drawing { menu: menu.clone(), level, layer, opening: 0, chosen: false }));
-    let place = crate::c_layers::Layer::new(layer.id, layer.order, crate::gui::UiKind::Menu).at(at).width(ctx.own_style().spacing.menu_width).no_clicks();
+    let place = crate::c_layers::Layer::new(layer.id, layer.order).at(at).width(ctx.own_style().spacing.menu_width).no_clicks();
     let mut measured = false;
     let out = place.show(ctx, |ui| {
         measured = !ui.is_sizing_pass();
@@ -398,7 +398,7 @@ pub(crate) mod tests {
                 }
             }
         });
-        Place::new(Id::new("pane")).order(Order::Middle).anchor(Align2::RIGHT_BOTTOM, vec2(-30.0, -60.0)).show(ctx, |ui| Ui::within(ui, |ui| {
+        Place::new(Id::new("pane").into()).order(Order::Middle.into()).anchor(Align2::RIGHT_BOTTOM, vec2(-30.0, -60.0)).show(ctx, |ui| Ui::within(ui, |ui| {
             if old {
                 ui.egui(|ui| ui.menu_button("More", |ui| Ui::within(ui, |ui| show(ui, &menus[5], old, &mut seen))));
             } else {

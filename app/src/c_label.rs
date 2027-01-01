@@ -140,7 +140,8 @@ pub fn cut(ui: &mut Ui, text: &str, font: FontId, color: Color32) -> Response {
 mod tests {
     use super::*;
     use crate::ui::Old;
-    use egui::{self, pos2, vec2, Id, LayerId, Order, Rect, RichText};
+    use egui::{self, pos2, vec2, Rect, RichText};
+    use crate::gui::{Id, LayerId, Order};
     use crate::gui::{Event, ViewportInfo};
     use crate::context::Context;
     use rand::rngs::StdRng;
@@ -180,7 +181,7 @@ mod tests {
                     };
                     seen.clear();
                     let out = both[i].run(input, |ctx| {
-                        egui::Area::new(Id::new("a")).fixed_pos(pos2(20.0, 20.0)).fade_in(false).show(ctx, |ui| {
+                        egui::Area::new(Id::new("a").into()).fixed_pos(pos2(20.0, 20.0)).fade_in(false).show(ctx, |ui| {
                             Ui::within(ui, |ui| {
                             ui.set_max_width(width);
                             if dialog {
@@ -194,14 +195,14 @@ mod tests {
                             }
                             let one = |ui: &mut Ui, n: usize| {
                                 let (s, size, family, color, strong, wrap) = all[n];
-                                let font = family.map(|f| FontId::new(13.0, egui::FontFamily::Name(f.into())));
+                                let font = family.map(|f| FontId::new(13.0, crate::gui::FontFamily::Name(f.into())));
                                 if i == 1 {
                                     let l = Label { font, size, color: color.then_some(own), strong, wrap, ..Label::new(s) };
                                     return ui.add(l);
                                 }
                                 let mut t = RichText::new(s);
                                 if let Some(f) = font {
-                                    t = t.font(f);
+                                    t = t.font(f.into());
                                 }
                                 if let Some(size) = size {
                                     t = t.size(size);
@@ -220,7 +221,7 @@ mod tests {
                                 0 => each(ui),
                                 1 => ui.horizontal(each).inner,
                                 2 => ui.vertical_centered(each).inner,
-                                3 => ui.with_layout(egui::Layout::top_down(egui::Align::Max), each).inner,
+                                3 => ui.with_layout(crate::gui::Layout::top_down(egui::Align::Max), each).inner,
                                 4 => ui.horizontal_top(each).inner,
                                 5 => (0..4).map(|n| ui.add_sized([300.0, 22.0], |ui: &mut Ui| one(ui, n))).collect(),
                                 _ => ui.egui(|ui| egui::Grid::new("g").show(ui, |ui| {
@@ -293,7 +294,7 @@ mod tests {
                             let mut one = |ui: &mut Ui, s: &str| {
                                 let r = if i == 0 { ui.add(Old(egui::Label::new(RichText::new(s).size(size)).truncate())) } else { cut(ui, s, FontId::proportional(size), Color32::WHITE) };
                                 let tip = LayerId::new(Order::Tooltip, r.id.with(0usize));
-                                places.push((r.rect, if i == 0 { ctx.memory(|m| m.areas().is_visible(&tip)) } else { crate::c_layers::shows(ctx, tip.id) }));
+                                places.push((r.rect, if i == 0 { ctx.memory(|m| m.areas().is_visible(&tip.into())) } else { crate::c_layers::shows(ctx, tip.id) }));
                             };
                             if grid {
                                 ui.egui(|ui| egui::Grid::new("g").num_columns(1).show(ui, |ui| {
@@ -307,9 +308,9 @@ mod tests {
                             }
                         };
                         if i == 0 {
-                            egui::Area::new(Id::new("a")).fixed_pos(pos2(20.0, 20.0)).fade_in(false).show(ctx, |ui| Ui::within(ui, all));
+                            egui::Area::new(Id::new("a").into()).fixed_pos(pos2(20.0, 20.0)).fade_in(false).show(ctx, |ui| Ui::within(ui, all));
                         } else {
-                            crate::c_layers::Layer::new(Id::new("a"), Order::Middle, egui::UiKind::GenericArea).at(pos2(20.0, 20.0)).show(ctx, all);
+                            crate::c_layers::Layer::new(Id::new("a"), Order::Middle).at(pos2(20.0, 20.0)).show(ctx, all);
                         }
                     });
                 }

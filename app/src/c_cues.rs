@@ -227,7 +227,8 @@ mod tests {
     use crate::c_text::Texts;
     use crate::theme::*;
     use crate::ui_player::{seg_button, tri_up};
-    use egui::{self, vec2, Align2, Pos2, Sense};
+    use egui::{self, vec2, Align2, Pos2};
+    use crate::gui::{Sense};
     use crate::gui::{Event, Key, Modifiers, PointerButton, RawInput, ViewportInfo};
     use crate::context::Context;
     use rand::rngs::StdRng;

@@ -148,7 +148,8 @@ mod tests {
     use crate::c_text::Texts;
     use crate::theme::*;
     use crate::ui_player::{seg_button, sx};
-    use egui::{self, pos2, vec2, Align2, Color32, FontId, Pos2, Sense, Stroke};
+    use egui::{self, pos2, vec2, Align2, Color32, Pos2, Stroke};
+    use crate::gui::{FontId, Sense};
     use crate::gui::{Event, Key, Modifiers, PointerButton, RawInput, ViewportInfo};
     use crate::context::Context;
     use rand::rngs::StdRng;

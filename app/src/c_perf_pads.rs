@@ -219,14 +219,15 @@ pub(crate) mod tests {
     use crate::theme::*;
     use crate::ui_feel::{hl, hl_if, press_if};
     use crate::ui_player::press_fired;
-    use egui::{self, pos2, vec2, Align2, FontId, Painter, Sense, Stroke, Vec2};
+    use egui::{self, pos2, vec2, Align2, Painter, Stroke, Vec2};
+    use crate::gui::{FontId, Sense};
     use rand::rngs::StdRng;
     use rand::Rng;
 
     pub(crate) const BAR: f32 = 5.0;
 
     pub(crate) fn arial(size: f32) -> FontId {
-        FontId::new(size * 0.87, egui::FontFamily::Name("arial".into()))
+        FontId::new(size * 0.87, crate::gui::FontFamily::Name("arial".into()))
     }
 
     pub(crate) fn blend(a: Color32, b: Color32, t: f32) -> Color32 {
@@ -290,12 +291,12 @@ pub(crate) mod tests {
         (view, (*frac * over).round())
     }
 
-    pub(crate) fn old_body(ui: &mut Ui, p: &Painter, r: Rect, clip: Rect, id: egui::Id, radius: f32, enabled: bool, lit: bool) -> crate::response::Response {
+    pub(crate) fn old_body(ui: &mut Ui, p: &Painter, r: Rect, clip: Rect, id: crate::gui::Id, radius: f32, enabled: bool, lit: bool) -> crate::response::Response {
         old_body_of(ui, p, r, clip, id, radius, enabled, lit, BG1.c())
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn old_body_of(ui: &mut Ui, p: &Painter, r: Rect, clip: Rect, id: egui::Id, radius: f32, enabled: bool, lit: bool, face: Color32) -> crate::response::Response {
+    pub(crate) fn old_body_of(ui: &mut Ui, p: &Painter, r: Rect, clip: Rect, id: crate::gui::Id, radius: f32, enabled: bool, lit: bool, face: Color32) -> crate::response::Response {
         let resp = crate::c_react::at(ui, r.intersect(clip), id, Sense::click());
         let mut fill = hl_if(&resp, enabled, face, blend(face, Color32::WHITE, 0.1));
         let dn = press_if(&resp, enabled);

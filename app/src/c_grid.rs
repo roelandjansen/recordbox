@@ -163,7 +163,8 @@ impl Grid {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use egui::{vec2, Rect, Sense};
+    use egui::{vec2, Rect};
+    use crate::gui::{Sense};
     use rand::{Rng, SeedableRng};
 
     /// The places of the cells and of what is below, in three pictures. In the last some of the cells have other sizes.
@@ -187,9 +188,9 @@ mod tests {
                 } else {
                     ui.egui(|ui| egui::Grid::new("g").num_columns(columns).spacing(between).min_col_width(least).show(ui, |ui| for row in sizes {
                         for s in row {
-                            seen.push(ui.allocate_exact_size(size(*s), Sense::hover()).0);
+                            seen.push(ui.allocate_exact_size(size(*s), Sense::hover().into()).0);
                             seen.push(ui.available_rect_before_wrap());
-                            ui.allocate_exact_size(Vec2::ZERO, Sense::hover());
+                            ui.allocate_exact_size(Vec2::ZERO, Sense::hover().into());
                         }
                         ui.end_row();
                     }));

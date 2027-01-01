@@ -81,7 +81,7 @@ pub trait Bars {
 impl Bars for Ui {
     fn line(&mut self) -> Response {
         const ROOM: f32 = 6.0;
-        let across = !self.layout().main_dir().is_horizontal();
+        let across = self.layout().is_vertical();
         let free = if self.is_sizing_pass() { Vec2::ZERO } else { self.available_size_before_wrap() };
         let (r, resp) = c_react::row(self, if across { vec2(free.x, ROOM) } else { vec2(ROOM, free.y) }, Sense::hover());
         if self.is_rect_visible(r) {

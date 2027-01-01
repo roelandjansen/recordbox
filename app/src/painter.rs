@@ -125,7 +125,7 @@ impl Painter {
         Painter {
             scene: scene(&ctx, ctx.viewport_id()),
             #[cfg(test)]
-            egui: egui::Painter::new((*ctx).clone(), layer, clip),
+            egui: egui::Painter::new((*ctx).clone(), layer.into(), clip),
             ctx,
             layer,
             clip,
@@ -149,7 +149,7 @@ impl Painter {
     pub fn set_layer_id(&mut self, layer: LayerId) {
         self.layer = layer;
         #[cfg(test)]
-        self.egui.set_layer_id(layer);
+        self.egui.set_layer_id(layer.into());
     }
 
     /// Nothing that it draws shows outside of this.
@@ -247,14 +247,15 @@ impl std::ops::Deref for Painter {
 impl Painter {
     /// One that draws where one of egui does.
     pub fn of(p: &egui::Painter) -> Painter {
-        Painter { egui: p.clone(), ..Painter::new(Context::of(p.ctx()), p.layer_id(), p.clip_rect()) }
+        Painter { egui: p.clone(), ..Painter::new(Context::of(p.ctx()), p.layer_id().into(), p.clip_rect()) }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use egui::{pos2, vec2, Order};
+    use egui::{pos2, vec2};
+    use crate::gui::{Order};
     use crate::gui::{RawInput};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
@@ -304,7 +305,7 @@ mod tests {
                     for _ in 0..rng.gen_range(0..4) {
                         let n = rng.gen_range(0..5u32);
                         let order = if n < 3 { Order::Middle } else { Order::Foreground };
-                        crate::c_layers::Layer::new(Id::new(n), order, egui::UiKind::Popup).show(ctx, |ui| {
+                        crate::c_layers::Layer::new(Id::new(n), order).show(ctx, |ui| {
                             fill(ui.painter(), rng, 0);
                             ui.allocate_space(vec2(10.0, 10.0));
                         });

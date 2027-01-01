@@ -3,7 +3,8 @@
 use super::Row;
 use crate::c_text::Texts;
 use crate::theme::*;
-use egui::{pos2, vec2, Align2, Rect, Sense, Stroke};
+use egui::{pos2, vec2, Align2, Rect, Stroke};
+use crate::gui::{Sense};
 use crate::ui::Ui;
 
 pub fn head(ui: &Ui, r: Rect) {

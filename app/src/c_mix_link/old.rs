@@ -5,7 +5,8 @@
 use super::*;
 use crate::c_text::Texts;
 use crate::theme::*;
-use egui::{self, vec2, Align2, Painter, Sense, Shape, Stroke};
+use egui::{self, vec2, Align2, Painter, Shape, Stroke};
+use crate::gui::{Sense};
 
 const LANE_X: f32 = 100.0;
 /// rekordbox's blue of lit skin buttons (0, 125, 225).

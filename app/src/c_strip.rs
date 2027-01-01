@@ -191,7 +191,8 @@ pub(crate) mod tests {
     use crate::theme::*;
     use crate::ui_feel::{hl, hover_rect};
     use crate::ui_player::{button, icon_button, press_fired, seg_button, sx};
-    use egui::{self, pos2, vec2, Align2, FontId, Pos2, Sense, Stroke};
+    use egui::{self, pos2, vec2, Align2, Pos2, Stroke};
+    use crate::gui::{FontId, Sense};
     use crate::gui::{Event, Key, Modifiers, PointerButton, RawInput, ViewportInfo};
     use crate::context::Context;
     use crate::response::Response;

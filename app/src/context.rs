@@ -207,7 +207,7 @@ impl Default for Context {
         let all = Arc::<Inner>::default();
         // (Not the other way round as well, or neither would ever go.)
         #[cfg(test)]
-        all.egui.data_mut(|d| d.insert_temp(egui::Id::NULL, Arc::downgrade(&all)));
+        all.egui.data_mut(|d| d.insert_temp(crate::gui::Id::NULL.into(), Arc::downgrade(&all)));
         Context(all)
     }
 }
@@ -226,7 +226,7 @@ impl std::ops::Deref for Context {
 impl Context {
     /// The one that has it.
     pub fn of(egui: &egui::Context) -> Context {
-        let all = egui.data(|d| d.get_temp::<std::sync::Weak<Inner>>(egui::Id::NULL)).and_then(|w| w.upgrade());
+        let all = egui.data(|d| d.get_temp::<std::sync::Weak<Inner>>(crate::gui::Id::NULL.into())).and_then(|w| w.upgrade());
         Context(all.expect("a context of egui alone"))
     }
 
@@ -252,7 +252,7 @@ mod tests {
     use super::*;
     use crate::input::Seen as _;
     use crate::keep::Keep as _;
-    use egui::{Id};
+    use crate::gui::{Id};
     use crate::gui::{Event, ViewportInfo};
 
     fn key(key: Key) -> RawInput {

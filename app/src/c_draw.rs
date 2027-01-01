@@ -234,7 +234,7 @@ mod tests {
 
     #[test]
     fn stripes_as_before() {
-        let cells = |s: &(Vec<[f32; 3]>, Vec2), ui: &mut egui::Ui, row: usize| s.0[row].iter().for_each(|w| drop(ui.allocate_exact_size(vec2(*w, 10.0 + w / 4.0), egui::Sense::hover())));
+        let cells = |s: &(Vec<[f32; 3]>, Vec2), ui: &mut egui::Ui, row: usize| s.0[row].iter().for_each(|w| drop(ui.allocate_exact_size(vec2(*w, 10.0 + w / 4.0), crate::gui::Sense::hover().into())));
         for seed in 0..60 {
             // (egui takes the sizes of the picture before, so they stay the same here.)
             let mut rng = <rand::rngs::StdRng as rand::SeedableRng>::seed_from_u64(1000 + seed);
@@ -242,14 +242,14 @@ mod tests {
             let look = (rows, vec2(rng.gen_range(0..20) as f32, rng.gen_range(0..8) as f32));
             // (egui puts everything on 32nds of a point, but adds up before that, so the last one can differ: here all is on them.)
             use crate::c_grid::Grid;
-            let within = |ui: &mut Ui, r: Rect, show: &dyn Fn(&mut Ui)| drop(ui.allocate_new_ui(egui::UiBuilder::new().max_rect(Rect::from_min_size(r.min.round(), r.size())), |ui| show(ui)));
+            let within = |ui: &mut Ui, r: Rect, show: &dyn Fn(&mut Ui)| drop(ui.allocate_new_ui(crate::gui::UiBuilder::new().max_rect(Rect::from_min_size(r.min.round(), r.size())), |ui| show(ui)));
             compare(seed, vec2(300.0, 300.0), &[vec2(20.0, 20.0)], |_| look.clone(), |s, ui, r| within(ui, r, &|ui| {
                 ui.egui(|ui| egui::Grid::new("grid").num_columns(3).spacing(s.1).striped(true).show(ui, |ui| (0..s.0.len()).for_each(|i| {
                     cells(s, ui, i);
                     ui.end_row();
                 })));
             }), |s, ui, r| within(ui, r, &|ui| Grid::new("grid", 3, s.1).striped().show(ui, |g| (0..s.0.len()).for_each(|i| {
-                s.0[i].iter().for_each(|w| drop(g.cell(|ui| ui.allocate_exact_size(vec2(*w, 10.0 + w / 4.0), egui::Sense::hover()))));
+                s.0[i].iter().for_each(|w| drop(g.cell(|ui| ui.allocate_exact_size(vec2(*w, 10.0 + w / 4.0), crate::gui::Sense::hover()))));
                 g.end_row();
             }))));
         }

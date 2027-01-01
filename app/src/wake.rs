@@ -188,12 +188,12 @@ mod tests {
                     }
                     let at_once = all(ctx).lock().windows[&ViewportId::ROOT].at_once;
                     assert!(!known || at_once == ctx.requested_repaint_last_pass(), "seed {seed}, step {step}");
-                    let (a, b) = (on_its_way(ctx, Id::new("x"), there), ctx.animate_bool_responsive(Id::new("x"), there));
+                    let (a, b) = (on_its_way(ctx, Id::new("x"), there), ctx.animate_bool_responsive(Id::new("x").into(), there));
                     assert!((a - b).abs() < 1e-5, "seed {seed}, step {step}: {a} {b}");
                     seen[0] += at_once as usize;
                     seen[1] += (a > 0.0 && a < 1.0) as usize;
                 });
-                let (a, b) = (all(&ctx).lock().windows[&ViewportId::ROOT].wait, out.viewport_output[&egui::ViewportId::ROOT].repaint_delay);
+                let (a, b) = (all(&ctx).lock().windows[&ViewportId::ROOT].wait, out.viewport_output[&crate::gui::ViewportId::ROOT.into()].repaint_delay);
                 assert!(if b == Duration::MAX { a.is_infinite() } else { (a - b.as_secs_f64()).abs() < 1e-6 }, "seed {seed}, step {step}: {a} {b:?}");
                 seen[2] += a.is_infinite() as usize;
                 seen[3] += (a > 0.0 && a.is_finite()) as usize;

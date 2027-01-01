@@ -231,7 +231,8 @@ mod tests {
     use crate::ui_kit::Bars;
     use crate::ui_perf_layouts::{arial, arial_b};
     use crate::ui_player::tri_up;
-    use egui::{self, vec2, Align2, FontId, Painter, Sense, Stroke, TextureId};
+    use egui::{self, vec2, Align2, Painter, Stroke, TextureId};
+    use crate::gui::{FontId, Sense};
     use rand::rngs::StdRng;
     use rand::Rng;
 

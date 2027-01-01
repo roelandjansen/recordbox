@@ -8,7 +8,7 @@ use crate::c_controls::{area, Area, Point};
 use crate::c_panel::rect;
 use crate::c_react;
 use crate::keep::Keep as _;
-use crate::gui::{vec2, Align2, Id, LayerId, Order, Pos2, Rect, Sense, UiBuilder, UiKind, UiStackInfo, Vec2, ViewportId};
+use crate::gui::{vec2, Align2, Id, LayerId, Order, Pos2, Rect, Sense, UiBuilder, Vec2, ViewportId};
 use crate::context::Context;
 use crate::response::Response;
 use crate::ui::Ui;
@@ -197,7 +197,6 @@ enum At {
 pub struct Layer {
     id: Id,
     order: Order,
-    kind: UiKind,
     at: At,
     size: Vec2,
     sense: Sense,
@@ -218,10 +217,10 @@ thread_local! {
 
 impl Layer {
     /// In the upper left corner of the window, until it is told where.
-    pub fn new(id: Id, order: Order, kind: UiKind) -> Layer {
+    pub fn new(id: Id, order: Order) -> Layer {
         // (The Tab key does not stop at the ground.)
         let sense = Sense::click() - Sense::FOCUSABLE;
-        Layer { id, order, kind, at: At::Corner(Align2::LEFT_TOP, Pos2::ZERO), size: vec2(f32::NAN, f32::NAN), sense }
+        Layer { id, order, at: At::Corner(Align2::LEFT_TOP, Pos2::ZERO), size: vec2(f32::NAN, f32::NAN), sense }
     }
 
     pub fn at(self, at: Pos2) -> Self {
@@ -305,11 +304,11 @@ impl Layer {
         if place.raised {
             // (The tests compare with layers of egui.)
             #[cfg(test)]
-            ctx.memory_mut(|m| m.areas_mut().move_to_top(layer));
+            ctx.memory_mut(|m| m.areas_mut().move_to_top(layer.into()));
             ctx.again();
         }
 
-        let mut of = UiBuilder::new().ui_stack_info(UiStackInfo::new(self.kind)).layer_id(layer).max_rect(rect(place.area));
+        let mut of = UiBuilder::new().layer_id(layer).max_rect(rect(place.area));
         if place.measures {
             of = of.sizing_pass().invisible();
         }
@@ -395,7 +394,7 @@ mod tests {
     }
 
     fn egui_one(ctx: &Context, id: Id, n: usize, a: &One) -> (Rect, bool) {
-        let mut area = egui::Area::new(id).order(a.order);
+        let mut area = egui::Area::new(id.into()).order(a.order.into());
         area = match a.place {
             Where::At(corner, at) => area.pivot(corner).fixed_pos(at),
             Where::Middle(further) => area.anchor(Align2::CENTER_CENTER, further),
@@ -406,14 +405,14 @@ mod tests {
             area = area.default_width(w);
         }
         if !a.clicks {
-            area = area.sense(Sense::hover());
+            area = area.sense(Sense::hover().into());
         }
         let r = area.show(ctx, |ui| Ui::within(ui, |ui| contents(ui, n, a.size))).response;
         (r.rect, r.hovered())
     }
 
     fn own_one(ctx: &Context, id: Id, n: usize, a: &One) -> (Rect, bool) {
-        let layer = Layer::new(id, a.order, UiKind::GenericArea);
+        let layer = Layer::new(id, a.order);
         let layer = match a.place {
             Where::At(corner, at) => layer.corner_at(corner, at),
             Where::Middle(further) => layer.in_the_middle(further),
@@ -480,9 +479,9 @@ mod tests {
                             install(ctx);
                         }
                         places = all.iter().enumerate().filter(|(_, a)| a.shows).map(|(n, a)| if i == 0 { egui_one(ctx, Id::new(n), n, a) } else { own_one(ctx, Id::new(n), n, a) }).collect();
-                        top = [probe, at].map(|p| if i == 0 { ctx.layer_id_at(p) } else { under(ctx, p) });
+                        top = [probe, at].map(|p| if i == 0 { ctx.layer_id_at(p).map(Into::into) } else { under(ctx, p) });
                     });
-                    let order = if i == 0 { both[i].memory(|m| m.layer_ids().collect()) } else { super::all(&both[i]) };
+                    let order = if i == 0 { both[i].memory(|m| m.layer_ids().map(Into::into).collect()) } else { super::all(&both[i]) };
                     (places, top, order, shapes(&both[i], out.shapes, scale).0)
                 });
                 let what = format!("seed {seed}, step {step}, scale {scale}, {events:?}, {all:?}");
@@ -495,7 +494,7 @@ mod tests {
                 showed = places;
                 assert_eq!(a.2, b.2, "{what}");
                 // egui still draws them, in its own order.
-                assert_eq!(both[1].memory(|m| m.layer_ids().collect::<Vec<_>>()), b.2, "{what}");
+                assert_eq!(both[1].memory(|m| m.layer_ids().map(LayerId::from).collect::<Vec<_>>()), b.2, "{what}");
                 assert_eq!(a.3, b.3, "{what}");
                 moved += a.0.iter().filter(|r| r.1).count() * down as usize;
                 swaps += (before != a.2) as usize;

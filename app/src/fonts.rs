@@ -70,9 +70,9 @@ pub fn for_egui(families: &Families) -> egui::FontDefinitions {
             data.tweak.scale = f.scale;
             all.font_data.insert(name, Arc::new(data));
         }
-        all.families.insert(family.clone(), names.collect());
+        all.families.insert(family.clone().into(), names.collect());
     }
-    let regular = all.families[&Proportional].clone();
-    all.families.insert(FontFamily::Monospace, regular);
+    let regular = all.families[&Proportional.into()].clone();
+    all.families.insert(FontFamily::Monospace.into(), regular);
     all
 }

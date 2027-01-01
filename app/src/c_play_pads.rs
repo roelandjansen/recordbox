@@ -310,7 +310,8 @@ mod tests {
     use crate::theme::*;
     use crate::ui_feel::{hl, hl_if};
     use crate::ui_player::{lighten, press_fired};
-    use egui::{self, pos2, vec2, Align2, FontId, Sense, Stroke, Vec2};
+    use egui::{self, pos2, vec2, Align2, Stroke, Vec2};
+    use crate::gui::{FontId, Sense};
     use rand::rngs::StdRng;
     use rand::Rng;
 

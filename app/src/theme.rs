@@ -221,8 +221,8 @@ pub fn hotcue_color(i: u8) -> Color32 {
 
 #[cfg(test)]
 /// Caps-label font (Arial Bold) at `size` pt.
-pub fn caps(size: f32) -> egui::FontId {
-    egui::FontId::new(size, egui::FontFamily::Name("caps".into()))
+pub fn caps(size: f32) -> crate::gui::FontId {
+    crate::gui::FontId::new(size, crate::gui::FontFamily::Name("caps".into()))
 }
 
 /// Bold system font at `size` pt.

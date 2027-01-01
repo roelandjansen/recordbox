@@ -95,7 +95,8 @@ mod tests {
     use crate::ui_perf::knob;
     use crate::ui_perf_layouts::arial_b;
     use crate::ui_player::lighten;
-    use egui::{self, vec2, Align2, Sense, Stroke, Vec2};
+    use egui::{self, vec2, Align2, Stroke, Vec2};
+    use crate::gui::{Sense};
     use rand::rngs::StdRng;
     use rand::Rng;
 

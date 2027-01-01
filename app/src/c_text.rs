@@ -648,7 +648,7 @@ mod tests {
                             r
                         });
                         let before = screen.draw(scale, &|ui| {
-                            let mut job = egui::text::LayoutJob::simple(s.into(), font.clone(), c, if wrap > 0.0 { wrap } else { f32::INFINITY });
+                            let mut job = egui::text::LayoutJob::simple(s.into(), font.clone().into(), c, if wrap > 0.0 { wrap } else { f32::INFINITY });
                             job.sections.iter_mut().for_each(|s| s.format.extra_letter_spacing = spacing);
                             let g = ui.painter().layout_job(job);
                             let r = anchor.anchor_size(at, g.size());
@@ -695,7 +695,7 @@ mod tests {
                                 Rect::from_min_size(at, l.size())
                             });
                             let before = screen.draw(scale, &|ui| {
-                                let mut job = egui::text::LayoutJob::simple(s.into(), font.clone(), c, room);
+                                let mut job = egui::text::LayoutJob::simple(s.into(), font.clone().into(), c, room);
                                 job.wrap.max_rows = 1;
                                 job.wrap.break_anywhere = true;
                                 let g = ui.painter().layout_job(job);

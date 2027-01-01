@@ -2,7 +2,8 @@
 
 use super::Scroll;
 use crate::theme::*;
-use egui::{pos2, vec2, Rect, Sense};
+use egui::{pos2, vec2, Rect};
+use crate::gui::{Sense};
 use crate::ui::Ui;
 
 pub fn show(s: &Scroll, ui: &mut Ui, r: Rect) {

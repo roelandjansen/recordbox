@@ -169,7 +169,7 @@ pub fn color_picker(app: &mut App, ctx: &crate::context::Context) {
     let Some((id, pos, opened)) = app.ext.color_pick else { return };
     let now = ctx.seen(|i| i.time);
     let mut chosen: Option<u8> = None;
-    let area = crate::c_layers::Layer::new(crate::gui::Id::new("color_pick"), crate::gui::Order::Foreground, crate::gui::UiKind::GenericArea).at(pos).show(ctx, |ui| {
+    let area = crate::c_layers::Layer::new(crate::gui::Id::new("color_pick"), crate::gui::Order::Foreground).at(pos).show(ctx, |ui| {
         let style = ui.style().clone();
         crate::c_dialog::sheet(ui, &style, |ui| {
             ui.spacing_mut().item_spacing = vec2(0.0, 1.0);

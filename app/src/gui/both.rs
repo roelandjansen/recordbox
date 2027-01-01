@@ -28,13 +28,13 @@ impl From<Modifiers> for egui::Modifiers {
 
 impl From<egui::ViewportId> for ViewportId {
     fn from(v: egui::ViewportId) -> ViewportId {
-        ViewportId(v.0)
+        ViewportId(v.0.into())
     }
 }
 
 impl From<ViewportId> for egui::ViewportId {
     fn from(v: ViewportId) -> egui::ViewportId {
-        egui::ViewportId(v.0)
+        egui::ViewportId(v.0.into())
     }
 }
 
@@ -109,5 +109,131 @@ impl From<RawInput> for egui::RawInput {
             focused: i.focused,
             ..Default::default()
         }
+    }
+}
+
+impl From<egui::Id> for Id {
+    fn from(id: egui::Id) -> Id {
+        Id::of_number(id.value())
+    }
+}
+
+impl From<Id> for egui::Id {
+    fn from(id: Id) -> egui::Id {
+        // SAFETY: it is nothing but such a number, but egui has no way to make one of it. (The compiler checks the size.)
+        unsafe { std::mem::transmute::<Id, egui::Id>(id) }
+    }
+}
+
+impl From<Order> for egui::Order {
+    fn from(o: Order) -> egui::Order {
+        [egui::Order::Background, egui::Order::Middle, egui::Order::Foreground, egui::Order::Tooltip][o as usize]
+    }
+}
+
+impl From<egui::Order> for Order {
+    fn from(o: egui::Order) -> Order {
+        [Order::Background, Order::Middle, Order::Foreground, Order::Tooltip][o as usize]
+    }
+}
+
+impl From<LayerId> for egui::LayerId {
+    fn from(l: LayerId) -> egui::LayerId {
+        egui::LayerId::new(l.order.into(), l.id.into())
+    }
+}
+
+impl From<egui::LayerId> for LayerId {
+    fn from(l: egui::LayerId) -> LayerId {
+        LayerId::new(l.order.into(), l.id.into())
+    }
+}
+
+impl From<Sense> for egui::Sense {
+    fn from(s: Sense) -> egui::Sense {
+        let (mut to, all) = (egui::Sense::hover(), [(s.senses_click(), egui::Sense::CLICK), (s.senses_drag(), egui::Sense::DRAG), (s.is_focusable(), egui::Sense::FOCUSABLE)]);
+        all.iter().filter(|a| a.0).for_each(|a| to |= a.1);
+        to
+    }
+}
+
+impl From<egui::Sense> for Sense {
+    fn from(s: egui::Sense) -> Sense {
+        let all = [(s.senses_click(), Sense::click() - Sense::FOCUSABLE), (s.senses_drag(), Sense::drag() - Sense::FOCUSABLE), (s.is_focusable(), Sense::FOCUSABLE)];
+        all.iter().filter(|a| a.0).fold(Sense::hover(), |to, a| to | a.1)
+    }
+}
+
+impl From<Layout> for egui::Layout {
+    fn from(l: Layout) -> egui::Layout {
+        let (main_dir, main_align) = (if l.is_horizontal() { egui::Direction::LeftToRight } else { egui::Direction::TopDown }, Align::Center);
+        egui::Layout { main_dir, main_wrap: l.main_wrap, main_align, main_justify: l.main_justify, cross_align: l.cross_align, cross_justify: l.cross_justify }
+    }
+}
+
+impl From<egui::Layout> for Layout {
+    fn from(l: egui::Layout) -> Layout {
+        let main_dir = if l.is_horizontal() { Direction::LeftToRight } else { Direction::TopDown };
+        Layout { main_dir, main_wrap: l.main_wrap, main_justify: l.main_justify, cross_align: l.cross_align, cross_justify: l.cross_justify }
+    }
+}
+
+impl From<UiBuilder> for egui::UiBuilder {
+    fn from(b: UiBuilder) -> egui::UiBuilder {
+        let mut to = egui::UiBuilder::new();
+        to.id_salt = b.id_salt.map(Into::into);
+        (to.layer_id, to.max_rect, to.layout) = (b.layer_id.map(Into::into), b.max_rect, b.layout.map(Into::into));
+        (to.disabled, to.invisible, to.sizing_pass) = (b.disabled, b.invisible, b.sizing_pass);
+        to
+    }
+}
+
+impl From<FontFamily> for egui::FontFamily {
+    fn from(f: FontFamily) -> egui::FontFamily {
+        match f {
+            FontFamily::Proportional => egui::FontFamily::Proportional,
+            FontFamily::Monospace => egui::FontFamily::Monospace,
+            FontFamily::Name(n) => egui::FontFamily::Name(n),
+        }
+    }
+}
+
+impl From<egui::FontFamily> for FontFamily {
+    fn from(f: egui::FontFamily) -> FontFamily {
+        match f {
+            egui::FontFamily::Proportional => FontFamily::Proportional,
+            egui::FontFamily::Monospace => FontFamily::Monospace,
+            egui::FontFamily::Name(n) => FontFamily::Name(n),
+        }
+    }
+}
+
+impl From<FontId> for egui::FontId {
+    fn from(f: FontId) -> egui::FontId {
+        egui::FontId::new(f.size, f.family.into())
+    }
+}
+
+impl From<egui::FontId> for FontId {
+    fn from(f: egui::FontId) -> FontId {
+        FontId::new(f.size, f.family.into())
+    }
+}
+
+impl From<TextWrapMode> for egui::TextWrapMode {
+    fn from(w: TextWrapMode) -> egui::TextWrapMode {
+        [egui::TextWrapMode::Wrap, egui::TextWrapMode::Extend, egui::TextWrapMode::Truncate][w as usize]
+    }
+}
+
+impl From<egui::TextWrapMode> for TextWrapMode {
+    fn from(w: egui::TextWrapMode) -> TextWrapMode {
+        [TextWrapMode::Wrap, TextWrapMode::Extend, TextWrapMode::Truncate][w as usize]
+    }
+}
+
+impl From<AboveOrBelow> for egui::AboveOrBelow {
+    fn from(a: AboveOrBelow) -> egui::AboveOrBelow {
+        if a == AboveOrBelow::Above { egui::AboveOrBelow::Above } else { egui::AboveOrBelow::Below }
     }
 }
