@@ -2895,7 +2895,14 @@ impl App {
     /// into the "rekordbox" folder, which is rebuilt on every sync.
     pub fn apply_rekordbox(&mut self, lib: crate::rbimport::RbLibrary) {
         // One transaction for the whole sync (much faster, and all-or-nothing).
-        let _ = self.db.begin();
+        if let Err(e) = self.db.begin() {
+            return self.toast_err(format!("The rekordbox library could not be synced ({e}). Nothing was changed."));
+        }
+        // The first error: it undoes everything.
+        let failed = std::cell::RefCell::new(None::<String>);
+        let note = |e: anyhow::Error| {
+            failed.borrow_mut().get_or_insert(e.to_string());
+        };
         let mut seen: HashMap<String, String> = self.db.setting("rb_sync_fingerprints").and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
         let first = seen.is_empty();
         // A cue or My Tag edit changes the entire fingerprint. Keep the previous
@@ -2908,12 +2915,12 @@ impl App {
         for (cat, tags) in &lib.tag_categories {
             let cid = match existing.iter().find(|t| t.parent == 0 && &t.name == cat) {
                 Some(t) => t.id,
-                None => self.db.add_mytag(0, cat).unwrap_or(0),
+                None => self.db.add_mytag(0, cat).map_err(note).unwrap_or(0),
             };
             for tg in tags {
                 let tid = match existing.iter().find(|t| t.parent == cid && &t.name == tg) {
                     Some(t) => t.id,
-                    None => self.db.add_mytag(cid, tg).unwrap_or(0),
+                    None => self.db.add_mytag(cid, tg).map_err(note).unwrap_or(0),
                 };
                 tag_id.insert((cat.clone(), tg.clone()), tid);
                 rb_tag_ids.insert(tid);
@@ -2928,10 +2935,9 @@ impl App {
                 rb_anlz.insert(rt.xt.track.path.clone(), b.to_string_lossy().to_string());
             }
         }
-        self.db.set_setting("rb_anlz", &serde_json::to_string(&rb_anlz).unwrap_or_default());
+        let _ = self.db.save_setting("rb_anlz", &serde_json::to_string(&rb_anlz).unwrap_or_default()).map_err(note);
         // Tracks the user removed from Recordbox stay removed.
         let removed: HashSet<String> = self.db.setting("rb_removed_paths").and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
-        let mut failed: Option<String> = None;
         for rt in lib.tracks {
             if removed.contains(&rt.xt.track.path) {
                 continue;
@@ -2947,7 +2953,7 @@ impl App {
                 let rb = &rt.xt.track;
                 if key_analysis::backfill_spelling(&t, rb, self.keynn.stored.get(&t.id)) {
                     t.key_text = rb.key_text.clone();
-                    let _ = self.db.update_track(&t);
+                    let _ = self.db.update_track(&t).map_err(note);
                     if let Some(m) = self.track_mut(t.id) {
                         m.key_text = t.key_text.clone();
                     }
@@ -2973,7 +2979,7 @@ impl App {
                             (id, true)
                         }
                         Err(e) => {
-                            failed.get_or_insert(e.to_string());
+                            note(e);
                             continue;
                         }
                     }
@@ -3002,7 +3008,7 @@ impl App {
                     };
                     key_analysis::preserve_on_sync(&mut t, cur, old_label.as_deref());
                     if let Err(e) = self.db.update_track(&t) {
-                        failed.get_or_insert(e.to_string());
+                        note(e);
                     }
                     updated += 1;
                 }
@@ -3014,7 +3020,7 @@ impl App {
             if let Some(g) = &rt.xt.grid {
                 if crate::export::beat_grid::should_sync(my_grid.as_ref(), g, known, changed, locked) {
                     if let Err(e) = self.db.save_grid(id, g) {
-                        failed.get_or_insert(e.to_string());
+                        note(e);
                     }
                 }
             }
@@ -3022,65 +3028,25 @@ impl App {
             // them only when rekordbox has some (Recordbox's are never wiped by an empty list).
             if (fresh || my_cues.is_empty() || changed) && !(rt.xt.cues.is_empty() && !my_cues.is_empty()) {
                 if let Err(e) = self.db.replace_cues(id, &rt.xt.cues) {
-                    failed.get_or_insert(e.to_string());
+                    note(e);
                 }
             }
             // My Tags: rekordbox's are added; on a change in rekordbox, ones it removed are too.
             let mine: HashSet<i64> = rt.tags.iter().filter_map(|k| tag_id.get(k).copied()).collect();
             for t in &rb_tag_ids {
                 if mine.contains(t) {
-                    let _ = self.db.set_track_tag(id, *t, true);
+                    let _ = self.db.set_track_tag(id, *t, true).map_err(note);
                 } else if changed {
-                    let _ = self.db.set_track_tag(id, *t, false);
+                    let _ = self.db.set_track_tag(id, *t, false).map_err(note);
                 }
             }
             seen.insert(rt.rb_id.clone(), rt.fingerprint.clone());
             idmap.insert(rt.rb_id, id);
         }
-        self.db.set_setting("rb_sync_fingerprints", &serde_json::to_string(&seen).unwrap_or_default());
-        self.db.set_setting("rb_sync_key_labels", &serde_json::to_string(&imported_keys).unwrap_or_default());
-        // Playlists: rebuild the mirrored folder.
-        if let Some(old) = self.db.setting("rb_folder_id").and_then(|s| s.parse::<i64>().ok()) {
-            if self.db.playlists().map(|v| v.iter().any(|n| n.id == old)).unwrap_or(false) {
-                let _ = self.db.delete_node(old);
-            }
-        }
-        fn add_nodes(app: &mut App, parent: i64, nodes: &[crate::importer::XmlNode], idmap: &HashMap<String, i64>, tag_id: &HashMap<(String, String), i64>) {
-            for n in nodes {
-                if n.folder {
-                    let id = app.db.create_node(parent, &n.name, NodeKind::Folder, None).unwrap_or(0);
-                    add_nodes(app, id, &n.children, idmap, tag_id);
-                } else if let Some(rule) = &n.smart {
-                    // Intelligent playlist: My Tag conditions name their tag until now.
-                    let mut rule = rule.clone();
-                    let mut ok = true;
-                    for c in rule.conditions.iter_mut().filter(|c| c.field == crate::smart::Field::MyTag) {
-                        let found = c.value.strip_prefix('\u{1}').and_then(|v| v.split_once('\u{1f}')).and_then(|(cat, t)| tag_id.get(&(cat.to_string(), t.to_string())));
-                        match found {
-                            Some(id) => c.value = id.to_string(),
-                            None => ok = false,
-                        }
-                    }
-                    if ok {
-                        let _ = app.db.create_node(parent, &n.name, NodeKind::Smart, Some(&rule));
-                    }
-                } else {
-                    let id = app.db.create_node(parent, &n.name, NodeKind::Playlist, None).unwrap_or(0);
-                    let tr: Vec<i64> = n.track_keys.iter().filter_map(|k| idmap.get(k).copied()).collect();
-                    let _ = app.db.set_playlist_tracks(id, &tr);
-                }
-            }
-        }
-        if !lib.playlists.is_empty() || !lib.histories.is_empty() {
-            let root = self.db.create_node(0, "rekordbox", NodeKind::Folder, None).unwrap_or(0);
-            self.db.set_setting("rb_folder_id", &root.to_string());
-            add_nodes(self, root, &lib.playlists, &idmap, &tag_id);
-            if !lib.histories.is_empty() {
-                let h = self.db.create_node(root, "Histories", NodeKind::Folder, None).unwrap_or(0);
-                add_nodes(self, h, &lib.histories, &idmap, &tag_id);
-            }
-        }
-        if let Some(e) = failed {
+        let _ = self.db.save_setting("rb_sync_fingerprints", &serde_json::to_string(&seen).unwrap_or_default()).map_err(note);
+        let _ = self.db.save_setting("rb_sync_key_labels", &serde_json::to_string(&imported_keys).unwrap_or_default()).map_err(note);
+        let _ = crate::rbimport::mirror_lists(&self.db, &lib.playlists, &lib.histories, &idmap, &tag_id).map_err(note);
+        if let Some(e) = failed.into_inner() {
             self.db.rollback();
             self.toast_err(format!("The rekordbox library could not be synced ({e}). Nothing was changed."));
             return;

@@ -5,6 +5,7 @@
 //! copy is checked against the source so a write by a running rekordbox mid-copy is detected and
 //! retried). Only that copy is opened, read-only, and synced into Recordbox's own library.
 
+use crate::db::Db;
 use crate::db::c_rekordbox::{copy_library, Kind, Node, Rekordbox};
 use crate::importer::{XmlNode, XmlTrack};
 use crate::model::*;
@@ -261,6 +262,54 @@ fn tree(c: &Rekordbox, kind: Kind, smart: &mut dyn FnMut(&str) -> Option<crate::
     Ok(build("root", &mut inside, &mut members, smart))
 }
 
+/// Makes the folder "rekordbox" with the playlists and histories again, in the place of the one of the last sync.
+/// `idmap` gives the tracks of Recordbox, and `tag_id` its tags. The caller undoes it when it fails.
+pub fn mirror_lists(db: &Db, playlists: &[XmlNode], histories: &[XmlNode], idmap: &HashMap<String, i64>, tag_id: &HashMap<(String, String), i64>) -> Result<()> {
+    fn add(db: &Db, parent: i64, nodes: &[XmlNode], idmap: &HashMap<String, i64>, tag_id: &HashMap<(String, String), i64>) -> Result<()> {
+        for n in nodes {
+            if n.folder {
+                let id = db.create_node(parent, &n.name, NodeKind::Folder, None)?;
+                add(db, id, &n.children, idmap, tag_id)?;
+            } else if let Some(rule) = &n.smart {
+                // Intelligent playlist: My Tag conditions name their tag until now.
+                let mut rule = rule.clone();
+                let mut ok = true;
+                for c in rule.conditions.iter_mut().filter(|c| c.field == crate::smart::Field::MyTag) {
+                    let found = c.value.strip_prefix('\u{1}').and_then(|v| v.split_once('\u{1f}')).and_then(|(cat, t)| tag_id.get(&(cat.to_string(), t.to_string())));
+                    match found {
+                        Some(id) => c.value = id.to_string(),
+                        None => ok = false,
+                    }
+                }
+                if ok {
+                    db.create_node(parent, &n.name, NodeKind::Smart, Some(&rule))?;
+                }
+            } else {
+                let id = db.create_node(parent, &n.name, NodeKind::Playlist, None)?;
+                let tracks: Vec<i64> = n.track_keys.iter().filter_map(|k| idmap.get(k).copied()).collect();
+                db.set_playlist_tracks(id, &tracks)?;
+            }
+        }
+        Ok(())
+    }
+    if let Some(old) = db.setting("rb_folder_id").and_then(|s| s.parse::<i64>().ok()) {
+        if db.playlists()?.iter().any(|n| n.id == old) {
+            db.delete_node(old)?;
+        }
+    }
+    if playlists.is_empty() && histories.is_empty() {
+        return Ok(());
+    }
+    let root = db.create_node(0, "rekordbox", NodeKind::Folder, None)?;
+    db.save_setting("rb_folder_id", &root.to_string())?;
+    add(db, root, playlists, idmap, tag_id)?;
+    if !histories.is_empty() {
+        let h = db.create_node(root, "Histories", NodeKind::Folder, None)?;
+        add(db, h, histories, idmap, tag_id)?;
+    }
+    Ok(())
+}
+
 /// Snapshot the installed rekordbox library into `dest_dir` and read it.
 pub fn load_installed(dest_dir: &Path) -> Result<Option<RbLibrary>> {
     let Some(src) = library_dir() else { return Ok(None) };
@@ -319,6 +368,53 @@ mod tests {
             }
         }
         let _ = std::fs::remove_dir_all(&dest);
+    }
+}
+
+#[cfg(test)]
+mod mirror_tests {
+    use super::*;
+
+    #[test]
+    fn mirrors_the_lists_of_rekordbox() {
+        let db = Db::open(Path::new(":memory:")).unwrap();
+        let track = db.insert_track(&Track { path: "/a.mp3".into(), ..Default::default() }).unwrap();
+        let tag = db.add_mytag(0, "Mood").and_then(|c| db.add_mytag(c, "Dark")).unwrap();
+        let idmap = HashMap::from([("30".to_string(), track)]);
+        let tags = HashMap::from([(("Mood".to_string(), "Dark".to_string()), tag)]);
+        let node = |name: &str, folder, children, keys: &[&str], smart| XmlNode { name: name.into(), folder, children, track_keys: keys.iter().map(|k| k.to_string()).collect(), by_location: false, smart };
+        let rule = |t: &str| {
+            let xml = r#"<NODE Id="1" LogicalOperator="1" AutomaticUpdate="1"><CONDITION PropertyName="myTag" Operator="8" ValueUnit="" ValueLeft="9" ValueRight=""/></NODE>"#;
+            translate_smartlist(xml, &HashMap::from([("9".to_string(), ("Mood".to_string(), t.to_string()))]), &HashMap::new())
+        };
+        // (The same track can be in a playlist twice; what was not imported is left out.)
+        let lists = [node("F", true, vec![node("P", false, vec![], &["30", "31", "30"], None)], &[], None), node("S", false, vec![], &[], rule("Dark")), node("T", false, vec![], &[], rule("other"))];
+        let days = [node("2026", false, vec![], &["30"], None)];
+        let own = db.create_node(0, "Mine", NodeKind::Folder, None).unwrap();
+        let show = || {
+            let all = db.playlists().unwrap();
+            let name = |id| all.iter().find(|n| n.id == id).map_or("", |n| n.name.as_str());
+            let mut v: Vec<_> = all.iter().map(|n| format!("{}/{} {} {}", name(n.parent), n.name, db.playlist_tracks(n.id).unwrap().len(), n.smart.as_ref().map_or("", |r| r.conditions[0].value.as_str()))).collect();
+            v.sort();
+            v
+        };
+        let want = vec!["/Mine 0 ".to_string(), "/rekordbox 0 ".into(), "F/P 2 ".into(), "Histories/2026 1 ".into(), "rekordbox/F 0 ".into(), "rekordbox/Histories 0 ".into(), format!("rekordbox/S 0 {tag}")];
+        // The second time it takes the place of the first.
+        for _ in 0..2 {
+            mirror_lists(&db, &lists, &days, &idmap, &tags).unwrap();
+            assert_eq!(show(), want);
+        }
+        // Each failure is told, and then nothing changes.
+        for what in ["playlists WHEN NEW.name='F'", "playlists WHEN NEW.name='Histories'", "playlist_tracks", "playlists WHEN NEW.name='S'"] {
+            db.conn.execute_batch(&format!("CREATE TRIGGER no BEFORE INSERT ON {what} BEGIN SELECT RAISE(ABORT, 'forced'); END")).unwrap();
+            let e = db.together(|| mirror_lists(&db, &lists, &days, &idmap, &tags)).unwrap_err();
+            assert!(e.to_string().contains("forced"), "{e}");
+            assert_eq!(show(), want);
+            db.conn.execute_batch("DROP TRIGGER no").unwrap();
+        }
+        mirror_lists(&db, &[], &[], &idmap, &tags).unwrap();
+        assert_eq!(show(), want[..1]);
+        assert!(own > 0);
     }
 }
 
