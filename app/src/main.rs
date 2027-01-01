@@ -86,6 +86,9 @@ mod c_track_info;
 mod c_filter;
 mod c_edit;
 mod c_wave_view;
+mod c_xml;
+#[cfg(test)]
+mod old_xml;
 mod c_tip;
 mod c_waveform;
 mod cue_tools;

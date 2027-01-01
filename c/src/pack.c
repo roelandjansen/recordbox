@@ -13,6 +13,7 @@
 
 #include "files.h"
 #include "json.h"
+#include "xml.h"
 #include "zip.h"
 
 #define MAX_DATA 16777216			// bytes of the XML, and of an analysis file
@@ -45,66 +46,6 @@ static const char *path_of(const struct buf *b)
 static bool is_space(char c)
 {
 	return c == ' ' || (c >= '\t' && c <= '\r');
-}
-
-// &#233; or &#xe9; from behind the "&#" up to the ";"; 0 when it is none.
-static uint32_t numbered(struct text t)
-{
-	const bool hex = t.len && (t.s[0] == 'x' || t.s[0] == 'X');
-	uint32_t cp = 0;
-
-	if (t.len == hex)
-		return 0;
-	for (size_t i = hex; i < t.len; i++) {
-		const char c = t.s[i];
-		uint32_t digit;
-
-		if (c >= '0' && c <= '9')
-			digit = (uint32_t)(c - '0');
-		else if (hex && (c | 0x20) >= 'a' && (c | 0x20) <= 'f')
-			digit = (uint32_t)((c | 0x20) - 'a') + 10;
-		else
-			return 0;
-		cp = cp * (hex ? 16 : 10) + digit;
-		if (cp > 0x10ffff)
-			return 0;
-	}
-	return cp >= 0xd800 && cp < 0xe000 ? 0 : cp;
-}
-
-// Puts the characters in the place of their names, as in "&amp;". The text only gets shorter.
-static struct text plain(char *s, size_t len)
-{
-	static const struct { struct text name; char c; } names[] = {
-		{ { "amp", 3 }, '&' }, { { "lt", 2 }, '<' }, { { "gt", 2 }, '>' }, { { "quot", 4 }, '"' }, { { "apos", 4 }, '\'' },
-	};
-	size_t to = 0;
-
-	for (size_t i = 0; i < len;) {
-		const char *const end = s[i] == '&' ? memchr(s + i, ';', len - i < 12 ? len - i : 12) : NULL;
-		const struct text name = { s + i + 1, end ? (size_t)(end - s) - i - 1 : 0 };
-		uint32_t cp = 0;
-
-		if (name.len > 1 && name.s[0] == '#')
-			cp = numbered((struct text){ name.s + 1, name.len - 1 });
-		for (size_t k = 0; end && k < sizeof(names) / sizeof(names[0]); k++) {
-			if (text_equal(name, names[k].name))
-				cp = (uint32_t)names[k].c;
-		}
-		if (cp) {
-			struct buf one = { 0 };
-
-			i += name.len + 2;
-			buf_add_codepoint(&one, cp);
-			if (one.len)
-				memcpy(s + to, one.data, one.len);
-			to += one.len;
-			buf_free(&one);
-		} else {
-			s[to++] = s[i++];
-		}
-	}
-	return (struct text){ s, to };
 }
 
 // What is between the "<" and the ">": its name, and then the rest.
@@ -142,7 +83,7 @@ static bool next_attribute(struct element *e, struct text *name, struct text *va
 		if (!s)
 			return false;
 		e->at = s + 1;
-		*value = plain(quote + 1, (size_t)(s - quote) - 1);
+		*value = xml_plain(quote + 1, (size_t)(s - quote) - 1, NULL);
 		return true;
 	}
 	return false;
@@ -484,27 +425,10 @@ static bool write_part(void *context, const uint8_t *data, size_t len)
 	return files_write(*(const int *)context, data, len);
 }
 
-// Opens a new file beside the one at `path`, which gets that name when it is complete.
-static int open_partial(const char *path, struct buf *partial)
-{
-	for (unsigned i = 0; i < 1000; i++) {
-		char end[32];
-		int fd;
-
-		snprintf(end, sizeof(end), ".partial%u", i);
-		if (!files_path(partial, (struct text){ path, strlen(path) }, (struct text){ end, strlen(end) }, TEXT("")))
-			return -1;
-		fd = open(path_of(partial), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0666);
-		if (fd >= 0 || errno != EEXIST)
-			return fd;
-	}
-	return -1;
-}
-
 static bool write_sample(const struct zip *z, const struct zip_entry *e, const char *path, struct buf *error)
 {
 	struct buf partial = { 0 };
-	int fd = open_partial(path, &partial);
+	int fd = files_open_partial(path, &partial);
 	bool done = false;
 	int why = errno;
 

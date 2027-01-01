@@ -6,6 +6,7 @@
 #include "backup.h"
 #include "beats.h"
 #include "change.h"
+#include "collection.h"
 #include "contents.h"
 #include "database.h"
 #include "edits.h"
@@ -68,6 +69,11 @@ const size_t recordbox_layout[] = {
 	SIZE(pack_list), AT(pack_list, attr), AT(pack_list, seq), AT(pack_list, parent),
 	SIZE(pack_member), AT(pack_member, track),
 	SIZE(pack), AT(pack, track_count), AT(pack, lists), AT(pack, list_count), AT(pack, members), AT(pack, member_count), AT(pack, folder), AT(pack, texts), AT(pack, grids), AT(pack, memory),
+	SIZE(xml_attribute), AT(xml_attribute, value),
+	SIZE(xml), AT(xml, written), AT(xml, depth), AT(xml, attributes), AT(xml, attribute_count), AT(xml, wrong), AT(xml, error), AT(xml, memory), AT(xml, list), AT(xml, names), AT(xml, at), AT(xml, rest), AT(xml, rest_end),
+	SIZE(collection_item), AT(collection_item, parent), AT(collection_item, text), AT(collection_item, first), AT(collection_item, count),
+	SIZE(collection), AT(collection, item_count), AT(collection, attributes), AT(collection, attribute_count), AT(collection, wrong), AT(collection, entries), AT(collection, xml), AT(collection, memory),
+	SIZE(collection_mark), AT(collection_mark, start), AT(collection_mark, end), AT(collection_mark, number), AT(collection_mark, loop), AT(collection_mark, colored), AT(collection_mark, color),
 	SIZE(stored_beat), AT(stored_beat, bpm), AT(stored_beat, beat),
 	SIZE(stored_grid), AT(stored_grid, part_count), AT(stored_grid, beats), AT(stored_grid, beat_count), AT(stored_grid, beats_for), AT(stored_grid, bar_start), AT(stored_grid, memory),
 	SIZE(stored_condition), AT(stored_condition, value2), AT(stored_condition, field), AT(stored_condition, test), AT(stored_condition, months),
