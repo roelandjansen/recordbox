@@ -202,7 +202,7 @@ pub fn show(app: &mut App, ui: &mut Ui, r: Rect) -> Rect {
         app.search = s;
         app.list_dirty = true;
     }
-    if app.ext.sub_focus == sub && (ui.seen(|i| i.modifiers.command && i.key_pressed(egui::Key::F)) || ui.ctx().kept(|d| d.take::<bool>(egui::Id::new("kc_search_focus"))).unwrap_or(false)) {
+    if app.ext.sub_focus == sub && (ui.seen(|i| i.pressed_with(egui::Key::F)).is_some_and(|m| m.command) || ui.ctx().kept(|d| d.take::<bool>(egui::Id::new("kc_search_focus"))).unwrap_or(false)) {
         te.ask_keys();
     }
     if !sub {
