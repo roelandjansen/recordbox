@@ -350,17 +350,17 @@ fn tracks(conn: &rusqlite::Connection) -> Vec<i64> {
 }
 
 /// Numbers that look random, and are the same each time.
-struct Dice(u64);
+pub(super) struct Dice(pub u64);
 
 impl Dice {
-    fn n(&mut self, n: i64) -> i64 {
+    pub fn n(&mut self, n: i64) -> i64 {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
         self.0 ^= self.0 << 17;
         (self.0 >> 16) as i64 % n
     }
 
-    fn word(&mut self) -> String {
+    pub fn word(&mut self) -> String {
         const WORDS: [&str; 9] = ["", "Sun", "Ünïcode ✓", "a\0b", "日本語", "it's \"quoted\"", "🎵", " ", "8A"];
         WORDS[self.n(WORDS.len() as i64) as usize].into()
     }
