@@ -255,7 +255,7 @@ impl ScrollArea {
         let mut hand = Hand { dragged: false, let_go: false, moved: moved[d], speed: 0.0, now, passed };
         let start = a.at;
         if let Some(r) = before.filter(|_| enabled && a.large) {
-            let resp = ui.interact(r, id.with("area"), Sense::drag());
+            let resp = crate::c_react::at(ui, r, id.with("area"), Sense::drag() - Sense::FOCUSABLE);
             hand.dragged = resp.dragged();
             hand.let_go = resp.drag_stopped();
             hand.speed = ui.input(|i| i.pointer.velocity())[d];
@@ -351,7 +351,7 @@ impl ScrollArea {
         let across = unsafe { area_bar_across(look, &place) };
         let r = rect(Span { from: along.from, until: along.until }, across);
         let enabled = ui.is_enabled();
-        let resp = ui.interact(r, id.with("bar_itself"), if enabled { Sense::click_and_drag() } else { Sense::hover() });
+        let resp = crate::c_react::at(ui, r, id.with("bar_itself"), if enabled { Sense::click_and_drag() - Sense::FOCUSABLE } else { Sense::hover() });
         let used = resp.hovered() || resp.dragged();
         ctx.kept(|m| m.set(used_id, used));
         match resp.interact_pointer_pos() {

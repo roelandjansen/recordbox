@@ -1169,7 +1169,7 @@ pub fn list(app: &mut App, ui: &mut Ui, dir: &str) {
             });
         }
     });
-    if !ui.ctx().wants_keyboard_input() && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+    if crate::focus::now(ui.ctx()).is_none() && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
         app.preview_stop();
     }
     app.rec.list_sel = sel;

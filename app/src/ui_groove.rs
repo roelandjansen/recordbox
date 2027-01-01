@@ -5,6 +5,7 @@
 //!
 //! The capture area on the waveform: `drawDrumCaptureAreaGL` 0x102126b20.
 
+use crate::focus::Keys as _;
 use crate::c_dialog::Dialog;
 use crate::c_draw::Draw;
 use crate::app::*;
@@ -84,10 +85,10 @@ fn dialogs(app: &mut App, ctx: &egui::Context) {
         Dialog::new("Drum Preset name").width(300.0).centered(0.0).show(ctx, |ui| {
             kit::apply_style(ui);
             let te = ui.add(TextField::new(&mut name).desired_width(280.0));
-            if !te.has_focus() && !te.lost_focus() {
-                te.request_focus();
+            if !te.has_keys() && !te.lost_keys() {
+                te.ask_keys();
             }
-            let left = te.lost_focus();
+            let left = te.lost_keys();
             let (enter, escape) = ui.input(|i| (left && i.key_pressed(egui::Key::Enter), left && i.key_pressed(egui::Key::Escape)));
             match kit::dialog_buttons(ui, &["OK", "Cancel"]) {
                 Some(0) => done = Some(true),

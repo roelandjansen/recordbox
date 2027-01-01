@@ -5,6 +5,7 @@
 //! is no capture: the timeline follows the spec's numbers and colours.
 //! Its parts are drawn by the C library (c_edit.rs), but for the waveforms themselves.
 
+use crate::focus::Keys as _;
 use crate::c_grid::{Cells, Grid};
 use crate::keep::Keep as _;
 use crate::c_dialog::Dialog;
@@ -688,10 +689,10 @@ fn palette_row(app: &mut App, ui: &mut Ui, r: Rect, id: u32, index: usize, del: 
     let name = controls.get(clip::NAME);
     if let (Some((rid, mut text)), Some(name)) = (renaming, name) {
         let resp = ui.put(name.rect, TextField::new(&mut text).font(rb(em(13.0))).margin(vec2(2.0, 0.0)));
-        if !resp.has_focus() && !resp.lost_focus() {
-            resp.request_focus();
+        if !resp.has_keys() && !resp.lost_keys() {
+            resp.ask_keys();
         }
-        let done = resp.lost_focus();
+        let done = resp.lost_keys();
         let cancelled = ui.input(|i| i.key_pressed(egui::Key::Escape));
         if done {
             if !cancelled && !text.trim().is_empty() {
@@ -744,7 +745,7 @@ fn modals(app: &mut App, ctx: &egui::Context) {
     // Everything behind a dialog is out of reach while it is up.
     egui::Area::new(egui::Id::new("edit_modal_shade")).order(egui::Order::Middle).fixed_pos(pos2(0.0, 0.0)).show(ctx, |ui| {
         let r = ctx.screen_rect();
-        ui.allocate_response(r.size(), Sense::click_and_drag());
+        crate::c_react::space(ui, r.size(), Sense::click_and_drag());
         ui.painter().fill(r, 0.0, Color32::from_black_alpha(110));
     });
     let mut keep = Some(modal);

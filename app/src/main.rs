@@ -117,6 +117,7 @@ mod fx_rev;
 mod fx_echo;
 mod fx_echo_plus;
 mod feel_selftest;
+mod focus;
 mod fonts;
 mod mfx;
 mod mfx_att;
@@ -424,8 +425,8 @@ impl Gui {
                         self.app.anchor_id = Some(t);
                     }
                     }
-                    eprintln!("delkey: focused widget {:?}", ctx.memory(|m| m.focused()));
-                    eprintln!("delkey: before: view {:?}, {} tracks, {} selected, typing {}", self.app.view, self.app.list.len(), self.app.selected.len(), ctx.wants_keyboard_input());
+                    eprintln!("delkey: focused widget {:?}", crate::focus::now(ctx));
+                    eprintln!("delkey: before: view {:?}, {} tracks, {} selected, typing {}", self.app.view, self.app.list.len(), self.app.selected.len(), crate::focus::now(ctx).is_some());
                 }
                 86 => raw.events.push(egui::Event::Key { key: egui::Key::Backspace, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() }),
                 87 => raw.events.push(egui::Event::Key { key: egui::Key::Backspace, physical_key: None, pressed: false, repeat: false, modifiers: Default::default() }),

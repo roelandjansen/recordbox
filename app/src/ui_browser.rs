@@ -1,5 +1,6 @@
 //! The browser: sidebar tree, track list, My Tag panel, devices. The row above it is in c_header.rs, the footer in c_footer.rs.
 
+use crate::focus::Keys as _;
 use crate::keep::Keep as _;
 use crate::c_label::{Label, Labels};
 use crate::c_button::{Button, Buttons};
@@ -141,7 +142,7 @@ pub fn browser(app: &mut App, ui: &mut Ui) {
     // the browser (skin subBrowse_vertical; lit: blue with a white frame).
     crate::c_draw::fold(&p, Rect::from_min_size(pos2(full.min.x + 12.0, full.min.y + 5.0), vec2(6.0, 10.0)), OFF.c());
     let wt = Rect::from_min_size(pos2(full.min.x + 50.0, full.min.y + 2.5), vec2(16.0, 16.0));
-    let wresp = ui.interact(wt, ui.id().with("sub_below_tile"), Sense::click());
+    let wresp = crate::c_react::at(ui, wt, ui.id().with("sub_below_tile"), Sense::click());
     if app.prefs.bx.sub_horizontal {
         p.fill(wt.expand(1.0), 0.0, TILE_ON);
         p.edge(wt, 1.5, 1.0, WHITE);
@@ -181,7 +182,7 @@ pub fn browser(app: &mut App, ui: &mut Ui) {
     // The divider between the tree and the track list can be dragged.
     {
         let dr = Rect::from_min_max(pos2(tree.max.x, full.min.y), pos2(tree.max.x + 5.0, full.max.y));
-        let d = ui.interact(dr, ui.id().with("tree_divider"), Sense::drag());
+        let d = crate::c_react::at(ui, dr, ui.id().with("tree_divider"), Sense::drag() - Sense::FOCUSABLE);
         if d.hovered() || d.dragged() {
             ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
         }
@@ -352,7 +353,7 @@ pub(crate) fn tree_pane(app: &mut App, ui: &mut Ui, drop: &mut Vec<(Rect, i64)>)
                 app.ext.tree_search_open = false;
                 app.ext.tree_search.clear();
             }
-            let sresp = ui.interact(st, ui.id().with("tree_search_tile"), if filter_on { Sense::click() } else { Sense::hover() });
+            let sresp = crate::c_react::at(ui, st, ui.id().with("tree_search_tile"), if filter_on { Sense::click() } else { Sense::hover() });
             if !filter_on {
             } else if app.ext.tree_search_open {
                 ui.painter().fill(st, 1.5, TILE_ON);
@@ -377,7 +378,7 @@ pub(crate) fn tree_pane(app: &mut App, ui: &mut Ui, drop: &mut Vec<(Rect, i64)>)
             for (i, name) in ["Tree View", "Column View"].iter().enumerate() {
                 let tr = Rect::from_min_max(pos2(row.min.x + 26.0 + 100.0 * i as f32, row.min.y), pos2(row.min.x + 126.0 + 100.0 * i as f32, row.min.y + 23.0));
                 let on = cv_on == (i == 1);
-                let resp = ui.interact(tr, ui.id().with(("tree_tab", i)), Sense::click());
+                let resp = crate::c_react::at(ui, tr, ui.id().with(("tree_tab", i)), Sense::click());
                 let wide = ui.painter().with_clip_rect(Rect::from_min_max(row.min, pos2(row.max.x + 12.0, row.max.y)));
                 wide.fill(tr, 0.0, if on { TILE_ON.c() } else { crate::ui_feel::hl(&resp, gy(0x323232), gy(0x3A3A3A)) });
                 wide.write(tr.center(), Align2::CENTER_CENTER, *name, rb(12.0), if on { WHITE.c() } else { DIM.c() });
@@ -472,9 +473,9 @@ fn node_rows(app: &mut App, ui: &mut Ui, parent: i64, depth: usize, drop: &mut V
                 });
                 let resp = resp.inner;
                 // Whether the field just gave up focus must be read before focus is asked for again.
-                let gave_up = resp.lost_focus();
+                let gave_up = resp.lost_keys();
                 if !gave_up {
-                    resp.request_focus();
+                    resp.ask_keys();
                 }
                 app.dialogs.rename.as_mut().unwrap().1 = name.clone();
                 if gave_up {
@@ -588,7 +589,7 @@ fn devices_tree(app: &mut App, ui: &mut Ui) {
         let mut ejected = false;
         if fs != "folder" {
             let er = Rect::from_center_size(pos2(resp.rect.max.x - 12.0, resp.rect.center().y), vec2(14.0, 14.0));
-            let eb = ui.interact(er, ui.id().with(("eject", &root)), Sense::click());
+            let eb = crate::c_react::at(ui, er, ui.id().with(("eject", &root)), Sense::click());
             crate::c_draw::eject(ui.painter(), er.center(), crate::ui_feel::hl(&eb, DIM2, WHITE));
             let eb = eb.tip("Disconnect USB Device");
             if eb.clicked() {
@@ -1080,7 +1081,7 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
             for i in range {
                 let id = app.list[i];
                 let Some(t) = app.track(id).cloned() else { continue };
-                let (rr, resp) = ui.allocate_exact_size(vec2(w, rh), Sense::click_and_drag());
+                let (rr, resp) = crate::c_react::space(ui, vec2(w, rh), Sense::click_and_drag());
                 let sel = app.selected.contains(&id);
                 // (A selected row keeps rekordbox's fixed blue and white text in Light: `ListViewer::findTextColour`.)
                 let _sel_dark = crate::theme::dark_scope(sel);

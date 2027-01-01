@@ -199,7 +199,7 @@ pub(crate) fn pads(app: &mut App, ui: &mut Ui, r: Rect, n: u8, c4: bool) {
 pub(crate) fn knob(ui: &mut Ui, c: Pos2, id: impl std::hash::Hash, value: f32, reset: f32, colour: Color32) -> Option<f32> {
     let p = ui.painter().clone();
     let r = Rect::from_center_size(c, vec2(24.0, 24.0));
-    let resp = ui.interact(r, ui.id().with(id), Sense::click_and_drag());
+    let resp = crate::c_react::at(ui, r, ui.id().with(id), Sense::click_and_drag());
     let mut out = None;
     if resp.double_clicked() {
         out = Some(reset);

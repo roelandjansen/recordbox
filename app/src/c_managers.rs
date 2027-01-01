@@ -186,7 +186,7 @@ mod tests {
     }
 
     fn old_button(ui: &Ui, r: Rect, label: &str, enabled: bool) -> bool {
-        let resp = ui.interact(r, ui.id().with(label), sense(enabled));
+        let resp = crate::c_react::at(ui, r, ui.id().with(label), sense(enabled));
         let p = ui.painter();
         p.rect_filled(r, 2.0, gy(0x141414));
         p.rect_filled(r.shrink(1.0), 1.5, face_if(&resp, enabled, gy(0x3C3C3C), gy(0x4A4A4A), gy(0x2E2E2E)));
@@ -289,7 +289,7 @@ mod tests {
         let mut done = None;
         for (x, label, enabled, what) in [(14.0, "Auto Relocate", s.0 > 0 && !s.1, Missing::Auto), (138.0, "Relocate", s.2, Missing::Relocate), (262.0, "Delete", s.3, Missing::Delete), (474.0, "OK", true, Missing::Ok)] {
             let br = Rect::from_min_size(r.min + vec2(x, 488.0), vec2(110.0, 30.0));
-            let resp = ui.interact(br, ui.id().with(label), sense(enabled));
+            let resp = crate::c_react::at(ui, br, ui.id().with(label), sense(enabled));
             p.rect_filled(br, 2.0, gy(0x000000));
             let face = |a, b| face_if(&resp, enabled, gy(a), gy(b), gy(0x2E2E2E));
             crate::ui_kit::vgrad_rect(&p, br.shrink(0.5), face(0x474747, 0x525252), face(0x3D3D3D, 0x484848));
@@ -319,7 +319,7 @@ mod tests {
         let mut done = None;
         for (i, on) in s.iter().enumerate() {
             let rr = Rect::from_min_size(r.min + vec2(0.0, 25.0 * i as f32), vec2(r.width(), 25.0));
-            let resp = ui.interact(rr, ui.id().with(i), Sense::click());
+            let resp = crate::c_react::at(ui, rr, ui.id().with(i), Sense::click());
             let _dark = dark_scope(*on);
             if *on {
                 p.rect_filled(Rect::from_min_max(pos2(rr.min.x, rr.min.y + 0.5), rr.max), 0.0, ROW_SEL);

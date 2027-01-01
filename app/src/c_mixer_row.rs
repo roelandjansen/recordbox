@@ -119,7 +119,7 @@ mod tests {
         }
         {
             let c = pos2(x(554.5), cy);
-            let resp = ui.interact(Rect::from_center_size(c, vec2(24.0, 24.0)), ui.id().with("hplevel"), Sense::click_and_drag());
+            let resp = crate::c_react::at(ui, Rect::from_center_size(c, vec2(24.0, 24.0)), ui.id().with("hplevel"), Sense::click_and_drag());
             if resp.double_clicked() {
                 m.level = 0.5;
             } else if resp.dragged() && feel::knob_dy(ui, &resp) != 0.0 {
@@ -139,7 +139,7 @@ mod tests {
                 let br = Rect::from_min_size(pos2(bx + (d % 2) as f32 * 32.0, r.min.y + 5.0 + (d / 2) as f32 * 16.0), vec2(30.0, 13.5));
                 let exists = d < s.decks as usize;
                 let lit = if exists { m.sides[d] == side } else { (d % 2 + 1) as u32 == side };
-                let resp = ui.interact(br, ui.id().with(("assign", side, d)), Sense::click());
+                let resp = crate::c_react::at(ui, br, ui.id().with(("assign", side, d)), Sense::click());
                 p.rect_filled(br, 1.0, if lit { BLUE.c() } else { hl_if(&resp, exists, BTN.c(), lighten(BTN.c())) });
                 p.write(br.center(), Align2::CENTER_CENTER, format!("{}", d + 1), arial_b(10.0), WHITE.c());
                 if resp.clicked() && exists {
@@ -151,7 +151,7 @@ mod tests {
         let (fl, fr) = (x(711.0), x(801.0));
         let cy = cy + 1.0;
         let rr = Rect::from_min_max(pos2(fl - 6.0, cy - 12.0), pos2(fr + 6.0, cy + 12.0));
-        let resp = ui.interact(rr, ui.id().with("xfader"), if s.locked { Sense::hover() } else { Sense::click_and_drag() });
+        let resp = crate::c_react::at(ui, rr, ui.id().with("xfader"), if s.locked { Sense::hover() } else { Sense::click_and_drag() });
         let mut xf = m.fader;
         if resp.double_clicked() || (resp.clicked() && ui.input(|i| i.modifiers.any())) {
             xf = 0.5;

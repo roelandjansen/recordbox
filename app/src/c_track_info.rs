@@ -154,7 +154,7 @@ mod tests {
         for (i, name) in ["Summary", "Info", "Artwork"].iter().enumerate() {
             let on = *tab == i as u8;
             let rr = Rect::from_min_size(pos2(x0 + i as f32 * (w + gap), r.min.y + 8.5), vec2(w, 21.0));
-            let resp = ui.interact(rr, ui.id().with(i), Sense::click());
+            let resp = crate::c_react::at(ui, rr, ui.id().with(i), Sense::click());
             p.rect_filled(rr, 0.0, if on { BLUE.c() } else { hl(&resp, gy(0x323232), gy(0x3A3A3A)) });
             p.write(rr.center(), Align2::CENTER_CENTER, *name, rb(14.25), if on { hex(0x00021E) } else { DIM.c() });
             if resp.clicked() {
@@ -162,7 +162,7 @@ mod tests {
             }
         }
         let rc = pos2(r.max.x - 17.0, r.min.y + 19.0);
-        let resp = ui.interact(Rect::from_center_size(rc, vec2(18.0, 20.0)), ui.id().with("reload"), Sense::click());
+        let resp = crate::c_react::at(ui, Rect::from_center_size(rc, vec2(18.0, 20.0)), ui.id().with("reload"), Sense::click());
         crate::icons_src::refresh(&p, rc, hl(&resp, gy(0xDCDCDC), WHITE.c()));
         if resp.tip("Reload Tags").clicked() {
             done = Some(Clicked::Reload);
@@ -199,7 +199,7 @@ mod tests {
             p.write(pos2(vx, y), Align2::LEFT_CENTER, name, rb(11.5), label);
             let vr = Rect::from_min_max(pos2(vx, y + 8.5), pos2(r.max.x, y + 27.0));
             if s.1 != Some(i) {
-                let resp = ui.interact(vr, ui.id().with(i), if s.0 > 0 { Sense::click() } else { Sense::hover() });
+                let resp = crate::c_react::at(ui, vr, ui.id().with(i), if s.0 > 0 { Sense::click() } else { Sense::hover() });
                 p.write(vr.left_center(), Align2::LEFT_CENTER, TEXTS[i], rb(13.5), WHITE.c());
                 if resp.clicked() {
                     done = Some(i);
@@ -245,7 +245,7 @@ mod tests {
         let mut done = None;
         for slot in 0..SLOTS {
             let sr = Rect::from_min_size(pos2(x0 + slot as f32 * w, r.min.y + 3.0), vec2(w - 4.0, r.height() - 6.0));
-            let resp = ui.interact(sr, ui.id().with(slot), Sense::click());
+            let resp = crate::c_react::at(ui, sr, ui.id().with(slot), Sense::click());
             p.rect_filled(sr, 2.0, if s.1 == slot { ROW_SEL.c() } else { hl(&resp, BTN.c(), gy(0x3A3A3A)) });
             p.write(pos2(sr.min.x + 7.0, sr.center().y), Align2::LEFT_CENTER, (slot + 1).to_string(), bold(10.0), DIM2.c());
             if s.0[slot] {

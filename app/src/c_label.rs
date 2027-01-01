@@ -24,7 +24,7 @@ fn offer_copy(resp: &Response, text: &str) {
 }
 
 fn show(ui: &mut Ui, line: &Line, sense: Sense) -> Response {
-    let (r, resp) = ui.allocate_exact_size(line.size(), sense);
+    let (r, resp) = crate::c_react::space(ui, line.size(), sense);
     if ui.is_rect_visible(r) {
         ui.painter().put(r.min, line);
     }
@@ -230,10 +230,10 @@ mod tests {
                     });
                     drawn = crate::c_button::tests::shapes(&both[i], out.shapes, scale).1;
                 }
-                (seen, drawn, both[i].memory(|m| m.focused()))
+                (seen, drawn, crate::focus::either(&both[i], i == 1))
             });
             let what = || format!("seed {seed}, layout {layout}, width {width}, scale {scale}, dialog {dialog}, plain {plain}, {all:?}");
-            assert!(a.2 == b.2 && !b.0.iter().any(|r| Some(r.id) == b.2), "{:?} {:?} {:?} {}", a.2, b.2, b.0.iter().map(|r| r.id).collect::<Vec<_>>(), what());
+            assert!(!a.0.iter().any(|r| Some(r.id) == a.2) && !b.0.iter().any(|r| Some(r.id) == b.2), "{:?} {:?} {:?} {}", a.2, b.2, b.0.iter().map(|r| r.id).collect::<Vec<_>>(), what());
             for (n, (a, b)) in a.0.iter().zip(&b.0).enumerate() {
                 assert!((a.rect.min - b.rect.min).length() < 0.05 && (a.rect.max - b.rect.max).length() < 0.05, "{n}: {:?} {:?} {}", a.rect, b.rect, what());
                 assert!(a.id == b.id && a.hovered() == b.hovered(), "{n}: {}", what());

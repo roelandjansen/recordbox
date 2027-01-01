@@ -31,7 +31,7 @@ pub fn editor(s: &Editor, ui: &mut Ui, rect: Rect) -> Used {
     p.rect_filled(Rect::from_min_size(o, vec2(W, TAB_H)), 0.0, hex(STRIP));
     for (k, name) in ["ASSIGN 1", "ASSIGN 2"].iter().enumerate() {
         let tr = at(124.0 * k as f32, 0.0, 124.0, TAB_H);
-        let resp = ui.interact(tr, ui.id().with(("petab", k)), Sense::click());
+        let resp = crate::c_react::at(ui, tr, ui.id().with(("petab", k)), Sense::click());
         let front = k as u32 == s.tab;
         p.rect_filled(tr, 0.0, if front { hex(BG) } else { hex(FILL) });
         p.write(tr.center(), Align2::CENTER_CENTER, *name, arial(TAB_H * 0.45), if front { Color32::WHITE } else { hex(LABEL) });
@@ -43,7 +43,7 @@ pub fn editor(s: &Editor, ui: &mut Ui, rect: Rect) -> Used {
     p.write(o + vec2(25.0, 171.0 + 7.5), Align2::LEFT_CENTER, "PERFORMANCE PADS", arial(12.0), hex(LABEL));
     for i in 0..8usize {
         let br = at(25.0 + 150.0 * (i % 4) as f32, 86.0 + 35.0 * (i / 4) as f32, 140.0, 25.0);
-        let resp = ui.interact(br, ui.id().with(("pemode", i)), Sense::click());
+        let resp = crate::c_react::at(ui, br, ui.id().with(("pemode", i)), Sense::click());
         let on = i as u32 == s.mode;
         p.rect_filled(br, 0.0, hex(FILL));
         p.rect_stroke(br, 0.0, Stroke::new(1.0_f32, if on { hex(ON) } else { hex(OUTLINE) }), egui::StrokeKind::Inside);
@@ -60,7 +60,7 @@ pub fn editor(s: &Editor, ui: &mut Ui, rect: Rect) -> Used {
     let tcol = if s.own { hex(LABEL) } else { hex(0x646464) };
     p.write(tr.min + vec2(10.0, tr.height() / 2.0), Align2::LEFT_CENTER, "TEMPLATES", arial(14.0), tcol);
     triangle_down(&p, tr.min + vec2(127.0, 15.0), 10.0, 4.0, tcol);
-    if s.own && ui.interact(tr, ui.id().with("petemplates"), Sense::click()).clicked() {
+    if s.own && crate::c_react::at(ui, tr, ui.id().with("petemplates"), Sense::click()).clicked() {
         used.clicked = TEMPLATES;
     }
     for k in 0..16usize {
@@ -72,7 +72,7 @@ pub fn editor(s: &Editor, ui: &mut Ui, rect: Rect) -> Used {
         if s.own {
             let ar = Rect::from_min_size(pr.min + vec2(122.0, 6.0), vec2(10.0, 16.0));
             triangle_down(&p, ar.center(), 7.0, 4.0, hex(LABEL));
-            if ui.interact(pr, ui.id().with(("pepad", k)), Sense::click()).clicked() {
+            if crate::c_react::at(ui, pr, ui.id().with(("pepad", k)), Sense::click()).clicked() {
                 used.clicked = PAD + k as u32;
             }
         }

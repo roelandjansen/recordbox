@@ -138,12 +138,12 @@ mod tests {
         } else {
             [at(0.0, 10.0, 88.0, 18.0), at(98.0, 10.0, 24.0, 24.0), at(127.0, 15.0, 80.0, 9.0), at(217.0, 9.0, 21.0, 19.0), at(243.0, 13.0, 50.0, 14.0), at(295.0, 15.0, 7.0, 11.0), at(304.0, 15.0, 40.0, 11.0)]
         };
-        let src = ui.interact(b[0], ui.id().with("recsrc"), Sense::click());
+        let src = crate::c_react::at(ui, b[0], ui.id().with("recsrc"), Sense::click());
         p.write(pos2(b[0].min.x + 6.0, b[0].center().y + 0.25), Align2::LEFT_CENTER, "Master Out", caps(11.75), WHITE.c());
         let cc = pos2(b[0].max.x - 4.25, b[0].center().y + 0.25);
         p.add(egui::Shape::line(vec![cc + vec2(-3.6, -2.0), cc + vec2(0.0, 2.0), cc + vec2(3.6, -2.0)], Stroke::new(1.0_f32, WHITE)));
         let kc = b[1].center();
-        let kresp = ui.interact(b[1], ui.id().with("reclevel"), Sense::click_and_drag());
+        let kresp = crate::c_react::at(ui, b[1], ui.id().with("reclevel"), Sense::click_and_drag());
         if kresp.double_clicked() {
             done.level = 0.0;
         } else if kresp.dragged() {
@@ -167,7 +167,7 @@ mod tests {
             }
             bars.paint(p);
         }
-        let rresp = ui.interact(b[3], ui.id().with("recbtn"), Sense::click());
+        let rresp = crate::c_react::at(ui, b[3], ui.id().with("recbtn"), Sense::click());
         let k = (b[3].width() / 21.0).min(b[3].height() / 19.0);
         let tile = Rect::from_center_size(b[3].center(), vec2(21.0 * k, 19.0 * k));
         let red = Color32::from_rgb(200, 0, 0);

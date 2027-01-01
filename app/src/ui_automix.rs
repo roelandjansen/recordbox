@@ -222,7 +222,7 @@ fn remove_rows(app: &mut App, rows: Vec<usize>) {
 pub fn keys(app: &mut App, ctx: &egui::Context) {
     let shown = app.prefs.mixx.automix.pane && app.performance() && app.mixx.automix.ask.is_none() && app.dialogs.confirm_remove.is_none();
     let over = app.mixx.automix.ui.pane.zip(ctx.pointer_latest_pos()).is_some_and(|(r, at)| r.contains(at));
-    if !shown || !over || app.mixx.automix.selected.is_empty() || ctx.memory(|m| m.focused().is_some()) {
+    if !shown || !over || app.mixx.automix.selected.is_empty() || crate::focus::now(ctx).is_some() {
         return;
     }
     let pressed = ctx.input_mut(|i| [egui::Key::Delete, egui::Key::Backspace].map(|k| i.consume_key(egui::Modifiers::NONE, k)));

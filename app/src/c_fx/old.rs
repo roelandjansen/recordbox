@@ -292,7 +292,7 @@ impl ColourRow {
 
 
 fn small(ui: &mut Ui, r: Rect, id: u32, label: &str, lit: bool, enabled: bool) -> Response {
-    let resp = ui.interact(r, ui.id().with(id), Sense::click());
+    let resp = crate::c_react::at(ui, r, ui.id().with(id), Sense::click());
     let p = ui.painter();
     p.rect_filled(r, 2.0, if lit { BLUE.c() } else { hl_if(&resp, enabled, gy(0x282828), lighten(BTN.c())) });
     p.write(r.center(), Align2::CENTER_CENTER, label, caps(9.0), if enabled { WHITE.c() } else { OFF.c() });
@@ -300,7 +300,7 @@ fn small(ui: &mut Ui, r: Rect, id: u32, label: &str, lit: bool, enabled: bool) -
 }
 
 fn choice(ui: &mut Ui, r: Rect, id: u32, label: &str, lit: bool) -> Response {
-    let resp = ui.interact(r, ui.id().with(id), Sense::click());
+    let resp = crate::c_react::at(ui, r, ui.id().with(id), Sense::click());
     let p = ui.painter();
     p.rect_filled(r, 2.0, if lit { BLUE.c() } else { hl(&resp, gy(0x1E1E1E), lighten(BTN.c())) });
     if !lit {
@@ -312,7 +312,7 @@ fn choice(ui: &mut Ui, r: Rect, id: u32, label: &str, lit: bool) -> Response {
 
 fn fx_knob(ui: &mut Ui, c: Pos2, rad: f32, id: u32, value: f32, bipolar: bool) -> (Option<f32>, bool, Response) {
     let p = ui.painter().clone();
-    let resp = ui.interact(Rect::from_center_size(c, vec2(rad * 2.0 + 7.0, rad * 2.0 + 7.0)), ui.id().with(id), Sense::click_and_drag());
+    let resp = crate::c_react::at(ui, Rect::from_center_size(c, vec2(rad * 2.0 + 7.0, rad * 2.0 + 7.0)), ui.id().with(id), Sense::click_and_drag());
     let mut out = None;
     if resp.double_clicked() {
         out = Some(0.5);
@@ -340,7 +340,7 @@ fn paint_fx_knob(p: &egui::Painter, c: Pos2, rad: f32, v: f32, bipolar: bool, ri
 }
 
 fn mode_button(ui: &mut Ui, r: Rect, id: u32, dots: i32, lit: bool, tooltip: &str) -> bool {
-    let resp = ui.interact(r, ui.id().with(id), Sense::click());
+    let resp = crate::c_react::at(ui, r, ui.id().with(id), Sense::click());
     let p = ui.painter();
     if lit {
         p.rect_filled(r, 2.0, BLUE);
@@ -358,7 +358,7 @@ fn mode_button(ui: &mut Ui, r: Rect, id: u32, dots: i32, lit: bool, tooltip: &st
 
 /// `<` or `>`.
 fn arrow(ui: &mut Ui, r: Rect, id: u32, right: bool, on: bool, note: &str) -> bool {
-    let resp = ui.interact(r, ui.id().with(id), Sense::click());
+    let resp = crate::c_react::at(ui, r, ui.id().with(id), Sense::click());
     let color = if on { hl(&resp, ARROW, WHITE.c()) } else { ARROW_OFF };
     if right {
         crate::icons_player::chevron_right(ui.painter(), pos2(r.min.x + 6.0, r.center().y), 1.15, color);
@@ -369,7 +369,7 @@ fn arrow(ui: &mut Ui, r: Rect, id: u32, right: bool, on: bool, note: &str) -> bo
 }
 
 fn list_button(ui: &mut Ui, r: Rect, id: u32, at: Pos2, k: f32, note: &str) -> bool {
-    let resp = ui.interact(r, ui.id().with(id), Sense::click());
+    let resp = crate::c_react::at(ui, r, ui.id().with(id), Sense::click());
     ui.painter().rect_filled(r, 2.0, hl(&resp, BTN.c(), lighten(BTN.c())));
     crate::c_marks::arrow_down(ui.painter(), at, k, WHITE.c());
     resp.tip(note).clicked()
@@ -379,7 +379,7 @@ fn slot(sp: &mut Slot, ui: &mut Ui, first: u32, s: usize, l: Lay, tall: bool, us
     let p = ui.painter().clone();
     let at = SlotLay::new(l, s, tall);
     let id = first + 5 * s as u32;
-    let nresp = ui.interact(at.name, ui.id().with(id + NAME), Sense::click());
+    let nresp = crate::c_react::at(ui, at.name, ui.id().with(id + NAME), Sense::click());
     p.rect_filled(at.name, 2.0, if sp.on { BLUE.c() } else { hl(&nresp, BTN.c(), lighten(BTN.c())) });
     p.write(at.name.center(), Align2::CENTER_CENTER, sp.name, caps(8.75), WHITE.c());
     if nresp.tip("Turns the effect on/off.").clicked() {
@@ -433,7 +433,7 @@ fn single_controls(unit: &mut Unit, ui: &mut Ui, first: u32, l: Lay, tall: bool,
         let mut r = if tall { l.r([288.0, 381.0][k], 48.0, 51.0, 18.0) } else { l.r([287.0, 380.0][k], 28.0 - k as f32, 50.0, 18.0) };
         r.max.x -= 2.0;
         let id = first + BUTTON + k as u32;
-        let resp = ui.interact(r, ui.id().with(id), Sense::click());
+        let resp = crate::c_react::at(ui, r, ui.id().with(id), Sense::click());
         p.rect_filled(r, 2.0, if knob.on { BLUE.c() } else { hl(&resp, BTN.c(), lighten(BTN.c())) });
         p.write(r.center(), Align2::CENTER_CENTER, knob.button, caps(8.0), WHITE.c());
         if resp.tip("Turns this part of the effect on/off.").clicked() {
@@ -441,7 +441,7 @@ fn single_controls(unit: &mut Unit, ui: &mut Ui, first: u32, l: Lay, tall: bool,
         }
     }
     let r = if tall { l.r(385.0, 5.0, 46.0, 18.0) } else { l.r(415.0, 2.0, 20.0, 18.0) };
-    let resp = ui.interact(r, ui.id().with(first + KEEP), Sense::click());
+    let resp = crate::c_react::at(ui, r, ui.id().with(first + KEEP), Sense::click());
     p.rect_filled(r, 2.0, hl(&resp, BTN.c(), lighten(BTN.c())));
     let c = if unit.kept { hex(0x3C8CFF) } else { WHITE.c() };
     let body = Rect::from_center_size(r.center() + vec2(0.0, 0.5), vec2(12.0, 8.0));
@@ -513,7 +513,7 @@ fn release_controls(ui: &mut Ui, s: &Release, u: usize, rl: Lay, tall: bool, use
     let first = NEXT * u as u32;
     let (top, beat) = if tall { (7.0, 31.0) } else { (4.0, 26.0) };
     let rel_r = rl.r(15.0, top, 66.0, 18.0).shrink2(vec2(0.5, 0.0));
-    let rresp = ui.interact(rel_r, ui.id().with(first + RELEASE), Sense::click_and_drag());
+    let rresp = crate::c_react::at(ui, rel_r, ui.id().with(first + RELEASE), Sense::click_and_drag());
     let held = s.held || rresp.is_pointer_button_down_on();
     p.rect_filled(rel_r, 2.0, gy(0x1E1E1E));
     let pa = press(&rresp);
@@ -523,7 +523,7 @@ fn release_controls(ui: &mut Ui, s: &Release, u: usize, rl: Lay, tall: bool, use
     let _ = rresp.tip(if u == 2 { "MASTER RELEASE FX: on while the button is held." } else { "RELEASE FX: on while the button is held." });
     let mut lr = rl.r(81.0, top, 16.0, 18.0).shrink2(vec2(0.0, 0.5));
     lr.min.x += 1.5;
-    let rlresp = ui.interact(lr, ui.id().with(first + RELEASE_LIST), if held { Sense::hover() } else { Sense::click() });
+    let rlresp = crate::c_react::at(ui, lr, ui.id().with(first + RELEASE_LIST), if held { Sense::hover() } else { Sense::click() });
     p.rect_filled(lr, 2.0, hl_if(&rlresp, !held, BTN.c(), lighten(BTN.c())));
     crate::c_marks::arrow_down(&p, lr.center(), 0.85, if held { OFF.c() } else { WHITE.c() });
     if rlresp.tip("Select the RELEASE FX.").clicked() {
@@ -611,7 +611,7 @@ pub fn colors(now: &Colors, ui: &mut Ui, r: Rect) -> (Used, Colors) {
                 continue;
             }
             let er = c.name.shrink2(vec2(0.5, 0.0));
-            let eresp = ui.interact(er, ui.id().with(COLOR_NAME + n), Sense::click());
+            let eresp = crate::c_react::at(ui, er, ui.id().with(COLOR_NAME + n), Sense::click());
             p.rect_filled(er, 2.0, if s.channels[i].on { BLUE.c() } else { hl(&eresp, BTN.c(), lighten(BTN.c())) });
             p.write(er.center(), Align2::CENTER_CENTER, s.channels[i].name, caps(9.0), WHITE.c());
             if eresp.tip("Turns the effect on/off.").clicked() {
@@ -638,7 +638,7 @@ pub fn colors(now: &Colors, ui: &mut Ui, r: Rect) -> (Used, Colors) {
     p.write(er.center(), Align2::CENTER_CENTER, s.name, caps(9.0), WHITE.c());
     if s.user {
         crate::c_marks::arrow_down(&p, list.center() + vec2(0.0, 0.5), 1.0, WHITE.c());
-        if ui.interact(er.union(list), ui.id().with(COLOR_EFFECT), Sense::click()).tip("Select the effect.").clicked() {
+        if crate::c_react::at(ui, er.union(list), ui.id().with(COLOR_EFFECT), Sense::click()).tip("Select the effect.").clicked() {
             used.clicked = COLOR_EFFECT;
         }
     }
@@ -700,14 +700,14 @@ pub fn merge(now: &Merge, ui: &mut Ui, r: Rect) -> (Used, Merge) {
             }
         }
         let button = h.r(120.0, 6.0, 70.0, 18.0);
-        let bresp = ui.interact(button, ui.id().with(first + MERGE_SWITCH), Sense::click());
+        let bresp = crate::c_react::at(ui, button, ui.id().with(first + MERGE_SWITCH), Sense::click());
         half(&p, button, true, if unit.on { BLUE.c() } else { hl(&bresp, BTN.c(), lighten(BTN.c())) });
         p.write(button.center(), Align2::CENTER_CENTER, format!("MERGE FX {}", unit.selected + 1), caps(9.0), if unit.on { Color32::WHITE } else { WHITE.c() });
         if bresp.tip("Switch MERGE FX on or off. Shift-click to cancel.").clicked() {
             used.clicked = first + MERGE_SWITCH;
         }
         let arrow = h.r(190.0, 6.0, 16.0, 18.0);
-        let resp = ui.interact(arrow, ui.id().with(first + MERGE_LIST), Sense::click());
+        let resp = crate::c_react::at(ui, arrow, ui.id().with(first + MERGE_LIST), Sense::click());
         half(&p, arrow, false, hl(&resp, BTN.c(), lighten(BTN.c())));
         crate::c_marks::arrow_down(&p, arrow.center(), 0.85, WHITE.c());
         if resp.tip("Select the MERGE FX type.").clicked() {
@@ -734,7 +734,7 @@ pub fn merge(now: &Merge, ui: &mut Ui, r: Rect) -> (Used, Merge) {
     }
     p.write(v.right_center() - vec2(22.5, 0.0), Align2::CENTER_CENTER, format!("{:+.1}dB", (s.volume * 10.0).round() / 10.0 + 0.0), bold(8.5), WHITE.c());
     let gr = row.settings;
-    let gresp = ui.interact(gr, ui.id().with(MERGE_SETTINGS), Sense::click());
+    let gresp = crate::c_react::at(ui, gr, ui.id().with(MERGE_SETTINGS), Sense::click());
     let bg = hl(&gresp, BTN.c(), lighten(BTN.c()));
     p.rect_filled(gr, 2.0, bg);
     crate::c_marks::gear(&p, gr.center(), 0.86, WHITE.c(), bg);

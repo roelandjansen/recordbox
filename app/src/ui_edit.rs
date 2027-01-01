@@ -586,7 +586,7 @@ pub fn frame(app: &mut App, ctx: &egui::Context) -> bool {
         ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
         app.edit.modal = Some(Modal::SavePrompt(Pending::Quit));
     }
-    if app.edit.modal.is_none() && !ctx.wants_keyboard_input() {
+    if app.edit.modal.is_none() && crate::focus::now(ctx).is_none() {
         keys(app, ctx);
     }
     for c in std::mem::take(&mut app.edit.queue) {
@@ -635,7 +635,7 @@ pub fn menu_command(app: &mut App, id: &str) -> bool {
     if !is_edit(app) {
         return false;
     }
-    let typing = app.ctx.wants_keyboard_input() || app.edit.modal.is_some();
+    let typing = crate::focus::now(&app.ctx).is_some() || app.edit.modal.is_some();
     let c = match id {
         // The Edit menu's own items act on text while a field has the keyboard.
         "edit_cut" if !typing => Cmd::Edit(EditCmd::Cut),

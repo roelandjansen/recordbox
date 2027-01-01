@@ -140,14 +140,14 @@ mod tests {
         if f.split.is_some() {
             let br = Rect::from_min_size(pos2(r.max.x - 28.0, r.max.y - 20.0), vec2(16.0, 16.0));
             p.rect_stroke(Rect::from_min_max(pos2(br.min.x, br.min.y + 3.2), pos2(br.min.x + 14.4, br.max.y - 1.6)), 0.0, Stroke::new(0.8_f32, WHITE), egui::StrokeKind::Inside);
-            done |= SPLIT * ui.interact(br.expand(3.0), ui.id().with("split_btn"), Sense::click()).clicked() as u32;
+            done |= SPLIT * crate::c_react::at(ui, br.expand(3.0), ui.id().with("split_btn"), Sense::click()).clicked() as u32;
         }
         let mid = Rect::from_min_max(pos2(r.min.x + 120.0, r.min.y + 3.0), pos2(r.max.x - 300.0, r.max.y - 3.0));
         if l.kind == ERROR {
             p.rect_filled(mid, 0.0, fade(CAUTION_BG, l.shown));
         }
         if !l.stop.is_empty() {
-            let stop = ui.interact(Rect::from_min_size(pos2(mid.max.x - 120.0, mid.min.y), vec2(110.0, mid.height())), ui.id().with("stopan"), Sense::click());
+            let stop = crate::c_react::at(ui, Rect::from_min_size(pos2(mid.max.x - 120.0, mid.min.y), vec2(110.0, mid.height())), ui.id().with("stopan"), Sense::click());
             p.write(pos2(mid.max.x - 64.0, mid.center().y), Align2::CENTER_CENTER, l.stop, rb(11.0), BLUE.c());
             done |= STOP * stop.clicked() as u32;
         }

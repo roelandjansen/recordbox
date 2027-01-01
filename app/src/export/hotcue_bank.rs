@@ -8,6 +8,7 @@
 //! all of them). Exporting a bank list therefore says so instead of guessing, and whatever
 //! those tables hold on a drive is written back unchanged (`DeviceLibrary::raw_tables`).
 
+use crate::focus::Keys as _;
 use crate::c_grid::Grid;
 use crate::c_dialog::Dialog;
 use crate::ui_kit as kit;
@@ -226,7 +227,7 @@ pub fn windows(app: &mut App, ctx: &Context) {
             Some((rid, mut text)) if rid == id => {
                 ui.horizontal(|ui| {
                     let r = ui.add(TextField::new(&mut text).desired_width(300.0));
-                    let done = ui.push("OK").clicked() || (r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)));
+                    let done = ui.push("OK").clicked() || (r.lost_keys() && ui.input(|i| i.key_pressed(egui::Key::Enter)));
                     if done {
                         if banks.rename(id, &text) {
                             changed = true;

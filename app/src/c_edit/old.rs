@@ -75,7 +75,7 @@ fn icon(p: &Painter, name: &str, r: Rect, c: Color32) {
 }
 
 fn icon_btn(ui: &Ui, r: Rect, key: impl std::hash::Hash, name: &str, enabled: bool, lit: Option<Color32>) -> Response {
-    let resp = ui.interact(r.expand(3.0), ui.id().with(("edit_icon", key)), if enabled { Sense::click() } else { Sense::hover() });
+    let resp = crate::c_react::at(ui, r.expand(3.0), ui.id().with(("edit_icon", key)), if enabled { Sense::click() } else { Sense::hover() });
     let base = lit.unwrap_or(ICON);
     let col = if !enabled {
         base.gamma_multiply(0.4)
@@ -113,7 +113,7 @@ pub fn bar(b: &Bar, ui: &Ui, r: Rect) -> Clicked {
     let g = kit::galley(ui, &b.name, caps(em(16.0)), WHITE.c(), 0.0);
     p.put(pos2(combo.min.x + 6.1, cy - g.size().y / 2.0 - 0.5), &g);
     crate::c_marks::arrow_down(&p, pos2(combo.max.x - 4.25, cy + 0.5), 1.0, WHITE.c());
-    note(&mut done, super::bar::PROJECT, &ui.interact(combo, ui.id().with("edit_project"), Sense::click()));
+    note(&mut done, super::bar::PROJECT, &crate::c_react::at(ui, combo, ui.id().with("edit_project"), Sense::click()));
     let c = r.min.x + r.width() / 2.0;
     let y = r.min.y;
     note(&mut done, super::bar::HEAD, &icon_btn(ui, Rect::from_min_size(pos2(c - 27.0, y + 8.0), vec2(12.0, 14.0)), "head", "head", b.loaded, None));
@@ -127,7 +127,7 @@ pub fn bar(b: &Bar, ui: &Ui, r: Rect) -> Clicked {
     let q = Rect::from_min_size(pos2(c + 162.0, y + 6.0), vec2(100.0, 18.0));
     p.write(pos2(q.min.x + 6.0, cy), Align2::LEFT_CENTER, b.quantize, caps(em(13.0)), WHITE.c());
     crate::c_marks::arrow_down(&p, pos2(q.max.x - 4.25, cy + 0.5), 1.0, WHITE.c());
-    note(&mut done, super::bar::QUANTIZE, &ui.interact(q, ui.id().with("edit_quantize"), Sense::click()));
+    note(&mut done, super::bar::QUANTIZE, &crate::c_react::at(ui, q, ui.id().with("edit_quantize"), Sense::click()));
     done
 }
 
@@ -145,7 +145,7 @@ pub fn track(t: &Track, ui: &Ui, r: Rect) -> Clicked {
     p.rect_filled(art, 0.0, hex(0x181818));
     crate::icons::vinyl(&p, art);
     if loaded {
-        let resp = ui.interact(art, ui.id().with("edit_art"), Sense::click());
+        let resp = crate::c_react::at(ui, art, ui.id().with("edit_art"), Sense::click());
         let ha = crate::ui_feel::hover(&resp);
         if ha > 0.0 {
             p.rect_filled(art, 0.0, crate::motion::fade(Color32::from_black_alpha(120), ha));
@@ -188,7 +188,7 @@ pub fn track(t: &Track, ui: &Ui, r: Rect) -> Clicked {
 }
 
 fn pad(ui: &Ui, r: Rect, id: u32, label: &str, enabled: bool) -> Response {
-    let resp = ui.interact(r, ui.id().with(("edit_pad", id)), if enabled { Sense::click() } else { Sense::hover() });
+    let resp = crate::c_react::at(ui, r, ui.id().with(("edit_pad", id)), if enabled { Sense::click() } else { Sense::hover() });
     let p = ui.painter().clone();
     let k = if enabled { 1.0 } else { 0.4 };
     p.rect_filled(r, 0.0, BAR.gamma_multiply(k));
@@ -214,7 +214,7 @@ pub fn pads(e: &Pads, ui: &Ui, r: Rect) -> Clicked {
     for i in [1 - front, front] {
         let tr = Rect::from_min_size(pos2(left.min.x + tab_w * i as f32, left.min.y), vec2(tab_w, 30.0));
         tab(ui, tr, ["BEAT SELECT", "SELECT"][i as usize], i == front, 0.5);
-        note(&mut done, super::pads::TAB + i, &ui.interact(tr, ui.id().with(("edit_padtab", i)), Sense::click()));
+        note(&mut done, super::pads::TAB + i, &crate::c_react::at(ui, tr, ui.id().with(("edit_padtab", i)), Sense::click()));
     }
     tab(ui, Rect::from_min_size(right.min, vec2(tab_w, 30.0)), "EDIT", true, 0.5);
     let mut pad = |r: Rect, i: usize, label: &str| note(&mut done, super::pads::PAD + i as u32, &pad(ui, r, i as u32, label, e.enabled[i]));
@@ -243,7 +243,7 @@ pub fn tools(t: &Tools, ui: &Ui, r: Rect) -> Clicked {
     let mut done = vec![];
     let p = ui.painter().clone();
     let strip = Rect::from_min_max(r.min, pos2(r.min.x + 22.0, r.max.y));
-    let sresp = ui.interact(strip, ui.id().with("edit_tool_strip"), Sense::click());
+    let sresp = crate::c_react::at(ui, strip, ui.id().with("edit_tool_strip"), Sense::click());
     p.rect_filled(strip, 0.0, FRAME);
     p.write(pos2(strip.center().x, t.arrow), Align2::CENTER_CENTER, if t.open { ">" } else { "<" }, rb(em(13.0)), crate::ui_feel::hl(&sresp, hex(0xC8C8C8), WHITE.c()));
     note(&mut done, super::tools::FOLD, &sresp);
@@ -266,7 +266,7 @@ pub fn tools(t: &Tools, ui: &Ui, r: Rect) -> Clicked {
 
 pub fn clip(c: &Clip, ui: &Ui, r: Rect) -> Clicked {
     let mut done = vec![];
-    let row = ui.interact(r, ui.id().with("edit_pal_row"), Sense::click());
+    let row = crate::c_react::at(ui, r, ui.id().with("edit_pal_row"), Sense::click());
     let p = ui.painter().clone();
     p.rect_filled(r, 0.0, BAR);
     p.rect_stroke(r, 0.0, st(1.0, FRAME), StrokeKind::Inside);
@@ -285,7 +285,7 @@ pub fn clip(c: &Clip, ui: &Ui, r: Rect) -> Clicked {
         let x = wr.min.x + (at * ppb) as f32;
         p.rect_filled(Rect::from_min_max(pos2(x - 0.5, wr.min.y), pos2(x + 0.5, wr.max.y)), 0.0, WHITE);
     }
-    let wresp = ui.interact(wr, ui.id().with("edit_pal_wave"), Sense::click_and_drag());
+    let wresp = crate::c_react::at(ui, wr, ui.id().with("edit_pal_wave"), Sense::click_and_drag());
     let y = wr.max.y;
     let play = Rect::from_min_size(pos2(r.min.x + 14.0, y + 7.0), vec2(14.0, 14.0));
     let (sign, size) = if c.at.is_some() { ("stop", vec2(10.0, 10.0)) } else { ("play", vec2(10.0, 14.0)) };
@@ -294,7 +294,7 @@ pub fn clip(c: &Clip, ui: &Ui, r: Rect) -> Clicked {
     let mut nresp = None;
     if !c.named {
         p.write(pos2(name_r.min.x + 2.0, name_r.center().y), Align2::LEFT_CENTER, &c.name, rb(em(13.0)), hex(0xC8C8C8));
-        nresp = Some(ui.interact(name_r, ui.id().with("edit_pal_name"), Sense::click()));
+        nresp = Some(crate::c_react::at(ui, name_r, ui.id().with("edit_pal_name"), Sense::click()));
     }
     note(&mut done, super::clip::ROW, &row);
     note(&mut done, super::clip::WAVE, &wresp);
@@ -309,7 +309,7 @@ pub fn clip(c: &Clip, ui: &Ui, r: Rect) -> Clicked {
 
 pub fn add(enabled: bool, ui: &Ui, r: Rect) -> Clicked {
     let mut done = vec![];
-    let resp = ui.interact(r, ui.id().with("edit_add"), Sense::click());
+    let resp = crate::c_react::at(ui, r, ui.id().with("edit_add"), Sense::click());
     let add = Rect::from_min_size(r.min + vec2(2.0, 0.0), vec2(r.width() - 4.0, 34.0));
     let p = ui.painter();
     p.rect_filled(add, 0.0, BAR);
@@ -323,7 +323,7 @@ pub fn add(enabled: bool, ui: &Ui, r: Rect) -> Clicked {
 pub fn browser(open: bool, ui: &Ui, r: Rect) -> Clicked {
     let mut done = vec![];
     tab(ui, r, "BROWSER", open, 0.25);
-    note(&mut done, 1, &ui.interact(r, ui.id().with("edit_browser_tab"), Sense::click()));
+    note(&mut done, 1, &crate::c_react::at(ui, r, ui.id().with("edit_browser_tab"), Sense::click()));
     done
 }
 
@@ -355,7 +355,7 @@ pub fn whole(w: &Whole, ui: &Ui, r: Rect) -> Clicked {
     let cx = x_of(w.play);
     p.rect_filled(Rect::from_min_max(pos2(cx - 2.0, r.min.y + 2.0), pos2(cx + 2.0, r.max.y - 2.0)), 0.0, Color32::BLACK);
     p.rect_filled(Rect::from_min_max(pos2(cx - 1.5, r.min.y + 2.0), pos2(cx + 1.5, r.max.y - 2.0)), 0.0, CURSOR);
-    note(&mut done, 1, &ui.interact(r, ui.id().with("edit_whole"), Sense::click_and_drag()));
+    note(&mut done, 1, &crate::c_react::at(ui, r, ui.id().with("edit_whole"), Sense::click_and_drag()));
     done
 }
 
@@ -449,8 +449,8 @@ pub fn wave(w: &Wave, ui: &Ui, d: Rect) -> Clicked {
         let x = (x_of(at) - 0.5).round() + 0.5;
         p.rect_filled(Rect::from_min_max(pos2(x - 1.0, d.min.y), pos2(x + 1.0, d.max.y)), 0.0, WHITE);
     }
-    note(&mut done, super::wave::RULER, &ui.interact(ruler, ui.id().with("edit_ruler"), Sense::drag()));
-    note(&mut done, super::wave::WAVE, &ui.interact(wave, ui.id().with("edit_wave"), Sense::click_and_drag()));
+    note(&mut done, super::wave::RULER, &crate::c_react::at(ui, ruler, ui.id().with("edit_ruler"), Sense::drag()));
+    note(&mut done, super::wave::WAVE, &crate::c_react::at(ui, wave, ui.id().with("edit_wave"), Sense::click_and_drag()));
     done
 }
 
@@ -462,13 +462,13 @@ pub fn zoom(z: &Zoom, ui: &Ui, r: Rect) -> Clicked {
     if z.open {
         note(&mut done, super::zoom::CLOSER, &icon_btn(ui, Rect::from_min_size(r.min + vec2(10.0, 7.5), vec2(15.0, 15.0)), "zoom_in", "zoom_in", z.closer, None));
         let rst = Rect::from_min_size(r.min + vec2(35.0, 11.0), vec2(19.0, 8.0));
-        let resp = ui.interact(rst.expand(4.0), ui.id().with("edit_rst"), Sense::click());
+        let resp = crate::c_react::at(ui, rst.expand(4.0), ui.id().with("edit_rst"), Sense::click());
         p.write(rst.center(), Align2::CENTER_CENTER, "RST", caps(em(10.0)), crate::ui_feel::face(&resp, ICON, ICON_OVER, ICON_DOWN));
         note(&mut done, super::zoom::RESET, &resp);
         note(&mut done, super::zoom::FARTHER, &icon_btn(ui, Rect::from_min_size(r.min + vec2(64.0, 7.5), vec2(15.0, 15.0)), "zoom_out", "zoom_out", z.farther, None));
     }
     let ar = Rect::from_center_size(arrow.center(), vec2(10.0, 6.0));
-    let resp = ui.interact(arrow, ui.id().with("edit_zoom_fold"), Sense::click());
+    let resp = crate::c_react::at(ui, arrow, ui.id().with("edit_zoom_fold"), Sense::click());
     let col = crate::ui_feel::hl(&resp, hex(0x646464), ICON_OVER);
     let (a, b) = if z.open { (ar.min.y, ar.max.y) } else { (ar.max.y, ar.min.y) };
     p.add(Shape::line(vec![pos2(ar.min.x, a), pos2(ar.center().x, b), pos2(ar.max.x, a)], st(1.5, col)));

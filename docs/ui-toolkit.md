@@ -147,6 +147,7 @@ scrolling are the ones we would miss.
    The seventh is what the windows and controls remember between two pictures (open folders, text being typed): our own store in `app/src/keep.rs`.
    The eighth are the panels of the main window: `c/ui/main_view.c` divides it, and `app/src/c_main_view.rs` shows them.
    The ninth are rows and columns of cells: `c/ui/grid.c`, used by `app/src/c_grid.rs`.
+   The tenth is which control the keyboard is for: `c/ui/focus.c`, used by `app/src/focus.rs`. New is that the Tab key goes around in a dialog; it went to the menu bar behind it after the last control. It does not stop any more at the ground of a dialog or a list either, where nothing could be seen of it.
 
 As with the library, each step can be merged on its own, and we can stop after any of them.
 

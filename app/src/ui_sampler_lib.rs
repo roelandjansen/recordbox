@@ -13,6 +13,7 @@
 //!   (`BrowsePopupMenuManager::addSamplerMenu` 0x1001147e4).
 //! The list's columns and the rows' glyphs are recordbox's own.
 
+use crate::focus::Keys as _;
 use crate::c_dialog::Dialog;
 use crate::c_draw::Draw;
 use crate::c_bar::Bars;
@@ -117,10 +118,10 @@ fn list_rows(app: &mut App, ui: &mut Ui, parent: i64, depth: usize, map: &mut Ve
             let er = Rect::from_min_max(pos2(rr.min.x + 41.0 + depth as f32 * 20.0, rr.min.y - 1.0), pos2(rr.max.x - 6.0, rr.max.y + 1.0));
             let mut text = app.mixx.lib.rename.as_ref().map(|x| x.1.clone()).unwrap_or_default();
             let resp = ui.put(er, TextField::new(&mut text).font(rb(TREE_FONT)).margin(vec2(2.0, 0.0)));
-            if !resp.has_focus() && !resp.lost_focus() {
-                resp.request_focus();
+            if !resp.has_keys() && !resp.lost_keys() {
+                resp.ask_keys();
             }
-            let done = resp.lost_focus();
+            let done = resp.lost_keys();
             if done {
                 let name = text.trim();
                 if !name.is_empty() && name != l.name && !ui.input(|i| i.key_pressed(egui::Key::Escape)) {

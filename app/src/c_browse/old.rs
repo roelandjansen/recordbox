@@ -24,7 +24,7 @@ pub fn rows(ui: &mut Ui, r: Rect, first: usize, rows: &[Row]) -> Option<usize> {
     let mut pick = None;
     for (n, row) in rows.iter().enumerate() {
         let rr = Rect::from_min_size(r.min + vec2(0.0, 16.0 * n as f32), vec2(r.width(), 16.0));
-        let resp = ui.interact(rr, ui.id().with(first + n), Sense::click());
+        let resp = crate::c_react::at(ui, rr, ui.id().with(first + n), Sense::click());
         // (The white of a chosen one was black in Light.)
         let _dark = dark_scope(row.chosen);
         if row.chosen {

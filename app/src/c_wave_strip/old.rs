@@ -17,7 +17,7 @@ pub fn strip(s: &Strip, ui: &mut Ui, area: Rect) -> u32 {
     let (w, h) = (r.width(), r.height());
     let at = |x: f32, y: f32, bw: f32, bh: f32| Rect::from_min_size(r.min + vec2(x, y), vec2(bw, bh));
     let icon = |ui: &mut Ui, br: Rect, id: &str, name: &str| -> bool {
-        let resp = ui.interact(br.expand(2.0), ui.id().with(("wctl", id)), Sense::click());
+        let resp = crate::c_react::at(ui, br.expand(2.0), ui.id().with(("wctl", id)), Sense::click());
         // (White, hovered or not: the arrows peak at #FEFEFE in reference performance/01.)
         let col = WHITE;
             let c = br.center();
@@ -65,7 +65,7 @@ pub fn strip(s: &Strip, ui: &mut Ui, area: Rect) -> u32 {
             if icon(ui, zin, "zin", "wave_zoom_in.svg") {
                 used = ZOOM_IN;
             }
-            let rresp = ui.interact(rst, ui.id().with(("wctl", "rst")), Sense::click());
+            let rresp = crate::c_react::at(ui, rst, ui.id().with(("wctl", "rst")), Sense::click());
             p.write(rst.center(), Align2::CENTER_CENTER, "RST", arial(9.5), WHITE.c());
             if rresp.clicked() {
                 used = ZOOM_BACK;

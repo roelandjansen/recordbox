@@ -2,6 +2,7 @@
 //! menus, the fields for the BPM and the name of a pattern, and what is dragged to and from it. The samples and patterns
 //! themselves are in ui_sampler.rs and sampler_ext.rs.
 
+use crate::focus::Keys as _;
 use crate::app::App;
 use crate::c_bar::Bars;
 use crate::c_controls::Area;
@@ -446,7 +447,7 @@ fn color_menu(app: &mut App, button: &Response, idx: usize) {
         let (all, _) = ui.allocate_exact_size(vec2(78.0, 78.0), Sense::hover());
         for (k, code) in PICKER.iter().enumerate() {
             let r = Rect::from_min_size(all.min + vec2((k % 4) as f32 * 20.0, (k / 4) as f32 * 20.0), vec2(18.0, 18.0));
-            let field = ui.interact(r, ui.id().with(("smp_col", idx, k)), Sense::click());
+            let field = crate::c_react::at(ui, r, ui.id().with(("smp_col", idx, k)), Sense::click());
             ui.painter().fill(r, 0.0, pad_color(*code));
             let edge = if *code == now { 1.0 } else { crate::ui_feel::hover(&field) };
             if edge > 0.0 {
@@ -579,9 +580,9 @@ fn show_sampler(app: &mut App, ui: &mut Ui, r: Rect) {
 fn type_bpm(app: &mut App, ui: &mut Ui, r: Rect) -> bool {
     let Some(mut text) = app.px.sampler.bpm_edit.take() else { return false };
     let field = ui.put(r.expand2(vec2(6.0, 0.0)), TextField::new(&mut text).id(ui.id().with("smp_bpm_edit")).font(bold(13.0)).horizontal_align(egui::Align::Center).margin(vec2(2.0, 2.0)));
-    if !field.lost_focus() {
-        if !field.has_focus() {
-            field.request_focus();
+    if !field.lost_keys() {
+        if !field.has_keys() {
+            field.ask_keys();
         }
         app.px.sampler.bpm_edit = Some(text);
         return false;
@@ -721,9 +722,9 @@ fn show_sequencer(app: &mut App, ui: &mut Ui, r: Rect, pattern: &Pattern) {
 fn type_name(app: &mut App, ui: &mut Ui, r: Rect) {
     let Some((slot, mut text)) = app.px.sampler.name_edit.take() else { return };
     let field = ui.put(r, TextField::new(&mut text).id(ui.id().with("seq_name_edit")).font(FontId::proportional(10.5)).char_limit(32));
-    if !field.lost_focus() {
-        if !field.has_focus() {
-            field.request_focus();
+    if !field.lost_keys() {
+        if !field.has_keys() {
+            field.ask_keys();
         }
         app.px.sampler.name_edit = Some((slot, text));
     } else if ui.input(|i| i.key_pressed(egui::Key::Enter)) {
@@ -832,7 +833,7 @@ mod tests {
     const OFF: Tc = gr(0x323232);
 
     fn box_button(ui: &mut Ui, r: Rect, id: impl std::hash::Hash, label: &str, on: bool) -> Response {
-        let resp = ui.interact(r, ui.id().with(id), Sense::click());
+        let resp = crate::c_react::at(ui, r, ui.id().with(id), Sense::click());
         ui.painter().rect_filled(r, 2.0, if on { BLUE.c() } else { hl(&resp, BTN.c(), lighten(BTN.c())) });
         if !label.is_empty() {
             ui.painter().write(r.center(), Align2::CENTER_CENTER, label, caps(8.0), WHITE.c());
@@ -875,7 +876,7 @@ mod tests {
             }
             p.rect_filled(sr.shrink(4.0), 0.0, SLOT.c());
             if slot.name.is_none() {
-                ui.interact(sr.shrink(4.0), ui.id().with(("smp_empty", pad)), Sense::click());
+                crate::c_react::at(ui, sr.shrink(4.0), ui.id().with(("smp_empty", pad)), Sense::click());
             }
             let (playing, frac) = (slot.rest.playing, slot.rest.position);
             let hovered = ui.ctx().pointer_latest_pos().is_some_and(|pp| sr.contains(pp));
@@ -906,9 +907,9 @@ mod tests {
             let pr = s_at(6.0, 23.0, 26.0, 14.0);
             let loaded = slot.name.is_some() && slot.wave.is_some();
             if loaded && !playing && !s.recording {
-                ui.interact(wr, ui.id().with(("smp_drag", pad)), Sense::drag());
+                crate::c_react::at(ui, wr, ui.id().with(("smp_drag", pad)), Sense::drag());
             }
-            let presp = ui.interact(pr, ui.id().with(("smp_play", pad)), Sense::click_and_drag());
+            let presp = crate::c_react::at(ui, pr, ui.id().with(("smp_play", pad)), Sense::click_and_drag());
             let col = slot.rest.color;
             p.rect_filled(pr, 2.0, if !loaded { OFF.c() } else if playing { col } else { hl(&presp, col, lighten(col)) });
             if loaded {
@@ -931,7 +932,7 @@ mod tests {
             }
             if erase_mode {
                 let er = s_at(sw - 47.0, 23.0, 30.0, 14.0);
-                let eresp = ui.interact(er, ui.id().with(("smp_seq_erase", pad)), Sense::click());
+                let eresp = crate::c_react::at(ui, er, ui.id().with(("smp_seq_erase", pad)), Sense::click());
                 let dn = press(&eresp);
                 p.rect_filled(er, 2.0, crate::motion::mix(OFF.c(), hex(0x007DE1), dn));
                 let (c, xc) = (er.center(), crate::motion::mix(DIM.c(), WHITE.c(), dn));
@@ -1002,7 +1003,7 @@ mod tests {
     }
 
     fn text_button(ui: &mut Ui, r: Rect, id: &str, label: &str, on: bool) -> Response {
-        let resp = ui.interact(r, ui.id().with(id), Sense::click());
+        let resp = crate::c_react::at(ui, r, ui.id().with(id), Sense::click());
         ui.painter().write(r.center(), Align2::CENTER_CENTER, label, caps(9.5), if on { BLUE.c() } else { hl(&resp, gy(0x8C8C8C), WHITE.c()) });
         resp
     }
@@ -1018,7 +1019,7 @@ mod tests {
         let (mut gain, mut volume) = (s.gain, s.volume);
         let c = ((w - 80.0) / 2.0).floor();
         let kc = pos2(x0 + c + 22.0, y0 + 21.0);
-        let kr = ui.interact(Rect::from_center_size(kc, vec2(24.0, 24.0)), ui.id().with("smp_gain"), Sense::click_and_drag());
+        let kr = crate::c_react::at(ui, Rect::from_center_size(kc, vec2(24.0, 24.0)), ui.id().with("smp_gain"), Sense::click_and_drag());
         if kr.double_clicked() {
             gain = 0.5;
             used.changed = true;
@@ -1029,7 +1030,7 @@ mod tests {
         crate::c_marks::knob(&p, kc, 8.5, 3.0, crate::ui_feel::knob_shown(&kr, gain), hot_col(&kr, gy(0x323232), gy(0x464646)), BLUE.c(), WHITE.c());
         p.write(pos2(x0 + c + 22.0, y0 + 36.0), Align2::CENTER_CENTER, "GAIN", arial(9.5), gy(0x969696));
         let cr = at(c + 7.0, 47.5, 30.0, 14.0);
-        let cresp = ui.interact(cr, ui.id().with("smp_cue"), Sense::click());
+        let cresp = crate::c_react::at(ui, cr, ui.id().with("smp_cue"), Sense::click());
         p.rect_filled(cr, 2.0, if s.cue { hex(0xFFA500) } else { hl(&cresp, gy(0x323232), lighten(gy(0x323232))) });
         p.write(cr.center() - vec2(0.0, 1.0), Align2::CENTER_CENTER, "CUE", arial(9.5), if s.cue { BG.c() } else { gy(0x969696) });
         if cresp.tip(if s.headphones { "Headphones CUE of the sampler" } else { "Headphones CUE of the sampler.\nNo headphones output is set: choose one in Preferences > Audio > Input/Output." }).clicked() {
@@ -1037,7 +1038,7 @@ mod tests {
         }
         let fr = at(c + 46.0, 14.5, 26.0, 47.0);
         let (ft, fb, fx) = (fr.min.y + 3.5, fr.max.y - 2.0, fr.center().x);
-        let fresp = ui.interact(fr, ui.id().with("smp_vol"), Sense::click_and_drag());
+        let fresp = crate::c_react::at(ui, fr, ui.id().with("smp_vol"), Sense::click_and_drag());
         if let Some(pp) = crate::ui_kit::slider_pos(ui, &fresp, fr) {
             volume = ((fb - pp.y) / (fb - ft)).clamp(0.0, 1.0);
             used.changed = true;
@@ -1051,7 +1052,7 @@ mod tests {
         p.rect_filled(Rect::from_center_size(pos2(fx, hy), vec2(fr.width(), 2.0)), 0.0, hot_col(&fresp, gy(0x646464), WHITE.c()));
         let _ = fresp.tip("Sampler volume");
         let br = at(w / 2.0 - 28.0, 64.5, 52.0, 20.0);
-        let bresp = ui.interact(br, ui.id().with("smp_bpm"), if s.typing { Sense::hover() } else { Sense::click_and_drag() });
+        let bresp = crate::c_react::at(ui, br, ui.id().with("smp_bpm"), if s.typing { Sense::hover() } else { Sense::click_and_drag() });
         if !s.typing {
             let whole = format!("{}", s.bpm.floor() as i32);
             let frac = format!(".{:02}", ((s.bpm - s.bpm.floor()) * 100.0).round().min(99.0) as i32);
@@ -1065,7 +1066,7 @@ mod tests {
         let _ = bresp.tip("Sampler BPM");
         for (id, x, tip) in [(FASTER, w / 2.0 - 22.0, "Raise the BPM; hold for more"), (SLOWER, w / 2.0 + 2.0, "Lower the BPM; hold for more")] {
             let rr = at(x, h - 28.0, 20.0, 20.0);
-            let resp = ui.interact(rr, ui.id().with(("smp_bpm_step", id)), Sense::click_and_drag());
+            let resp = crate::c_react::at(ui, rr, ui.id().with(("smp_bpm_step", id)), Sense::click_and_drag());
             p.rect_filled(rr, 1.0, hl_if(&resp, !s.follows, gy(0x282828), lighten(gy(0x282828))));
             let col = if s.follows { gy(0x424242) } else { WHITE.c() };
             p.rect_filled(Rect::from_center_size(rr.center(), vec2(10.0, 1.5)), 0.0, col);
@@ -1080,7 +1081,7 @@ mod tests {
         p.write(pos2(x0 + 6.0, y0 + h - 13.0), Align2::LEFT_CENTER, "BANK", caps(9.5), gy(0xC8C8C8));
         for b in 0..4u32 {
             let rr = at(43.0 + 28.0 * b as f32, h - 19.0, 22.0, 10.0);
-            let resp = ui.interact(rr, ui.id().with(("smp_bank", b)), Sense::click());
+            let resp = crate::c_react::at(ui, rr, ui.id().with(("smp_bank", b)), Sense::click());
             p.rect_filled(rr, 1.0, if s.bank == b { BLUE.c() } else { hl(&resp, gy(0x282828), lighten(gy(0x282828))) });
             if press_fired(ui, &resp) && s.bank != b {
                 used.clicked = BANK + b;
@@ -1147,7 +1148,7 @@ mod tests {
     fn old_edit(s: &Edit, ui: &mut Ui, er: Rect) -> (u32, f32) {
         let (mut used, mut gain) = (0, s.gain);
         let p = ui.painter().clone();
-        let _ = ui.interact(er, ui.id().with("smp_editbg"), Sense::click());
+        let _ = crate::c_react::at(ui, er, ui.id().with("smp_editbg"), Sense::click());
         p.rect_filled(er, 2.0, gy(0x141414));
         p.rect_stroke(er, 2.0, Stroke::new(1.0_f32, gy(0x3C3C3C)), StrokeKind::Inside);
         let o = er.min;
@@ -1178,7 +1179,7 @@ mod tests {
         }
         for (x, label, on, id, hint) in [(74.0, "MT", s.tempo, EDIT_TEMPO, "MASTER TEMPO: the sample keeps its pitch when its tempo changes"), (108.0, "SYNC", s.sync, EDIT_SYNC, "SYNC: the loop sample follows the sampler's BPM")] {
             let rr = at(x, 8.0, 30.0, 14.0);
-            let resp = ui.interact(rr, ui.id().with(id), Sense::click());
+            let resp = crate::c_react::at(ui, rr, ui.id().with(id), Sense::click());
             p.rect_filled(rr, 2.0, if on && s.looped { BLUE.c() } else { hl_if(&resp, s.looped, BTN.c(), lighten(BTN.c())) });
             p.write(rr.center(), Align2::CENTER_CENTER, label, caps(8.0), if s.looped { WHITE.c() } else { gy(0x424242) });
             if resp.tip(hint).clicked() && s.looped {
@@ -1186,7 +1187,7 @@ mod tests {
             }
         }
         let kc = pos2(o.x + v + 37.0, o.y + 41.0);
-        let kr = ui.interact(Rect::from_center_size(kc, vec2(24.0, 24.0)), ui.id().with("smp_slot_gain"), Sense::click_and_drag());
+        let kr = crate::c_react::at(ui, Rect::from_center_size(kc, vec2(24.0, 24.0)), ui.id().with("smp_slot_gain"), Sense::click_and_drag());
         if kr.double_clicked() {
             (gain, used) = (0.5, EDIT_GAIN);
         } else if kr.dragged() && kr.drag_delta().y != 0.0 {
@@ -1247,25 +1248,25 @@ mod tests {
             }
         };
         let rr = q_at(0.0, 5.0, 21.0, 20.0);
-        let resp = ui.interact(rr, ui.id().with("seq_rec"), Sense::click());
+        let resp = crate::c_react::at(ui, rr, ui.id().with("seq_rec"), Sense::click());
         let o = seq_box(rr, if s.recording { RED } else { BTN.c() });
         let ic = if s.recording { WHITE.c() } else { RED };
         p.circle_filled(o + vec2(9.5, 9.0), 3.0, ic);
         p.circle_stroke(o + vec2(9.5, 9.0), 4.5, Stroke::new(1.0_f32, ic));
         done(resp, SEQ_RECORD, "Sequence Rec:\nRec Sampler Sequence", true);
         let pr = q_at(25.0, 5.0, 21.0, 20.0);
-        let resp = ui.interact(pr, ui.id().with("seq_play"), Sense::click());
+        let resp = crate::c_react::at(ui, pr, ui.id().with("seq_play"), Sense::click());
         let o = seq_box(pr, if s.playing { BLUE.c() } else { BTN.c() });
         p.add(Shape::convex_polygon(vec![o + vec2(6.0, 5.3), o + vec2(12.7, 9.0), o + vec2(6.0, 12.7)], WHITE, Stroke::NONE));
         done(resp, SEQ_PLAY, "Sequence Play:\nPlay Sampler sequence", true);
         let save = q_at(50.0, 5.0, 46.0, 20.0);
-        let resp = ui.interact(save, ui.id().with("seq_save"), Sense::click());
+        let resp = crate::c_react::at(ui, save, ui.id().with("seq_save"), Sense::click());
         p.rect_filled(save, 2.0, gy(0x0A0A0A));
         p.write(save.center(), Align2::CENTER_CENTER, "SAVE", caps(10.5), if !s.can_save { gy(0x303030) } else { hl(&resp, gy(0x8C8C8C), WHITE.c()) });
         done(resp, SEQ_SAVE, "Sequence Save:\nSave Sampler sequence", s.can_save);
         for (dir, x, id) in [(-1i32, 105.0f32, SEQ_PREVIOUS), (1, 200.0, SEQ_NEXT)] {
             let ar = q_at(x, 11.0, 5.0, 8.0);
-            let resp = ui.interact(ar.expand2(vec2(4.0, 6.0)), ui.id().with(id), Sense::click());
+            let resp = crate::c_react::at(ui, ar.expand2(vec2(4.0, 6.0)), ui.id().with(id), Sense::click());
             let col = hl(&resp, gy(0x969696), WHITE.c());
             let (tipx, backx) = if dir < 0 { (ar.min.x, ar.max.x) } else { (ar.max.x, ar.min.x) };
             let s = if dir < 0 { 1.0 } else { -1.0 };
@@ -1274,7 +1275,7 @@ mod tests {
             }
             done(resp, id, "Select sequence to Rec/Play", true);
         }
-        let resp = ui.interact(q_at(112.0, 5.0, 86.0, 20.0), ui.id().with("seq_slot"), Sense::click_and_drag());
+        let resp = crate::c_react::at(ui, q_at(112.0, 5.0, 86.0, 20.0), ui.id().with("seq_slot"), Sense::click_and_drag());
         let slot_hover = crate::c_panel::mouse_near(ui, resp.rect);
         if !s.typing {
             p.with_clip_rect(q_at(112.0, 4.5, 86.0, 20.0)).write(q_at(100.0, 4.5, 110.0, 20.0).center(), Align2::CENTER_CENTER, &s.name, caps(9.0), if s.bright { WHITE.c() } else { gy(0x505050) });
@@ -1287,7 +1288,7 @@ mod tests {
         let del_a = crate::ui_feel::appear(ui.id().with("feel_seqdel"), seq_del);
         if del_a > 0.0 && !s.typing {
             let dr = q_at(185.0, 9.0, 12.0, 12.0);
-            let dresp = seq_del.then(|| ui.interact(dr, ui.id().with("seq_delete"), Sense::click()));
+            let dresp = seq_del.then(|| crate::c_react::at(ui, dr, ui.id().with("seq_delete"), Sense::click()));
             let col = crate::motion::fade(dresp.as_ref().map_or(gy(0xA0A0A0), |d| hl(d, gy(0xA0A0A0), WHITE.c())), del_a);
             let c = dr.center();
             p.line_segment([c + vec2(-3.5, -3.5), c + vec2(3.5, 3.5)], Stroke::new(1.3_f32, col));
@@ -1297,7 +1298,7 @@ mod tests {
             }
         }
         let len = q_at(213.0, 6.0, 48.0, 18.0);
-        let resp = ui.interact(len, ui.id().with("seq_len"), Sense::click());
+        let resp = crate::c_react::at(ui, len, ui.id().with("seq_len"), Sense::click());
         p.write(len.left_center() + vec2(5.5, -0.5), Align2::LEFT_CENTER, if s.bars == 1 { "1Bar".to_string() } else { format!("{}Bars", s.bars) }, FontId::proportional(11.0), WHITE.c());
         crate::c_marks::arrow_down(&p, len.right_center() + vec2(-4.0, 0.5), 1.0, WHITE.c());
         done(resp, SEQ_LENGTH, "Change sequence length", true);
@@ -1315,13 +1316,13 @@ mod tests {
         p.rect_filled(mk.shrink2(vec2(2.0, 1.5)), 0.0, if s.recording && s.playing { hex(0xFE0000) } else { WHITE.c() });
         done(resp, 0, "Beat Counter:\nIndicates sequence length and beats.\nDuring recording or playback of a sequence, a marker that indicates playback position is moving.", false);
         for (mode, x, w, label, id, hint) in [(1u8, 445.0f32, 43.0, "MUTE", SEQ_MUTE, "Sequence Mute mode:\nMute Sampler sequence per Sampler Slot"), (2, 488.0, 46.0, "ERASE", SEQ_ERASE, "Sequence Erase mode:\nErase Sampler sequence per Sampler Slot")] {
-            let resp = ui.interact(q_at(x, 5.0, w, 20.0), ui.id().with(id), Sense::click());
+            let resp = crate::c_react::at(ui, q_at(x, 5.0, w, 20.0), ui.id().with(id), Sense::click());
             let col = if !s.playing { gy(0x484848) } else if s.mode == mode { BLUE.c() } else { hl(&resp, gy(0x8C8C8C), WHITE.c()) };
             p.write(q_at(x, 5.0, 46.0, 20.0).center(), Align2::CENTER_CENTER, label, caps(10.5), col);
             done(resp, id, hint, true);
         }
         let mr = q_at(545.0, 4.0, 19.0, 18.0);
-        let resp = ui.interact(mr, ui.id().with("seq_metro"), Sense::click());
+        let resp = crate::c_react::at(ui, mr, ui.id().with("seq_metro"), Sense::click());
         p.rect_filled(Rect::from_min_size(mr.min + vec2(0.5, 0.0), vec2(18.0, 18.0)), 2.0, if s.metronome { BLUE } else { BTN });
         let m = |x: f32, y: f32| mr.min + vec2(x, y);
         for pts in [
@@ -1337,7 +1338,7 @@ mod tests {
         p.rect_filled(Rect::from_min_size(m(8.5, 8.0), vec2(2.0, 1.0)), 0.0, WHITE);
         done(resp, SEQ_METRONOME, "Metronome On/Off", true);
         let vr = q_at(570.0, 4.0, 19.0, 18.0);
-        let resp = ui.interact(vr, ui.id().with("seq_metro_vol"), Sense::click());
+        let resp = crate::c_react::at(ui, vr, ui.id().with("seq_metro_vol"), Sense::click());
         for (k, (x, y0, y1)) in [(3.0f32, 5.0f32, 13.0f32), (8.0, 3.0, 15.0), (13.0, 1.0, 17.0)].into_iter().enumerate() {
             p.rect_filled(Rect::from_min_max(vr.min + vec2(x, y0), vr.min + vec2(x + 3.0, y1)), 0.0, if k as u8 <= s.volume { BLUE.c() } else { OFF.c() });
         }

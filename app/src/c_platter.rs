@@ -270,7 +270,7 @@ mod tests {
 
     fn flat(ui: &Ui, r: Rect, id: u32, label: &str, on: bool, tip: &str) -> bool {
         let fill = if on { BLUE.c() } else { BTN.c() };
-        let resp = ui.interact(r, ui.id().with(id), Sense::click());
+        let resp = crate::c_react::at(ui, r, ui.id().with(id), Sense::click());
         ui.painter().rect_filled(r, 2.0, hl_if(&resp, !on, fill, lighten(fill)));
         ui.painter().write(r.center(), Align2::CENTER_CENTER, label, caps(8.5), WHITE.c());
         resp.tip(tip).clicked()
@@ -283,7 +283,7 @@ mod tests {
         let at = |x: f32, y: f32, w: f32, h: f32| Rect::from_min_size(r.min + vec2(x, y), vec2(w, h));
         let (top, left, right) = (at(0.0, 0.0, 68.0, 32.0), at(0.0, 33.5, 33.0, 33.5), at(35.0, 33.5, 33.0, 33.5));
         let mut button = |r: Rect, id: u32, looping: bool, tip: &str, draw: &dyn Fn(Pos2)| {
-            let resp = ui.interact(r, ui.id().with(id), Sense::click());
+            let resp = crate::c_react::at(ui, r, ui.id().with(id), Sense::click());
             p.rect_filled(r, 0.0, if looping { LOOP } else { hl(&resp, BTN.c(), lighten(BTN.c())) });
             draw(r.center());
             if resp.tip(tip).clicked() {
@@ -307,7 +307,7 @@ mod tests {
             used = LOOP_AUTO;
         }
         let ma = at(35.0, 69.0, 33.0, 18.0);
-        let resp = ui.interact(ma, ui.id().with(LOOP_MANUAL), Sense::click());
+        let resp = crate::c_react::at(ui, ma, ui.id().with(LOOP_MANUAL), Sense::click());
         p.rect_filled(ma, 2.0, if b.manual { BLUE.c() } else { hl(&resp, gy(0x141414), lighten(gy(0x141414))) });
         if !b.manual {
             p.rect_stroke(ma, 2.0, Stroke::new(1.0_f32, gy(0x505050)), egui::StrokeKind::Inside);
@@ -362,12 +362,12 @@ mod tests {
         crate::c_marks::arrow_down(&p, pos2(int_r.max.x - 9.0, int_r.center().y + 0.5), 1.0, WHITE.c());
         let mut tips = vec![(int, "INTERNAL: the deck plays from the software. (DVS modes are not built in recordbox.)")];
         let around = |c: egui::Vec2| Rect::from_center_size(o + c, vec2(pg.btn + 2.0, pg.btn + 2.0));
-        let cr = ui.interact(around(pg.cue), ui.id().with("cuebtn"), Sense::click_and_drag());
+        let cr = crate::c_react::at(ui, around(pg.cue), ui.id().with("cuebtn"), Sense::click_and_drag());
         crate::ui_feel::round_face(&p, o + pg.cue, pg.btn, t.cue_lit, t.loaded, &cr, true);
         done.cue_pressed = press_fired(ui, &cr);
         done.cue_held = cr.is_pointer_button_down_on();
         tips.push((cr, "Set a Cue point if you click during pause.\nMove to the Cue point if you click during playback."));
-        let pr = ui.interact(around(pg.play), ui.id().with("playbtn"), Sense::click());
+        let pr = crate::c_react::at(ui, around(pg.play), ui.id().with("playbtn"), Sense::click());
         crate::ui_feel::round_face(&p, o + pg.play, pg.btn, t.playing, true, &pr, false);
         let mut click = |on: bool, id: u32| {
             if on {
@@ -417,7 +417,7 @@ mod tests {
             p.add(egui::Shape::line(pts, Stroke::new(2.0_f32, t.next_color)));
         }
         if t.ready {
-            ui.interact(Rect::from_center_size(c, vec2(d, d)), ui.id().with("platterjog"), Sense::drag());
+            crate::c_react::at(ui, Rect::from_center_size(c, vec2(d, d)), ui.id().with("platterjog"), Sense::drag());
         }
         let plat = ui.interact(Rect::from_center_size(c, vec2(0.76 * d, 0.76 * d)), ui.id().with("platter"), Sense::hover());
         let bpm = t.bpm;
@@ -434,7 +434,7 @@ mod tests {
         p.put(pos2(bx, by), &g);
         p.put(pos2(bx + g.size().x, by + (h1 - h2) * 0.82), &g2);
         if t.loaded && !t.follows {
-            ui.interact(bb, ui.id().with("bpmdrag"), Sense::drag());
+            crate::c_react::at(ui, bb, ui.id().with("bpmdrag"), Sense::drag());
         }
         let pct = t.percent;
         let tdim = if t.dim { 0.3 } else { 1.0 };
@@ -446,7 +446,7 @@ mod tests {
         let range = t.range;
         let rl = if !t.loaded { "± 0".to_string() } else if range >= 100.0 { "WIDE".to_string() } else { format!("±{range:.0}") };
         let rr = Rect::from_min_size(pos2(tr.max.x + pg.pct_w + 4.0, tr.min.y - 1.0), vec2(pg.range_w, tr.height() + 2.0));
-        let rresp = ui.interact(rr, ui.id().with("temporange"), Sense::click());
+        let rresp = crate::c_react::at(ui, rr, ui.id().with("temporange"), Sense::click());
         p.write(pos2(rr.min.x + 1.0, tr.center().y), Align2::LEFT_CENTER, rl, small, if t.loaded { hex(0xE6461E).gamma_multiply(tdim) } else { gy(0x3C3C3C) });
         click(rresp.clicked(), RANGE);
         tips.push((rresp, "Tempo Range"));
@@ -463,11 +463,11 @@ mod tests {
         }
         if inside {
             let reset = Rect::from_min_max(pos2(minus.max.x, minus.min.y), pos2(plus.min.x, plus.max.y));
-            let mr = ui.interact(minus, ui.id().with("tminus"), Sense::click());
+            let mr = crate::c_react::at(ui, minus, ui.id().with("tminus"), Sense::click());
             click(mr.tip("Tempo -").clicked(), SLOWER);
-            let pr = ui.interact(plus, ui.id().with("tplus"), Sense::click());
+            let pr = crate::c_react::at(ui, plus, ui.id().with("tplus"), Sense::click());
             click(pr.tip("Tempo +").clicked(), FASTER);
-            let rs = ui.interact(reset, ui.id().with("treset"), Sense::click());
+            let rs = crate::c_react::at(ui, reset, ui.id().with("treset"), Sense::click());
             let ra = crate::ui_feel::hover(&rs);
             if ra > 0.0 {
                 p.write(pos2(reset.center().x, reset.max.y + 6.0), Align2::CENTER_CENTER, "RESET", caps(7.0), crate::motion::fade(WHITE.c(), ra));

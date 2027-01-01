@@ -3,6 +3,7 @@
 
 use crate::keep::Keep as _;
 use crate::c_controls::{Area, Point};
+use crate::focus::Focus;
 use egui::response::Flags;
 use egui::{self, pos2, Event, Key, PointerButton, Response, Sense, ViewportId};
 use std::collections::HashMap;
@@ -87,6 +88,7 @@ impl Drop for React {
 /// What a window has of it.
 struct Window {
     react: React,
+    focus: Focus,
     /// The control that a key presses in the next picture, and in this one.
     asked: Option<egui::Id>,
     pressed: Option<egui::Id>,
@@ -97,7 +99,7 @@ type Windows = Arc<Mutex<HashMap<ViewportId, Window>>>;
 
 fn window(windows: &mut HashMap<ViewportId, Window>, id: ViewportId) -> &mut Window {
     // SAFETY: react_new makes one, or gives null.
-    windows.entry(id).or_insert_with(|| Window { react: React(unsafe { react_new() }), asked: None, pressed: None })
+    windows.entry(id).or_insert_with(|| Window { react: React(unsafe { react_new() }), focus: Focus::new(), asked: None, pressed: None })
 }
 
 fn senses(s: Sense) -> u32 {
@@ -129,7 +131,7 @@ fn begin(ctx: &egui::Context, windows: &Windows) {
     let mut layers: Vec<egui::LayerId> = ctx.memory(|m| m.layer_ids().collect());
     // (Keeps the order of those of the same kind.)
     layers.sort_by_key(|l| l.order);
-    let (time, controls, events) = ctx.viewport(|v| {
+    let (time, controls, events, keys) = ctx.viewport(|v| {
         let widgets = &v.prev_pass.widgets;
         let mut controls = Vec::new();
         // Those that no window or menu has are behind the others of their kind.
@@ -145,11 +147,12 @@ fn begin(ctx: &egui::Context, windows: &Windows) {
                 enabled: w.enabled,
             }));
         }
-        (v.input.time, controls, v.input.raw.events.iter().filter_map(event).collect::<Vec<_>>())
+        (v.input.time, controls, v.input.raw.events.iter().filter_map(event).collect::<Vec<_>>(), v.input.raw.events.clone())
     });
     let mut windows = windows.lock().unwrap();
     let w = window(&mut windows, ctx.viewport_id());
     w.pressed = w.asked.take();
+    w.focus.begin(&keys);
     let r = &w.react;
     if !r.0.is_null() {
         // SAFETY: both lists are as long as is told; C copies what it keeps. Without memory nothing reacts.
@@ -166,6 +169,8 @@ fn windows(ctx: &egui::Context) -> Windows {
     ctx.kept(|d| d.set(id, windows.clone()));
     let all = windows.clone();
     ctx.on_begin_pass("c_react", Arc::new(move |ctx| begin(ctx, &all)));
+    let all = windows.clone();
+    ctx.on_end_pass("c_react", Arc::new(move |ctx| window(&mut all.lock().unwrap(), ctx.viewport_id()).focus.end()));
     begin(ctx, &windows);
     windows
 }
@@ -173,6 +178,13 @@ fn windows(ctx: &egui::Context) -> Windows {
 /// From now on C follows the mouse in all windows of this context. (Else from the first control on.)
 pub fn install(ctx: &egui::Context) {
     windows(ctx);
+}
+
+/// Works with what tells which control of this window has the keyboard.
+pub fn with_focus<R>(ctx: &egui::Context, f: impl FnOnce(&mut Focus) -> R) -> R {
+    let windows = windows(ctx);
+    let mut windows = windows.lock().unwrap();
+    f(&mut window(&mut windows, ctx.viewport_id()).focus)
 }
 
 /// Presses this control in the next picture of this window, as if it was clicked: for keys that belong to a button.
@@ -192,7 +204,7 @@ pub fn dragging(ctx: &egui::Context) -> bool {
 fn reaction(resp: &Response) -> Option<Reaction> {
     let ctx = &resp.ctx;
     let windows = windows(ctx);
-    let focused = ctx.memory(|m| m.has_focus(resp.id));
+    let focused = crate::focus::has(ctx, resp.id);
     let enter = focused && ctx.input(|i| i.key_pressed(Key::Space) || i.key_pressed(Key::Enter));
     let who = Who { id: resp.id.value(), senses: senses(resp.sense), enabled: resp.enabled(), focused, enter };
     let windows = windows.lock().unwrap();
@@ -205,6 +217,11 @@ fn reaction(resp: &Response) -> Option<Reaction> {
 
 /// The same control with what C makes of it.
 fn from_c(mut resp: Response) -> Response {
+    if resp.enabled() && resp.sense.is_focusable() {
+        crate::focus::wants(&resp.ctx, resp.layer_id, resp.id, resp.rect);
+    } else {
+        with_focus(&resp.ctx, |f| f.leave(resp.id));
+    }
     let Some(a) = reaction(&resp) else { return resp };
     let from_egui = (resp.flags, resp.interact_pointer_pos);
     resp.flags.set(Flags::CONTAINS_POINTER, a.inside);
@@ -217,7 +234,7 @@ fn from_c(mut resp: Response) -> Response {
     resp.flags.set(Flags::DRAG_STOPPED, a.drag_stopped);
     resp.interact_pointer_pos = a.has_at.then(|| pos2(a.at.x, a.at.y));
     if a.loses_focus {
-        resp.surrender_focus();
+        crate::focus::leave(&resp.ctx, resp.id);
     }
     if cfg!(test) {
         assert_eq!((resp.flags.bits(), resp.interact_pointer_pos), (from_egui.0.bits(), from_egui.1), "{:?} at {:?}", resp.id, resp.rect);
@@ -399,7 +416,7 @@ mod tests {
                 time += [0.0, 0.008, 0.016, 0.1, 0.25, 0.9][rng.gen_range(0..6)];
                 let focus = things[rng.gen_range(0..things.len())].id;
                 if rng.gen_range(0..5) == 0 {
-                    ctx.memory_mut(|m| m.request_focus(focus));
+                    crate::focus::ask(&ctx, focus);
                 }
                 let order = if rng.gen_range(0..2) == 0 { [1, 2, 3] } else { [2, 3, 1] };
                 let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), SIZE)), time: Some(time), events, ..Default::default() };

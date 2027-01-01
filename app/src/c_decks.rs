@@ -87,7 +87,7 @@ mod tests {
         p.rect_filled(Rect::from_min_max(pos2(cx - 12.0, y0), pos2(cx + 12.0, y0 + 1.0)), 0.0, rail);
         p.rect_filled(Rect::from_min_max(pos2(cx - 12.0, y1 - 1.0), pos2(cx + 12.0, y1)), 0.0, rail);
         let area = Rect::from_min_max(pos2(cx - 16.0, y0 - 5.0), pos2(cx + 16.0, y1 + 5.0));
-        let resp = ui.interact(area, ui.id().with("crossfader"), Sense::click_and_drag());
+        let resp = crate::c_react::at(ui, area, ui.id().with("crossfader"), Sense::click_and_drag());
         if resp.dragged() || resp.clicked() {
             if let Some(pp) = resp.interact_pointer_pos() {
                 (done.moved, done.fader) = (true, ((pp.y - y0) / (y1 - y0)).clamp(0.0, 1.0));
@@ -113,7 +113,7 @@ mod tests {
         }
 
         let lr = Rect::from_min_max(pos2(full.max.x - 30.0, t + 173.0), pos2(full.max.x, t + 203.0));
-        let resp = ui.interact(lr, ui.id().with("wavelink"), Sense::click());
+        let resp = crate::c_react::at(ui, lr, ui.id().with("wavelink"), Sense::click());
         p.rect_filled(lr, 0.0, crate::ui_feel::hl(&resp, gy(0x0A0A0A), gy(0x1E1E1E)));
         crate::icons_player::link(&p, lr.center(), 1.25, if d.linked { BLUE.c() } else { gy(0x686868) });
         if resp.clicked() {
@@ -122,7 +122,7 @@ mod tests {
 
         if d.dual {
             let c = pos2(l + 35.0, t + 188.0);
-            let resp = ui.interact(Rect::from_center_size(c, vec2(30.0, 26.0)), ui.id().with("dualctl"), Sense::click());
+            let resp = crate::c_react::at(ui, Rect::from_center_size(c, vec2(30.0, 26.0)), ui.id().with("dualctl"), Sense::click());
             if let Some(c) = crate::ui_feel::hover_fill(&resp, gy(0x2A2A2A)) {
                 p.rect_filled(resp.rect, 2.0, c);
             }

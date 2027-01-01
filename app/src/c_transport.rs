@@ -130,7 +130,7 @@ mod tests {
             done.clicked = FORWARD;
         }
         let bj_rect = Rect::from_min_size(pos2(lx + 12.0, ly + 98.0), vec2(56.0, 26.0));
-        let r = ui.interact(bj_rect, ui.id().with("bjsize"), Sense::click());
+        let r = crate::c_react::at(ui, bj_rect, ui.id().with("bjsize"), Sense::click());
         p.rect_filled(bj_rect, 0.0, crate::ui_feel::hl(&r, BTN.c(), lighten(BTN.c())));
         p.write(pos2(bj_rect.center().x, ly + 106.2), Align2::CENTER_CENTER, &t.jump, bold(9.0), WHITE.c());
         crate::c_marks::arrow_down(&p, pos2(lx + 40.75, ly + 118.0), 1.0, WHITE.c());
@@ -138,12 +138,12 @@ mod tests {
             done.clicked = LENGTH;
         }
         let cue_c = pos2(lx + 40.0, ly + 164.0);
-        let cr = ui.interact(Rect::from_center_size(cue_c, vec2(42.0, 42.0)), ui.id().with("cuebtn"), Sense::click_and_drag());
+        let cr = crate::c_react::at(ui, Rect::from_center_size(cue_c, vec2(42.0, 42.0)), ui.id().with("cuebtn"), Sense::click_and_drag());
         crate::ui_feel::round_face(&p, cue_c, 40.0, t.cue_lit, t.loaded, &cr, true);
         done.cue_pressed = press_fired(ui, &cr);
         done.cue_held = cr.is_pointer_button_down_on();
         let play_c = pos2(lx + 40.0, ly + 214.0);
-        let pr = ui.interact(Rect::from_center_size(play_c, vec2(42.0, 42.0)), ui.id().with("playbtn"), Sense::click());
+        let pr = crate::c_react::at(ui, Rect::from_center_size(play_c, vec2(42.0, 42.0)), ui.id().with("playbtn"), Sense::click());
         crate::ui_feel::round_face(&p, play_c, 40.0, t.playing, true, &pr, false);
         if pr.clicked() {
             done.clicked = PLAY;

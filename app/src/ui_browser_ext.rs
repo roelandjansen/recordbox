@@ -3,6 +3,7 @@
 //! CUE Analysis Playlist's [Start] button, the "+" of a selected playlist and the sub-browser
 //! (beside or under the browser). The logic is in browser_ext.rs.
 
+use crate::focus::Keys as _;
 use crate::keep::Keep as _;
 use crate::c_dialog::Dialog;
 use crate::c_draw::{Draw, Tagged};
@@ -91,9 +92,9 @@ pub const MYTAG_FONT: f32 = 14.25;
 fn row_edit(ui: &mut Ui, r: Rect, text: &mut String, hint: &str) -> bool {
     let resp = ui.put(r, TextField::new(text).font(rb(12.0)).margin(egui::Margin::symmetric(3, 1)).hint_text(hint).hint_look(OFF.c(), None));
     // Whether the field just gave up focus must be read before focus is asked for again.
-    let gave_up = resp.lost_focus();
+    let gave_up = resp.lost_keys();
     if !gave_up {
-        resp.request_focus();
+        resp.ask_keys();
     }
     gave_up
 }
@@ -115,13 +116,13 @@ pub fn mytag_panel(app: &mut App, ui: &mut Ui, r: Rect) {
     bui.set_clip_rect(body.intersect(ui.clip_rect()));
     bar_style(&mut bui);
     bui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-    let bg_resp = bui.interact(body, bui.id().with("mytag_bg"), Sense::click());
+    let bg_resp = crate::c_react::at(&bui, body, bui.id().with("mytag_bg"), Sense::click());
     crate::c_area::ScrollArea::vertical().id_salt("mytag_scroll").auto_shrink([false, false]).always_bar().show(&mut bui, |ui| {
         ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
         let w = ui.available_width();
         for c in cats {
             // Category band.
-            let (hr, hresp) = ui.allocate_exact_size(vec2(w, 24.0), Sense::click());
+            let (hr, hresp) = crate::c_react::space(ui, vec2(w, 24.0), Sense::click());
             ui.painter().fill(hr, 0.0, gy(0x191919));
             let renaming = matches!(&app.dialogs.rename_tag, Some((id, _)) if *id == c.id);
             if renaming {
@@ -163,14 +164,14 @@ pub fn mytag_panel(app: &mut App, ui: &mut Ui, r: Rect) {
             let adding = matches!(&app.dialogs.new_tag, Some((id, _)) if *id == c.id);
             let n_rows = tags.len().max(1);
             for row in 0..n_rows {
-                let (rr, resp) = ui.allocate_exact_size(vec2(w, 24.0), Sense::click());
+                let (rr, resp) = crate::c_react::space(ui, vec2(w, 24.0), Sense::click());
                 let last = row + 1 == n_rows;
                 // The disc that adds a tag to this category.
                 // (skin brws_tree_addIcon, 11 pt, centred 1.5 pt above the row's middle: reference 10)
                 let plus = Rect::from_center_size(pos2(rr.max.x - 13.5, rr.center().y - 1.5), vec2(14.0, 14.0));
                 let mut plus_clicked = false;
                 if last && !adding {
-                    let presp = ui.interact(plus, ui.id().with(("mytag_plus", c.id)), Sense::click());
+                    let presp = crate::c_react::at(ui, plus, ui.id().with(("mytag_plus", c.id)), Sense::click());
                     crate::c_draw::plus_small(ui.painter(), plus.center(), crate::ui_feel::hl(&presp, gy(0x969696), WHITE.c()), gy(0x191919));
                     let presp = if app.prefs.tooltips { presp.tip("Create a new My Tag.") } else { presp };
                     plus_clicked = presp.clicked();
@@ -560,7 +561,7 @@ pub fn node_row_extras(app: &mut App, ui: &mut Ui, n: &PlaylistNode, rr: Rect, s
     if is_cue {
         let br = Rect::from_min_max(pos2(rr.max.x - 112.0, rr.center().y - 6.0), pos2(rr.max.x - 72.5, rr.center().y + 6.0));
         if br.min.x > rr.min.x + 60.0 {
-            let resp = ui.interact(br, ui.id().with(("cue_start", n.id)), Sense::click());
+            let resp = crate::c_react::at(ui, br, ui.id().with(("cue_start", n.id)), Sense::click());
             let busy = app.ext.cue_wait;
             // (A selected row keeps rekordbox's fixed blue and white text in Light: `ListViewer::findTextColour`.)
             let _sel_dark = crate::theme::dark_scope(sel);
@@ -584,7 +585,7 @@ pub fn node_row_extras(app: &mut App, ui: &mut Ui, n: &PlaylistNode, rr: Rect, s
     }
     if sel && !is_cue && n.kind != NodeKind::Smart {
         let c = pos2(rr.max.x - 10.5, rr.center().y);
-        let resp = ui.interact(Rect::from_center_size(c, vec2(14.0, 14.0)), ui.id().with(("node_plus", n.id)), Sense::click());
+        let resp = crate::c_react::at(ui, Rect::from_center_size(c, vec2(14.0, 14.0)), ui.id().with(("node_plus", n.id)), Sense::click());
         crate::c_draw::plus(ui.painter(), c, crate::ui_feel::hl(&resp, gy(0xA0A0A0), WHITE.c()), ROW_SEL.c());
         let parent = if n.kind == NodeKind::Folder { n.id } else { n.parent };
         dropdown(ui, &resp, "node_plus_menu", |ui| {
@@ -721,7 +722,7 @@ pub fn column_view(app: &mut App, ui: &mut Ui, drop: &mut Vec<(Rect, i64)>) {
                 // The rest of the column: a menu for creating at this level.
                 let rest = ui.available_rect_before_wrap();
                 if rest.height() > 4.0 {
-                    let bresp = ui.interact(rest, ui.id().with("cv_blank"), Sense::click());
+                    let bresp = crate::c_react::at(ui, rest, ui.id().with("cv_blank"), Sense::click());
                     let into = *parent;
                     bresp.right_menu(|ui| {
                         for (label, kind) in [("Create New Playlist", NodeKind::Playlist), ("Create New Intelligent Playlist", NodeKind::Smart), ("Create New Folder", NodeKind::Folder)] {

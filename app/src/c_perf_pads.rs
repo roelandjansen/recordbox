@@ -234,7 +234,7 @@ pub(crate) mod tests {
     /// The button as it was drawn before.
     fn old_mode(mode: &str, ui: &mut Ui, r: Rect) -> bool {
         let p = ui.painter().clone();
-        let resp = ui.interact(r, ui.id().with("padmode"), Sense::click());
+        let resp = crate::c_react::at(ui, r, ui.id().with("padmode"), Sense::click());
         p.rect_filled(r, 2.0, hl(&resp, gy(0x282828), blend(gy(0x282828), Color32::WHITE, 0.1)));
         let avail = r.width() - 7.5 - 17.5;
         let wide = p.measure(mode.to_string(), caps(8.7), WHITE.c()).size().x;
@@ -261,7 +261,7 @@ pub(crate) mod tests {
         let strip = if vertical { Rect::from_min_max(pos2(area.max.x - BAR, area.min.y), area.max) } else { Rect::from_min_max(pos2(area.min.x, area.max.y - BAR), area.max) };
         let full = if vertical { strip.height() } else { strip.width() };
         let thumb = (full * len / content).max(12.0);
-        let resp = ui.interact(strip.expand(2.0), ui.id().with("padscroll"), Sense::click_and_drag());
+        let resp = crate::c_react::at(ui, strip.expand(2.0), ui.id().with("padscroll"), Sense::click_and_drag());
         if resp.dragged() {
             *frac += if vertical { resp.drag_delta().y } else { resp.drag_delta().x } / (full - thumb).max(1.0);
         } else if resp.clicked() {
@@ -293,7 +293,7 @@ pub(crate) mod tests {
 
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn old_body_of(ui: &mut Ui, p: &Painter, r: Rect, clip: Rect, id: egui::Id, radius: f32, enabled: bool, lit: bool, face: Color32) -> egui::Response {
-        let resp = ui.interact(r.intersect(clip), id, Sense::click());
+        let resp = crate::c_react::at(ui, r.intersect(clip), id, Sense::click());
         let mut fill = hl_if(&resp, enabled, face, blend(face, Color32::WHITE, 0.1));
         let dn = press_if(&resp, enabled);
         if dn > 0.0 {
@@ -361,7 +361,7 @@ pub(crate) mod tests {
                     let dr = Rect::from_min_size(pos2(pr.max.x - 24.0, cy - 7.0), vec2(14.0, 14.0));
                     if !s.choose {
                         let part = dr.intersect(view);
-                        let dresp = part.is_positive().then(|| ui.interact(part, ui.id().with(("hotdel", slot)), Sense::click()));
+                        let dresp = part.is_positive().then(|| crate::c_react::at(ui, part, ui.id().with(("hotdel", slot)), Sense::click()));
                         let col = dresp.as_ref().map_or(gy(0x969696), |d| hl(d, gy(0x969696), WHITE.c()));
                         crate::icons_player::cross(&p, dr.center(), 8.0, 1.0, col);
                         if let Some(d) = dresp {
@@ -493,7 +493,7 @@ pub(crate) mod tests {
             }
             let dr = Rect::from_min_size(pos2(r.max.x - 24.0, cy - 7.0), vec2(14.0, 14.0));
             let part = dr.intersect(view);
-            let dresp = part.is_positive().then(|| ui.interact(part, ui.id().with(("memdel", i)), Sense::click()));
+            let dresp = part.is_positive().then(|| crate::c_react::at(ui, part, ui.id().with(("memdel", i)), Sense::click()));
             crate::icons_player::cross(&p, dr.center(), 8.0, 1.0, dresp.as_ref().map_or(gy(0x969696), |d| hl(d, gy(0x969696), WHITE.c())));
             let over = dresp.as_ref().is_some_and(|d| d.hovered() || d.is_pointer_button_down_on());
             if dresp.is_some_and(|d| d.clicked()) {
