@@ -1,9 +1,11 @@
-//! What the mouse did since the last picture, and the time, from the C library (c/ui/mouse.h).
+//! The input of a window for each picture: what the mouse did and the time (c/ui/mouse.h), the keys (c/ui/held.h), and how the
+//! window is.
 
 use crate::c_controls::Point;
 use crate::keep::Keep as _;
-use egui::{pos2, vec2, Context, Event, Id, Modifiers, MouseWheelUnit, PointerButton, Pos2, Ui, Vec2, ViewportId};
+use egui::{pos2, vec2, Context, Event, EventFilter, Id, Key, Modifiers, MouseWheelUnit, PointerButton, Pos2, Rect, Ui, Vec2, ViewportId};
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 const MOVE: u32 = 0;
@@ -31,6 +33,22 @@ struct Picture {
     at_once: bool,
     page: f32,
 }
+
+#[repr(C)]
+struct KeyEvent {
+    key: u32,
+    pressed: bool,
+    again: bool,
+}
+
+/// The keys that are held.
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct Keys([u64; 4]);
+
+const SHIFT: u32 = 1;
+const CTRL: u32 = 2;
+const ALT: u32 = 4;
 
 /// Where the mouse is, and its buttons.
 #[repr(C)]
@@ -72,6 +90,9 @@ extern "C" {
     fn mouse_free(m: *mut Raw);
     fn mouse_begin(m: *mut Raw, p: *const Picture, events: *const RawEvent, count: usize);
     fn mouse_now(m: *const Raw) -> *const Mouse;
+    fn held_begin(k: *mut Keys, events: *mut KeyEvent, count: usize);
+    fn held_now(k: *const Keys, key: u32) -> bool;
+    fn held_match(with: u32, wanted: u32) -> bool;
 }
 
 fn place(p: Point) -> Pos2 {
@@ -180,11 +201,45 @@ pub struct Input {
     /// The same, spread over a few pictures.
     pub smooth_scroll_delta: Vec2,
     pub modifiers: Modifiers,
+    /// In the order in which they came; those that somebody took are not there any more.
+    pub events: Vec<Event>,
+    held: Keys,
+    /// The window itself.
+    pub screen: Rect,
+    /// Where its contents are on the desktop, if that is known.
+    pub inner: Option<Rect>,
+    pub fullscreen: bool,
+    /// The keyboard is for it.
+    pub focused: bool,
+    /// The user wants to close it.
+    pub close: bool,
+    /// Files that were dropped on it.
+    pub dropped: Vec<PathBuf>,
 }
 
 impl Input {
-    fn new(m: &Mouse, modifiers: Modifiers) -> Input {
-        Input { time: m.time, unstable_dt: m.passed, stable_dt: m.steady, predicted_dt: m.expected, pointer: *m, raw_scroll_delta: way(m.turned), smooth_scroll_delta: way(m.scroll), modifiers }
+    /// Before the first picture.
+    fn new() -> Input {
+        // SAFETY: it is not used before `begin` fills it in; all of its fields may be 0.
+        let pointer: Mouse = unsafe { std::mem::zeroed() };
+        Input {
+            time: 0.0,
+            unstable_dt: 0.0,
+            stable_dt: 0.0,
+            predicted_dt: 0.0,
+            pointer,
+            raw_scroll_delta: Vec2::ZERO,
+            smooth_scroll_delta: Vec2::ZERO,
+            modifiers: Modifiers::NONE,
+            events: vec![],
+            held: Keys::default(),
+            screen: Rect::from_min_size(Pos2::ZERO, vec2(10_000.0, 10_000.0)),
+            inner: None,
+            fullscreen: false,
+            focused: false,
+            close: false,
+            dropped: vec![],
+        }
     }
 
     pub fn time_since_last_scroll(&self) -> f32 {
@@ -195,6 +250,51 @@ impl Input {
     pub fn zoom_delta(&self) -> f32 {
         self.pointer.zoom
     }
+
+    /// How often it was pressed; while it is held it repeats.
+    pub fn num_presses(&self, key: Key) -> usize {
+        self.events.iter().filter(|e| matches!(e, Event::Key { key: k, pressed: true, .. } if *k == key)).count()
+    }
+
+    pub fn key_pressed(&self, key: Key) -> bool {
+        self.num_presses(key) > 0
+    }
+
+    pub fn key_released(&self, key: Key) -> bool {
+        self.events.iter().any(|e| matches!(e, Event::Key { key: k, pressed: false, .. } if *k == key))
+    }
+
+    pub fn key_down(&self, key: Key) -> bool {
+        // SAFETY: any number will do.
+        unsafe { held_now(&self.held, key as u32) }
+    }
+
+    /// Takes the presses of it with these modifiers, and tells how many there were.
+    pub fn count_and_consume_key(&mut self, modifiers: Modifiers, key: Key) -> usize {
+        let before = self.events.len();
+        self.events.retain(|e| !matches!(e, Event::Key { key: k, pressed: true, modifiers: m, .. } if *k == key && matches(*m, modifiers)));
+        before - self.events.len()
+    }
+
+    pub fn consume_key(&mut self, modifiers: Modifiers, key: Key) -> bool {
+        self.count_and_consume_key(modifiers, key) > 0
+    }
+
+    /// Without the keys that move the keyboard to another control.
+    pub fn filtered_events(&self, filter: &EventFilter) -> Vec<Event> {
+        self.events.iter().filter(|e| filter.matches(e)).cloned().collect()
+    }
+}
+
+fn with_keys(m: Modifiers) -> u32 {
+    let on = |is: bool, bit: u32| if is { bit } else { 0 };
+    on(m.shift, SHIFT) | on(m.ctrl || m.command, CTRL) | on(m.alt, ALT)
+}
+
+/// Is a key with the modifiers `m` the one for a command with `wanted`?
+pub fn matches(m: Modifiers, wanted: Modifiers) -> bool {
+    // SAFETY: any numbers will do.
+    unsafe { held_match(with_keys(m), with_keys(wanted)) }
 }
 
 struct Window {
@@ -253,16 +353,36 @@ fn begin(ctx: &Context, w: &mut Window, picture: u64) {
     let known = w.picture != u64::MAX || picture == 0;
     w.picture = picture;
     let at_once = ctx.requested_repaint_last_pass();
-    let (p, events, modifiers) = ctx.input(|i| {
-        let time = i.raw.time.unwrap_or(w.now.time + i.raw.predicted_dt as f64);
-        (Picture { time, expected: i.raw.predicted_dt, at_once, page: i.screen_rect.height() }, i.raw.events.iter().filter_map(event).collect::<Vec<_>>(), i.raw.modifiers)
+    let now = &mut w.now;
+    let p = ctx.input(|i| {
+        let raw = &i.raw;
+        now.screen = raw.screen_rect.unwrap_or(now.screen);
+        now.modifiers = raw.modifiers;
+        now.focused = raw.focused;
+        now.events.clone_from(&raw.events);
+        now.dropped = raw.dropped_files.iter().filter_map(|f| f.path.clone()).collect();
+        let window = raw.viewport();
+        now.inner = window.inner_rect;
+        now.fullscreen = window.fullscreen.unwrap_or(false);
+        now.close = window.close_requested();
+        Picture { time: raw.time.unwrap_or(now.time + raw.predicted_dt as f64), expected: raw.predicted_dt, at_once, page: now.screen.height() }
     });
+
+    let mouse: Vec<RawEvent> = now.events.iter().filter_map(event).collect();
     // SAFETY: made by mouse_new; the picture and the events live until it returns, and what it gives until the next one.
-    let now = unsafe {
-        mouse_begin(w.raw, &p, events.as_ptr(), events.len());
+    let m = unsafe {
+        mouse_begin(w.raw, &p, mouse.as_ptr(), mouse.len());
         *mouse_now(w.raw)
     };
-    w.now = Input::new(&now, modifiers);
+    (now.time, now.unstable_dt, now.stable_dt, now.predicted_dt) = (m.time, m.passed, m.steady, m.expected);
+    (now.raw_scroll_delta, now.smooth_scroll_delta) = (way(m.turned), way(m.scroll));
+    now.pointer = m;
+
+    let mut keys: Vec<KeyEvent> = now.events.iter().filter_map(|e| if let Event::Key { key, pressed, .. } = e { Some(KeyEvent { key: *key as u32, pressed: *pressed, again: false }) } else { None }).collect();
+    // SAFETY: the list is as long as is told.
+    unsafe { held_begin(&mut now.held, keys.as_mut_ptr(), keys.len()) };
+    let repeats = now.events.iter_mut().filter_map(|e| if let Event::Key { repeat, .. } = e { Some(repeat) } else { None });
+    repeats.zip(&keys).for_each(|(repeat, k)| *repeat = k.again);
     #[cfg(test)]
     tests::compare(ctx, &w.now, known);
 }
@@ -287,8 +407,7 @@ fn with_window<R>(ctx: &Context, f: impl FnOnce(&mut Window) -> R) -> R {
         // SAFETY: it is checked that there is one.
         let raw = unsafe { mouse_new() };
         assert!(!raw.is_null(), "no memory");
-        let now = Input::new(unsafe { &*mouse_now(raw) }, Modifiers::NONE);
-        Window { raw, picture: u64::MAX, now }
+        Window { raw, picture: u64::MAX, now: Input::new() }
     });
     // (Somebody asks for the first time in the middle of a picture.)
     if w.picture == u64::MAX && started(ctx) {
@@ -325,6 +444,11 @@ pub trait Seen {
     fn seen<R>(&self, f: impl FnOnce(&Input) -> R) -> R;
     /// To take something of it, so that nobody else uses it in this picture.
     fn seen_mut<R>(&self, f: impl FnOnce(&mut Input) -> R) -> R;
+    /// The window itself.
+    fn screen(&self) -> Rect {
+        self.seen(|i| i.screen)
+    }
+
     /// Where the mouse is, if it is in the window.
     fn mouse(&self) -> Option<Pos2> {
         self.seen(|i| i.pointer.latest_pos())
@@ -366,6 +490,10 @@ mod tests {
         let near = |a: f32, b: f32| a == b || (a - b).abs() <= 1e-3 * (1.0 + a.abs());
         let close = |a: Vec2, b: Vec2| near(a.x, b.x) && near(a.y, b.y);
         ctx.input(|i| {
+            assert_eq!((&i.events, i.screen_rect, i.focused), (&own.events, own.screen, own.focused));
+            assert!(Key::ALL.iter().all(|k| i.key_down(*k) == own.key_down(*k)));
+            let window = i.viewport();
+            assert_eq!((window.inner_rect, window.fullscreen.unwrap_or(false), window.close_requested()), (own.inner, own.fullscreen, own.close));
             let (a, b) = (&i.pointer, &own.pointer);
             assert_eq!((i.time, i.unstable_dt, i.stable_dt, i.predicted_dt, i.modifiers), (own.time, own.unstable_dt, own.stable_dt, own.predicted_dt, own.modifiers));
             assert_eq!((a.latest_pos(), a.interact_pos(), a.delta()), (b.latest_pos(), b.interact_pos(), b.delta()));
@@ -399,10 +527,29 @@ mod tests {
         }
     }
 
+    /// Commands find and take their keys as with egui.
+    #[test]
+    fn takes_keys_like_egui() {
+        let some = |n: usize| [Modifiers::SHIFT, Modifiers::ALT, Modifiers { ctrl: true, command: true, ..Modifiers::NONE }].iter().enumerate().filter(|(i, _)| n >> i & 1 != 0).fold(Modifiers::NONE, |a, (_, m)| a | *m);
+        let asked = [Modifiers::NONE, Modifiers::SHIFT, Modifiers::ALT, Modifiers::COMMAND, Modifiers::CTRL, Modifiers::COMMAND | Modifiers::SHIFT, Modifiers::CTRL | Modifiers::ALT];
+        for (n, wanted) in (0..8).flat_map(|n| asked.map(|w| (n, w))) {
+            let m = some(n);
+            assert_eq!(matches(m, wanted), m.matches_logically(wanted), "{m:?} {wanted:?}");
+            let key = |key, pressed| Event::Key { key, physical_key: None, pressed, repeat: false, modifiers: m };
+            let events = vec![key(Key::A, true), Event::Text("a".into()), key(Key::B, true), key(Key::A, true), key(Key::A, false), key(Key::Tab, true)];
+            let _ = Context::default().run(RawInput { events, ..Default::default() }, |ctx| {
+                let filter = EventFilter { horizontal_arrows: true, ..Default::default() };
+                let own = ctx.seen_mut(|i| (i.num_presses(Key::A), i.count_and_consume_key(wanted, Key::A), i.consume_key(wanted, Key::C), i.key_pressed(Key::A), i.key_released(Key::A), i.events.clone(), i.filtered_events(&filter)));
+                let egui = ctx.input_mut(|i| (i.num_presses(Key::A), i.count_and_consume_key(wanted, Key::A), i.consume_key(wanted, Key::C), i.key_pressed(Key::A), i.key_released(Key::A), i.events.clone(), i.filtered_events(&filter)));
+                assert_eq!(own, egui);
+            });
+        }
+    }
+
     /// Anything that a mouse can do, in any order; `compare` looks at each picture.
     #[test]
     fn same_as_egui() {
-        let mut seen = [0usize; 7];
+        let mut seen = [0usize; 9];
         for seed in 0..200 {
             let rng = &mut StdRng::seed_from_u64(seed);
             let ctx = Context::default();
@@ -410,7 +557,7 @@ mod tests {
             let (mut at, mut time) = (pos2(50.0, 50.0), 1.0);
             for _ in 0..200 {
                 let modifiers = [Modifiers::NONE, Modifiers::NONE, Modifiers::SHIFT, Modifiers::COMMAND, Modifiers::CTRL, Modifiers::ALT][rng.gen_range(0..6)];
-                let events = (0..[0, 1, 1, 2, 4][rng.gen_range(0..5)]).map(|_| match rng.gen_range(0..12) {
+                let events = (0..[0, 1, 1, 2, 4][rng.gen_range(0..5)]).map(|_| match rng.gen_range(0..15) {
                     0..=3 => {
                         at += vec2(rng.gen_range(-9.0..9.0), rng.gen_range(-9.0..9.0));
                         Event::PointerMoved(at)
@@ -425,6 +572,10 @@ mod tests {
                     }
                     9 => Event::PointerGone,
                     10 if rng.gen_range(0..4) == 0 => Event::Zoom(rng.gen_range(0.8..1.2)),
+                    12.. => {
+                        let key = [Key::A, Key::Tab, Key::Enter, Key::F35][rng.gen_range(0..4)];
+                        Event::Key { key, physical_key: None, pressed: rng.gen(), repeat: false, modifiers }
+                    }
                     _ => {
                         let unit = [MouseWheelUnit::Point, MouseWheelUnit::Line, MouseWheelUnit::Line, MouseWheelUnit::Page][rng.gen_range(0..4)];
                         Event::MouseWheel { unit, delta: vec2(rng.gen_range(-5.0..5.0), rng.gen_range(-5.0..5.0)), modifiers }
@@ -440,7 +591,7 @@ mod tests {
                     }
                     ctx.seen(|i| {
                         let p = &i.pointer;
-                        let what = [p.any_click(), p.any_down() && !p.any_pressed(), !p.is_still(), p.latest_pos() != p.interact_pos(), i.raw_scroll_delta == Vec2::ZERO && i.smooth_scroll_delta != Vec2::ZERO, i.zoom_delta() != 1.0, i.stable_dt != i.predicted_dt];
+                        let what = [p.any_click(), p.any_down() && !p.any_pressed(), !p.is_still(), p.latest_pos() != p.interact_pos(), i.raw_scroll_delta == Vec2::ZERO && i.smooth_scroll_delta != Vec2::ZERO, i.zoom_delta() != 1.0, i.stable_dt != i.predicted_dt, i.key_down(Key::F35), i.events.iter().any(|e| matches!(e, Event::Key { repeat: true, .. }))];
                         what.iter().zip(&mut seen).for_each(|(w, n)| *n += *w as usize);
                     });
                 });

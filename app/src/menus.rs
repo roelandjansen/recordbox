@@ -301,7 +301,7 @@ fn key_label(app: &App, id: &str) -> Option<String> {
 /// The menu bar's own keys: a press runs the item when the menus of this mode have it and it
 /// is enabled. Called after the mapping's keys, which take the presses they answer to.
 pub fn keys(app: &mut App, ctx: &egui::Context) {
-    let presses: Vec<(egui::Key, egui::Modifiers)> = ctx.input(|i| i.events.iter().filter_map(|e| if let egui::Event::Key { key, pressed: true, repeat: false, modifiers, .. } = e { Some((*key, *modifiers)) } else { None }).collect());
+    let presses: Vec<(egui::Key, egui::Modifiers)> = ctx.seen(|i| i.events.iter().filter_map(|e| if let egui::Event::Key { key, pressed: true, repeat: false, modifiers, .. } = e { Some((*key, *modifiers)) } else { None }).collect());
     if presses.is_empty() || crate::keycmd::prefs_waits_for_key(ctx) {
         return;
     }

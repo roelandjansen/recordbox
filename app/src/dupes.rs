@@ -370,7 +370,7 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
             None => {}
         }
         // Delete key: the same as the Delete button.
-        if !modal && n > 0 && ui.input(|i| i.key_pressed(egui::Key::Delete) || i.key_pressed(egui::Key::Backspace)) && crate::focus::now(ui.ctx()).is_none() {
+        if !modal && n > 0 && ui.seen(|i| i.key_pressed(egui::Key::Delete) || i.key_pressed(egui::Key::Backspace)) && crate::focus::now(ui.ctx()).is_none() {
             app.dupes.confirm_delete = true;
         }
     });

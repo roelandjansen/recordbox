@@ -170,7 +170,7 @@ impl<'a> Dialog<'a> {
         let title = self.title.as_deref();
         let raw = RawDialog { title: title.map_or(std::ptr::null(), |t| t.as_ptr()), title_length: title.map_or(0, str::len), ground: self.ground, margin: self.margin, closes: self.open.is_some(), sizes };
         let (id, kept) = (self.id, self.id.with("dialog"));
-        let screen = area(ctx.screen_rect());
+        let screen = area(ctx.screen());
         let last = crate::c_layers::area_of(ctx, id);
         let mut state = ctx.kept(|d| d.get::<State>(kept)).unwrap_or(State { room: self.size, contents: Vec2::ZERO, size: Vec2::ZERO, placed: false });
         let around = |at: Pos2, size: Vec2| rect(unsafe { dialog_around(&raw, point(at.x, at.y), point(size.x, size.y)) });

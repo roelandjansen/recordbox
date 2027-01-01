@@ -1,6 +1,7 @@
 //! Lists to choose from: which one is open, when it closes, and the look of its field and items, from the C library
 //! (c/ui/list.h). egui still has the layer and the frame of the open list, and scrolls it.
 
+use crate::input::Seen as _;
 use crate::keep::Keep as _;
 use crate::c_controls::{self, Area, Face, Faces, Point};
 use crate::c_react;
@@ -110,7 +111,7 @@ pub fn show(ui: &Ui, id: Id, field: &Response, side: AboveOrBelow, closes: Close
     let (layer, rect) = popup(ui, id, field, side, add);
     DRAWING.set(around);
     let part = |r: Option<&Response>, area| Part { area: c_controls::area(area), under_mouse: r.is_some_and(|r| r.contains_pointer() || r.hovered()) };
-    let (clicked, at, escape) = ctx.input(|i| (i.pointer.any_click(), i.pointer.interact_pos(), i.key_pressed(Key::Escape)));
+    let (clicked, at, escape) = ctx.seen(|i| (i.pointer.any_click(), i.pointer.interact_pos(), i.key_pressed(Key::Escape)));
     let p = at.unwrap_or_default();
     let input = Input {
         clicked,
@@ -238,7 +239,7 @@ impl Field {
         let ctx = ui.ctx().clone();
         let opened = is_open(&ctx, list);
         let height = crate::c_layers::area_of(&ctx, list).map_or(100.0, |r| r.height());
-        let below = unsafe { list_fits_below(ui.next_widget_position().y, ui.spacing().interact_size.y, height, c_controls::area(ctx.screen_rect())) };
+        let below = unsafe { list_fits_below(ui.next_widget_position().y, ui.spacing().interact_size.y, height, c_controls::area(ctx.screen())) };
         let side = if below { AboveOrBelow::Below } else { AboveOrBelow::Above };
 
         let (pad, icon, gap, min_height) = (ui.spacing().button_padding, Vec2::splat(ui.spacing().icon_width), ui.spacing().icon_spacing, ui.spacing().interact_size.y);

@@ -1,6 +1,7 @@
 //! Menus: which one is open, where, and what its items look like, from the C library (c/ui/menu.h). egui still has the
 //! layer of each menu.
 
+use crate::input::Seen as _;
 use crate::keep::Keep as _;
 use crate::c_button::{Button, Buttons};
 use crate::c_controls::{Area, Point};
@@ -81,18 +82,18 @@ fn right_id() -> Id {
 
 fn mouse(ctx: &Context) -> Mouse {
     let point = |p: Pos2| Point { x: p.x, y: p.y };
-    ctx.input(|i| {
+    ctx.seen(|i| {
         let p = &i.pointer;
         Mouse {
             at: point(p.interact_pos().unwrap_or_default()),
             has_at: p.interact_pos().is_some(),
-            over: p.hover_pos().is_some(),
+            over: p.latest_pos().is_some(),
             pressed: p.any_pressed(),
             left_down: p.primary_down(),
             moving: !p.is_still(),
             direction: point(p.direction().normalized().to_pos2()),
             escape: i.key_pressed(Key::Escape),
-            screen: area(i.screen_rect),
+            screen: area(i.screen),
         }
     })
 }

@@ -124,6 +124,7 @@ freely, subject to the following restrictions:
 `c/ui/focus.c` decides which control the keyboard is for, by the rules of egui, but for dialogs, in which the Tab key goes around.
 `c/ui/layers.c` places layers and keeps their order by the rules of egui.
 `c/ui/mouse.c` tells what the mouse did, by the rules of egui.
+`c/ui/held.c` tells which keys repeat and which modifiers fit, by the rules of egui.
 `c/ui/menu.c` opens, places and closes menus by the rules of egui as well.
 `c/ui/list.c` opens and closes lists by the rules of egui, and `control_face` in `c/ui/controls.c` draws its fields and items.
 `c/ui/button.c` gives buttons, boxes to tick and radio buttons the sizes and shapes of egui's, and `paint_disc` and `paint_ellipse` in `c/ui/paint.c` draw discs and ellipses as epaint does.

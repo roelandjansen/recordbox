@@ -8,6 +8,7 @@
 //! browser had, and both return when the browser window is closed or the command is chosen
 //! again.
 
+use crate::input::Seen as _;
 use crate::app::*;
 
 #[derive(Default)]
@@ -36,8 +37,8 @@ fn shot_run() -> bool {
 }
 
 fn shot_step(app: &mut App, ctx: &egui::Context, frame: u32, browser: Option<egui::Rect>) {
-    let main = ctx.input(|i| i.viewport().inner_rect.map(|r| r.size()));
-    let fs = ctx.input(|i| i.viewport().fullscreen.unwrap_or(false));
+    let main = ctx.seen(|i| i.inner.map(|r| r.size()));
+    let fs = ctx.seen(|i| i.fullscreen);
     let say = |what: &str, app: &App| eprintln!("splittest: frame {frame}: {what}: split open {} | main window {:?} full screen {fs} | browser window {:?} | decks height {:.0}", app.split.open, main, browser.map(|r| r.size()), decks_height(app));
     match frame {
         20 => {
@@ -73,14 +74,14 @@ fn decks_height(app: &App) -> f32 {
 /// is in its own window (the main window then leaves the browser out).
 pub fn frame(app: &mut App, ctx: &egui::Context) -> bool {
     // Screenshots are of the main window, and a full-screen window takes the browser back.
-    let fullscreen = ctx.input(|i| i.viewport().fullscreen.unwrap_or(false));
+    let fullscreen = ctx.seen(|i| i.fullscreen);
     let run = shot_run() && app.screenshot.is_some();
     let frame = app.screenshot.as_ref().map(|s| s.1).unwrap_or(0);
     if app.split.open && ((app.screenshot.is_some() && !run) || fullscreen) {
         app.split.open = false;
         app.split.applied = false;
     }
-    let main_size = ctx.input(|i| i.viewport().inner_rect.map(|r| r.size()));
+    let main_size = ctx.seen(|i| i.inner.map(|r| r.size()));
     if !app.split.open {
         // (In full screen the size goes back once full screen is left.)
         if let Some(size) = if fullscreen { None } else { app.split.restore.take() } {
@@ -118,10 +119,10 @@ pub fn frame(app: &mut App, ctx: &egui::Context) -> bool {
             crate::ui_browser::browser(app, ui);
         });
         crate::ui_feel::viewport_end(vctx);
-        if vctx.input(|i| i.viewport().close_requested()) {
+        if vctx.seen(|i| i.close) {
             close = true;
         }
-        browser_rect = vctx.input(|i| i.viewport().inner_rect);
+        browser_rect = vctx.seen(|i| i.inner);
     });
     if close {
         app.split.open = false;

@@ -1,6 +1,7 @@
 //! The column of buttons at the left of the player in EXPORT, from the C library (c/ui/transport.h). Here is only what it
 //! tells, what its buttons do, and the list of the jumps.
 
+use crate::input::Seen as _;
 use crate::app::App;
 use crate::c_controls::Area;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
@@ -88,7 +89,7 @@ pub fn show(app: &mut App, ui: &mut Ui, r: Rect) {
     if done.cue_pressed && !app.deck.cue_preview {
         app.cue_down();
     }
-    let key_held = app.prefs.key_for("cue").is_some_and(|k| ui.input(|i| i.key_down(k)));
+    let key_held = app.prefs.key_for("cue").is_some_and(|k| ui.seen(|i| i.key_down(k)));
     if !done.cue_held && app.deck.cue_preview && !key_held {
         app.cue_up();
     }

@@ -208,7 +208,7 @@ pub(crate) fn show(app: &mut App, ui: &mut Ui, o: Pos2, n: u8, dk: Dk, keys: boo
     if done.cue_pressed && !app.deck.cue_preview {
         app.cue_down();
     }
-    let key_held = keys && app.prefs.key_for("cue").is_some_and(|k| ui.input(|i| i.key_down(k)));
+    let key_held = keys && app.prefs.key_for("cue").is_some_and(|k| ui.seen(|i| i.key_down(k)));
     if !done.cue_held && app.deck.cue_preview && !key_held && !app.deck.x.wave_cue_held {
         app.cue_up();
     }

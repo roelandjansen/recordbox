@@ -348,7 +348,7 @@ fn drag(app: &mut App, ui: &Ui, resp: &Response, v: &View, r: Rect) {
     }
     if let Some((id, _, grab)) = app.deck.cue_drag.clone() {
         ui.ctx().set_cursor_icon(both_ways);
-        if ui.input(|i| i.key_pressed(Key::Escape)) {
+        if ui.seen(|i| i.key_pressed(Key::Escape)) {
             app.commit_cue_drag(true);
         } else if let (true, Some(at)) = (resp.dragged(), at) {
             let t = app.quantized(v.time(at) - grab);

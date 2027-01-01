@@ -2,6 +2,7 @@
 //! CENSOR, the ranges that Automix fades over, and the part that a capture takes, which can be dragged to the sampler or to
 //! GROOVE CIRCUIT. Here is what they tell and do.
 
+use crate::input::Seen as _;
 use crate::app::App;
 use crate::c_controls::{Area, Point};
 use crate::c_panel::{show_in, Pictures, RawPanel};
@@ -169,7 +170,7 @@ pub enum Dragged {
 
 pub fn dragged(ctx: &egui::Context, mouse: Pos2, what: Dragged) {
     let layer = egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("wave_drag"));
-    let ui = Ui::new(ctx.clone(), egui::Id::new("wave_drag"), egui::UiBuilder::new().layer_id(layer).max_rect(ctx.screen_rect()));
+    let ui = Ui::new(ctx.clone(), egui::Id::new("wave_drag"), egui::UiBuilder::new().layer_id(layer).max_rect(ctx.screen()));
     show_dragged(&ui, mouse, what);
 }
 

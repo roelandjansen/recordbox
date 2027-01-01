@@ -1,5 +1,6 @@
 //! The settings of Automix, drawn by the C library (c/ui/automix_settings.h), with the list to choose from over them.
 
+use crate::input::Seen as _;
 use crate::app::App;
 use crate::c_controls::{area, Area};
 use crate::c_dialog::Dialog;
@@ -47,7 +48,7 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
                 }
             }
         });
-        let escape = !listed && ui.input(|i| i.key_pressed(egui::Key::Escape));
+        let escape = !listed && ui.seen(|i| i.key_pressed(egui::Key::Escape));
         if escape { OK } else { clicked }
     });
     app.mixx.automix.ui.dialog = places;

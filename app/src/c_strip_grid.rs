@@ -124,7 +124,7 @@ pub(crate) fn bpm(app: &mut App, ui: &mut Ui, r: Rect, enabled: bool) {
     }
     if resp.lost_keys() {
         app.deck.x.bpm_editing = false;
-        if ui.input(|i| i.key_pressed(Key::Enter)) {
+        if ui.seen(|i| i.key_pressed(Key::Enter)) {
             let t = app.deck.bpm_text.clone();
             app.grid_enter_bpm(&t);
         }

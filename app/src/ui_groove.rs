@@ -90,7 +90,7 @@ fn dialogs(app: &mut App, ctx: &egui::Context) {
                 te.ask_keys();
             }
             let left = te.lost_keys();
-            let (enter, escape) = ui.input(|i| (left && i.key_pressed(egui::Key::Enter), left && i.key_pressed(egui::Key::Escape)));
+            let (enter, escape) = ui.seen(|i| (left && i.key_pressed(egui::Key::Enter), left && i.key_pressed(egui::Key::Escape)));
             match kit::dialog_buttons(ui, &["OK", "Cancel"]) {
                 Some(0) => done = Some(true),
                 Some(_) => done = Some(false),
@@ -140,12 +140,12 @@ fn dialogs(app: &mut App, ctx: &egui::Context) {
 /// with its next move, so they wait for that.
 fn dropped_files(app: &mut App, ui: &mut Ui) {
     let now = ui.seen(|i| i.time);
-    let files: Vec<std::path::PathBuf> = ui.ctx().input(|i| i.raw.dropped_files.iter().filter_map(|f| f.path.clone()).collect());
+    let files: Vec<std::path::PathBuf> = ui.ctx().seen(|i| i.dropped.clone());
     if !files.is_empty() {
         app.gc.dropped = Some((files, now));
     }
     let Some((files, t0)) = app.gc.dropped.clone() else { return };
-    let moved = ui.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::PointerMoved(_))));
+    let moved = ui.seen(|i| i.events.iter().any(|e| matches!(e, egui::Event::PointerMoved(_))));
     if !moved && now - t0 <= 0.6 {
         ui.ctx().request_repaint();
         return;

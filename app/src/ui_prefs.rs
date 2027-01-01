@@ -2,6 +2,7 @@
 //! Analysis, DJ System, Keyboard, Advanced), tabs across the top, cards of settings. Also the
 //! Keyboard Shortcuts window and the Backup / Restore Library windows.
 
+use crate::input::Seen as _;
 use crate::c_grid::Grid;
 use crate::keep::Keep as _;
 use crate::c_dialog::Dialog;
@@ -312,7 +313,7 @@ pub fn prefs_window(app: &mut App, ctx: &Context) {
             prefs_body(app, ui, h)
         });
         crate::ui_feel::viewport_end(vctx);
-        if vctx.input(|i| i.viewport().close_requested()) {
+        if vctx.seen(|i| i.close) {
             app.dialogs.prefs_open = false;
         }
     });
@@ -331,7 +332,7 @@ fn prefs_embedded(app: &mut App, ctx: &Context) {
         return;
     }
     let mut open = true;
-    let h = (ctx.screen_rect().height() - 90.0).clamp(480.0, WIN.y);
+    let h = (ctx.screen().height() - 90.0).clamp(480.0, WIN.y);
     Dialog::new("Preferences").open(&mut open).size(vec2(WIN.x, h)).flat(BG.c()).show(ctx, |ui| prefs_body(app, ui, h));
     app.dialogs.prefs_open = open;
 }

@@ -583,7 +583,7 @@ pub fn frame(app: &mut App, ctx: &egui::Context) -> bool {
         e.muted = m;
     }
     // The window's close button: ask about unsaved changes first.
-    if ctx.input(|i| i.viewport().close_requested()) && !app.edit.quit_ok && app.edit.project.as_ref().map(|p| p.session.modified()).unwrap_or(false) {
+    if ctx.seen(|i| i.close) && !app.edit.quit_ok && app.edit.project.as_ref().map(|p| p.session.modified()).unwrap_or(false) {
         ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
         app.edit.modal = Some(Modal::SavePrompt(Pending::Quit));
     }
@@ -604,7 +604,7 @@ pub fn frame(app: &mut App, ctx: &egui::Context) -> bool {
 /// V arrives as copy, cut and paste events.
 fn keys(app: &mut App, ctx: &egui::Context) {
     let mut out = crate::keycmd::edit_keys(app, ctx);
-    ctx.input(|i| {
+    ctx.seen(|i| {
         for e in &i.events {
             match e {
                 egui::Event::Copy => out.push(Cmd::Edit(EditCmd::Copy)),
@@ -1001,7 +1001,7 @@ pub fn attribute_list(app: &mut App, ui: &mut egui::Ui, hit: bool, cell: egui::R
                 }
             });
         });
-        if ui.input(|i| i.key_pressed(egui::Key::Escape)) || !hit && ui.seen(|i| i.pointer.any_pressed()) && !area.area.contains(ui.seen(|i| i.pointer.interact_pos().unwrap_or_default())) {
+        if ui.seen(|i| i.key_pressed(egui::Key::Escape)) || !hit && ui.seen(|i| i.pointer.any_pressed()) && !area.area.contains(ui.seen(|i| i.pointer.interact_pos().unwrap_or_default())) {
             close = true;
         }
         if close {

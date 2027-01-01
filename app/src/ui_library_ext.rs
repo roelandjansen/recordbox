@@ -152,7 +152,7 @@ pub fn inline_editor(app: &mut App, ui: &mut Ui, r: Rect) {
         return;
     }
     if te.lost_keys() {
-        if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+        if ui.seen(|i| i.key_pressed(egui::Key::Escape)) {
             return;
         }
         app.ext.edit = Some(ed);
@@ -198,7 +198,7 @@ pub fn color_picker(app: &mut App, ctx: &egui::Context) {
         return;
     }
     let outside = ctx.seen(|i| i.pointer.any_pressed() && i.pointer.interact_pos().map(|p| !area.area.contains(p)).unwrap_or(false));
-    if (outside && now - opened > 0.15) || ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+    if (outside && now - opened > 0.15) || ctx.seen(|i| i.key_pressed(egui::Key::Escape)) {
         app.ext.color_pick = None;
     }
 }
@@ -1497,7 +1497,7 @@ fn info_field(app: &mut App, g: &mut Cells, label: &str, col: Col, ids: &[i64], 
         app.ext.info_edit = Some((col, s.clone()));
     }
     if resp.lost_keys() && editing {
-        let esc = g.ctx().input(|i| i.key_pressed(egui::Key::Escape));
+        let esc = g.ctx().seen(|i| i.key_pressed(egui::Key::Escape));
         if let Some((c, text)) = app.ext.info_edit.take() {
             if c == col && !esc {
                 commit_info(app, ids, c, &text);
@@ -1540,7 +1540,7 @@ fn summary_typing(app: &mut App, ui: &mut Ui, r: Rect, col: Col, ids: &[i64]) {
         app.ext.info_edit = Some((col, s));
         return;
     }
-    let esc = ui.input(|i| i.key_pressed(egui::Key::Escape));
+    let esc = ui.seen(|i| i.key_pressed(egui::Key::Escape));
     app.ext.info_edit = None;
     if !esc {
         commit_info(app, ids, col, &s);
@@ -1791,7 +1791,7 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
                 Some(_) => answer = Some(None),
                 None => {}
             }
-            if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+            if ui.seen(|i| i.key_pressed(egui::Key::Escape)) {
                 answer = Some(None);
             }
         });
@@ -1815,7 +1815,7 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
                 Some(_) => answer = Some(false),
                 None => {}
             }
-            if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+            if ui.seen(|i| i.key_pressed(egui::Key::Escape)) {
                 answer = Some(false);
             }
         });
@@ -1845,7 +1845,7 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
                 Some(_) => answer = Some(false),
                 None => {}
             }
-            if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+            if ui.seen(|i| i.key_pressed(egui::Key::Escape)) {
                 answer = Some(false);
             }
         });

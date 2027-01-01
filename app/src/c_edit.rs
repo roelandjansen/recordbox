@@ -1,6 +1,7 @@
 //! EDIT mode as it is drawn by the C library (c/ui/edit_panel.h and c/ui/edit_wave.h): plain structs with what its parts
 //! show. What the user does with them is in ui_edit_view.rs.
 
+use crate::input::Seen as _;
 use crate::app::App;
 use crate::c_controls::{Area, Point};
 use crate::c_overview::Cue;
@@ -368,8 +369,8 @@ pub fn browser(ui: &Ui, r: Rect, end: f32, open: bool, tips: bool) -> Controls {
 /// Letters over the rest, left of `right`; `at` is their left top. `dragged`: what the mouse carries.
 pub fn note(ui: &Ui, at: Pos2, right: f32, dragged: bool, s: &str) {
     let over = egui::LayerId::new(egui::Order::Tooltip, egui::Id::new(("edit_note", dragged)));
-    let mut ui = Ui::new(ui.ctx().clone(), over.id, egui::UiBuilder::new().layer_id(over).max_rect(ui.ctx().screen_rect()));
-    ui.set_clip_rect(ui.ctx().screen_rect());
+    let mut ui = Ui::new(ui.ctx().clone(), over.id, egui::UiBuilder::new().layer_id(over).max_rect(ui.ctx().screen()));
+    ui.set_clip_rect(ui.ctx().screen());
     show_in(&ui, over.id, ui.max_rect(), &Pictures::default(), |p, _| unsafe { edit_note_show(p, Point { x: at.x, y: at.y }, right, dragged, s.into()) });
 }
 

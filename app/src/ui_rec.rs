@@ -647,7 +647,7 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
 pub const MSG_QUIT: &str = "Now recording. Quit recordbox?";
 
 fn quit_guard(app: &mut App, ctx: &egui::Context) {
-    if ctx.input(|i| i.viewport().close_requested()) && app.rec.recording() && !app.rec.quit_ok {
+    if ctx.seen(|i| i.close) && app.rec.recording() && !app.rec.quit_ok {
         ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
         app.rec.quit_ask = true;
     }
@@ -1170,7 +1170,7 @@ pub fn list(app: &mut App, ui: &mut Ui, dir: &str) {
             });
         }
     });
-    if crate::focus::now(ui.ctx()).is_none() && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+    if crate::focus::now(ui.ctx()).is_none() && ui.seen(|i| i.key_pressed(egui::Key::Escape)) {
         app.preview_stop();
     }
     app.rec.list_sel = sel;

@@ -1,5 +1,6 @@
 //! Preferences: the Keyboard page.
 
+use crate::input::Seen as _;
 use crate::keep::Keep as _;
 use crate::c_dialog::Dialog;
 use crate::c_draw::Draw;
@@ -410,7 +411,7 @@ pub fn page(app: &mut App, ui: &mut Ui, mode: Mode) {
     let mut dirty = false;
     // A key pressed while a command waits for one.
     if let Some(id) = waiting {
-        let got = ui.input(|i| i.events.iter().find_map(|e| match e {
+        let got = ui.seen(|i| i.events.iter().find_map(|e| match e {
             egui::Event::Key { key, pressed: true, modifiers, .. } => Some(Shortcut::from_event(*key, modifiers)),
             _ => None,
         }));

@@ -1,6 +1,7 @@
 //! What controls do when the mouse or the keyboard is used on them, from the C library (c/ui/react.h): which one is meant,
 //! what is a click and what is dragging. C also keeps the places of all controls.
 
+use crate::input::Seen as _;
 use crate::keep::Keep as _;
 use crate::c_controls::{area, Area, Point};
 use crate::focus::Focus;
@@ -138,7 +139,7 @@ fn event(e: &Event) -> Option<RawEvent> {
 fn begin(ctx: &egui::Context, windows: &Windows) {
     crate::input::ready(ctx);
     let layers: Vec<u64> = crate::c_layers::all(ctx).iter().map(|l| l.id.value()).collect();
-    let (time, events, keys) = ctx.input(|i| (i.time, i.raw.events.iter().filter_map(event).collect::<Vec<_>>(), i.raw.events.clone()));
+    let (time, events, keys) = ctx.seen(|i| (i.time, i.events.iter().filter_map(event).collect::<Vec<_>>(), i.events.clone()));
     let mut windows = windows.lock().unwrap();
     let w = window(&mut windows, ctx.viewport_id());
     w.pressed = w.asked.take();
@@ -244,7 +245,7 @@ fn reaction(resp: &Response) -> Option<Reaction> {
     let ctx = &resp.ctx;
     let windows = windows(ctx);
     let focused = crate::focus::has(ctx, resp.id);
-    let enter = focused && ctx.input(|i| i.key_pressed(Key::Space) || i.key_pressed(Key::Enter));
+    let enter = focused && ctx.seen(|i| i.key_pressed(Key::Space) || i.key_pressed(Key::Enter));
     let who = Who { id: resp.id.value(), senses: senses(resp.sense), enabled: resp.enabled(), focused, enter };
     let windows = windows.lock().unwrap();
     let w = windows.get(&ctx.viewport_id()).filter(|w| !w.react.0.is_null())?;

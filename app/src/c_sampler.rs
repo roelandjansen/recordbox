@@ -335,13 +335,13 @@ pub(crate) fn panel(app: &mut App, ui: &mut Ui, r: Rect) {
 /// loads there, anywhere else the files are imported as the browser does it.
 fn dropped_files(app: &mut App, ui: &Ui, r: Rect, bank: usize) {
     let now = ui.seen(|i| i.time);
-    let files: Vec<std::path::PathBuf> = ui.ctx().input(|i| i.raw.dropped_files.iter().filter_map(|f| f.path.clone()).collect());
+    let files: Vec<std::path::PathBuf> = ui.ctx().seen(|i| i.dropped.clone());
     if !files.is_empty() {
-        ui.ctx().input_mut(|i| i.raw.dropped_files.clear());
+        ui.ctx().seen_mut(|i| i.dropped.clear());
         app.px.sampler.dropped = Some((files, now));
     }
     let Some((files, since)) = app.px.sampler.dropped.clone() else { return };
-    let moved = ui.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::PointerMoved(_))));
+    let moved = ui.seen(|i| i.events.iter().any(|e| matches!(e, egui::Event::PointerMoved(_))));
     if !moved && now - since <= 0.6 {
         ui.ctx().request_repaint();
         return;
@@ -588,7 +588,7 @@ fn type_bpm(app: &mut App, ui: &mut Ui, r: Rect) -> bool {
         app.px.sampler.bpm_edit = Some(text);
         return false;
     }
-    if !ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+    if !ui.seen(|i| i.key_pressed(egui::Key::Enter)) {
         return false;
     }
     match text.trim().replace(',', ".").parse::<f32>().ok().filter(|v| (40.0..=499.0).contains(v)) {
@@ -728,7 +728,7 @@ fn type_name(app: &mut App, ui: &mut Ui, r: Rect) {
             field.ask_keys();
         }
         app.px.sampler.name_edit = Some((slot, text));
-    } else if ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+    } else if ui.seen(|i| i.key_pressed(egui::Key::Enter)) {
         let names = &mut app.prefs.sampler.seq.names;
         names.resize(PATTERNS, String::new());
         names[slot % PATTERNS] = if text.trim() == format!("PATTERN {}", slot + 1) { String::new() } else { text.trim().to_string() };
