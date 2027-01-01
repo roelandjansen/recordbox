@@ -1,6 +1,7 @@
 //! The effects of PERFORMANCE, from the C library (c/ui/beat_fx.h, c/ui/color_fx.h, c/ui/merge_fx.h). Here is what they
 //! tell and do, and their lists. What is chosen is kept in ui_fx.rs.
 
+use crate::wake::Again as _;
 use crate::input::Seen as _;
 use crate::c_grid::Grid;
 use crate::app::App;
@@ -294,7 +295,7 @@ fn read_out(ui: &Ui, controls: &Controls, id: u32, radius: f32, value: f32, midd
 /// What was used shows at once.
 fn again(ui: &Ui, used: &Used) {
     if *used != Used::default() {
-        ui.ctx().request_repaint();
+        ui.ctx().again();
     }
 }
 

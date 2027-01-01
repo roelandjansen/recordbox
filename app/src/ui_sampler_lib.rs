@@ -13,6 +13,7 @@
 //!   (`BrowsePopupMenuManager::addSamplerMenu` 0x1001147e4).
 //! The list's columns and the rows' glyphs are recordbox's own.
 
+use crate::wake::Again as _;
 use crate::input::Seen as _;
 use crate::focus::Keys as _;
 use crate::c_dialog::Dialog;
@@ -235,7 +236,7 @@ pub fn drag_frame(app: &mut App, ctx: &egui::Context) {
         let r = Rect::from_min_size(pp + vec2(12.0, 6.0), vec2(8.0 + name.chars().count().min(40) as f32 * 6.5, 18.0));
         lp.fill(r, 3.0, gy(0x2A2A2A));
         lp.write(r.left_center() + vec2(4.0, 0.0), Align2::LEFT_CENTER, name, FontId::proportional(10.5), WHITE.c());
-        ctx.request_repaint();
+        ctx.again();
     }
 }
 

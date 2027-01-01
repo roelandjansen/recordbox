@@ -21,6 +21,7 @@
 //! The engine talks to the decks through `Rig`, so the tests drive the same code with a
 //! simulated pair of decks.
 
+use crate::wake::Again as _;
 use crate::app::*;
 use crate::model::*;
 use serde::{Deserialize, Serialize};
@@ -1299,7 +1300,7 @@ impl App {
         if changed {
             self.automix_changed();
         }
-        self.ctx.request_repaint_after(std::time::Duration::from_millis(TICK_MS));
+        self.ctx.again_after(std::time::Duration::from_millis(TICK_MS));
     }
 
     /// Put tracks at the end of the Automix playlist ("Add tracks to Automix playlist").

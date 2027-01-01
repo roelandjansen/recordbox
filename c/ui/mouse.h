@@ -95,6 +95,8 @@ struct mouse_now {
 	struct point turned;		// in this picture
 	struct point scroll;		// the same spread over a few pictures
 	float zoom;			// 1: none
+
+	bool goes_on;			// it moved, or the wheel is not done yet: another picture is needed
 };
 
 struct mouse;

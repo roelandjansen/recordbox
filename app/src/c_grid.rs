@@ -1,5 +1,6 @@
 //! Cells in rows and columns. Where they are is from the C library (c/ui/grid.h).
 
+use crate::wake::Again as _;
 use crate::c_controls::{area, with_mesh, Area, Paint};
 use crate::keep::Keep as _;
 use crate::c_label::Labels as _;
@@ -142,7 +143,7 @@ impl Grid {
             let done = show(&mut cells);
             let mut raw = cells.raw;
             if unsafe { grid_end(&mut *raw) } {
-                ctx.request_repaint();
+                ctx.again();
             }
             if self.striped {
                 let color = ui.visuals().faint_bg_color;

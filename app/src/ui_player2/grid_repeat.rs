@@ -1,5 +1,6 @@
 //! The grid panel repeats while the primary button is down. egui releases
 //! the click candidate after 0.8 s, before the first repeat at 1 s.
+use crate::wake::Again as _;
 use crate::input::Seen as _;
 use crate::keep::Keep as _;
 use egui::{Response, Ui};
@@ -51,7 +52,7 @@ pub(crate) fn steps(ui: &Ui, resp: &Response) -> i64 {
         ui.ctx().kept(|d| d.set(id, press));
     }
     ui.ctx()
-        .request_repaint_after(Duration::from_secs_f64(press.next - now));
+        .again_after(Duration::from_secs_f64(press.next - now));
     if repeat {
         10
     } else {

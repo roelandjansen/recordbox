@@ -5,6 +5,7 @@
 //! tests); M4A by ffmpeg, when it is installed, since there is no AAC encoder
 //! in Rust in the tree. All files are 16-bit stereo (rekordbox's bit depth was not traced).
 
+use crate::wake::Again as _;
 use crate::audio::Decoded;
 use crate::edit_audio::Voice;
 use crate::edit_model::{ScoreSet, RENDER_MAX_MS};
@@ -658,7 +659,7 @@ pub fn start(audio: Arc<Decoded>, score: Arc<ScoreSet>, path: PathBuf, opt: Opti
         }
         let _ = tx.send(r);
         if let Some(c) = ctx {
-            c.request_repaint();
+            c.again();
         }
     });
     Ok(Job { rx, progress, cancel, path })

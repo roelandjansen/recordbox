@@ -257,6 +257,7 @@ void mouse_begin(struct mouse *m, const struct mouse_picture *p, const struct mo
 	if (!is_still(now->turned) || !is_still(now->scroll))
 		m->wheel_time = now->time;
 
+	now->goes_on = !is_still(now->moved) || fabsf(m->waits.x) > 0.2f || fabsf(m->waits.y) > 0.2f || fabsf(m->zoom_waits) > 0.2f;
 	now->since_click = (float)(now->time - m->click_time);
 	now->since_move = (float)(now->time - m->move_time);
 	now->since_wheel = (float)(now->time - m->wheel_time);

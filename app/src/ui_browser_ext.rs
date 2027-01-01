@@ -3,6 +3,7 @@
 //! CUE Analysis Playlist's [Start] button, the "+" of a selected playlist and the sub-browser
 //! (beside or under the browser). The logic is in browser_ext.rs.
 
+use crate::wake::Again as _;
 use crate::input::Seen as _;
 use crate::focus::Keys as _;
 use crate::keep::Keep as _;
@@ -178,7 +179,7 @@ pub fn mytag_panel(app: &mut App, ui: &mut Ui, r: Rect) {
                     plus_clicked = presp.clicked();
                     if plus_clicked {
                         app.dialogs.new_tag = Some((c.id, String::new()));
-                        ui.ctx().request_repaint();
+                        ui.ctx().again();
                     }
                 }
                 let Some(tg) = tags.get(row) else { continue };
@@ -577,11 +578,11 @@ pub fn node_row_extras(app: &mut App, ui: &mut Ui, n: &PlaylistNode, rr: Rect, s
             };
             if resp.clicked() && !busy {
                 app.cue_analysis_start();
-                ui.ctx().request_repaint();
+                ui.ctx().again();
             }
         }
         if app.ext.cue_wait {
-            ui.ctx().request_repaint_after(std::time::Duration::from_millis(300));
+            ui.ctx().again_after(std::time::Duration::from_millis(300));
         }
     }
     if sel && !is_cue && n.kind != NodeKind::Smart {
@@ -708,7 +709,7 @@ pub fn column_view(app: &mut App, ui: &mut Ui, drop: &mut Vec<(Rect, i64)>) {
                     if resp.clicked() {
                         app.set_view(View::Playlist(n.id));
                         app.ext.cv_scroll_end = n.kind == NodeKind::Folder;
-                        ui.ctx().request_repaint();
+                        ui.ctx().again();
                     }
                     if resp.double_clicked() {
                         if n.kind == NodeKind::Smart {

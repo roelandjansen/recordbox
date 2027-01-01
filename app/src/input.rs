@@ -1,6 +1,7 @@
 //! The input of a window for each picture: what the mouse did and the time (c/ui/mouse.h), the keys (c/ui/held.h), and how the
 //! window is.
 
+use crate::wake::Again as _;
 use crate::c_controls::Point;
 use crate::keep::Keep as _;
 use egui::{pos2, vec2, Context, Event, EventFilter, Id, Key, Modifiers, MouseWheelUnit, PointerButton, Pos2, Rect, Ui, Vec2, ViewportId};
@@ -78,6 +79,7 @@ pub struct Mouse {
     turned: Point,
     scroll: Point,
     zoom: f32,
+    goes_on: bool,
 }
 
 #[repr(C)]
@@ -352,7 +354,9 @@ fn begin(ctx: &Context, w: &mut Window, picture: u64) {
     #[cfg(test)]
     let known = w.picture != u64::MAX || picture == 0;
     w.picture = picture;
-    let at_once = ctx.requested_repaint_last_pass();
+    let at_once = crate::wake::begin(ctx);
+    #[cfg(test)]
+    let at_once = ctx.requested_repaint_last_pass() || at_once;
     let now = &mut w.now;
     let p = ctx.input(|i| {
         let raw = &i.raw;
@@ -399,6 +403,7 @@ fn with_window<R>(ctx: &Context, f: impl FnOnce(&mut Window) -> R) -> R {
         ctx.kept(|d| d.set(id, all.clone()));
         // (So that nothing is missed in pictures in which nobody asks.)
         ctx.on_begin_pass("input", Arc::new(ready));
+        ctx.on_end_pass("input", Arc::new(ended));
         all
     });
     let viewport = ctx.viewport_id();
@@ -432,6 +437,13 @@ pub fn ready(ctx: &Context) {
 
 fn with<R>(ctx: &Context, f: impl FnOnce(&mut Input) -> R) -> R {
     with_window(ctx, |w| f(&mut w.now))
+}
+
+/// What came can change something that only shows in the next picture.
+fn ended(ctx: &Context) {
+    if ctx.seen(|i| i.pointer.goes_on || !i.events.is_empty()) {
+        ctx.again();
+    }
 }
 
 /// From now on C follows the mouse in all windows of this context. (Else from the first time that somebody asks.)
@@ -587,7 +599,7 @@ mod tests {
                 let again = rng.gen();
                 let _ = ctx.run(input, |ctx| {
                     if again {
-                        ctx.request_repaint();
+                        ctx.again();
                     }
                     ctx.seen(|i| {
                         let p = &i.pointer;

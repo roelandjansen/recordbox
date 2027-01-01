@@ -1,6 +1,7 @@
 //! The row of buttons of each deck when EXPORT has two of them, from the C library (c/ui/deck_row.h). Here is only what it
 //! tells, what its buttons do, and the field for the tempo.
 
+use crate::wake::Again as _;
 use crate::input::Seen as _;
 use crate::focus::Keys as _;
 use crate::keep::Keep as _;
@@ -111,7 +112,7 @@ pub fn show(app: &mut App, ui: &mut Ui, r: Rect) {
     let bend = if held(BEND_DOWN) { -1 } else { held(BEND_UP) as i32 };
     app.pitch_bend(if state.loaded { bend } else { 0 });
     if bend != 0 {
-        ui.ctx().request_repaint();
+        ui.ctx().again();
     }
 
     match clicked {
@@ -131,7 +132,7 @@ pub fn show(app: &mut App, ui: &mut Ui, r: Rect) {
             } else {
                 app.deck.x.tempo_editing = true;
                 app.deck.x.tempo_text = format!("{:.2}", state.bpm);
-                ui.ctx().request_repaint();
+                ui.ctx().again();
             }
         }
         _ => {}
@@ -166,7 +167,7 @@ pub(crate) fn click_or_repeat(ui: &Ui, resp: &egui::Response) -> bool {
         return true;
     }
     if resp.is_pointer_button_down_on() {
-        ui.ctx().request_repaint();
+        ui.ctx().again();
         let key = resp.id.with("repeat");
         let now = ui.seen(|i| i.time);
         let held = ui.seen(|i| i.pointer.press_start_time()).map(|s| now - s).unwrap_or(0.0);

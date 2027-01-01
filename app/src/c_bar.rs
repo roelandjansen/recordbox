@@ -1,5 +1,6 @@
 //! How far something is, that one has to wait, and the lines between items: from the C library (c/ui/bar.h, c/ui/paint.h).
 
+use crate::wake::Again as _;
 use crate::input::Seen as _;
 use crate::c_controls::{area, with_mesh, Area, Paint, Point};
 use crate::c_react;
@@ -93,7 +94,7 @@ impl Bars for Ui {
     fn wait(&mut self) -> Response {
         let (r, resp) = c_react::space(self, Vec2::splat(self.spacing().interact_size.y), Sense::hover());
         if self.is_rect_visible(r) {
-            self.ctx().request_repaint();
+            self.ctx().again();
             let (time, color) = (self.seen(|i| i.time), self.visuals().strong_text_color());
             draw(self, |p| unsafe { bar_wait(p, area(r), time, color) });
         }

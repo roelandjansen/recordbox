@@ -16,6 +16,7 @@
 //! `--screenshot` runs: Full unless `PREPDECK_SHOT_MOTION=off|reduced|full` says otherwise,
 //! and every value snaps to its target from five frames before the picture (`settle`).
 
+use crate::wake::Again as _;
 use crate::input::Seen as _;
 use egui::{Color32, Id, Rgba};
 use std::cell::RefCell;
@@ -263,7 +264,7 @@ pub fn end_frame(ctx: &egui::Context) {
     let active = STORE.with(|s| s.borrow().active);
     LAST_ACTIVE.store(active, Relaxed);
     if active > 0 {
-        ctx.request_repaint();
+        ctx.again();
     }
 }
 

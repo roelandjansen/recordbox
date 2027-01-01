@@ -1,6 +1,7 @@
 //! Windows: Preferences, track Property editor, intelligent playlist editor, export to device,
 //! confirmations.
 
+use crate::wake::Again as _;
 use crate::c_grid::{Cells, Grid};
 use crate::keep::Keep as _;
 use crate::c_dialog::Dialog;
@@ -304,7 +305,7 @@ fn export_window(app: &mut App, ctx: &Context) {
             if ui.add(btn("Stop")).clicked() {
                 job.cancel.store(true, std::sync::atomic::Ordering::Relaxed);
             }
-            ui.ctx().request_repaint();
+            ui.ctx().again();
             return;
         }
         // What the last export did, until it is dismissed.

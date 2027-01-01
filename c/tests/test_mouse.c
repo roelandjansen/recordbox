@@ -100,12 +100,14 @@ static void test_wheel(void)
 	const struct mouse_now *now = next(m, 1, &e, 1);
 	float all = now->scroll.y;
 
+	CHECK(now->goes_on);
 	CHECK(now->turned.y == -40 && now->scroll.y < -10 && now->scroll.y > -40 && now->since_wheel == 0);
 	for (int i = 1; i < 60; i++) {
 		now = next(m, 1 + i * 0.016, NULL, 0);
 		CHECK(now->turned.y == 0);
 		all += now->scroll.y;
 	}
+	CHECK(!now->goes_on);
 	CHECK(fabsf(all + 40) < 0.001f && now->scroll.y == 0 && now->since_wheel > 0.1f);
 
 	// Sideways with Shift; a little from a touch pad is done at once.

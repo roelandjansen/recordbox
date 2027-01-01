@@ -1,5 +1,6 @@
 //! The row at the foot of the window, from the C library (c/ui/footer.h). Here is only what it tells.
 
+use crate::wake::Again as _;
 use crate::app::{App, View};
 use crate::c_controls::Area;
 use crate::c_panel::{show, Pictures, RawPanel};
@@ -81,10 +82,10 @@ fn line(app: &mut App, ui: &Ui) -> Line {
     let work = |text: String, stop| Line { kind: WORK, text, stop, shown: 1.0 };
     app.toasts.retain(|t| t.until > std::time::Instant::now());
     if let Some(t) = app.toasts.last() {
-        ui.ctx().request_repaint_after(Duration::from_millis(500));
+        ui.ctx().again_after(Duration::from_millis(500));
         Line { kind: if t.error { ERROR } else { MESSAGE }, text: t.text.clone(), stop: "", shown: crate::ui_feel::toast_in(&t.text) }
     } else if let Some(text) = crate::stem_export::footer_text(app) {
-        ui.ctx().request_repaint_after(Duration::from_millis(250));
+        ui.ctx().again_after(Duration::from_millis(250));
         work(text, "Stop Exporting")
     } else if let Some(job) = &app.export_job {
         let (done, all, what) = &job.last;

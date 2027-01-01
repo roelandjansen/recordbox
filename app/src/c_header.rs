@@ -1,6 +1,7 @@
 //! The row at the top of the window, from the C library (c/ui/header.h). Here is only what it tells, what its buttons
 //! do, and the two lists.
 
+use crate::wake::Again as _;
 use crate::input::Seen as _;
 use crate::keep::Keep as _;
 use crate::app::App;
@@ -311,7 +312,7 @@ pub fn header(app: &mut App, ui: &mut Ui) {
     if mode == EDIT {
         h.levels = edit_levels(app);
         if app.analysis_total > 0 || app.edit.job.is_some() || app.edit.loading.is_some() || app.importing.is_some() {
-            ui.ctx().request_repaint_after(Duration::from_millis(50));
+            ui.ctx().again_after(Duration::from_millis(50));
         }
     }
     let (done, controls) = h.show(ui);

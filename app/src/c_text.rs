@@ -1,6 +1,7 @@
 //! Texts: letters and lines from the C library (c/ui/text.h, and c/ui/label.h for Preferences), as triangles that show a
 //! picture of the letters.
 
+use crate::wake::Again as _;
 use crate::keep::Keep as _;
 use crate::fonts::Families;
 use crate::c_controls::{area, with_mesh, Area, Paint, Point};
@@ -156,7 +157,7 @@ impl Text {
             _ => {}
         }
         if all.restarted {
-            ctx.request_repaint();
+            ctx.again();
         }
         // SAFETY: as above.
         unsafe { text_shown(self.raw) };

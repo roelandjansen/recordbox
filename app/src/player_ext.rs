@@ -4,6 +4,7 @@
 //! set from the waveform menu, "Export Loop As Wav", the Beat Count Display, search (scan),
 //! previous / next track and layouts.
 
+use crate::wake::Again as _;
 use crate::app::*;
 use crate::model::*;
 
@@ -1077,7 +1078,7 @@ impl App {
         let running = self.deck.x.stem_wave_rx.as_ref().map(|j| j.1 == on && j.0 == tid).unwrap_or(false);
         let due = live.is_none() || self.deck.x.stem_wave_at.is_none_or(|t| t.elapsed() > std::time::Duration::from_millis(500));
         if live.is_some() && !have {
-            self.ctx.request_repaint_after(std::time::Duration::from_millis(100));
+            self.ctx.again_after(std::time::Duration::from_millis(100));
         }
         if !have && !running && due && ready_now > 0 {
             self.deck.x.stem_wave_at = Some(std::time::Instant::now());
@@ -1121,7 +1122,7 @@ impl App {
                     }
                 }
                 let _ = tx.send((crate::analysis::waveform(&mono, crate::stems::htdemucs::SAMPLE_RATE as f64), ready_now));
-                ctx.request_repaint();
+                ctx.again();
             });
             self.deck.x.stem_wave_rx = Some((tid, on, rx));
         }

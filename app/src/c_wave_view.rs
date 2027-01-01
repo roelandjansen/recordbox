@@ -2,6 +2,7 @@
 //! drawn in between by ui_wave.rs. Here is what it tells, and what the mouse does: it moves the track, a cue, or an end of
 //! the loop, and changes the zoom.
 
+use crate::wake::Again as _;
 use crate::output::Output as _;
 use crate::input::Seen as _;
 use crate::app::{App, Deck};
@@ -260,7 +261,7 @@ pub fn show(app: &mut App, ui: &Ui, r: Rect, pos: f64, off: f32, form: Form) -> 
     view.back(ui, r);
     if state == State::Comes {
         // Empty while the waveform of the sounding parts is worked out.
-        ui.ctx().request_repaint_after(std::time::Duration::from_millis(50));
+        ui.ctx().again_after(std::time::Duration::from_millis(50));
     } else if let Some(w) = wave {
         let half_wave = half || app.prefs.wave_half;
         let full = if app.performance() || upright {
@@ -371,7 +372,7 @@ fn drag(app: &mut App, ui: &Ui, resp: &Response, v: &View, r: Rect) {
     } else if let (true, Some((from, t)), Some(at)) = (resp.dragged(), app.deck.drag_origin, at) {
         let dt = ui.seen(|i| i.unstable_dt) as f64;
         app.deck.x.scrub += crate::wave_drag::to(app, t - (at - from) as f64 / v.scale, -moved / v.scale, dt);
-        ui.ctx().request_repaint();
+        ui.ctx().again();
     }
     if (resp.drag_stopped() || !ui.seen(|i| i.pointer.primary_down())) && app.deck.drag_origin.is_some() {
         app.deck.drag_origin = None;

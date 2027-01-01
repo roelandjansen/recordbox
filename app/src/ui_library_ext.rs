@@ -2,6 +2,7 @@
 //! Track Filter, the docked Information window, Missing File Manager, Histories, Tag List,
 //! Matching, Related Tracks lists, the Playlist Palette and the iTunes / rekordbox xml sources.
 
+use crate::wake::Again as _;
 use crate::input::Seen as _;
 use crate::focus::Keys as _;
 use crate::c_grid::{Cells, Grid};
@@ -147,7 +148,7 @@ pub fn inline_editor(app: &mut App, ui: &mut Ui, r: Rect) {
         te.ask_keys();
         // (See c_field: with an arrow key it may be gone again.)
         ed.focused = !crate::c_field::arrow_pressed(ui.ctx());
-        ui.ctx().request_repaint();
+        ui.ctx().again();
         app.ext.edit = Some(ed);
         return;
     }
@@ -1629,7 +1630,7 @@ pub fn info_panel(app: &mut App, ui: &mut Ui, r: Rect) {
                     commit_info(app, &ids, col, &text);
                 }
                 app.ext.info_edit = Some((COLS[n], summary.texts[n].clone()));
-                ui.ctx().request_repaint();
+                ui.ctx().again();
             } else if let Some(n) = summary.typing {
                 summary_typing(app, ui, c::text_place(cr, n), COLS[n], &ids);
             }
@@ -1885,7 +1886,7 @@ fn missing_file_manager(app: &mut App, ctx: &egui::Context) {
         let picked: Vec<i64> = ids.iter().copied().filter(|t| app.ext.missing_sel.contains(t)).collect();
         let done = managers::missing(ui, r, ids.len(), busy, picked.len() == 1, !picked.is_empty());
         if busy {
-            ui.ctx().request_repaint_after(std::time::Duration::from_millis(200));
+            ui.ctx().again_after(std::time::Duration::from_millis(200));
         }
         let table = managers::missing_place(r);
         let content_w = managers::wide(ui, &missing).max(table.width());

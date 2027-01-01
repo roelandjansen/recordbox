@@ -1,6 +1,7 @@
 //! The layers of a window: dialogs, menus, lists and tips. Where they are and which is before which other is from the C
 //! library (c/ui/layers.h); this makes room for what is in them. egui still draws them, so it is told their order.
 
+use crate::wake::Again as _;
 use crate::input::Seen as _;
 use crate::c_controls::{area, Area, Point};
 use crate::c_panel::rect;
@@ -291,7 +292,7 @@ impl Layer {
         });
         if place.raised {
             ctx.memory_mut(|m| m.areas_mut().move_to_top(layer));
-            ctx.request_repaint();
+            ctx.again();
         }
 
         let mut of = UiBuilder::new().ui_stack_info(UiStackInfo::new(self.kind)).layer_id(layer).max_rect(rect(place.area));
@@ -303,7 +304,7 @@ impl Layer {
         ui.set_clip_rect(if place.measures { Rect::NOTHING } else { screen });
         ui.multiply_opacity(place.shows);
         if place.shows < 1.0 {
-            ctx.request_repaint();
+            ctx.again();
         }
         let mut resp = c_react::at(&ui, rect(place.area), ground, self.sense);
         #[cfg(test)]
@@ -322,7 +323,7 @@ impl Layer {
         }
         if place.measures {
             // It was probably in the wrong place.
-            ctx.request_repaint();
+            ctx.again();
         }
         Shown { inner, area: r, resp }
     }

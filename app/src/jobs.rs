@@ -1,5 +1,6 @@
 //! Background work: analysis workers, file import, player loading and device export.
 
+use crate::wake::Again as _;
 use crate::analysis::{AnalysisResult, AnalysisSettings};
 use crate::audio::Decoded;
 use crate::model::Track;
@@ -78,7 +79,7 @@ impl AnalysisPool {
                     let reply = job.run(cancel.load(Ordering::Relaxed));
                     let _ = rtx.send((job, reply));
                     pending.fetch_sub(1, Ordering::Relaxed);
-                    ctx.request_repaint();
+                    ctx.again();
                 }
             });
         }
@@ -103,10 +104,10 @@ pub fn spawn_import(paths: Vec<std::path::PathBuf>, ctx: egui::Context) -> Recei
             if tx.send(Some(t)).is_err() {
                 return;
             }
-            ctx.request_repaint();
+            ctx.again();
         }
         let _ = tx.send(None);
-        ctx.request_repaint();
+        ctx.again();
     });
     rx
 }
@@ -120,18 +121,18 @@ pub fn spawn_load(
         match crate::audio::decode_file(&path) {
             Err(e) => {
                 let _ = tx.send((track_id, Err(e.to_string())));
-                ctx.request_repaint();
+                ctx.again();
             }
             Ok(pcm) => {
                 let audio = Arc::new(pcm);
                 if tx.send((track_id, Ok(audio.clone()))).is_err() { return; }
-                ctx.request_repaint();
+                ctx.again();
                 // Keep the audio callback and track load independent of the display.
                 if zoom.strong_count() == 0 { return; }
                 if let Some(columns) = crate::analysis::rb_wave::zoom::Zoom::compute(&audio) {
                     if let Some(destination) = zoom.upgrade() {
                         let _ = destination.set(columns);
-                        ctx.request_repaint();
+                        ctx.again();
                     }
                 }
             }
@@ -155,12 +156,12 @@ pub fn spawn_export(req: crate::export::usb::ExportRequest, ctx: egui::Context) 
         let ctx2 = ctx.clone();
         let progress = move |p: crate::export::usb::Progress| {
             let _ = tx2.send(p);
-            ctx2.request_repaint();
+            ctx2.again();
         };
         // A panic anywhere in the export is reported as a failed export, not a hung window.
         let r = crate::export::usb::run_guarded(|| crate::export::usb::run_export(req, &progress, &c2));
         let _ = tx.send(crate::export::usb::Progress::Finished(r));
-        ctx.request_repaint();
+        ctx.again();
     });
     ExportJob { rx, cancel, last: (0, 0, String::new()) }
 }

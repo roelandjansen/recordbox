@@ -19,6 +19,7 @@
 //! Not here on purpose: any hardware authentication handshake (controllers that need one
 //! stay unsupported), HID players and PRO DJ LINK.
 
+use crate::wake::Again as _;
 use crate::input::Seen as _;
 use crate::app::*;
 use crate::audio::PlayState;
@@ -1579,7 +1580,7 @@ impl Hub {
 
     fn wake(&self) {
         if let Some(c) = self.ctx.lock().as_ref() {
-            c.request_repaint();
+            c.again();
         }
     }
 

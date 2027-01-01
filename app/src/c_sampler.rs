@@ -2,6 +2,7 @@
 //! menus, the fields for the BPM and the name of a pattern, and what is dragged to and from it. The samples and patterns
 //! themselves are in ui_sampler.rs and sampler_ext.rs.
 
+use crate::wake::Again as _;
 use crate::input::Seen as _;
 use crate::focus::Keys as _;
 use crate::app::App;
@@ -307,7 +308,7 @@ pub(crate) fn panel(app: &mut App, ui: &mut Ui, r: Rect) {
         }
     }
     if states.iter().any(|s| s.0) || app.px.sampler.pad_db.iter().any(|d| *d > -100.0) || !app.px.sampler.loading.is_empty() || pattern.playing {
-        ui.ctx().request_repaint();
+        ui.ctx().again();
     }
     // MUTE and ERASE only last while the sequencer plays; EDIT is not available then.
     if !pattern.playing {
@@ -343,7 +344,7 @@ fn dropped_files(app: &mut App, ui: &Ui, r: Rect, bank: usize) {
     let Some((files, since)) = app.px.sampler.dropped.clone() else { return };
     let moved = ui.seen(|i| i.events.iter().any(|e| matches!(e, egui::Event::PointerMoved(_))));
     if !moved && now - since <= 0.6 {
-        ui.ctx().request_repaint();
+        ui.ctx().again();
         return;
     }
     app.px.sampler.dropped = None;
@@ -517,7 +518,7 @@ fn drag_label(ui: &Ui, id: &'static str, at: Pos2, width: f32, color: Color32, t
     let r = Rect::from_min_size(at + vec2(12.0, 6.0), vec2(width, 18.0));
     p.fill(r, 3.0, color);
     text(&p.with_clip_rect(r), r);
-    ui.ctx().request_repaint();
+    ui.ctx().again();
 }
 
 /// GAIN, CUE, the fader, the BPM, and the line below the slots at the left.
@@ -633,7 +634,7 @@ fn step_bpm(app: &mut App, ui: &Ui, clicked: u32, controls: &Controls) -> bool {
         app.px.sampler.bpm_hold = None;
         return changed;
     }
-    ui.ctx().request_repaint();
+    ui.ctx().again();
     if ((now - since - 0.5) / 0.1).floor() >= times as f64 {
         let times = times + 1;
         let step = if times < 10 { 0.01 } else if times < 30 { 0.1 } else { 0.2 };

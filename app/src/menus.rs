@@ -7,6 +7,7 @@
 //! Items are enabled and ticked from the app's state each time a menu is drawn, and they show
 //! the keys of Preferences > Keyboard.
 
+use crate::wake::Again as _;
 use crate::input::Seen as _;
 use crate::c_bar::Bars;
 use crate::c_menu::Items;
@@ -327,7 +328,7 @@ pub fn bar(app: &mut App, ui: &mut Ui) {
     });
     if let Some(id) = chosen {
         handle(app, &id);
-        app.ctx.request_repaint();
+        app.ctx.again();
     }
 }
 
@@ -621,7 +622,7 @@ pub fn handle(app: &mut App, id: &str) {
                 "edit_paste" => 2,
                 _ => 3,
             });
-            app.ctx.request_repaint();
+            app.ctx.again();
         }
         "undo" => app.undo_edit(),
         "redo" => app.redo_edit(),

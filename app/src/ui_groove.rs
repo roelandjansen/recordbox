@@ -5,6 +5,7 @@
 //!
 //! The capture area on the waveform: `drawDrumCaptureAreaGL` 0x102126b20.
 
+use crate::wake::Again as _;
 use crate::input::Seen as _;
 use crate::focus::Keys as _;
 use crate::c_dialog::Dialog;
@@ -52,7 +53,7 @@ pub fn row(app: &mut App, ui: &mut Ui, decks: &[Rect]) {
     dropped_files(app, ui);
     dialogs(app, ui.ctx());
     if (0..DECKS).any(|d| groove::ENGINES[d].lock().as_deref().is_some_and(|e| e.sounding || e.any_played())) || app.gc.capture_on.is_some() {
-        ui.ctx().request_repaint();
+        ui.ctx().again();
     }
 }
 
@@ -147,7 +148,7 @@ fn dropped_files(app: &mut App, ui: &mut Ui) {
     let Some((files, t0)) = app.gc.dropped.clone() else { return };
     let moved = ui.seen(|i| i.events.iter().any(|e| matches!(e, egui::Event::PointerMoved(_))));
     if !moved && now - t0 <= 0.6 {
-        ui.ctx().request_repaint();
+        ui.ctx().again();
         return;
     }
     app.gc.dropped = None;

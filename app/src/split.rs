@@ -8,6 +8,7 @@
 //! browser had, and both return when the browser window is closed or the command is chosen
 //! again.
 
+use crate::wake::Again as _;
 use crate::output::Output as _;
 use crate::input::Seen as _;
 use crate::app::*;
@@ -25,7 +26,7 @@ impl App {
     pub fn split_toggle(&mut self) {
         self.split.open = !self.split.open;
         self.split.applied = false;
-        self.ctx.request_repaint();
+        self.ctx.again();
     }
 }
 
@@ -62,7 +63,7 @@ fn shot_step(app: &mut App, ctx: &egui::Context, frame: u32, browser: Option<egu
         _ => {}
     }
     if frame > 20 && frame % 10 == 0 {
-        ctx.request_repaint();
+        ctx.again();
     }
 }
 
