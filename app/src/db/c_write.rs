@@ -15,7 +15,6 @@ use std::path::Path;
 use std::ptr::null;
 
 extern "C" {
-    fn db_make_ready(db: *mut sqlite3, path: Text, error: *mut Buf) -> bool;
     fn db_make_sampler(db: *mut sqlite3, error: *mut Buf) -> bool;
     fn db_add_track(db: *mut sqlite3, t: *const DbTrack, id: *mut i64, error: *mut Buf) -> bool;
     fn db_change_track(db: *mut sqlite3, t: *const DbTrack, error: *mut Buf) -> bool;
@@ -52,6 +51,10 @@ extern "C" {
     fn db_restore_wave(db: *mut sqlite3, track: i64, removed: i64, error: *mut Buf) -> bool;
     fn db_delete_removed(db: *mut sqlite3, id: i64, error: *mut Buf) -> bool;
     fn db_purge_removed(db: *mut sqlite3, before: i64, count: *mut i64, error: *mut Buf) -> bool;
+}
+
+pub(super) fn path_text(p: &Path) -> Text {
+    blob(p.as_os_str().as_bytes())
 }
 
 fn blob(b: &[u8]) -> Text {
@@ -111,11 +114,11 @@ fn c_cue(c: &Cue) -> DbCue {
 ///
 /// SAFETY of the calls in this file: the connection is open, and what is pointed to is there during the
 /// call. The C library keeps nothing.
-fn call(conn: &rusqlite::Connection, change: impl FnOnce(*mut sqlite3, *mut Buf) -> bool) -> Result<(), String> {
+pub(super) fn call(db: *mut sqlite3, change: impl FnOnce(*mut sqlite3, *mut Buf) -> bool) -> Result<(), String> {
     // SAFETY: a buffer of zeros is an empty one; the text is copied before it is freed.
     unsafe {
         let mut error: Buf = zeroed();
-        let done = change(conn.handle(), &mut error);
+        let done = change(db, &mut error);
         let why = if error.len > 0 { String::from_utf8_lossy(std::slice::from_raw_parts(error.data, error.len)).into_owned() } else { String::new() };
         buf_free(&mut error);
         if done {
@@ -128,17 +131,12 @@ fn call(conn: &rusqlite::Connection, change: impl FnOnce(*mut sqlite3, *mut Buf)
 
 /// Makes the tables of the sampler, those that are not there.
 pub(crate) fn make_sampler(conn: &rusqlite::Connection) -> rusqlite::Result<()> {
-    call(conn, |db, e| unsafe { db_make_sampler(db, e) }).map_err(|why| rusqlite::Error::SqliteFailure(rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_ERROR), Some(why)))
+    call(unsafe { conn.handle() }, |db, e| unsafe { db_make_sampler(db, e) }).map_err(|why| rusqlite::Error::SqliteFailure(rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_ERROR), Some(why)))
 }
 
 impl Db {
-    /// Makes the tables of a new library, or upgrades an older one after a copy was made of it.
-    pub(super) fn make_ready(&self, path: &Path) -> Result<()> {
-        call(&self.conn, |db, e| unsafe { db_make_ready(db, blob(path.as_os_str().as_bytes()), e) }).map_err(|why| anyhow!(why))
-    }
-
-    fn write(&self, change: impl FnOnce(*mut sqlite3, *mut Buf) -> bool) -> Result<()> {
-        call(&self.conn, change).map_err(|why| anyhow!("the library could not be changed: {why}"))
+    pub(super) fn write(&self, change: impl FnOnce(*mut sqlite3, *mut Buf) -> bool) -> Result<()> {
+        call(self.handle(), change).map_err(|why| anyhow!("the library could not be changed: {why}"))
     }
 
     /// A change that gives a number: an id, or a count.
@@ -307,11 +305,14 @@ impl Db {
         if !self.conn.is_autocommit() {
             return changes();
         }
-        // It is rolled back when it is dropped without a commit.
-        let transaction = self.conn.unchecked_transaction()?;
-        let made = changes()?;
-        transaction.commit()?;
-        Ok(made)
+        self.begin()?;
+        match changes() {
+            Ok(made) => self.commit().map(|()| made),
+            Err(e) => {
+                self.rollback();
+                Err(e)
+            }
+        }
     }
 
     /// Move a track to the trash: its row, cues, grid, waveform, tags and playlist positions are

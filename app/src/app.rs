@@ -2895,7 +2895,7 @@ impl App {
     /// into the "rekordbox" folder, which is rebuilt on every sync.
     pub fn apply_rekordbox(&mut self, lib: crate::rbimport::RbLibrary) {
         // One transaction for the whole sync (much faster, and all-or-nothing).
-        let _ = self.db.conn.execute_batch("BEGIN");
+        let _ = self.db.begin();
         let mut seen: HashMap<String, String> = self.db.setting("rb_sync_fingerprints").and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
         let first = seen.is_empty();
         // A cue or My Tag edit changes the entire fingerprint. Keep the previous
@@ -3081,12 +3081,11 @@ impl App {
             }
         }
         if let Some(e) = failed {
-            let _ = self.db.conn.execute_batch("ROLLBACK");
+            self.db.rollback();
             self.toast_err(format!("The rekordbox library could not be synced ({e}). Nothing was changed."));
             return;
         }
-        if let Err(e) = self.db.conn.execute_batch("COMMIT") {
-            let _ = self.db.conn.execute_batch("ROLLBACK");
+        if let Err(e) = self.db.commit() {
             self.toast_err(format!("The rekordbox library could not be synced ({e}). Nothing was changed."));
             return;
         }
@@ -3138,7 +3137,7 @@ impl App {
         let mut idmap: HashMap<String, i64> = HashMap::new();
         let mut added = 0;
         // All or nothing: one transaction, rolled back on the first database error.
-        let _ = self.db.conn.execute_batch("BEGIN");
+        let _ = self.db.begin();
         let mut failed: Option<String> = None;
         let mut note = |r: anyhow::Result<()>| {
             if let Err(e) = r {
@@ -3195,7 +3194,7 @@ impl App {
             idmap.insert(xt.xml_id.clone(), id);
         }
         if let Some(e) = failed {
-            let _ = self.db.conn.execute_batch("ROLLBACK");
+            self.db.rollback();
             self.reload_all();
             return self.toast_err(format!("The collection could not be imported ({e}). Nothing was changed."));
         }
@@ -3218,8 +3217,7 @@ impl App {
             let root = self.db.create_node(0, "Imported collection", NodeKind::Folder, None).unwrap_or(0);
             add_nodes(self, root, &lib.playlists, &idmap, &mut missing_refs);
         }
-        if let Err(e) = self.db.conn.execute_batch("COMMIT") {
-            let _ = self.db.conn.execute_batch("ROLLBACK");
+        if let Err(e) = self.db.commit() {
             self.reload_all();
             return self.toast_err(format!("The collection could not be imported ({e}). Nothing was changed."));
         }
@@ -4203,7 +4201,7 @@ impl App {
                 removed.insert(t.path.clone());
             }
         }
-        let _ = self.db.conn.execute_batch("BEGIN");
+        let _ = self.db.begin();
         self.db.set_setting("rb_removed_paths", &serde_json::to_string(&removed).unwrap_or_default());
         let mut failed = None;
         for id in ids {
@@ -4213,11 +4211,14 @@ impl App {
             }
         }
         if let Some(e) = failed {
-            let _ = self.db.conn.execute_batch("ROLLBACK");
+            self.db.rollback();
             self.toast_err(format!("Could not remove the tracks ({e}). Nothing was changed."));
             return;
         }
-        let _ = self.db.conn.execute_batch("COMMIT");
+        if let Err(e) = self.db.commit() {
+            self.toast_err(format!("Could not remove the tracks ({e}). Nothing was changed."));
+            return;
+        }
         for id in ids {
             if self.deck.track == Some(*id) {
                 let mut s = self.player.state.lock();
@@ -4852,7 +4853,7 @@ pub fn migrate_lufs_default(db: &Db, prefs: &Prefs, raw_prefs: Option<&str>) -> 
     if was_old_default {
         next.target_lufs = -10.0;
     }
-    db.conn.execute_batch("BEGIN")?;
+    db.begin()?;
     let r = (|| -> anyhow::Result<()> {
         if was_old_default {
             db.conn.execute("UPDATE tracks SET gain_db = gain_db - 2.0 WHERE analyzed = 1 AND gain_db IS NOT NULL", [])?;
@@ -4867,11 +4868,11 @@ pub fn migrate_lufs_default(db: &Db, prefs: &Prefs, raw_prefs: Option<&str>) -> 
     })();
     match r {
         Ok(()) => {
-            db.conn.execute_batch("COMMIT")?;
+            db.commit()?;
             Ok(next)
         }
         Err(e) => {
-            let _ = db.conn.execute_batch("ROLLBACK");
+            db.rollback();
             Err(e)
         }
     }

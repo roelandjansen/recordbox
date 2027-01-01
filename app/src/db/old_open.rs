@@ -1,6 +1,7 @@
 //! How a library was made and upgraded before the app used the C library, and a comparison of the two.
 
 use super::*;
+use anyhow::Result;
 use rusqlite::params;
 use std::path::Path;
 
@@ -95,7 +96,7 @@ fn old_open(path: &Path) -> Result<Db> {
             return Err(e);
         }
     }
-    let db = Db { conn };
+    let db = Db { conn: conn.into() };
     old_tags(&db)?;
     Ok(db)
 }

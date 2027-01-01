@@ -1,6 +1,7 @@
 //! How `Db` read the library before it used the C library, and a comparison of the two.
 
 use super::*;
+use anyhow::Result;
 use crate::library_ext::HistoryInfo;
 use crate::smart::SmartRule;
 use rusqlite::{params, OptionalExtension};

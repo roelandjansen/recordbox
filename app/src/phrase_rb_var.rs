@@ -440,7 +440,7 @@ fn phrase_key_table() {
     let dest = std::path::Path::new(&tmp).join(format!("keytab-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&dest);
     let db = crate::rbimport::snapshot(&src, &dest).unwrap();
-    let c = crate::rbimport::open_snapshot(&db).unwrap();
+    let c = crate::db::c_file::File::rekordbox(&db).unwrap();
     fn vs(v: rusqlite::types::Value) -> String {
         match v {
             rusqlite::types::Value::Text(s) => s,
