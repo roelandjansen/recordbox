@@ -1595,7 +1595,7 @@ pub fn info_panel(app: &mut App, ui: &mut Ui, r: Rect) {
     let body = Rect::from_min_max(pos2(l + 3.0, t + 34.0), pos2(right, r.max.y - 3.0));
     let mut bui = ui.new_child(egui::UiBuilder::new().max_rect(body).id_salt("info_body"));
     bui.set_clip_rect(body.intersect(ui.clip_rect()));
-    bui.spacing_mut().scroll = egui::style::ScrollStyle { floating: false, bar_width: 8.0, bar_inner_margin: 2.0, bar_outer_margin: 2.0, foreground_color: false, dormant_background_opacity: 1.0, active_background_opacity: 1.0, interact_background_opacity: 1.0, dormant_handle_opacity: 1.0, active_handle_opacity: 1.0, interact_handle_opacity: 1.0, ..egui::style::ScrollStyle::solid() };
+    bui.spacing_mut().scroll = crate::style::ScrollStyle { floating: false, bar_width: 8.0, bar_inner_margin: 2.0, bar_outer_margin: 2.0, foreground_color: false, dormant_background_opacity: 1.0, active_background_opacity: 1.0, interact_background_opacity: 1.0, dormant_handle_opacity: 1.0, active_handle_opacity: 1.0, interact_handle_opacity: 1.0, ..crate::style::ScrollStyle::solid() };
     bui.visuals_mut().extreme_bg_color = FIELD.c();
     bui.visuals_mut().widgets.inactive.bg_fill = gy(0x323232);
     bui.visuals_mut().widgets.hovered.bg_fill = gy(0x4A4A4A);

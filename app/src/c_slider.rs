@@ -8,7 +8,8 @@ use crate::c_field::NumberField;
 use crate::c_label::Labels;
 use crate::c_list::face;
 use crate::c_react;
-use egui::{self, emath::Numeric, style::WidgetVisuals, vec2, Color32, Key, Sense, TextStyle};
+use crate::style::WidgetVisuals;
+use egui::{self, emath::Numeric, vec2, Color32, Key, Sense};
 use crate::response::Response;
 use crate::ui::{Ui, Widget};
 use std::ops::RangeInclusive;
@@ -86,7 +87,7 @@ impl<'a, N: Numeric> Slider<'a, N> {
     }
 
     fn show(mut self, ui: &mut Ui) -> Response {
-        let height = crate::c_text::line_height(ui.ctx(), &TextStyle::Body.resolve(ui.style())).max(ui.spacing().interact_size.y);
+        let height = crate::c_text::line_height(ui.ctx(), &ui.style().fonts.body).max(ui.spacing().interact_size.y);
         let (r, mut resp) = c_react::space(ui, vec2(ui.spacing().slider_width, height), Sense::drag());
         let s = RawSlider { least: self.least, most: self.most, step: self.step, area: area(r) };
         let old = self.value.to_f64().clamp(self.least, self.most);

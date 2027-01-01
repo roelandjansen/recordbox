@@ -157,6 +157,7 @@ scrolling are the ones we would miss.
    The seventeenth is where each control goes: `c/ui/layout.c`, used by `app/src/ui.rs`. The `Ui` in there takes the place of the one of egui everywhere; the controls are told only to C now. In the tests each has one of egui with it, and both must agree after every step.
    The eighteenth is the list of all that a window shows, in the order of its layers: `c/ui/scene.c`, used by `app/src/painter.rs`. The `Painter` in there takes the place of the one of egui, and `app/src/windows.rs` draws what is on that list. So egui no longer knows what shows; only the tests still tell it.
    The nineteenth is what a control tells about clicks, dragging and the keyboard: `app/src/response.rs`, filled in from `c/ui/react.c`. The `Response` in there takes the place of the one of egui. The edge of a field or a list that has the keyboard is a little larger again; since the focus is kept in C, egui did not know of it.
+   The twentieth is how things look where nothing else is said: the fonts, colours and distances in `app/src/style.rs`. They begin with the values of egui, and `theme.rs` puts those of the app in their place. Each `Ui` has such a style, so a part of a window can have one of its own.
 
 As with the library, each step can be merged on its own, and we can stop after any of them.
 

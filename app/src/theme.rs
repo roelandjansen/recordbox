@@ -9,6 +9,7 @@
 //! (`checks/ui-compare/light-2026-11-28/colour-inventory.tsv` has every site). Colours rekordbox
 //! keeps in both appearances (waveforms, hot cues, the accent blue, selection) are `fixed`.
 
+use crate::style::Styled as _;
 use crate::wake::Again as _;
 use egui::Color32;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
@@ -139,7 +140,7 @@ pub fn dark_scope(on: bool) -> DarkScope {
 
 /// What `ctx` was set to, for something over all else that is asked for while a selected row is drawn, such as its menu.
 pub fn window_scope(ctx: &egui::Context) -> DarkScope {
-    DarkScope(light_flag().swap(!ctx.style().visuals.dark_mode, Relaxed))
+    DarkScope(light_flag().swap(!ctx.own_style().visuals.dark_mode, Relaxed))
 }
 
 impl Drop for DarkScope {
@@ -153,9 +154,7 @@ impl Drop for DarkScope {
 /// change at once, without a restart (`MainComponent::replaceCustomColorTheme` 0x100975dbc).
 pub fn sync(ctx: &egui::Context, light: bool) {
     if light_flag().swap(light, Relaxed) != light {
-        let mut style = (*ctx.style()).clone();
-        visuals(&mut style.visuals);
-        ctx.set_style(style);
+        ctx.change_style(|s| visuals(&mut s.visuals));
         ctx.again();
     }
 }
@@ -250,26 +249,19 @@ pub fn apply(ctx: &egui::Context) {
     ctx.set_fonts(crate::fonts::for_egui(&fonts));
     crate::c_text::install(fonts);
     crate::c_react::install(ctx);
-    let mut style = (*ctx.style()).clone();
-    use egui::{FontFamily::Proportional, FontId, TextStyle};
-    style.text_styles = [
-        (TextStyle::Small, FontId::new(TEXT_SMALL, Proportional)),
-        (TextStyle::Body, FontId::new(TEXT_BODY, Proportional)),
-        (TextStyle::Button, FontId::new(TEXT_BODY, Proportional)),
-        (TextStyle::Heading, FontId::new(TEXT_HEADING, Proportional)),
-        (TextStyle::Monospace, FontId::new(TEXT_BODY, Proportional)),
-    ]
-    .into();
-    visuals(&mut style.visuals);
-    style.spacing.item_spacing = egui::vec2(GAP_X, GAP_Y);
-    style.spacing.button_padding = egui::vec2(BUTTON_PAD_X, BUTTON_PAD_Y);
-    style.spacing.scroll.bar_width = SCROLL_BAR;
-    ctx.set_style(style);
+    let font = |size| egui::FontId::new(size, egui::FontFamily::Proportional);
+    ctx.change_style(|s| {
+        s.fonts = crate::style::Fonts { small: font(TEXT_SMALL), body: font(TEXT_BODY), button: font(TEXT_BODY), heading: font(TEXT_HEADING) };
+        visuals(&mut s.visuals);
+        s.spacing.item_spacing = egui::vec2(GAP_X, GAP_Y);
+        s.spacing.button_padding = egui::vec2(BUTTON_PAD_X, BUTTON_PAD_Y);
+        s.spacing.scroll.bar_width = SCROLL_BAR;
+    });
 }
 
-/// egui's own widget colours for the appearance drawn now.
-fn visuals(v: &mut egui::Visuals) {
-    *v = if is_light() { egui::Visuals::light() } else { egui::Visuals::dark() };
+/// The colours of controls for the appearance drawn now.
+fn visuals(v: &mut crate::style::Visuals) {
+    *v = if is_light() { crate::style::Visuals::light() } else { crate::style::Visuals::dark() };
     v.panel_fill = BG2.c();
     v.window_fill = BG2.c();
     v.extreme_bg_color = EXTREME.c();

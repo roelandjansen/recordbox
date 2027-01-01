@@ -7,7 +7,8 @@ use crate::c_controls::{self, Area, Face, Faces, Point};
 use crate::c_react;
 use crate::c_text::{Item, Line, Texts};
 use crate::c_area::ScrollArea;
-use egui::{self, style::WidgetVisuals, vec2, AboveOrBelow, Align, Align2, Color32, Context, FontId, Id, Key, Layout, Order, Sense, TextStyle, TextWrapMode, UiKind, Vec2};
+use crate::style::WidgetVisuals;
+use egui::{self, vec2, AboveOrBelow, Align, Align2, Color32, Context, FontId, Id, Key, Layout, Order, Sense, TextWrapMode, UiKind, Vec2};
 use crate::response::Response;
 use crate::ui::Ui;
 use std::cell::Cell;
@@ -160,7 +161,7 @@ pub(crate) fn face(v: &WidgetVisuals, there: bool) -> Face {
 /// An item of a list, or a tab: with a face when it is the selected one or under the mouse.
 pub(crate) fn item(ui: &mut Ui, on: bool, label: String, font: Option<FontId>, color: Color32) -> Response {
     let spacing = ui.spacing();
-    let font = font.unwrap_or_else(|| TextStyle::Button.resolve(ui.style()));
+    let font = font.unwrap_or_else(|| ui.style().fonts.button.clone());
     let color = if color == Color32::TRANSPARENT { ui.visuals().override_text_color.unwrap_or(color) } else { color };
     let item = Item { label, font, color, pad: spacing.button_padding, min_height: spacing.interact_size.y, ..Default::default() };
     let room = if ui.wrap_mode() == TextWrapMode::Extend { 0.0 } else { ui.available_width().max(1.0) };
@@ -249,7 +250,7 @@ impl Field {
         let mut room = ui.available_rect_before_wrap();
         room.set_height(room.height().max(min_height));
         let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(room.shrink2(pad)));
-        let font = self.font.clone().unwrap_or_else(|| TextStyle::Button.resolve(ui.style()));
+        let font = self.font.clone().unwrap_or_else(|| ui.style().fonts.button.clone());
         let color = if self.color == Color32::TRANSPARENT { ui.visuals().override_text_color.unwrap_or(ui.visuals().text_color()) } else { self.color };
         let wrap = if ui.wrap_mode() == TextWrapMode::Extend { 0.0 } else { (inner.available_width() - gap - icon.x).max(1.0) };
         let text = Line::new(&ctx, self.text.clone(), font, color, 0.0, wrap);

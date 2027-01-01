@@ -1018,7 +1018,7 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
     let area = Rect::from_min_max(pos2(r.min.x, top + 4.0), pos2(vbar_x, r.max.y));
     let mut aui = ui.new_child(egui::UiBuilder::new().max_rect(area));
     aui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-    aui.spacing_mut().scroll = egui::style::ScrollStyle {
+    aui.spacing_mut().scroll = crate::style::ScrollStyle {
         floating: false,
         bar_width: 8.0,
         bar_inner_margin: 2.0,
@@ -1030,7 +1030,7 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
         dormant_handle_opacity: 1.0,
         active_handle_opacity: 1.0,
         interact_handle_opacity: 1.0,
-        ..egui::style::ScrollStyle::solid()
+        ..crate::style::ScrollStyle::solid()
     };
     aui.visuals_mut().extreme_bg_color = FIELD.c();
     aui.visuals_mut().widgets.inactive.bg_fill = gy(0x323232);

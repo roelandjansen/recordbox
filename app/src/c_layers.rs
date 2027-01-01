@@ -1,6 +1,7 @@
 //! The layers of a window: dialogs, menus, lists and tips. Where they are and which is before which other is from the C
 //! library (c/ui/layers.h); this makes room for what is in them.
 
+use crate::style::Styled as _;
 use crate::wake::Again as _;
 use crate::input::Seen as _;
 use crate::c_controls::{area, Area, Point};
@@ -268,7 +269,7 @@ impl Layer {
         let ground = self.id.with("move");
         let c_react::Used { clicked, dragged, .. } = c_react::used(ctx, ground, self.sense);
         let screen = ctx.screen();
-        let style = ctx.style();
+        let style = ctx.own_style();
         let usual = style.spacing.default_area_size;
         let or = |v: f32, usual: f32| if v.is_nan() { usual } else { v };
         let (corner, mut at) = match self.at {

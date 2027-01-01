@@ -503,7 +503,6 @@ fn menu_style(ui: &mut Ui) {
     v.window_fill = BOX_BG.c();
     v.panel_fill = BOX_BG.c();
     v.window_stroke = Stroke::new(1.0_f32, gy(0x101010));
-    v.popup_shadow = egui::epaint::Shadow::NONE;
     v.menu_corner_radius = egui::CornerRadius::same(0);
 }
 

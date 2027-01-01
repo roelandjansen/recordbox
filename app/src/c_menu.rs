@@ -1,6 +1,7 @@
 //! Menus: which one is open, where, and what its items look like, from the C library (c/ui/menu.h). egui still has the
 //! layer of each menu.
 
+use crate::style::Styled as _;
 use crate::wake::Again as _;
 use crate::input::Seen as _;
 use crate::keep::Keep as _;
@@ -102,7 +103,7 @@ fn mouse(ctx: &Context) -> Mouse {
 }
 
 /// Around the items of a menu, and between a menu and what opened it.
-fn margin_gap(style: &egui::Style) -> (f32, f32) {
+fn margin_gap(style: &crate::style::Style) -> (f32, f32) {
     (style.spacing.menu_margin.top as f32 + 1.0, style.spacing.menu_spacing)
 }
 
@@ -116,7 +117,7 @@ fn panel(from: &Response, menu: &Shared, level: u32, id: Id, add: impl FnOnce(&m
 
     let (layer, at) = (LayerId::new(Order::Foreground, id.with("__menu")), pos2(p.area.x0, p.area.y0));
     DRAWING.with_borrow_mut(|d| d.push(Drawing { menu: menu.clone(), level, layer, opening: 0, chosen: false }));
-    let place = crate::c_layers::Layer::new(layer.id, layer.order, egui::UiKind::Menu).at(at).width(ctx.style().spacing.menu_width).no_clicks();
+    let place = crate::c_layers::Layer::new(layer.id, layer.order, egui::UiKind::Menu).at(at).width(ctx.own_style().spacing.menu_width).no_clicks();
     let mut measured = false;
     let out = place.show(ctx, |ui| {
         measured = !ui.is_sizing_pass();
@@ -154,7 +155,7 @@ pub fn in_menu(ui: &Ui) -> bool {
 /// Shows a menu under `title`, which was drawn already, while it is open.
 pub fn under(ui: &Ui, title: &Response, add: impl FnOnce(&mut Ui)) {
     let menu = shared(ui.ctx(), ui.id());
-    let (margin, gap) = margin_gap(&ui.ctx().style());
+    let (margin, gap) = margin_gap(&ui.ctx().own_style());
     unsafe { menu_title(&mut *menu.lock().unwrap(), title.id.value(), area(title.rect), title.clicked(), title.hovered(), margin, gap, &mouse(ui.ctx())) };
     panel(title, &menu, 0, title.id, add);
 }
@@ -162,7 +163,7 @@ pub fn under(ui: &Ui, title: &Response, add: impl FnOnce(&mut Ui)) {
 fn draw(ui: &mut Ui, mut item: Item, wraps: bool) -> Response {
     let spacing = ui.spacing();
     (item.pad, item.gap, item.min_height) = (spacing.button_padding, spacing.item_spacing.x, spacing.interact_size.y);
-    item.font = egui::TextStyle::Button.resolve(ui.style());
+    item.font = ui.style().fonts.button.clone();
     let room = if wraps { ui.available_width().max(1.0) } else { 0.0 };
     let (r, resp) = c_react::row(ui, item.size(ui.ctx(), room), Sense::click());
     if ui.is_rect_visible(r) {

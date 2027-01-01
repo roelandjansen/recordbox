@@ -67,7 +67,7 @@ pub fn sync_right_panels(app: &mut App) {
 
 /// Scroll bars of the windows: an 8 pt #323232 handle on black, 2 pt from the content and the edge.
 pub fn bar_style(ui: &mut Ui) {
-    ui.spacing_mut().scroll = egui::style::ScrollStyle {
+    ui.spacing_mut().scroll = crate::style::ScrollStyle {
         floating: false,
         bar_width: 8.0,
         bar_inner_margin: 2.0,
@@ -79,7 +79,7 @@ pub fn bar_style(ui: &mut Ui) {
         dormant_handle_opacity: 1.0,
         active_handle_opacity: 1.0,
         interact_handle_opacity: 1.0,
-        ..egui::style::ScrollStyle::solid()
+        ..crate::style::ScrollStyle::solid()
     };
     ui.visuals_mut().extreme_bg_color = FIELD.c();
     ui.visuals_mut().widgets.inactive.bg_fill = gy(0x323232);

@@ -123,6 +123,7 @@ mod input;
 mod output;
 mod painter;
 mod response;
+mod style;
 mod wake;
 mod fonts;
 mod mfx;
@@ -260,6 +261,7 @@ mod windows;
 mod vocal_rb_mp3;
 mod vocal_rb_net;
 
+use crate::style::Styled as _;
 use crate::wake::Again as _;
 use crate::output::Output as _;
 use crate::input::Seen as _;
@@ -532,8 +534,8 @@ impl Gui {
         // Preferences > View > Tooltips off: no hover text anywhere, including the ones drawn
         // with every tip (a delay that never runs out).
         let tip_delay = if app.prefs.tooltips { 0.5 } else { 1.0e9 };
-        if ctx.style().interaction.tooltip_delay != tip_delay {
-            ctx.all_styles_mut(|s| s.interaction.tooltip_delay = tip_delay);
+        if ctx.own_style().tooltip_delay != tip_delay {
+            ctx.change_style(|s| s.tooltip_delay = tip_delay);
         }
         // Full screen (View menu, keyboard): the window follows; the menu tick follows the window.
         let fs = ctx.seen(|i| i.fullscreen);
