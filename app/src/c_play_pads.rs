@@ -12,7 +12,7 @@ use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::sampler::SAMPLER;
 use crate::ui_padfx::{self, NAMES};
 use crate::ui_perf_layouts::Dk;
-use egui::{Color32, Id, Rect};
+use crate::gui::{Color32, Id, Rect};
 use crate::ui::Ui;
 
 const PADS: usize = 8;

@@ -8,7 +8,7 @@ use crate::c_controls::{area, Area, Point};
 use crate::c_panel::rect;
 use crate::c_react;
 use crate::keep::Keep as _;
-use egui::{vec2, Align2, Id, LayerId, Order, Pos2, Rect, Sense, UiBuilder, UiKind, UiStackInfo, Vec2, ViewportId};
+use crate::gui::{vec2, Align2, Id, LayerId, Order, Pos2, Rect, Sense, UiBuilder, UiKind, UiStackInfo, Vec2, ViewportId};
 use crate::context::Context;
 use crate::response::Response;
 use crate::ui::Ui;

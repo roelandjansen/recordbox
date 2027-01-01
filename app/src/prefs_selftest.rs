@@ -19,7 +19,7 @@ enum Step {
 }
 
 struct Holder {
-    controls: Vec<(String, &'static str, String, egui::Rect)>,
+    controls: Vec<(String, &'static str, String, crate::gui::Rect)>,
 }
 
 #[derive(Default)]
@@ -27,7 +27,7 @@ struct Run {
     steps: Vec<Step>,
     at: usize,
     sub: u8,
-    target: Option<(egui::Pos2, String)>,
+    target: Option<(crate::gui::Pos2, String)>,
     before: String,
     clicked: u32,
     changed: u32,
@@ -67,7 +67,7 @@ fn diff(a: &str, b: &str) -> String {
 }
 
 impl App {
-    pub fn shot_prefs_events(&mut self, frame: u32, raw: &mut egui::RawInput) {
+    pub fn shot_prefs_events(&mut self, frame: u32, raw: &mut crate::gui::RawInput) {
         if std::env::var("PREPDECK_PREFS_SELFTEST").is_err() || frame < 20 {
             return;
         }
@@ -114,17 +114,17 @@ impl App {
                     Step::Category(c) => shell(rb::category_name(*c)),
                     Step::Tab(c, i) => shell(rb::tabs(*c, mode)[*i]),
                     Step::Control => {
-                        let visible = |r: &egui::Rect| r.min.y > 44.0 && r.max.y < 750.0 && r.min.x > 160.0;
+                        let visible = |r: &crate::gui::Rect| r.min.y > 44.0 && r.max.y < 750.0 && r.min.x > 160.0;
                         let of = |kind: &str| trace.controls.iter().filter(|c| c.0 != "#shell" && c.1 == kind && visible(&c.3)).collect::<Vec<_>>();
                         let pick = of("switch").first().copied().or(of("check").first().copied()).or(of("radio").get(1).copied());
                         let pick = pick.or(trace.controls.iter().find(|c| c.2.starts_with("keycat:") && visible(&c.3)));
                         let pick = pick.or(of("combo").first().copied());
-                        pick.map(|c| (egui::pos2(c.3.min.x + 8.0, c.3.center().y), format!("{} [{}] \"{}\"", c.0, c.1, c.2.replace('\n', " "))))
+                        pick.map(|c| (crate::gui::pos2(c.3.min.x + 8.0, c.3.center().y), format!("{} [{}] \"{}\"", c.0, c.1, c.2.replace('\n', " "))))
                     }
                 };
                 match &run.target {
                     Some((p, _)) => {
-                        raw.events.push(egui::Event::PointerMoved(*p));
+                        raw.events.push(crate::gui::Event::PointerMoved(*p));
                         run.before = format!("{:?}", self.prefs);
                         run.sub = 1;
                         if matches!(step, Step::Control) {
@@ -147,13 +147,13 @@ impl App {
             }
             1 | 2 => {
                 if let Some((p, _)) = &run.target {
-                    raw.events.push(egui::Event::PointerButton { pos: *p, button: egui::PointerButton::Primary, pressed: run.sub == 1, modifiers: Default::default() });
+                    raw.events.push(crate::gui::Event::PointerButton { pos: *p, button: crate::gui::PointerButton::Primary, pressed: run.sub == 1, modifiers: Default::default() });
                 }
                 run.sub += 1;
             }
             3 => {
                 // (A dropdown that the click opened is closed again.)
-                raw.events.push(egui::Event::Key { key: egui::Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() });
+                raw.events.push(crate::gui::Event::Key { key: crate::gui::Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() });
                 run.sub = 4;
             }
             _ => {
@@ -162,7 +162,7 @@ impl App {
                 match &step {
                     Step::Category(c) => eprintln!("prefs selftest: category {} -> open: {}", name, if self.dialogs.prefs_tab == *c { "yes" } else { "NO" }),
                     Step::Tab(c, i) => {
-                        let key = egui::Id::new(format!("prefs_subtab_{c}"));
+                        let key = crate::gui::Id::new(format!("prefs_subtab_{c}"));
                         let cur = raw_tab(self, key);
                         eprintln!("prefs selftest:   tab {} -> open: {}", name, if cur == Some(*i) { "yes" } else { "NO" });
                     }
@@ -185,6 +185,6 @@ impl App {
 }
 
 /// The tab the window has open for a category (kept in the UI's memory).
-fn raw_tab(_app: &App, key: egui::Id) -> Option<usize> {
+fn raw_tab(_app: &App, key: crate::gui::Id) -> Option<usize> {
     crate::ui_prefs::last_ctx().and_then(|c| c.kept(|d| d.get::<usize>(key)))
 }

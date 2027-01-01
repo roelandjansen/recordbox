@@ -2,7 +2,7 @@ use super::{Layers, BLANK};
 use crate::app::Deck;
 use crate::model::Waveform;
 use crate::theme::*;
-use egui::{Color32, ColorImage, TextureId};
+use crate::gui::{Color32, ColorImage, TextureId};
 use crate::context::Context;
 
 fn treble(v: u8) -> f32 {
@@ -94,9 +94,9 @@ pub(crate) fn small(ctx: &Context, deck: &Deck, w: &Waveform, mode: u8, width: f
 // WidgetLoudView prepares its overview as a 1200 by 25 image. Rasterise
 // once on the original grid, including partial coverage of edge pixels.
 // Scaling the bars themselves to the destination width drops narrow hits.
-pub(super) fn band_image(src: &[[u8; 3]]) -> egui::ColorImage {
+pub(super) fn band_image(src: &[[u8; 3]]) -> crate::gui::ColorImage {
     let w = src.len();
-    let mut image = egui::ColorImage::new([w, 25], Color32::TRANSPARENT);
+    let mut image = crate::gui::ColorImage::new([w, 25], Color32::TRANSPARENT);
     let peak = band_peak(src);
     for (x, &triple) in src.iter().enumerate() {
         for (h, col) in stacked(triple, peak, 24.) {

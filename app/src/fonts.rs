@@ -3,7 +3,7 @@
 //! Inter (assets/fonts) is always there. Arial, the face of rekordbox's own windows, or a free font of the same widths comes
 //! before it when one is installed (see desktop.rs). What neither has is taken from the next font in the list.
 
-use egui::FontFamily::{self, Name, Proportional};
+use crate::gui::FontFamily::{self, Name, Proportional};
 use std::sync::Arc;
 
 pub struct Font {

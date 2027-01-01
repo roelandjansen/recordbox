@@ -7,7 +7,7 @@ use crate::c_controls::{Area, Point};
 use crate::c_overview::Cue;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::edit_model::Selection;
-use egui::{pos2, Color32, Pos2, Rect, TextureId, Vec2};
+use crate::gui::{pos2, Color32, Pos2, Rect, TextureId, Vec2};
 use crate::ui::Ui;
 
 #[cfg(test)]
@@ -369,8 +369,8 @@ pub fn browser(ui: &Ui, r: Rect, end: f32, open: bool, tips: bool) -> Controls {
 
 /// Letters over the rest, left of `right`; `at` is their left top. `dragged`: what the mouse carries.
 pub fn note(ui: &Ui, at: Pos2, right: f32, dragged: bool, s: &str) {
-    let over = egui::LayerId::new(egui::Order::Tooltip, egui::Id::new(("edit_note", dragged)));
-    let mut ui = Ui::new(ui.ctx().clone(), over.id, egui::UiBuilder::new().layer_id(over).max_rect(ui.ctx().screen()));
+    let over = crate::gui::LayerId::new(crate::gui::Order::Tooltip, crate::gui::Id::new(("edit_note", dragged)));
+    let mut ui = Ui::new(ui.ctx().clone(), over.id, crate::gui::UiBuilder::new().layer_id(over).max_rect(ui.ctx().screen()));
     ui.set_clip_rect(ui.ctx().screen());
     show_in(&ui, over.id, ui.max_rect(), &Pictures::default(), |p, _| unsafe { edit_note_show(p, Point { x: at.x, y: at.y }, right, dragged, s.into()) });
 }

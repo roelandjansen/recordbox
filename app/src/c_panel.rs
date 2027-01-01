@@ -6,7 +6,7 @@ use crate::c_controls::{area, Area, Point, RawMesh};
 use crate::c_react;
 use crate::c_text::RawText;
 use crate::c_tip::Tips;
-use egui::{self, epaint, pos2, Color32, Id, Rect, Sense, TextureId};
+use crate::gui::{Vertex, pos2, Color32, Id, Rect, Sense, TextureId};
 use crate::response::Response;
 use crate::ui::Ui;
 use std::ffi::c_void;
@@ -167,7 +167,7 @@ extern "C" fn mouse_in(data: *mut c_void, a: Area) -> bool {
 pub(crate) fn mouse_near(ui: &Ui, r: Rect) -> bool {
     let Some(at) = ui.seen(|i| i.pointer.interact_pos()) else { return false };
     let top = crate::c_layers::under(ui.ctx(), at);
-    r.intersect(ui.clip_rect()).contains(at) && top.is_some_and(|top| top == ui.layer_id() || top.order == egui::Order::Tooltip)
+    r.intersect(ui.clip_rect()).contains(at) && top.is_some_and(|top| top == ui.layer_id() || top.order == crate::gui::Order::Tooltip)
 }
 
 extern "C" fn glide(data: *mut c_void, id: u32, value: f32, far: f32) -> f32 {
@@ -259,7 +259,7 @@ pub(crate) fn show_in<R>(ui: &Ui, id: Id, place: Rect, pictures: &Pictures, draw
 }
 
 /// These triangles only, with their own list of vertices.
-fn mesh(vertices: &[epaint::Vertex], indices: &[u32], texture: TextureId) -> Option<egui::Mesh> {
+fn mesh(vertices: &[Vertex], indices: &[u32], texture: TextureId) -> Option<crate::gui::Mesh> {
     let (first, last) = (*indices.iter().min()?, *indices.iter().max()?);
-    Some(egui::Mesh { indices: indices.iter().map(|i| i - first).collect(), vertices: vertices[first as usize..=last as usize].to_vec(), texture_id: texture })
+    Some(crate::gui::Mesh { indices: indices.iter().map(|i| i - first).collect(), vertices: vertices[first as usize..=last as usize].to_vec(), texture_id: texture })
 }

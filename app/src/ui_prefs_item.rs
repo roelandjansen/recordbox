@@ -22,7 +22,7 @@ use crate::c_menu::Items;
 use crate::prefs_font as pf;
 use crate::theme::*;
 use crate::ui_kit::{self as kit, Just, CTL, ROW_H, SEP};
-use egui::{pos2, vec2, Color32, Pos2, Rect, Sense, Vec2};
+use crate::gui::{pos2, vec2, Color32, Pos2, Rect, Sense, Vec2};
 use crate::response::Response;
 use crate::ui::Ui;
 
@@ -135,9 +135,9 @@ impl Item<'_> {
     fn rect(&self, x: f32, y: f32, w: f32, h: f32) -> Rect {
         Rect::from_min_size(self.at(x, y), vec2(w, h))
     }
-    fn id(&mut self) -> egui::Id {
+    fn id(&mut self) -> crate::gui::Id {
         self.n += 1;
-        egui::Id::new(("prefs_item", self.name, self.n))
+        crate::gui::Id::new(("prefs_item", self.name, self.n))
     }
     fn hover(&self, resp: Response) -> Response {
         match &self.hint {
@@ -317,7 +317,7 @@ impl Item<'_> {
         let value = shown.text();
         let en = self.en;
         let hint = self.hint.clone();
-        let mut child = self.ui.new_child(egui::UiBuilder::new().max_rect(r).layout(egui::Layout::left_to_right(egui::Align::Center)));
+        let mut child = self.ui.new_child(crate::gui::UiBuilder::new().max_rect(r).layout(crate::gui::Layout::left_to_right(crate::gui::Align::Center)));
         child.spacing_mut().interact_size.y = 22.0;
         child.spacing_mut().button_padding = vec2(6.5, 2.0);
         let mut resp = if en {
@@ -399,7 +399,7 @@ impl Item<'_> {
         let r = self.rect(x, y, w, h);
         self.note("button", s, r);
         let en = self.en;
-        let mut child = self.ui.new_child(egui::UiBuilder::new().max_rect(r).layout(egui::Layout::left_to_right(egui::Align::Center)));
+        let mut child = self.ui.new_child(crate::gui::UiBuilder::new().max_rect(r).layout(crate::gui::Layout::left_to_right(crate::gui::Align::Center)));
         let resp = child.add_enabled(en, kit::btn(s).exact(vec2(w, h)).font_size(if h < 26.0 { 12.0 } else { 13.0 }));
         self.hover(resp)
     }

@@ -15,7 +15,7 @@
 use crate::app::*;
 use crate::model::*;
 use crate::pads::*;
-use egui::{pos2, vec2, Pos2, Rect};
+use crate::gui::{pos2, vec2, Pos2, Rect};
 
 fn mode_named(s: &str) -> Option<PadMode> {
     Some(match s.trim() {
@@ -64,7 +64,7 @@ fn wait(name: &str) -> Step {
 
 impl App {
     /// Called for every frame of a `--screenshot` run, before the frame is built.
-    pub fn shot_pads_events(&mut self, frame: u32, raw: &mut egui::RawInput) {
+    pub fn shot_pads_events(&mut self, frame: u32, raw: &mut crate::gui::RawInput) {
         let spec = std::env::var("PREPDECK_SHOT_PADS").unwrap_or_default();
         let test = std::env::var("PREPDECK_SHOT_PLAYER").map(|v| v.split(',').any(|x| x.trim() == "padtest")).unwrap_or(false);
         if spec.is_empty() && !test {
@@ -153,7 +153,7 @@ impl App {
         }
     }
 
-    fn padtest(&mut self, frame: u32, raw: &mut egui::RawInput) {
+    fn padtest(&mut self, frame: u32, raw: &mut crate::gui::RawInput) {
         const START: u32 = 150;
         const SPAN: u32 = 30;
         if frame < START {
@@ -184,7 +184,7 @@ impl App {
             }
             return;
         };
-        let button = |pos: Pos2, pressed: bool| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+        let button = |pos: Pos2, pressed: bool| crate::gui::Event::PointerButton { pos, button: crate::gui::PointerButton::Primary, pressed, modifiers: Default::default() };
         let state = |a: &mut App| a.with_deck(d, |a| a.pads_state_text());
         match &step.kind {
             Kind::Call(func) => {
@@ -193,7 +193,7 @@ impl App {
                 }
             }
             Kind::Click(p) => match f {
-                0 => raw.events.push(egui::Event::PointerMoved(*p)),
+                0 => raw.events.push(crate::gui::Event::PointerMoved(*p)),
                 3 => raw.events.push(button(*p, true)),
                 // (Let go two frames later: a window that loses the focus in between, as happens
                 // when other instances start, drops the press.)
@@ -201,16 +201,16 @@ impl App {
                 _ => {}
             },
             Kind::Hold(p) => match f {
-                0 => raw.events.push(egui::Event::PointerMoved(*p)),
+                0 => raw.events.push(crate::gui::Event::PointerMoved(*p)),
                 3 => raw.events.push(button(*p, true)),
                 3..=19 => std::thread::sleep(std::time::Duration::from_millis(16)),
                 20 => raw.events.push(button(*p, false)),
                 _ => {}
             },
             Kind::Drag(a, b) => match f {
-                0 => raw.events.push(egui::Event::PointerMoved(*a)),
+                0 => raw.events.push(crate::gui::Event::PointerMoved(*a)),
                 3 => raw.events.push(button(*a, true)),
-                4..=11 => raw.events.push(egui::Event::PointerMoved(*a + (*b - *a) * ((f - 3) as f32 / 8.0))),
+                4..=11 => raw.events.push(crate::gui::Event::PointerMoved(*a + (*b - *a) * ((f - 3) as f32 / 8.0))),
                 12 => raw.events.push(button(*b, false)),
                 _ => {}
             },

@@ -7,7 +7,7 @@ use crate::input::Seen as _;
 use crate::keep::Keep as _;
 use crate::c_controls::{self, Area, Point};
 use crate::c_text::{Line, Texts};
-use egui::{self, pos2, vec2, Align2, Id, LayerId, Order, Sense, UiKind, Vec2, ViewportId};
+use crate::gui::{pos2, vec2, Align2, Id, LayerId, Order, Sense, UiKind, Vec2, ViewportId};
 use crate::context::Context;
 use crate::response::Response;
 use crate::ui::Ui;

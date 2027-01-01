@@ -7,7 +7,7 @@ use crate::c_dialog::Dialog;
 use crate::c_panel::{rect, show, Pictures, RawPanel};
 use crate::theme::BG2;
 use crate::ui_kit as kit;
-use egui::{self, vec2, Color32, Rect, Sense, UiBuilder, Vec2};
+use crate::gui::{vec2, Color32, Rect, Sense, UiBuilder, Vec2};
 
 const SIZE: Vec2 = vec2(504.0, 266.0);
 const CROSSFADE: u32 = 3;
@@ -39,7 +39,7 @@ pub fn window(app: &mut App, ctx: &crate::context::Context) {
         let label = TIMING_ITEMS.iter().find(|x| x.0 == now).map_or("", |x| x.1);
         // (Escape closes the list first.)
         let listed = crate::c_list::any_open(ui.ctx());
-        let mut field = ui.new_child(UiBuilder::new().max_rect(place(CROSSFADE)).layout(egui::Layout::left_to_right(egui::Align::Center)));
+        let mut field = ui.new_child(UiBuilder::new().max_rect(place(CROSSFADE)).layout(crate::gui::Layout::left_to_right(crate::gui::Align::Center)));
         kit::combo("AutomixManualFade", 460.0, label, 12.5).height(120.0).show_ui(&mut field, |ui| {
             for (id, text) in TIMING_ITEMS {
                 if crate::c_list::item(ui, now == id, text.into(), Some(kit::inter(12.5)), Color32::TRANSPARENT).clicked() {
@@ -48,7 +48,7 @@ pub fn window(app: &mut App, ctx: &crate::context::Context) {
                 }
             }
         });
-        let escape = !listed && ui.seen(|i| i.key_pressed(egui::Key::Escape));
+        let escape = !listed && ui.seen(|i| i.key_pressed(crate::gui::Key::Escape));
         if escape { OK } else { clicked }
     });
     app.mixx.automix.ui.dialog = places;

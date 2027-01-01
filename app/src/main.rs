@@ -166,6 +166,7 @@ mod midi_rig;
 mod midi_universal;
 mod mix_selftest;
 mod mixer;
+mod gui;
 mod groove;
 mod ui;
 mod ui_groove;
@@ -302,27 +303,27 @@ fn scripted_pointer() -> bool {
 impl Gui {
     /// PREPDECK_SHOT_DRAG (with --screenshot): drag hot cue A 100 px to the right with real
     /// pointer events, to check marker dragging end to end; the result goes to stderr.
-    fn raw_input(&mut self, ctx: &crate::context::Context, raw: &mut egui::RawInput) {
+    fn raw_input(&mut self, ctx: &crate::context::Context, raw: &mut crate::gui::RawInput) {
         // A background screenshot window can receive a real mouse move
         // between the script's press and release. Only replay the script
         // in this window. Input to the normal app is unaffected.
         if self.app.screenshot.is_some() && scripted_pointer() {
-            raw.events.retain(|e| !matches!(e, egui::Event::PointerMoved(_) | egui::Event::PointerButton { .. } | egui::Event::PointerGone | egui::Event::MouseWheel { .. }));
+            raw.events.retain(|e| !matches!(e, crate::gui::Event::PointerMoved(_) | crate::gui::Event::PointerButton { .. } | crate::gui::Event::PointerGone | crate::gui::Event::MouseWheel { .. }));
         }
         // Edit menu commands become the input events egui's text fields and the track list act on.
         for c in std::mem::take(&mut self.app.edit_cmds) {
             match c {
-                0 => raw.events.push(egui::Event::Cut),
-                1 => raw.events.push(egui::Event::Copy),
+                0 => raw.events.push(crate::gui::Event::Cut),
+                1 => raw.events.push(crate::gui::Event::Copy),
                 2 => {
                     if let Some(t) = windows::paste() {
-                        raw.events.push(egui::Event::Paste(t));
+                        raw.events.push(crate::gui::Event::Paste(t));
                     }
                 }
                 _ => {
-                    let m = egui::Modifiers { ctrl: true, command: true, ..Default::default() };
-                    raw.events.push(egui::Event::Key { key: egui::Key::A, physical_key: None, pressed: true, repeat: false, modifiers: m });
-                    raw.events.push(egui::Event::Key { key: egui::Key::A, physical_key: None, pressed: false, repeat: false, modifiers: m });
+                    let m = crate::gui::Modifiers { ctrl: true, command: true, ..Default::default() };
+                    raw.events.push(crate::gui::Event::Key { key: crate::gui::Key::A, physical_key: None, pressed: true, repeat: false, modifiers: m });
+                    raw.events.push(crate::gui::Event::Key { key: crate::gui::Key::A, physical_key: None, pressed: false, repeat: false, modifiers: m });
                 }
             }
         }
@@ -357,12 +358,12 @@ impl Gui {
         // for 10, then let go. Probe normal playback, reverse motion, a
         // late redraw during the hold, or a paused deck with and without Q.
         if let Ok(probe) = std::env::var("PREPDECK_SHOT_WAVEDRAG") {
-            static AT: std::sync::OnceLock<(egui::Pos2, std::time::Instant)> = std::sync::OnceLock::new();
+            static AT: std::sync::OnceLock<(crate::gui::Pos2, std::time::Instant)> = std::sync::OnceLock::new();
             let paused = matches!(probe.as_str(), "paused" | "quantized");
             let dx = if probe == "reverse" { 3.0 } else { -3.0 };
             let ev = |x: f32, y: f32, down: Option<bool>| match down {
-                Some(d) => egui::Event::PointerButton { pos: egui::pos2(x, y), button: egui::PointerButton::Primary, pressed: d, modifiers: Default::default() },
-                None => egui::Event::PointerMoved(egui::pos2(x, y)),
+                Some(d) => crate::gui::Event::PointerButton { pos: crate::gui::pos2(x, y), button: crate::gui::PointerButton::Primary, pressed: d, modifiers: Default::default() },
+                None => crate::gui::Event::PointerMoved(crate::gui::pos2(x, y)),
             };
             match frame {
                 62 => {
@@ -377,7 +378,7 @@ impl Gui {
                 }
                 69 => {
                     if let Some((r, _, pps)) = self.app.deck.detail_map {
-                        let at = egui::pos2(r.center().x + 80.0, r.center().y);
+                        let at = crate::gui::pos2(r.center().x + 80.0, r.center().y);
                         let _ = AT.set((at, std::time::Instant::now()));
                         eprintln!("wavedrag: scale {pps:.4} pt/s");
                         raw.events.push(ev(at.x, at.y, None));
@@ -424,11 +425,11 @@ impl Gui {
                     // "x,y": a real click on a row instead of a selection set from here.
                     let v = std::env::var("PREPDECK_SHOT_DELKEY").unwrap_or_default();
                     let mut it = v.split(',').filter_map(|x| x.trim().parse::<f32>().ok());
-                    let at = egui::pos2(it.next().unwrap_or(0.0), it.next().unwrap_or(0.0));
+                    let at = crate::gui::pos2(it.next().unwrap_or(0.0), it.next().unwrap_or(0.0));
                     match frame {
-                        81 => raw.events.push(egui::Event::PointerMoved(at)),
-                        82 => raw.events.push(egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed: true, modifiers: Default::default() }),
-                        _ => raw.events.push(egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed: false, modifiers: Default::default() }),
+                        81 => raw.events.push(crate::gui::Event::PointerMoved(at)),
+                        82 => raw.events.push(crate::gui::Event::PointerButton { pos: at, button: crate::gui::PointerButton::Primary, pressed: true, modifiers: Default::default() }),
+                        _ => raw.events.push(crate::gui::Event::PointerButton { pos: at, button: crate::gui::PointerButton::Primary, pressed: false, modifiers: Default::default() }),
                     }
                 }
                 84 => {
@@ -441,8 +442,8 @@ impl Gui {
                     eprintln!("delkey: focused widget {:?}", crate::focus::now(ctx));
                     eprintln!("delkey: before: view {:?}, {} tracks, {} selected, typing {}", self.app.view, self.app.list.len(), self.app.selected.len(), crate::focus::now(ctx).is_some());
                 }
-                86 => raw.events.push(egui::Event::Key { key: egui::Key::Backspace, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() }),
-                87 => raw.events.push(egui::Event::Key { key: egui::Key::Backspace, physical_key: None, pressed: false, repeat: false, modifiers: Default::default() }),
+                86 => raw.events.push(crate::gui::Event::Key { key: crate::gui::Key::Backspace, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() }),
+                87 => raw.events.push(crate::gui::Event::Key { key: crate::gui::Key::Backspace, physical_key: None, pressed: false, repeat: false, modifiers: Default::default() }),
                 92 => eprintln!("delkey: after: {} tracks, {} selected, asking about {:?} track(s)", self.app.list.len(), self.app.selected.len(), self.app.dialogs.confirm_remove.as_ref().map(|v| v.len())),
                 _ => {}
             }
@@ -455,8 +456,8 @@ impl Gui {
         let ax = r.center().x + ((a.start - pos) * pps) as f32 + 2.0;
         let y = r.min.y - 7.0;
         static START: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
-        let press = |down: bool, x: f32| egui::Event::PointerButton { pos: egui::pos2(x, y), button: egui::PointerButton::Primary, pressed: down, modifiers: Default::default() };
-        let mv = |x: f32| egui::Event::PointerMoved(egui::pos2(x, y));
+        let press = |down: bool, x: f32| crate::gui::Event::PointerButton { pos: crate::gui::pos2(x, y), button: crate::gui::PointerButton::Primary, pressed: down, modifiers: Default::default() };
+        let mv = |x: f32| crate::gui::Event::PointerMoved(crate::gui::pos2(x, y));
         match frame {
             80 => {
                 let x0 = *START.get_or_init(|| ax);
@@ -483,7 +484,7 @@ impl Gui {
             103 => raw.events.push(press(true, ax)),
             104..=108 => raw.events.push(mv(ax + 15.0 * (frame - 103) as f32)),
             109 => eprintln!("drag: during second drag: deck {:.3} s", a.start),
-            110 => raw.events.push(egui::Event::Key { key: egui::Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() }),
+            110 => raw.events.push(crate::gui::Event::Key { key: crate::gui::Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() }),
             111 => raw.events.push(mv(ax + 120.0)),
             112 => raw.events.push(press(false, ax + 120.0)),
             114 => {
@@ -649,7 +650,7 @@ impl Gui {
         // --screenshot: draw ~120 frames, then save the window picture and quit.
         if let Some((path, frames)) = app.screenshot.clone() {
             let shot = ctx.seen(|i| {
-                i.events.iter().find_map(|e| if let egui::Event::Screenshot { image, .. } = e { Some(image.clone()) } else { None })
+                i.events.iter().find_map(|e| if let crate::gui::Event::Screenshot { image, .. } = e { Some(image.clone()) } else { None })
             });
             if let Some(img) = shot {
                 let [w, h] = img.size;
@@ -672,7 +673,7 @@ impl Gui {
                 if let Ok(p) = std::env::var("PREPDECK_CONTRAST") {
                     contrast::dump(ctx, &p);
                 }
-                ctx.window(crate::output::Command::Screenshot(egui::UserData::default()));
+                ctx.window(crate::output::Command::Screenshot(crate::gui::UserData::default()));
             }
             if frames > 1500 + bench {
                 std::process::exit(1);
@@ -728,7 +729,7 @@ fn shortcuts(app: &mut App, ctx: &crate::context::Context) {
     }
     // Library edit Undo/Redo (text fields keep their own undo while they are being edited).
     if !app.ext.typing(ctx) {
-        let (z, shift) = ctx.seen(|i| i.pressed_with(egui::Key::Z)).map_or((false, false), |m| (m.command, m.shift));
+        let (z, shift) = ctx.seen(|i| i.pressed_with(crate::gui::Key::Z)).map_or((false, false), |m| (m.command, m.shift));
         if z {
             if shift {
                 app.redo_edit();
@@ -751,7 +752,7 @@ fn shortcuts(app: &mut App, ctx: &crate::context::Context) {
         }
         return;
     }
-    use egui::Key;
+    use crate::gui::Key;
     let shortcuts: std::collections::HashMap<&str, app::Shortcut> = recordbox_actions().iter().filter(|a| keycmd::old_loop_runs(&app.prefs, a)).filter_map(|a| app.prefs.shortcut_for(a).map(|k| (*a, k))).collect();
     let key = |a: &str| shortcuts.get(a).map(|s| s.key);
     // A press of the action's key with exactly its modifiers (beat jumps also take Shift).
@@ -763,7 +764,7 @@ fn shortcuts(app: &mut App, ctx: &crate::context::Context) {
         let Some(sc) = shortcuts.get(a) else { return false };
         if sampler_ext::is_sampler_action(a) { if !perf { return false; } } else if smp_keys.contains(sc) { return false; }
         let free_shift = a == "jump_back" || a == "jump_fwd";
-        ctx.seen(|i| i.events.iter().any(|e| matches!(e, egui::Event::Key { key, pressed: true, repeat, modifiers, .. } if *key == sc.key && (repeats || !*repeat) && sc.mods_match(modifiers, free_shift))))
+        ctx.seen(|i| i.events.iter().any(|e| matches!(e, crate::gui::Event::Key { key, pressed: true, repeat, modifiers, .. } if *key == sc.key && (repeats || !*repeat) && sc.mods_match(modifiers, free_shift))))
     };
     let pressed = |a: &str| hit(a, true);
     let released = |a: &str| key(a).map(|k| ctx.seen(|i| i.key_released(k))).unwrap_or(false);

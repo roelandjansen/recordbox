@@ -7,8 +7,8 @@
 /// Writes one line per text: layer, x0, y0, x1, y1 (points, clipped), colour #RRGGBBAA,
 /// text (tabs and line breaks replaced by spaces).
 pub fn dump(ctx: &crate::context::Context, path: &str) {
-    let mut order: Vec<egui::LayerId> = vec![egui::LayerId::background()];
-    order.extend(crate::c_layers::all(ctx).into_iter().filter(|l| *l != egui::LayerId::background()));
+    let mut order: Vec<crate::gui::LayerId> = vec![crate::gui::LayerId::background()];
+    order.extend(crate::c_layers::all(ctx).into_iter().filter(|l| *l != crate::gui::LayerId::background()));
     let mut out = String::from("layer\tx0\ty0\tx1\ty1\tcolour\ttext\n");
     // (The areas, back to front, so that text under a window or pop-up can be left out.)
     for id in &order {
@@ -24,7 +24,7 @@ pub fn dump(ctx: &crate::context::Context, path: &str) {
     let _ = std::fs::write(path, out);
 }
 
-fn line(id: &egui::LayerId, r: egui::Rect, color: egui::Color32, text: &str, out: &mut String) {
+fn line(id: &crate::gui::LayerId, r: crate::gui::Rect, color: crate::gui::Color32, text: &str, out: &mut String) {
     if r.width() < 1.0 || r.height() < 1.0 || text.trim().is_empty() {
         return;
     }
@@ -34,7 +34,7 @@ fn line(id: &egui::LayerId, r: egui::Rect, color: egui::Color32, text: &str, out
 }
 
 /// A text that C draws: (its layer, where, clipped, its colour, the text).
-type Drawn = (egui::LayerId, egui::Rect, egui::Color32, String);
+type Drawn = (crate::gui::LayerId, crate::gui::Rect, crate::gui::Color32, String);
 thread_local! { static DRAWN: std::cell::RefCell<(u64, Vec<Drawn>)> = const { std::cell::RefCell::new((0, Vec::new())) }; }
 
 pub fn wanted() -> bool {
@@ -43,7 +43,7 @@ pub fn wanted() -> bool {
 }
 
 /// Only triangles are drawn, so the texts are told here.
-pub fn note(p: &crate::painter::Painter, r: egui::Rect, color: egui::Color32, text: &str) {
+pub fn note(p: &crate::painter::Painter, r: crate::gui::Rect, color: crate::gui::Color32, text: &str) {
     if !wanted() {
         return;
     }

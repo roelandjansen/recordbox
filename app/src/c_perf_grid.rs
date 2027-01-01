@@ -9,7 +9,7 @@ use crate::deck::{again_db, again_pos};
 use crate::ui_browser::dropdown;
 use crate::ui_perf_layouts::Dk;
 use crate::ui_player2::grid_repeat;
-use egui::{pos2, Rect};
+use crate::gui::{pos2, Rect};
 use crate::ui::Ui;
 
 // The controls.

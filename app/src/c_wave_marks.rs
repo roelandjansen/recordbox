@@ -8,7 +8,7 @@ use crate::c_controls::{Area, Point};
 use crate::c_panel::{show_in, Pictures, RawPanel};
 use crate::pads::PadMode;
 use crate::ui_perf_layouts as lay;
-use egui::{self, pos2, Pos2, Rect};
+use crate::gui::{pos2, Pos2, Rect};
 use crate::ui::Ui;
 
 #[cfg(test)]
@@ -170,8 +170,8 @@ pub enum Dragged {
 }
 
 pub fn dragged(ctx: &crate::context::Context, mouse: Pos2, what: Dragged) {
-    let layer = egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("wave_drag"));
-    let ui = Ui::new(ctx.clone(), egui::Id::new("wave_drag"), egui::UiBuilder::new().layer_id(layer).max_rect(ctx.screen()));
+    let layer = crate::gui::LayerId::new(crate::gui::Order::Tooltip, crate::gui::Id::new("wave_drag"));
+    let ui = Ui::new(ctx.clone(), crate::gui::Id::new("wave_drag"), crate::gui::UiBuilder::new().layer_id(layer).max_rect(ctx.screen()));
     show_dragged(&ui, mouse, what);
 }
 

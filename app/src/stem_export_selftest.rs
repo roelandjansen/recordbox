@@ -42,14 +42,14 @@ fn shots_dir() -> std::path::PathBuf {
 
 fn snap(app: &App, name: &str) {
     let p = shots_dir().join(format!("{name}.png"));
-    app.ctx.window(crate::output::Command::Screenshot(egui::UserData::new(p.to_string_lossy().to_string())));
+    app.ctx.window(crate::output::Command::Screenshot(crate::gui::UserData::new(p.to_string_lossy().to_string())));
 }
 
-fn click(raw: &mut egui::RawInput, p: egui::Pos2, phase: u32) {
+fn click(raw: &mut crate::gui::RawInput, p: crate::gui::Pos2, phase: u32) {
     match phase {
-        0 => raw.events.push(egui::Event::PointerMoved(p)),
-        1 => raw.events.push(egui::Event::PointerButton { pos: p, button: egui::PointerButton::Primary, pressed: true, modifiers: Default::default() }),
-        _ => raw.events.push(egui::Event::PointerButton { pos: p, button: egui::PointerButton::Primary, pressed: false, modifiers: Default::default() }),
+        0 => raw.events.push(crate::gui::Event::PointerMoved(p)),
+        1 => raw.events.push(crate::gui::Event::PointerButton { pos: p, button: crate::gui::PointerButton::Primary, pressed: true, modifiers: Default::default() }),
+        _ => raw.events.push(crate::gui::Event::PointerButton { pos: p, button: crate::gui::PointerButton::Primary, pressed: false, modifiers: Default::default() }),
     }
 }
 
@@ -108,9 +108,9 @@ fn report(app: &mut App, o: &sx::Outcome, label: &str) {
 }
 
 /// Mid-run pictures arrive as Screenshot events carrying their file name.
-fn take_pictures(raw: &mut egui::RawInput) {
+fn take_pictures(raw: &mut crate::gui::RawInput) {
     raw.events.retain(|e| {
-        if let egui::Event::Screenshot { image, user_data, .. } = e {
+        if let crate::gui::Event::Screenshot { image, user_data, .. } = e {
             if let Some(path) = user_data.data.as_ref().and_then(|d| d.downcast_ref::<String>()) {
                 let [w, h] = image.size;
                 let mut buf = image::RgbaImage::new(w as u32, h as u32);
@@ -130,7 +130,7 @@ fn take_pictures(raw: &mut egui::RawInput) {
     });
 }
 
-pub fn shot_events(app: &mut App, frame: u32, raw: &mut egui::RawInput) {
+pub fn shot_events(app: &mut App, frame: u32, raw: &mut crate::gui::RawInput) {
     if !on() {
         return;
     }

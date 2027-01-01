@@ -9,7 +9,7 @@ use crate::app::*;
 use crate::edit_audio::EDIT;
 use crate::edit_model::*;
 use crate::ui_edit::*;
-use egui::{pos2, Pos2};
+use crate::gui::{pos2, Pos2};
 
 const STEP: u32 = 30;
 
@@ -118,7 +118,7 @@ impl App {
         pos2(w.min.x + ((beat - self.edit.view_start) as f32) * self.edit.pt_per_beat() + 0.5, w.center().y + 20.0)
     }
 
-    pub fn shot_edit_events(&mut self, frame: u32, raw: &mut egui::RawInput) {
+    pub fn shot_edit_events(&mut self, frame: u32, raw: &mut crate::gui::RawInput) {
         if !std::env::var("PREPDECK_SHOT_PLAYER").map(|v| v.split(',').any(|x| x.trim() == "edittest")).unwrap_or(false) {
             return;
         }
@@ -170,13 +170,13 @@ impl App {
         if shift {
             raw.modifiers.shift = true;
         }
-        let mods = if shift { egui::Modifiers::SHIFT } else { Default::default() };
-        let button = |pos: Pos2, pressed: bool| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: mods };
+        let mods = if shift { crate::gui::Modifiers::SHIFT } else { Default::default() };
+        let button = |pos: Pos2, pressed: bool| crate::gui::Event::PointerButton { pos, button: crate::gui::PointerButton::Primary, pressed, modifiers: mods };
         if let Some((a, b)) = gesture {
             match f {
-                0 => raw.events.push(egui::Event::PointerMoved(a)),
+                0 => raw.events.push(crate::gui::Event::PointerMoved(a)),
                 3 => raw.events.push(button(a, true)),
-                4..=11 if a != b => raw.events.push(egui::Event::PointerMoved(a + (b - a) * ((f - 3) as f32 / 8.0))),
+                4..=11 if a != b => raw.events.push(crate::gui::Event::PointerMoved(a + (b - a) * ((f - 3) as f32 / 8.0))),
                 12 => raw.events.push(button(b, false)),
                 _ => {}
             }
@@ -189,10 +189,10 @@ impl App {
                 Some(k) => (true, k),
                 None => (false, name),
             };
-            if let Some(key) = egui::Key::from_name(key) {
-                let m = if cmd { egui::Modifiers { ctrl: true, command: true, ..Default::default() } } else { Default::default() };
+            if let Some(key) = crate::gui::Key::from_name(key) {
+                let m = if cmd { crate::gui::Modifiers { ctrl: true, command: true, ..Default::default() } } else { Default::default() };
                 raw.modifiers = m;
-                raw.events.push(egui::Event::Key { key, physical_key: None, pressed: f == 3, repeat: false, modifiers: m });
+                raw.events.push(crate::gui::Event::Key { key, physical_key: None, pressed: f == 3, repeat: false, modifiers: m });
             }
         }
         if kind == "CALL" && f == 3 {

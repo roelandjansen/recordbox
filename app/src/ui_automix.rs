@@ -30,14 +30,14 @@ use crate::automix::{Ask, State};
 use crate::theme::*;
 
 use crate::ui_kit as kit;
-use egui::{pos2, Rect};
+use crate::gui::{pos2, Rect};
 use crate::ui::Ui;
 
 /// Where the pane's controls were last drawn (the scripted run aims at these).
 #[derive(Default, Clone)]
 pub struct PaneMap {
     /// The mixer's on-screen crossfader (for the scripted run).
-    pub xfader: Option<egui::Rect>,
+    pub xfader: Option<crate::gui::Rect>,
     pub tile: Option<Rect>,
     pub pane: Option<Rect>,
     pub play: Option<Rect>,
@@ -110,7 +110,7 @@ pub fn pane(app: &mut App, ui: &mut Ui, list: Rect) -> Rect {
     let ptr = ui.mouse();
     let released = ui.seen(|i| i.pointer.any_released());
     let over = ptr.is_some_and(|pp| r.contains(pp));
-    if (app.drag.is_some() || dragged_node.is_some() || app.node_drag.is_some()) && crate::ui_feel::drop_glow(ui, egui::Id::new(("feel_tgt", r.min.x as i32, r.min.y as i32)), r, over, 2.0) {
+    if (app.drag.is_some() || dragged_node.is_some() || app.node_drag.is_some()) && crate::ui_feel::drop_glow(ui, crate::gui::Id::new(("feel_tgt", r.min.x as i32, r.min.y as i32)), r, over, 2.0) {
         ui.painter().edge(r, 2.0, 1.5, BLUE);
     }
     if released && over {
@@ -159,7 +159,7 @@ pub fn pane(app: &mut App, ui: &mut Ui, list: Rect) -> Rect {
             ],
         }
     };
-    let all = c_table::Rows { id: egui::Id::new("automix_rows"), columns: &columns, count: n, sign_column: Some(1), drag: false };
+    let all = c_table::Rows { id: crate::gui::Id::new("automix_rows"), columns: &columns, count: n, sign_column: Some(1), drag: false };
     c_table::rows(app, ui, c_automix::place(r), &all, row, |app, ui, range, controls| {
         for ri in range {
             let Some(resp) = controls.get(ri as u32 + 1) else { continue };
@@ -227,7 +227,7 @@ pub fn keys(app: &mut App, ctx: &crate::context::Context) {
     if !shown || !over || app.mixx.automix.selected.is_empty() || crate::focus::now(ctx).is_some() {
         return;
     }
-    let pressed = ctx.seen_mut(|i| [egui::Key::Delete, egui::Key::Backspace].map(|k| i.consume_key(egui::Modifiers::NONE, k)));
+    let pressed = ctx.seen_mut(|i| [crate::gui::Key::Delete, crate::gui::Key::Backspace].map(|k| i.consume_key(crate::gui::Modifiers::NONE, k)));
     if pressed.contains(&true) {
         remove_rows(app, app.mixx.automix.selected.iter().copied().collect());
     }
@@ -292,7 +292,7 @@ pub fn windows(app: &mut App, ctx: &crate::context::Context) {
         };
         let mut answer = None;
         let mut rects = vec![];
-        Dialog::new(title).id(egui::Id::new("automix_ask")).centered(0.0).show(ctx, |ui| {
+        Dialog::new(title).id(crate::gui::Id::new("automix_ask")).centered(0.0).show(ctx, |ui| {
             kit::apply_style(ui);
             ui.set_width(420.0);
             kit::message(ui, text);
@@ -316,7 +316,7 @@ pub fn windows(app: &mut App, ctx: &crate::context::Context) {
     if let Some(text) = app.mixx.automix.alert.clone() {
         let mut ok = false;
         let mut rects = vec![];
-        Dialog::new("recordbox").id(egui::Id::new("automix_alert")).centered(0.0).show(ctx, |ui| {
+        Dialog::new("recordbox").id(crate::gui::Id::new("automix_alert")).centered(0.0).show(ctx, |ui| {
             kit::apply_style(ui);
             ui.set_width(380.0);
             kit::message(ui, &text);

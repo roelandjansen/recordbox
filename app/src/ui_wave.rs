@@ -7,7 +7,7 @@ use crate::theme::*;
 mod lane;
 mod overview;
 pub(crate) mod preview;
-use egui::Color32;
+use crate::gui::Color32;
 pub(crate) use lane::Lane;
 pub(crate) use overview::{small, Small};
 

@@ -10,7 +10,7 @@ use crate::c_field::TextField;
 use crate::c_menu::Items;
 use crate::prefs_rb::Mode;
 use crate::theme::*;
-use egui::{vec2, Rect};
+use crate::gui::{vec2, Rect};
 use crate::ui::Ui;
 
 // ------------------------------------------------------------------ Keyboard
@@ -136,7 +136,7 @@ pub fn action_of(id: u16, name: &str) -> Option<&'static str> {
 /// rekordbox's key text ("shift + command + cursor left") in recordbox's stored form
 /// ("Ctrl+Shift+ArrowLeft"); None for a key recordbox cannot take.
 pub fn juce_to_stored(text: &str) -> Option<String> {
-    let mut sc = Shortcut { key: egui::Key::Space, ctrl: false, alt: false, shift: false };
+    let mut sc = Shortcut { key: crate::gui::Key::Space, ctrl: false, alt: false, shift: false };
     let mut key = None;
     for part in text.split(" + ") {
         match part.trim() {
@@ -169,7 +169,7 @@ pub fn juce_to_stored(text: &str) -> Option<String> {
         ">" => "Period".into(),
         other => other.to_string(),
     };
-    sc.key = egui::Key::from_name(&name)?;
+    sc.key = crate::gui::Key::from_name(&name)?;
     Some(sc.name())
 }
 
@@ -400,9 +400,9 @@ pub fn page(app: &mut App, ui: &mut Ui, mode: Mode) {
     let all = mappings(&app.prefs, mode);
     let shown = all.iter().find(|m| m.0 == cur).map(|m| m.1.clone()).unwrap_or_else(|| cur.clone());
     let preset = is_preset(&cur, mode);
-    let wait_id = egui::Id::new("prefs_key_wait");
-    let open_id = egui::Id::new(("prefs_key_open", mode.index()));
-    let rename_id = egui::Id::new("prefs_key_rename");
+    let wait_id = crate::gui::Id::new("prefs_key_wait");
+    let open_id = crate::gui::Id::new(("prefs_key_open", mode.index()));
+    let rename_id = crate::gui::Id::new("prefs_key_rename");
     let mut waiting: Option<u16> = ui.ctx().kept(|d| d.get(wait_id)).flatten();
     let mut open: std::collections::BTreeSet<String> = ui.ctx().kept(|d| d.get(open_id)).unwrap_or_default();
     let mut renaming: Option<String> = ui.ctx().kept(|d| d.get(rename_id)).flatten();
@@ -413,14 +413,14 @@ pub fn page(app: &mut App, ui: &mut Ui, mode: Mode) {
     // A key pressed while a command waits for one.
     if let Some(id) = waiting {
         let got = ui.seen(|i| i.events.iter().find_map(|e| match e {
-            egui::Event::Key { key, pressed: true, modifiers, .. } => Some(Shortcut::from_event(*key, modifiers)),
+            crate::gui::Event::Key { key, pressed: true, modifiers, .. } => Some(Shortcut::from_event(*key, modifiers)),
             _ => None,
         }));
         if let Some(sc) = got {
             if let Some(row) = rows.iter().find(|r| r.id == id) {
                 let plain = !(sc.ctrl || sc.alt || sc.shift);
-                if sc.key == egui::Key::Escape {
-                } else if plain && matches!(sc.key, egui::Key::Delete | egui::Key::Backspace) {
+                if sc.key == crate::gui::Key::Escape {
+                } else if plain && matches!(sc.key, crate::gui::Key::Delete | crate::gui::Key::Backspace) {
                     assign(&mut app.prefs, mode, &cur, row, "");
                     dirty = true;
                 } else {
@@ -447,7 +447,7 @@ pub fn page(app: &mut App, ui: &mut Ui, mode: Mode) {
         if edit.clicked() {
             crate::c_list::toggle(it.ui.ctx(), pid);
         }
-        crate::c_list::show(it.ui, pid, &edit, egui::AboveOrBelow::Below, crate::c_list::Closes::Click, |ui| {
+        crate::c_list::show(it.ui, pid, &edit, crate::gui::AboveOrBelow::Below, crate::c_list::Closes::Click, |ui| {
             crate::ui_kit::apply_style(ui);
             ui.set_min_width(100.0);
             if ui.add_enabled(true, Button::new("Copy")).clicked() {
@@ -467,7 +467,7 @@ pub fn page(app: &mut App, ui: &mut Ui, mode: Mode) {
             }
         });
         // The command list: categories that open, a command per row, its key as a button.
-        let area = egui::Rect::from_min_size(it.painter().1 + vec2(20.0, 58.0), vec2(588.0, 520.0));
+        let area = crate::gui::Rect::from_min_size(it.painter().1 + vec2(20.0, 58.0), vec2(588.0, 520.0));
         it.ui.painter().fill(area, 0.0, BG);
         let mut shown = vec![];
         let mut cat = "";
@@ -480,7 +480,7 @@ pub fn page(app: &mut App, ui: &mut Ui, mode: Mode) {
                 shown.push((Some(row.id), row));
             }
         }
-        let mut child = it.ui.new_child(egui::UiBuilder::new().max_rect(area.shrink(1.0)).layout(egui::Layout::top_down(egui::Align::Min)));
+        let mut child = it.ui.new_child(crate::gui::UiBuilder::new().max_rect(area.shrink(1.0)).layout(crate::gui::Layout::top_down(crate::gui::Align::Min)));
         crate::c_area::ScrollArea::vertical().id_salt(("prefs_key_list", mode.index())).auto_shrink([false, false]).show_rows(&mut child, KEY_HEIGHT, shown.len(), |ui, range| {
             let first = range.start;
             let keys: Vec<_> = shown[range].iter().map(|(id, row)| {
@@ -501,7 +501,7 @@ pub fn page(app: &mut App, ui: &mut Ui, mode: Mode) {
                 let key = if waits { "Press a key…".into() } else { shown_key(&key_of(&app.prefs, mode, &cur, row)) };
                 Key { id: id.into(), name: row.name.clone(), key: Some(key), tip, open: false, works, waits }
             }).collect();
-            let (r, _) = crate::c_react::space(ui, vec2(ui.available_width(), KEY_HEIGHT * keys.len() as f32), egui::Sense::hover());
+            let (r, _) = crate::c_react::space(ui, vec2(ui.available_width(), KEY_HEIGHT * keys.len() as f32), crate::gui::Sense::hover());
             for (n, key) in keys.iter().enumerate().filter(|k| k.1.key.is_none()) {
                 let row = Rect::from_min_size(r.min + vec2(0.0, KEY_HEIGHT * n as f32), vec2(r.width(), KEY_HEIGHT));
                 crate::ui_prefs_item::tab_seen(&format!("keycat:{}", key.name), row);
@@ -558,7 +558,7 @@ pub fn page(app: &mut App, ui: &mut Ui, mode: Mode) {
     }
     if let Some(old) = renaming.clone() {
         let mut close = false;
-        let text_id = egui::Id::new("prefs_key_rename_text");
+        let text_id = crate::gui::Id::new("prefs_key_rename_text");
         let mut text: String = ui.ctx().kept(|d| d.get(text_id)).unwrap_or_else(|| old.clone());
         Dialog::new("Rename").centered(0.0).show(ui.ctx(), |ui| {
             crate::ui_kit::apply_style(ui);

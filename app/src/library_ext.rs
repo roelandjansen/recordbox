@@ -301,7 +301,7 @@ pub struct LibExt {
     /// bright then and muted otherwise, as in rekordbox.
     pub tree_focus: bool,
     /// Colour chooser open for a track at a screen position.
-    pub color_pick: Option<(i64, egui::Pos2, f64)>,
+    pub color_pick: Option<(i64, crate::gui::Pos2, f64)>,
     pub preview: crate::preview::Preview,
     pub filter: TrackFilter,
     /// Stored playlist position (1-based) of each row of `App::list`.
@@ -1556,7 +1556,7 @@ pub fn shot_view(app: &mut App, name: &str) {
         "colorpick" => {
             app.rebuild_list();
             if let Some(id) = app.list.get(2).copied() {
-                app.ext.color_pick = Some((id, egui::pos2(420.0, 420.0), 0.0));
+                app.ext.color_pick = Some((id, crate::gui::pos2(420.0, 420.0), 0.0));
             }
         }
         "preview" => {

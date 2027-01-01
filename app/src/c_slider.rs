@@ -9,7 +9,7 @@ use crate::c_label::Labels;
 use crate::c_list::face;
 use crate::c_react;
 use crate::style::WidgetVisuals;
-use egui::{self, emath::Numeric, vec2, Color32, Key, Sense};
+use crate::gui::{Numeric, vec2, Color32, Key, Sense};
 use crate::response::Response;
 use crate::ui::{Ui, Widget};
 use std::ops::RangeInclusive;

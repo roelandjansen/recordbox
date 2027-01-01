@@ -1,7 +1,7 @@
 //! Loose shapes and the small signs of the browser, drawn by the C library (c/ui/paint.h, c/ui/signs.h).
 
 use crate::c_controls::{area, with_mesh, Area, Paint, Point};
-use egui::{Color32, Pos2, Rect, TextureId};
+use crate::gui::{Color32, Pos2, Rect, TextureId};
 use crate::painter::Painter;
 use crate::ui::Ui;
 

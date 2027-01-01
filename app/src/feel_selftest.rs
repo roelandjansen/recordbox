@@ -18,7 +18,7 @@ use crate::output::Output as _;
 use crate::input::Seen as _;
 use crate::app::App;
 use crate::motion;
-use egui::{pos2, Pos2};
+use crate::gui::{pos2, Pos2};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 use std::sync::Mutex;
 
@@ -29,7 +29,7 @@ struct Strip {
     n: usize,
     every: u32,
     start: u32,
-    rect: Option<egui::Rect>,
+    rect: Option<crate::gui::Rect>,
     asked: usize,
     pics: Vec<(usize, f64, u32, image::RgbaImage)>,
     done: bool,
@@ -104,7 +104,7 @@ pub fn frame_start(app: &mut App, ctx: &crate::context::Context) {
             let p: Vec<u32> = v.split(',').filter_map(|x| x.trim().parse().ok()).collect();
             let rect = env("PREPDECK_SHOT_FRAMES_RECT").and_then(|r| {
                 let q: Vec<f32> = r.split(',').filter_map(|x| x.trim().parse().ok()).collect();
-                (q.len() == 4).then(|| egui::Rect::from_min_size(pos2(q[0], q[1]), egui::vec2(q[2], q[3])))
+                (q.len() == 4).then(|| crate::gui::Rect::from_min_size(pos2(q[0], q[1]), crate::gui::vec2(q[2], q[3])))
             });
             *STRIP.lock().unwrap() = Some(Strip { n: *p.first().unwrap_or(&12) as usize, every: *p.get(1).unwrap_or(&1).max(&1), start: *p.get(2).unwrap_or(&150), rect, ..Default::default() });
         }
@@ -161,7 +161,7 @@ pub fn frame_end(app: &mut App, ctx: &crate::context::Context) {
     if let Some(s) = g.as_mut() {
         if !s.done && frame >= s.start && (frame - s.start) % s.every == 0 && s.asked < s.n {
             let t = ctx.seen(|i| i.time);
-            ctx.window(crate::output::Command::Screenshot(egui::UserData::new(StripTag(s.asked, t, frame))));
+            ctx.window(crate::output::Command::Screenshot(crate::gui::UserData::new(StripTag(s.asked, t, frame))));
             s.asked += 1;
         }
         if !s.done && s.pics.len() >= s.n {
@@ -225,13 +225,13 @@ fn report_stats(app: &App) {
     }
 }
 
-pub fn raw_input(app: &mut App, raw: &mut egui::RawInput) {
+pub fn raw_input(app: &mut App, raw: &mut crate::gui::RawInput) {
     // Strip pictures arrive as input events: take them out before main.rs sees a screenshot.
     let mut g = STRIP.lock().unwrap();
     if let Some(s) = g.as_mut() {
         let ppp = raw.viewports.get(&raw.viewport_id).and_then(|v| v.native_pixels_per_point).unwrap_or(2.0);
         raw.events.retain(|e| {
-            if let egui::Event::Screenshot { user_data, image, .. } = e {
+            if let crate::gui::Event::Screenshot { user_data, image, .. } = e {
                 if let Some(tag) = user_data.data.as_ref().and_then(|d| d.downcast_ref::<StripTag>()) {
                     s.pics.push((tag.0, tag.1, tag.2, crop(image, s.rect, ppp)));
                     return false;
@@ -247,7 +247,7 @@ pub fn raw_input(app: &mut App, raw: &mut egui::RawInput) {
     }
 }
 
-fn crop(img: &egui::ColorImage, rect: Option<egui::Rect>, ppp: f32) -> image::RgbaImage {
+fn crop(img: &crate::gui::ColorImage, rect: Option<crate::gui::Rect>, ppp: f32) -> image::RgbaImage {
     let [w, h] = img.size;
     let (x0, y0, x1, y1) = match rect {
         Some(r) => (((r.min.x * ppp) as usize).min(w), ((r.min.y * ppp) as usize).min(h), ((r.max.x * ppp) as usize).min(w), ((r.max.y * ppp) as usize).min(h)),
@@ -299,20 +299,20 @@ fn save_strip(s: &mut Strip, shot: &str) {
 /// Frame the scripted interaction starts at.
 const T0: u32 = 160;
 
-fn click(raw: &mut egui::RawInput, p: Pos2, down: bool) {
-    raw.events.push(egui::Event::PointerButton { pos: p, button: egui::PointerButton::Primary, pressed: down, modifiers: Default::default() });
+fn click(raw: &mut crate::gui::RawInput, p: Pos2, down: bool) {
+    raw.events.push(crate::gui::Event::PointerButton { pos: p, button: crate::gui::PointerButton::Primary, pressed: down, modifiers: Default::default() });
 }
 
-fn mv(raw: &mut egui::RawInput, p: Pos2) {
-    raw.events.push(egui::Event::PointerMoved(p));
+fn mv(raw: &mut crate::gui::RawInput, p: Pos2) {
+    raw.events.push(crate::gui::Event::PointerMoved(p));
 }
 
-fn key(raw: &mut egui::RawInput, k: egui::Key, down: bool) {
-    raw.events.push(egui::Event::Key { key: k, physical_key: None, pressed: down, repeat: false, modifiers: Default::default() });
+fn key(raw: &mut crate::gui::RawInput, k: crate::gui::Key, down: bool) {
+    raw.events.push(crate::gui::Event::Key { key: k, physical_key: None, pressed: down, repeat: false, modifiers: Default::default() });
 }
 
-fn wheel(raw: &mut egui::RawInput, unit: egui::MouseWheelUnit, dy: f32) {
-    raw.events.push(egui::Event::MouseWheel { unit, delta: egui::vec2(0.0, dy), modifiers: Default::default() });
+fn wheel(raw: &mut crate::gui::RawInput, unit: crate::gui::MouseWheelUnit, dy: f32) {
+    raw.events.push(crate::gui::Event::MouseWheel { unit, delta: crate::gui::vec2(0.0, dy), modifiers: Default::default() });
 }
 
 fn list_offset(app: &App) -> f32 {
@@ -324,7 +324,7 @@ fn list_offset(app: &App) -> f32 {
 thread_local! {
     static LIST_OFF: std::cell::Cell<f32> = const { std::cell::Cell::new(0.0) };
     /// The enlarged waveform when a wave scenario starts: its rect, the position, pixels per s.
-    static WAVE: std::cell::Cell<Option<(egui::Rect, f64, f64)>> = const { std::cell::Cell::new(None) };
+    static WAVE: std::cell::Cell<Option<(crate::gui::Rect, f64, f64)>> = const { std::cell::Cell::new(None) };
     /// The pointer's x the wave drag asked for this frame.
     static WAVE_X: std::cell::Cell<Option<f32>> = const { std::cell::Cell::new(None) };
 }
@@ -377,7 +377,7 @@ fn span(s: &str) -> u32 {
     }
 }
 
-fn scenario_events(app: &mut App, s: &str, frame: u32, raw: &mut egui::RawInput) {
+fn scenario_events(app: &mut App, s: &str, frame: u32, raw: &mut crate::gui::RawInput) {
     if frame < T0 {
         return;
     }
@@ -387,9 +387,9 @@ fn scenario_events(app: &mut App, s: &str, frame: u32, raw: &mut egui::RawInput)
         "hover" => {
             let p = at.unwrap_or(pos2(700.0, 14.0));
             match f {
-                0 => mv(raw, p + egui::vec2(0.0, 60.0)),
+                0 => mv(raw, p + crate::gui::vec2(0.0, 60.0)),
                 4 => mv(raw, p),
-                30 => mv(raw, p + egui::vec2(0.0, 60.0)),
+                30 => mv(raw, p + crate::gui::vec2(0.0, 60.0)),
                 _ => {}
             }
         }
@@ -399,16 +399,16 @@ fn scenario_events(app: &mut App, s: &str, frame: u32, raw: &mut egui::RawInput)
                 0 => mv(raw, p),
                 10 => click(raw, p, true),
                 24 => click(raw, p, false),
-                40 => mv(raw, p + egui::vec2(0.0, 60.0)),
+                40 => mv(raw, p + crate::gui::vec2(0.0, 60.0)),
                 _ => {}
             }
         }
         // Performance: channel fader 1 dragged down, then a double-click puts it back to the top.
         "fader" | "knob" | "xfader" => {
             let (a, b) = match s {
-                "fader" => (at.unwrap_or(pos2(729.5, crate::menus::BAR_H + 28.0 + 143.0 + 169.5)), egui::vec2(0.0, 36.0)),
-                "knob" => (at.unwrap_or(pos2(729.5, crate::menus::BAR_H + 28.0 + 143.0 + 51.0)), egui::vec2(0.0, 60.0)),
-                _ => (at.unwrap_or(pos2(756.0, crate::menus::BAR_H + 28.0 + 368.0 + 1.5 + 21.5)), egui::vec2(40.0, 0.0)),
+                "fader" => (at.unwrap_or(pos2(729.5, crate::menus::BAR_H + 28.0 + 143.0 + 169.5)), crate::gui::vec2(0.0, 36.0)),
+                "knob" => (at.unwrap_or(pos2(729.5, crate::menus::BAR_H + 28.0 + 143.0 + 51.0)), crate::gui::vec2(0.0, 60.0)),
+                _ => (at.unwrap_or(pos2(756.0, crate::menus::BAR_H + 28.0 + 368.0 + 1.5 + 21.5)), crate::gui::vec2(40.0, 0.0)),
             };
             match f {
                 0 => mv(raw, a),
@@ -421,7 +421,7 @@ fn scenario_events(app: &mut App, s: &str, frame: u32, raw: &mut egui::RawInput)
                 34 | 36 => click(raw, a + b, true),
                 35 | 37 => click(raw, a + b, false),
                 50 => eprintln!("feeltest: {s} after the double-click: {}", mixer_line(app)),
-                56 => mv(raw, a + b + egui::vec2(120.0, 0.0)),
+                56 => mv(raw, a + b + crate::gui::vec2(120.0, 0.0)),
                 _ => {}
             }
         }
@@ -435,12 +435,12 @@ fn scenario_events(app: &mut App, s: &str, frame: u32, raw: &mut egui::RawInput)
                 let k = (f - 2) as f32;
                 let d = -40.0 * (-k / 14.0).exp();
                 if d.abs() > 0.3 {
-                    wheel(raw, egui::MouseWheelUnit::Point, d);
+                    wheel(raw, crate::gui::MouseWheelUnit::Point, d);
                 }
             }
             if (70..100).contains(&f) {
                 let k = (f - 70) as f32;
-                wheel(raw, egui::MouseWheelUnit::Point, 30.0 * (-k / 10.0).exp());
+                wheel(raw, crate::gui::MouseWheelUnit::Point, 30.0 * (-k / 10.0).exp());
             }
         }
         // A mouse wheel: three notches down, a pause, two up.
@@ -448,8 +448,8 @@ fn scenario_events(app: &mut App, s: &str, frame: u32, raw: &mut egui::RawInput)
             let p = at.unwrap_or(pos2(800.0, 650.0));
             match f {
                 0 => mv(raw, p),
-                4 | 12 | 20 => wheel(raw, egui::MouseWheelUnit::Line, -1.0),
-                60 | 64 => wheel(raw, egui::MouseWheelUnit::Line, 1.0),
+                4 | 12 | 20 => wheel(raw, crate::gui::MouseWheelUnit::Line, -1.0),
+                60 | 64 => wheel(raw, crate::gui::MouseWheelUnit::Line, 1.0),
                 _ => {}
             }
         }
@@ -460,8 +460,8 @@ fn scenario_events(app: &mut App, s: &str, frame: u32, raw: &mut egui::RawInput)
                 0 => mv(raw, p),
                 2 => click(raw, p, true),
                 3 => click(raw, p, false),
-                10..=130 if (f - 10) % 4 == 0 => key(raw, egui::Key::ArrowDown, true),
-                11..=131 if (f - 11) % 4 == 0 => key(raw, egui::Key::ArrowDown, false),
+                10..=130 if (f - 10) % 4 == 0 => key(raw, crate::gui::Key::ArrowDown, true),
+                11..=131 if (f - 11) % 4 == 0 => key(raw, crate::gui::Key::ArrowDown, false),
                 _ => {}
             }
         }
@@ -483,13 +483,13 @@ fn scenario_events(app: &mut App, s: &str, frame: u32, raw: &mut egui::RawInput)
         // goes down the menu one item at a time and leaves it.
         "menu" => {
             let p = at.unwrap_or(pos2(800.0, 500.0));
-            let sec = |raw: &mut egui::RawInput, down: bool| raw.events.push(egui::Event::PointerButton { pos: p, button: egui::PointerButton::Secondary, pressed: down, modifiers: Default::default() });
+            let sec = |raw: &mut crate::gui::RawInput, down: bool| raw.events.push(crate::gui::Event::PointerButton { pos: p, button: crate::gui::PointerButton::Secondary, pressed: down, modifiers: Default::default() });
             match f {
                 0 => mv(raw, p),
                 2 => sec(raw, true),
                 3 => sec(raw, false),
-                10..=58 if (f - 10) % 8 == 0 => mv(raw, p + egui::vec2(40.0, 12.0 + 22.0 * ((f - 10) / 8) as f32)),
-                66 => mv(raw, p + egui::vec2(-200.0, 0.0)),
+                10..=58 if (f - 10) % 8 == 0 => mv(raw, p + crate::gui::vec2(40.0, 12.0 + 22.0 * ((f - 10) / 8) as f32)),
+                66 => mv(raw, p + crate::gui::vec2(-200.0, 0.0)),
                 _ => {}
             }
         }
@@ -497,12 +497,12 @@ fn scenario_events(app: &mut App, s: &str, frame: u32, raw: &mut egui::RawInput)
         // goes from button to button), then PREPDECK_FEEL_KEY (Escape, Enter) and the answer.
         "dialog" => {
             let k = match env("PREPDECK_FEEL_KEY").as_deref() {
-                Some("Enter") => egui::Key::Enter,
-                _ => egui::Key::Escape,
+                Some("Enter") => crate::gui::Key::Enter,
+                _ => crate::gui::Key::Escape,
             };
             match f {
-                4 | 16 | 28 => key(raw, egui::Key::Tab, true),
-                5 | 17 | 29 => key(raw, egui::Key::Tab, false),
+                4 | 16 | 28 => key(raw, crate::gui::Key::Tab, true),
+                5 | 17 | 29 => key(raw, crate::gui::Key::Tab, false),
                 44 => key(raw, k, true),
                 45 => key(raw, k, false),
                 10 | 22 | 34 => eprintln!("feeltest: dialog focus {:?} keyboard {}", crate::focus::now(&app.ctx).map(|i| (i.short_debug_format(), crate::c_react::find(&app.ctx, i).map(|r| (r.layer_id, r.rect)))), crate::ui_feel::keyboard()),
@@ -540,11 +540,11 @@ fn scenario_events(app: &mut App, s: &str, frame: u32, raw: &mut egui::RawInput)
             }
             if (4..64).contains(&f) {
                 let d = 24.0 * (-((f - 4) as f32) / 20.0).exp();
-                raw.events.push(egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: egui::vec2(d, 0.0), modifiers: Default::default() });
+                raw.events.push(crate::gui::Event::MouseWheel { unit: crate::gui::MouseWheelUnit::Point, delta: crate::gui::vec2(d, 0.0), modifiers: Default::default() });
             }
             if (100..160).contains(&f) {
                 let d = -24.0 * (-((f - 100) as f32) / 20.0).exp();
-                raw.events.push(egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: egui::vec2(d, 0.0), modifiers: Default::default() });
+                raw.events.push(crate::gui::Event::MouseWheel { unit: crate::gui::MouseWheelUnit::Point, delta: crate::gui::vec2(d, 0.0), modifiers: Default::default() });
             }
         }
         "panel" | "mode" => {

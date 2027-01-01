@@ -9,7 +9,7 @@ use crate::c_menu::RightMenu;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::theme::BLUE;
 use crate::ui_browser::col_width;
-use egui::{self, pos2, vec2, Rect, Sense};
+use crate::gui::{pos2, vec2, Rect, Sense};
 use crate::ui::Ui;
 
 #[cfg(test)]
@@ -117,7 +117,7 @@ pub fn show(app: &mut App, ui: &mut Ui, w: f32, columns: &[Col], bottom: f32) {
         crate::ui_feel::column_guide(ui, x, r.max.y, bottom, 1.0);
     }
     if u.over_edge {
-        ui.ctx().cursor(egui::CursorIcon::ResizeHorizontal);
+        ui.ctx().cursor(crate::gui::CursorIcon::ResizeHorizontal);
     }
     crate::ui_feel::column_guide(ui, u.edge - 0.5, r.min.y, bottom, u.edge_shows);
     if let Some(c) = column(u.moved) {

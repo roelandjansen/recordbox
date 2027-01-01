@@ -26,7 +26,7 @@ use crate::model::*;
 use crate::theme::*;
 use crate::ui_edit::*;
 use crate::ui_kit as kit;
-use egui::{pos2, vec2, Color32, Pos2, Rect, Sense};
+use crate::gui::{pos2, vec2, Color32, Pos2, Rect, Sense};
 use crate::response::Response;
 use crate::ui::Ui;
 use std::collections::HashMap;
@@ -117,7 +117,7 @@ fn panel(app: &mut App, ui: &mut Ui) {
     tool_panel(app, ui, tool, (o.y + 34.0 + hidden_pad_bottom) / 2.0 - 0.25, look);
     // BROWSER tab.
     {
-        let mut over = ui.new_child(egui::UiBuilder::new().max_rect(tab_r));
+        let mut over = ui.new_child(crate::gui::UiBuilder::new().max_rect(tab_r));
         over.set_clip_rect(Rect::from_min_max(full.min, pos2(full.max.x, full.max.y + 2.0)));
         let controls = c::browser(&over, tab_r, full.max.y, browser, app.prefs.tooltips);
         app.edit.map.tell(&controls, &[("browser", 1)]);
@@ -221,7 +221,7 @@ fn player_panel(app: &mut App, ui: &mut Ui, r: Rect, look: &mut Look) {
 fn drop_target(app: &mut App, ui: &mut Ui, r: Rect) {
     let over = ui.mouse().map(|pp| r.contains(pp)).unwrap_or(false);
     if let Some(ids) = app.drag.clone() {
-        if crate::ui_feel::drop_glow(ui, egui::Id::new(("feel_tgt", r.min.x as i32, r.min.y as i32)), r, over, 0.0) {
+        if crate::ui_feel::drop_glow(ui, crate::gui::Id::new(("feel_tgt", r.min.x as i32, r.min.y as i32)), r, over, 0.0) {
             ui.painter().edge(r.shrink(1.0), 0.0, 1.0, WHITE.c());
         }
         if over {
@@ -418,7 +418,7 @@ fn wave_input(app: &mut App, ui: &mut Ui, d: Rect, wave: Rect, controls: &Contro
             sync_engine(app);
         }
     }
-    if resp.drag_started_by(egui::PointerButton::Primary) {
+    if resp.drag_started_by(crate::gui::PointerButton::Primary) {
         if let Some(pp) = ui.seen(|i| i.pointer.press_origin()) {
             let anchor = b_of(pp.x);
             let inside = app.edit.project.as_ref().and_then(|p| p.session.selection.range()).filter(|(a, b)| anchor >= *a && anchor < *b);
@@ -463,7 +463,7 @@ fn wave_input(app: &mut App, ui: &mut Ui, d: Rect, wave: Rect, controls: &Contro
         }
     }
     // Context menu at the clicked beat.
-    let ctx_id = egui::Id::new("edit_ctx_beat");
+    let ctx_id = crate::gui::Id::new("edit_ctx_beat");
     if resp.secondary_clicked() {
         if let Some(pp) = resp.interact_pointer_pos() {
             ui.ctx().kept(|dd| dd.set(ctx_id, b_of(pp.x)));
@@ -535,7 +535,7 @@ fn wave_input(app: &mut App, ui: &mut Ui, d: Rect, wave: Rect, controls: &Contro
         if scroll.x.abs() > scroll.y.abs() && scroll.x != 0.0 {
             app.edit.view_start -= scroll.x as f64 / ppb;
         } else if scroll.y != 0.0 || pinch != 1.0 {
-            let acc_id = egui::Id::new("edit_wheel_acc");
+            let acc_id = crate::gui::Id::new("edit_wheel_acc");
             let mut acc: f32 = ui.ctx().kept(|dd| dd.get(acc_id)).unwrap_or(0.0);
             acc += scroll.y + (pinch - 1.0) * 200.0;
             let steps = (acc / 40.0).trunc();
@@ -628,7 +628,7 @@ fn tool_panel(app: &mut App, ui: &mut Ui, r: Rect, glyph_y: f32, look: &Look) {
         app.edit.palette_delete = !del;
     }
     // Rows, then the "+" button; scrolls when there are more than fit.
-    let mut cui = ui.new_child(egui::UiBuilder::new().max_rect(body));
+    let mut cui = ui.new_child(crate::gui::UiBuilder::new().max_rect(body));
     cui.set_clip_rect(body.intersect(ui.clip_rect()));
     crate::c_area::ScrollArea::vertical().id_salt("edit_palette").auto_shrink([false, false]).show(&mut cui, |ui| {
         ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
@@ -680,7 +680,7 @@ fn palette_row(app: &mut App, ui: &mut Ui, r: Rect, id: u32, index: usize, del: 
         if let Some(pp) = wresp.interact_pointer_pos().filter(|_| wresp.clicked()) {
             palette_play(app, id, Some(((pp.x - wr.min.x) as f64 / ppb).floor()));
         }
-        if wresp.drag_started_by(egui::PointerButton::Primary) {
+        if wresp.drag_started_by(crate::gui::PointerButton::Primary) {
             app.edit.gesture = Gesture::DragPalette(id);
         }
     }
@@ -697,7 +697,7 @@ fn palette_row(app: &mut App, ui: &mut Ui, r: Rect, id: u32, index: usize, del: 
             resp.ask_keys();
         }
         let done = resp.lost_keys();
-        let cancelled = ui.seen(|i| i.key_pressed(egui::Key::Escape));
+        let cancelled = ui.seen(|i| i.key_pressed(crate::gui::Key::Escape));
         if done {
             if !cancelled && !text.trim().is_empty() {
                 if let Some(pr) = app.edit.project.as_mut() {
@@ -747,7 +747,7 @@ fn drag_ghost(app: &mut App, ui: &mut Ui) {
 fn modals(app: &mut App, ctx: &crate::context::Context) {
     let Some(modal) = app.edit.modal.take() else { return };
     // Everything behind a dialog is out of reach while it is up.
-    crate::c_layers::Layer::new(egui::Id::new("edit_modal_shade"), egui::Order::Middle, egui::UiKind::GenericArea).show(ctx, |ui| {
+    crate::c_layers::Layer::new(crate::gui::Id::new("edit_modal_shade"), crate::gui::Order::Middle, crate::gui::UiKind::GenericArea).show(ctx, |ui| {
         let r = ctx.screen();
         crate::c_react::space(ui, r.size(), Sense::click_and_drag());
         ui.painter().fill(r, 0.0, Color32::from_black_alpha(110));

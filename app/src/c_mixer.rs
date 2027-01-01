@@ -8,7 +8,7 @@ use crate::deck::{again_db, again_pos};
 use crate::player_ext::{MixStrip, GAIN_RANGE_DB};
 use crate::ui_feel as feel;
 use crate::ui_perf_layouts::Dk;
-use egui::{pos2, Rect};
+use crate::gui::{pos2, Rect};
 use crate::ui::Ui;
 
 const DECKS: usize = 4;

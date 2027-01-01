@@ -97,11 +97,11 @@ pub struct LibState {
     pub measure_job: Option<crossbeam_channel::Receiver<(i64, f64, f64)>>,
     pub measured_all: bool,
     /// Where the sampler slots were drawn (the scripted run's drop targets).
-    pub slots_ui: Vec<(usize, egui::Rect)>,
+    pub slots_ui: Vec<(usize, crate::gui::Rect)>,
     /// Sampler list rows being dragged (to a sampler slot, a deck or a playlist).
     pub drag: Option<Vec<Sample>>,
     /// Where the tree's rows were drawn (for the scripted run).
-    pub ui: Vec<(String, egui::Rect)>,
+    pub ui: Vec<(String, crate::gui::Rect)>,
 }
 
 // ---------------------------------------------------------------- track types

@@ -3,7 +3,7 @@
 use crate::app::*;
 use crate::mpl::*;
 use crate::ui_kit as kit;
-use egui::{pos2, vec2, Rect, Sense};
+use crate::gui::{pos2, vec2, Rect, Sense};
 use crate::painter::Painter;
 use crate::ui::Ui;
 
@@ -52,7 +52,7 @@ pub fn prefs_page(app: &mut App, ui: &mut Ui) {
     use kit::{card, radio, separator, sub, toggle};
     let before = app.prefs.mixx.mpl.clone();
     let (band, _) = ui.allocate_exact_size(vec2(ui.available_width().min(kit::CARD_W), 43.0), Sense::hover());
-    let mut head = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_max(pos2(band.min.x + 20.0, band.min.y + 19.5), pos2(band.max.x, band.max.y + 8.0))).layout(egui::Layout::left_to_right(egui::Align::Min)));
+    let mut head = ui.new_child(crate::gui::UiBuilder::new().max_rect(Rect::from_min_max(pos2(band.min.x + 20.0, band.min.y + 19.5), pos2(band.max.x, band.max.y + 8.0))).layout(crate::gui::Layout::left_to_right(crate::gui::Align::Min)));
     kit::toggle_raw(&mut head, &mut app.prefs.mixx.mpl.enable, "Enable MIX POINT LINK Function");
     let m = &mut app.prefs.mixx.mpl;
     card(ui, "MIX IN/MIX OUT", |ui| {

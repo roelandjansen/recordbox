@@ -1045,8 +1045,8 @@ pub struct GrooveUi {
     /// Files dropped from the file manager, waiting for the pointer's place.
     pub dropped: Option<(Vec<std::path::PathBuf>, f64)>,
     /// Where each deck's slots were last drawn (for drops, and for the scripted run).
-    pub slot_rects: [[egui::Rect; ROWS]; DECKS],
-    pub panel_rects: [egui::Rect; DECKS],
+    pub slot_rects: [[crate::gui::Rect; ROWS]; DECKS],
+    pub panel_rects: [crate::gui::Rect; DECKS],
     frames: u32,
     pub was_visible: bool,
     /// The panel is hidden and something is still fading out or being read.
@@ -1079,10 +1079,10 @@ impl Default for GrooveUi {
             name_dialog: None,
             confirm_delete: None,
             dropped: None,
-            slot_rects: [[egui::Rect::NOTHING; ROWS]; DECKS],
+            slot_rects: [[crate::gui::Rect::NOTHING; ROWS]; DECKS],
             drag_capture: None,
             capture_wait: Vec::new(),
-            panel_rects: [egui::Rect::NOTHING; DECKS],
+            panel_rects: [crate::gui::Rect::NOTHING; DECKS],
             frames: 0,
             was_visible: false,
             winding: false,

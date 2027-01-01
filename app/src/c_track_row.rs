@@ -10,7 +10,7 @@ use crate::model::Track;
 use crate::theme::label_color;
 use crate::ui_browser::list_font;
 use crate::ui_library_ext::col_text;
-use egui::{Color32, Pos2, Rect, TextureId};
+use crate::gui::{Color32, Pos2, Rect, TextureId};
 use crate::ui::Ui;
 
 #[cfg(test)]

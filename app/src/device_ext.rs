@@ -804,7 +804,7 @@ fn import_progress(app: &mut App, ctx: &Context) {
 fn confirm_windows(app: &mut App, ctx: &Context) {
     if let Some((root, ids)) = app.device_ui.confirm_delete.clone() {
         let mut answer = None;
-        Dialog::new(if ids.len() == 1 { "Delete Track" } else { "Delete Tracks" }).id(egui::Id::new("device_delete")).centered(0.0).show(ctx, |ui| {
+        Dialog::new(if ids.len() == 1 { "Delete Track" } else { "Delete Tracks" }).id(crate::gui::Id::new("device_delete")).centered(0.0).show(ctx, |ui| {
             kit::apply_style(ui);
             ui.set_width(400.0);
             kit::message(ui, &if ids.len() == 1 { "Delete the track from the device?".to_string() } else { format!("Delete {} tracks from the device?", ids.len()) });
@@ -825,7 +825,7 @@ fn confirm_windows(app: &mut App, ctx: &Context) {
     if let Some(h) = app.device_ui.confirm_history.clone() {
         let device = app.devices.iter().find(|d| d.root == h.root).map(|d| d.name.clone()).unwrap_or_default();
         let mut answer = None;
-        Dialog::new("Delete History").id(egui::Id::new("device_history_confirm")).centered(0.0).show(ctx, |ui| {
+        Dialog::new("Delete History").id(crate::gui::Id::new("device_history_confirm")).centered(0.0).show(ctx, |ui| {
             kit::apply_style(ui);
             ui.set_width(400.0);
             kit::message(ui, "Are you sure you want to delete this play history from the device?");
@@ -834,7 +834,7 @@ fn confirm_windows(app: &mut App, ctx: &Context) {
                 kit::message_note(ui, "This drive also has a OneLibrary database that recordbox can't read: only the standard device library is changed.");
             }
             answer = kit::dialog_buttons(ui, &["OK", "Cancel"]);
-            if ui.seen(|i| i.key_pressed(egui::Key::Escape)) {
+            if ui.seen(|i| i.key_pressed(crate::gui::Key::Escape)) {
                 answer = Some(1);
             }
         });
@@ -890,7 +890,7 @@ fn property_window(app: &mut App, ctx: &Context) {
     let Some(dev) = app.devices.iter().find(|d| d.root == st.root).map(|d| (d.name.clone(), d.fs.clone())) else { return };
     let mut open = true;
     let mut close = false;
-    Dialog::new("Property").id(egui::Id::new("device_property")).open(&mut open).size([640.0, 560.0]).sizes([96.0, 32.0]).show(ctx, |ui| {
+    Dialog::new("Property").id(crate::gui::Id::new("device_property")).open(&mut open).size([640.0, 560.0]).sizes([96.0, 32.0]).show(ctx, |ui| {
         kit::apply_style(ui);
         ui.put_text(Label::new(format!("{}  ({})", dev.0, App::fs_label(&dev.1))).strong());
         ui.horizontal(|ui| {
@@ -922,7 +922,7 @@ fn property_window(app: &mut App, ctx: &Context) {
                 ui.put_text(Label::new("Background Color is kept on the drive for recordbox (it colours the device's row). The standard device library has no field for it; rekordbox stores it in the OneLibrary database, which recordbox does not write.").size(10.5).color(DIM));
                 ui.add_space(8.0);
                 ui.put_text(Label::new("Customize Color Comments").strong());
-                Grid::new("device_color_names", 2, egui::vec2(10.0, 4.0)).show(ui, |g| {
+                Grid::new("device_color_names", 2, crate::gui::vec2(10.0, 4.0)).show(ui, |g| {
                     for i in 0..8 {
                         g.text(Label::new(format!("■ {}", COLOR_NAMES[i + 1])).color(label_color(i as u8 + 1)));
                         g.add(TextField::new(&mut st.colors[i]).desired_width(260.0).char_limit(63));
@@ -953,7 +953,7 @@ fn sync_window(app: &mut App, ctx: &Context) {
     let Some(dev) = app.devices.iter().find(|d| d.root == st.root).map(|d| (d.name.clone(), d.lib.clone())) else { return };
     let mut open = true;
     let mut close = false;
-    Dialog::new("Sync Manager").id(egui::Id::new("sync_manager")).open(&mut open).width(520.0).sizes([96.0, 32.0]).show(ctx, |ui| {
+    Dialog::new("Sync Manager").id(crate::gui::Id::new("sync_manager")).open(&mut open).width(520.0).sizes([96.0, 32.0]).show(ctx, |ui| {
         kit::apply_style(ui);
         ui.put_text(Label::new(format!("Synchronize playlists with a device: {}", dev.0)).strong());
         if st.other_computer {

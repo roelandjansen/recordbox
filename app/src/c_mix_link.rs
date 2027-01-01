@@ -10,7 +10,7 @@ use crate::model::CueKind;
 use crate::mpl::{self, MODE_IN, MODE_OUT};
 use crate::theme::{hex, hotcue_color};
 use crate::ui_mpl::lane_wave;
-use egui::{pos2, Color32, Rect};
+use crate::gui::{pos2, Color32, Rect};
 use crate::ui::Ui;
 
 #[cfg(test)]

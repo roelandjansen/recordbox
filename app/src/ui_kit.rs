@@ -15,7 +15,7 @@ use crate::c_label::Label;
 use crate::c_tip::Tips;
 use crate::theme::*;
 use crate::c_text::Texts;
-use egui::{pos2, vec2, Align2, Color32, FontId, Rect, Sense, Stroke, Vec2};
+use crate::gui::{pos2, vec2, Align2, Color32, FontId, Rect, Sense, Stroke, Vec2};
 use crate::response::Response;
 use crate::ui::Ui;
 pub use crate::prefs_font::{pref, pref_bold, Just};
@@ -28,11 +28,11 @@ pub const CTL: f32 = 0.85 * ROW_H;
 pub const PBLUE: Color32 = BLUE.0;
 
 pub fn inter(size: f32) -> FontId {
-    FontId::new(size, egui::FontFamily::Name("inter".into()))
+    FontId::new(size, crate::gui::FontFamily::Name("inter".into()))
 }
 
 pub fn inter_bold(size: f32) -> FontId {
-    FontId::new(size, egui::FontFamily::Name("inter-bold".into()))
+    FontId::new(size, crate::gui::FontFamily::Name("inter-bold".into()))
 }
 
 /// Text in the kit's regular face.
@@ -88,8 +88,8 @@ struct Flow {
     indent: f32,
 }
 
-fn flow_id() -> egui::Id {
-    egui::Id::new("kit_flow")
+fn flow_id() -> crate::gui::Id {
+    crate::gui::Id::new("kit_flow")
 }
 
 fn flow(ui: &Ui) -> Flow {
@@ -133,7 +133,7 @@ pub fn row_at<R>(ui: &mut Ui, kind: Kind, h: f32, x: f32, add: impl FnOnce(&mut 
     let w = ui.available_width();
     let (rect, _) = ui.allocate_exact_size(vec2(w, h), Sense::hover());
     let inner = Rect::from_min_max(pos2(rect.min.x + x, rect.min.y), rect.max);
-    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::left_to_right(egui::Align::Center)));
+    let mut child = ui.new_child(crate::gui::UiBuilder::new().max_rect(inner).layout(crate::gui::Layout::left_to_right(crate::gui::Align::Center)));
     child.spacing_mut().item_spacing = Vec2::ZERO;
     add(&mut child)
 }
@@ -252,7 +252,7 @@ pub fn galley(ui: &Ui, s: &str, font: FontId, color: Color32, tracking: f32) -> 
 }
 
 /// Paint tracked text anchored at `pos`; returns its rectangle.
-pub fn paint_text(ui: &Ui, pos: egui::Pos2, align: Align2, s: &str, font: FontId, color: Color32, tracking: f32) -> Rect {
+pub fn paint_text(ui: &Ui, pos: crate::gui::Pos2, align: Align2, s: &str, font: FontId, color: Color32, tracking: f32) -> Rect {
     let g = galley(ui, s, font, color, tracking);
     let r = align.anchor_size(pos, g.size());
     ui.painter().put(r.min, &g);
@@ -272,26 +272,26 @@ fn faded(c: Color32, enabled: bool, opacity: f32) -> Color32 {
 
 /// The pill switch at `min`, in a row `h` pt tall: a track 2t x t (t = 0.85 h) with fully
 /// round ends, and a white knob 0.8 t across, 0.1 t in from the left end or 1.1 t when on.
-pub fn paint_pill(p: &crate::painter::Painter, min: egui::Pos2, h: f32, on: bool, enabled: bool, hovered: bool) {
+pub fn paint_pill(p: &crate::painter::Painter, min: crate::gui::Pos2, h: f32, on: bool, enabled: bool, hovered: bool) {
     paint_pill_t(p, min, h, on as u8 as f32, enabled, hovered as u8 as f32);
 }
 
 /// `paint_pill` with the on state and the hover as amounts (0..1, from `ui_feel`): the knob
 /// slides and the track's colour and hover light fade. At 0 and 1 it draws exactly what
 /// `paint_pill` draws.
-pub fn paint_pill_t(p: &crate::painter::Painter, min: egui::Pos2, h: f32, on: f32, enabled: bool, hovered: f32) {
+pub fn paint_pill_t(p: &crate::painter::Painter, min: crate::gui::Pos2, h: f32, on: f32, enabled: bool, hovered: f32) {
     crate::c_controls::switch(p, min, h, on, enabled, hovered);
 }
 
 /// The radio button at `min`: a disc t across (t = 0.85 h), blue with a white dot 0.425 h
 /// across when chosen.
-pub fn paint_radio_at(p: &crate::painter::Painter, min: egui::Pos2, h: f32, on: bool, enabled: bool) {
+pub fn paint_radio_at(p: &crate::painter::Painter, min: crate::gui::Pos2, h: f32, on: bool, enabled: bool) {
     paint_radio_t(p, min, h, on as u8 as f32, enabled);
 }
 
 /// `paint_radio_at` with the choice as an amount (0..1): the disc's blue fades in and the dot
 /// grows. Exactly `paint_radio_at` at 0 and 1.
-pub fn paint_radio_t(p: &crate::painter::Painter, min: egui::Pos2, h: f32, on: f32, enabled: bool) {
+pub fn paint_radio_t(p: &crate::painter::Painter, min: crate::gui::Pos2, h: f32, on: f32, enabled: bool) {
     crate::c_controls::radio(p, min, h, on, enabled);
 }
 
@@ -387,7 +387,7 @@ pub fn radio(ui: &mut Ui, on: bool, label: &str) -> bool {
 
 /// The check box at `min`: a square t across with a 1 pt grey outline; blue with JUCE's tick when ticked, which is an
 /// amount (0..1).
-pub fn paint_check_t(p: &crate::painter::Painter, min: egui::Pos2, t: f32, on: f32, enabled: bool) {
+pub fn paint_check_t(p: &crate::painter::Painter, min: crate::gui::Pos2, t: f32, on: f32, enabled: bool) {
     crate::c_controls::check(p, min, t, on, enabled);
 }
 
@@ -589,23 +589,23 @@ impl crate::ui::Widget for Check<'_> {
 /// as separate line or rectangle shapes each is tessellated on its own every frame (about a
 /// third of a frame's CPU time while a track plays), as one mesh they are copied as they are.
 pub struct Bars {
-    mesh: egui::Mesh,
+    mesh: crate::gui::Mesh,
 }
 
 impl Bars {
     pub fn new() -> Self {
-        Bars { mesh: egui::Mesh::default() }
+        Bars { mesh: crate::gui::Mesh::default() }
     }
-    pub fn rect(&mut self, r: egui::Rect, c: egui::Color32) {
+    pub fn rect(&mut self, r: crate::gui::Rect, c: crate::gui::Color32) {
         if c.a() > 0 && r.width() > 0.0 && r.height() > 0.0 {
             self.mesh.add_colored_rect(r, c);
         }
     }
     /// A one-point-wide column centred on `x` between two heights (in either order).
-    pub fn column(&mut self, x: f32, y0: f32, y1: f32, c: egui::Color32) {
-        self.rect(egui::Rect::from_min_max(egui::pos2(x - 0.5, y0.min(y1)), egui::pos2(x + 0.5, y0.max(y1))), c);
+    pub fn column(&mut self, x: f32, y0: f32, y1: f32, c: crate::gui::Color32) {
+        self.rect(crate::gui::Rect::from_min_max(crate::gui::pos2(x - 0.5, y0.min(y1)), crate::gui::pos2(x + 0.5, y0.max(y1))), c);
     }
-    pub fn into_mesh(self) -> egui::Mesh {
+    pub fn into_mesh(self) -> crate::gui::Mesh {
         self.mesh
     }
     pub fn paint(self, p: &crate::painter::Painter) {
@@ -619,7 +619,7 @@ impl Bars {
 /// Covers the press, the drag, the frame the button is released in (a fast drag's last move
 /// arrives together with the release) and a press and release that both arrive in one frame,
 /// which egui reports as neither a click nor a drag when the pointer moved in between.
-pub(crate) fn slider_pos(ui: &Ui, resp: &crate::response::Response, hit: Rect) -> Option<egui::Pos2> {
+pub(crate) fn slider_pos(ui: &Ui, resp: &crate::response::Response, hit: Rect) -> Option<crate::gui::Pos2> {
     if let Some(p) = resp.interact_pointer_pos().filter(|_| resp.dragged() || resp.is_pointer_button_down_on() || resp.clicked() || resp.drag_stopped()) {
         ui.kept(|d| d.set(resp.id.with("slider_down"), resp.is_pointer_button_down_on()));
         return Some(p);
@@ -633,7 +633,7 @@ pub(crate) fn slider_pos(ui: &Ui, resp: &crate::response::Response, hit: Rect) -
     let done = ui.seen(|i| {
         let (mut from, mut out) = (was_down.then_some(None), None);
         for e in &i.events {
-            if let egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, .. } = e {
+            if let crate::gui::Event::PointerButton { pos, button: crate::gui::PointerButton::Primary, pressed, .. } = e {
                 if *pressed {
                     from = hit.contains(*pos).then_some(Some(*pos));
                 } else if let Some(f) = from.take() {

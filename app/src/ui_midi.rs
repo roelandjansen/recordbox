@@ -20,7 +20,7 @@ use crate::midi::*;
 use crate::midi_csv::CsvFile;
 use crate::midi_map::{LearnEntry, LearnFilter, Reject, NO_FUNCTION};
 use crate::theme::*;
-use egui::{pos2, vec2, Pos2, Rect, Sense, Stroke};
+use crate::gui::{pos2, vec2, Pos2, Rect, Sense, Stroke};
 use crate::ui::Ui;
 use std::collections::HashMap;
 use std::sync::atomic::Ordering::Relaxed;
@@ -479,13 +479,13 @@ fn sort_rows(w: &mut Win, col: usize) {
 // ---------------------------------------------------------------------- drawing
 
 /// One of the window's lists. Returns the item picked.
-fn menu_popup(ui: &mut Ui, resp: &crate::response::Response, id: egui::Id, width: f32, items: &[String], at: &mut HashMap<String, Pos2>) -> Option<usize> {
+fn menu_popup(ui: &mut Ui, resp: &crate::response::Response, id: crate::gui::Id, width: f32, items: &[String], at: &mut HashMap<String, Pos2>) -> Option<usize> {
     if resp.clicked() {
         crate::c_list::toggle(ui.ctx(), id);
     }
     let mut hit = None;
     menu_style(ui);
-    crate::c_list::show(ui, id, resp, egui::AboveOrBelow::Below, crate::c_list::Closes::Elsewhere, |ui| {
+    crate::c_list::show(ui, id, resp, crate::gui::AboveOrBelow::Below, crate::c_list::Closes::Elsewhere, |ui| {
         ui.set_min_width(width);
         let all: Vec<_> = items.iter().map(|name| c_midi::Item { name, ..Default::default() }).collect();
         let (clicked, r) = c_midi::items(ui, 140.0, &all);
@@ -503,7 +503,7 @@ fn menu_style(ui: &mut Ui) {
     v.window_fill = BOX_BG.c();
     v.panel_fill = BOX_BG.c();
     v.window_stroke = Stroke::new(1.0_f32, gy(0x101010));
-    v.menu_corner_radius = egui::CornerRadius::same(0);
+    v.menu_corner_radius = crate::gui::CornerRadius::same(0);
 }
 
 /// The window, when it is open.
@@ -519,7 +519,7 @@ pub fn window(app: &mut App, ctx: &crate::context::Context) {
     }
     let modal = app.midi.win.alert.is_some() || app.midi.win.ask.is_some();
     let mut open = true;
-    Dialog::new("MIDI setting").id(egui::Id::new("midi_setting")).open(&mut open).size([W, H]).on_top().flat(gy(0x000000)).show(ctx, |ui| {
+    Dialog::new("MIDI setting").id(crate::gui::Id::new("midi_setting")).open(&mut open).size([W, H]).on_top().flat(gy(0x000000)).show(ctx, |ui| {
         let (r, _) = ui.allocate_exact_size(vec2(W, H), Sense::hover());
         if modal {
             ui.disable();
@@ -601,7 +601,7 @@ fn add_menu(app: &mut App, ui: &mut Ui, resp: &crate::response::Response) {
     let mut pick: Option<u32> = None;
     let mut at = std::mem::take(&mut app.midi.win.at);
     menu_style(ui);
-    crate::c_list::show(ui, id, resp, egui::AboveOrBelow::Above, crate::c_list::Closes::Elsewhere, |ui| {
+    crate::c_list::show(ui, id, resp, crate::gui::AboveOrBelow::Above, crate::c_list::Closes::Elsewhere, |ui| {
         ui.set_min_width(190.0);
         let mut cats: Vec<&'static str> = vec![];
         for f in reg.of_tab(tab) {
@@ -669,7 +669,7 @@ fn table(app: &mut App, ui: &mut Ui, all: Rect, live: bool) {
         None => {}
     }
     let n = app.midi.win.rows.get(tab).map(|r| r.len()).unwrap_or(0);
-    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(body).id_salt(("midi_table", tab)));
+    let mut child = ui.new_child(crate::gui::UiBuilder::new().max_rect(body).id_salt(("midi_table", tab)));
     child.set_clip_rect(body.intersect(ui.clip_rect()));
     {
         let s = child.style_mut();
@@ -722,13 +722,13 @@ fn table(app: &mut App, ui: &mut Ui, all: Rect, live: bool) {
             }
             let Some(c) = row.typing else { continue };
             let mut t = app.midi.win.edit.as_ref().map(|e| e.2.clone()).unwrap_or_default();
-            let te = TextField::new(&mut t).font(rb(18.0 * 0.895)).text_color(WHITE.c()).frame(false).margin(egui::Margin::symmetric(2, 0)).char_limit(if c == 5 { 120 } else { 4 });
+            let te = TextField::new(&mut t).font(rb(18.0 * 0.895)).text_color(WHITE.c()).frame(false).margin(crate::gui::Margin::symmetric(2, 0)).char_limit(if c == 5 { 120 } else { 4 });
             let er = ui.put(c_midi::cell(at, &ws, c).shrink2(vec2(1.0, 0.0)), te);
             if !er.has_keys() && !er.lost_keys() {
                 er.ask_keys();
             }
-            let enter = ui.seen(|i| i.key_pressed(egui::Key::Enter));
-            let esc = ui.seen(|i| i.key_pressed(egui::Key::Escape));
+            let enter = ui.seen(|i| i.key_pressed(crate::gui::Key::Enter));
+            let esc = ui.seen(|i| i.key_pressed(crate::gui::Key::Escape));
             if esc {
                 actions.push((r, RowAct::EndEdit(None)));
             } else if er.lost_keys() || enter {
@@ -982,7 +982,7 @@ impl App {
     /// PREPDECK_SHOT_VIEW=performance): the MIDI setting window in that state, with a test
     /// controller. PREPDECK_SHOT_PLAYER=miditest (with PREPDECK_BENCH=<frames> to keep the
     /// window up): the scripted pointer run, which prints what each step did.
-    pub fn shot_midi_events(&mut self, frame: u32, raw: &mut egui::RawInput) {
+    pub fn shot_midi_events(&mut self, frame: u32, raw: &mut crate::gui::RawInput) {
         // `PREPDECK_SHOT_PLAYER=midirig`: the rehearsal of the owner's DDJ-S1 rig.
         crate::midi_rig::frame(self, frame);
         // `PREPDECK_SHOT_PLAYER=midiprobe PREPDECK_MIDI_PROBE=<port>`: the read-only
@@ -1011,7 +1011,7 @@ impl App {
                 let _ = std::fs::write(dir.join(format!("{TEST_NAME}.midi.csv")), demo);
             }
         }
-        let click = |raw: &mut egui::RawInput, p: Pos2, down: bool| raw.events.push(egui::Event::PointerButton { pos: p, button: egui::PointerButton::Primary, pressed: down, modifiers: Default::default() });
+        let click = |raw: &mut crate::gui::RawInput, p: Pos2, down: bool| raw.events.push(crate::gui::Event::PointerButton { pos: p, button: crate::gui::PointerButton::Primary, pressed: down, modifiers: Default::default() });
         if !shot.is_empty() {
             if !self.midi.connected() {
                 return;
@@ -1032,7 +1032,7 @@ impl App {
             if shot == "add" {
                 if let Some(p) = self.midi.win.at.get("ADD").copied() {
                     match frame {
-                        100 => raw.events.push(egui::Event::PointerMoved(p)),
+                        100 => raw.events.push(crate::gui::Event::PointerMoved(p)),
                         101 => click(raw, p, true),
                         102 => click(raw, p, false),
                         _ => {}
@@ -1040,7 +1040,7 @@ impl App {
                 }
                 if let Some(p) = self.midi.win.at.get("cat:Loop").copied() {
                     match frame {
-                        106 => raw.events.push(egui::Event::PointerMoved(p)),
+                        106 => raw.events.push(crate::gui::Event::PointerMoved(p)),
                         107 => click(raw, p, true),
                         108 => click(raw, p, false),
                         _ => {}
@@ -1275,7 +1275,7 @@ impl App {
                     return;
                 };
                 match phase {
-                    0 => raw.events.push(egui::Event::PointerMoved(p)),
+                    0 => raw.events.push(crate::gui::Event::PointerMoved(p)),
                     1 => click(raw, p, true),
                     2 => click(raw, p, false),
                     6 => eprintln!("miditest: {name} -> {}", self.midi_state_line()),

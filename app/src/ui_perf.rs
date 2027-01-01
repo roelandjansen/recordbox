@@ -15,7 +15,7 @@ use crate::c_draw::Draw;
 use crate::theme::*;
 use crate::ui_perf_layouts as lay;
 
-use egui::{pos2, vec2, Rect};
+use crate::gui::{pos2, vec2, Rect};
 use crate::ui::Ui;
 #[cfg(test)]
 use egui::{Color32, Pos2, Sense};
@@ -79,7 +79,7 @@ pub fn performance(app: &mut App, ui: &mut Ui) {
         rects[n as usize] = whole;
         // (The GROOVE CIRCUIT panel takes the last rows of the deck's rectangle.)
         let dr = Rect::from_min_max(whole.min, pos2(whole.max.x, whole.max.y - lay::groove_row(app)));
-        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(dr).id_salt(("perfdeck", n)));
+        let mut child = ui.new_child(crate::gui::UiBuilder::new().max_rect(dr).id_salt(("perfdeck", n)));
         child.set_clip_rect(dr.intersect(ui.clip_rect()));
         let is_active = app.px.active == n;
         app.with_deck(n, |app| deck(app, &mut child, dr, n, is_active, stems_row, four));
@@ -227,7 +227,7 @@ pub(crate) fn knob(ui: &mut Ui, c: Pos2, id: impl std::hash::Hash, value: f32, r
 /// once, otherwise the level falls 2 dB per reading.
 pub(crate) fn read_meters(app: &mut App, ui: &Ui) {
     let now = ui.seen(|i| i.time);
-    let key = egui::Id::new("perf_meter_time");
+    let key = crate::gui::Id::new("perf_meter_time");
     let last = ui.ctx().kept(|d| d.get::<f64>(key)).unwrap_or(0.0);
     let dt = (now - last) as f32;
     if dt < 0.036 {

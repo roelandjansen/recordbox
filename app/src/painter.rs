@@ -6,9 +6,9 @@
 use crate::c_controls::{area, Area};
 use crate::c_layers::RawLayer;
 use crate::keep::Keep as _;
-use egui::{Color32, Id, LayerId, Mesh, Rect, TextureId, ViewportId};
+use crate::gui::{Color32, Id, LayerId, Mesh, Rect, TextureId, ViewportId};
 use crate::context::Context;
-use egui::epaint::Vertex;
+use crate::gui::Vertex;
 use std::collections::HashMap;
 use std::ffi::c_void;
 use std::sync::{Arc, Mutex};

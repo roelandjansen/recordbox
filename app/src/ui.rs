@@ -6,7 +6,7 @@
 use crate::c_controls::{area, Area, Point};
 use crate::c_panel::rect;
 use crate::painter::Painter;
-use egui::{pos2, vec2, Align, Direction, Id, LayerId, Layout, Pos2, Rect, Sense, TextWrapMode, UiBuilder, Vec2};
+use crate::gui::{pos2, vec2, Align, Direction, Id, LayerId, Layout, Pos2, Rect, Sense, TextWrapMode, UiBuilder, Vec2};
 use crate::context::Context;
 use crate::response::Response;
 use crate::style::{Spacing, Style, Styled as _, Visuals};
@@ -437,7 +437,7 @@ impl Ui {
 
     /// Something is at `r`, so the next control comes after it.
     pub fn advance_cursor_after_rect(&mut self, r: Rect) -> Id {
-        use egui::emath::GuiRounding as _;
+        use crate::gui::GuiRounding as _;
         let (r, gap) = (area(r.round_ui()), self.gap());
         unsafe { layout_took(&mut self.places, r, r, gap) };
         #[cfg(test)]
@@ -468,7 +468,7 @@ impl Ui {
     }
 
     pub fn allocate_rect(&mut self, r: Rect, sense: Sense) -> Response {
-        use egui::emath::GuiRounding as _;
+        use crate::gui::GuiRounding as _;
         let id = self.advance_cursor_after_rect(r);
         self.interact(r.round_ui(), id, sense)
     }

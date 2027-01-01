@@ -29,7 +29,7 @@ use crate::sampler_lib::*;
 use crate::theme::*;
 use crate::ui_browser::{TREE_FONT};
 use crate::ui_kit as kit;
-use egui::{pos2, vec2, Align2, FontId, Rect, Sense};
+use crate::gui::{pos2, vec2, Align2, FontId, Rect, Sense};
 use crate::ui::Ui;
 
 /// The Sampler tile is shown in PERFORMANCE mode only (rekordbox's Export strip has none).
@@ -110,7 +110,7 @@ pub fn tree(app: &mut App, ui: &mut Ui, _drop: &mut Vec<(Rect, i64)>) {
     app.mixx.lib.ui = map;
 }
 
-fn list_rows(app: &mut App, ui: &mut Ui, parent: i64, depth: usize, map: &mut Vec<(String, Rect)>, released: bool, ptr: Option<egui::Pos2>) {
+fn list_rows(app: &mut App, ui: &mut Ui, parent: i64, depth: usize, map: &mut Vec<(String, Rect)>, released: bool, ptr: Option<crate::gui::Pos2>) {
     for l in sorted_children(app, parent) {
         let folder = l.attribute == ATTR_FOLDER;
         let open = app.mixx.lib.open.contains(&l.id);
@@ -127,7 +127,7 @@ fn list_rows(app: &mut App, ui: &mut Ui, parent: i64, depth: usize, map: &mut Ve
             let done = resp.lost_keys();
             if done {
                 let name = text.trim();
-                if !name.is_empty() && name != l.name && !ui.seen(|i| i.key_pressed(egui::Key::Escape)) {
+                if !name.is_empty() && name != l.name && !ui.seen(|i| i.key_pressed(crate::gui::Key::Escape)) {
                     let _ = rename_list(&app.db.conn, l.id, name);
                     app.smplib_reload();
                 }
@@ -154,7 +154,7 @@ fn list_rows(app: &mut App, ui: &mut Ui, parent: i64, depth: usize, map: &mut Ve
             app.mixx.lib.rename = Some((l.id, l.name.clone()));
         }
         // Tracks dragged from a list and let go on a sampler list are added to it.
-        if !folder && app.drag.is_some() && crate::ui_feel::drop_glow(ui, egui::Id::new(("feel_tgt", r.rect.min.x as i32, r.rect.min.y as i32)), r.rect, ptr.is_some_and(|pp| r.rect.contains(pp)), 2.0) {
+        if !folder && app.drag.is_some() && crate::ui_feel::drop_glow(ui, crate::gui::Id::new(("feel_tgt", r.rect.min.x as i32, r.rect.min.y as i32)), r.rect, ptr.is_some_and(|pp| r.rect.contains(pp)), 2.0) {
             ui.painter().edge(r.rect, 2.0, 1.5, BLUE);
         }
         if !folder && app.drag.is_some() && ptr.is_some_and(|pp| r.rect.contains(pp)) {
@@ -232,7 +232,7 @@ pub fn drag_frame(app: &mut App, ctx: &crate::context::Context) {
         return;
     }
     if let Some(pp) = ctx.mouse() {
-        let lp = crate::painter::Painter::on(ctx, egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("smplib_drag")));
+        let lp = crate::painter::Painter::on(ctx, crate::gui::LayerId::new(crate::gui::Order::Tooltip, crate::gui::Id::new("smplib_drag")));
         let name = if rows.len() == 1 { rows[0].name.clone() } else { format!("{} samples", rows.len()) };
         let r = Rect::from_min_size(pp + vec2(12.0, 6.0), vec2(8.0 + name.chars().count().min(40) as f32 * 6.5, 18.0));
         lp.fill(r, 3.0, gy(0x2A2A2A));
@@ -291,7 +291,7 @@ pub fn list(app: &mut App, ui: &mut Ui, id: i64) {
             ],
         }
     };
-    let all = c_table::Rows { id: egui::Id::new(("smp_rows", id)), columns: &columns, count: rows.len(), sign_column: Some(1), drag: true };
+    let all = c_table::Rows { id: crate::gui::Id::new(("smp_rows", id)), columns: &columns, count: rows.len(), sign_column: Some(1), drag: true };
     c_table::rows(app, ui, place, &all, row, |app, ui, range, controls| {
         for ri in range {
             let Some(resp) = controls.get(ri as u32 + 1) else { continue };
@@ -409,7 +409,7 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
 pub fn windows(app: &mut App, ctx: &crate::context::Context) {
     if let Some(id) = app.mixx.lib.ask_delete {
         let mut answer = None;
-        Dialog::new("Delete Sampler List").id(egui::Id::new("smp_delete")).centered(0.0).show(ctx, |ui| {
+        Dialog::new("Delete Sampler List").id(crate::gui::Id::new("smp_delete")).centered(0.0).show(ctx, |ui| {
             kit::apply_style(ui);
             ui.set_width(360.0);
             kit::message(ui, "Are you sure you want to delete this sampler list?");
@@ -425,7 +425,7 @@ pub fn windows(app: &mut App, ctx: &crate::context::Context) {
     }
     if let Some((list, samples)) = app.mixx.lib.ask_dup.clone() {
         let mut answer = None;
-        Dialog::new("Add To Sampler List").id(egui::Id::new("smp_dup")).centered(0.0).show(ctx, |ui| {
+        Dialog::new("Add To Sampler List").id(crate::gui::Id::new("smp_dup")).centered(0.0).show(ctx, |ui| {
             kit::apply_style(ui);
             ui.set_width(400.0);
             kit::message(ui, "There are duplicates being added to the sampler list.");

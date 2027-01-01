@@ -6,7 +6,7 @@ use crate::app::App;
 use crate::c_controls::Area;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::player_ext::{gain_angle, jump_label, GAIN_RANGE_DB};
-use egui::{Rect};
+use crate::gui::{Rect};
 use crate::response::Response;
 use crate::ui::Ui;
 

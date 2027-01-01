@@ -109,7 +109,7 @@ struct Run {
     sub: u32,
     wait: u32,
     before: String,
-    key: Option<(egui::Key, egui::Modifiers)>,
+    key: Option<(crate::gui::Key, crate::gui::Modifiers)>,
     setup: bool,
     done: bool,
     acted: u32,
@@ -121,8 +121,8 @@ struct Run {
 
 static RUN: parking_lot::Mutex<Option<Run>> = parking_lot::Mutex::new(None);
 
-fn mods_of(sc: &Shortcut) -> egui::Modifiers {
-    egui::Modifiers { alt: sc.alt, ctrl: sc.ctrl, shift: sc.shift, mac_cmd: false, command: sc.ctrl }
+fn mods_of(sc: &Shortcut) -> crate::gui::Modifiers {
+    crate::gui::Modifiers { alt: sc.alt, ctrl: sc.ctrl, shift: sc.shift, mac_cmd: false, command: sc.ctrl }
 }
 
 /// What the commands change, compact: the decks, the mixer, effects, sampler, view.
@@ -210,7 +210,7 @@ impl App {
         format!("{m}")
     }
 
-    pub fn shot_key_events(&mut self, frame: u32, raw: &mut egui::RawInput) {
+    pub fn shot_key_events(&mut self, frame: u32, raw: &mut crate::gui::RawInput) {
         if !std::env::var("PREPDECK_SHOT_PLAYER").map(|v| v.split(',').any(|x| x.trim() == "keytest")).unwrap_or(false) || frame < 80 {
             return;
         }
@@ -264,13 +264,13 @@ impl App {
                     }
                     run.before = state(self);
                     let p = title_point(self);
-                    raw.events.push(egui::Event::PointerMoved(p));
+                    raw.events.push(crate::gui::Event::PointerMoved(p));
                     run.title_click = 1;
                 }
                 1 => {
                     let p = title_point(self);
-                    raw.events.push(egui::Event::PointerButton { pos: p, button: egui::PointerButton::Primary, pressed: true, modifiers: Default::default() });
-                    raw.events.push(egui::Event::PointerButton { pos: p, button: egui::PointerButton::Primary, pressed: false, modifiers: Default::default() });
+                    raw.events.push(crate::gui::Event::PointerButton { pos: p, button: crate::gui::PointerButton::Primary, pressed: true, modifiers: Default::default() });
+                    raw.events.push(crate::gui::Event::PointerButton { pos: p, button: crate::gui::PointerButton::Primary, pressed: false, modifiers: Default::default() });
                     run.title_click = 2;
                     run.wait = 20;
                 }
@@ -330,9 +330,9 @@ impl App {
                     return;
                 }
                 if (20..=22).contains(&id) {
-                    let key = [egui::Key::ArrowRight, egui::Key::ArrowLeft, egui::Key::ArrowDown][(id - 20) as usize];
+                    let key = [crate::gui::Key::ArrowRight, crate::gui::Key::ArrowLeft, crate::gui::Key::ArrowDown][(id - 20) as usize];
                     run.before = state(self);
-                    raw.events.push(egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() });
+                    raw.events.push(crate::gui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() });
                     run.key = Some((key, Default::default()));
                     run.acted += 1;
                     eprintln!("keytest: {what}: key pressed");
@@ -468,7 +468,7 @@ impl App {
                 run.before = state(self);
                 let mods = mods_of(&sc);
                 raw.modifiers = mods;
-                raw.events.push(egui::Event::Key { key: sc.key, physical_key: None, pressed: true, repeat: false, modifiers: mods });
+                raw.events.push(crate::gui::Event::Key { key: sc.key, physical_key: None, pressed: true, repeat: false, modifiers: mods });
                 run.key = Some((sc.key, mods));
                 run.acted += 1;
                 eprintln!("keytest: {what} [{}]: key \"{}\" pressed", crate::ui_prefs_keys::stored_to_juce(&sc.name()), k);
@@ -477,7 +477,7 @@ impl App {
             1 => {
                 if let Some((key, mods)) = run.key {
                     raw.modifiers = mods;
-                    raw.events.push(egui::Event::Key { key, physical_key: None, pressed: false, repeat: false, modifiers: mods });
+                    raw.events.push(crate::gui::Event::Key { key, physical_key: None, pressed: false, repeat: false, modifiers: mods });
                 }
                 raw.modifiers = Default::default();
                 run.sub = 2;
@@ -503,7 +503,7 @@ impl App {
                 eprintln!("keytest:     held -> {}", changes(&run.before, &mid));
                 run.before = mid;
                 if let Some((key, mods)) = run.key {
-                    raw.events.push(egui::Event::Key { key, physical_key: None, pressed: false, repeat: false, modifiers: mods });
+                    raw.events.push(crate::gui::Event::Key { key, physical_key: None, pressed: false, repeat: false, modifiers: mods });
                 }
                 raw.modifiers = Default::default();
                 eprintln!("keytest:     released");
@@ -581,7 +581,7 @@ pub fn mode_mapping(app: &mut App, mode: u8) {
 }
 
 /// A point in deck 2's title area.
-fn title_point(a: &App) -> egui::Pos2 {
+fn title_point(a: &App) -> crate::gui::Pos2 {
     // (The deck's rectangle as the last frame drew it.)
-    a.px.sampler.deck_rects[1].min + egui::vec2(150.0, 12.0)
+    a.px.sampler.deck_rects[1].min + crate::gui::vec2(150.0, 12.0)
 }

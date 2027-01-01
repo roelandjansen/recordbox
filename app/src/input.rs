@@ -4,7 +4,7 @@
 use crate::wake::Again as _;
 use crate::c_controls::Point;
 use crate::keep::Keep as _;
-use egui::{pos2, vec2, Event, EventFilter, Id, Key, Modifiers, MouseWheelUnit, PointerButton, Pos2, Rect, Vec2, ViewportId};
+use crate::gui::{pos2, vec2, Event, EventFilter, Id, Key, Modifiers, MouseWheelUnit, PointerButton, Pos2, Rect, Vec2, ViewportId};
 use crate::context::Context;
 use crate::ui::Ui;
 use std::collections::HashMap;

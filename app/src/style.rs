@@ -2,7 +2,7 @@
 //! the same. The values at the start, and the names, are those of egui 0.31; src/theme.rs puts the app's in their place.
 
 use crate::keep::Keep as _;
-use egui::{vec2, Color32, CornerRadius, FontFamily, FontId, Id, Margin, Stroke, TextWrapMode, Vec2};
+use crate::gui::{vec2, Color32, CornerRadius, FontFamily, FontId, Id, Margin, Stroke, TextWrapMode, Vec2};
 use crate::context::Context;
 use std::sync::Arc;
 
@@ -146,7 +146,7 @@ impl Visuals {
     }
 
     pub fn weak_text_color(&self) -> Color32 {
-        egui::ecolor::tint_color_towards(self.text_color(), self.fade_out_to_color())
+        crate::gui::tint_color_towards(self.text_color(), self.fade_out_to_color())
     }
 
     /// What cannot be used is mixed with this.

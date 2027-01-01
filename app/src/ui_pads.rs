@@ -25,7 +25,7 @@ use crate::c_menu::Items;
 use crate::app::*;
 use crate::pads::*;
 use crate::theme::*;
-use egui::{pos2, vec2, Rect};
+use crate::gui::{pos2, vec2, Rect};
 use crate::ui::Ui;
 
 /// How wide the place of the scroll bar is.
@@ -158,7 +158,7 @@ fn pull_down_at(app: &mut App, ui: &mut Ui, g: Geom, n: u8) {
     if resp.clicked() {
         crate::c_list::toggle(ui.ctx(), pid);
     }
-    let side = if up { egui::AboveOrBelow::Above } else { egui::AboveOrBelow::Below };
+    let side = if up { crate::gui::AboveOrBelow::Above } else { crate::gui::AboveOrBelow::Below };
     crate::c_list::show(ui, pid, &resp, side, crate::c_list::Closes::Elsewhere, |ui| {
         ui.set_min_width(160.0);
         let mut pick = None;

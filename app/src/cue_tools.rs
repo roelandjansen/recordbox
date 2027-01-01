@@ -245,7 +245,7 @@ impl App {
 pub fn windows(app: &mut App, ctx: &crate::context::Context) {
     if let Some(sel) = app.cue_tools.sort_ask.clone() {
         let mut answer = None;
-        Dialog::new("Sort Hot Cues by time").id(egui::Id::new("sort_hot_ask")).centered(0.0).show(ctx, |ui| {
+        Dialog::new("Sort Hot Cues by time").id(crate::gui::Id::new("sort_hot_ask")).centered(0.0).show(ctx, |ui| {
             kit::apply_style(ui);
             ui.set_width(400.0);
             kit::message(ui, "Sorting the Hot Cues cannot be undone. Are you sure you want to continue?");
@@ -260,7 +260,7 @@ pub fn windows(app: &mut App, ctx: &crate::context::Context) {
     }
     if let Some((title, text)) = app.cue_tools.message.clone() {
         let mut close = false;
-        Dialog::new(title).id(egui::Id::new("cue_tools_msg")).centered(0.0).show(ctx, |ui| {
+        Dialog::new(title).id(crate::gui::Id::new("cue_tools_msg")).centered(0.0).show(ctx, |ui| {
             kit::apply_style(ui);
             ui.set_width(420.0);
             kit::message(ui, &text);

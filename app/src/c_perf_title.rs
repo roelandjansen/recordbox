@@ -6,7 +6,7 @@ use crate::c_controls::Area;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::c_title::{RawText, RawTitle, Title};
 use crate::ui_perf_layouts::Dk;
-use egui::{Rect};
+use crate::gui::{Rect};
 use crate::ui::Ui;
 
 // The controls.

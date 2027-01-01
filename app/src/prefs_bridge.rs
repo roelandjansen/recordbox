@@ -41,7 +41,7 @@ pub struct WiringState {
     last_frame: Option<std::time::Instant>,
     /// A track row held for a second: where to open its menu (as a right-click, next frame),
     /// and the press that already opened one.
-    pub long_press: Option<egui::Pos2>,
+    pub long_press: Option<crate::gui::Pos2>,
     pub long_press_done: Option<f64>,
 }
 

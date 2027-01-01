@@ -159,6 +159,7 @@ scrolling are the ones we would miss.
    The nineteenth is what a control tells about clicks, dragging and the keyboard: `app/src/response.rs`, filled in from `c/ui/react.c`. The `Response` in there takes the place of the one of egui. The edge of a field or a list that has the keyboard is a little larger again; since the focus is kept in C, egui did not know of it.
    The twentieth is how things look where nothing else is said: the fonts, colours and distances in `app/src/style.rs`. They begin with the values of egui, and `theme.rs` puts those of the app in their place. Each `Ui` has such a style, so a part of a window can have one of its own.
    The twenty-first is what makes the pictures: `app/src/context.rs`. Its `Context` takes the place of the one of egui. It knows which window a picture is made of, makes one twice when a size was not known, and tells the parts above when one begins and ends. The second windows (Preferences and Split Screen) are opened by `app/src/windows.rs` itself. egui does not run any more: what is left of it in the program are its types, such as `Rect`, `Id` and `Event`.
+   The twenty-second is that the program names egui in one file only, `app/src/gui.rs`, which hands on the types that are left: places and sizes, colours, names of controls, keys and events. They are replaced there by our own, in parts.
 
 As with the library, each step can be merged on its own, and we can stop after any of them.
 

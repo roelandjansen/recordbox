@@ -20,7 +20,7 @@ use crate::export::settings::{SettingFile, DEV_OVERVIEW_TYPE, DEV_WAVEFORM_COLOR
 use crate::prefs_ext::{ACTIONS, ACTION_CATEGORIES};
 use crate::theme::*;
 use crate::ui_kit::{self as kit, btn, card, inter, note, radio, separator, sub, toggle};
-use egui::{pos2, vec2, Rect};
+use crate::gui::{pos2, vec2, Rect};
 use crate::context::Context;
 use crate::ui::Ui;
 
@@ -291,7 +291,7 @@ fn toggle_if(app: &mut App, ui: &mut Ui, wired: bool, pick: fn(&mut Prefs) -> &m
 
 /// Width and height of the window's content (the original's 800 x 828 window less its
 /// 28 pt title bar).
-const WIN: egui::Vec2 = vec2(800.0, 800.0);
+const WIN: crate::gui::Vec2 = vec2(800.0, 800.0);
 
 pub fn prefs_window(app: &mut App, ctx: &Context) {
     if !app.dialogs.prefs_open {
@@ -303,7 +303,7 @@ pub fn prefs_window(app: &mut App, ctx: &Context) {
         prefs_embedded(app, ctx);
         return;
     }
-    let vid = egui::ViewportId::from_hash_of("recordbox_preferences");
+    let vid = crate::gui::ViewportId::from_hash_of("recordbox_preferences");
     let about = crate::windows::About { title: "Preferences", size: WIN, min: vec2(WIN.x, 520.0), max: Some(vec2(WIN.x, 4000.0)) };
     let shown = crate::windows::second(ctx, vid, &about, |vctx| {
         crate::c_main_view::whole(vctx, |ui| {
@@ -325,11 +325,11 @@ fn prefs_embedded(app: &mut App, ctx: &Context) {
     // Screenshots: the window's content alone at the top left of the picture, at the
     // original's size, so it can be laid over the reference.
     if app.screenshot.is_some() {
-        crate::c_layers::Layer::new(egui::Id::new("prefs_flat"), egui::Order::Foreground, egui::UiKind::GenericArea).show(ctx, |ui| {
+        crate::c_layers::Layer::new(crate::gui::Id::new("prefs_flat"), crate::gui::Order::Foreground, crate::gui::UiKind::GenericArea).show(ctx, |ui| {
             let r = Rect::from_min_size(pos2(0.0, 0.0), WIN);
             ui.set_min_size(WIN);
             ui.painter().fill(r, 0.0, BG);
-            ui.scope_builder(egui::UiBuilder::new().max_rect(r), |ui| prefs_body(app, ui, WIN.y));
+            ui.scope_builder(crate::gui::UiBuilder::new().max_rect(r), |ui| prefs_body(app, ui, WIN.y));
         });
         return;
     }
@@ -389,7 +389,7 @@ fn prefs_body(app: &mut App, ui: &mut Ui, height: f32) {
     kit::apply_style(ui);
     ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
     let o = ui.cursor().min;
-    let (full, _) = ui.allocate_exact_size(vec2(WIN.x, height), egui::Sense::hover());
+    let (full, _) = ui.allocate_exact_size(vec2(WIN.x, height), crate::gui::Sense::hover());
     let at = |x: f32, y: f32| pos2(o.x + x, o.y + y);
     let mode = prefs_mode(app);
     let cats = rb::categories(mode);
@@ -401,7 +401,7 @@ fn prefs_body(app: &mut App, ui: &mut Ui, height: f32) {
     let searching = !app.dialogs.ext.prefs_search.trim().is_empty();
     let tabs = tabs_of(page, mode);
     let key = format!("prefs_subtab_{page}");
-    let mut sub_tab: usize = ui.ctx().kept(|d| *d.get_or(egui::Id::new(&key), || 0usize)).min(tabs.len() - 1);
+    let mut sub_tab: usize = ui.ctx().kept(|d| *d.get_or(crate::gui::Id::new(&key), || 0usize)).min(tabs.len() - 1);
     if rb::tab_out_of_scope(page, tabs[sub_tab]).is_some() {
         sub_tab = tabs.iter().position(|t| rb::tab_out_of_scope(page, t).is_none()).unwrap_or(0);
     }
@@ -427,7 +427,7 @@ fn prefs_body(app: &mut App, ui: &mut Ui, height: f32) {
         _ => {}
     }
     let searching = searching && !app.dialogs.ext.prefs_search.trim().is_empty();
-    ui.ctx().kept(|d| d.set(egui::Id::new(&key), sub_tab));
+    ui.ctx().kept(|d| d.set(crate::gui::Id::new(&key), sub_tab));
     app.prefs.rb.last_page[mode.index()] = (page, sub_tab as u8);
     crate::ui_prefs_item::begin_frame();
     let before = format!("{:?}", app.prefs);
@@ -435,7 +435,7 @@ fn prefs_body(app: &mut App, ui: &mut Ui, height: f32) {
     // "Reset to defaults" in the original: its cards run to 4 pt above the bottom edge.
     let no_reset = page == rb::DJ_SYSTEM && tabs[sub_tab] == "General" && !searching;
     let area = Rect::from_min_max(at(164.0, 38.0), at(WIN.x, height - if no_reset { 4.0 } else { 40.0 }));
-    let mut content = ui.new_child(egui::UiBuilder::new().max_rect(area).layout(egui::Layout::top_down(egui::Align::Min)));
+    let mut content = ui.new_child(crate::gui::UiBuilder::new().max_rect(area).layout(crate::gui::Layout::top_down(crate::gui::Align::Min)));
     let mut scroll = crate::c_area::ScrollArea::vertical().id_salt(("prefs_scroll", page, sub_tab, searching)).max_height(area.height()).auto_shrink([false, false]);
     if let Some(y) = shot_scroll().filter(|_| app.screenshot.is_some()) {
         scroll = scroll.scroll_to(y);
@@ -473,13 +473,13 @@ fn prefs_body(app: &mut App, ui: &mut Ui, height: f32) {
             }
         }
     });
-    crate::ui_feel::page_veil(ui, egui::Id::new("prefs_page_veil"), (page as u64) << 16 | (sub_tab as u64) << 1 | searching as u64, area, BG.c());
+    crate::ui_feel::page_veil(ui, crate::gui::Id::new("prefs_page_veil"), (page as u64) << 16 | (sub_tab as u64) << 1 | searching as u64, area, BG.c());
     if format!("{:?}", app.prefs) != before {
         app.save_prefs();
     }
     let foot = Rect::from_min_max(at(164.5, height - 35.75), at(WIN.x - 8.0, height - 4.75));
     if !no_reset || app.dialogs.ext.reset_ask.is_some() {
-        let mut foot_ui = ui.new_child(egui::UiBuilder::new().max_rect(foot).layout(egui::Layout::left_to_right(egui::Align::Center)));
+        let mut foot_ui = ui.new_child(crate::gui::UiBuilder::new().max_rect(foot).layout(crate::gui::Layout::left_to_right(crate::gui::Align::Center)));
         reset_row(app, &mut foot_ui);
     }
 }
@@ -497,7 +497,7 @@ fn search_results(app: &mut App, ui: &mut Ui) {
                 ui.horizontal(|ui| {
                     if ui.add(btn(name.as_str()).min_size(vec2(300.0, 22.0))).clicked() {
                         app.dialogs.prefs_tab = page;
-                        ui.ctx().kept(|d| d.set(egui::Id::new(format!("prefs_subtab_{page}")), tab));
+                        ui.ctx().kept(|d| d.set(crate::gui::Id::new(format!("prefs_subtab_{page}")), tab));
                         app.dialogs.ext.prefs_search.clear();
                     }
                     ui.put_text(kit::text(place, 12.0).color(DIM));
@@ -600,15 +600,15 @@ struct AudioInfo {
     state: Option<Option<Vec<String>>>,
     devices: Vec<String>,
     caps: Option<crate::prefs_ext::AudioCaps>,
-    list_id: egui::Id,
-    caps_id: egui::Id,
+    list_id: crate::gui::Id,
+    caps_id: crate::gui::Id,
 }
 
 type DevSlot = std::sync::Arc<parking_lot::Mutex<Option<Option<Vec<String>>>>>;
 type CapSlot = std::sync::Arc<parking_lot::Mutex<Option<Option<crate::prefs_ext::AudioCaps>>>>;
 
 fn audio_info(app: &App, ui: &Ui) -> AudioInfo {
-    let list_id = egui::Id::new("audio_devices");
+    let list_id = crate::gui::Id::new("audio_devices");
     let slot: DevSlot = match ui.ctx().kept(|d| d.get::<DevSlot>(list_id)) {
         Some(s) => s,
         None => {
@@ -629,7 +629,7 @@ fn audio_info(app: &App, ui: &Ui) -> AudioInfo {
         _ => vec![],
     };
     let current = app.prefs.audio_device.clone();
-    let caps_id = egui::Id::new(("audio_caps", current.clone()));
+    let caps_id = crate::gui::Id::new(("audio_caps", current.clone()));
     let cap_slot: CapSlot = match ui.ctx().kept(|d| d.get::<CapSlot>(caps_id)) {
         Some(s) => s,
         None => {
@@ -750,13 +750,13 @@ fn page_audio(app: &mut App, ui: &mut Ui, tab: usize) {
         ui.add_space(1.0);
         kit::row_at(ui, kit::Kind::Ctl, 16.0, 57.5, |ui| {
             let r = ui.max_rect();
-            kit::paint_text(ui, pos2(r.min.x, r.center().y), egui::Align2::LEFT_CENTER, &label, inter(14.0), WHITE.c(), 0.1);
+            kit::paint_text(ui, pos2(r.min.x, r.center().y), crate::gui::Align2::LEFT_CENTER, &label, inter(14.0), WHITE.c(), 0.1);
         });
         ui.add_space(5.0);
         let mut t = if b == 0 { 0.0 } else { crate::prefs_ext::buffer_to_slider(b) };
         let resp = ui.add_enabled_ui(caps.is_some(), |ui| kit::slider(ui, &mut t)).inner;
         // The stream is reopened when the handle is let go, not at every step on the way.
-        let drag_id = egui::Id::new("audio_buffer_drag");
+        let drag_id = crate::gui::Id::new("audio_buffer_drag");
         let mut pending: Option<u32> = ui.ctx().kept(|d| d.get(drag_id)).flatten();
         if resp.changed() {
             pending = Some(crate::prefs_ext::slider_to_buffer(t, range));
@@ -1009,7 +1009,7 @@ fn dual_list(app: &mut App, ui: &mut Ui, is_cat: bool) {
     let mut b = app.prefs.usb_browse.normalized();
     let active: Vec<u16> = if is_cat { b.categories.clone() } else { b.sorts.clone() };
     let mut next = active.clone();
-    let sel_id = egui::Id::new(("dual_list_sel", is_cat));
+    let sel_id = crate::gui::Id::new(("dual_list_sel", is_cat));
     let mut sel: (Option<u16>, Option<u16>) = ui.ctx().kept(|d| d.get(sel_id)).unwrap_or((None, None));
     let mut inactive: Vec<(u16, &str)> = all.iter().copied().filter(|(id, _)| !active.contains(id)).collect();
     inactive.sort_by_key(|x| x.1.to_uppercase());
@@ -1020,7 +1020,7 @@ fn dual_list(app: &mut App, ui: &mut Ui, is_cat: bool) {
     let can_remove = sel.1.is_some_and(|id| !fixed.contains(&id));
     let can_down = pos.is_some_and(|i| i + 1 < active.len() && movable(i) && movable(i + 1));
     let can_up = pos.is_some_and(|i| i > 0 && movable(i) && movable(i - 1));
-    let (card, _) = ui.allocate_exact_size(vec2(ui.available_width().min(kit::CARD_W), crate::c_prefs::ORDER.y), egui::Sense::hover());
+    let (card, _) = ui.allocate_exact_size(vec2(ui.available_width().min(kit::CARD_W), crate::c_prefs::ORDER.y), crate::gui::Sense::hover());
     let card = Rect::from_min_size(card.min, crate::c_prefs::ORDER);
     let done = crate::c_prefs::order(ui, card, is_cat, [sel.0.is_some(), can_remove, can_down, can_up]);
 
@@ -1029,11 +1029,11 @@ fn dual_list(app: &mut App, ui: &mut Ui, is_cat: bool) {
         active.iter().map(|id| Name { name: column_name(*id).unwrap_or("?").to_uppercase(), chosen: sel.1 == Some(*id), fixed: fixed.contains(id) }).collect(),
     ];
     for (n, r) in crate::c_prefs::order_lists(card).into_iter().enumerate() {
-        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(r).layout(egui::Layout::top_down(egui::Align::Min)));
+        let mut child = ui.new_child(crate::gui::UiBuilder::new().max_rect(r).layout(crate::gui::Layout::top_down(crate::gui::Align::Min)));
         crate::c_area::ScrollArea::vertical().id_salt((["dl_in", "dl_ac"][n], is_cat)).max_height(r.height()).auto_shrink([false, false]).show(&mut child, |ui| {
             ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
             ui.add_space(1.0);
-            let (r, _) = crate::c_react::space(ui, vec2(ui.available_width(), crate::c_prefs::NAME_HEIGHT * lists[n].len() as f32), egui::Sense::hover());
+            let (r, _) = crate::c_react::space(ui, vec2(ui.available_width(), crate::c_prefs::NAME_HEIGHT * lists[n].len() as f32), crate::gui::Sense::hover());
             if let Some(i) = crate::c_prefs::names(ui, r, &lists[n]) {
                 sel = if n == 0 { (Some(inactive[i].0), None) } else { (None, Some(active[i])) };
             }
