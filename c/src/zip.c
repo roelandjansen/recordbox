@@ -30,8 +30,10 @@
 #define FIND_END64_SIZE 20
 
 #define FIELD64 1					// the number of the field with 64-bit numbers
+#define FIELD_NAME 0x7075			// of the one with the name in UTF-8
 #define UTF8_NAME 0x0800
 #define ENCRYPTED 0x0001
+#define UNIX 3						// made by: then there is a file mode
 #define VERSION64 45				// of the format, that is needed to read it
 
 void zip_sum_start(struct zip_sum *s)
@@ -403,6 +405,25 @@ static bool read_field64(const uint8_t *p, size_t len, struct zip_entry *e)
 	return true;
 }
 
+// Programs that write a name in the letters of their own system can have it in UTF-8 in a field beside it. It counts
+// when it was made for the name that is there.
+static void read_name_field(const struct zip *z, const uint8_t *p, size_t len, struct zip_entry *e)
+{
+	while (len >= 4) {
+		const size_t size = (size_t)number(p + 2, 2);
+
+		if (size > len - 4)
+			return;
+		if (number(p, 2) == FIELD_NAME && size > 5 && p[4] == 1 && number(p + 5, 4) == zip_sum_add(&z->sum, 0, (const uint8_t *)e->name.s, e->name.len)) {
+			e->name = (struct text){ (const char *)p + 9, size - 5 };
+			e->utf8 = true;
+			return;
+		}
+		p += 4 + size;
+		len -= 4 + size;
+	}
+}
+
 static bool read_list(struct zip *z, uint64_t count, uint64_t shift)
 {
 	const uint8_t *p = z->directory.data;
@@ -417,6 +438,8 @@ static bool read_list(struct zip *z, uint64_t count, uint64_t shift)
 		if (left < LIST_HEAD_SIZE || number(p, 4) != LIST_HEAD)
 			return false;
 		e.encrypted = number(p + 8, 2) & ENCRYPTED;
+		e.utf8 = number(p + 8, 2) & UTF8_NAME;
+		e.link = p[5] == UNIX && (number(p + 40, 2) & 0xf000) == 0xa000;
 		e.method = (uint16_t)number(p + 10, 2);
 		e.crc = (uint32_t)number(p + 16, 4);
 		e.packed = number(p + 20, 4);
@@ -428,6 +451,7 @@ static bool read_list(struct zip *z, uint64_t count, uint64_t shift)
 		e.name = (struct text){ (const char *)p + LIST_HEAD_SIZE, name };
 		if (all > left || !read_field64(p + LIST_HEAD_SIZE + name, field, &e) || e.at > z->len - shift)
 			return false;
+		read_name_field(z, p + LIST_HEAD_SIZE + name, field, &e);
 		e.at += shift;
 		buf_add(&z->list, &e, sizeof(e));
 		p += all;
@@ -463,10 +487,43 @@ void zip_close(struct zip *z)
 	*z = (struct zip){ .fd = -1 };
 }
 
+// The characters 0x80 to 0xff of names without a mark for UTF-8: code page 437.
+static const uint16_t old_letters[128] = {
+	0x00c7, 0x00fc, 0x00e9, 0x00e2, 0x00e4, 0x00e0, 0x00e5, 0x00e7, 0x00ea, 0x00eb, 0x00e8, 0x00ef, 0x00ee, 0x00ec, 0x00c4, 0x00c5,
+	0x00c9, 0x00e6, 0x00c6, 0x00f4, 0x00f6, 0x00f2, 0x00fb, 0x00f9, 0x00ff, 0x00d6, 0x00dc, 0x00a2, 0x00a3, 0x00a5, 0x20a7, 0x0192,
+	0x00e1, 0x00ed, 0x00f3, 0x00fa, 0x00f1, 0x00d1, 0x00aa, 0x00ba, 0x00bf, 0x2310, 0x00ac, 0x00bd, 0x00bc, 0x00a1, 0x00ab, 0x00bb,
+	0x2591, 0x2592, 0x2593, 0x2502, 0x2524, 0x2561, 0x2562, 0x2556, 0x2555, 0x2563, 0x2551, 0x2557, 0x255d, 0x255c, 0x255b, 0x2510,
+	0x2514, 0x2534, 0x252c, 0x251c, 0x2500, 0x253c, 0x255e, 0x255f, 0x255a, 0x2554, 0x2569, 0x2566, 0x2560, 0x2550, 0x256c, 0x2567,
+	0x2568, 0x2564, 0x2565, 0x2559, 0x2558, 0x2552, 0x2553, 0x256b, 0x256a, 0x2518, 0x250c, 0x2588, 0x2584, 0x258c, 0x2590, 0x2580,
+	0x03b1, 0x00df, 0x0393, 0x03c0, 0x03a3, 0x03c3, 0x00b5, 0x03c4, 0x03a6, 0x0398, 0x03a9, 0x03b4, 0x221e, 0x03c6, 0x03b5, 0x2229,
+	0x2261, 0x00b1, 0x2265, 0x2264, 0x2320, 0x2321, 0x00f7, 0x2248, 0x00b0, 0x2219, 0x00b7, 0x221a, 0x207f, 0x00b2, 0x25a0, 0x00a0,
+};
+
+static bool is_old_name(struct text old, struct text name)
+{
+	size_t at = 0;
+
+	for (size_t i = 0; i < old.len; i++) {
+		const uint8_t c = (uint8_t)old.s[i];
+		uint32_t cp;
+		size_t bad;
+		const size_t n = utf8_decode((const uint8_t *)name.s + at, name.len - at, &cp, &bad);
+
+		if (!n || cp != (c < 0x80 ? c : old_letters[c - 0x80]))
+			return false;
+		at += n;
+	}
+	return at == name.len;
+}
+
 const struct zip_entry *zip_find(const struct zip *z, struct text name)
 {
 	for (size_t i = z->count; i-- > 0;) {
 		if (text_equal(z->entries[i].name, name))
+			return &z->entries[i];
+	}
+	for (size_t i = z->count; i-- > 0;) {
+		if (!z->entries[i].utf8 && is_old_name(z->entries[i].name, name))
 			return &z->entries[i];
 	}
 	return NULL;

@@ -62,13 +62,15 @@ void zip_close_writer(struct zip_writer *z);
 //
 
 struct zip_entry {
-	struct text name;			// its bytes, whatever their encoding
+	struct text name;			// its bytes; zip_find() knows their encoding
 	uint64_t size;
 	uint64_t packed;			// size in the file
 	uint64_t at;				// of its head
 	uint32_t crc;
 	uint16_t method;			// 0: as it is, 8: deflate
 	bool encrypted;
+	bool link;					// a symbolic link; what is in it is the path
+	bool utf8;					// the name is known to be UTF-8
 };
 
 struct zip {
@@ -85,7 +87,7 @@ struct zip {
 bool zip_open(struct zip *z, const char *path);
 void zip_close(struct zip *z);
 
-// The last one with this name; NULL when there is none.
+// The last one with this name (UTF-8); NULL when there is none.
 const struct zip_entry *zip_find(const struct zip *z, struct text name);
 
 enum zip_result {

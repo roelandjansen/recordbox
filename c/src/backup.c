@@ -67,52 +67,9 @@ static struct text of(const struct buf *b)
 	return (struct text){ (const char *)b->data, b->len };
 }
 
-// A path of up to three parts, which ends with a 0 that is not in its length.
-static bool make_path(struct buf *out, struct text a, const char *b, struct text c)
-{
-	out->len = 0;
-	add_text(out, a);
-	add(out, b);
-	add_text(out, c);
-	buf_add_u8(out, 0);
-	if (out->failed) {
-		errno = ENOMEM;
-		return false;
-	}
-	out->len--;
-	return true;
-}
-
 static const char *path_of(const struct buf *b)
 {
 	return (const char *)b->data;
-}
-
-static bool is_there(const char *path)
-{
-	struct stat s;
-
-	return lstat(path, &s) == 0;
-}
-
-// Makes the folders of a path that are not there; with `last` also what is behind the last "/".
-static bool make_folders(struct buf *path, bool last)
-{
-	char *const s = (char *)path->data;
-
-	for (size_t i = 1; i <= path->len; i++) {
-		const char was = s[i];
-
-		if (was != '/' && !(was == 0 && last))
-			continue;
-		s[i] = 0;
-		if (mkdir(s, 0777) != 0 && errno != EEXIST) {
-			s[i] = was;
-			return false;
-		}
-		s[i] = was;
-	}
-	return true;
 }
 
 static void remove_file(const struct buf *path)
@@ -290,7 +247,7 @@ static bool open_backup(struct text archive, struct zip *z, struct backup_conten
 	bool done;
 
 	*z = (struct zip){ .fd = -1 };
-	if (!make_path(&path, archive, "", TEXT(""))) {
+	if (!files_path(&path, archive, TEXT(""), TEXT(""))) {
 		done = say(error, "out of memory");
 	} else {
 		errno = 0;
@@ -470,12 +427,12 @@ static bool find_files(struct maker *m)
 	uint64_t size;
 
 	file_size(path_of(&m->snapshot), &m->w.total);
-	if (!make_path(&m->path, m->w.r->pictures, "", TEXT("")))
+	if (!files_path(&m->path, m->w.r->pictures, TEXT(""), TEXT("")))
 		return no_memory(&m->w);
 	d = opendir(path_of(&m->path));
 	if (d) {
 		for (const struct dirent *e; (e = readdir(d));) {
-			if (!make_path(&m->path, m->w.r->pictures, "/", (struct text){ e->d_name, strlen(e->d_name) }))
+			if (!files_path(&m->path, m->w.r->pictures, TEXT("/"), (struct text){ e->d_name, strlen(e->d_name) }))
 				break;
 			if (!is_utf8(e->d_name) || !file_size(path_of(&m->path), &size))
 				continue;
@@ -498,7 +455,7 @@ static bool add_pictures(struct maker *m)
 		const struct text name = { s, strlen(s) };
 		enum added r;
 
-		if (!make_path(&m->path, m->w.r->pictures, "/", name) || !make_path(&m->name, TEXT("artwork/"), "", name))
+		if (!files_path(&m->path, m->w.r->pictures, TEXT("/"), name) || !files_path(&m->name, TEXT("artwork/"), TEXT(""), name))
 			return no_memory(&m->w);
 		if (!now(&m->w, TEXT("Analysis and image files")))
 			return false;
@@ -538,7 +495,7 @@ static bool add_music(struct maker *m)
 		if (!name.len)
 			name = TEXT("track");
 		snprintf(folder, sizeof(folder), "music/%llu/", (unsigned long long)number);
-		if (!make_path(&m->name, TEXT(""), folder, name))
+		if (!files_path(&m->name, (struct text){ folder, strlen(folder) }, name, TEXT("")))
 			return no_memory(&m->w);
 		if (!now(&m->w, name))
 			return false;
@@ -610,7 +567,7 @@ static bool make_backup(struct maker *m, uint64_t *size)
 	bool done;
 
 	m->part = malloc(PART);
-	if (!m->part || !make_path(&m->partial, m->w.r->archive, PARTIAL, TEXT("")) || !make_path(&m->snapshot, m->w.r->archive, SNAPSHOT, TEXT("")))
+	if (!m->part || !files_path(&m->partial, m->w.r->archive, TEXT(PARTIAL), TEXT("")) || !files_path(&m->snapshot, m->w.r->archive, TEXT(SNAPSHOT), TEXT("")))
 		return no_memory(&m->w);
 	m->w.total = 1;
 	done = now(&m->w, TEXT("Preparing backup...")) && take_library(m, &prefs) && report(&m->w);
@@ -630,7 +587,7 @@ static bool make_backup(struct maker *m, uint64_t *size)
 		return zip_failed(m);
 	*size = 0;
 	file_size(path_of(&m->partial), size);
-	if (!make_path(&m->path, m->w.r->archive, "", TEXT("")))
+	if (!files_path(&m->path, m->w.r->archive, TEXT(""), TEXT("")))
 		return no_memory(&m->w);
 	if (rename(path_of(&m->partial), path_of(&m->path)) != 0)
 		return say_why(m->w.error, "could not make", path_of(&m->path));
@@ -688,21 +645,6 @@ static bool take_part(void *context, const uint8_t *data, size_t len)
 	return moved_on(t->w, len);
 }
 
-// Gives a file its name, when nothing has that yet.
-static bool publish(const char *from, const char *to)
-{
-	if (renameat2(AT_FDCWD, from, AT_FDCWD, to, RENAME_NOREPLACE) == 0)
-		return true;
-	// Not every filesystem can do this.
-	if (errno != EINVAL && errno != ENOSYS)
-		return false;
-	if (is_there(to)) {
-		errno = EEXIST;
-		return false;
-	}
-	return rename(from, to) == 0;
-}
-
 // Unpacks one file to a place where there is none. Nothing is left when it fails.
 static bool unpack_file(struct work *w, const struct zip *z, const struct zip_entry *e, struct buf *path, struct buf *error)
 {
@@ -711,11 +653,11 @@ static bool unpack_file(struct work *w, const struct zip *z, const struct zip_en
 	enum zip_result r;
 	bool done;
 
-	if (!make_path(&partial, of(path), PARTIAL, TEXT(""))) {
+	if (!files_path(&partial, of(path), TEXT(PARTIAL), TEXT(""))) {
 		buf_free(&partial);
 		return say(error, "out of memory");
 	}
-	if (!make_folders(path, false)) {
+	if (!files_make_folders((char *)path->data, false)) {
 		buf_free(&partial);
 		return say_why(error, "could not make the folder of", path_of(path));
 	}
@@ -739,7 +681,7 @@ static bool unpack_file(struct work *w, const struct zip *z, const struct zip_en
 	if (close(t.fd) != 0 && done)
 		done = say_why(error, "could not write", path_of(path));
 	// (Somebody else made the file meanwhile: then that one stays.)
-	if (done && !publish(path_of(&partial), path_of(path)) && errno != EEXIST)
+	if (done && !files_publish(path_of(&partial), path_of(path)) && errno != EEXIST)
 		done = say_why(error, "could not write", path_of(path));
 	remove_file(&partial);
 	buf_free(&partial);
@@ -752,17 +694,17 @@ static void clear_folder(struct text folder)
 	struct buf path = { 0 };
 	DIR *d = NULL;
 
-	if (make_path(&path, folder, "", TEXT("")))
+	if (files_path(&path, folder, TEXT(""), TEXT("")))
 		d = opendir(path_of(&path));
 	if (d) {
 		for (const struct dirent *e; (e = readdir(d));) {
 			const struct text name = { e->d_name, strlen(e->d_name) };
 
-			if (text_starts_with(name, TEXT("library.")) && make_path(&path, folder, "/", name))
+			if (text_starts_with(name, TEXT("library.")) && files_path(&path, folder, TEXT("/"), name))
 				unlink(path_of(&path));
 		}
 		closedir(d);
-		if (make_path(&path, folder, "", TEXT("")))
+		if (files_path(&path, folder, TEXT(""), TEXT("")))
 			rmdir(path_of(&path));
 	}
 	buf_free(&path);
@@ -815,27 +757,14 @@ static bool restore_pictures(struct work *w, const struct zip *z, struct buf *pa
 			continue;
 		if (!now(w, TEXT("Analysis and image files")))
 			return false;
-		if (!make_path(path, w->r->pictures, "/", name))
+		if (!files_path(path, w->r->pictures, TEXT("/"), name))
 			return no_memory(w);
-		if (is_there(path_of(path)))
+		if (files_there(path_of(path)))
 			w->done += e->size;
 		else if (!unpack_file(w, z, e, path, w->error))
 			return false;
 	}
 	return true;
-}
-
-// Only music: a backup of somebody else must not be able to put a program or a setting somewhere.
-static bool is_music(struct text path)
-{
-	static const char *const extensions[] = { "mp3", "m4a", "aac", "mp4", "wav", "aif", "aiff", "flac", "alac", "ogg" };
-	const struct text extension = text_extension(text_file_name(path));
-
-	for (size_t i = 0; i < sizeof(extensions) / sizeof(extensions[0]); i++) {
-		if (text_same_letters(extension, (struct text){ extensions[i], strlen(extensions[i]) }))
-			return true;
-	}
-	return false;
 }
 
 static bool restore_music(struct work *w, const struct zip *z, struct backup_unpacked *u, struct buf *path)
@@ -850,15 +779,15 @@ static bool restore_music(struct work *w, const struct zip *z, struct backup_unp
 		const uint64_t before = w->done;
 
 		at += to.len + name.len + 2;
-		if (to.len == 0 || to.s[0] != '/' || is_there(to.s)) {
+		if (to.len == 0 || to.s[0] != '/' || files_there(to.s)) {
 			w->done += e ? e->size : 0;
 			continue;
 		}
 		if (!now(w, text_file_name(to)))
 			return false;
-		if (!make_path(path, to, "", TEXT("")))
+		if (!files_path(path, to, TEXT(""), TEXT("")))
 			return no_memory(w);
-		if (e && is_music(to) && unpack_file(w, z, e, path, NULL)) {
+		if (e && files_is_music(to) && unpack_file(w, z, e, path, NULL)) {
 			u->music++;
 			continue;
 		}
@@ -875,11 +804,11 @@ static bool unpack_all(struct work *w, const struct zip *z, struct backup_unpack
 	const struct text folder = w->r->library;
 
 	clear_folder(folder);
-	if (!make_path(path, folder, "", TEXT("")))
+	if (!files_path(path, folder, TEXT(""), TEXT("")))
 		return no_memory(w);
-	if (!make_folders(path, true))
+	if (!files_make_folders((char *)path->data, true))
 		return say_why(w->error, "could not make the folder", path_of(path));
-	if (!make_path(path, folder, "/library.db", TEXT("")))
+	if (!files_path(path, folder, TEXT("/library.db"), TEXT("")))
 		return no_memory(w);
 	w->total = 0;
 	for (size_t i = 0; i < z->count; i++) {
@@ -923,7 +852,7 @@ static bool name_copy(struct buf *out, struct text folder)
 	if (localtime_r(&t.tv_sec, &local))
 		strftime(day, sizeof(day), "%Y%m%d-%H%M%S", &local);
 	snprintf(name, sizeof(name), "/library-before-restore-%s%03ld.db", day, t.tv_nsec / 1000000);
-	return make_path(out, folder, name, TEXT(""));
+	return files_path(out, folder, (struct text){ name, strlen(name) }, TEXT(""));
 }
 
 static void sync_file(const char *path)
@@ -941,9 +870,9 @@ bool backup_restore(struct sqlite3 *db, struct text folder, struct text copies, 
 	struct buf path = { 0 };
 	bool done;
 
-	if (!make_path(&path, copies, "", TEXT("")) || !name_copy(copy, copies)) {
+	if (!files_path(&path, copies, TEXT(""), TEXT("")) || !name_copy(copy, copies)) {
 		done = say(error, "out of memory");
-	} else if (!make_folders(&path, true)) {
+	} else if (!files_make_folders((char *)path.data, true)) {
 		done = say_why(error, "could not make the folder", path_of(&path));
 	} else {
 		struct buf why = { 0 };
@@ -957,7 +886,7 @@ bool backup_restore(struct sqlite3 *db, struct text folder, struct text copies, 
 		if (done) {
 			sync_file(path_of(copy));
 			files_sync_folder(path_of(&path));
-			done = (make_path(&path, folder, "/library.db", TEXT("")) || say(error, "out of memory")) && db_replace(db, of(&path), error);
+			done = (files_path(&path, folder, TEXT("/library.db"), TEXT("")) || say(error, "out of memory")) && db_replace(db, of(&path), error);
 		}
 	}
 	buf_free(&path);
