@@ -1258,7 +1258,7 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
         }
         let (esc, del, copy, cut, paste) = ui.seen(|i| {
             let ev = |f: &dyn Fn(&egui::Event) -> bool| i.events.iter().any(|e| f(e));
-            (i.key_pressed(egui::Key::Escape), (i.key_pressed(egui::Key::Delete) || i.key_pressed(egui::Key::Backspace)) && i.modifiers.is_none(), ev(&|e| matches!(e, egui::Event::Copy)), ev(&|e| matches!(e, egui::Event::Cut)), ev(&|e| matches!(e, egui::Event::Paste(_))))
+            (i.key_pressed(egui::Key::Escape), [egui::Key::Delete, egui::Key::Backspace].iter().any(|k| i.pressed_with(*k).is_some_and(|m| m.is_none())), ev(&|e| matches!(e, egui::Event::Copy)), ev(&|e| matches!(e, egui::Event::Cut)), ev(&|e| matches!(e, egui::Event::Paste(_))))
         });
         if esc {
             app.preview_stop();

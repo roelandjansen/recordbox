@@ -728,7 +728,7 @@ fn shortcuts(app: &mut App, ctx: &crate::context::Context) {
     }
     // Library edit Undo/Redo (text fields keep their own undo while they are being edited).
     if !app.ext.typing(ctx) {
-        let (z, shift) = ctx.seen(|i| (i.modifiers.command && i.key_pressed(egui::Key::Z), i.modifiers.shift));
+        let (z, shift) = ctx.seen(|i| i.pressed_with(egui::Key::Z)).map_or((false, false), |m| (m.command, m.shift));
         if z {
             if shift {
                 app.redo_edit();
@@ -768,11 +768,12 @@ fn shortcuts(app: &mut App, ctx: &crate::context::Context) {
     let pressed = |a: &str| hit(a, true);
     let released = |a: &str| key(a).map(|k| ctx.seen(|i| i.key_released(k))).unwrap_or(false);
     let first = |a: &str| hit(a, false);
-    let shift = ctx.seen(|i| i.modifiers.shift);
-    let cmd_a = ctx.seen(|i| i.modifiers.command && i.key_pressed(Key::A));
+    // (With the jumps; it can be up again by the end of the picture.)
+    let shift = ctx.seen(|i| i.modifiers.shift || ["jump_back", "jump_fwd"].iter().filter_map(|a| key(a)).any(|k| i.pressed_with(k).is_some_and(|m| m.shift)));
+    let cmd_a = ctx.seen(|i| i.pressed_with(Key::A)).is_some_and(|m| m.command);
     let (up, down, enter, left, right) = (pressed("list_up"), pressed("list_down"), pressed("load"), pressed("jump_back"), pressed("jump_fwd"));
     // Delete also answers to Backspace when it is on its default key.
-    let del = pressed("remove") || (shortcuts.get("remove").map(|s| s.name()) == Some("Delete".into()) && ctx.seen(|i| i.key_pressed(Key::Backspace) && i.modifiers.is_none()));
+    let del = pressed("remove") || (shortcuts.get("remove").map(|s| s.name()) == Some("Delete".into()) && ctx.seen(|i| i.pressed_with(Key::Backspace)).is_some_and(|m| m.is_none()));
     if first("play") {
         app.play_pause();
     }

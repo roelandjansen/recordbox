@@ -264,6 +264,12 @@ impl Input {
         self.num_presses(key) > 0
     }
 
+    /// What was held with the key when it was pressed, the last time in this picture; None if it was not. (`modifiers` is how
+    /// it is at the end of the picture, when they can be up again.)
+    pub fn pressed_with(&self, key: Key) -> Option<Modifiers> {
+        self.events.iter().rev().find_map(|e| if let Event::Key { key: k, pressed: true, modifiers, .. } = e { (*k == key).then_some(*modifiers) } else { None })
+    }
+
     pub fn key_released(&self, key: Key) -> bool {
         self.events.iter().any(|e| matches!(e, Event::Key { key: k, pressed: false, .. } if *k == key))
     }
@@ -538,6 +544,17 @@ mod tests {
             let other = ctx.clone();
             assert_eq!(std::thread::spawn(move || other.seen(|i| i.time)).join().unwrap(), n as f64);
         }
+    }
+
+    /// Ctrl and F, down and up again in one picture, as on a slow moment.
+    #[test]
+    fn a_short_press_keeps_its_modifiers() {
+        let ctrl = Modifiers { ctrl: true, command: true, ..Modifiers::NONE };
+        let key = |key, pressed| Event::Key { key, physical_key: None, pressed, repeat: false, modifiers: ctrl };
+        let input = RawInput { events: vec![key(Key::F, true), key(Key::F, false)], modifiers: Modifiers::NONE, ..Default::default() };
+        let _ = Context::default().run(input, |ctx| {
+            assert_eq!(ctx.seen(|i| (i.pressed_with(Key::F), i.pressed_with(Key::A), i.modifiers.command)), (Some(ctrl), None, false));
+        });
     }
 
     /// Commands find and take their keys as with egui.
