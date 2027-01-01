@@ -19,7 +19,7 @@ pub(crate) mod pack_grid;
 
 use crate::wake::Again as _;
 use crate::app::*;
-use rusqlite::{params, Connection};
+use crate::db::Db;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -58,7 +58,7 @@ pub struct SamplerList {
     pub parent: i64,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Sample {
     pub id: i64,
     pub path: String,
@@ -123,32 +123,6 @@ pub fn type_of_mode(m: i64) -> u8 {
     }
 }
 
-/// The mode of the sample row made from a collection track, if there is one.
-pub fn track_mode(conn: &Connection, track_id: i64) -> Option<i64> {
-    conn.query_row("SELECT mode FROM sampler_samples WHERE track_id=?1 ORDER BY id LIMIT 1", [track_id], |r| r.get(0)).ok()
-}
-
-/// The row icons and the Attribute filter must agree with track_mode.
-/// The lowest sample ID wins when an older library has more than one row.
-pub(crate) fn track_types(conn: &Connection) -> std::collections::HashMap<i64, u8> {
-    let mut result = std::collections::HashMap::new();
-    if let Ok(mut st) = conn.prepare("SELECT track_id,mode FROM sampler_samples WHERE track_id>0 ORDER BY id") {
-        if let Ok(rows) = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?))) {
-            for (track, mode) in rows.flatten() {
-                result.entry(track).or_insert_with(|| type_of_mode(mode));
-            }
-        }
-    }
-    result
-}
-
-/// Set the mode of the sample rows made from these collection tracks.
-pub fn set_track_mode(conn: &Connection, track_ids: &[i64], mode: i64) {
-    for t in track_ids {
-        let _ = conn.execute("UPDATE sampler_samples SET mode=?1 WHERE track_id=?2", params![mode, t]);
-    }
-}
-
 /// A loop's BPM: the analysed tempo when the loop is long enough to have one, else the BPM
 /// that makes its length a whole number of beats (1, 2, 4 .. 64) nearest 120 within 70..180.
 pub fn loop_bpm(secs: f64, detected: f64) -> f64 {
@@ -166,133 +140,6 @@ pub fn loop_bpm(secs: f64, detected: f64) -> f64 {
         }
     }
     (best * 100.0).round() / 100.0
-}
-
-// ---------------------------------------------------------------- the database
-
-use crate::db::c_write::make_sampler as ensure;
-
-pub fn lists(conn: &Connection) -> rusqlite::Result<Vec<SamplerList>> {
-    let mut st = conn.prepare("SELECT id, seq, name, attribute, parent_id FROM sampler_lists ORDER BY parent_id, seq, id")?;
-    let rows = st.query_map([], |r| Ok(SamplerList { id: r.get(0)?, seq: r.get(1)?, name: r.get(2)?, attribute: r.get(3)?, parent: r.get(4)? }))?;
-    rows.collect()
-}
-
-/// A name no sibling has: `name`, then `name(1)`, `name(2)`... (the pack import's rule).
-pub fn free_name(conn: &Connection, parent: i64, name: &str) -> String {
-    let taken = |n: &str| conn.query_row("SELECT count(*) FROM sampler_lists WHERE parent_id=?1 AND name=?2", params![parent, n], |r| r.get::<_, i64>(0)).unwrap_or(0) > 0;
-    if !taken(name) {
-        return name.to_string();
-    }
-    (1..).map(|k| format!("{name}({k})")).find(|n| !taken(n)).unwrap()
-}
-
-pub fn create_list(conn: &Connection, parent: i64, name: &str, attribute: i64) -> rusqlite::Result<i64> {
-    let seq: i64 = conn.query_row("SELECT coalesce(max(seq), -1) + 1 FROM sampler_lists WHERE parent_id=?1", [parent], |r| r.get(0))?;
-    conn.execute("INSERT INTO sampler_lists(seq, name, attribute, parent_id) VALUES(?1, ?2, ?3, ?4)", params![seq, name, attribute, parent])?;
-    Ok(conn.last_insert_rowid())
-}
-
-pub fn rename_list(conn: &Connection, id: i64, name: &str) -> rusqlite::Result<()> {
-    conn.execute("UPDATE sampler_lists SET name=?1 WHERE id=?2", params![name, id]).map(|_| ())
-}
-
-/// Delete a list or a folder with everything in it. The samples themselves stay (they are
-/// still under All Samples), as tracks stay in the collection when a playlist goes.
-pub fn delete_list(conn: &Connection, id: i64) -> rusqlite::Result<()> {
-    let kids: Vec<i64> = {
-        let mut st = conn.prepare("SELECT id FROM sampler_lists WHERE parent_id=?1")?;
-        let v = st.query_map([id], |r| r.get(0))?.collect::<rusqlite::Result<Vec<i64>>>()?;
-        v
-    };
-    for k in kids {
-        delete_list(conn, k)?;
-    }
-    conn.execute("DELETE FROM sampler_list_tracks WHERE sampler_id=?1", [id])?;
-    conn.execute("DELETE FROM sampler_lists WHERE id=?1", [id])?;
-    Ok(())
-}
-
-/// The sample row for a file, made when it is not there yet.
-pub fn sample_for(conn: &Connection, path: &str, name: &str, mode: i64, bpm100: i64, duration: f64, track_id: i64) -> rusqlite::Result<i64> {
-    if let Ok(id) = conn.query_row("SELECT id FROM sampler_samples WHERE path=?1", [path], |r| r.get::<_, i64>(0)) {
-        return Ok(id);
-    }
-    conn.execute("INSERT INTO sampler_samples(path, name, mode, bpm100, duration, track_id) VALUES(?1, ?2, ?3, ?4, ?5, ?6)", params![path, name, mode, bpm100, duration, track_id])?;
-    Ok(conn.last_insert_rowid())
-}
-
-/// Which of `samples` the list already has.
-pub fn duplicates(conn: &Connection, list: i64, samples: &[i64]) -> Vec<i64> {
-    samples.iter().copied().filter(|s| conn.query_row("SELECT count(*) FROM sampler_list_tracks WHERE sampler_id=?1 AND content_id=?2", params![list, s], |r| r.get::<_, i64>(0)).unwrap_or(0) > 0).collect()
-}
-
-/// Append samples to a list (`addTrackToSamplerListInternal`), numbering on from its last row.
-pub fn add_to_list(conn: &Connection, list: i64, samples: &[i64]) -> rusqlite::Result<usize> {
-    let mut no: i64 = conn.query_row("SELECT coalesce(max(track_no), 0) FROM sampler_list_tracks WHERE sampler_id=?1", [list], |r| r.get(0))?;
-    for s in samples {
-        no += 1;
-        conn.execute("INSERT INTO sampler_list_tracks(sampler_id, content_id, track_no) VALUES(?1, ?2, ?3)", params![list, s, no])?;
-    }
-    Ok(samples.len())
-}
-
-/// Take rows out of a list and close the gaps in its numbering.
-pub fn remove_members(conn: &Connection, list: i64, members: &[i64]) -> rusqlite::Result<()> {
-    for m in members {
-        conn.execute("DELETE FROM sampler_list_tracks WHERE id=?1 AND sampler_id=?2", params![m, list])?;
-    }
-    let ids: Vec<i64> = {
-        let mut st = conn.prepare("SELECT id FROM sampler_list_tracks WHERE sampler_id=?1 ORDER BY track_no, id")?;
-        let v = st.query_map([list], |r| r.get(0))?.collect::<rusqlite::Result<Vec<i64>>>()?;
-        v
-    };
-    for (k, id) in ids.iter().enumerate() {
-        conn.execute("UPDATE sampler_list_tracks SET track_no=?1 WHERE id=?2", params![k as i64 + 1, id])?;
-    }
-    Ok(())
-}
-
-fn sample_row(r: &rusqlite::Row) -> rusqlite::Result<Sample> {
-    Ok(Sample { id: r.get(0)?, path: r.get(1)?, name: r.get(2)?, mode: r.get(3)?, bpm100: r.get(4)?, duration: r.get(5)?, track_id: r.get(6)?, member: r.get(7)? })
-}
-
-/// A list's samples in its order.
-pub fn list_samples(conn: &Connection, list: i64) -> rusqlite::Result<Vec<Sample>> {
-    let mut st = conn.prepare(
-        "SELECT s.id, s.path, s.name, s.mode, s.bpm100, s.duration, s.track_id, m.id FROM sampler_list_tracks m
-         JOIN sampler_samples s ON s.id = m.content_id WHERE m.sampler_id=?1 ORDER BY m.track_no, m.id",
-    )?;
-    let v = st.query_map([list], sample_row)?.collect();
-    v
-}
-
-pub fn all_samples(conn: &Connection) -> rusqlite::Result<Vec<Sample>> {
-    let mut st = conn.prepare("SELECT id, path, name, mode, bpm100, duration, track_id, 0 FROM sampler_samples ORDER BY name COLLATE NOCASE, id")?;
-    let v = st.query_map([], sample_row)?.collect();
-    v
-}
-
-pub fn set_mode(conn: &Connection, samples: &[i64], mode: i64) -> rusqlite::Result<()> {
-    for s in samples {
-        conn.execute("UPDATE sampler_samples SET mode=?1 WHERE id=?2", params![mode, s])?;
-    }
-    Ok(())
-}
-
-pub fn counts(conn: &Connection) -> std::collections::HashMap<i64, usize> {
-    let mut out = std::collections::HashMap::new();
-    if let Ok(mut st) = conn.prepare("SELECT sampler_id, count(*) FROM sampler_list_tracks GROUP BY sampler_id") {
-        if let Ok(rows) = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?))) {
-            for (id, n) in rows.flatten() {
-                out.insert(id, n as usize);
-            }
-        }
-    }
-    if let Ok(n) = conn.query_row("SELECT count(*) FROM sampler_samples", [], |r| r.get::<_, i64>(0)) {
-        out.insert(ALL_SAMPLES, n as usize);
-    }
-    out
 }
 
 // ---------------------------------------------------------------- packs
@@ -391,45 +238,47 @@ pub fn unpack(zip_path: &Path, dest: &Path) -> Result<(PathBuf, Pack), String> {
 
 /// Put an unpacked pack into the database. Returns the id of its first top-level row (the
 /// folder the pack made), or 0.
-pub fn register_pack(conn: &Connection, dir: &Path, pack: &Pack) -> rusqlite::Result<i64> {
-    ensure(conn)?;
-    let tx = conn.unchecked_transaction()?;
-    let mut by_key = std::collections::HashMap::new();
-    for t in &pack.tracks {
-        let Some(path) = archive::sample_path(dir, &t.location) else { continue };
-        let name = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-        // A loop sample's BPM is kept as int(bpm * 100).
-        let bpm100 = if t.mode == MODE_LOOP { t.bpm.map(|b| (b * 100.0) as i64).unwrap_or(0) } else { 0 };
-        let id = sample_for(conn, &path.to_string_lossy(), &name, if t.mode == MODE_LOOP { MODE_LOOP } else { MODE_ONESHOT }, bpm100, 0.0, 0)?;
-        pack_grid::record(conn, id, &path, pack.grids.get(&t.id))?;
-        by_key.insert(t.id, id);
-    }
-    // A preset reload repairs the same folder. User pack imports get
-    // fresh folders and new lists even if the file name is unchanged.
-    if let Some(first) = pack_grid::existing_root(conn, dir)? {
-        tx.commit()?;
-        return Ok(first);
-    }
-    let mut ids: Vec<i64> = vec![0; pack.lists.len()];
-    let mut first = 0;
-    for (k, l) in pack.lists.iter().enumerate() {
-        let parent = l.parent.map(|p| ids[p]).unwrap_or(0);
-        // Folders sit under the Sampler root, lists inside a folder (or the root).
-        let attribute = if l.attr == ATTR_FOLDER { ATTR_FOLDER } else { ATTR_LIST };
-        let name = free_name(conn, parent, &l.name);
-        let id = create_list(conn, parent, &name, attribute)?;
-        ids[k] = id;
-        if first == 0 && parent == 0 {
-            first = id;
+pub fn register_pack(db: &Db, dir: &Path, pack: &Pack) -> anyhow::Result<i64> {
+    db.together(|| {
+        let mut by_key = std::collections::HashMap::new();
+        for t in &pack.tracks {
+            let Some(path) = archive::sample_path(dir, &t.location) else { continue };
+            let looped = t.mode == MODE_LOOP;
+            let id = db.add_sample(&Sample {
+                name: path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default(),
+                path: path.to_string_lossy().to_string(),
+                mode: if looped { MODE_LOOP } else { MODE_ONESHOT },
+                // A loop sample's BPM is kept as int(bpm * 100).
+                bpm100: t.bpm.filter(|_| looped).map_or(0, |b| (b * 100.0) as i64),
+                ..Default::default()
+            })?;
+            db.set_pack_grid(id, &path, pack.grids.get(&t.id).map(String::as_str))?;
+            by_key.insert(t.id, id);
         }
-        let members: Vec<i64> = l.keys.iter().filter_map(|k| by_key.get(k).copied()).collect();
-        add_to_list(conn, id, &members)?;
-    }
-    if first > 0 {
-        conn.execute("INSERT OR REPLACE INTO sampler_pack_roots(dir,list_id) VALUES (?1,?2)", params![dir.to_string_lossy(), first])?;
-    }
-    tx.commit()?;
-    Ok(first)
+        // A preset reload repairs the same folder. User pack imports get
+        // fresh folders and new lists even if the file name is unchanged.
+        if let Some(first) = db.pack_list(dir) {
+            return Ok(first);
+        }
+        let mut ids: Vec<i64> = vec![0; pack.lists.len()];
+        let mut first = 0;
+        for (k, l) in pack.lists.iter().enumerate() {
+            let parent = l.parent.map(|p| ids[p]).unwrap_or(0);
+            // Folders sit under the Sampler root, lists inside a folder (or the root).
+            let attribute = if l.attr == ATTR_FOLDER { ATTR_FOLDER } else { ATTR_LIST };
+            let id = db.add_sampler_list(parent, &db.free_list_name(parent, &l.name), attribute)?;
+            ids[k] = id;
+            if first == 0 && parent == 0 {
+                first = id;
+            }
+            let members: Vec<i64> = l.keys.iter().filter_map(|k| by_key.get(k).copied()).collect();
+            db.add_to_sampler_list(id, &members)?;
+        }
+        if first > 0 {
+            db.set_pack_list(dir, first)?;
+        }
+        Ok(first)
+    })
 }
 
 /// The installed rekordbox's OSC pack, and where recordbox unpacks packs.
@@ -451,26 +300,25 @@ pub fn capture_files(dir: &Path) -> Vec<Sample> {
 }
 
 impl App {
-    /// Make the tables once and read the lists.
+    /// Read the lists once.
     pub fn smplib_ready(&mut self) {
         if !self.mixx.lib.ready {
             self.mixx.lib.ready = true;
-            let _ = ensure(&self.db.conn);
             self.smplib_reload();
         }
     }
 
     pub fn smplib_reload(&mut self) {
-        self.mixx.lib.lists = lists(&self.db.conn).unwrap_or_default();
-        self.mixx.lib.counts = counts(&self.db.conn);
+        self.mixx.lib.lists = self.db.sampler_lists().unwrap_or_default();
+        self.mixx.lib.counts = self.db.sampler_counts().unwrap_or_default();
         self.mixx.lib.rows_dirty = true;
     }
 
     /// "Create New Sampler List" (under the root or a folder): "Untitled Sampler List".
     pub fn smplib_create(&mut self, parent: i64) -> i64 {
         self.smplib_ready();
-        let name = free_name(&self.db.conn, parent, "Untitled Sampler List");
-        let id = create_list(&self.db.conn, parent, &name, ATTR_LIST).unwrap_or(0);
+        let name = self.db.free_list_name(parent, "Untitled Sampler List");
+        let id = self.db.add_sampler_list(parent, &name, ATTR_LIST).unwrap_or(0);
         if parent > 0 {
             self.mixx.lib.open.insert(parent);
         }
@@ -482,7 +330,7 @@ impl App {
     }
 
     pub fn smplib_delete(&mut self, id: i64) {
-        let _ = delete_list(&self.db.conn, id);
+        let _ = self.db.delete_sampler_list(id);
         if self.prefs.mixx.lib.osc_list_id == id {
             // (The pack is not imported a second time: the id stays "imported".)
             self.prefs.mixx.lib.osc_list_id = 0;
@@ -500,10 +348,11 @@ impl App {
         let mut out = vec![];
         for id in ids {
             if let Some(t) = self.track(*id).cloned() {
-                let (path, title, bpm, dur, tid) = (t.path.clone(), t.display_title(), t.bpm, t.duration, t.id);
+                let tid = t.id;
                 let ty = self.cue_tools_type_only(tid);
                 let mode = if ty == 0 { MODE_ONESHOT } else { mode_of_type(ty) };
-                if let Ok(s) = sample_for(&self.db.conn, &path, &title, mode, (bpm * 100.0) as i64, dur, tid) {
+                let sample = Sample { name: t.display_title(), mode, bpm100: (t.bpm * 100.0) as i64, duration: t.duration, track_id: tid, path: t.path, ..Default::default() };
+                if let Ok(s) = self.db.add_sample(&sample) {
                     out.push(s);
                 }
             }
@@ -521,11 +370,11 @@ impl App {
         if samples.is_empty() || !self.mixx.lib.lists.iter().any(|l| l.id == list && l.attribute == ATTR_LIST) {
             return;
         }
-        if !force && !duplicates(&self.db.conn, list, &samples).is_empty() {
+        if !force && samples.iter().any(|s| self.db.is_in_sampler_list(list, *s)) {
             self.mixx.lib.ask_dup = Some((list, samples));
             return;
         }
-        let _ = add_to_list(&self.db.conn, list, &samples);
+        let _ = self.db.add_to_sampler_list(list, &samples);
         self.smplib_reload();
     }
 
@@ -533,7 +382,7 @@ impl App {
     pub fn smplib_rows(&mut self, id: i64) -> Vec<Sample> {
         self.smplib_ready();
         match id {
-            ALL_SAMPLES => all_samples(&self.db.conn).unwrap_or_default(),
+            ALL_SAMPLES => self.db.samples().unwrap_or_default(),
             CAPTURE => capture_files(&crate::sampler_ext::capture_dir(&self.prefs.sampler.capture_dir)),
             _ => {
                 let folder = self.mixx.lib.lists.iter().any(|l| l.id == id && l.attribute == ATTR_FOLDER);
@@ -541,7 +390,7 @@ impl App {
                     let kids: Vec<i64> = self.mixx.lib.lists.iter().filter(|l| l.parent == id).map(|l| l.id).collect();
                     kids.into_iter().flat_map(|k| self.smplib_rows(k)).collect()
                 } else {
-                    list_samples(&self.db.conn, id).unwrap_or_default()
+                    self.db.samples_of(id).unwrap_or_default()
                 }
             }
         }
@@ -571,7 +420,7 @@ impl App {
             let got: Vec<(i64, f64, f64)> = rx.try_iter().collect();
             let done = rx.is_empty() && got.iter().any(|g| g.0 == -1);
             for (id, secs, bpm) in got.into_iter().filter(|g| g.0 > 0) {
-                let _ = self.db.conn.execute("UPDATE sampler_samples SET duration=?1, bpm100=CASE WHEN mode=?2 AND bpm100=0 THEN ?3 ELSE bpm100 END WHERE id=?4", params![secs, MODE_LOOP, (bpm * 100.0).round() as i64, id]);
+                let _ = self.db.set_sample_length(id, secs, (bpm * 100.0).round() as i64);
                 self.mixx.lib.rows_dirty = true;
             }
             if done {
@@ -583,7 +432,7 @@ impl App {
             return;
         }
         self.mixx.lib.measured_all = true;
-        let todo: Vec<(i64, String, i64)> = all_samples(&self.db.conn).unwrap_or_default().into_iter().filter(|s| s.duration <= 0.0 || (s.mode == MODE_LOOP && s.bpm100 == 0)).map(|s| (s.id, s.path, s.mode)).collect();
+        let todo: Vec<(i64, String, i64)> = self.db.samples().unwrap_or_default().into_iter().filter(|s| s.duration <= 0.0 || (s.mode == MODE_LOOP && s.bpm100 == 0)).map(|s| (s.id, s.path, s.mode)).collect();
         if todo.is_empty() {
             return;
         }
@@ -611,12 +460,12 @@ impl App {
     /// A collection track's Track Type (one setting for the track menu and the sampler list).
     pub fn smplib_track_type(&mut self, track_id: i64) -> Option<u8> {
         self.smplib_ready();
-        track_mode(&self.db.conn, track_id).map(type_of_mode)
+        self.db.track_mode(track_id).map(type_of_mode)
     }
 
     pub fn smplib_set_track_type(&mut self, track_ids: &[i64], t: u8) {
         self.smplib_ready();
-        set_track_mode(&self.db.conn, track_ids, mode_of_type(t));
+        let _ = self.db.set_track_modes(track_ids, mode_of_type(t));
         self.mixx.lib.rows_dirty = true;
     }
 
@@ -659,7 +508,7 @@ impl App {
     pub fn smplib_import_pack(&mut self, zip_path: &Path) {
         self.smplib_ready();
         match unpack(zip_path, &packs_dir()) {
-            Ok((dir, pack)) => match register_pack(&self.db.conn, &dir, &pack) {
+            Ok((dir, pack)) => match register_pack(&self.db, &dir, &pack) {
                 Ok(id) => {
                     if id > 0 {
                         self.mixx.lib.open.insert(id);
@@ -698,7 +547,7 @@ impl App {
         if let Ok(r) = rx.try_recv() {
             self.mixx.lib.osc_job = None;
             self.smplib_ready();
-            match r.and_then(|(dir, pack)| register_pack(&self.db.conn, &dir, &pack).map_err(|e| e.to_string())) {
+            match r.and_then(|(dir, pack)| register_pack(&self.db, &dir, &pack).map_err(|e| e.to_string())) {
                 Ok(id) => {
                     self.prefs.mixx.lib.osc_list_id = id;
                     self.save_prefs();
@@ -715,64 +564,65 @@ impl App {
 mod tests {
     use super::*;
 
-    fn conn() -> Connection {
-        let c = Connection::open_in_memory().unwrap();
-        ensure(&c).unwrap();
-        c
+    fn conn() -> Db {
+        Db::open(Path::new(":memory:")).unwrap()
+    }
+
+    fn sample(path: &str, name: &str, mode: i64, bpm100: i64, duration: f64, track_id: i64) -> Sample {
+        Sample { path: path.into(), name: name.into(), mode, bpm100, duration, track_id, ..Default::default() }
     }
 
     #[test]
     fn browser_type_matches_the_first_linked_sample() {
         let c = conn();
-        sample_for(&c, "unlinked", "Kit", MODE_LOOP, 0, 1.0, 0).unwrap();
-        sample_for(&c, "first", "One", MODE_LOOP, 0, 1.0, 41).unwrap();
-        sample_for(&c, "second", "Two", MODE_ONESHOT, 0, 1.0, 41).unwrap();
-        sample_for(&c, "third", "Three", MODE_ONESHOT, 0, 1.0, 42).unwrap();
-        let types = track_types(&c);
+        c.add_sample(&sample("unlinked", "Kit", MODE_LOOP, 0, 1.0, 0)).unwrap();
+        c.add_sample(&sample("first", "One", MODE_LOOP, 0, 1.0, 41)).unwrap();
+        c.add_sample(&sample("second", "Two", MODE_ONESHOT, 0, 1.0, 41)).unwrap();
+        c.add_sample(&sample("third", "Three", MODE_ONESHOT, 0, 1.0, 42)).unwrap();
+        let types = c.track_modes().unwrap();
         assert_eq!(types.len(), 2);
-        assert_eq!(types[&41], 2);
-        assert_eq!(types[&42], 1);
-        set_track_mode(&c, &[41], MODE_NORMAL);
-        assert_eq!(track_types(&c)[&41], 0);
-        assert_eq!(track_mode(&c, 41), Some(MODE_NORMAL));
+        assert_eq!(types[&41], MODE_LOOP);
+        assert_eq!(types[&42], MODE_ONESHOT);
+        c.set_track_modes(&[41], MODE_NORMAL).unwrap();
+        assert_eq!(c.track_modes().unwrap()[&41], MODE_NORMAL);
+        assert_eq!(c.track_mode(41), Some(MODE_NORMAL));
     }
 
     #[test]
     fn sampler_lists_round_trip() {
         let c = conn();
-        ensure(&c).unwrap();
-        let folder = create_list(&c, 0, "Drums", ATTR_FOLDER).unwrap();
-        let a = create_list(&c, folder, "Kicks", ATTR_LIST).unwrap();
-        let b = create_list(&c, 0, "Untitled Sampler List", ATTR_LIST).unwrap();
-        assert_eq!(free_name(&c, 0, "Untitled Sampler List"), "Untitled Sampler List(1)");
-        assert_eq!(free_name(&c, folder, "Untitled Sampler List"), "Untitled Sampler List");
-        let s1 = sample_for(&c, "/s/kick.wav", "kick", MODE_ONESHOT, 0, 0.4, 0).unwrap();
-        let s2 = sample_for(&c, "/s/loop.wav", "loop", MODE_LOOP, 12800, 3.75, 77).unwrap();
-        assert_eq!(sample_for(&c, "/s/kick.wav", "other name", MODE_LOOP, 1, 1.0, 0).unwrap(), s1, "one row per file");
-        assert_eq!(add_to_list(&c, a, &[s1, s2]).unwrap(), 2);
-        assert_eq!(duplicates(&c, a, &[s2, 999]), vec![s2]);
-        add_to_list(&c, a, &[s2]).unwrap();
-        add_to_list(&c, b, &[s2]).unwrap();
-        let ls = lists(&c).unwrap();
+        let folder = c.add_sampler_list(0, "Drums", ATTR_FOLDER).unwrap();
+        let a = c.add_sampler_list(folder, "Kicks", ATTR_LIST).unwrap();
+        let b = c.add_sampler_list(0, "Untitled Sampler List", ATTR_LIST).unwrap();
+        assert_eq!(c.free_list_name(0, "Untitled Sampler List"), "Untitled Sampler List(1)");
+        assert_eq!(c.free_list_name(folder, "Untitled Sampler List"), "Untitled Sampler List");
+        let s1 = c.add_sample(&sample("/s/kick.wav", "kick", MODE_ONESHOT, 0, 0.4, 0)).unwrap();
+        let s2 = c.add_sample(&sample("/s/loop.wav", "loop", MODE_LOOP, 12800, 3.75, 77)).unwrap();
+        assert_eq!(c.add_sample(&sample("/s/kick.wav", "other name", MODE_LOOP, 1, 1.0, 0)).unwrap(), s1, "one row per file");
+        c.add_to_sampler_list(a, &[s1, s2]).unwrap();
+        assert!(c.is_in_sampler_list(a, s2) && !c.is_in_sampler_list(a, 999));
+        c.add_to_sampler_list(a, &[s2]).unwrap();
+        c.add_to_sampler_list(b, &[s2]).unwrap();
+        let ls = c.sampler_lists().unwrap();
         assert_eq!(ls.iter().map(|l| (l.name.as_str(), l.attribute, l.parent, l.seq)).collect::<Vec<_>>(), vec![("Drums", ATTR_FOLDER, 0, 0), ("Untitled Sampler List", ATTR_LIST, 0, 1), ("Kicks", ATTR_LIST, folder, 0)]);
-        let rows = list_samples(&c, a).unwrap();
+        let rows = c.samples_of(a).unwrap();
         assert_eq!(rows.iter().map(|r| r.name.as_str()).collect::<Vec<_>>(), vec!["kick", "loop", "loop"]);
         assert_eq!((rows[1].mode, rows[1].bpm100, rows[1].track_id), (MODE_LOOP, 12800, 77));
-        let cn = counts(&c);
+        let cn = c.sampler_counts().unwrap();
         assert_eq!((cn[&a], cn[&b], cn[&ALL_SAMPLES]), (3, 1, 2));
         // Removing the middle row closes the numbering.
-        remove_members(&c, a, &[rows[1].member]).unwrap();
-        let nos: Vec<i64> = c.prepare("SELECT track_no FROM sampler_list_tracks WHERE sampler_id=?1 ORDER BY track_no").unwrap().query_map([a], |r| r.get(0)).unwrap().flatten().collect();
+        c.remove_from_sampler_list(a, &[rows[1].member]).unwrap();
+        let nos: Vec<i64> = c.conn.prepare("SELECT track_no FROM sampler_list_tracks WHERE sampler_id=?1 ORDER BY track_no").unwrap().query_map([a], |r| r.get(0)).unwrap().flatten().collect();
         assert_eq!(nos, vec![1, 2]);
-        set_mode(&c, &[s1], MODE_LOOP).unwrap();
-        assert_eq!(all_samples(&c).unwrap().iter().map(|s| s.mode).collect::<Vec<_>>(), vec![MODE_LOOP, MODE_LOOP]);
-        rename_list(&c, b, "Vocals").unwrap();
-        assert!(lists(&c).unwrap().iter().any(|l| l.name == "Vocals"));
+        c.set_sample_modes(&[s1], MODE_LOOP).unwrap();
+        assert_eq!(c.samples().unwrap().iter().map(|s| s.mode).collect::<Vec<_>>(), vec![MODE_LOOP, MODE_LOOP]);
+        c.rename_sampler_list(b, "Vocals").unwrap();
+        assert!(c.sampler_lists().unwrap().iter().any(|l| l.name == "Vocals"));
         // A folder goes with its lists; the samples stay.
-        delete_list(&c, folder).unwrap();
-        assert_eq!(lists(&c).unwrap().len(), 1);
-        assert_eq!(c.query_row("SELECT count(*) FROM sampler_list_tracks", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
-        assert_eq!(all_samples(&c).unwrap().len(), 2);
+        c.delete_sampler_list(folder).unwrap();
+        assert_eq!(c.sampler_lists().unwrap().len(), 1);
+        assert_eq!(c.conn.query_row("SELECT count(*) FROM sampler_list_tracks", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
+        assert_eq!(c.samples().unwrap().len(), 2);
     }
 
     #[test]
@@ -814,15 +664,15 @@ mod tests {
         assert!(!dest.join("escape.wav").exists() && !tmp.join("escape.wav").exists());
         let c = conn();
         let top = register_pack(&c, &dir, &pack).unwrap();
-        let ls = lists(&c).unwrap();
+        let ls = c.sampler_lists().unwrap();
         assert_eq!(ls.iter().map(|l| (l.name.as_str(), l.attribute, l.parent)).collect::<Vec<_>>(), vec![("MY PACK", ATTR_FOLDER, 0), ("ONE", ATTR_LIST, top)]);
-        let rows = list_samples(&c, ls[1].id).unwrap();
+        let rows = c.samples_of(ls[1].id).unwrap();
         assert_eq!(rows.iter().map(|r| (r.name.as_str(), r.mode, r.bpm100)).collect::<Vec<_>>(), vec![("groove", MODE_LOOP, 12600), ("hit", MODE_ONESHOT, 0)], "list order, loop BPM x 100, the missing file left out");
         // The same pack again: a second folder beside the first, on disk and in the tree.
         let (dir2, pack2) = unpack(&zip_path, &dest).unwrap();
         assert_eq!(dir2, dest.join("MY PACK(1)"));
         register_pack(&c, &dir2, &pack2).unwrap();
-        assert!(lists(&c).unwrap().iter().any(|l| l.name == "MY PACK(1)" && l.parent == 0));
+        assert!(c.sampler_lists().unwrap().iter().any(|l| l.name == "MY PACK(1)" && l.parent == 0));
         // Not a pack.
         let other = tmp.join("other.zip");
         {
@@ -856,10 +706,10 @@ mod tests {
         }
         let c = conn();
         let top = register_pack(&c, &dir, &pack).unwrap();
-        let ls = lists(&c).unwrap();
+        let ls = c.sampler_lists().unwrap();
         assert_eq!(ls.len(), 2);
         assert_eq!((ls[0].id, ls[0].attribute, ls[1].parent, ls[1].attribute), (top, ATTR_FOLDER, top, ATTR_LIST));
-        assert_eq!(list_samples(&c, ls[1].id).unwrap().len(), 4);
+        assert_eq!(c.samples_of(ls[1].id).unwrap().len(), 4);
         let _ = std::fs::remove_dir_all(&tmp);
     }
 }

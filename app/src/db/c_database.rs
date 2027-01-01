@@ -100,6 +100,14 @@ pub(crate) enum Numbers {
     FileStamps,
     Places,
     TagsOf,
+    WithWave,
+    WithVocals,
+    Rendered,
+    Stems,
+    CensorState,
+    SamplerCounts,
+    SampleModes,
+    SampleMode,
 }
 
 /// `enum db_value`
@@ -155,7 +163,7 @@ impl Drop for Rows {
 }
 
 /// SAFETY: the text must be one of the row that was read last.
-unsafe fn string(t: Text) -> String {
+pub(super) unsafe fn string(t: Text) -> String {
     given(t).into_owned()
 }
 
@@ -169,7 +177,7 @@ impl Db {
     ///
     /// SAFETY: `rows` must be a new list of this database, `next` the function for it, and zeros must be
     /// a valid `C`.
-    unsafe fn rows<C, T>(&self, rows: *mut sqlite3_stmt, next: impl Fn(*mut sqlite3_stmt, *mut C) -> c_int, make: impl Fn(&C) -> T) -> Result<Vec<T>> {
+    pub(super) unsafe fn rows<C, T>(&self, rows: *mut sqlite3_stmt, next: impl Fn(*mut sqlite3_stmt, *mut C) -> c_int, make: impl Fn(&C) -> T) -> Result<Vec<T>> {
         let error = || {
             let text = rusqlite::ffi::sqlite3_errmsg(self.handle());
             anyhow!("the library could not be read: {}", std::ffi::CStr::from_ptr(text).to_string_lossy())
@@ -200,7 +208,7 @@ impl Db {
         Ok(self.numbers::<1>(list, id)?.into_iter().map(|[n]| n).collect())
     }
 
-    fn buffer<T>(&self, fill: impl FnOnce(*mut Buf) -> bool, make: impl FnOnce(&[u8]) -> T) -> Option<T> {
+    pub(super) fn buffer<T>(&self, fill: impl FnOnce(*mut Buf) -> bool, make: impl FnOnce(&[u8]) -> T) -> Option<T> {
         // SAFETY: a buffer of zeros is an empty one; its bytes are used before it is freed.
         unsafe {
             let mut b: Buf = zeroed();

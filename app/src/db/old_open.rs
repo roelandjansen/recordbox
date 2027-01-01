@@ -86,6 +86,12 @@ fn old_open(path: &Path) -> Result<Db> {
             conn.execute_batch("ALTER TABLE tracks ADD COLUMN key_text TEXT DEFAULT '';")?;
         }
         old_sampler(&conn)?;
+        // (These were made when they were first used.)
+        conn.execute_batch(
+            "CREATE TABLE IF NOT EXISTS active_censor(id INTEGER PRIMARY KEY, track_id INTEGER NOT NULL, in_ms REAL NOT NULL, out_ms REAL NOT NULL, params TEXT NOT NULL DEFAULT '');
+             CREATE INDEX IF NOT EXISTS active_censor_track ON active_censor(track_id);
+             CREATE TABLE IF NOT EXISTS active_censor_content(track_id INTEGER PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 0, effect INTEGER NOT NULL DEFAULT 0);",
+        )?;
         conn.execute_batch(&format!("PRAGMA user_version = {SCHEMA_VERSION};"))?;
         Ok(())
     })();

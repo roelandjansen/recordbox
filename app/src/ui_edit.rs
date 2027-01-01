@@ -927,18 +927,8 @@ fn poll_render(app: &mut App) {
 /// The rendered tracks (read from the settings the first time).
 pub fn edited_set(app: &mut App) -> &std::collections::HashSet<i64> {
     if app.edit.edited.is_none() {
-        let mut set = std::collections::HashSet::new();
         // (Stem exports, `stem_of_<id>`, count as tracks recordbox made from another: stem_export.rs.)
-        if let Ok(mut st) = app.db.conn.prepare("SELECT key FROM settings WHERE substr(key, 1, 8) IN ('edit_of_', 'stem_of_')") {
-            if let Ok(rows) = st.query_map([], |r| r.get::<_, String>(0)) {
-                for k in rows.flatten() {
-                    if let Some(id) = k.strip_prefix("edit_of_").or_else(|| k.strip_prefix("stem_of_")).and_then(|v| v.parse::<i64>().ok()) {
-                        set.insert(id);
-                    }
-                }
-            }
-        }
-        app.edit.edited = Some(set);
+        app.edit.edited = Some(app.db.ids(crate::db::c_database::Numbers::Rendered, 0).unwrap_or_default().into_iter().collect());
     }
     app.edit.edited.as_ref().unwrap()
 }

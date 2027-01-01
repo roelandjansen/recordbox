@@ -29,6 +29,9 @@ computer, and recovering a change that was cut short. `c_tags.rs` reads the tags
 | `src/tags*.[ch]`, `src/unpack.[ch]` | what a music file says about itself: tags, picture, duration, sample rate and bitrate, of MP3, AAC, FLAC, OGG, MP4, WAV and AIFF; unpacking packed tags |
 | `src/database.[ch]` | reading the library on the computer, a database of SQLite: tracks, cues, playlists, tags, histories. In a library of its own, `build/libcrecordbox_db.a` |
 | `src/database_write.[ch]` | changing that library, each change completely or not at all. In the same library |
+| `src/database_sampler.[ch]` | the samples of the sampler, their lists, and what packs of samples bring. In the same library |
+| `src/database_analysis.[ch]` | the keys that two ways of analysis found, the censored parts of a track, and adding to all gains. In the same library |
+| `src/database_statement.[ch]` | what the files of the database share: running a statement, binding values, reading columns |
 | `src/database_open.[ch]` | making a new library, and upgrading an older one after a copy was made. In the same library |
 | `src/database_file.[ch]` | the file of the library: opening, closing, transactions, copies for backups and putting one back, parts of a stored waveform, and opening a copy of the library of rekordbox. In the same library |
 | `src/key.[ch]`, `src/key_spectrum.[ch]`, `src/key_model.[ch]`, `src/fft.[ch]` | the Enhanced key of a track, from its samples: the spectrum, reading the network of [MusicalKeyCNN](https://github.com/a1ex90/MusicalKeyCNN) from a file of PyTorch, and running it |

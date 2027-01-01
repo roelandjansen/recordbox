@@ -53,7 +53,7 @@ fn waveform_measurements() {
         )
         .unwrap();
         let db = crate::db::Db::open(&dir.path().join("samples.db")).unwrap();
-        crate::sampler_lib::register_pack(&db.conn, dir.path(), &pack).unwrap();
+        crate::sampler_lib::register_pack(&db, dir.path(), &pack).unwrap();
         for sample in pack.tracks {
             let path = dir.path().join(sample.location);
             let id = crate::sampler_lib::pack_grid::insert_imported(

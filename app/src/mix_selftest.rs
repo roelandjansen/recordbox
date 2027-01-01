@@ -398,7 +398,7 @@ fn steps(m: &str) -> Vec<(&'static str, Act)> {
                 let ids: Vec<i64> = a.tracks.iter().filter(|t| !t.missing).take(1).map(|t| t.id).collect();
                 let s = a.smplib_samples_for_tracks(&ids);
                 a.set_track_type(&ids, 2);
-                let row_mode = crate::sampler_lib::all_samples(&a.db.conn).unwrap_or_default().into_iter().find(|x| s.contains(&x.id)).map(|x| x.mode);
+                let row_mode = a.db.samples().unwrap_or_default().into_iter().find(|x| s.contains(&x.id)).map(|x| x.mode);
                 eprintln!("mixtest:   track type {} / sample row mode {:?} (Loop = {})", a.track_type(ids[0]), row_mode, crate::sampler_lib::MODE_LOOP);
                 // ... and the track loads into slot 15 as a loop.
                 let idx = a.prefs.sampler.bank.min(3) as usize * 16 + 14;

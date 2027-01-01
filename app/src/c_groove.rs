@@ -300,13 +300,13 @@ fn preset_menu(app: &mut App, ui: &Ui, button: &Response, deck: usize, load: boo
                     ui.close_menus();
                 }
                 for k in std::iter::once(groove::FACTORY_KIT).filter(|_| !there).chain(groove::DOWNLOAD_KITS) {
-                    let id = groove::kits::downloaded_id(&app.db.conn, k);
+                    let id = groove::kits::downloaded_id(&app.db, k);
                     if ui.item_if(id.is_some(), k)
                         .tip_disabled("Import a local GROOVE CIRCUIT FACTORY SAMPLES PACK from File > Additional contents.")
                         .clicked()
                     {
                         if let Some(id) = id {
-                            match groove::kits::list_slots(&app.db.conn, id) {
+                            match groove::kits::list_slots(&app.db, id) {
                                 Ok(slots) if slots.iter().any(Option::is_some) => { app.groove_load_slots(deck, &slots); }
                                 Ok(_) => app.toast_err("The samples for this preset are missing."),
                                 Err(e) => app.toast_err(e.to_string()),

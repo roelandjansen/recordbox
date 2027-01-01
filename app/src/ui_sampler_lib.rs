@@ -128,7 +128,7 @@ fn list_rows(app: &mut App, ui: &mut Ui, parent: i64, depth: usize, map: &mut Ve
             if done {
                 let name = text.trim();
                 if !name.is_empty() && name != l.name && !ui.seen(|i| i.key_pressed(crate::gui::Key::Escape)) {
-                    let _ = rename_list(&app.db.conn, l.id, name);
+                    let _ = app.db.rename_sampler_list(l.id, name);
                     app.smplib_reload();
                 }
                 app.mixx.lib.rename = None;
@@ -364,7 +364,7 @@ pub fn list(app: &mut App, ui: &mut Ui, id: i64) {
     let picked: Vec<&Sample> = app.mixx.lib.selected.iter().filter_map(|i| rows.get(*i)).collect();
     if let Some(m) = set_type {
         let ids: Vec<i64> = picked.iter().map(|s| s.id).filter(|i| *i > 0).collect();
-        let _ = set_mode(&app.db.conn, &ids, m);
+        let _ = app.db.set_sample_modes(&ids, m);
         // A sample made from a collection track: the track menu's Track Type is the same one.
         let tracks: Vec<i64> = picked.iter().map(|s| s.track_id).filter(|t| *t > 0).collect();
         if !tracks.is_empty() {
@@ -373,7 +373,7 @@ pub fn list(app: &mut App, ui: &mut Ui, id: i64) {
         app.smplib_reload();
     } else if remove {
         let members: Vec<i64> = picked.iter().map(|s| s.member).filter(|m| *m > 0).collect();
-        let _ = remove_members(&app.db.conn, id, &members);
+        let _ = app.db.remove_from_sampler_list(id, &members);
         app.mixx.lib.selected.clear();
         app.smplib_reload();
     }
@@ -436,7 +436,7 @@ pub fn windows(app: &mut App, ctx: &crate::context::Context) {
             match a {
                 0 => app.smplib_add(list, samples, true),
                 1 => {
-                    let dups = duplicates(&app.db.conn, list, &samples);
+                    let dups: Vec<i64> = samples.iter().copied().filter(|s| app.db.is_in_sampler_list(list, *s)).collect();
                     let rest: Vec<i64> = samples.into_iter().filter(|s| !dups.contains(s)).collect();
                     app.smplib_add(list, rest, true);
                 }

@@ -215,7 +215,7 @@ impl App {
     pub fn track_types_ready(&mut self) {
         let _ = self.track_types();
         if self.cue_tools.sample_types.is_none() {
-            self.cue_tools.sample_types = Some(crate::sampler_lib::track_types(&self.db.conn));
+            self.cue_tools.sample_types = Some(self.db.track_modes().unwrap_or_default().into_iter().map(|(track, mode)| (track, crate::sampler_lib::type_of_mode(mode))).collect());
         }
     }
 

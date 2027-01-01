@@ -15,7 +15,6 @@ use std::path::Path;
 use std::ptr::null;
 
 extern "C" {
-    fn db_make_sampler(db: *mut sqlite3, error: *mut Buf) -> bool;
     fn db_add_track(db: *mut sqlite3, t: *const DbTrack, id: *mut i64, error: *mut Buf) -> bool;
     fn db_change_track(db: *mut sqlite3, t: *const DbTrack, error: *mut Buf) -> bool;
     fn db_change_track_id(db: *mut sqlite3, id: i64, new_id: i64, error: *mut Buf) -> bool;
@@ -61,7 +60,7 @@ fn blob(b: &[u8]) -> Text {
     Text { s: b.as_ptr().cast(), len: b.len() }
 }
 
-const NONE: Text = Text { s: null(), len: 0 };
+pub(super) const NONE: Text = Text { s: null(), len: 0 };
 
 /// The texts are those of `t`.
 fn c_track(t: &Track) -> DbTrack {
@@ -129,25 +128,24 @@ pub(super) fn call(db: *mut sqlite3, change: impl FnOnce(*mut sqlite3, *mut Buf)
     }
 }
 
-/// Makes the tables of the sampler, those that are not there.
-pub(crate) fn make_sampler(conn: &rusqlite::Connection) -> rusqlite::Result<()> {
-    call(unsafe { conn.handle() }, |db, e| unsafe { db_make_sampler(db, e) }).map_err(|why| rusqlite::Error::SqliteFailure(rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_ERROR), Some(why)))
-}
-
 impl Db {
     pub(super) fn write(&self, change: impl FnOnce(*mut sqlite3, *mut Buf) -> bool) -> Result<()> {
         call(self.handle(), change).map_err(|why| anyhow!("the library could not be changed: {why}"))
     }
 
     /// A change that gives a number: an id, or a count.
-    fn write_for(&self, change: impl FnOnce(*mut sqlite3, *mut i64, *mut Buf) -> bool) -> Result<i64> {
+    pub(super) fn write_for(&self, change: impl FnOnce(*mut sqlite3, *mut i64, *mut Buf) -> bool) -> Result<i64> {
         let mut n = 0;
         self.write(|db, error| change(db, &mut n, error))?;
         Ok(n)
     }
 
+    pub fn save_setting(&self, key: &str, value: &str) -> Result<()> {
+        self.write(|db, e| unsafe { db_set_setting(db, text(key), text(value), e) })
+    }
+
     pub fn set_setting(&self, key: &str, value: &str) {
-        let _ = self.write(|db, e| unsafe { db_set_setting(db, text(key), text(value), e) });
+        let _ = self.save_setting(key, value);
     }
 
     // ---- tracks
@@ -301,7 +299,7 @@ impl Db {
 
     // ---- removed tracks
     /// Several changes as one. Inside a caller's transaction they are part of that.
-    fn together<T>(&self, changes: impl FnOnce() -> Result<T>) -> Result<T> {
+    pub(crate) fn together<T>(&self, changes: impl FnOnce() -> Result<T>) -> Result<T> {
         if !self.conn.is_autocommit() {
             return changes();
         }

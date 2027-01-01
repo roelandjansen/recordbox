@@ -21,7 +21,7 @@
 // Tracks
 //
 
-// All but the id.
+// All but the id. It gets one that no track had before.
 bool db_add_track(struct sqlite3 *db, const struct db_track *t, int64_t *id, struct buf *error);
 
 // The track with the id in `t`. It is no error when there is none.

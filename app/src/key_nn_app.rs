@@ -83,77 +83,9 @@ pub const TIP: &str = "Enhanced listens across the whole track. The 12-pitch opt
 
 const CAUTION: Tc = tc(0xE04848, 0xC03030);
 
-/// Made when the first result is stored: a library that never used Enhanced has no such table.
-fn store_keys(db: &crate::db::Db, id: i64, s: Stored) -> rusqlite::Result<()> {
-    let tx = db.conn.unchecked_transaction()?;
-    tx.execute_batch(
-        "CREATE TABLE IF NOT EXISTS key_nn(
-            track_id INTEGER PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE,
-            rb_key INTEGER NOT NULL, nn_key INTEGER NOT NULL, conf REAL NOT NULL,
-            applied INTEGER NOT NULL, model TEXT NOT NULL
-        );",
-    )?;
-    // REPLACE removes any older pitch check through the foreign key.
-    // A regular Enhanced scan never inherits votes from a previous file.
-    tx.execute(
-        "INSERT OR REPLACE INTO key_nn(track_id, rb_key, nn_key, conf, applied, model)
-         VALUES(?1, ?2, ?3, ?4, ?5, ?6)",
-        rusqlite::params![id, s.rb_key, s.nn_key, s.conf as f64, s.applied, crate::key_nn::MODEL.id],
-    )?;
-    if let Some((key, conf)) = s.pitch {
-        tx.execute_batch(
-            "CREATE TABLE IF NOT EXISTS key_nn_pitch(
-                track_id INTEGER PRIMARY KEY REFERENCES key_nn(track_id) ON DELETE CASCADE,
-                pitch_key INTEGER NOT NULL, confidence REAL NOT NULL
-            );",
-        )?;
-        tx.execute(
-            "INSERT INTO key_nn_pitch(track_id,pitch_key,confidence) VALUES(?1,?2,?3)",
-            rusqlite::params![id, key, conf as f64],
-        )?;
-    }
-    tx.commit()
-}
-
-fn read_keys(db: &crate::db::Db) -> rusqlite::Result<HashMap<i64, Stored>> {
-    let exists: bool = db.conn.query_row(
-        "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='key_nn')",
-        [],
-        |r| r.get(0),
-    )?;
-    if !exists {
-        return Ok(HashMap::new());
-    }
-    let pitch: bool = db.conn.query_row(
-        "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='key_nn_pitch')",
-        [],
-        |r| r.get(0),
-    )?;
-    let sql = if pitch {
-        "SELECT k.track_id,rb_key,nn_key,conf,applied,p.pitch_key,p.confidence
-         FROM key_nn k LEFT JOIN key_nn_pitch p ON k.track_id=p.track_id WHERE k.model=?1"
-    } else {
-        "SELECT track_id,rb_key,nn_key,conf,applied,NULL,NULL FROM key_nn WHERE model=?1"
-    };
-    let mut st = db.conn.prepare(sql)?;
-    let rows = st.query_map([crate::key_nn::MODEL.id], |r| {
-        Ok((
-            r.get(0)?,
-            Stored {
-                rb_key: r.get(1)?,
-                nn_key: r.get(2)?,
-                conf: r.get::<_, f64>(3)? as f32,
-                applied: r.get(4)?,
-                pitch: r.get::<_, Option<i32>>(5)?.zip(r.get::<_, Option<f32>>(6)?),
-            },
-        ))
-    })?;
-    rows.collect()
-}
-
 fn load(app: &mut App) -> bool {
     app.keynn.loaded = true;
-    match read_keys(&app.db) {
+    match app.db.key_estimates() {
         Ok(m) => {
             app.keynn.stored = m;
             true
@@ -179,7 +111,7 @@ pub fn forget(app: &mut App, id: i64) {
         return;
     }
     if app.keynn.stored.contains_key(&id) {
-        match app.db.conn.execute("DELETE FROM key_nn WHERE track_id=?1", [id]) {
+        match app.db.delete_key_estimate(id) {
             Ok(_) => {
                 app.keynn.stored.remove(&id);
             }
@@ -204,7 +136,7 @@ pub fn record(app: &mut App, id: i64, rb_key: i32, nn: crate::key_nn::NnKey, app
         pitch: nn.pitch,
         applied,
     };
-    match store_keys(&app.db, id, s) {
+    match app.db.set_key_estimate(id, &s) {
         Ok(()) => {
             app.keynn.stored.insert(id, s);
         }
@@ -226,26 +158,6 @@ pub fn chosen_key(p: &KeyNnPrefs, rb_key: i32, nn: Option<crate::key_nn::NnKey>)
 /// Whether the analysis should run the network.
 pub fn analysis_flag(app: &App) -> bool {
     app.prefs.key_nn.enhanced()
-}
-
-/// Commit the preference and the affected keys together. Check the old
-/// values again in SQLite, so a late edit or lock wins over a cached row.
-fn switch_db(db: &crate::db::Db, changes: &[(i64, i32, i32)], prefs: Option<&str>) -> rusqlite::Result<Vec<(i64, i32)>> {
-    let tx = db.conn.unchecked_transaction()?;
-    let mut changed = Vec::with_capacity(changes.len());
-    {
-        let mut update = tx.prepare("UPDATE tracks SET key=?1 WHERE id=?2 AND key=?3 AND key_manual=0 AND grid_locked=0 AND key_text=''")?;
-        for &(id, from, to) in changes {
-            if update.execute(rusqlite::params![to, id, from])? == 1 {
-                changed.push((id, to));
-            }
-        }
-    }
-    if let Some(prefs) = prefs {
-        tx.execute("INSERT OR REPLACE INTO settings(key,value) VALUES('prefs',?1)", [prefs])?;
-    }
-    tx.commit()?;
-    Ok(changed)
 }
 
 pub fn set_mode(app: &mut App, mode: u8) {
@@ -276,7 +188,7 @@ pub fn set_mode(app: &mut App, mode: u8) {
             }
         }
     };
-    let changed = match switch_db(&app.db, &swaps, prefs.as_deref()) {
+    let changed = match app.db.change_keys(&swaps, prefs.as_deref()) {
         Ok(v) => v,
         Err(e) => {
             app.prefs.key_nn.mode = old;
@@ -510,14 +422,14 @@ mod tests {
         let track = Track { path: "test.wav".into(), key: 3, ..Default::default() };
         let id = db.insert_track(&track).unwrap();
         let ordinary = Stored { rb_key: 3, nn_key: 7, conf: 0.8, pitch: None, applied: true };
-        store_keys(&db, id, ordinary).unwrap();
-        assert_eq!(read_keys(&db).unwrap()[&id], ordinary);
+        db.set_key_estimate(id, &ordinary).unwrap();
+        assert_eq!(db.key_estimates().unwrap()[&id], ordinary);
         assert_eq!(swap_target(&track, &ordinary, 2), None);
         let triple = Stored { pitch: Some((14, 0.73)), ..ordinary };
-        store_keys(&db, id, triple).unwrap();
+        db.set_key_estimate(id, &triple).unwrap();
         drop(db);
         let db = crate::db::Db::open(&path).unwrap();
-        let after = read_keys(&db).unwrap()[&id];
+        let after = db.key_estimates().unwrap()[&id];
         assert_eq!(triple, after);
         for from in [3, 7, 14] {
             for (mode, to) in [(0, 3), (1, 7), (2, 14)] {
@@ -528,9 +440,9 @@ mod tests {
                 assert_eq!(swap_target(&Track { key_text: "8A".into(), ..t }, &after, mode), None);
             }
         }
-        store_keys(&db, id, ordinary).unwrap();
-        assert_eq!(read_keys(&db).unwrap()[&id], ordinary);
-        store_keys(&db, id, triple).unwrap();
+        db.set_key_estimate(id, &ordinary).unwrap();
+        assert_eq!(db.key_estimates().unwrap()[&id], ordinary);
+        db.set_key_estimate(id, &triple).unwrap();
         db.conn.execute("DELETE FROM key_nn WHERE track_id=?1", [id]).unwrap();
         let left: i32 = db.conn.query_row("SELECT count(*) FROM key_nn_pitch", [], |r| r.get(0)).unwrap();
         assert_eq!(left, 0);
@@ -594,7 +506,7 @@ mod tests {
             conf: 0.8,
             applied: true,
         };
-        assert!(read_keys(&db).unwrap().is_empty());
+        assert!(db.key_estimates().unwrap().is_empty());
         for n in 0..5 {
             let id = db
                 .insert_track(&Track {
@@ -603,27 +515,27 @@ mod tests {
                     ..Default::default()
                 })
                 .unwrap();
-            store_keys(&db, id, pair).unwrap();
+            db.set_key_estimate(id, &pair).unwrap();
             ids.push(id);
         }
         drop(db);
         let db = crate::db::Db::open(&path).unwrap();
-        assert_eq!(read_keys(&db).unwrap().len(), 5);
-        assert_eq!(read_keys(&db).unwrap()[&ids[0]], pair);
+        assert_eq!(db.key_estimates().unwrap().len(), 5);
+        assert_eq!(db.key_estimates().unwrap()[&ids[0]], pair);
         db.conn.execute("UPDATE tracks SET key_manual=1 WHERE id=?1", [ids[1]]).unwrap();
         db.conn.execute("UPDATE tracks SET grid_locked=1 WHERE id=?1", [ids[2]]).unwrap();
         db.conn.execute("UPDATE tracks SET key_text='D' WHERE id=?1", [ids[3]]).unwrap();
         db.conn.execute("UPDATE tracks SET key=9 WHERE id=?1", [ids[4]]).unwrap();
         let changes = ids.iter().map(|&id| (id, 3, 7)).collect::<Vec<_>>();
-        assert_eq!(switch_db(&db, &changes, Some("enhanced")).unwrap(), vec![(ids[0], 7)]);
+        assert_eq!(db.change_keys(&changes, Some("enhanced")).unwrap(), vec![(ids[0], 7)]);
         assert_eq!(db.setting("prefs").as_deref(), Some("enhanced"));
         let keys = || db.all_tracks().unwrap().into_iter().map(|t| (t.id, t.key)).collect::<HashMap<_, _>>();
         let saved = keys();
         assert_eq!(ids.iter().map(|id| saved[id]).collect::<Vec<_>>(), [7, 3, 3, 3, 9]);
-        assert_eq!(switch_db(&db, &[(ids[0], 7, 3)], Some("compatible")).unwrap(), vec![(ids[0], 3)]);
+        assert_eq!(db.change_keys(&[(ids[0], 7, 3)], Some("compatible")).unwrap(), vec![(ids[0], 3)]);
         assert_eq!(keys()[&ids[0]], 3);
         db.conn.execute("DELETE FROM tracks WHERE id=?1", [ids[0]]).unwrap();
-        assert!(!read_keys(&db).unwrap().contains_key(&ids[0]));
+        assert!(!db.key_estimates().unwrap().contains_key(&ids[0]));
     }
 
     #[test]
@@ -640,7 +552,7 @@ mod tests {
         db.conn
             .execute_batch("CREATE TRIGGER stop_pref BEFORE INSERT ON settings BEGIN SELECT RAISE(ABORT,'test'); END;")
             .unwrap();
-        assert!(switch_db(&db, &[(id, 3, 7)], Some("enhanced")).is_err());
+        assert!(db.change_keys(&[(id, 3, 7)], Some("enhanced")).is_err());
         assert_eq!(db.all_tracks().unwrap()[0].key, 3);
     }
 }
