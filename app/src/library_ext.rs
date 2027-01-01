@@ -225,27 +225,11 @@ pub fn renumbered(stored: &[i64], displayed: &[i64]) -> Option<Vec<i64>> {
 
 /// "Sort Items": children by name, ignoring case and accents; numbers in names in numeric order.
 pub fn sorted_by_name(items: &[(i64, String)]) -> Vec<i64> {
-    fn key(s: &str) -> Vec<(u8, u64, String)> {
-        let f = crate::smart::fold(s);
-        let mut out = vec![];
-        let mut cur = String::new();
-        let mut digits = false;
-        for ch in f.chars() {
-            if ch.is_ascii_digit() != digits && !cur.is_empty() {
-                out.push(if digits { (0, cur.parse().unwrap_or(u64::MAX), String::new()) } else { (1, 0, cur.clone()) });
-                cur.clear();
-            }
-            digits = ch.is_ascii_digit();
-            cur.push(ch);
-        }
-        if !cur.is_empty() {
-            out.push(if digits { (0, cur.parse().unwrap_or(u64::MAX), String::new()) } else { (1, 0, cur) });
-        }
-        out
-    }
-    let mut v: Vec<(Vec<(u8, u64, String)>, i64)> = items.iter().map(|(id, n)| (key(n), *id)).collect();
-    v.sort();
-    v.into_iter().map(|x| x.1).collect()
+    // (The same names in the order in which they were made.)
+    let mut v: Vec<&(i64, String)> = items.iter().collect();
+    v.sort_by_key(|x| x.0);
+    let names: Vec<&str> = v.iter().map(|x| x.1.as_str()).collect();
+    crate::c_order::names(&names).into_iter().map(|i| v[i].0).collect()
 }
 
 /// A name not yet used among `taken`: "Name", "Name (2)", "Name (3)"…

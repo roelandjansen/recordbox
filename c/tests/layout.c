@@ -18,6 +18,7 @@
 #include "pack.h"
 #include "itunes.h"
 #include "mounts.h"
+#include "order.h"
 #include "playlist_file.h"
 #include "rekordbox_rule.h"
 #include "rule.h"
@@ -83,6 +84,9 @@ const size_t recordbox_layout[] = {
 	SIZE(stored_grid), AT(stored_grid, part_count), AT(stored_grid, beats), AT(stored_grid, beat_count), AT(stored_grid, beats_for), AT(stored_grid, bar_start), AT(stored_grid, memory),
 	SIZE(stored_condition), AT(stored_condition, value2), AT(stored_condition, field), AT(stored_condition, test), AT(stored_condition, months),
 	SIZE(stored_rule), AT(stored_rule, count), AT(stored_rule, all), AT(stored_rule, auto_update), AT(stored_rule, memory), AT(stored_rule, texts),
+	SIZE(search), AT(search, memory),
+	SIZE(order_row), AT(order_row, number), AT(order_row, second), AT(order_row, place),
+	SIZE(order_value), AT(order_value, count),
 	SIZE(mount), AT(mount, point), AT(mount, fs), AT(mount, source), AT(mount, read_only),
 	SIZE(usb_drive), AT(usb_drive, name), AT(usb_drive, fs),
 	SIZE(mounts), AT(mounts, count), AT(mounts, memory), AT(mounts, text),
