@@ -27,7 +27,6 @@ crossbeam-channel = "0.5"
 parking_lot = "0.12"
 anyhow = "1"
 chrono = "0.4"
-walkdir = "2.5"
 dirs = "5"
 unicode-normalization = "0.1"
 rand = "0.8"
@@ -48,6 +47,8 @@ mp3lame-encoder = "0.3"
 cc = "1"
 
 [dev-dependencies]
+# For the tests, and those that compare with the old way of finding files.
+walkdir = "2.5"
 # For the tests that compare with the old way of reading XML.
 quick-xml = "0.41"
 # What the controls were made of before: the tests compare them with it. The program itself has none of it.

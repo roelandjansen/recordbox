@@ -299,7 +299,7 @@ pub struct LibExt {
     pub missing_open: bool,
     pub missing_sel: HashSet<i64>,
     /// Auto Relocate scan: file names (folded) to paths, and which tracks it is for (None: all).
-    pub reloc_rx: Option<(Receiver<HashMap<String, Vec<PathBuf>>>, Option<Vec<i64>>)>,
+    pub reloc_rx: Option<(Receiver<crate::c_found::Found>, Option<Vec<i64>>)>,
     /// Folder of a file just relocated by hand: offer to look there for the other missing files.
     pub reloc_offer: Option<PathBuf>,
     pub clipboard: Vec<i64>,
@@ -1019,7 +1019,7 @@ impl App {
         let (tx, rx) = crossbeam_channel::bounded(1);
         let ctx = self.ctx.clone();
         std::thread::spawn(move || {
-            let _ = tx.send(scan_file_names(&folders));
+            let _ = tx.send(crate::c_found::Found::names(&folders));
             ctx.again();
         });
         self.ext.reloc_rx = Some((rx, ids));
@@ -1046,15 +1046,14 @@ impl App {
         self.toast(msg);
     }
 
-    /// Point missing tracks at same-named files from a scan (see `pick_relocation`).
-    pub fn apply_relocation(&mut self, by_name: &HashMap<String, Vec<PathBuf>>, only: Option<&[i64]>) -> (usize, usize, usize) {
+    /// Point missing tracks at same-named files from a scan (see `c_found::lost`).
+    pub fn apply_relocation(&mut self, by_name: &crate::c_found::Found, only: Option<&[i64]>) -> (usize, usize, usize) {
         let missing: Vec<(i64, String, u64)> = self.tracks.iter().filter(|t| t.missing && only.map(|o| o.contains(&t.id)).unwrap_or(true)).map(|t| (t.id, t.file_name(), t.file_size)).collect();
         let (mut moved, mut ambiguous, mut not_found) = (0, 0, 0);
         for (id, name, size) in missing {
-            let cands: Vec<PathBuf> = by_name.get(&crate::smart::fold(&name)).cloned().unwrap_or_default().into_iter().filter(|p| self.db.track_by_path(&p.to_string_lossy()).is_none()).collect();
+            let cands: Vec<PathBuf> = by_name.named(&name).into_iter().filter(|p| self.db.track_by_path(&p.to_string_lossy()).is_none()).collect();
             let any = !cands.is_empty();
-            let sized: Vec<(PathBuf, u64)> = cands.into_iter().map(|p| { let l = std::fs::metadata(&p).map(|m| m.len()).unwrap_or(u64::MAX); (p, l) }).collect();
-            match pick_relocation(&sized, size) {
+            match crate::c_found::lost(&cands, size) {
                 Some(p) => {
                     if self.relocate_track(id, &p.to_string_lossy()) {
                         moved += 1;
@@ -1456,24 +1455,6 @@ impl App {
         }
         n
     }
-}
-
-/// File names (folded) to paths, for every file under `folders`.
-pub fn scan_file_names(folders: &[PathBuf]) -> HashMap<String, Vec<PathBuf>> {
-    let mut by_name: HashMap<String, Vec<PathBuf>> = HashMap::new();
-    for folder in folders {
-        for e in walkdir::WalkDir::new(folder).into_iter().flatten() {
-            if e.file_type().is_file() {
-                if let Some(n) = e.file_name().to_str() {
-                    let v = by_name.entry(crate::smart::fold(n)).or_default();
-                    if !v.iter().any(|p| p == e.path()) {
-                        v.push(e.path().to_path_buf());
-                    }
-                }
-            }
-        }
-    }
-    by_name
 }
 
 /// Year → month → histories, newest first, for the Histories tree.
@@ -1992,10 +1973,10 @@ mod tests {
         std::fs::write(dir.join("a/b/Song One.MP3"), b"12345").unwrap();
         std::fs::write(dir.join("a/other.mp3"), b"1").unwrap();
         // The same folder twice (or nested search folders) lists a file once.
-        let m = scan_file_names(&[dir.clone(), dir.join("a")]);
-        let hits = &m[&crate::smart::fold("song one.mp3")];
+        let m = crate::c_found::Found::names(&[dir.clone(), dir.join("a")]);
+        let hits = m.named("song one.mp3");
         assert_eq!(hits.len(), 1);
-        assert_eq!(pick_relocation(&[(hits[0].clone(), 5)], 5), Some(hits[0].clone()));
+        assert_eq!(crate::c_found::lost(&hits, 5), Some(hits[0].clone()));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

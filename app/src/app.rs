@@ -552,21 +552,6 @@ mod prefs_tests {
 }
 
 #[cfg(test)]
-mod relocation_tests {
-    use std::path::PathBuf;
-    #[test]
-    fn picks_only_unambiguous_files() {
-        let p = |s: &str| PathBuf::from(s);
-        assert_eq!(super::pick_relocation(&[(p("/a/x.mp3"), 100)], 100), Some(p("/a/x.mp3")));
-        assert_eq!(super::pick_relocation(&[(p("/a/x.mp3"), 99)], 100), None, "lone file of another size");
-        assert_eq!(super::pick_relocation(&[(p("/a/x.mp3"), 99)], 0), Some(p("/a/x.mp3")), "size unknown");
-        assert_eq!(super::pick_relocation(&[(p("/a/x.mp3"), 99), (p("/b/x.mp3"), 100)], 100), Some(p("/b/x.mp3")));
-        assert_eq!(super::pick_relocation(&[(p("/a/x.mp3"), 100), (p("/b/x.mp3"), 100)], 100), None, "two with the same size");
-        assert_eq!(super::pick_relocation(&[], 100), None);
-    }
-}
-
-#[cfg(test)]
 mod lufs_migration_tests {
     #[test]
     fn shifts_library_and_trash_once() {
@@ -1264,7 +1249,7 @@ pub struct App {
     /// Last attempt to reopen a lost audio device, and whether the loss was reported.
     pub audio_retry: Option<(Instant, bool)>,
     /// Folder scan for Relocate Missing Files: file names (folded) to paths.
-    pub relocate_rx: Option<Receiver<HashMap<String, Vec<std::path::PathBuf>>>>,
+    pub relocate_rx: Option<Receiver<crate::c_found::Found>>,
     /// Only for deduplication. Permission to replace a key travels with the actual job.
     pub key_requested: HashSet<i64>,
     /// Tracks whose vocal detection failed this session (not retried on every load).
@@ -4542,15 +4527,7 @@ impl App {
         let folder = folder.to_path_buf();
         let ctx = self.ctx.clone();
         std::thread::spawn(move || {
-            let mut by_name: HashMap<String, Vec<std::path::PathBuf>> = HashMap::new();
-            for e in walkdir::WalkDir::new(&folder).into_iter().flatten() {
-                if e.file_type().is_file() {
-                    if let Some(n) = e.file_name().to_str() {
-                        by_name.entry(crate::smart::fold(n)).or_default().push(e.path().to_path_buf());
-                    }
-                }
-            }
-            let _ = tx.send(by_name);
+            let _ = tx.send(crate::c_found::Found::names(&[folder]));
             ctx.again();
         });
         self.relocate_rx = Some(rx);
@@ -4561,24 +4538,7 @@ impl App {
         let Some(rx) = &self.relocate_rx else { return };
         let Ok(by_name) = rx.try_recv() else { return };
         self.relocate_rx = None;
-        let missing: Vec<(i64, String, u64)> = self.tracks.iter().filter(|t| t.missing).map(|t| (t.id, t.file_name(), t.file_size)).collect();
-        let (mut moved, mut ambiguous, mut not_found) = (0, 0, 0);
-        for (id, name, size) in missing {
-            let cands = by_name.get(&crate::smart::fold(&name)).cloned().unwrap_or_default();
-            let cands: Vec<std::path::PathBuf> = cands.into_iter().filter(|p| self.db.track_by_path(&p.to_string_lossy()).is_none()).collect();
-            let sized: Vec<(std::path::PathBuf, u64)> = cands.into_iter().map(|p| { let l = std::fs::metadata(&p).map(|m| m.len()).unwrap_or(u64::MAX); (p, l) }).collect();
-            let pick = pick_relocation(&sized, size);
-            match pick {
-                Some(p) => {
-                    if self.relocate_track(id, &p.to_string_lossy()) {
-                        moved += 1;
-                    }
-                }
-                None if by_name.contains_key(&crate::smart::fold(&name)) => ambiguous += 1,
-                None => not_found += 1,
-            }
-        }
-        self.list_dirty = true;
+        let (moved, ambiguous, not_found) = self.apply_relocation(&by_name, None);
         let mut msg = format!("Relocated {moved} track(s).");
         if ambiguous > 0 {
             msg.push_str(&format!(" {ambiguous} had several files with the same name; relocate those one by one."));
@@ -4734,19 +4694,6 @@ pub fn compatible_key(a: i32, b: i32) -> bool {
         d == 0 || d == 1 || d == 11
     } else {
         na == nb
-    }
-}
-
-/// Which same-named file a missing track moves to: a lone candidate only if its size matches
-/// (when the track's size is known), several only if exactly one has the track's size.
-pub fn pick_relocation(cands: &[(std::path::PathBuf, u64)], size: u64) -> Option<std::path::PathBuf> {
-    match cands {
-        [] => None,
-        [(p, l)] => (size == 0 || *l == size).then(|| p.clone()),
-        _ => {
-            let same: Vec<_> = cands.iter().filter(|(_, l)| size > 0 && *l == size).collect();
-            if same.len() == 1 { Some(same[0].0.clone()) } else { None }
-        }
     }
 }
 

@@ -352,7 +352,7 @@ fn dropped_files(app: &mut App, ui: &Ui, r: Rect, bank: usize) {
     app.px.sampler.dropped = None;
     let pointer = ui.mouse().filter(|_| moved);
     match pointer.and_then(|at| (0..app.sampler_pads()).find(|pad| slot_place(r, *pad).contains(at))) {
-        Some(pad) => match crate::importer::collect_audio(&files).into_iter().find(|f| f.is_file()) {
+        Some(pad) => match crate::c_found::music(&files).into_iter().find(|f| f.is_file()) {
             Some(f) => {
                 let name = f.file_stem().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
                 app.sampler_load_file(bank * PADS + pad, f.to_string_lossy().to_string(), name, 0.0);
