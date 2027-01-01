@@ -1,8 +1,8 @@
 //! Making and changing the library through the C library (`c/src/database_open.h`, `database_write.h`), on the connection of `Db`.
 //! Every change is made completely or not at all.
 
-use super::c_database::{DbCue, DbRemoved, DbTrack, Numbers, Value};
-use super::{grid, Db, TrashEntry};
+use super::c_database::{DbCue, DbTrack, Value};
+use super::{c_stored, Db};
 use crate::export::c_api::{buf_free, text, Buf, Text};
 use crate::model::*;
 use crate::smart::SmartRule;
@@ -17,7 +17,6 @@ use std::ptr::null;
 extern "C" {
     fn db_add_track(db: *mut sqlite3, t: *const DbTrack, id: *mut i64, error: *mut Buf) -> bool;
     fn db_change_track(db: *mut sqlite3, t: *const DbTrack, error: *mut Buf) -> bool;
-    fn db_change_track_id(db: *mut sqlite3, id: i64, new_id: i64, error: *mut Buf) -> bool;
     fn db_delete_track(db: *mut sqlite3, id: i64, error: *mut Buf) -> bool;
     fn db_save_cue(db: *mut sqlite3, c: *const DbCue, id: *mut i64, error: *mut Buf) -> bool;
     fn db_delete_cue(db: *mut sqlite3, id: i64, error: *mut Buf) -> bool;
@@ -46,8 +45,8 @@ extern "C" {
     fn db_remove_from_history(db: *mut sqlite3, history: i64, tracks: *const i64, count: usize, error: *mut Buf) -> bool;
     fn db_delete_history(db: *mut sqlite3, id: i64, error: *mut Buf) -> bool;
     fn db_delete_histories(db: *mut sqlite3, error: *mut Buf) -> bool;
-    fn db_add_removed(db: *mut sqlite3, track: i64, r: *const DbRemoved, json: Text, error: *mut Buf) -> bool;
-    fn db_restore_wave(db: *mut sqlite3, track: i64, removed: i64, error: *mut Buf) -> bool;
+    fn db_remove_track(db: *mut sqlite3, track: i64, time: i64, error: *mut Buf) -> bool;
+    fn db_restore_track(db: *mut sqlite3, removed: i64, track: *mut i64, error: *mut Buf) -> bool;
     fn db_delete_removed(db: *mut sqlite3, id: i64, error: *mut Buf) -> bool;
     fn db_purge_removed(db: *mut sqlite3, before: i64, count: *mut i64, error: *mut Buf) -> bool;
 }
@@ -182,7 +181,7 @@ impl Db {
     }
 
     pub fn save_grid(&self, track: i64, g: &BeatGrid) -> Result<()> {
-        self.set_value(Value::Grid, track, text(&grid::encode(g)?))
+        self.set_value(Value::Grid, track, text(&c_stored::encode_grid(g)?))
     }
 
     pub fn save_wave(&self, track: i64, w: &Waveform, preview: &[u8]) -> Result<()> {
@@ -221,7 +220,7 @@ impl Db {
             NodeKind::Folder => 1,
             NodeKind::Smart => 2,
         };
-        let smart = smart.map(|s| serde_json::to_string(s).unwrap_or_default());
+        let smart = smart.map(c_stored::encode_rule).transpose()?;
         self.write_for(|db, id, e| unsafe { db_add_playlist(db, parent, kind, text(name), smart.as_deref().map_or(NONE, text), id, e) })
     }
 
@@ -238,7 +237,7 @@ impl Db {
     }
 
     pub fn set_smart(&self, id: i64, s: &SmartRule) -> Result<()> {
-        let json = serde_json::to_string(s)?;
+        let json = c_stored::encode_rule(s)?;
         self.write(|db, e| unsafe { db_set_smart(db, id, text(&json), e) })
     }
 
@@ -313,66 +312,17 @@ impl Db {
         }
     }
 
-    /// Move a track to the trash: its row, cues, grid, waveform, tags and playlist positions are
-    /// kept so it can be restored with [`Db::restore_trash`].
+    /// Move a track to the trash, with everything the library has of it: [`Db::restore_trash`] puts it back.
     pub fn trash_track(&self, id: i64) -> Result<()> {
-        let Some(track) = self.track(id) else { return Ok(()) };
-        // Position in each playlist (rows before it), not the raw sequence number with its gaps.
-        let playlists = self.numbers(Numbers::Places, id)?.into_iter().map(|[playlist, place]| (playlist, place)).collect();
-        let tags = self.ids(Numbers::TagsOf, id)?;
-        let entry = TrashEntry { cues: self.cues(id)?, grid: self.grid(id), playlists, tags, xml_extra: self.xml_extra(id), vocal: self.vocal(id), peak: self.peak(id), stamp: self.media_stamps().get(&id).copied(), track };
-        let time = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
-        let json = serde_json::to_string(&entry)?;
-        let title = entry.track.display_title();
-        let removed = DbRemoved { id: 0, time, title: text(&title), artist: text(&entry.track.artist), path: text(&entry.track.path) };
-        self.together(|| {
-            self.write(|db, e| unsafe { db_add_removed(db, id, &removed, text(&json), e) })?;
-            self.delete_track(id)
-        })
+        let time = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
+        self.write(|db, e| unsafe { db_remove_track(db, id, time, e) })
     }
 
     /// Put a trashed track back with everything it had (same id when still free). Returns the
     /// track id, or None when a track with the same file is in the collection again.
     pub fn restore_trash(&self, trash_id: i64) -> Result<Option<i64>> {
-        let entry: TrashEntry = self.value(Value::Removed, trash_id, |json| serde_json::from_slice(json)).ok_or_else(|| anyhow!("the removed track is not there"))??;
-        if self.track_by_path(&entry.track.path).is_some() {
-            return Ok(None);
-        }
-        self.together(|| {
-            let mut id = self.insert_track(&entry.track)?;
-            if id != entry.track.id && self.track(entry.track.id).is_none() {
-                self.write(|db, e| unsafe { db_change_track_id(db, id, entry.track.id, e) })?;
-                id = entry.track.id;
-            }
-            self.replace_cues(id, &entry.cues)?;
-            if let Some(g) = &entry.grid {
-                self.save_grid(id, g)?;
-            }
-            self.set_xml_extra(id, &entry.xml_extra)?;
-            if let Some(v) = &entry.vocal {
-                self.save_vocal(id, v)?;
-            }
-            if let Some(p) = entry.peak {
-                self.set_peak(id, p)?;
-            }
-            if let Some(stamp) = entry.stamp {
-                self.set_media_stamp(id, stamp)?;
-            }
-            self.write(|db, e| unsafe { db_restore_wave(db, id, trash_id, e) })?;
-            // Tags and playlists that were deleted since then stay away.
-            let tags = self.mytags()?;
-            for tag in entry.tags.iter().filter(|&&tag| tags.iter().any(|t| t.id == tag)) {
-                self.set_track_tag(id, *tag, true)?;
-            }
-            let playlists = self.playlists()?;
-            for (playlist, place) in entry.playlists.iter().filter(|(p, _)| playlists.iter().any(|n| n.id == *p)) {
-                let mut list = self.playlist_tracks(*playlist)?;
-                list.insert((*place as usize).min(list.len()), id);
-                self.set_playlist_tracks(*playlist, &list)?;
-            }
-            self.delete_trash(trash_id)?;
-            Ok(Some(id))
-        })
+        let track = self.write_for(|db, track, e| unsafe { db_restore_track(db, trash_id, track, e) })?;
+        Ok((track != 0).then_some(track))
     }
 
     /// Permanently drop one trash entry.

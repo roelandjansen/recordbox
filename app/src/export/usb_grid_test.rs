@@ -132,9 +132,9 @@ fn import_complete_reference_grids() {
     times.sort_unstable();
     let (mut matched, mut total, mut parts, mut bytes) = (0, 0, 0, 0);
     for (path, grid) in paths.iter().zip(&grids) {
-        let encoded = crate::db::grid::encode(grid).unwrap();
+        let encoded = crate::db::c_stored::encode_grid(grid).unwrap();
         bytes += encoded.len();
-        let stored = crate::db::grid::decode(&encoded).unwrap();
+        let stored = crate::db::c_stored::decode_grid(&encoded).unwrap();
         assert!(crate::app::grids_match(&stored, grid));
         let entries = anlz::pqtz_entries(&anlz::read_sections(path)["PQTZ"]);
         let ext = anlz::read_sections(&path.with_extension("EXT"));
@@ -354,7 +354,7 @@ fn factory_grid_endpoints_through_usb() {
     for t in pack.tracks {
         let audio =
             crate::audio::decode_file(&dir.path().join(&t.location).to_string_lossy()).unwrap();
-        let g = crate::db::grid::decode(&pack.grids[&t.id]).unwrap();
+        let g = crate::db::c_stored::decode_grid(&pack.grids[&t.id]).unwrap();
         let out = export_grid(&g, audio.sr, audio.frames());
         let expected: Vec<Entry> = g
             .current_list()

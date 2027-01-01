@@ -7,6 +7,7 @@ What works moves to the second list.
 
 | What | How | Since |
 |---|---|---|
+| Removing and restoring a track | Remove a track that is in playlists, in a history, and has cues, a grid, tags and matches; then Track > Restore Removed Tracks: all of it is there again, also the key that Enhanced found. Also one that an older version removed | removed tracks in C |
 | Smooth drawing | PERFORMANCE with two tracks that play, and a long list that is scrolled: as smooth as before; also with Preferences open beside it | everything drawn through painter.rs |
 | Dragging | In the browser, drag a track over the list: only its own row is lit; drag a number, such as the BPM in a dialog, with Shift: it goes ten times slower | which control is dragged asked from C |
 | Everything larger | Ctrl with + and − makes the whole window larger and smaller, Ctrl with 0 as it was | pictures made by context.rs |

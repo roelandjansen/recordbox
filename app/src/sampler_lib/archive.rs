@@ -99,7 +99,7 @@ fn grid(zip: &mut Archive, id: i64) -> Option<String> {
     // importSamplerPackBeatInfo uses the TRACK id, not its index in the list.
     let dat = metadata(zip, &format!("Anlz/{id:05}.DAT")).ok()?;
     let grid = anlz::read_grid(&[], &dat)?;
-    crate::db::grid::encode(&grid).ok()
+    crate::db::c_stored::encode_grid(&grid).ok()
 }
 
 /// True if this path now contains the pack's actual audio. An existing

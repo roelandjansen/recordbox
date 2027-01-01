@@ -160,8 +160,8 @@ mod tests {
         let g = decode(&raw).unwrap();
         assert_eq!(g.listed.len(), 4);
         assert_eq!(g.listed[2].0, g.listed[3].0);
-        let json = crate::db::grid::encode(&g).unwrap();
-        assert_eq!(crate::db::grid::decode(&json).unwrap().listed, g.listed);
+        let json = crate::db::c_stored::encode_grid(&g).unwrap();
+        assert_eq!(crate::db::c_stored::decode_grid(&json).unwrap().listed, g.listed);
         raw.copy_within(28..32, 36);
         assert!(decode(&raw).is_none());
     }

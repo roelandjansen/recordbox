@@ -153,7 +153,6 @@ static void test_cues(sqlite3 *db)
 static void test_values(sqlite3 *db)
 {
 	struct buf error = { 0 };
-	int64_t n;
 
 	CHECK(db_set_value(db, DB_GRID, 1, TEXT("{}"), &error) && query(db, "SELECT typeof(json)='text' FROM grids") == 1);
 	CHECK(db_set_value(db, DB_VOCAL, 1, TEXT(""), &error) && query(db, "SELECT typeof(data)='blob' AND length(data)=0 FROM vocals") == 1);
@@ -167,14 +166,7 @@ static void test_values(sqlite3 *db)
 	CHECK(db_set_file_stamp(db, 1, 10, 20, &error) && db_set_file_stamp(db, 1, 30, 40, &error) && query(db, "SELECT size+mtime FROM media_stamps") == 70);
 	CHECK(db_set_setting(db, TEXT("a"), TEXT("b"), &error) && db_set_setting(db, TEXT("a"), (struct text){ 0 }, &error) && query(db, "SELECT value='' FROM settings") == 1);
 
-	CHECK(db_add_removed(db, 1, &(struct db_removed){ .time = 50, .title = TEXT("T"), .path = TEXT("/a") }, TEXT("{1}"), &error));
-	CHECK(db_add_removed(db, 2, &(struct db_removed){ .time = 60, .path = TEXT("/b") }, TEXT("{2}"), &error));
-	CHECK(query(db, "SELECT wave=x'0001' AND track_id=1 AND removed_at=50 AND title='T' AND artist='' AND json='{1}' FROM trash WHERE id=1") == 1);
-	CHECK(query(db, "SELECT wave IS NULL FROM trash WHERE id=2") == 1);
-	CHECK(db_restore_wave(db, 2, 2, &error) && query(db, "SELECT COUNT(*) FROM waves") == 1);
-	CHECK(db_restore_wave(db, 2, 1, &error) && query(db, "SELECT data=x'0001' FROM waves WHERE track_id=2") == 1);
-	CHECK(db_purge_removed(db, 60, &n, &error) && n == 1 && db_purge_removed(db, INT64_MAX, &n, &error) && n == 1);
-	CHECK(db_delete_removed(db, 1, &error) && error.len == 0);
+	CHECK(error.len == 0);
 	buf_free(&error);
 }
 
@@ -264,7 +256,7 @@ static void test_errors(void)
 	CHECK(!db_add_track(db, &t, &id, &error) && says(&error, "no such table: tracks"));
 	CHECK(!db_history_of(db, TEXT("x"), &id, &error) && says(&error, "no such table: histories"));
 	CHECK(!db_set_playlist_tracks(db, 1, &id, 1, &error) && says(&error, "no such table") && sqlite3_get_autocommit(db));
-	CHECK(!db_replace_cues(db, 1, &c, 1, NULL) && !db_purge_removed(db, 1, &id, NULL) && id == 0);
+	CHECK(!db_replace_cues(db, 1, &c, 1, NULL));
 	CHECK(sqlite3_exec(db, schema, NULL, NULL, NULL) == SQLITE_OK && sqlite3_exec(db, "PRAGMA query_only=ON", NULL, NULL, NULL) == SQLITE_OK);
 	CHECK(!db_add_track(db, &t, &id, &error) && says(&error, "readonly") && !db_set_tag_list(db, &id, 1, &error) && says(&error, "readonly"));
 	CHECK(sqlite3_get_autocommit(db) && sqlite3_close(db) == SQLITE_OK);

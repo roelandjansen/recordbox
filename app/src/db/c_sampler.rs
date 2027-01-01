@@ -176,7 +176,7 @@ impl Db {
                 done = self.write(|db, e| unsafe { db_pack_grid(db, text(path), json, e) });
                 done.is_ok()
             },
-            |json| std::str::from_utf8(json).ok().and_then(super::grid::decode),
+            |json| std::str::from_utf8(json).ok().and_then(super::c_stored::decode_grid),
         );
         done.map_err(|e| anyhow!("the grid of the sample could not be read: {e}"))?;
         Ok(grid.flatten())
