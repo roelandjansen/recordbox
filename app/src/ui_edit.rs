@@ -4,6 +4,7 @@
 //! file, the audio engine and the renderer are `edit_model.rs`, `edit_project.rs`,
 //! `edit_audio.rs` and `edit_render.rs`. Spec: checks/re-7.2.19/edit-mode.md.
 
+use crate::output::Output as _;
 use crate::input::Seen as _;
 use crate::c_button::Tick;
 use crate::app::*;
@@ -498,7 +499,7 @@ pub fn run_pending(app: &mut App, what: Pending) {
         }
         Pending::Quit => {
             app.edit.quit_ok = true;
-            app.ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            app.ctx.window(egui::ViewportCommand::Close);
         }
     }
 }
@@ -584,7 +585,7 @@ pub fn frame(app: &mut App, ctx: &egui::Context) -> bool {
     }
     // The window's close button: ask about unsaved changes first.
     if ctx.seen(|i| i.close) && !app.edit.quit_ok && app.edit.project.as_ref().map(|p| p.session.modified()).unwrap_or(false) {
-        ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+        ctx.window(egui::ViewportCommand::CancelClose);
         app.edit.modal = Some(Modal::SavePrompt(Pending::Quit));
     }
     if app.edit.modal.is_none() && crate::focus::now(ctx).is_none() {

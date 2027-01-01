@@ -1,5 +1,6 @@
 //! The window "MIDI setting" and its table and lists, from the C library (c/ui/midi.h). What it changes is in ui_midi.rs.
 
+use crate::output::Output as _;
 use crate::c_controls::{area, Area};
 use crate::c_panel::{rect, show_in, Controls, Pictures, RawPanel};
 use egui::{Id, Rect, Ui};
@@ -183,7 +184,7 @@ pub fn heads(ui: &Ui, id: Id, r: Rect, widths: &[f32; COLUMNS], sorted: Option<(
     let raw = RawHeads { widths: *widths, sorted: sorted.map_or(0, |s| s.0 as u32 + 1), up: sorted.is_some_and(|s| s.1), live };
     let (done, controls) = show_in(ui, id, r, &Pictures::default(), |p, r| unsafe { midi_heads_show(p, r, &raw) });
     if (0..COLUMNS as u32).filter_map(|n| controls.get(100 + n)).any(|r| r.hovered() || r.dragged()) {
-        ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
+        ui.ctx().cursor(egui::CursorIcon::ResizeHorizontal);
     }
     match done.what {
         1 => Some(Head::Sort(done.column as usize)),

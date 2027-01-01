@@ -14,6 +14,7 @@
 //! - `PREPDECK_IDLE_PROBE=<seconds>`: from frame 150 the run stops asking for frames and counts
 //!   the frames drawn anyway for that long ("idle: ..."), then quits.
 
+use crate::output::Output as _;
 use crate::input::Seen as _;
 use crate::app::App;
 use crate::motion;
@@ -162,7 +163,7 @@ pub fn frame_end(app: &mut App, ctx: &egui::Context) {
     if let Some(s) = g.as_mut() {
         if !s.done && frame >= s.start && (frame - s.start) % s.every == 0 && s.asked < s.n {
             let t = ctx.seen(|i| i.time);
-            ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::new(StripTag(s.asked, t, frame))));
+            ctx.window(egui::ViewportCommand::Screenshot(egui::UserData::new(StripTag(s.asked, t, frame))));
             s.asked += 1;
         }
         if !s.done && s.pics.len() >= s.n {

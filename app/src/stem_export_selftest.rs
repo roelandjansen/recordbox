@@ -15,6 +15,7 @@
 //! Pictures (scratch/shots, PREPDECK_STEMX_SHOTS=<folder>): the strip, the explanation, the
 //! footer during the batch, then the strip and the explanation in Light.
 
+use crate::output::Output as _;
 use crate::app::*;
 use crate::model::*;
 use crate::stem_export::{self as sx, Part};
@@ -41,7 +42,7 @@ fn shots_dir() -> std::path::PathBuf {
 
 fn snap(app: &App, name: &str) {
     let p = shots_dir().join(format!("{name}.png"));
-    app.ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::new(p.to_string_lossy().to_string())));
+    app.ctx.window(egui::ViewportCommand::Screenshot(egui::UserData::new(p.to_string_lossy().to_string())));
 }
 
 fn click(raw: &mut egui::RawInput, p: egui::Pos2, phase: u32) {

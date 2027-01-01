@@ -2,6 +2,7 @@
 //! drawn in between by ui_wave.rs. Here is what it tells, and what the mouse does: it moves the track, a cue, or an end of
 //! the loop, and changes the zoom.
 
+use crate::output::Output as _;
 use crate::input::Seen as _;
 use crate::app::{App, Deck};
 use crate::c_controls::{area, Area, Point};
@@ -330,7 +331,7 @@ fn drag(app: &mut App, ui: &Ui, resp: &Response, v: &View, r: Rect) {
     let moved = f64::from(if v.upright() { resp.drag_delta().y } else { resp.drag_delta().x });
     let at = resp.interact_pointer_pos().map(|at| v.along(at));
     if app.deck.cue_drag.is_none() && resp.hover_pos().is_some_and(|at| v.cue_at(r, at).is_some()) {
-        ui.ctx().set_cursor_icon(both_ways);
+        ui.ctx().cursor(both_ways);
     }
     if resp.drag_started() {
         // Where the button went down: a drag is only recognised after the pointer has
@@ -347,7 +348,7 @@ fn drag(app: &mut App, ui: &Ui, resp: &Response, v: &View, r: Rect) {
         }
     }
     if let Some((id, _, grab)) = app.deck.cue_drag.clone() {
-        ui.ctx().set_cursor_icon(both_ways);
+        ui.ctx().cursor(both_ways);
         if ui.seen(|i| i.key_pressed(Key::Escape)) {
             app.commit_cue_drag(true);
         } else if let (true, Some(at)) = (resp.dragged(), at) {
@@ -360,7 +361,7 @@ fn drag(app: &mut App, ui: &Ui, resp: &Response, v: &View, r: Rect) {
             app.commit_cue_drag(false);
         }
     } else if let Some((from, t)) = app.deck.x.adjust_drag {
-        ui.ctx().set_cursor_icon(both_ways);
+        ui.ctx().cursor(both_ways);
         if let (true, Some(at)) = (resp.dragged(), at) {
             app.loop_adjust_to(t + (at - from) as f64 / v.scale);
         }

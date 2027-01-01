@@ -9,6 +9,7 @@
 //! and the captures `rekordbox-reference/performance/01` to `05` at 1512 pt. Positions are in
 //! points; "player" coordinates start just under the 28 pt top bar.
 
+use crate::output::Output as _;
 use crate::input::Seen as _;
 use crate::c_wave_marks::Dragged;
 use crate::c_wave_view::{self, Form};
@@ -329,7 +330,7 @@ pub(crate) fn capture_drop(app: &mut App, ui: &mut Ui, full: Rect) {
         if let Some(pp) = ptr {
             crate::c_wave_marks::dragged(ui.ctx(), pp, if slicer { Dragged::Slicer } else { Dragged::Loop });
             if slot_at(pp).is_some() {
-                ui.ctx().set_cursor_icon(egui::CursorIcon::Copy);
+                ui.ctx().cursor(egui::CursorIcon::Copy);
             }
         }
         ui.ctx().request_repaint();

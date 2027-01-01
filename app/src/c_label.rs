@@ -1,6 +1,7 @@
 //! Labels: texts as they are, and those in one line that are cut to their room. Their letters come from the C library
 //! (c/ui/text.h). The right mouse button offers to copy the text; egui's own labels let the mouse select it.
 
+use crate::output::Output as _;
 use crate::c_list::in_list;
 use crate::c_menu::{in_menu, Items, RightMenu};
 use crate::c_text::{Keep, Line, Texts};
@@ -16,7 +17,7 @@ fn offer_copy(resp: &Response, text: &str) {
     if !text.is_empty() {
         resp.right_menu(|ui| {
             if ui.item("Copy").clicked() {
-                ui.ctx().copy_text(text.to_string());
+                ui.ctx().copy(text.to_string());
                 ui.close_menus();
             }
         });

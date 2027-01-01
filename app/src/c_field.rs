@@ -1,6 +1,7 @@
 //! Fields to type in, and those for numbers: the text, the cursor, undo and what shows, from the C library (c/ui/field.h and
 //! c/ui/number.h). egui still says which field has the keyboard.
 
+use crate::output::Output as _;
 use crate::input::Seen as _;
 use crate::keep::Keep as _;
 use crate::c_button::Button;
@@ -166,7 +167,7 @@ fn event(ctx: &Context, f: *mut RawField, event: &Event) -> Option<bool> {
     let copy = || {
         let s = text_of(|n| unsafe { field_selected(f, n) });
         if !s.is_empty() {
-            ctx.copy_text(s);
+            ctx.copy(s);
         }
     };
     // (Enter comes as a key.)
@@ -342,8 +343,7 @@ impl<'a> TextField<'a> {
             let start = unsafe { field_span(f) };
             if self.interactive {
                 if resp.hovered() {
-                    ctx.output_mut(|o| o.mutable_text_under_cursor = true);
-                    ctx.set_cursor_icon(CursorIcon::Text);
+                    ctx.cursor(CursorIcon::Text);
                 }
                 let (pressed, shift) = ctx.seen(|i| (i.pointer.any_pressed(), i.modifiers.shift));
                 let how = if resp.double_clicked() {
@@ -456,7 +456,7 @@ impl<'a> TextField<'a> {
                     draw_cursor(ui, &painter, cursor, (time - touched) as f32);
                 }
                 let to_screen = ctx.layer_transform_to_global(ui.layer_id()).unwrap_or_default();
-                ctx.output_mut(|o| o.ime = Some(egui::output::IMEOutput { rect: to_screen * rect, cursor_rect: to_screen * cursor }));
+                ctx.types_at(to_screen * rect);
             }
             if self.frame {
                 let v = ui.visuals();
@@ -595,7 +595,10 @@ impl<N: egui::emath::Numeric> egui::Widget for NumberField<'_, N> {
             } else {
                 CursorIcon::ResizeWest
             };
-            let resp = ui.add(button).on_hover_cursor(icon);
+            let resp = ui.add(button);
+            if resp.hovered() {
+                ctx.cursor(icon);
+            }
             if ctx.seen(|i| i.pointer.any_pressed() || i.pointer.any_released()) {
                 ctx.kept(|d| d.take::<f64>(id));
             }
@@ -604,7 +607,7 @@ impl<N: egui::emath::Numeric> egui::Widget for NumberField<'_, N> {
                 states(&ctx).lock().unwrap().remove(&id);
                 crate::focus::ask(&ctx, id);
             } else if resp.dragged() {
-                ctx.set_cursor_icon(icon);
+                ctx.cursor(icon);
                 let moved = resp.drag_delta();
                 // Up and to the right makes it larger.
                 let moved = moved.x - moved.y;

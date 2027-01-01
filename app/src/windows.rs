@@ -9,7 +9,7 @@ use std::ptr::null;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use egui::{self, epaint, Event, ImeEvent, Key, Modifiers, OutputCommand, PointerButton, ViewportCommand, ViewportId, ViewportIdMap, ViewportInfo};
+use egui::{self, epaint, Event, ImeEvent, Key, Modifiers, PointerButton, ViewportCommand, ViewportId, ViewportIdMap, ViewportInfo};
 use parking_lot::Mutex;
 
 use crate::Gui;
@@ -156,6 +156,8 @@ struct Window {
     composing: bool,
     /// Whoever asked for a picture of the window.
     shots: Vec<egui::UserData>,
+    /// What the program asks of it, until the main picture is done.
+    commands: Vec<ViewportCommand>,
     size_limits: [Option<egui::Vec2>; 2],
 }
 
@@ -187,7 +189,7 @@ impl Shared {
             // SAFETY: there are width x height pixels.
             unsafe { win_set_icon(win, icon.rgba.as_ptr(), icon.width as i32, icon.height as i32) };
         }
-        self.windows.push(Window { win, viewport: id, raw: Default::default(), close: false, mouse: false, composing: false, shots: vec![], size_limits: [b.min_inner_size, b.max_inner_size] });
+        self.windows.push(Window { win, viewport: id, raw: Default::default(), close: false, mouse: false, composing: false, shots: vec![], commands: vec![], size_limits: [b.min_inner_size, b.max_inner_size] });
         Ok(self.windows.len() - 1)
     }
 
@@ -217,27 +219,21 @@ impl Shared {
         raw
     }
 
-    /// Does what egui asks for besides the picture.
-    fn output(&mut self, ctx: &egui::Context, i: usize, out: egui::PlatformOutput) {
-        for c in out.commands {
-            match c {
-                // SAFETY: a text that ends with a zero.
-                OutputCommand::CopyText(t) => unsafe {
-                    win_copy_text(c_string(&t).as_ptr());
-                },
-                OutputCommand::OpenUrl(u) => {
-                    let _ = std::process::Command::new("xdg-open").arg(&u.url).spawn();
-                }
-                OutputCommand::CopyImage(_) => {}
-            }
-        }
+    /// Does what the program asks for besides the picture.
+    fn output(&mut self, ctx: &egui::Context, i: usize) {
         let w = &mut self.windows[i];
+        let asked = crate::output::take(ctx, w.viewport);
+        if let Some(t) = asked.copied {
+            // SAFETY: a text that ends with a zero.
+            unsafe { win_copy_text(c_string(&t).as_ptr()) };
+        }
+        w.commands.extend(asked.commands);
         let info = info(w.win);
         let scale = info.scale * ctx.zoom_factor();
         // SAFETY: the window is on the list, so it is open.
         unsafe {
-            match out.ime {
-                Some(ime) => win_set_typing(w.win, &pixels(ime.rect, scale)),
+            match asked.typing {
+                Some(r) => win_set_typing(w.win, &pixels(r, scale)),
                 None => {
                     win_set_typing(w.win, null());
                     w.composing = false;
@@ -246,7 +242,7 @@ impl Shared {
         }
         // (The window without the mouse has nothing to say about it.)
         if w.mouse {
-            let cursor = cursor(out.cursor_icon);
+            let cursor = cursor(asked.cursor);
             if self.cursor.replace(cursor) != Some(cursor) {
                 // SAFETY: any number will do.
                 unsafe { win_set_cursor(cursor) };
@@ -509,7 +505,7 @@ fn picture(shared: &RefCell<Shared>, ctx: &egui::Context, i: usize, raw: egui::R
     let mut s = shared.borrow_mut();
     // (Closing a window may have moved this one on the list.)
     let i = s.index(viewport).unwrap_or(i);
-    s.output(ctx, i, out.platform_output);
+    s.output(ctx, i);
     s.pictures(crate::pictures::news(ctx));
     s.draw(ctx, i, &out.shapes, out.pixels_per_point);
     out.viewport_output
@@ -615,7 +611,9 @@ pub fn run(plain: bool, app: impl FnOnce(&egui::Context) -> Gui) -> Result<(), S
         let mut stays = false;
         for (id, out) in &outputs {
             if let Some(i) = s.index(*id) {
-                let off = s.commands(i, out.commands.clone());
+                // (egui has some of its own, about the windows that it shows.)
+                let all = out.commands.iter().cloned().chain(std::mem::take(&mut s.windows[i].commands)).collect();
+                let off = s.commands(i, all);
                 stays |= off && i == 0;
                 if s.windows[i].close || !s.windows[i].shots.is_empty() {
                     ctx.request_repaint();

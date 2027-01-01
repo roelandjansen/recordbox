@@ -1,6 +1,7 @@
 //! The windows of the dialogs, from the C library (c/ui/dialog.h): their sheet, title and cross, where they are and how
 //! large. egui still has the layer of each, moves it while it is dragged, and places what is in it.
 
+use crate::output::Output as _;
 use crate::input::Seen as _;
 use crate::c_layers::Layer;
 use crate::keep::Keep as _;
@@ -224,7 +225,7 @@ impl<'a> Dialog<'a> {
                     crate::c_react::at(ui, grip(r, n).0, grip_id(n), Sense::drag() - Sense::FOCUSABLE);
                 });
                 if let Some(cursor) = cursor(over) {
-                    ctx.set_cursor_icon(cursor);
+                    ctx.cursor(cursor);
                 }
             }
             let ground = ui.painter().add(Shape::Noop);

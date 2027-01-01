@@ -12,6 +12,7 @@
 //! With recordbox's own mapping the commands that have a recordbox action keep being run by
 //! the key loop in main.rs (it acts on the deck in focus); every other row is run here.
 
+use crate::output::Output as _;
 use crate::input::Seen as _;
 use crate::keep::Keep as _;
 use crate::app::*;
@@ -1009,7 +1010,7 @@ pub fn run(app: &mut App, ka: Ka, unit: u8, press: bool) {
             app.save_prefs();
         }
         AnalysisLockSel(on) => crate::menus::handle(app, if on { "lock_on" } else { "lock_off" }),
-        Quit => app.ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+        Quit => app.ctx.window(egui::ViewportCommand::Close),
         // ---- mixer
         Crossfader(d, size) => app.px.crossfader = (app.px.crossfader + d as f32 * STEPS[size.min(2) as usize]).clamp(0.0, 1.0),
         Trim(d, large) => {

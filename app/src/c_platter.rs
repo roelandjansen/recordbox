@@ -1,6 +1,7 @@
 //! The lower half of a deck in PERFORMANCE beside its pads, from the C library (c/ui/platter.h): the box for loops, and the
 //! platter with CUE, PLAY and the tempo. Here is only what they tell and what they do.
 
+use crate::output::Output as _;
 use crate::input::Seen as _;
 use crate::app::App;
 use crate::c_controls::{Area, Point};
@@ -245,7 +246,7 @@ fn drag_bpm(app: &mut App, ui: &Ui, resp: &Response) {
         app.deck.x.dk.bpm_drag = Some((from, app.effective_bpm()));
     }
     if let (true, Some((from, start)), Some(at)) = (resp.dragged(), app.deck.x.dk.bpm_drag, ui.seen(|i| i.pointer.latest_pos())) {
-        ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeVertical);
+        ui.ctx().cursor(egui::CursorIcon::ResizeVertical);
         app.bpm_drag_to(crate::deck::bpm_drag_value(start, app.current_bpm(), app.tempo_range(), at.y - from));
     }
     if resp.drag_stopped() {
