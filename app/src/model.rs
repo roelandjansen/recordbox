@@ -29,55 +29,8 @@ pub fn key_name(k: i32, alnum: bool) -> String {
     }
 }
 
-/// Parse a key written either way ("Am", "A#m", "8A", "08A", "C major", "Ebm").
-pub fn parse_key(s: &str) -> i32 {
-    let t = s.trim();
-    if t.is_empty() {
-        return -1;
-    }
-    let up = t.to_ascii_uppercase();
-    // Alphanumeric / Camelot.
-    let digits: String = up.chars().take_while(|c| c.is_ascii_digit()).collect();
-    if !digits.is_empty() {
-        let rest = &up[digits.len()..];
-        if let Ok(n) = digits.parse::<i32>() {
-            if (1..=12).contains(&n) && (rest == "A" || rest == "B" || rest == "M" || rest == "D") {
-                return match rest {
-                    "M" | "D" => key_order::open_key(n, rest == "M"),
-                    "A" => n - 1,
-                    _ => 12 + n - 1,
-                };
-            }
-        }
-        return -1;
-    }
-    // Classic: note name to pitch class.
-    let mut chars = t.chars();
-    let letter = chars.next().unwrap().to_ascii_uppercase();
-    let base = match letter {
-        'C' => 0,
-        'D' => 2,
-        'E' => 4,
-        'F' => 5,
-        'G' => 7,
-        'A' => 9,
-        'B' => 11,
-        _ => return -1,
-    };
-    let rest: String = chars.collect();
-    let mut pc = base;
-    let mut r = rest.as_str();
-    if r.starts_with('#') || r.starts_with('♯') {
-        pc += 1;
-        r = &r[r.chars().next().unwrap().len_utf8()..];
-    } else if r.starts_with('b') || r.starts_with('♭') {
-        pc += 11;
-        r = &r[r.chars().next().unwrap().len_utf8()..];
-    }
-    let rl = r.trim().to_ascii_lowercase();
-    let minor = rl.starts_with('m') && !rl.starts_with("maj");
-    key_from_pitch(pc % 12, minor)
-}
+/// Parse a key written either way ("Am", "A#m", "8A", "08A", "C major", "Ebm"); -1 for what is no key.
+pub use crate::c_rule::key_number as parse_key;
 
 /// Pitch class (C=0) + mode to Camelot-ordered index.
 pub fn key_from_pitch(pc: i32, minor: bool) -> i32 {

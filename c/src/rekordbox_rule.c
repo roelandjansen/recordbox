@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "json.h"
+#include "key_name.h"
 #include "xml.h"
 
 // The tests in the order of their numbers in rekordbox, from 1
@@ -93,22 +94,6 @@ static bool read_whole(struct text t, int64_t *out)
 	return true;
 }
 
-// "Am", "F#", "8A" or "1m"
-static bool is_key(struct text t)
-{
-	size_t digits = 0;
-	int n = 0;
-
-	t = text_trim(t);
-	while (digits < t.len && t.s[digits] >= '0' && t.s[digits] <= '9') {
-		n = n < 100 ? n * 10 + (t.s[digits] - '0') : n;
-		digits++;
-	}
-	if (digits)
-		return n >= 1 && n <= 12 && t.len == digits + 1 && t.s[digits] && strchr("ABMDabmd", t.s[digits]);
-	return t.len && (t.s[0] | 0x20) >= 'a' && (t.s[0] | 0x20) <= 'g';
-}
-
 // Each of these adds the value as ours has it. False when there is no such value.
 
 static bool add_tag(struct buf *out, struct text value, const struct rb_rule_names *names)
@@ -145,7 +130,7 @@ static bool add_key(struct buf *out, struct text value, const struct rb_rule_nam
 		}
 	}
 	buf_add(out, value.s, value.len);
-	return is_key(value);
+	return key_from_name(value) >= 0;
 }
 
 // It can be 100 times as large, as in the table of tracks.

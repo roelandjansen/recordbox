@@ -17,6 +17,7 @@
 #include "notes.h"
 #include "pack.h"
 #include "rekordbox_rule.h"
+#include "rule.h"
 #include "stored.h"
 #include "tags.h"
 #include "unused.h"
@@ -79,6 +80,8 @@ const size_t recordbox_layout[] = {
 	SIZE(stored_grid), AT(stored_grid, part_count), AT(stored_grid, beats), AT(stored_grid, beat_count), AT(stored_grid, beats_for), AT(stored_grid, bar_start), AT(stored_grid, memory),
 	SIZE(stored_condition), AT(stored_condition, value2), AT(stored_condition, field), AT(stored_condition, test), AT(stored_condition, months),
 	SIZE(stored_rule), AT(stored_rule, count), AT(stored_rule, all), AT(stored_rule, auto_update), AT(stored_rule, memory), AT(stored_rule, texts),
+	SIZE(rule_track), AT(rule_track, path), AT(rule_track, artist), AT(rule_track, album), AT(rule_track, album_artist), AT(rule_track, genre), AT(rule_track, label), AT(rule_track, remixer), AT(rule_track, original_artist), AT(rule_track, composer), AT(rule_track, comments), AT(rule_track, mix_name), AT(rule_track, grouping), AT(rule_track, file_type), AT(rule_track, date_added), AT(rule_track, release_date), AT(rule_track, bpm), AT(rule_track, duration), AT(rule_track, year), AT(rule_track, key), AT(rule_track, bitrate), AT(rule_track, sample_rate), AT(rule_track, play_count), AT(rule_track, rating), AT(rule_track, color), AT(rule_track, tags), AT(rule_track, tag_count),
+	SIZE(rule), AT(rule, conditions), AT(rule, texts), AT(rule, scratch),
 	SIZE(rb_rule_tag), AT(rb_rule_tag, category), AT(rb_rule_tag, name),
 	SIZE(rb_rule_key), AT(rb_rule_key, name),
 	SIZE(rb_rule_names), AT(rb_rule_names, tag_count), AT(rb_rule_names, keys), AT(rb_rule_names, key_count),

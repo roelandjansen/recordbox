@@ -1995,13 +1995,8 @@ impl App {
 
     // ------------------------------------------------------------------ list
     pub fn smart_tracks(&self, rule: &SmartRule) -> Vec<i64> {
-        let today = crate::smart::today_days();
-        let empty = HashSet::new();
-        self.tracks
-            .iter()
-            .filter(|t| crate::smart::matches(rule, t, self.track_tags.get(&t.id).unwrap_or(&empty), today))
-            .map(|t| t.id)
-            .collect()
+        let mut rule = crate::smart::Matcher::new(rule, crate::smart::today_days());
+        self.tracks.iter().filter(|t| rule.has(t, self.track_tags.get(&t.id))).map(|t| t.id).collect()
     }
 
     pub fn view_tracks(&self) -> Vec<i64> {

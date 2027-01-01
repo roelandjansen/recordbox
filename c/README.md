@@ -34,6 +34,9 @@ computer, and recovering a change that was cut short. `c_tags.rs` reads the tags
 | `src/database_trash.[ch]` | removing a track with everything that belongs to it, and putting it back. In the same library |
 | `src/stored.[ch]` | how the library keeps beat grids and the rules of intelligent playlists (JSON) |
 | `src/rekordbox_rule.[ch]` | the rule of an intelligent playlist of rekordbox, made into one of ours |
+| `src/rule.[ch]` | which tracks are in an intelligent playlist |
+| `src/fold.[ch]` | texts as they are compared and searched: without capitals and accents (the letters are in `src/fold_table.h`) |
+| `src/key_name.[ch]` | the key that a name such as "Am" or "8A" stands for |
 | `src/backup.[ch]` | backups of that library in one zip file, and putting one back. In the same library |
 | `src/zip.[ch]`, `src/files.[ch]` | making and reading zip files of any size; writing to files, making folders and giving files their name, which several parts do |
 | `src/xml.[ch]` | reading XML element by element, and writing texts for it |
