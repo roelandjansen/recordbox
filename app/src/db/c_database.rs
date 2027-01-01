@@ -170,7 +170,7 @@ pub(super) unsafe fn string(t: Text) -> String {
 }
 
 impl Db {
-    pub(super) fn handle(&self) -> *mut sqlite3 {
+    pub(crate) fn handle(&self) -> *mut sqlite3 {
         // SAFETY: the C library does not close it, and does not keep it.
         unsafe { self.conn.handle() }
     }

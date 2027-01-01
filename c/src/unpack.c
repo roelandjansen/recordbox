@@ -177,13 +177,11 @@ static void fixed_codes(struct codes *text, struct codes *far)
 	make(far, lengths, DISTANCES);
 }
 
-bool zlib_unpack(struct buf *out, const uint8_t *data, size_t len, size_t max)
+static bool unpack(struct buf *out, struct bits b, size_t max)
 {
-	struct bits b = { .data = data, .len = len, .at = 16 };
 	bool last = false;
 
-	// Compression method 8, no dictionary.
-	if (len < 2 || (data[0] & 0x0f) != 8 || (data[0] << 8 | data[1]) % 31 != 0 || data[1] & 0x20 || out->len > max)
+	if (out->len > max)
 		return false;
 	while (!last) {
 		struct codes text;
@@ -208,4 +206,17 @@ bool zlib_unpack(struct buf *out, const uint8_t *data, size_t len, size_t max)
 			return false;
 	}
 	return true;
+}
+
+bool zlib_unpack(struct buf *out, const uint8_t *data, size_t len, size_t max)
+{
+	// Compression method 8, no dictionary.
+	if (len < 2 || (data[0] & 0x0f) != 8 || (data[0] << 8 | data[1]) % 31 != 0 || data[1] & 0x20)
+		return false;
+	return unpack(out, (struct bits){ .data = data, .len = len, .at = 16 }, max);
+}
+
+bool deflate_unpack(struct buf *out, const uint8_t *data, size_t len, size_t max)
+{
+	return unpack(out, (struct bits){ .data = data, .len = len }, max);
 }

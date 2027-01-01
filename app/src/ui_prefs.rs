@@ -1363,16 +1363,14 @@ fn backup_windows(app: &mut App, ctx: &Context) {
             }
         }
     }
-    if let Some(path) = app.dialogs.ext.restore_ask.clone() {
+    if let Some((path, m)) = app.dialogs.ext.restore_ask.clone() {
         let mut choice = None;
         Dialog::new("Library Restoration").centered(0.0).show(ctx, |ui| {
             kit::apply_style(ui);
             ui.set_width(440.0);
             kit::message(ui, "Are you sure you want to overwrite the present library with a backup?");
             kit::message_note(ui, &format!("Backup file: {}", path.display()));
-            if let Ok(m) = crate::backup::read_manifest(&path) {
-                kit::message_note(ui, &format!("Made {} · {} track(s) · {} artwork file(s) · {} music file(s)", m.created.get(..16).unwrap_or(&m.created).replace('T', " "), m.tracks, m.artwork_files, m.music.len()));
-            }
+            kit::message_note(ui, &format!("Made {} · {} track(s) · {} artwork file(s) · {} music file(s)", m.made(), m.tracks, m.artwork, m.music));
             kit::message_note(ui, "The present library is copied into the backups folder first. Music files are only put back where the file is missing.");
             match kit::dialog_buttons(ui, &["Yes", "No"]) {
                 Some(0) => choice = Some(true),

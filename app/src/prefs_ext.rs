@@ -713,7 +713,7 @@ pub struct DialogsExt {
     /// Backup Library: waiting for the answer to "Do you want to back up music files as well?".
     pub backup_ask: bool,
     /// Restore Library: the chosen archive, waiting for confirmation.
-    pub restore_ask: Option<std::path::PathBuf>,
+    pub restore_ask: Option<(std::path::PathBuf, crate::backup::Contents)>,
     /// Backup or restore running in the background.
     pub backup_job: Option<crate::backup::Job>,
     /// Result text of the last backup/restore, shown until dismissed: (title, text).

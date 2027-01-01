@@ -662,8 +662,8 @@ pub fn handle(app: &mut App, id: &str) {
         "restore" => {
             if app.dialogs.ext.backup_job.is_none() {
                 if let Some(f) = rfd::FileDialog::new().set_title("Open backup file").add_filter("recordbox library backup", &["zip"]).pick_file() {
-                    match crate::backup::read_manifest(&f) {
-                        Ok(_) => app.dialogs.ext.restore_ask = Some(f),
+                    match crate::backup::read_contents(&f) {
+                        Ok(c) => app.dialogs.ext.restore_ask = Some((f, c)),
                         Err(e) => app.dialogs.ext.backup_done = Some(("Library Restoration".into(), format!("Unable to restore the collection.\n{e}"))),
                     }
                 }
