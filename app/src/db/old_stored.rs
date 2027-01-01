@@ -1,11 +1,37 @@
+//! How `Db` stored beat grids, rules and removed tracks before it used the C library, and a comparison of the two.
+//!
 //! Lossless library storage for full beat lists. Most synced grids have a
 //! single tempo. The beat number then cycles, and the observed intervals
 //! differ from the nominal one by only a few microseconds. Keep those signed
 //! differences beside the original anchor. Older readers still see the
 //! original anchor. Variable tempo and sub-microsecond edits use normal JSON.
-use crate::model::{BeatGrid, GridAnchor};
+use crate::model::{BeatGrid, Cue, GridAnchor, Track};
 use serde::{Deserialize, Serialize};
 
+/// What a trashed track had in the library.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub(crate) struct TrashEntry {
+    pub track: Track,
+    pub cues: Vec<Cue>,
+    pub grid: Option<BeatGrid>,
+    /// (playlist id, position among its tracks when removed)
+    pub playlists: Vec<(i64, i64)>,
+    pub tags: Vec<i64>,
+    #[serde(default)]
+    pub xml_extra: crate::importer::XmlExtra,
+    #[serde(default)]
+    pub vocal: Option<Vec<u8>>,
+    #[serde(default)]
+    pub peak: Option<f32>,
+    #[serde(default)]
+    pub stamp: Option<(i64, i64)>,
+    // Since the C library does this:
+    #[serde(default)]
+    pub matches: Vec<i64>,
+    /// (entry, history, time)
+    #[serde(default)]
+    pub histories: Vec<(i64, i64, i64)>,
+}
 #[derive(Serialize, Deserialize)]
 struct Steady {
     anchors: [GridAnchor; 1],
@@ -92,7 +118,7 @@ pub(crate) fn decode(row: &str) -> Option<BeatGrid> {
     }
 }
 
-#[cfg(test)]
+
 mod tests {
     use super::*;
 
@@ -137,5 +163,62 @@ mod tests {
             assert!(!encoded.contains("interval_delta_us"));
             assert_eq!(modified.listed, decode(&encoded).unwrap().listed);
         }
+    }
+
+    use crate::db::c_stored::{decode_grid, decode_rule, encode_grid, encode_rule};
+    use crate::db::old_writes::Dice;
+    use crate::export::c_api::text;
+    use crate::smart::{Condition, Op, SmartRule, FIELDS};
+
+    fn same(a: &Option<BeatGrid>, b: &Option<BeatGrid>) -> bool {
+        // (Exactly: NaN and -0 too.)
+        format!("{a:?}") == format!("{b:?}")
+    }
+
+    #[test]
+    fn grids_are_stored_as_before() {
+        let mut d = Dice(4101842887655102017);
+        let mut short = 0;
+        for i in 0..4000 {
+            let g = d.grid();
+            let (new, old) = (encode_grid(&g).unwrap(), encode(&g).unwrap());
+            assert_eq!(new, old, "grid {i}");
+            short += new.contains("interval_delta_us") as usize;
+            assert!(same(&decode_grid(&old), &decode(&old)), "grid {i}: {old}");
+            // Also in the form that is not shorter, and with a character that is wrong or is not there.
+            let plain = serde_json::to_string(&g).unwrap();
+            assert!(same(&decode_grid(&plain), &decode(&plain)), "grid {i}: {plain}");
+            for _ in 0..4 {
+                let mut broken = if d.n(2) == 0 { old.clone() } else { plain.clone() };
+                let at = d.n(broken.len() as i64) as usize;
+                let with = [",", "]", "9", "", "-", "e", " ", ".", "0", "{"][d.n(10) as usize];
+                broken.replace_range(at..at + 1, with);
+                assert!(same(&decode_grid(&broken), &decode(&broken)), "grid {i}: {broken}\n{:?}\n{:?}", decode_grid(&broken), decode(&broken));
+            }
+        }
+        assert!((500..3500).contains(&short), "{short}");
+    }
+
+    #[test]
+    fn rules_are_stored_as_before() {
+        const TESTS: [Op; 11] = [Op::Is, Op::IsNot, Op::Contains, Op::NotContains, Op::StartsWith, Op::EndsWith, Op::Greater, Op::Less, Op::InRange, Op::InLast, Op::NotInLast];
+        let mut d = Dice(88172645463325252);
+        for i in 0..3000 {
+            let conditions = (0..d.n(5)).map(|_| Condition { field: FIELDS[d.n(26) as usize], op: TESTS[d.n(11) as usize], value: d.word(), value2: d.word(), months: d.n(2) == 0 }).collect();
+            let rule = SmartRule { match_all: d.n(2) == 0, conditions, auto_update: d.n(2) == 0 };
+            let json = serde_json::to_string(&rule).unwrap();
+            assert_eq!(encode_rule(&rule).unwrap(), json, "rule {i}");
+            let mut broken = json.clone();
+            let at = d.n(json.len() as i64) as usize;
+            if json.is_char_boundary(at) && json.is_char_boundary(at + 1) {
+                broken.replace_range(at..at + 1, [",", "]", "\"", "", "x", "\\"][d.n(6) as usize]);
+            }
+            for json in [json, broken] {
+                let (new, old) = (decode_rule(text(&json)), serde_json::from_str::<SmartRule>(&json).ok());
+                assert_eq!(format!("{new:?}"), format!("{old:?}"), "rule {i}: {json}");
+            }
+        }
+        // Each field and test, by its name.
+        assert!(FIELDS.iter().enumerate().all(|(i, f)| *f as usize == i) && TESTS.iter().enumerate().all(|(i, t)| *t as usize == i));
     }
 }

@@ -98,7 +98,10 @@ pub(crate) enum Numbers {
     TagList,
     Matches,
     FileStamps,
+    /// The next two are used within the C library only.
+    #[allow(dead_code)]
     Places,
+    #[allow(dead_code)]
     TagsOf,
     WithWave,
     WithVocals,
@@ -118,7 +121,6 @@ pub(crate) enum Value {
     Wave,
     Vocal,
     XmlExtra,
-    Removed,
 }
 
 /// `enum db_step`
@@ -324,7 +326,7 @@ impl Db {
                     _ => NodeKind::Playlist,
                 },
                 seq: p.seq,
-                smart: serde_json::from_str(&given(p.smart)).ok(),
+                smart: super::c_stored::decode_rule(p.smart),
             })
         }
     }
@@ -389,7 +391,7 @@ impl Db {
 
     // ---- values that Rust takes apart
     pub fn grid(&self, track: i64) -> Option<BeatGrid> {
-        self.value(Value::Grid, track, |json| super::grid::decode(std::str::from_utf8(json).ok()?))?
+        self.value(Value::Grid, track, |json| super::c_stored::decode_grid(std::str::from_utf8(json).ok()?))?
     }
 
     pub fn wave(&self, track: i64) -> Option<Waveform> {

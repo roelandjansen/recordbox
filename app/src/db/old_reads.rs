@@ -147,7 +147,7 @@ impl Old<'_> {
     }
     pub fn grid(&self, track: i64) -> Option<BeatGrid> {
         let s: Option<String> = self.conn.query_row("SELECT json FROM grids WHERE track_id=?1", [track], |r| r.get(0)).optional().ok().flatten();
-        s.and_then(|s| grid::decode(&s))
+        s.and_then(|s| old_stored::decode(&s))
     }
     pub fn has_wave(&self, track: i64) -> bool {
         self.conn.query_row("SELECT EXISTS(SELECT 1 FROM waves WHERE track_id=?1)", [track], |r| r.get(0)).unwrap_or(false)

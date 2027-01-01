@@ -1,6 +1,9 @@
 #include "json.h"
 
+#include <inttypes.h>
+#include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 // Values in values.
@@ -199,6 +202,71 @@ static bool skip_number(struct json *in)
 	return true;
 }
 
+#define NUMBER_MAX 400
+
+// The text of a number without its point: that differs between countries for strtod().
+static bool take_number(struct json *in, char out[NUMBER_MAX + 20])
+{
+	const uint8_t *p;
+	long exponent = 0;
+	size_t n = 0;
+
+	skip_space(in);
+	p = in->at;
+	if (!skip_number(in) || in->at - p > NUMBER_MAX)
+		return false;
+	for (bool fraction = false; p < in->at && (*p | 0x20) != 'e'; p++) {
+		if (*p == '.') {
+			fraction = true;
+		} else {
+			out[n++] = (char)*p;
+			exponent -= fraction;
+		}
+	}
+	if (p < in->at) {
+		char digits[8] = "";
+		size_t count = 0;
+		const bool minus = *++p == '-';
+		long given;
+
+		p += *p == '-' || *p == '+';
+		while (p < in->at && *p == '0')
+			p++;
+		// (No number has so large an exponent that more digits matter.)
+		while (p < in->at && count < 6)
+			digits[count++] = (char)*p++;
+		given = strtol(digits, NULL, 10);
+		exponent += minus ? -given : given;
+	}
+	snprintf(out + n, 20, "e%ld", exponent);
+	return true;
+}
+
+bool json_number(struct json *in, double *out)
+{
+	char text[NUMBER_MAX + 20];
+
+	if (!take_number(in, text))
+		return false;
+	*out = strtod(text, NULL);
+	return isfinite(*out);
+}
+
+bool json_float(struct json *in, float *out)
+{
+	char text[NUMBER_MAX + 20];
+
+	if (!take_number(in, text))
+		return false;
+	*out = strtof(text, NULL);
+	return isfinite(*out);
+}
+
+bool json_null(struct json *in)
+{
+	return take_word(in, "null");
+}
+
 static bool skip(struct json *in, unsigned depth)
 {
 	bool object;
@@ -258,6 +326,20 @@ bool json_object(struct json *in, bool (*field)(void *context, struct text name,
 	return ok;
 }
 
+bool json_list(struct json *in, bool (*item)(void *context, struct json *in), void *context)
+{
+	bool ok = json_take(in, '[');
+	bool more = ok && !json_take(in, ']');
+
+	while (more) {
+		ok = item(context, in);
+		more = ok && json_take(in, ',');
+		if (ok && !more)
+			ok = json_take(in, ']');
+	}
+	return ok;
+}
+
 void json_write_text(struct buf *out, struct text t)
 {
 	static const char from[] = "\"\\\b\f\n\r\t";
@@ -279,4 +361,112 @@ void json_write_text(struct buf *out, struct text t)
 		}
 	}
 	buf_add_u8(out, '"');
+}
+
+static void write_string(struct buf *out, const char *s)
+{
+	buf_add(out, s, strlen(s));
+}
+
+void json_write_whole(struct buf *out, int64_t n)
+{
+	char text[24];
+
+	snprintf(text, sizeof(text), "%" PRId64, n);
+	write_string(out, text);
+}
+
+void json_write_bool(struct buf *out, bool on)
+{
+	write_string(out, on ? "true" : "false");
+}
+
+// The digits of a number without a sign, and the power of ten of the first one.
+static size_t digits_of(double n, int precision, char out[20], int *power)
+{
+	char text[40];
+	size_t count = 0;
+	const char *p = text;
+
+	snprintf(text, sizeof(text), "%.*e", precision - 1, n);
+	for (; *p && *p != 'e'; p++) {
+		if (*p >= '0' && *p <= '9')
+			out[count++] = *p;
+	}
+	*power = *p ? (int)strtol(p + 1, NULL, 10) : 0;
+	while (count > 1 && out[count - 1] == '0')
+		count--;
+	out[count] = 0;
+	return count;
+}
+
+static void write_digits(struct buf *out, const char *digits, size_t count, int power, int least, int most)
+{
+	if (power < least || power > most) {
+		char text[8];
+
+		buf_add(out, digits, 1);
+		if (count > 1)
+			write_string(out, ".");
+		buf_add(out, digits + 1, count - 1);
+		snprintf(text, sizeof(text), "e%+d", power);
+		write_string(out, text);
+		return;
+	}
+	if (power < 0) {
+		write_string(out, "0.");
+		for (int i = -1; i > power; i--)
+			buf_add_u8(out, '0');
+		buf_add(out, digits, count);
+		return;
+	}
+	for (int i = 0; i <= power || (size_t)i < count; i++) {
+		if (i == power + 1)
+			buf_add_u8(out, '.');
+		buf_add_u8(out, (size_t)i < count ? (uint8_t)digits[i] : '0');
+	}
+	if (count <= (size_t)power + 1)
+		write_string(out, ".0");
+}
+
+// Whether these digits give the number again.
+static bool gives(const char *digits, size_t count, int power, double n, bool single)
+{
+	char text[40];
+
+	snprintf(text, sizeof(text), "%se%d", digits, power - (int)count + 1);
+	return single ? strtof(text, NULL) == (float)n : strtod(text, NULL) == n;
+}
+
+// From `sure` digits on, which each number keeps, up to `enough`, which are always enough.
+static void write_number(struct buf *out, double n, bool single, int sure, int enough)
+{
+	char digits[20];
+	size_t count;
+	int power;
+
+	if (!isfinite(n)) {
+		write_string(out, "null");
+		return;
+	}
+	if (signbit(n))
+		buf_add_u8(out, '-');
+	n = fabs(n);
+	// (Those close to 0 have fewer digits.)
+	if (n < (single ? 1e-37 : 1e-307))
+		sure = 1;
+	do {
+		count = digits_of(n, sure, digits, &power);
+	} while (sure++ < enough && !gives(digits, count, power, n, single));
+	write_digits(out, digits, count, power, single ? -6 : -5, single ? 12 : 15);
+}
+
+void json_write_number(struct buf *out, double n)
+{
+	write_number(out, n, false, 15, 17);
+}
+
+void json_write_float(struct buf *out, float n)
+{
+	write_number(out, (double)n, true, 6, 9);
 }

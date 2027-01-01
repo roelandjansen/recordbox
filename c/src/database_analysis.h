@@ -32,6 +32,9 @@ struct db_keys {
 struct sqlite3_stmt *db_keys(struct sqlite3 *db, struct text network);
 enum db_step db_next_keys(struct sqlite3_stmt *rows, struct db_keys *k);
 
+// Those of one track, whatever the version of the network, which is added to `network`. DB_END when it has none.
+enum db_step db_keys_of(struct sqlite3 *db, int64_t track, struct db_keys *k, struct buf *network);
+
 bool db_set_keys(struct sqlite3 *db, const struct db_keys *k, struct text network, struct buf *error);
 
 // Only when there can be some: the first db_set_keys() makes their table.

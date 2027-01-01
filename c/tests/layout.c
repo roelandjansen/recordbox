@@ -13,6 +13,7 @@
 #include "import.h"
 #include "key.h"
 #include "notes.h"
+#include "stored.h"
 #include "tags.h"
 #include "unused.h"
 
@@ -58,6 +59,10 @@ const size_t recordbox_layout[] = {
 	SIZE(db_tag), AT(db_tag, parent), AT(db_tag, seq), AT(db_tag, name),
 	SIZE(db_history), AT(db_history, count), AT(db_history, name), AT(db_history, date),
 	SIZE(db_removed), AT(db_removed, time), AT(db_removed, title), AT(db_removed, artist), AT(db_removed, path),
+	SIZE(stored_beat), AT(stored_beat, bpm), AT(stored_beat, beat),
+	SIZE(stored_grid), AT(stored_grid, part_count), AT(stored_grid, beats), AT(stored_grid, beat_count), AT(stored_grid, beats_for), AT(stored_grid, bar_start), AT(stored_grid, memory),
+	SIZE(stored_condition), AT(stored_condition, value2), AT(stored_condition, field), AT(stored_condition, test), AT(stored_condition, months),
+	SIZE(stored_rule), AT(stored_rule, count), AT(stored_rule, all), AT(stored_rule, auto_update), AT(stored_rule, memory), AT(stored_rule, texts),
 	SIZE(node_link), AT(node_link, node),
 	SIZE(tags), AT(tags, found), AT(tags, year), AT(tags, track), AT(tags, disc), AT(tags, picture), AT(tags, has_picture), AT(tags, png), AT(tags, duration_ms),
 	AT(tags, sample_rate), AT(tags, bitrate), AT(tags, bit_depth),

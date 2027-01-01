@@ -6,8 +6,10 @@ pub(crate) mod c_database;
 pub(crate) mod c_file;
 pub(crate) mod c_rekordbox;
 pub(crate) mod c_sampler;
+pub(crate) mod c_stored;
 pub(crate) mod c_write;
-pub(crate) mod grid;
+#[cfg(test)]
+mod old_stored;
 #[cfg(test)]
 mod old_open;
 #[cfg(test)]
@@ -17,6 +19,7 @@ mod old_rekordbox;
 #[cfg(test)]
 mod old_writes;
 
+#[cfg(test)]
 use crate::model::*;
 #[cfg(test)]
 use rusqlite::Connection;
@@ -48,25 +51,6 @@ pub fn artwork_dir() -> PathBuf {
 pub struct Db {
     /// Opened and closed by C.
     pub conn: c_file::File,
-}
-
-/// What a trashed track had in the library.
-#[derive(serde::Serialize, serde::Deserialize)]
-pub(crate) struct TrashEntry {
-    track: Track,
-    cues: Vec<Cue>,
-    grid: Option<BeatGrid>,
-    /// (playlist id, position among its tracks when removed)
-    playlists: Vec<(i64, i64)>,
-    tags: Vec<i64>,
-    #[serde(default)]
-    xml_extra: crate::importer::XmlExtra,
-    #[serde(default)]
-    vocal: Option<Vec<u8>>,
-    #[serde(default)]
-    peak: Option<f32>,
-    #[serde(default)]
-    stamp: Option<(i64, i64)>,
 }
 
 #[cfg(test)]

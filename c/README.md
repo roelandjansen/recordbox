@@ -31,6 +31,8 @@ computer, and recovering a change that was cut short. `c_tags.rs` reads the tags
 | `src/database_write.[ch]` | changing that library, each change completely or not at all. In the same library |
 | `src/database_sampler.[ch]` | the samples of the sampler, their lists, and what packs of samples bring. In the same library |
 | `src/database_analysis.[ch]` | the keys that two ways of analysis found, the censored parts of a track, and adding to all gains. In the same library |
+| `src/database_trash.[ch]` | removing a track with everything that belongs to it, and putting it back. In the same library |
+| `src/stored.[ch]` | how the library keeps beat grids and the rules of intelligent playlists (JSON) |
 | `src/rekordbox.[ch]` | the library of rekordbox on the same computer: copying it safely while rekordbox runs, and reading its tracks, cues, My Tags, playlists and histories from the copy. In the same library |
 | `src/database_statement.[ch]` | what the files of the database share: running a statement, binding values, reading columns |
 | `src/database_open.[ch]` | making a new library, and upgrading an older one after a copy was made. In the same library |

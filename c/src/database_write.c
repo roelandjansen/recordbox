@@ -339,36 +339,3 @@ bool db_delete_histories(sqlite3 *db, struct buf *error)
 {
 	return sql_run_numbers(db, "DELETE FROM histories", NULL, 0, error);
 }
-
-//
-// Tracks that were removed
-//
-
-bool db_add_removed(sqlite3 *db, int64_t track, const struct db_removed *r, struct text json, struct buf *error)
-{
-	sqlite3_stmt *s = sql_prepare(db, "INSERT INTO trash(track_id, path, title, artist, removed_at, json, wave, preview) VALUES(?1, ?2, ?3, ?4, ?5, ?6, "
-		"(SELECT data FROM waves WHERE track_id = ?1), (SELECT preview FROM waves WHERE track_id = ?1))");
-
-	return sql_run(db, s, s && sql_bind_number(s, 1, track) && sql_bind_text(s, 2, r->path) && sql_bind_text(s, 3, r->title) && sql_bind_text(s, 4, r->artist)
-		&& sql_bind_number(s, 5, r->time) && sql_bind_text(s, 6, json), error);
-}
-
-bool db_restore_wave(sqlite3 *db, int64_t track, int64_t removed, struct buf *error)
-{
-	return sql_run_two(db, "INSERT OR REPLACE INTO waves(track_id, data, preview) "
-		"SELECT ?1, wave, preview FROM trash WHERE id = ?2 AND wave IS NOT NULL AND preview IS NOT NULL", track, removed, error);
-}
-
-bool db_delete_removed(sqlite3 *db, int64_t id, struct buf *error)
-{
-	return sql_run_one(db, "DELETE FROM trash WHERE id = ?1", id, error);
-}
-
-bool db_purge_removed(sqlite3 *db, int64_t before, int64_t *count, struct buf *error)
-{
-	const bool done = before == INT64_MAX ? sql_run_numbers(db, "DELETE FROM trash", NULL, 0, error)
-		: sql_run_one(db, "DELETE FROM trash WHERE removed_at < ?1", before, error);
-
-	*count = done ? sqlite3_changes(db) : 0;
-	return done;
-}

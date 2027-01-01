@@ -1,6 +1,7 @@
 //! How `Db` changed the library before it used the C library, and a comparison of the two.
 
 use super::old_reads::{library, Old};
+use super::old_stored::TrashEntry;
 use super::*;
 use anyhow::Result;
 use rusqlite::params;
@@ -58,7 +59,11 @@ impl Old<'_> {
         let playlists = st.query_map([id], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))?.collect::<rusqlite::Result<Vec<_>>>()?;
         let mut st = self.conn.prepare("SELECT tag_id FROM track_tags WHERE track_id=?1")?;
         let tags = st.query_map([id], |r| r.get::<_, i64>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;
-        let entry = TrashEntry { cues: self.cues(id)?, grid: self.grid(id), playlists, tags, xml_extra: self.xml_extra(id), vocal: self.vocal(id), peak: self.peak(id), stamp: self.media_stamps().get(&id).copied(), track: track.clone() };
+        let mut st = self.conn.prepare("SELECT a + b - ?1 FROM track_matches WHERE a=?1 OR b=?1 ORDER BY 1")?;
+        let matches = st.query_map([id], |r| r.get(0))?.collect::<rusqlite::Result<Vec<i64>>>()?;
+        let mut st = self.conn.prepare("SELECT id, history_id, played_at FROM history_entries WHERE track_id=?1 ORDER BY id")?;
+        let histories = st.query_map([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<rusqlite::Result<Vec<(i64, i64, i64)>>>()?;
+        let entry = TrashEntry { cues: self.cues(id)?, grid: self.grid(id), playlists, tags, xml_extra: self.xml_extra(id), vocal: self.vocal(id), peak: self.peak(id), stamp: self.media_stamps().get(&id).copied(), track: track.clone(), matches, histories };
         let wave: Option<(Vec<u8>, Vec<u8>)> = self.conn.query_row("SELECT data, preview FROM waves WHERE track_id=?1", [id], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
         self.conn.execute(
@@ -104,6 +109,17 @@ impl Old<'_> {
             }
             for tag in &e.tags {
                 self.conn.execute("INSERT OR IGNORE INTO track_tags(track_id,tag_id) SELECT ?1, id FROM mytags WHERE id=?2", params![id, tag])?;
+            }
+            for other in e.matches.iter().filter(|&&other| other != id && self.track(other).is_some()) {
+                self.conn.execute("INSERT OR IGNORE INTO track_matches(a,b) VALUES(?1,?2)", params![id.min(*other), id.max(*other)])?;
+            }
+            for (entry, history, time) in &e.histories {
+                let count = |sql: &str, n: &i64| self.conn.query_row(sql, [n], |r| r.get::<_, i64>(0));
+                if count("SELECT COUNT(*) FROM histories WHERE id=?1", history)? == 0 {
+                    continue;
+                }
+                let entry = (count("SELECT COUNT(*) FROM history_entries WHERE id=?1", entry)? == 0).then_some(*entry);
+                self.conn.execute("INSERT INTO history_entries(id,history_id,track_id,played_at) VALUES(?1,?2,?3,?4)", params![entry, history, id, time])?;
             }
             for (pl, seq) in &e.playlists {
                 let exists: bool = self.conn.query_row("SELECT COUNT(*) FROM playlists WHERE id=?1", [pl], |r| r.get::<_, i64>(0))? > 0;
@@ -186,7 +202,7 @@ impl Old<'_> {
         Ok(())
     }
     pub fn save_grid(&self, track: i64, g: &BeatGrid) -> Result<()> {
-        self.conn.execute("INSERT OR REPLACE INTO grids(track_id,json) VALUES(?1,?2)", params![track, grid::encode(g)?])?;
+        self.conn.execute("INSERT OR REPLACE INTO grids(track_id,json) VALUES(?1,?2)", params![track, old_stored::encode(g)?])?;
         Ok(())
     }
     pub fn save_wave(&self, track: i64, w: &Waveform, preview: &[u8]) -> Result<()> {
@@ -338,7 +354,12 @@ fn dump(db: &Db) -> Vec<String> {
         let columns: Vec<String> = rows.column_names().iter().map(|c| c.to_string()).collect();
         let mut rows = rows.query([]).unwrap();
         while let Some(r) = rows.next().unwrap() {
-            let values = columns.iter().enumerate().filter(|(_, c)| *c != "removed_at").map(|(i, c)| format!("{c}={:?}", r.get_ref(i).unwrap()));
+            let value = |i: usize, c: &str| match (name.as_str(), c) {
+                // The order of the fields differs.
+                ("trash", "json") => serde_json::to_string(&serde_json::from_str::<TrashEntry>(&r.get::<_, String>(i).unwrap()).unwrap()).unwrap(),
+                _ => format!("{:?}", r.get_ref(i).unwrap()),
+            };
+            let values = columns.iter().enumerate().filter(|(_, c)| *c != "removed_at").map(|(i, c)| format!("{c}={}", value(i, c)));
             out.push(format!("{name}: {}", values.collect::<Vec<_>>().join(" ")));
         }
     }
@@ -358,6 +379,37 @@ impl Dice {
         self.0 ^= self.0 >> 7;
         self.0 ^= self.0 << 17;
         (self.0 >> 16) as i64 % n
+    }
+
+    /// Mostly with one tempo and in whole microseconds, as the analysis makes them.
+    pub fn grid(&mut self) -> BeatGrid {
+        let bpm = [120.0, 131.22, 60.0 + self.n(20000) as f64 / 101.0, 0.5, 700.0][(self.n(20) as usize).min(2 + self.n(3) as usize)];
+        let anchor = GridAnchor { time: self.n(2_000_000) as f64 / 1e6, bpm, beat: 1 + self.n(4) as u8 };
+        if self.n(6) == 0 {
+            let more = GridAnchor { time: 9.0 + self.n(1 << 40) as f64 / 7.0, bpm: 99.9, beat: self.n(6) as u8 };
+            return BeatGrid { anchors: vec![anchor, more][..self.n(3) as usize].to_vec(), bar_origin: (self.n(2) == 0).then_some(self.n(9) as usize), ..Default::default() };
+        }
+        let mut us = (anchor.time * 1e6).round() as i64;
+        let mut list = vec![];
+        for i in 0..1 + self.n(12) {
+            list.push((us as f64 / 1e6, bpm, (anchor.beat as i64 - 1 + i) as u8 % 4 + 1));
+            us += (60e6 / bpm).round() as i64 + self.n(7) - 3;
+        }
+        let at = self.n(list.len() as i64) as usize;
+        match self.n(12) {
+            0 => list[at].0 += 1.0 / 44100.0,
+            1 => list[at].1 = 150.0,
+            2 => list[at].2 = 1,
+            3 => list[at].0 += 86400.0,
+            4 => list[at].0 = -1.0,
+            _ => {}
+        }
+        let mut g = BeatGrid::with_listed(vec![anchor], list);
+        if self.n(9) == 0 {
+            g.listed_for = self.n(1 << 40) as u64;
+        }
+        g.bar_origin = (self.n(3) == 0).then_some(self.n(14) as usize);
+        g
     }
 
     pub fn word(&mut self) -> String {
@@ -457,7 +509,7 @@ macro_rules! change {
                 // The old code had removed the cues when there was no such track.
                 if db.track(track).is_some() { db.replace_cues(track, &cues) } else { Ok(()) }
             }
-            17 => db.save_grid(track, &BeatGrid::constant(seq as f64 / 7.0, 60.0 + d.n(1000) as f64 / 7.0, 1 + d.n(4) as u8)),
+            17 => db.save_grid(track, &d.grid()),
             18 => db.save_wave(track, &Waveform { frames: vec![[seq as u8; 8]; seq as usize], measured: None }, &vec![9; seq as usize]),
             19 => db.save_vocal(track, &vec![2; seq as usize]),
             20 => {

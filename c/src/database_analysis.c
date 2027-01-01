@@ -52,6 +52,27 @@ enum db_step db_next_keys(sqlite3_stmt *rows, struct db_keys *k)
 	return step;
 }
 
+enum db_step db_keys_of(sqlite3 *db, int64_t track, struct db_keys *k, struct buf *network)
+{
+	sqlite3_stmt *rows;
+	enum db_step step;
+
+	if (!has_table(db, TEXT("key_nn")))
+		return DB_END;
+	rows = sql_start_with(db, has_table(db, TEXT("key_nn_pitch"))
+		? "SELECT k.track_id, k.rb_key, k.nn_key, k.conf, k.applied, p.pitch_key, p.confidence, k.model "
+			"FROM key_nn k LEFT JOIN key_nn_pitch p ON p.track_id = k.track_id WHERE k.track_id = ?1"
+		: "SELECT track_id, rb_key, nn_key, conf, applied, -1, NULL, model FROM key_nn WHERE track_id = ?1", track);
+	step = db_next_keys(rows, k);
+	if (step == DB_ROW) {
+		const struct text t = sql_get_text(rows, 7);
+
+		buf_add(network, t.s, t.len);
+	}
+	sqlite3_finalize(rows);
+	return step;
+}
+
 static bool set_keys(sqlite3 *db, const struct db_keys *k, struct text network, struct buf *error)
 {
 	sqlite3_stmt *s;

@@ -110,19 +110,3 @@ bool db_add_to_history(struct sqlite3 *db, int64_t history, int64_t track, int64
 bool db_remove_from_history(struct sqlite3 *db, int64_t history, const int64_t *tracks, size_t count, struct buf *error);
 bool db_delete_history(struct sqlite3 *db, int64_t id, struct buf *error);
 bool db_delete_histories(struct sqlite3 *db, struct buf *error);
-
-//
-// Tracks that were removed
-//
-
-// Keeps what is needed to put a track back: `r` without its id, everything else as JSON, and the waveform the
-// track has. Does not delete the track.
-bool db_add_removed(struct sqlite3 *db, int64_t track, const struct db_removed *r, struct text json, struct buf *error);
-
-// Gives a track the waveform that was kept, if there is one.
-bool db_restore_wave(struct sqlite3 *db, int64_t track, int64_t removed, struct buf *error);
-
-bool db_delete_removed(struct sqlite3 *db, int64_t id, struct buf *error);
-
-// Those removed before a time, or all with INT64_MAX. `count` gets their number.
-bool db_purge_removed(struct sqlite3 *db, int64_t before, int64_t *count, struct buf *error);

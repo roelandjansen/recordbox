@@ -52,7 +52,7 @@ pub(super) fn first_kit(dir: &Path, pack: &Pack) -> Slots {
         let grid = pack
             .grids
             .get(&t.id)
-            .and_then(|s| crate::db::grid::decode(s));
+            .and_then(|s| crate::db::c_stored::decode_grid(s));
         Some(slot(&path, t.bpm.unwrap_or(0.) as f32, grid))
     })
 }
