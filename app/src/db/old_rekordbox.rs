@@ -420,3 +420,128 @@ fn the_c_library_reads_rekordbox_as_before() {
     }
     assert!(seen.iter().all(|n| *n > 40) && smart > 5 && tagged > 100, "{seen:?} {smart} {tagged}");
 }
+
+/// How a rule was translated before.
+fn old_translate(xml: &str, tag_of: &HashMap<String, (String, String)>, keys: &HashMap<String, String>) -> Option<crate::smart::SmartRule> {
+    use crate::smart::{Condition, Field, Op, SmartRule};
+    use crate::c_xml::{Elements, Event};
+    let mut rule = SmartRule { match_all: true, conditions: vec![], auto_update: true };
+    let mut saw_node = false;
+    for event in Elements::of(xml) {
+        let (Event::Open(name, a) | Event::Empty(name, a)) = event.ok()? else { continue };
+        let get = |k: &str| a.iter().find(|a| a.0 == k).map(|a| a.1.clone()).unwrap_or_default();
+        match name.as_str() {
+            "NODE" => {
+                saw_node = true;
+                rule.match_all = get("LogicalOperator") != "2";
+                rule.auto_update = get("AutomaticUpdate") != "0";
+            }
+            "CONDITION" => {
+                let field = match get("PropertyName").as_str() {
+                    "artist" => Field::Artist,
+                    "album" => Field::Album,
+                    "albumArtist" => Field::AlbumArtist,
+                    "originalArtist" => Field::OriginalArtist,
+                    "bpm" => Field::Bpm,
+                    // rekordbox's "grouping" property is the track colour (ColorID).
+                    "grouping" => Field::Color,
+                    "comments" => Field::Comments,
+                    "producer" => Field::Composer,
+                    "stockDate" => Field::DateAdded,
+                    "counter" => Field::PlayCount,
+                    "fileName" => Field::FileName,
+                    "genre" => Field::Genre,
+                    "key" => Field::Key,
+                    "label" => Field::Label,
+                    "mixName" => Field::MixName,
+                    "myTag" => Field::MyTag,
+                    "rating" => Field::Rating,
+                    "dateReleased" => Field::ReleaseDate,
+                    "remixedBy" => Field::Remixer,
+                    "duration" => Field::Time,
+                    "name" => Field::Title,
+                    "year" => Field::Year,
+                    _ => return None,
+                };
+                let op = match get("Operator").trim().parse::<u8>().ok()? {
+                    1 => Op::Is,
+                    2 => Op::IsNot,
+                    3 => Op::Greater,
+                    4 => Op::Less,
+                    5 => Op::InRange,
+                    6 => Op::InLast,
+                    7 => Op::NotInLast,
+                    8 => Op::Contains,
+                    9 => Op::NotContains,
+                    10 => Op::StartsWith,
+                    11 => Op::EndsWith,
+                    _ => return None,
+                };
+                if !Op::for_type(field.ftype()).contains(&op) {
+                    return None;
+                }
+                let (mut value, mut value2) = (get("ValueLeft"), get("ValueRight"));
+                match field {
+                    Field::MyTag => {
+                        // Tag IDs above 2^31 are stored sign-shifted.
+                        let id = value.trim().parse::<i64>().ok()?;
+                        let id = if id < 0 { id + (1i64 << 32) } else { id };
+                        let (c, t) = tag_of.get(&id.to_string())?;
+                        value = tag_placeholder(c, t);
+                    }
+                    Field::Key => {
+                        if let Some(name) = keys.get(value.trim()) {
+                            value = name.clone();
+                        }
+                        if crate::model::parse_key(&value) < 0 {
+                            return None;
+                        }
+                    }
+                    Field::Bpm => {
+                        // Stored as BPM, or ×100 like djmdContent.
+                        for v in [&mut value, &mut value2] {
+                            if let Ok(x) = v.trim().parse::<f64>() {
+                                if x > 1000.0 {
+                                    *v = format!("{}", x / 100.0);
+                                }
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+                rule.conditions.push(Condition { field, op, value, value2, months: get("ValueUnit") == "month" });
+            }
+            _ => {}
+        }
+    }
+    (saw_node && !rule.conditions.is_empty()).then_some(rule)
+}
+
+#[test]
+fn rules_are_translated_as_before() {
+    let mut d = Dice(0x1234567);
+    let tags = HashMap::from([("7".to_string(), ("Mood".to_string(), "Lïght".to_string())), ("3937219461".to_string(), ("".to_string(), "Dark".to_string()))]);
+    let keys = HashMap::from([("5".to_string(), "Am".to_string()), ("6".to_string(), "?".to_string()), ("7".to_string(), " 8b ".to_string())]);
+    const PROPERTIES: [&str; 25] = [
+        "artist", "album", "albumArtist", "originalArtist", "bpm", "grouping", "comments", "producer", "stockDate", "counter", "fileName", "genre", "key", "label", "mixName", "myTag", "rating", "dateReleased", "remixedBy", "duration", "name", "year", "key", "myTag", "dateCreated",
+    ];
+    const VALUES: [&str; 34] = [
+        "", "5", "6", "7", " 7 ", "+7", "-357747835", "-1", "12000", "12345", "1000", "1000.5", " 17400 ", "99999.9", "128.00", "Am", "F#m", "H", "13A", "012A", "0A", "12d", "4m", "8", "Ebmaj", "x &amp; y", "&#233; 日本", "a\"", "2026-11-01", "1e3", "12x", "1e4", "nan", "-12000",
+    ];
+    let (mut some, mut none) = (0, 0);
+    for i in 0..40_000 {
+        let conditions: String = (0..d.n(3))
+            .map(|_| {
+                let p = PROPERTIES[d.n(25) as usize];
+                let unit = ["", "month", "day"][d.n(3) as usize];
+                let (l, r) = (VALUES[d.n(34) as usize], VALUES[d.n(34) as usize]);
+                format!("<CONDITION PropertyName='{p}' Operator='{}' ValueUnit='{unit}' ValueLeft='{l}' ValueRight='{r}'/>", d.n(13))
+            })
+            .collect();
+        let xml = format!("<NODE Id='1' LogicalOperator='{}' AutomaticUpdate='{}'>{conditions}</NODE>", d.n(4), d.n(2));
+        let (new, old) = (translate_smartlist(&xml, &tags, &keys), old_translate(&xml, &tags, &keys));
+        assert_eq!(format!("{new:?}"), format!("{old:?}"), "rule {i}: {xml}");
+        *if new.is_some() { &mut some } else { &mut none } += 1;
+    }
+    assert!(some > 2000 && none > 2000, "{some} {none}");
+}

@@ -16,6 +16,7 @@
 #include "key.h"
 #include "notes.h"
 #include "pack.h"
+#include "rekordbox_rule.h"
 #include "stored.h"
 #include "tags.h"
 #include "unused.h"
@@ -78,6 +79,9 @@ const size_t recordbox_layout[] = {
 	SIZE(stored_grid), AT(stored_grid, part_count), AT(stored_grid, beats), AT(stored_grid, beat_count), AT(stored_grid, beats_for), AT(stored_grid, bar_start), AT(stored_grid, memory),
 	SIZE(stored_condition), AT(stored_condition, value2), AT(stored_condition, field), AT(stored_condition, test), AT(stored_condition, months),
 	SIZE(stored_rule), AT(stored_rule, count), AT(stored_rule, all), AT(stored_rule, auto_update), AT(stored_rule, memory), AT(stored_rule, texts),
+	SIZE(rb_rule_tag), AT(rb_rule_tag, category), AT(rb_rule_tag, name),
+	SIZE(rb_rule_key), AT(rb_rule_key, name),
+	SIZE(rb_rule_names), AT(rb_rule_names, tag_count), AT(rb_rule_names, keys), AT(rb_rule_names, key_count),
 	SIZE(node_link), AT(node_link, node),
 	SIZE(tags), AT(tags, found), AT(tags, year), AT(tags, track), AT(tags, disc), AT(tags, picture), AT(tags, has_picture), AT(tags, png), AT(tags, duration_ms),
 	AT(tags, sample_rate), AT(tags, bitrate), AT(tags, bit_depth),

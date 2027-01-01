@@ -33,6 +33,7 @@ computer, and recovering a change that was cut short. `c_tags.rs` reads the tags
 | `src/database_analysis.[ch]` | the keys that two ways of analysis found, the censored parts of a track, and adding to all gains. In the same library |
 | `src/database_trash.[ch]` | removing a track with everything that belongs to it, and putting it back. In the same library |
 | `src/stored.[ch]` | how the library keeps beat grids and the rules of intelligent playlists (JSON) |
+| `src/rekordbox_rule.[ch]` | the rule of an intelligent playlist of rekordbox, made into one of ours |
 | `src/backup.[ch]` | backups of that library in one zip file, and putting one back. In the same library |
 | `src/zip.[ch]`, `src/files.[ch]` | making and reading zip files of any size; writing to files, making folders and giving files their name, which several parts do |
 | `src/xml.[ch]` | reading XML element by element, and writing texts for it |

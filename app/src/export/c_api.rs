@@ -568,7 +568,7 @@ mod tests {
     use crate::c_key::Answer as KeyAnswer;
     use crate::db::c_database::{DbCue, DbHistory, DbPlaylist, DbRemoved, DbTag, DbTrack};
     use crate::backup::{BackupContents, BackupRequest, BackupUnpacked};
-    use crate::db::c_stored::{StoredBeat, StoredCondition, StoredGrid, StoredRule};
+    use crate::db::c_stored::{RuleKey, RuleNames, RuleTag, StoredBeat, StoredCondition, StoredGrid, StoredRule};
     use crate::c_xml::{CCollection, CollectionItem, CollectionMark, Xml, XmlAttribute};
     use crate::sampler_lib::archive::{CPack, CPackList, CPackMember, CPackTrack};
     use std::mem::{offset_of, size_of};
@@ -627,6 +627,9 @@ mod tests {
             StoredGrid: part_count beats beat_count beats_for bar_start memory;
             StoredCondition: value2 field test months;
             StoredRule: count all auto_update memory texts;
+            RuleTag: category name;
+            RuleKey: name;
+            RuleNames: tag_count keys key_count;
             NodeLink: node;
             SongTags: found year track disc picture has_picture png duration_ms sample_rate bitrate bit_depth;
             Anchor: bpm beat;
