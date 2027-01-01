@@ -447,7 +447,7 @@ pub(crate) fn tree_pane(app: &mut App, ui: &mut Ui, drop: &mut Vec<(Rect, i64)>)
 }
 
 fn node_rows(app: &mut App, ui: &mut Ui, parent: i64, depth: usize, drop: &mut Vec<(Rect, i64)>) {
-    if depth == 1 && app.node_drag.is_some() && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+    if depth == 1 && app.node_drag.is_some() && ui.seen(|i| i.key_pressed(egui::Key::Escape)) {
         app.node_drag = None;
     }
     let show_cue_pl = app.prefs.tree_item("CUE Analysis Playlist");
@@ -1250,10 +1250,10 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
     // playlists.
     if !app.ext.typing(ui.ctx()) && app.ext.sub_focus == app.ext.in_sub {
         // Select All (Edit menu / Ctrl+A) selects every track of the list shown.
-        if ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::A)) {
+        if ui.seen_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::A)) {
             app.select_all();
         }
-        let (esc, del, copy, cut, paste) = ui.input(|i| {
+        let (esc, del, copy, cut, paste) = ui.seen(|i| {
             let ev = |f: &dyn Fn(&egui::Event) -> bool| i.events.iter().any(|e| f(e));
             (i.key_pressed(egui::Key::Escape), (i.key_pressed(egui::Key::Delete) || i.key_pressed(egui::Key::Backspace)) && i.modifiers.is_none(), ev(&|e| matches!(e, egui::Event::Copy)), ev(&|e| matches!(e, egui::Event::Cut)), ev(&|e| matches!(e, egui::Event::Paste(_))))
         });
@@ -1284,7 +1284,7 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
         }
     }
     // Files dropped from the file manager
-    let dropped: Vec<std::path::PathBuf> = if app.ext.in_sub { vec![] } else { ui.ctx().input(|i| i.raw.dropped_files.iter().filter_map(|f| f.path.clone()).collect()) };
+    let dropped: Vec<std::path::PathBuf> = if app.ext.in_sub { vec![] } else { ui.ctx().seen(|i| i.dropped.clone()) };
     if !dropped.is_empty() {
         app.import_paths(dropped, app.is_manual_playlist());
     }

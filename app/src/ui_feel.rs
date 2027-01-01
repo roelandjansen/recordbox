@@ -717,7 +717,7 @@ fn paint_veils(ctx: &egui::Context) {
 
 /// The areas recordbox watches for changes: modes, layouts, panels, Preferences pages.
 fn watch_app(app: &App, ctx: &egui::Context) {
-    let screen = ctx.screen_rect();
+    let screen = ctx.screen();
     let bg = crate::theme::BG.c();
     let below_header = Rect::from_min_max(pos2(screen.min.x, screen.min.y + 28.0), screen.max);
     let perf = app.performance();
@@ -1318,7 +1318,7 @@ pub fn begin_frame(app: &mut App, ctx: &egui::Context) {
     });
     KB_TREE.with(|t| t.set(app.dialogs.ext.focus_tree));
     FRAME_LIGHT.with(|l| l.set(crate::theme::is_light()));
-    ctx.input(|i| kb_input(&i.events));
+    ctx.seen(|i| kb_input(&i.events));
     FRAME_NO.with(|f| f.set(f.get() + 1));
     poll_artwork(app);
     crate::feel_selftest::frame_start(app, ctx);

@@ -125,7 +125,7 @@ fn list_rows(app: &mut App, ui: &mut Ui, parent: i64, depth: usize, map: &mut Ve
             let done = resp.lost_keys();
             if done {
                 let name = text.trim();
-                if !name.is_empty() && name != l.name && !ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                if !name.is_empty() && name != l.name && !ui.seen(|i| i.key_pressed(egui::Key::Escape)) {
                     let _ = rename_list(&app.db.conn, l.id, name);
                     app.smplib_reload();
                 }

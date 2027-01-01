@@ -128,9 +128,9 @@ fn wanted(r: &Response) -> bool {
 
 fn draw(r: &Response, text: String) {
     let ctx = &r.ctx;
-    let (time, screen, finger) = ctx.input(|i| (i.time, i.screen_rect, i.any_touches()));
+    let (time, screen) = ctx.seen(|i| (i.time, i.screen));
     // Which tip of this control it is says how large it was, so that is asked first.
-    let place = |size: Vec2| with(ctx, |t, window| unsafe { tips_place(t, window, number(r.layer_id), r.id.value(), time, c_controls::area(r.rect), Point { x: size.x, y: size.y }, c_controls::area(screen), finger) });
+    let place = |size: Vec2| with(ctx, |t, window| unsafe { tips_place(t, window, number(r.layer_id), r.id.value(), time, c_controls::area(r.rect), Point { x: size.x, y: size.y }, c_controls::area(screen), false) });
     let id = r.id.with(place(Vec2::ZERO).number as usize);
     let size = crate::c_layers::area_of(ctx, id).map_or(vec2(64.0, 32.0), |r| r.size());
     let p = place(size);

@@ -226,7 +226,7 @@ pub fn keys(app: &mut App, ctx: &egui::Context) {
     if !shown || !over || app.mixx.automix.selected.is_empty() || crate::focus::now(ctx).is_some() {
         return;
     }
-    let pressed = ctx.input_mut(|i| [egui::Key::Delete, egui::Key::Backspace].map(|k| i.consume_key(egui::Modifiers::NONE, k)));
+    let pressed = ctx.seen_mut(|i| [egui::Key::Delete, egui::Key::Backspace].map(|k| i.consume_key(egui::Modifiers::NONE, k)));
     if pressed.contains(&true) {
         remove_rows(app, app.mixx.automix.selected.iter().copied().collect());
     }

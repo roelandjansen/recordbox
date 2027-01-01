@@ -1,6 +1,7 @@
 //! Sliders with a round knob on a rail, from the C library (c/ui/slider.h). (Those of Preferences look as rekordbox's: see
 //! ui_kit::slider.)
 
+use crate::input::Seen as _;
 use crate::focus::Keys as _;
 use crate::c_controls::{area, with_mesh, Area, Face, Faces, Paint};
 use crate::c_field::NumberField;
@@ -90,13 +91,13 @@ impl<'a, N: Numeric> Slider<'a, N> {
         let mut value = self.set(&s, old);
 
         if let Some(at) = resp.interact_pointer_pos() {
-            let near = ui.input(|i| i.aim_radius());
+            let near = 1.0 / ui.ctx().pixels_per_point();
             value = self.set(&s, unsafe { slider_value(&s, at.x, near) });
         }
         if resp.has_keys() {
             // The arrow keys do not go to the next control.
             crate::focus::keep(ui.ctx(), resp.id, crate::focus::SIDEWAYS);
-            let times = ui.input(|i| i.num_presses(Key::ArrowRight) as i32 - i.num_presses(Key::ArrowLeft) as i32);
+            let times = ui.seen(|i| i.num_presses(Key::ArrowRight) as i32 - i.num_presses(Key::ArrowLeft) as i32);
             if times != 0 {
                 value = self.set(&s, unsafe { slider_keys(&s, value, times) });
             }

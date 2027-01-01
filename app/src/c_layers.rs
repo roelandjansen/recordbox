@@ -99,7 +99,7 @@ fn raw(l: LayerId) -> RawLayer {
 
 fn begin(ctx: &Context, all: &Windows) {
     crate::input::ready(ctx);
-    let (screen, back) = (ctx.screen_rect(), LayerId::background());
+    let (screen, back) = (ctx.screen(), LayerId::background());
     let mut all = all.lock().unwrap();
     let w = window(&mut all, ctx.viewport_id());
     w.names.insert(back.id.value(), back);
@@ -256,7 +256,7 @@ impl Layer {
         let layer = LayerId::new(self.order, self.id);
         let ground = self.id.with("move");
         let c_react::Used { clicked, dragged, .. } = c_react::used(ctx, ground, self.sense);
-        let screen = ctx.screen_rect();
+        let screen = ctx.screen();
         let style = ctx.style();
         let usual = style.spacing.default_area_size;
         let or = |v: f32, usual: f32| if v.is_nan() { usual } else { v };

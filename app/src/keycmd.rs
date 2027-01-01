@@ -12,6 +12,7 @@
 //! With recordbox's own mapping the commands that have a recordbox action keep being run by
 //! the key loop in main.rs (it acts on the deck in focus); every other row is run here.
 
+use crate::input::Seen as _;
 use crate::keep::Keep as _;
 use crate::app::*;
 use crate::keycmd_data::CMDS;
@@ -541,8 +542,8 @@ pub fn frame(app: &mut App, ctx: &egui::Context) {
         release_all(app);
         return;
     }
-    let events: Vec<egui::Event> = ctx.input(|i| i.events.iter().filter(|e| matches!(e, egui::Event::Key { .. })).cloned().collect());
-    let focused = ctx.input(|i| i.focused);
+    let events: Vec<egui::Event> = ctx.seen(|i| i.events.iter().filter(|e| matches!(e, egui::Event::Key { .. })).cloned().collect());
+    let focused = ctx.seen(|i| i.focused);
     let held_any = with_state(|s| !s.held.is_empty());
     if events.is_empty() && !held_any {
         return;
@@ -603,7 +604,7 @@ pub fn frame(app: &mut App, ctx: &egui::Context) {
         }
     }
     if !ran.is_empty() {
-        ctx.input_mut(|i| i.events.retain(|e| !matches!(e, egui::Event::Key { key, pressed: true, modifiers, .. } if ran.contains(&(*key, *modifiers)))));
+        ctx.seen_mut(|i| i.events.retain(|e| !matches!(e, egui::Event::Key { key, pressed: true, modifiers, .. } if ran.contains(&(*key, *modifiers)))));
     }
 }
 
@@ -1356,7 +1357,7 @@ pub fn edit_keys(app: &App, ctx: &egui::Context) -> Vec<crate::ui_edit::Cmd> {
         })
         .collect();
     let mut out = vec![];
-    ctx.input(|i| {
+    ctx.seen(|i| {
         for e in &i.events {
             match e {
                 egui::Event::Key { key, pressed: true, repeat: false, modifiers, .. } => {

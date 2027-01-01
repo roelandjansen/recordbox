@@ -110,7 +110,7 @@ fn panel(app: &mut App, ui: &mut Ui) {
     }
     // The strip's arrow sits in the middle of the tool area's full height, which with the
     // browser shown reaches down behind it (rekordbox lays the area out as if it were hidden).
-    let hidden_pad_bottom = ui.ctx().screen_rect().max.y - 28.0 + 5.0 - 30.0 - 2.0;
+    let hidden_pad_bottom = ui.ctx().screen().max.y - 28.0 + 5.0 - 30.0 - 2.0;
     tool_panel(app, ui, tool, (o.y + 34.0 + hidden_pad_bottom) / 2.0 - 0.25, look);
     // BROWSER tab.
     {
@@ -229,9 +229,9 @@ fn drop_target(app: &mut App, ui: &mut Ui, r: Rect) {
             }
         }
     }
-    let files: Vec<std::path::PathBuf> = ui.ctx().input(|i| i.raw.dropped_files.iter().filter_map(|f| f.path.clone()).collect());
+    let files: Vec<std::path::PathBuf> = ui.ctx().seen(|i| i.dropped.clone());
     if let Some(f) = files.first().filter(|_| over || app.screenshot.is_some()) {
-        ui.ctx().input_mut(|i| i.raw.dropped_files.clear());
+        ui.ctx().seen_mut(|i| i.dropped.clear());
         let path = f.to_string_lossy().to_string();
         if f.extension().map(|e| e == crate::edit_project::EXT).unwrap_or(false) {
             app.edit.queue.push(Cmd::OpenRecent(f.clone()));
@@ -694,7 +694,7 @@ fn palette_row(app: &mut App, ui: &mut Ui, r: Rect, id: u32, index: usize, del: 
             resp.ask_keys();
         }
         let done = resp.lost_keys();
-        let cancelled = ui.input(|i| i.key_pressed(egui::Key::Escape));
+        let cancelled = ui.seen(|i| i.key_pressed(egui::Key::Escape));
         if done {
             if !cancelled && !text.trim().is_empty() {
                 if let Some(pr) = app.edit.project.as_mut() {
@@ -745,7 +745,7 @@ fn modals(app: &mut App, ctx: &egui::Context) {
     let Some(modal) = app.edit.modal.take() else { return };
     // Everything behind a dialog is out of reach while it is up.
     crate::c_layers::Layer::new(egui::Id::new("edit_modal_shade"), egui::Order::Middle, egui::UiKind::GenericArea).show(ctx, |ui| {
-        let r = ctx.screen_rect();
+        let r = ctx.screen();
         crate::c_react::space(ui, r.size(), Sense::click_and_drag());
         ui.painter().fill(r, 0.0, Color32::from_black_alpha(110));
     });

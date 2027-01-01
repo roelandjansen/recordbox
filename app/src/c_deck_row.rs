@@ -151,7 +151,7 @@ fn type_tempo(app: &mut App, ui: &mut Ui, r: Rect) {
     // Whether the field just gave up focus must be read before focus is asked for again.
     if resp.lost_keys() {
         app.deck.x.tempo_editing = false;
-        if ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+        if ui.seen(|i| i.key_pressed(egui::Key::Enter)) {
             app.tempo_enter_bpm(&text);
         }
     } else if !resp.has_keys() {

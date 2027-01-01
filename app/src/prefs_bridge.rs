@@ -9,6 +9,7 @@
 //! mode, Continuous Playing, the played time, Hide Title / Artist / Artwork and the waveform
 //! drawing rate.
 
+use crate::input::Seen as _;
 use crate::app::*;
 use crate::deck::QType;
 use crate::model::*;
@@ -278,7 +279,7 @@ pub fn frame_limit(app: &mut App, ctx: &egui::Context) {
     let fps = DRAW_FPS.load(Relaxed);
     let now = std::time::Instant::now();
     if fps > 0 && app.screenshot.is_none() {
-        let busy = ctx.input(|i| !i.events.is_empty() || i.pointer.any_down());
+        let busy = ctx.seen(|i| !i.events.is_empty() || i.pointer.any_down());
         if let (Some(last), false) = (app.wiring.last_frame, busy) {
             let want = std::time::Duration::from_secs_f64(1.0 / fps as f64);
             let dt = now.duration_since(last);

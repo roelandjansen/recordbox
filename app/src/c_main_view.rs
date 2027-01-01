@@ -1,5 +1,6 @@
 //! The panels of the windows. How the main one is divided is from the C library (c/ui/main_view.h).
 
+use crate::input::Seen as _;
 use crate::c_controls::{area, Area};
 use crate::c_panel::rect;
 use egui::{Context, Id, LayerId, Rect, Ui, UiBuilder};
@@ -106,7 +107,7 @@ pub fn panel<R>(ctx: &Context, name: &str, r: Rect, clip: Rect, show: impl FnOnc
 
 /// The content of a window that has only one panel.
 pub fn whole<R>(ctx: &Context, show: impl FnOnce(&mut Ui) -> R) -> R {
-    let r = ctx.screen_rect();
+    let r = ctx.screen();
     panel(ctx, "whole", r, r, show)
 }
 

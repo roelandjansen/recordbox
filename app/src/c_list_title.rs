@@ -1,6 +1,7 @@
 //! The row above the list of tracks, from the C library (c/ui/list_title.h): its title, Traffic Light, the ways to show the
 //! list, and the place of the search. Here is what its controls do, and the field to type in.
 
+use crate::input::Seen as _;
 use crate::focus::Keys as _;
 use crate::keep::Keep as _;
 use crate::app::{App, Col, View, SEARCH_SCOPES};
@@ -200,7 +201,7 @@ pub fn show(app: &mut App, ui: &mut Ui, r: Rect) -> Rect {
         app.search = s;
         app.list_dirty = true;
     }
-    if app.ext.sub_focus == sub && (ui.input(|i| i.modifiers.command && i.key_pressed(egui::Key::F)) || ui.ctx().kept(|d| d.take::<bool>(egui::Id::new("kc_search_focus"))).unwrap_or(false)) {
+    if app.ext.sub_focus == sub && (ui.seen(|i| i.modifiers.command && i.key_pressed(egui::Key::F)) || ui.ctx().kept(|d| d.take::<bool>(egui::Id::new("kc_search_focus"))).unwrap_or(false)) {
         te.ask_keys();
     }
     if !sub {
@@ -212,7 +213,7 @@ pub fn show(app: &mut App, ui: &mut Ui, r: Rect) -> Rect {
 /// The tile above the strip at the right of the window, which shows and hides the Playlist Palette. (The columns are chosen
 /// from the menu of a column's name.)
 fn palette(app: &mut App, ui: &mut Ui, y: f32) {
-    let screen = ui.ctx().screen_rect();
+    let screen = ui.ctx().screen();
     let clip = ui.clip_rect();
     ui.set_clip_rect(screen);
     let place = Rect::from_min_max(pos2(screen.min.x, y), screen.max);

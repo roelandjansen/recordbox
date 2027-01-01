@@ -8,6 +8,7 @@
 //! 0x1004973cc, `drawLinearSlider` 0x10049701c, `PreferenceToggleAndColorBoxLookAndFeel::
 //! drawToggleButton` 0x10049b314) and its face and sizes (`prefs_font.rs`).
 
+use crate::input::Seen as _;
 use crate::keep::Keep as _;
 use crate::c_draw::Draw;
 use crate::c_label::Label;
@@ -630,7 +631,7 @@ pub(crate) fn slider_pos(ui: &Ui, resp: &egui::Response, hit: Rect) -> Option<eg
     let key = resp.id.with("slider_down");
     let was_down = ui.kept(|d| d.get::<bool>(key)).unwrap_or(false);
     ui.kept(|d| d.set(key, resp.is_pointer_button_down_on()));
-    let done = ui.input(|i| {
+    let done = ui.seen(|i| {
         let (mut from, mut out) = (was_down.then_some(None), None);
         for e in &i.events {
             if let egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, .. } = e {

@@ -9,6 +9,7 @@
 //! LookAndFeel_V4 draws them with those colours (buttons 6 pt corners, combo boxes 3 pt, tabs
 //! of LookAndFeel_V3). What that leaves unverified is listed in PARITY-GAPS.md.
 
+use crate::input::Seen as _;
 use crate::focus::Keys as _;
 use crate::keep::Keep as _;
 use crate::c_dialog::Dialog;
@@ -726,8 +727,8 @@ fn table(app: &mut App, ui: &mut Ui, all: Rect, live: bool) {
             if !er.has_keys() && !er.lost_keys() {
                 er.ask_keys();
             }
-            let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
-            let esc = ui.input(|i| i.key_pressed(egui::Key::Escape));
+            let enter = ui.seen(|i| i.key_pressed(egui::Key::Enter));
+            let esc = ui.seen(|i| i.key_pressed(egui::Key::Escape));
             if esc {
                 actions.push((r, RowAct::EndEdit(None)));
             } else if er.lost_keys() || enter {

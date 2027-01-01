@@ -530,13 +530,13 @@ impl Gui {
             ctx.all_styles_mut(|s| s.interaction.tooltip_delay = tip_delay);
         }
         // Full screen (View menu, keyboard): the window follows; the menu tick follows the window.
-        let fs = ctx.input(|i| i.viewport().fullscreen.unwrap_or(false));
+        let fs = ctx.seen(|i| i.fullscreen);
         if std::mem::take(&mut app.dialogs.ext.toggle_fullscreen) {
             ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(!fs));
         }
         app.dialogs.ext.fullscreen = fs;
 
-        let window = ctx.screen_rect();
+        let window = ctx.screen();
         let at = c_main_view::places(window, &main_view(app));
         c_main_view::panel(ctx, "menubar", at.menubar, at.menubar, |ui| {
             c_draw::ground(ui, theme::HEADER.c());
@@ -639,7 +639,7 @@ impl Gui {
         }
         // --screenshot: draw ~120 frames, then save the window picture and quit.
         if let Some((path, frames)) = app.screenshot.clone() {
-            let shot = ctx.input(|i| {
+            let shot = ctx.seen(|i| {
                 i.events.iter().find_map(|e| if let egui::Event::Screenshot { image, .. } = e { Some(image.clone()) } else { None })
             });
             if let Some(img) = shot {
@@ -699,7 +699,7 @@ fn shortcuts(app: &mut App, ctx: &egui::Context) {
     // Previews never outlive what holds them: losing the window's focus ends them (key-up
     // events are not delivered then), and a hot-cue preview ends once neither a hot-cue key nor
     // a mouse button is held.
-    if !ctx.input(|i| i.focused) {
+    if !ctx.seen(|i| i.focused) {
         if app.deck.cue_preview {
             app.cue_up();
         }
@@ -712,14 +712,14 @@ fn shortcuts(app: &mut App, ctx: &egui::Context) {
         }
     }
     if app.deck.hot_preview.is_some() {
-        let hot_held = (1..=8).any(|n| app.prefs.key_for(&format!("hot{n}")).map(|k| ctx.input(|i| i.key_down(k))).unwrap_or(false));
+        let hot_held = (1..=8).any(|n| app.prefs.key_for(&format!("hot{n}")).map(|k| ctx.seen(|i| i.key_down(k))).unwrap_or(false));
         if !hot_held && !ctx.seen(|i| i.pointer.any_down()) && !keycmd::holding(app.px.active) {
             app.hot_cue_up();
         }
     }
     // Library edit Undo/Redo (text fields keep their own undo while they are being edited).
     if !app.ext.typing(ctx) {
-        let (z, shift) = ctx.input(|i| (i.modifiers.command && i.key_pressed(egui::Key::Z), i.modifiers.shift));
+        let (z, shift) = ctx.seen(|i| (i.modifiers.command && i.key_pressed(egui::Key::Z), i.modifiers.shift));
         if z {
             if shift {
                 app.redo_edit();
@@ -731,7 +731,7 @@ fn shortcuts(app: &mut App, ctx: &egui::Context) {
     // Key releases end cue/hot-cue previews even while a text field has focus, so a preview
     // can never be left playing.
     if app.ext.typing(ctx) {
-        let rel = |p: &app::Prefs, a: &str| p.key_for(a).map(|k| ctx.input(|i| i.key_released(k))).unwrap_or(false);
+        let rel = |p: &app::Prefs, a: &str| p.key_for(a).map(|k| ctx.seen(|i| i.key_released(k))).unwrap_or(false);
         let cue_rel = rel(&app.prefs, "cue");
         let hot_rel = (1..=8).any(|n| rel(&app.prefs, &format!("hot{n}")));
         if app.deck.cue_preview && cue_rel {
@@ -754,16 +754,16 @@ fn shortcuts(app: &mut App, ctx: &egui::Context) {
         let Some(sc) = shortcuts.get(a) else { return false };
         if sampler_ext::is_sampler_action(a) { if !perf { return false; } } else if smp_keys.contains(sc) { return false; }
         let free_shift = a == "jump_back" || a == "jump_fwd";
-        ctx.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Key { key, pressed: true, repeat, modifiers, .. } if *key == sc.key && (repeats || !*repeat) && sc.mods_match(modifiers, free_shift))))
+        ctx.seen(|i| i.events.iter().any(|e| matches!(e, egui::Event::Key { key, pressed: true, repeat, modifiers, .. } if *key == sc.key && (repeats || !*repeat) && sc.mods_match(modifiers, free_shift))))
     };
     let pressed = |a: &str| hit(a, true);
-    let released = |a: &str| key(a).map(|k| ctx.input(|i| i.key_released(k))).unwrap_or(false);
+    let released = |a: &str| key(a).map(|k| ctx.seen(|i| i.key_released(k))).unwrap_or(false);
     let first = |a: &str| hit(a, false);
     let shift = ctx.seen(|i| i.modifiers.shift);
-    let cmd_a = ctx.input(|i| i.modifiers.command && i.key_pressed(Key::A));
+    let cmd_a = ctx.seen(|i| i.modifiers.command && i.key_pressed(Key::A));
     let (up, down, enter, left, right) = (pressed("list_up"), pressed("list_down"), pressed("load"), pressed("jump_back"), pressed("jump_fwd"));
     // Delete also answers to Backspace when it is on its default key.
-    let del = pressed("remove") || (shortcuts.get("remove").map(|s| s.name()) == Some("Delete".into()) && ctx.input(|i| i.key_pressed(Key::Backspace) && i.modifiers.is_none()));
+    let del = pressed("remove") || (shortcuts.get("remove").map(|s| s.name()) == Some("Delete".into()) && ctx.seen(|i| i.key_pressed(Key::Backspace) && i.modifiers.is_none()));
     if first("play") {
         app.play_pause();
     }

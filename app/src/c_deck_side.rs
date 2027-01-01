@@ -1,6 +1,7 @@
 //! CUE, PLAY and, in the Dual Player, jumps, A-GAIN and the switches of the bands of each of two decks in EXPORT, from the C
 //! library (c/ui/deck_side.h). Here is only what it tells, what its buttons do, the knob and the list of the jumps.
 
+use crate::input::Seen as _;
 use crate::app::App;
 use crate::c_controls::Area;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
@@ -101,7 +102,7 @@ pub fn show(app: &mut App, ui: &mut Ui, r: Rect, n: u8, dual: bool, keys: bool) 
     if done.cue_pressed && !app.deck.cue_preview {
         app.cue_down();
     }
-    let key_held = keys && app.prefs.key_for("cue").is_some_and(|k| ui.input(|i| i.key_down(k)));
+    let key_held = keys && app.prefs.key_for("cue").is_some_and(|k| ui.seen(|i| i.key_down(k)));
     if !done.cue_held && app.deck.cue_preview && !key_held && !app.deck.x.wave_cue_held {
         app.cue_up();
     }

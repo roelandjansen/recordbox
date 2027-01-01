@@ -2,6 +2,7 @@
 //! histories, the Tag List, Matching, playlist files, the palette and shortcuts, missing files,
 //! track clipboard and the iTunes / rekordbox xml sources. State lives in `App::ext`.
 
+use crate::input::Seen as _;
 use crate::app::*;
 use crate::itunes::{SourceLib, SrcNode};
 use crate::model::*;
@@ -444,7 +445,7 @@ impl App {
         // Preferences > Audio > Preview Volume: the middle of the slider is the master volume.
         self.ext.preview.set_volume(vol * (self.prefs.preview_volume * 2.0).clamp(0.0, 2.0));
         if self.ext.preview.state.lock().track.is_some() {
-            if !self.ctx.input(|i| i.focused) && self.screenshot.is_none() {
+            if !self.ctx.seen(|i| i.focused) && self.screenshot.is_none() {
                 self.ext.preview.stop();
             } else {
                 self.ctx.request_repaint_after(std::time::Duration::from_millis(33));

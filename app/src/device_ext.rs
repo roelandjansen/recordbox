@@ -3,6 +3,7 @@
 //! dropping tracks or playlists on a device. Everything that writes to a drive goes through
 //! the journaled writer in export/usb.rs.
 
+use crate::input::Seen as _;
 use crate::c_grid::Grid;
 use crate::c_dialog::Dialog;
 use crate::ui_kit as kit;
@@ -831,7 +832,7 @@ fn confirm_windows(app: &mut App, ctx: &Context) {
                 kit::message_note(ui, "This drive also has a OneLibrary database that recordbox can't read: only the standard device library is changed.");
             }
             answer = kit::dialog_buttons(ui, &["OK", "Cancel"]);
-            if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+            if ui.seen(|i| i.key_pressed(egui::Key::Escape)) {
                 answer = Some(1);
             }
         });
