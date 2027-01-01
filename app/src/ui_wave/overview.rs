@@ -2,7 +2,8 @@ use super::{Layers, BLANK};
 use crate::app::Deck;
 use crate::model::Waveform;
 use crate::theme::*;
-use egui::{Color32, ColorImage, Context, TextureId};
+use egui::{Color32, ColorImage, TextureId};
+use crate::context::Context;
 
 fn treble(v: u8) -> f32 {
     (0.5 - 0.5 * ((v as i8 as f64 / 128.) * 3.14159265).cos()) as f32 * 128.

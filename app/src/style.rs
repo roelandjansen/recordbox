@@ -2,7 +2,8 @@
 //! the same. The values at the start, and the names, are those of egui 0.31; src/theme.rs puts the app's in their place.
 
 use crate::keep::Keep as _;
-use egui::{vec2, Color32, Context, CornerRadius, FontFamily, FontId, Id, Margin, Stroke, TextWrapMode, Vec2};
+use egui::{vec2, Color32, CornerRadius, FontFamily, FontId, Id, Margin, Stroke, TextWrapMode, Vec2};
+use crate::context::Context;
 use std::sync::Arc;
 
 #[derive(Clone, Debug, PartialEq)]

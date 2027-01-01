@@ -656,7 +656,7 @@ mod slider_tests {
 
     /// Run one frame with these pointer events over a 100 pt fader at x 100..200 and return
     /// the value it would be set to.
-    fn frame(ctx: &egui::Context, events: Vec<Event>) -> Option<f32> {
+    fn frame(ctx: &crate::context::Context, events: Vec<Event>) -> Option<f32> {
         let mut out = None;
         let raw = RawInput { screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(400.0, 100.0))), events, ..Default::default() };
         let _ = ctx.run(raw, |ctx| {
@@ -677,7 +677,7 @@ mod slider_tests {
 
     #[test]
     fn a_fader_follows_slow_and_fast_gestures() {
-        let ctx = egui::Context::default();
+        let ctx = crate::context::Context::default();
         frame(&ctx, vec![]);
         // A slow drag: press, move and release in frames of their own.
         frame(&ctx, vec![moved(150.0)]);

@@ -16,7 +16,8 @@ use crate::model::*;
 use crate::smart::*;
 use crate::theme::*;
 use crate::ui_kit::{self as kit, btn};
-use egui::{vec2, Context};
+use egui::{vec2};
+use crate::context::Context;
 use crate::ui::Ui;
 
 pub fn dialogs(app: &mut App, ctx: &Context) {

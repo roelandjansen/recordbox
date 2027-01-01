@@ -344,11 +344,6 @@ void win_get_info(struct win *w, struct win_info *info)
 		info->max_texture = 8192;
 }
 
-void win_set_title(struct win *w, const char *title)
-{
-	SDL_SetWindowTitle(w->window, title);
-}
-
 void win_set_icon(struct win *w, const uint8_t *rgba, int32_t width, int32_t height)
 {
 	// SDL only reads the pixels.
@@ -376,14 +371,6 @@ void win_set_max_size(struct win *w, float width, float height)
 void win_set_fullscreen(struct win *w, bool on)
 {
 	SDL_SetWindowFullscreen(w->window, on);
-}
-
-void win_set_maximized(struct win *w, bool on)
-{
-	if (on)
-		SDL_MaximizeWindow(w->window);
-	else
-		SDL_RestoreWindow(w->window);
 }
 
 void win_set_minimized(struct win *w, bool on)

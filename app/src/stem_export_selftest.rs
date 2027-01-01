@@ -42,7 +42,7 @@ fn shots_dir() -> std::path::PathBuf {
 
 fn snap(app: &App, name: &str) {
     let p = shots_dir().join(format!("{name}.png"));
-    app.ctx.window(egui::ViewportCommand::Screenshot(egui::UserData::new(p.to_string_lossy().to_string())));
+    app.ctx.window(crate::output::Command::Screenshot(egui::UserData::new(p.to_string_lossy().to_string())));
 }
 
 fn click(raw: &mut egui::RawInput, p: egui::Pos2, phase: u32) {

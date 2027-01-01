@@ -141,7 +141,7 @@ impl Text {
     }
 
     /// Tells the windows what is new in the picture.
-    fn show(&mut self, ctx: &egui::Context) -> egui::TextureId {
+    fn show(&mut self, ctx: &crate::context::Context) -> egui::TextureId {
         // SAFETY: the picture is PICTURE x PICTURE colours, and what changed lies in it.
         let (p, all) = unsafe {
             let p = text_picture(self.raw);
@@ -169,7 +169,7 @@ impl Text {
     }
 }
 
-fn with<R>(ctx: &egui::Context, f: impl FnOnce(&mut Text) -> R) -> R {
+fn with<R>(ctx: &crate::context::Context, f: impl FnOnce(&mut Text) -> R) -> R {
     let frame = ctx.cumulative_pass_nr();
     let t = ctx.kept(|d| d.get_or(egui::Id::NULL, || Arc::new(Mutex::new(Text::new()))).clone());
     let mut t = t.lock().unwrap();
@@ -198,7 +198,7 @@ fn paint<R>(p: &crate::painter::Painter, f: impl FnOnce(&Text, *const Paint) -> 
 // SAFETY, for all calls of C from here on: the text, the style and the mesh live until they return.
 
 /// For what C measures with a text in it: the letters, and the number of this family of fonts.
-pub(crate) fn measure_with<R>(ctx: &egui::Context, family: &FontFamily, f: impl FnOnce(*mut RawText, i32) -> R) -> R {
+pub(crate) fn measure_with<R>(ctx: &crate::context::Context, family: &FontFamily, f: impl FnOnce(*mut RawText, i32) -> R) -> R {
     with(ctx, |t| f(t.raw, t.family(family)))
 }
 
@@ -209,7 +209,7 @@ pub(crate) fn draw_with<R>(p: &crate::painter::Painter, family: &FontFamily, f: 
 
 /// For a panel that is wholly in C: the letters, the numbers of the fonts of the browser and the dialogs, and what gives the picture of the
 /// letters once all of it is drawn.
-pub(crate) fn panel_with<R>(ctx: &egui::Context, f: impl FnOnce(*mut RawText, [i32; 4], &mut dyn FnMut() -> egui::TextureId) -> R) -> R {
+pub(crate) fn panel_with<R>(ctx: &crate::context::Context, f: impl FnOnce(*mut RawText, [i32; 4], &mut dyn FnMut() -> egui::TextureId) -> R) -> R {
     with(ctx, |t| {
         let families = ["rb", "rb-bold", "inter", "inter-bold"].map(|n| t.family(&FontFamily::Name(n.into())));
         let mut shown = None;
@@ -250,17 +250,17 @@ pub struct Line {
 
 impl Line {
     /// Lines longer than `wrap` are broken; 0: never. `spacing` is more room between letters.
-    pub fn new(ctx: &egui::Context, text: impl Into<String>, font: FontId, color: Color32, spacing: f32, wrap: f32) -> Line {
+    pub fn new(ctx: &crate::context::Context, text: impl Into<String>, font: FontId, color: Color32, spacing: f32, wrap: f32) -> Line {
         Line { text: text.into(), font, color, spacing, wrap, align: 0.0, raised: 0.0, size: Vec2::ZERO }.measured(ctx)
     }
 
     /// Each line in the middle (0.5) or at the right (1) of all of it. `raised`: where the letters are in a row that is rounded to
     /// more or fewer pixels: 0: at its bottom, 1: at its top.
-    pub fn placed(self, ctx: &egui::Context, align: f32, raised: f32) -> Line {
+    pub fn placed(self, ctx: &crate::context::Context, align: f32, raised: f32) -> Line {
         Line { align, raised, ..self }.measured(ctx)
     }
 
-    fn measured(mut self, ctx: &egui::Context) -> Line {
+    fn measured(mut self, ctx: &crate::context::Context) -> Line {
         let l = &mut self;
         let scale = ctx.pixels_per_point();
         let s = with(ctx, |t| unsafe { text_extent(t.raw, scale, &l.style(t), l.text.as_ptr(), l.text.len()) });
@@ -269,7 +269,7 @@ impl Line {
     }
 
     /// In one line, at most `room` wide; true: "…" is in place of what did not fit.
-    pub fn fit(ctx: &egui::Context, text: &str, font: FontId, color: Color32, room: f32, keep: Keep) -> (Line, bool) {
+    pub fn fit(ctx: &crate::context::Context, text: &str, font: FontId, color: Color32, room: f32, keep: Keep) -> (Line, bool) {
         let l = Line { text: String::new(), font, color, spacing: 0.0, wrap: 0.0, align: 0.0, raised: 0.0, size: Vec2::ZERO };
         let p = with(ctx, |t| unsafe { text_fit(t.raw, ctx.pixels_per_point(), &l.style(t), text.as_ptr(), text.len(), room, keep) });
         // (Broken off within a letter it would not be a text; C does not do that.)
@@ -341,14 +341,14 @@ pub(crate) struct RawField {
 }
 
 /// The size of the text of `f`, whose letters then have a place.
-pub(crate) fn measure_field(ctx: &egui::Context, f: *mut RawField, font: &FontId) -> Vec2 {
+pub(crate) fn measure_field(ctx: &crate::context::Context, f: *mut RawField, font: &FontId) -> Vec2 {
     let l = Line { text: String::new(), font: font.clone(), color: Color32::WHITE, spacing: 0.0, wrap: 0.0, align: 0.0, raised: 0.0, size: Vec2::ZERO };
     let s = with(ctx, |t| unsafe { field_measure(f, t.raw, ctx.pixels_per_point(), &l.style(t)) });
     egui::vec2(s.x, s.y)
 }
 
 /// The height of a line as the font has it.
-pub(crate) fn line_height(ctx: &egui::Context, font: &FontId) -> f32 {
+pub(crate) fn line_height(ctx: &crate::context::Context, font: &FontId) -> f32 {
     let l = Line { text: String::new(), font: font.clone(), color: Color32::WHITE, spacing: 0.0, wrap: 0.0, align: 0.0, raised: 0.0, size: Vec2::ZERO };
     with(ctx, |t| unsafe { text_line_height(t.raw, ctx.pixels_per_point(), &l.style(t)) })
 }
@@ -361,7 +361,7 @@ pub(crate) fn draw_field(p: &crate::painter::Painter, f: *const RawField, font: 
 // ---------------------------------------------------------------- Preferences
 
 /// The width of the longest line, and `h` for each line.
-pub fn size(ctx: &egui::Context, s: &str, h: f32, bold: bool) -> Vec2 {
+pub fn size(ctx: &crate::context::Context, s: &str, h: f32, bold: bool) -> Vec2 {
     let scale = ctx.pixels_per_point();
     let p = with(ctx, |t| unsafe { label_extent(t.raw, scale, &t.style(h, bold, Color32::WHITE), s.as_ptr(), s.len()) });
     egui::vec2(p.x, p.y)
@@ -446,7 +446,7 @@ impl Item {
     }
 
     /// `room` is how wide it may be; 0: any width.
-    pub fn size(&self, ctx: &egui::Context, room: f32) -> Vec2 {
+    pub fn size(&self, ctx: &crate::context::Context, room: f32) -> Vec2 {
         let scale = ctx.pixels_per_point();
         let s = with(ctx, |t| unsafe { menu_item_size(t.raw, scale, &self.raw(t), room) });
         egui::vec2(s.x, s.y)
@@ -482,13 +482,13 @@ mod tests {
     struct Drawn(Vec<(Rect, Color32, Vec<u8>)>, Rect);
 
     struct Screen {
-        ctx: egui::Context,
+        ctx: crate::context::Context,
         pictures: HashMap<egui::TextureId, egui::ColorImage>,
     }
 
     impl Screen {
         fn new() -> Screen {
-            let ctx = egui::Context::default();
+            let ctx = crate::context::Context::default();
             crate::theme::apply(&ctx);
             // (What is new is not shown in its first frame.)
             let mut screen = Screen { ctx, pictures: HashMap::new() };

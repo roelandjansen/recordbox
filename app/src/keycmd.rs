@@ -537,7 +537,7 @@ pub fn old_loop_runs(prefs: &Prefs, action: &str) -> bool {
 
 /// Once a frame (from main.rs, before recordbox's own key loop): the keys of the mapping in
 /// use. Returns nothing; presses it ran are taken out of the frame's events.
-pub fn frame(app: &mut App, ctx: &egui::Context) {
+pub fn frame(app: &mut App, ctx: &crate::context::Context) {
     let mode = Mode::of(app.prefs.app_mode);
     if mode == Mode::Edit {
         release_all(app);
@@ -658,7 +658,7 @@ pub fn tree_key(app: &mut App, key: egui::Key) -> bool {
 }
 
 /// The Preferences > Keyboard page is waiting for the key of a command.
-pub fn prefs_waits_for_key(ctx: &egui::Context) -> bool {
+pub fn prefs_waits_for_key(ctx: &crate::context::Context) -> bool {
     ctx.kept(|d| d.get::<Option<u16>>(egui::Id::new("prefs_key_wait"))).flatten().is_some()
 }
 
@@ -1010,7 +1010,7 @@ pub fn run(app: &mut App, ka: Ka, unit: u8, press: bool) {
             app.save_prefs();
         }
         AnalysisLockSel(on) => crate::menus::handle(app, if on { "lock_on" } else { "lock_off" }),
-        Quit => app.ctx.window(egui::ViewportCommand::Close),
+        Quit => app.ctx.window(crate::output::Command::Close),
         // ---- mixer
         Crossfader(d, size) => app.px.crossfader = (app.px.crossfader + d as f32 * STEPS[size.min(2) as usize]).clamp(0.0, 1.0),
         Trim(d, large) => {
@@ -1336,7 +1336,7 @@ pub fn edit_cmd(id: u16) -> Option<crate::ui_edit::Cmd> {
 
 /// EDIT mode's keys from the mapping in use (ui_edit.rs): the commands of this frame's key
 /// presses. "*" also arrives as text on layouts where it has no key of its own.
-pub fn edit_keys(app: &App, ctx: &egui::Context) -> Vec<crate::ui_edit::Cmd> {
+pub fn edit_keys(app: &App, ctx: &crate::context::Context) -> Vec<crate::ui_edit::Cmd> {
     let mode = Mode::Edit;
     let cur = keys::current(&app.prefs, mode);
     let rows = keys::commands(mode);

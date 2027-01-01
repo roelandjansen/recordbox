@@ -165,7 +165,7 @@ pub fn inline_editor(app: &mut App, ui: &mut Ui, r: Rect) {
 }
 
 /// The 8-colour chooser opened from a Color cell.
-pub fn color_picker(app: &mut App, ctx: &egui::Context) {
+pub fn color_picker(app: &mut App, ctx: &crate::context::Context) {
     let Some((id, pos, opened)) = app.ext.color_pick else { return };
     let now = ctx.seen(|i| i.time);
     let mut chosen: Option<u8> = None;
@@ -1773,7 +1773,7 @@ pub fn info_panel(app: &mut App, ui: &mut Ui, r: Rect) {
 
 // ------------------------------------------------------------------------------------ windows
 /// Windows and questions of this module (called once per frame).
-pub fn windows(app: &mut App, ctx: &egui::Context) {
+pub fn windows(app: &mut App, ctx: &crate::context::Context) {
     color_picker(app, ctx);
     missing_file_manager(app, ctx);
     // Duplicates being added to a playlist.
@@ -1872,7 +1872,7 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
 /// from 15 pt in, 15.5 pt apart) and OK at the right. The buttons act on the chosen rows
 /// (Auto Relocate on all of them when none is chosen); the search folders are in the table's
 /// right-click menu.
-fn missing_file_manager(app: &mut App, ctx: &egui::Context) {
+fn missing_file_manager(app: &mut App, ctx: &crate::context::Context) {
     use crate::c_managers::{self as managers, Missing};
     if !app.ext.missing_open {
         return;

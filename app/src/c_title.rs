@@ -131,7 +131,8 @@ pub(crate) mod tests {
     use crate::c_text::Texts;
     use crate::theme::*;
     use crate::ui_player::{button, draw_note_icon, fit_rect, icon_button, split_time, sx, HDR_GREY};
-    use egui::{self, pos2, vec2, Align2, Context, Event, FontId, Key, Modifiers, PointerButton, Pos2, RawInput, Sense, ViewportId, ViewportInfo};
+    use egui::{self, pos2, vec2, Align2, Event, FontId, Key, Modifiers, PointerButton, Pos2, RawInput, Sense, ViewportId, ViewportInfo};
+    use crate::context::Context;
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 

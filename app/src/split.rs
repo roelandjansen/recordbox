@@ -38,7 +38,7 @@ fn shot_run() -> bool {
     std::env::var("PREPDECK_SHOT_SPLIT").is_ok()
 }
 
-fn shot_step(app: &mut App, ctx: &egui::Context, frame: u32, browser: Option<egui::Rect>) {
+fn shot_step(app: &mut App, ctx: &crate::context::Context, frame: u32, browser: Option<egui::Rect>) {
     let main = ctx.seen(|i| i.inner.map(|r| r.size()));
     let fs = ctx.seen(|i| i.fullscreen);
     let say = |what: &str, app: &App| eprintln!("splittest: frame {frame}: {what}: split open {} | main window {:?} full screen {fs} | browser window {:?} | decks height {:.0}", app.split.open, main, browser.map(|r| r.size()), decks_height(app));
@@ -49,11 +49,11 @@ fn shot_step(app: &mut App, ctx: &egui::Context, frame: u32, browser: Option<egu
         }
         60 => say("after the split", app),
         70 => {
-            ctx.window(egui::ViewportCommand::Fullscreen(true));
+            ctx.window(crate::output::Command::Fullscreen(true));
             say("main window to full screen", app);
         }
         170 => say("in full screen (the browser must be back in the main window)", app),
-        180 => ctx.window(egui::ViewportCommand::Fullscreen(false)),
+        180 => ctx.window(crate::output::Command::Fullscreen(false)),
         270 => {
             say("full screen left", app);
             app.split_toggle();
@@ -74,7 +74,7 @@ fn decks_height(app: &App) -> f32 {
 
 /// Called every frame from the main window, before its panels. Returns true while the browser
 /// is in its own window (the main window then leaves the browser out).
-pub fn frame(app: &mut App, ctx: &egui::Context) -> bool {
+pub fn frame(app: &mut App, ctx: &crate::context::Context) -> bool {
     // Screenshots are of the main window, and a full-screen window takes the browser back.
     let fullscreen = ctx.seen(|i| i.fullscreen);
     let run = shot_run() && app.screenshot.is_some();
@@ -87,8 +87,8 @@ pub fn frame(app: &mut App, ctx: &egui::Context) -> bool {
     if !app.split.open {
         // (In full screen the size goes back once full screen is left.)
         if let Some(size) = if fullscreen { None } else { app.split.restore.take() } {
-            ctx.window(egui::ViewportCommand::MinInnerSize(egui::vec2(1100.0, 700.0 + crate::menus::BAR_H)));
-            ctx.window(egui::ViewportCommand::InnerSize(size));
+            ctx.window(crate::output::Command::MinSize(egui::vec2(1100.0, 700.0 + crate::menus::BAR_H)));
+            ctx.window(crate::output::Command::Size(size));
         }
         if run {
             shot_step(app, ctx, frame, None);
@@ -102,20 +102,15 @@ pub fn frame(app: &mut App, ctx: &egui::Context) -> bool {
             app.split.restore = main_size;
         }
         if let Some(size) = main_size {
-            ctx.window(egui::ViewportCommand::MinInnerSize(egui::vec2(1100.0, dh)));
-            ctx.window(egui::ViewportCommand::InnerSize(egui::vec2(size.x, dh)));
+            ctx.window(crate::output::Command::MinSize(egui::vec2(1100.0, dh)));
+            ctx.window(crate::output::Command::Size(egui::vec2(size.x, dh)));
         }
     }
     let was = app.split.restore.unwrap_or(egui::vec2(1512.0, 921.0 + crate::menus::BAR_H));
-    let builder = egui::ViewportBuilder::default().with_title("recordbox").with_inner_size([was.x, (was.y - dh).max(300.0)]).with_min_inner_size([900.0, 240.0]);
-    let mut close = false;
+    let about = crate::windows::About { title: "recordbox", size: egui::vec2(was.x, (was.y - dh).max(300.0)), min: egui::vec2(900.0, 240.0), max: None };
     let mut browser_rect = None;
-    ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("recordbox_browser"), builder, |vctx, class| {
-        if class == egui::ViewportClass::Embedded {
-            // No second window on this backend: stay attached.
-            close = true;
-            return;
-        }
+    let mut close = false;
+    let shown = crate::windows::second(ctx, egui::ViewportId::from_hash_of("recordbox_browser"), &about, |vctx| {
         crate::c_main_view::whole(vctx, |ui| {
             crate::c_draw::ground(ui, crate::theme::BG.c());
             crate::ui_browser::browser(app, ui);
@@ -126,12 +121,13 @@ pub fn frame(app: &mut App, ctx: &egui::Context) -> bool {
         }
         browser_rect = vctx.seen(|i| i.inner);
     });
-    if close {
+    // (Without a second window it stays where it is.)
+    if close || !shown {
         app.split.open = false;
         app.split.applied = false;
         if let Some(size) = app.split.restore.take() {
-            ctx.window(egui::ViewportCommand::MinInnerSize(egui::vec2(1100.0, 700.0 + crate::menus::BAR_H)));
-            ctx.window(egui::ViewportCommand::InnerSize(size));
+            ctx.window(crate::output::Command::MinSize(egui::vec2(1100.0, 700.0 + crate::menus::BAR_H)));
+            ctx.window(crate::output::Command::Size(size));
         }
         return false;
     }

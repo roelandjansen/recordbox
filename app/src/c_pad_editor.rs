@@ -90,7 +90,7 @@ impl Editor {
 }
 
 /// Its window, while it is open.
-pub fn window(app: &mut App, ctx: &egui::Context) {
+pub fn window(app: &mut App, ctx: &crate::context::Context) {
     if !app.pads.editor_open {
         return;
     }

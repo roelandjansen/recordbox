@@ -139,7 +139,7 @@ pub fn dark_scope(on: bool) -> DarkScope {
 }
 
 /// What `ctx` was set to, for something over all else that is asked for while a selected row is drawn, such as its menu.
-pub fn window_scope(ctx: &egui::Context) -> DarkScope {
+pub fn window_scope(ctx: &crate::context::Context) -> DarkScope {
     DarkScope(light_flag().swap(!ctx.own_style().visuals.dark_mode, Relaxed))
 }
 
@@ -152,7 +152,7 @@ impl Drop for DarkScope {
 /// Sets the appearance for this frame (`ColorThemeMode` 2 = Light). rekordbox draws EDIT mode
 /// in Dark whatever the setting (`MainComponent::changeModeToEdit` 0x10098865c), and applies a
 /// change at once, without a restart (`MainComponent::replaceCustomColorTheme` 0x100975dbc).
-pub fn sync(ctx: &egui::Context, light: bool) {
+pub fn sync(ctx: &crate::context::Context, light: bool) {
     if light_flag().swap(light, Relaxed) != light {
         ctx.change_style(|s| visuals(&mut s.visuals));
         ctx.again();
@@ -240,11 +240,8 @@ pub fn rb_bold(size: f32) -> egui::FontId {
     egui::FontId::new(size, egui::FontFamily::Name("rb-bold".into()))
 }
 
-pub fn apply(ctx: &egui::Context) {
+pub fn apply(ctx: &crate::context::Context) {
     let fonts = crate::fonts::load();
-    // egui itself has no text to show.
-    #[cfg(not(test))]
-    ctx.set_fonts(egui::FontDefinitions::empty());
     #[cfg(test)]
     ctx.set_fonts(crate::fonts::for_egui(&fonts));
     crate::c_text::install(fonts);

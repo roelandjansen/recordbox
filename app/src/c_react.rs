@@ -74,6 +74,7 @@ extern "C" {
     fn react_find(r: *const RawReact, id: u64, c: *mut Control) -> bool;
     fn react_to(r: *const RawReact, who: Who) -> Reaction;
     fn react_dragging(r: *const RawReact) -> bool;
+    fn react_dragged(r: *const RawReact) -> u64;
     fn react_clicks(r: *const RawReact, button: u32, count: u32) -> bool;
 }
 
@@ -136,7 +137,7 @@ fn event(e: &Event) -> Option<RawEvent> {
 }
 
 /// The controls of the picture before, and what the mouse did since.
-fn begin(ctx: &egui::Context, windows: &Windows) {
+fn begin(ctx: &crate::context::Context, windows: &Windows) {
     crate::input::ready(ctx);
     let layers: Vec<u64> = crate::c_layers::all(ctx).iter().map(|l| l.id.value()).collect();
     let (time, events, keys) = ctx.seen(|i| (i.time, i.events.iter().filter_map(event).collect::<Vec<_>>(), i.events.clone()));
@@ -155,7 +156,7 @@ fn begin(ctx: &egui::Context, windows: &Windows) {
 
 /// The tests compare with controls of egui: where there are some that C does not know, it gets all of egui's list. Gives the layers then.
 #[cfg(test)]
-fn with_those_of_egui(ctx: &egui::Context, w: &mut Window) -> Option<Vec<u64>> {
+fn with_those_of_egui(ctx: &crate::context::Context, w: &mut Window) -> Option<Vec<u64>> {
     let order: Vec<egui::LayerId> = ctx.memory(|m| m.layer_ids().collect());
     ctx.viewport(|v| {
         let widgets = &v.prev_pass.widgets;
@@ -180,7 +181,7 @@ fn control(w: &egui::WidgetRect) -> Control {
     Control { id: w.id.value(), area: area(w.interact_rect), whole: area(w.rect), layer: w.layer_id.id.value(), senses: senses(w.sense), enabled: w.enabled }
 }
 
-fn windows(ctx: &egui::Context) -> Windows {
+fn windows(ctx: &crate::context::Context) -> Windows {
     let id = egui::Id::new("c_react");
     if let Some(w) = ctx.kept(|d| d.get::<Windows>(id)) {
         return w;
@@ -192,37 +193,46 @@ fn windows(ctx: &egui::Context) -> Windows {
     let windows = Windows::default();
     ctx.kept(|d| d.set(id, windows.clone()));
     let all = windows.clone();
-    ctx.on_begin_pass("c_react", Arc::new(move |ctx| begin(ctx, &all)));
+    ctx.at_begin(move |ctx| begin(ctx, &all));
     let all = windows.clone();
-    ctx.on_end_pass("c_react", Arc::new(move |ctx| window(&mut all.lock().unwrap(), ctx.viewport_id()).focus.end()));
+    ctx.at_end(move |ctx| window(&mut all.lock().unwrap(), ctx.viewport_id()).focus.end());
     begin(ctx, &windows);
     windows
 }
 
 /// From now on C follows the mouse in all windows of this context. (Else from the first control on.)
-pub fn install(ctx: &egui::Context) {
+pub fn install(ctx: &crate::context::Context) {
     windows(ctx);
 }
 
 /// Works with what tells which control of this window has the keyboard.
-pub fn with_focus<R>(ctx: &egui::Context, f: impl FnOnce(&mut Focus) -> R) -> R {
+pub fn with_focus<R>(ctx: &crate::context::Context, f: impl FnOnce(&mut Focus) -> R) -> R {
     let windows = windows(ctx);
     let mut windows = windows.lock().unwrap();
     f(&mut window(&mut windows, ctx.viewport_id()).focus)
 }
 
 /// Presses this control in the next picture of this window, as if it was clicked: for keys that belong to a button.
-pub fn press_next(ctx: &egui::Context, id: egui::Id) {
+pub fn press_next(ctx: &crate::context::Context, id: egui::Id) {
     let windows = windows(ctx);
     window(&mut windows.lock().unwrap(), ctx.viewport_id()).asked = Some(id);
 }
 
 /// Whether a button is down with which the mouse moved too far for a click.
-pub fn dragging(ctx: &egui::Context) -> bool {
+pub fn dragging(ctx: &crate::context::Context) -> bool {
     let windows = windows(ctx);
     let windows = windows.lock().unwrap();
     // SAFETY: made by react_new.
     windows.get(&ctx.viewport_id()).is_some_and(|w| !w.react.0.is_null() && unsafe { react_dragging(w.react.0) })
+}
+
+/// The number of the control that is being dragged.
+pub fn dragged(ctx: &crate::context::Context) -> Option<u64> {
+    let windows = windows(ctx);
+    let windows = windows.lock().unwrap();
+    let w = windows.get(&ctx.viewport_id()).filter(|w| !w.react.0.is_null())?;
+    // SAFETY: made by react_new.
+    Some(unsafe { react_dragged(w.react.0) }).filter(|id| *id != 0)
 }
 
 #[derive(Default)]
@@ -233,7 +243,7 @@ pub struct Used {
 }
 
 /// What the mouse does with a control that is only shown after this.
-pub fn used(ctx: &egui::Context, id: egui::Id, sense: Sense) -> Used {
+pub fn used(ctx: &crate::context::Context, id: egui::Id, sense: Sense) -> Used {
     let windows = windows(ctx);
     let windows = windows.lock().unwrap();
     let Some(w) = windows.get(&ctx.viewport_id()).filter(|w| !w.react.0.is_null()) else { return Used::default() };
@@ -284,7 +294,7 @@ pub struct Found {
 }
 
 /// In this picture, or if it did not show in it yet, in the one before.
-pub fn find(ctx: &egui::Context, id: egui::Id) -> Option<Found> {
+pub fn find(ctx: &crate::context::Context, id: egui::Id) -> Option<Found> {
     let windows = windows(ctx);
     let windows = windows.lock().unwrap();
     let w = windows.get(&ctx.viewport_id()).filter(|w| !w.react.0.is_null())?;
@@ -297,7 +307,7 @@ pub fn find(ctx: &egui::Context, id: egui::Id) -> Option<Found> {
 
 /// What is near the mouse in egui's list, and what C has of it.
 #[cfg(test)]
-fn lists(ctx: &egui::Context) -> String {
+fn lists(ctx: &crate::context::Context) -> String {
     let near: Vec<egui::WidgetRect> = ctx.viewport(|v| {
         let at = v.input.pointer.interact_pos().unwrap_or_default();
         let widgets = &v.prev_pass.widgets;
@@ -346,7 +356,7 @@ fn still(ui: &Ui, r: egui::Rect, id: egui::Id, sense: Sense) -> Response {
     {
         use egui::response::Flags;
         let flags = if ui.is_enabled() { Flags::ENABLED } else { Flags::empty() };
-        egui::Response { ctx: ui.ctx().clone(), layer_id: ui.layer_id(), id, rect: r, interact_rect: ui.clip_rect().intersect(r), sense, flags, interact_pointer_pos: None, intrinsic_size: None }.into()
+        egui::Response { ctx: (**ui.ctx()).clone(), layer_id: ui.layer_id(), id, rect: r, interact_rect: ui.clip_rect().intersect(r), sense, flags, interact_pointer_pos: None, intrinsic_size: None }.into()
     }
     #[cfg(not(test))]
     Response { ctx: ui.ctx().clone(), layer_id: ui.layer_id(), id, rect: r, interact_rect: ui.clip_rect().intersect(r), sense, now: Now { enabled: ui.is_enabled(), ..Now::default() }, at: None }
@@ -360,7 +370,7 @@ pub fn ground(ui: &Ui, r: egui::Rect) -> Response {
 }
 
 /// Whether the mouse is somewhere in this ground or control, as it was in the picture before.
-pub fn is_over(ctx: &egui::Context, id: egui::Id) -> bool {
+pub fn is_over(ctx: &crate::context::Context, id: egui::Id) -> bool {
     let windows = windows(ctx);
     let windows = windows.lock().unwrap();
     let Some(w) = windows.get(&ctx.viewport_id()).filter(|w| !w.react.0.is_null()) else { return false };
@@ -415,7 +425,7 @@ mod tests {
     /// A key of a dialog presses its button once, in the next picture, and only if it can be used.
     #[test]
     fn presses_the_next_time() {
-        let ctx = egui::Context::default();
+        let ctx = crate::context::Context::default();
         let show = |enabled: bool| {
             let mut all = [false; 2];
             let _ = ctx.run(Default::default(), |ctx| {
@@ -481,7 +491,7 @@ mod tests {
     }
 
     /// `own`: C is told of them; else it reads them from egui.
-    fn show(ctx: &egui::Context, things: &[Thing], order: &[usize], own: bool) -> Vec<Response> {
+    fn show(ctx: &crate::context::Context, things: &[Thing], order: &[usize], own: bool) -> Vec<Response> {
         let mut all = Vec::new();
         let mut layer = |ui: &mut crate::ui::Ui, n: usize| {
             ui.set_clip_rect(Rect::from_min_size(pos2(0.0, 0.0), SIZE));
@@ -508,7 +518,7 @@ mod tests {
         let mut seen = [0usize; 13];
         for seed in 0..600 {
             let mut rng = StdRng::seed_from_u64(seed);
-            let ctx = egui::Context::default();
+            let ctx = crate::context::Context::default();
             install(&ctx);
             let mut things: Vec<Thing> = (0..rng.gen_range(1..14)).map(|n| thing(&mut rng, n)).collect();
             let mut at = pos2(50.0, 50.0);

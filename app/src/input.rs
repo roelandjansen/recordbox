@@ -4,7 +4,8 @@
 use crate::wake::Again as _;
 use crate::c_controls::Point;
 use crate::keep::Keep as _;
-use egui::{pos2, vec2, Context, Event, EventFilter, Id, Key, Modifiers, MouseWheelUnit, PointerButton, Pos2, Rect, Vec2, ViewportId};
+use egui::{pos2, vec2, Event, EventFilter, Id, Key, Modifiers, MouseWheelUnit, PointerButton, Pos2, Rect, Vec2, ViewportId};
+use crate::context::Context;
 use crate::ui::Ui;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -359,8 +360,7 @@ fn begin(ctx: &Context, w: &mut Window, picture: u64) {
     #[cfg(test)]
     let at_once = ctx.requested_repaint_last_pass() || at_once;
     let now = &mut w.now;
-    let p = ctx.input(|i| {
-        let raw = &i.raw;
+    let p = ctx.raw_input(|raw| {
         now.screen = raw.screen_rect.unwrap_or(now.screen);
         now.modifiers = raw.modifiers;
         now.focused = raw.focused;
@@ -389,12 +389,12 @@ fn begin(ctx: &Context, w: &mut Window, picture: u64) {
     let repeats = now.events.iter_mut().filter_map(|e| if let Event::Key { repeat, .. } = e { Some(repeat) } else { None });
     repeats.zip(&keys).for_each(|(repeat, k)| *repeat = k.again);
     #[cfg(test)]
-    tests::compare(ctx, &w.now, known);
+    tests::compare(ctx, &w.now, known && ctx.in_both());
 }
 
 /// Before the first picture of all there is nothing to look at.
 fn started(ctx: &Context) -> bool {
-    ctx.input(|i| i.raw.time.is_some() || i.time > 0.0)
+    ctx.has_begun()
 }
 
 fn with_window<R>(ctx: &Context, f: impl FnOnce(&mut Window) -> R) -> R {
@@ -403,8 +403,8 @@ fn with_window<R>(ctx: &Context, f: impl FnOnce(&mut Window) -> R) -> R {
         let all = Windows::default();
         ctx.kept(|d| d.set(id, all.clone()));
         // (So that nothing is missed in pictures in which nobody asks.)
-        ctx.on_begin_pass("input", Arc::new(ready));
-        ctx.on_end_pass("input", Arc::new(ended));
+        ctx.at_begin(ready);
+        ctx.at_end(ended);
         all
     });
     let viewport = ctx.viewport_id();

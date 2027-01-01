@@ -8,7 +8,8 @@ use crate::c_controls::{area, Area, Point};
 use crate::c_panel::rect;
 use crate::c_react;
 use crate::keep::Keep as _;
-use egui::{vec2, Align2, Context, Id, LayerId, Order, Pos2, Rect, Sense, UiBuilder, UiKind, UiStackInfo, Vec2, ViewportId};
+use egui::{vec2, Align2, Id, LayerId, Order, Pos2, Rect, Sense, UiBuilder, UiKind, UiStackInfo, Vec2, ViewportId};
+use crate::context::Context;
 use crate::response::Response;
 use crate::ui::Ui;
 use std::collections::HashMap;
@@ -120,9 +121,9 @@ fn within<R>(ctx: &Context, window_id: ViewportId, f: impl FnOnce(&mut Window) -
         let all = Windows::default();
         ctx.kept(|d| d.set(id, all.clone()));
         let of = all.clone();
-        ctx.on_begin_pass("c_layers", Arc::new(move |ctx| begin(ctx, &of)));
+        ctx.at_begin(move |ctx| begin(ctx, &of));
         let of = all.clone();
-        ctx.on_end_pass("c_layers", Arc::new(move |ctx| unsafe { layers_end(window(&mut of.lock().unwrap(), ctx.viewport_id()).raw) }));
+        ctx.at_end(move |ctx| unsafe { layers_end(window(&mut of.lock().unwrap(), ctx.viewport_id()).raw) });
         begin(ctx, &all);
         all
     });

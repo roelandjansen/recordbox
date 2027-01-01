@@ -242,7 +242,7 @@ impl App {
 }
 
 /// The question and the result boxes. Called every frame.
-pub fn windows(app: &mut App, ctx: &egui::Context) {
+pub fn windows(app: &mut App, ctx: &crate::context::Context) {
     if let Some(sel) = app.cue_tools.sort_ask.clone() {
         let mut answer = None;
         Dialog::new("Sort Hot Cues by time").id(egui::Id::new("sort_hot_ask")).centered(0.0).show(ctx, |ui| {

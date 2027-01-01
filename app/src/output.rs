@@ -3,9 +3,26 @@
 
 use crate::wake::Again as _;
 use crate::keep::Keep as _;
-use egui::{Context, CursorIcon, Id, Rect, ViewportCommand, ViewportId};
+use crate::context::Context;
+use egui::{CursorIcon, Id, Rect, Vec2, ViewportId};
 use std::collections::HashMap;
-use std::sync::Arc;
+
+
+/// What a window can be asked.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Command {
+    Close,
+    /// Not after all, although somebody wants to close it.
+    CancelClose,
+    Size(Vec2),
+    MinSize(Vec2),
+    Fullscreen(bool),
+    Minimized(bool),
+    /// In front of the others, with the keyboard.
+    Focus,
+    /// A picture of it, that comes with the input of a next one; with what it is for.
+    Screenshot(egui::UserData),
+}
 
 /// What a window is asked in one picture.
 #[derive(Clone, Default, Debug, PartialEq)]
@@ -15,7 +32,7 @@ pub struct Asked {
     pub typing: Option<Rect>,
     /// For the clipboard.
     pub copied: Option<String>,
-    pub commands: Vec<ViewportCommand>,
+    pub commands: Vec<Command>,
 }
 
 type All = HashMap<ViewportId, Asked>;
@@ -26,15 +43,12 @@ fn with<R>(ctx: &Context, window: ViewportId, f: impl FnOnce(&mut Asked) -> R) -
 
 /// Forgets the cursor and the typing of the picture before.
 pub fn install(ctx: &Context) {
-    ctx.on_begin_pass(
-        "output",
-        Arc::new(|ctx: &Context| {
-            with(ctx, ctx.viewport_id(), |a| {
-                a.cursor = CursorIcon::Default;
-                a.typing = None;
-            })
-        }),
-    );
+    ctx.at_begin(|ctx| {
+        with(ctx, ctx.viewport_id(), |a| {
+            a.cursor = CursorIcon::Default;
+            a.typing = None;
+        })
+    });
 }
 
 /// What was asked of a window since this was done before; from then on nothing is.
@@ -49,7 +63,7 @@ pub trait Output {
     /// Somebody types there.
     fn types_at(&self, r: Rect);
     /// Any thread may ask.
-    fn window(&self, command: ViewportCommand);
+    fn window(&self, command: Command);
 }
 
 impl Output for Context {
@@ -72,7 +86,7 @@ impl Output for Context {
         self.output_mut(|o| o.ime = Some(egui::output::IMEOutput { rect: r, cursor_rect: r }));
     }
 
-    fn window(&self, command: ViewportCommand) {
+    fn window(&self, command: Command) {
         let id = self.viewport_id();
         with(self, id, |a| a.commands.push(command));
         self.again();
@@ -99,21 +113,21 @@ mod tests {
             ctx.types_at(r);
             ctx.copy("one".into());
             ctx.copy("two".into());
-            ctx.window(ViewportCommand::Fullscreen(true));
-            ctx.window(ViewportCommand::Close);
+            ctx.window(Command::Fullscreen(true));
+            ctx.window(Command::Close);
         });
-        assert_eq!(all, Asked { cursor: CursorIcon::ResizeHorizontal, typing: Some(r), copied: Some("two".into()), commands: vec![ViewportCommand::Fullscreen(true), ViewportCommand::Close] });
+        assert_eq!(all, Asked { cursor: CursorIcon::ResizeHorizontal, typing: Some(r), copied: Some("two".into()), commands: vec![Command::Fullscreen(true), Command::Close] });
         assert_eq!(asked(&|_| ()), Asked::default());
 
         // Two pictures before the window looks: the cursor is that of the last, and no command is lost.
         let _ = ctx.run(RawInput::default(), |ctx| {
             ctx.cursor(CursorIcon::Text);
-            ctx.window(ViewportCommand::Close);
+            ctx.window(Command::Close);
         });
-        assert_eq!(asked(&|_| ()), Asked { commands: vec![ViewportCommand::Close], ..Default::default() });
+        assert_eq!(asked(&|_| ()), Asked { commands: vec![Command::Close], ..Default::default() });
 
         // From another thread, and between pictures, which then asks for one.
-        let asks = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let asks = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let n = asks.clone();
         ctx.set_request_repaint_callback(move |_| {
             n.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -122,8 +136,8 @@ mod tests {
         (0..3).for_each(|_| assert_eq!(asked(&|_| ()), Asked::default()));
         assert_eq!(asks.swap(0, std::sync::atomic::Ordering::Relaxed), 0);
         let other = ctx.clone();
-        std::thread::spawn(move || other.window(ViewportCommand::Focus)).join().unwrap();
+        std::thread::spawn(move || other.window(Command::Focus)).join().unwrap();
         assert!(asks.load(std::sync::atomic::Ordering::Relaxed) > 0);
-        assert_eq!(take(&ctx, ViewportId::ROOT).commands, [ViewportCommand::Focus]);
+        assert_eq!(take(&ctx, ViewportId::ROOT).commands, [Command::Focus]);
     }
 }

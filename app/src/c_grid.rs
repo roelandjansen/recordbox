@@ -4,7 +4,8 @@ use crate::wake::Again as _;
 use crate::c_controls::{area, with_mesh, Area, Paint};
 use crate::keep::Keep as _;
 use crate::c_label::Labels as _;
-use egui::{Align, Color32, Context, Layout, UiBuilder, Vec2};
+use egui::{Align, Color32, Layout, UiBuilder, Vec2};
+use crate::context::Context;
 use crate::response::Response;
 use crate::ui::{Ui, Widget};
 use std::hash::Hash;
@@ -134,7 +135,7 @@ impl Grid {
         if !unsafe { grid_begin(&mut *raw, area(room), &self.look) } {
             // This picture is only to measure it; as nobody should see that, it is done again at once.
             if ui.is_visible() {
-                ui.ctx().request_discard("a new grid");
+                ui.ctx().request_discard();
             }
             around = around.sizing_pass().invisible();
         }

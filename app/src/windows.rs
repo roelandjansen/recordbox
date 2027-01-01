@@ -1,16 +1,19 @@
-//! The app's windows, of SDL 3 (c/ui/window.h): egui still works out the picture.
+//! The app's windows, of SDL 3 (c/ui/window.h).
 //!
 //! The windows are where they were at the last time, on a Wayland desktop as well, see c/ui/window.c.
 
+use crate::context::Context;
+use crate::output::Command;
 use crate::wake::Again as _;
 use std::cell::RefCell;
 use std::ffi::{c_char, CStr, CString};
 use std::path::PathBuf;
 use std::ptr::null;
+use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use egui::{self, epaint, Event, ImeEvent, Key, Modifiers, PointerButton, ViewportCommand, ViewportId, ViewportIdMap, ViewportInfo};
+use egui::{self, epaint, Event, ImeEvent, Key, Modifiers, PointerButton, ViewportId, ViewportIdMap, ViewportInfo};
 
 use crate::Gui;
 
@@ -86,7 +89,7 @@ struct Area {
     h: i32,
 }
 
-// struct win_vertex is egui's, which is marked repr(C).
+// struct win_vertex is that of epaint, which is marked repr(C).
 const _: () = assert!(size_of::<epaint::Vertex>() == 20 && std::mem::offset_of!(epaint::Vertex, uv) == 8 && std::mem::offset_of!(epaint::Vertex, color) == 16);
 
 extern "C" {
@@ -96,13 +99,11 @@ extern "C" {
     fn win_open(options: *const Options) -> *mut Win;
     fn win_close(w: *mut Win);
     fn win_get_info(w: *mut Win, info: *mut Info);
-    fn win_set_title(w: *mut Win, title: *const c_char);
     fn win_set_icon(w: *mut Win, rgba: *const u8, width: i32, height: i32);
     fn win_set_size(w: *mut Win, width: f32, height: f32);
     fn win_set_min_size(w: *mut Win, width: f32, height: f32);
     fn win_set_max_size(w: *mut Win, width: f32, height: f32);
     fn win_set_fullscreen(w: *mut Win, on: bool);
-    fn win_set_maximized(w: *mut Win, on: bool);
     fn win_set_minimized(w: *mut Win, on: bool);
     fn win_raise(w: *mut Win);
     fn win_hold_size(w: *mut Win, on: bool);
@@ -142,6 +143,14 @@ pub fn paste() -> Option<String> {
     }
 }
 
+/// How a window begins, and how small and large it can be made.
+pub struct About {
+    pub title: &'static str,
+    pub size: egui::Vec2,
+    pub min: egui::Vec2,
+    pub max: Option<egui::Vec2>,
+}
+
 // ------------------------------------------------------------------ the windows
 
 struct Window {
@@ -157,12 +166,14 @@ struct Window {
     /// Whoever asked for a picture of the window.
     shots: Vec<egui::UserData>,
     /// What the program asks of it, until the main picture is done.
-    commands: Vec<ViewportCommand>,
-    size_limits: [Option<egui::Vec2>; 2],
+    commands: Vec<Command>,
+    size_limits: (egui::Vec2, egui::Vec2),
 }
 
 struct Shared {
     windows: Vec<Window>,
+    /// Those that are part of this picture, besides the main one.
+    shown: Vec<ViewportId>,
     /// Pictures that are not used any more, once all windows are drawn.
     freed: Vec<u64>,
     start: Instant,
@@ -174,10 +185,9 @@ impl Shared {
         self.windows.iter().position(|w| w.viewport == id)
     }
 
-    fn open(&mut self, id: ViewportId, name: &str, b: &egui::ViewportBuilder, plain: bool) -> Result<usize, String> {
-        let (name, title) = (c_string(name), c_string(b.title.as_deref().unwrap_or("recordbox")));
-        let size = b.inner_size.unwrap_or(egui::vec2(800.0, 600.0));
-        let (min, max) = (b.min_inner_size.unwrap_or(egui::Vec2::ZERO), b.max_inner_size.unwrap_or(egui::Vec2::ZERO));
+    fn open(&mut self, id: ViewportId, name: &str, b: &About, plain: bool) -> Result<usize, String> {
+        let (name, title) = (c_string(name), c_string(b.title));
+        let (size, min, max) = (b.size, b.min, b.max.unwrap_or(egui::Vec2::ZERO));
         let main = id == ViewportId::ROOT;
         let options = Options { name: name.as_ptr(), title: title.as_ptr(), w: size.x, h: size.y, min_w: min.x, min_h: min.y, max_w: max.x, max_h: max.y, main, plain };
         // SAFETY: the texts live until the end of this function.
@@ -189,7 +199,7 @@ impl Shared {
             // SAFETY: there are width x height pixels.
             unsafe { win_set_icon(win, icon.rgba.as_ptr(), icon.width as i32, icon.height as i32) };
         }
-        self.windows.push(Window { win, viewport: id, raw: Default::default(), close: false, mouse: false, composing: false, shots: vec![], commands: vec![], size_limits: [b.min_inner_size, b.max_inner_size] });
+        self.windows.push(Window { win, viewport: id, raw: Default::default(), close: false, mouse: false, composing: false, shots: vec![], commands: vec![], size_limits: (min, max) });
         Ok(self.windows.len() - 1)
     }
 
@@ -198,8 +208,8 @@ impl Shared {
         unsafe { win_close(self.windows.remove(i).win) };
     }
 
-    /// egui's input for window `i`: what came since its last picture, and how all windows are.
-    fn input(&mut self, ctx: &egui::Context, i: usize) -> egui::RawInput {
+    /// The input for window `i`: what came since its last picture, and how all windows are.
+    fn input(&mut self, ctx: &Context, i: usize) -> egui::RawInput {
         let zoom = ctx.zoom_factor();
         let viewports: ViewportIdMap<ViewportInfo> = self.windows.iter().map(|w| (w.viewport, w.info(zoom))).collect();
         let w = &mut self.windows[i];
@@ -223,7 +233,7 @@ impl Shared {
     }
 
     /// Does what the program asks for besides the picture.
-    fn output(&mut self, ctx: &egui::Context, i: usize) {
+    fn output(&mut self, ctx: &Context, i: usize) {
         let w = &mut self.windows[i];
         let asked = crate::output::take(ctx, w.viewport);
         if let Some(t) = asked.copied {
@@ -270,7 +280,7 @@ impl Shared {
         self.freed.extend(news.gone);
     }
 
-    fn draw(&mut self, ctx: &egui::Context, i: usize, scale: f32) {
+    fn draw(&mut self, ctx: &Context, i: usize, scale: f32) {
         let w = &mut self.windows[i];
         let info = info(w.win);
         // SAFETY: the window is open, and the lengths are those of the lists.
@@ -299,25 +309,21 @@ impl Shared {
     }
 
     /// Returns true if the window's closing was called off.
-    fn commands(&mut self, i: usize, commands: Vec<ViewportCommand>) -> bool {
+    fn commands(&mut self, i: usize, commands: Vec<Command>) -> bool {
         let w = &mut self.windows[i];
         let mut stays = false;
         for c in commands {
             // SAFETY: the window is open.
             unsafe {
                 match c {
-                    ViewportCommand::Close => w.close = true,
-                    ViewportCommand::CancelClose => stays = true,
-                    ViewportCommand::Title(t) => win_set_title(w.win, c_string(&t).as_ptr()),
-                    ViewportCommand::InnerSize(s) => win_set_size(w.win, s.x, s.y),
-                    ViewportCommand::MinInnerSize(s) => win_set_min_size(w.win, s.x, s.y),
-                    ViewportCommand::MaxInnerSize(s) => win_set_max_size(w.win, s.x, s.y),
-                    ViewportCommand::Fullscreen(on) => win_set_fullscreen(w.win, on),
-                    ViewportCommand::Maximized(on) => win_set_maximized(w.win, on),
-                    ViewportCommand::Minimized(on) => win_set_minimized(w.win, on),
-                    ViewportCommand::Focus => win_raise(w.win),
-                    ViewportCommand::Screenshot(data) => w.shots.push(data),
-                    // The app uses no others.
+                    Command::Close => w.close = true,
+                    Command::CancelClose => stays = true,
+                    Command::Size(s) => win_set_size(w.win, s.x, s.y),
+                    Command::MinSize(s) => win_set_min_size(w.win, s.x, s.y),
+                    Command::Fullscreen(on) => win_set_fullscreen(w.win, on),
+                    Command::Minimized(on) => win_set_minimized(w.win, on),
+                    Command::Focus => win_raise(w.win),
+                    Command::Screenshot(data) => w.shots.push(data),
                     _ => {}
                 }
             }
@@ -326,7 +332,7 @@ impl Shared {
     }
 
     /// One event of SDL.
-    fn event(&mut self, ctx: &egui::Context, e: &RawEvent) {
+    fn event(&mut self, ctx: &Context, e: &RawEvent) {
         let Some(w) = self.windows.iter_mut().find(|w| w.win == e.window) else { return };
         let scale = info(w.win).scale * ctx.zoom_factor();
         let pos = egui::pos2(e.x, e.y) / scale;
@@ -457,7 +463,7 @@ fn key(events: &mut Vec<Event>, text: &str, physical: &str, pressed: bool, modif
             _ => {}
         }
     }
-    // (egui finds out itself that a key repeats.)
+    // (src/input.rs finds out that a key repeats.)
     events.push(Event::Key { key, physical_key, pressed, repeat: false, modifiers });
 }
 
@@ -475,70 +481,74 @@ fn place_name(id: ViewportId) -> &'static str {
 // ------------------------------------------------------------------ one picture
 
 /// Works out and draws window `i`. `ui` runs without the shared state being held, as it may show more windows.
-/// Returns what egui wants done with the windows.
-fn picture(shared: &RefCell<Shared>, ctx: &egui::Context, i: usize, raw: egui::RawInput, ui: impl FnMut(&egui::Context)) -> ViewportIdMap<egui::ViewportOutput> {
+fn picture(shared: &RefCell<Shared>, ctx: &Context, i: usize, raw: egui::RawInput, ui: impl FnMut(&Context)) {
     let viewport = raw.viewport_id;
-    let out = ctx.run(raw, ui);
+    let scale = ctx.picture(raw, ui);
     let mut s = shared.borrow_mut();
     // (Closing a window may have moved this one on the list.)
     let i = s.index(viewport).unwrap_or(i);
     s.output(ctx, i);
     s.pictures(crate::pictures::news(ctx));
-    s.draw(ctx, i, out.pixels_per_point);
-    out.viewport_output
+    s.draw(ctx, i, scale);
 }
 
-/// A window that egui shows from within the picture of the main one: Preferences, Split Screen.
-fn child(shared: &RefCell<Shared>, ctx: &egui::Context, mut v: egui::ImmediateViewport) {
-    let id = v.ids.this;
+thread_local! {
+    /// The windows of the program, for what is drawn in them.
+    static ALL: RefCell<Option<Rc<RefCell<Shared>>>> = const { RefCell::new(None) };
+}
+
+/// Shows a second window, in this picture of the main one: Preferences, Split Screen. It is gone once a picture is made in
+/// which nobody asks for it. Returns false if there can be none.
+pub fn second(ctx: &Context, id: ViewportId, about: &About, mut draw: impl FnMut(&Context)) -> bool {
+    let Some(shared) = ALL.with_borrow(|a| a.clone()) else { return false };
     let (i, raw) = {
         let mut s = shared.borrow_mut();
         let i = match s.index(id) {
             Some(i) => i,
-            None => match s.open(id, place_name(id), &v.builder, false) {
+            None => match s.open(id, place_name(id), about, false) {
                 Ok(i) => i,
-                Err(e) => return eprintln!("recordbox: no window: {e}"),
+                Err(e) => {
+                    eprintln!("recordbox: no window: {e}");
+                    return false;
+                }
             },
         };
-        let limits = [v.builder.min_inner_size, v.builder.max_inner_size];
+        s.shown.push(id);
+        let limits = (about.min, about.max.unwrap_or(egui::Vec2::ZERO));
         if s.windows[i].size_limits != limits {
             s.windows[i].size_limits = limits;
-            let [min, max] = limits.map(|l| l.unwrap_or(egui::Vec2::ZERO));
             // SAFETY: the window is open.
             unsafe {
-                win_set_min_size(s.windows[i].win, min.x, min.y);
-                win_set_max_size(s.windows[i].win, max.x, max.y);
+                win_set_min_size(s.windows[i].win, limits.0.x, limits.0.y);
+                win_set_max_size(s.windows[i].win, limits.1.x, limits.1.y);
             }
         }
         (i, s.input(ctx, i))
     };
-    picture(shared, ctx, i, raw, |c| (v.viewport_ui_cb)(c));
+    picture(&shared, ctx, i, raw, &mut draw);
     let mut s = shared.borrow_mut();
     if let Some(i) = s.index(id) {
         s.show(i);
     }
+    true
 }
 
 /// Runs the app until its main window is closed. `plain`: for a picture by --screenshot.
-pub fn run(plain: bool, app: impl FnOnce(&egui::Context) -> Gui) -> Result<(), String> {
+pub fn run(plain: bool, app: impl FnOnce(&Context) -> Gui) -> Result<(), String> {
     let places = (!plain).then(|| c_string(&crate::db::data_dir().join("windows.txt").to_string_lossy()));
     // SAFETY: a path that ends with a zero, or NULL.
     if !unsafe { win_start(places.as_ref().map_or(null(), |p| p.as_ptr())) } {
         return Err(error());
     }
 
-    let shared = std::rc::Rc::new(RefCell::new(Shared { windows: vec![], freed: vec![], start: Instant::now(), cursor: None }));
-    let builder = egui::ViewportBuilder::default().with_title("recordbox").with_inner_size(crate::WINDOW).with_min_inner_size(crate::WINDOW_MIN);
-    shared.borrow_mut().open(ViewportId::ROOT, "main", &builder, plain)?;
+    let shared = Rc::new(RefCell::new(Shared { windows: vec![], shown: vec![], freed: vec![], start: Instant::now(), cursor: None }));
+    let about = About { title: "recordbox", size: egui::Vec2::from(crate::WINDOW), min: egui::Vec2::from(crate::WINDOW_MIN), max: None };
+    shared.borrow_mut().open(ViewportId::ROOT, "main", &about, plain)?;
 
-    let ctx = egui::Context::default();
-    ctx.set_embed_viewports(false);
+    let ctx = Context::default();
     // SAFETY: for any thread.
     crate::wake::install(&ctx, || unsafe { win_wake() });
-    {
-        let shared = shared.clone();
-        egui::Context::set_immediate_viewport_renderer(move |ctx, v| child(&shared, ctx, v));
-    }
+    ALL.set(Some(shared.clone()));
     let mut gui = app(&ctx);
     let mut cpu = None;
 
@@ -567,7 +577,8 @@ pub fn run(plain: bool, app: impl FnOnce(&egui::Context) -> Gui) -> Result<(), S
         let mut raw = shared.borrow_mut().input(&ctx, 0);
         let closing = raw.viewports[&ViewportId::ROOT].close_requested();
         gui.raw_input(&ctx, &mut raw);
-        let outputs = picture(&shared, &ctx, 0, raw, |c| gui.update(c, cpu));
+        shared.borrow_mut().shown.clear();
+        picture(&shared, &ctx, 0, raw, |c| gui.update(c, cpu));
         cpu = Some(t.elapsed().as_secs_f32());
 
         let mut s = shared.borrow_mut();
@@ -575,19 +586,16 @@ pub fn run(plain: bool, app: impl FnOnce(&egui::Context) -> Gui) -> Result<(), S
         // SAFETY: the main window is open.
         unsafe { win_hold_size(s.windows[0].win, gui.app.split.open) };
         let mut stays = false;
-        for (id, out) in &outputs {
-            if let Some(i) = s.index(*id) {
-                // (egui has some of its own, about the windows that it shows.)
-                let all = out.commands.iter().cloned().chain(std::mem::take(&mut s.windows[i].commands)).collect();
-                let off = s.commands(i, all);
-                stays |= off && i == 0;
-                if s.windows[i].close || !s.windows[i].shots.is_empty() {
-                    ctx.again();
-                }
-            }
+        while let Some(i) = s.windows.iter().skip(1).position(|w| !s.shown.contains(&w.viewport)) {
+            s.close(i + 1);
         }
-        while let Some(i) = s.windows.iter().position(|w| !outputs.contains_key(&w.viewport)) {
-            s.close(i);
+        for i in 0..s.windows.len() {
+            let all = std::mem::take(&mut s.windows[i].commands);
+            let off = s.commands(i, all);
+            stays |= off && i == 0;
+            if s.windows[i].close || !s.windows[i].shots.is_empty() {
+                ctx.again();
+            }
         }
         let minimized = info(s.windows[0].win).minimized;
         s.show(0);
@@ -606,6 +614,7 @@ pub fn run(plain: bool, app: impl FnOnce(&egui::Context) -> Gui) -> Result<(), S
     }
 
     gui.on_exit();
+    ALL.set(None);
     shared.borrow_mut().windows.clear();
     // SAFETY: closes the windows, none of which is used after this.
     unsafe { win_stop() };

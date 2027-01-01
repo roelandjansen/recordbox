@@ -224,7 +224,7 @@ pub fn start_drag(app: &mut App, picked: Vec<Sample>) {
 }
 
 /// Keep the sample rows until the target has seen the release event.
-pub fn drag_frame(app: &mut App, ctx: &egui::Context) {
+pub fn drag_frame(app: &mut App, ctx: &crate::context::Context) {
     let Some(rows) = app.mixx.lib.drag.as_ref() else { return };
     if !ctx.seen(|i| i.pointer.primary_down() || i.pointer.primary_released()) {
         app.mixx.lib.drag = None;
@@ -406,7 +406,7 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
 }
 
 /// The questions of this area.
-pub fn windows(app: &mut App, ctx: &egui::Context) {
+pub fn windows(app: &mut App, ctx: &crate::context::Context) {
     if let Some(id) = app.mixx.lib.ask_delete {
         let mut answer = None;
         Dialog::new("Delete Sampler List").id(egui::Id::new("smp_delete")).centered(0.0).show(ctx, |ui| {

@@ -112,15 +112,18 @@ static void test_drag(void)
 
 	play(r, 1, button(20, 60, true));
 	CHECK(ask(r, SLIDER).held && !ask(r, SLIDER).dragged && ask(r, SLIDER).has_at);
+	CHECK(react_dragged(r) == 0);
 	play(r, 1.1, move(22, 60));
 	CHECK(!ask(r, SLIDER).dragged);
 	play(r, 1.2, move(40, 60));
 	CHECK(ask(r, SLIDER).drag_started && ask(r, SLIDER).dragged);
+	CHECK(react_dragged(r) == SLIDER);
 	// Also outside of it, and outside the window; and nothing else is hovered.
 	play(r, 1.3, move(20, 20));
 	CHECK(ask(r, SLIDER).dragged && !ask(r, SLIDER).drag_started && !ask(r, BUTTON).hovered && ask(r, BUTTON).inside);
 	play(r, 1.4, button(-50, 20, false));
 	CHECK(ask(r, SLIDER).drag_stopped && !ask(r, SLIDER).dragged && ask(r, SLIDER).at.x == -50);
+	CHECK(react_dragged(r) == 0);
 	play(r, 1.5, move(20, 20));
 	CHECK(ask(r, BUTTON).hovered && !ask(r, SLIDER).drag_stopped);
 

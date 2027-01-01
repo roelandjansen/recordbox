@@ -20,7 +20,8 @@ use crate::export::settings::{SettingFile, DEV_OVERVIEW_TYPE, DEV_WAVEFORM_COLOR
 use crate::prefs_ext::{ACTIONS, ACTION_CATEGORIES};
 use crate::theme::*;
 use crate::ui_kit::{self as kit, btn, card, inter, note, radio, separator, sub, toggle};
-use egui::{pos2, vec2, Context, Rect};
+use egui::{pos2, vec2, Rect};
+use crate::context::Context;
 use crate::ui::Ui;
 
 // Settings another part of the app has to act on. While one is false its control is shown
@@ -303,12 +304,8 @@ pub fn prefs_window(app: &mut App, ctx: &Context) {
         return;
     }
     let vid = egui::ViewportId::from_hash_of("recordbox_preferences");
-    let builder = egui::ViewportBuilder::default().with_title("Preferences").with_inner_size([WIN.x, WIN.y]).with_min_inner_size([WIN.x, 520.0]).with_max_inner_size([WIN.x, 4000.0]);
-    ctx.show_viewport_immediate(vid, builder, |vctx, class| {
-        if class == egui::ViewportClass::Embedded {
-            prefs_embedded(app, vctx);
-            return;
-        }
+    let about = crate::windows::About { title: "Preferences", size: WIN, min: vec2(WIN.x, 520.0), max: Some(vec2(WIN.x, 4000.0)) };
+    let shown = crate::windows::second(ctx, vid, &about, |vctx| {
         crate::c_main_view::whole(vctx, |ui| {
             crate::c_draw::ground(ui, BG.c());
             let h = ui.available_height();
@@ -319,6 +316,9 @@ pub fn prefs_window(app: &mut App, ctx: &Context) {
             app.dialogs.prefs_open = false;
         }
     });
+    if !shown {
+        prefs_embedded(app, ctx);
+    }
 }
 
 fn prefs_embedded(app: &mut App, ctx: &Context) {
@@ -1461,7 +1461,7 @@ mod tests {
         assert!(old.auto_first_downbeat_cue && !old.manual_cues.enabled);
         let mut p = Prefs::default();
         assert!(!p.auto_first_downbeat_cue && !p.manual_cues.enabled);
-        let ctx = egui::Context::default();
+        let ctx = crate::context::Context::default();
         crate::theme::apply(&ctx);
         let frame = |p: &mut Prefs, events| {
             let raw = egui::RawInput {

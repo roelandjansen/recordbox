@@ -3,6 +3,7 @@
 mod analysis;
 mod app;
 mod app_hooks;
+mod context;
 mod contrast;
 mod audio;
 mod automix;
@@ -301,7 +302,7 @@ fn scripted_pointer() -> bool {
 impl Gui {
     /// PREPDECK_SHOT_DRAG (with --screenshot): drag hot cue A 100 px to the right with real
     /// pointer events, to check marker dragging end to end; the result goes to stderr.
-    fn raw_input(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+    fn raw_input(&mut self, ctx: &crate::context::Context, raw: &mut egui::RawInput) {
         // A background screenshot window can receive a real mouse move
         // between the script's press and release. Only replay the script
         // in this window. Input to the normal app is unaffected.
@@ -494,7 +495,7 @@ impl Gui {
     }
 
     /// One picture. `cpu` is how long the one before it took.
-    fn update(&mut self, ctx: &egui::Context, cpu: Option<f32>) {
+    fn update(&mut self, ctx: &crate::context::Context, cpu: Option<f32>) {
         motion::frame_cpu(cpu);
         prefs_bridge::frame_limit(&mut self.app, ctx);
         let bench_t0 = std::time::Instant::now();
@@ -540,7 +541,7 @@ impl Gui {
         // Full screen (View menu, keyboard): the window follows; the menu tick follows the window.
         let fs = ctx.seen(|i| i.fullscreen);
         if std::mem::take(&mut app.dialogs.ext.toggle_fullscreen) {
-            ctx.window(egui::ViewportCommand::Fullscreen(!fs));
+            ctx.window(crate::output::Command::Fullscreen(!fs));
         }
         app.dialogs.ext.fullscreen = fs;
 
@@ -671,7 +672,7 @@ impl Gui {
                 if let Ok(p) = std::env::var("PREPDECK_CONTRAST") {
                     contrast::dump(ctx, &p);
                 }
-                ctx.window(egui::ViewportCommand::Screenshot(egui::UserData::default()));
+                ctx.window(crate::output::Command::Screenshot(egui::UserData::default()));
             }
             if frames > 1500 + bench {
                 std::process::exit(1);
@@ -699,7 +700,7 @@ fn recordbox_actions() -> Vec<&'static str> {
     app::ACTIONS.iter().map(|a| a.0).collect()
 }
 
-fn shortcuts(app: &mut App, ctx: &egui::Context) {
+fn shortcuts(app: &mut App, ctx: &crate::context::Context) {
     ui_automix::keys(app, ctx);
     keycmd::frame(app, ctx);
     menus::keys(app, ctx);

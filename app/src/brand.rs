@@ -4,7 +4,8 @@
 use crate::keep::Keep as _;
 use crate::c_draw::Draw;
 use crate::pictures::Picture;
-use egui::{Color32, ColorImage, Context, TextureId};
+use egui::{Color32, ColorImage, TextureId};
+use crate::context::Context;
 use crate::ui::Ui;
 use parking_lot::Mutex;
 use std::collections::HashMap;

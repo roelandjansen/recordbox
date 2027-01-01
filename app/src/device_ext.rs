@@ -19,7 +19,7 @@ use crate::export::device_import::{self, DeviceProps, ImportedTrack, SyncConfig}
 use crate::export::usb::{self, ExportNode};
 use crate::model::*;
 use crate::theme::*;
-use egui::{Context};
+use crate::context::Context;
 use crate::ui::Ui;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};

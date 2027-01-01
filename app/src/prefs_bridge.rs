@@ -275,7 +275,7 @@ pub fn draw_fps(rate: u8) -> u32 {
 
 /// At the start of a frame: hold the frame rate down to the Waveform Drawing Rate (only
 /// while nothing is being typed or clicked, so that input is never kept waiting).
-pub fn frame_limit(app: &mut App, ctx: &egui::Context) {
+pub fn frame_limit(app: &mut App, ctx: &crate::context::Context) {
     let fps = DRAW_FPS.load(Relaxed);
     let now = std::time::Instant::now();
     if fps > 0 && app.screenshot.is_none() {

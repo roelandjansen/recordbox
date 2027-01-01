@@ -88,5 +88,8 @@ bool react_find(const struct react *r, uint64_t id, struct react_control *c);
 // Whether this button made a click (`count` 1), the second one of a double click (2) or the third of a triple one (3).
 bool react_clicks(const struct react *r, uint32_t button, unsigned count);
 
+// The control that is being dragged; 0: none.
+uint64_t react_dragged(const struct react *r);
+
 // Whether a button is down with which the mouse moved too far for a click.
 bool react_dragging(const struct react *r);

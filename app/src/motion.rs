@@ -160,7 +160,7 @@ thread_local! {
 
 /// Start of a frame (main.rs, before anything is drawn). `shot`: the frame number of a
 /// `--screenshot` run and whether its picture is about to be taken.
-pub fn begin_frame(ctx: &egui::Context, db: &crate::db::Db, shot: Option<(u32, bool)>) {
+pub fn begin_frame(ctx: &crate::context::Context, db: &crate::db::Db, shot: Option<(u32, bool)>) {
     let (now, dt) = ctx.seen(|i| (i.time, i.stable_dt));
     if !SETTING_LOADED.swap(true, Relaxed) {
         let v = db.setting("recordbox_motion").and_then(|s| s.trim().parse::<u8>().ok()).unwrap_or(0);
@@ -260,7 +260,7 @@ pub fn display_step() -> f64 {
 }
 
 /// End of a frame: the one place that asks for another frame while something moves.
-pub fn end_frame(ctx: &egui::Context) {
+pub fn end_frame(ctx: &crate::context::Context) {
     let active = STORE.with(|s| s.borrow().active);
     LAST_ACTIVE.store(active, Relaxed);
     if active > 0 {
@@ -487,7 +487,7 @@ mod tests {
     /// The level is one global: the tests that set it run one at a time.
     static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-    fn frame(ctx: &egui::Context, t: f64, f: impl FnOnce()) {
+    fn frame(ctx: &crate::context::Context, t: f64, f: impl FnOnce()) {
         let raw = egui::RawInput { time: Some(t), predicted_dt: 1.0 / 120.0, ..Default::default() };
         let mut f = Some(f);
         let _ = ctx.run(raw, |ctx| {
@@ -504,7 +504,7 @@ mod tests {
         let _g = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
         LEVEL.store(Level::Full as u8, Relaxed);
         SETTLE.store(false, Relaxed);
-        let ctx = egui::Context::default();
+        let ctx = crate::context::Context::default();
         let id = Id::new("t_hover");
         let mut v = 0.0;
         frame(&ctx, 0.0, || v = toward(id, 0.0, HOVER_IN, HOVER_OUT, Kind::Fade));
@@ -527,7 +527,7 @@ mod tests {
         let _g = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
         LEVEL.store(Level::Reduced as u8, Relaxed);
         SETTLE.store(false, Relaxed);
-        let ctx = egui::Context::default();
+        let ctx = crate::context::Context::default();
         let (a, b) = (Id::new("t_fade"), Id::new("t_move"));
         let (mut f, mut m) = (0.0, 0.0);
         frame(&ctx, 0.0, || {
@@ -548,7 +548,7 @@ mod tests {
         let _g = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
         LEVEL.store(Level::Full as u8, Relaxed);
         SETTLE.store(false, Relaxed);
-        let ctx = egui::Context::default();
+        let ctx = crate::context::Context::default();
         let id = Id::new("t_glide");
         let mut v = 0.0;
         frame(&ctx, 0.0, || v = glide(id, 10.0, 4.0, GLIDE, Kind::Move));
@@ -566,7 +566,7 @@ mod tests {
         LEVEL.store(Level::Full as u8, Relaxed);
         SETTLE.store(false, Relaxed);
         let run = |hz: f64| {
-            let ctx = egui::Context::default();
+            let ctx = crate::context::Context::default();
             let id = Id::new(("t_follow", hz as i32));
             let mut v = 0.0;
             frame(&ctx, 0.0, || v = follow(id, 0.0, 0.03, 0.01, Kind::Move));

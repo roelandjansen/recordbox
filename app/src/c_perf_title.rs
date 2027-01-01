@@ -382,7 +382,7 @@ mod tests {
         let mut state = some(&mut rand::SeedableRng::seed_from_u64(1), Dk::V2);
         (state.track.loaded, state.hidden) = (true, false);
         state.track.name = "A name that goes on and on ".repeat(9);
-        let ctx = egui::Context::default();
+        let ctx = crate::context::Context::default();
         crate::theme::apply(&ctx);
         let show = |x: f32, pressed: Option<bool>| {
             let mut done = (0, false);

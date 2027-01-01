@@ -102,7 +102,8 @@ mod tests {
     use crate::c_text::Texts;
     use crate::theme::{caps, gy, rb, BG2, WHITE};
     use crate::ui_feel::{hl, hot_col};
-    use egui::{self, pos2, vec2, Align2, Context, Event, Modifiers, PointerButton, Pos2, RawInput, Sense, Stroke, ViewportId, ViewportInfo};
+    use egui::{self, pos2, vec2, Align2, Event, Modifiers, PointerButton, Pos2, RawInput, Sense, Stroke, ViewportId, ViewportInfo};
+    use crate::context::Context;
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 

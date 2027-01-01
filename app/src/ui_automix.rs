@@ -221,7 +221,7 @@ fn remove_rows(app: &mut App, rows: Vec<usize>) {
 
 /// Delete and Backspace are for the rows chosen here while the mouse is over them. Nothing else sees the key then: the list
 /// of tracks would remove those that are chosen there. Before all other keys.
-pub fn keys(app: &mut App, ctx: &egui::Context) {
+pub fn keys(app: &mut App, ctx: &crate::context::Context) {
     let shown = app.prefs.mixx.automix.pane && app.performance() && app.mixx.automix.ask.is_none() && app.dialogs.confirm_remove.is_none();
     let over = app.mixx.automix.ui.pane.zip(ctx.mouse()).is_some_and(|(r, at)| r.contains(at));
     if !shown || !over || app.mixx.automix.selected.is_empty() || crate::focus::now(ctx).is_some() {
@@ -280,7 +280,7 @@ pub fn track_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
 }
 
 /// The dialog, the Yes / No / Cancel questions and the alerts.
-pub fn windows(app: &mut App, ctx: &egui::Context) {
+pub fn windows(app: &mut App, ctx: &crate::context::Context) {
     app.mixx.automix.ui.buttons.clear();
     if app.mixx.automix.settings_open {
         crate::c_automix_settings::window(app, ctx);

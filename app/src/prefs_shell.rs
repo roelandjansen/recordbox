@@ -84,7 +84,7 @@ pub fn switch(app: &mut App, mode: u8) {
 }
 
 /// The question's window, while one is waiting.
-pub fn confirm_window(app: &mut App, ctx: &egui::Context) {
+pub fn confirm_window(app: &mut App, ctx: &crate::context::Context) {
     let Some(mode) = *PENDING.lock() else { return };
     let Some(text) = question(Mode::of(mode)) else {
         *PENDING.lock() = None;

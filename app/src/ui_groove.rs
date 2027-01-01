@@ -82,7 +82,7 @@ fn dropped_on_slots(app: &mut App, ui: &Ui, panel: Rect, deck: usize) {
 }
 
 /// The preset name window ("Drum Preset name") and the delete question.
-fn dialogs(app: &mut App, ctx: &egui::Context) {
+fn dialogs(app: &mut App, ctx: &crate::context::Context) {
     if let Some((id, deck, mut name)) = app.gc.name_dialog.clone() {
         let mut done: Option<bool> = None;
         Dialog::new("Drum Preset name").width(300.0).centered(0.0).show(ctx, |ui| {

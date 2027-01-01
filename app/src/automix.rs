@@ -1150,7 +1150,7 @@ impl Rig for AppRig<'_> {
 
 /// Once per frame: Automix's timers, MIX POINT LINK's watch on the decks, the sampler
 /// library's background work, and this area's dialogs.
-pub fn poll(app: &mut App, ctx: &egui::Context) {
+pub fn poll(app: &mut App, ctx: &crate::context::Context) {
     app.automix_poll();
     app.mpl_poll();
     app.smplib_poll();

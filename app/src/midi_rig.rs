@@ -1685,7 +1685,7 @@ fn hardware(app: &mut App, r: &mut Rig, frame: u32) {
             let src = r.ports[S1].src.clone();
             let decks = app.player.decks.clone();
             r.sending = Some(std::thread::spawn(move || {
-                ctx.window(egui::ViewportCommand::Minimized(true));
+                ctx.window(crate::output::Command::Minimized(true));
                 std::thread::sleep(Duration::from_millis(800));
                 let f0 = FRAME.load(Relaxed);
                 let t0 = Instant::now();
@@ -1706,8 +1706,8 @@ fn hardware(app: &mut App, r: &mut Rig, frame: u32) {
                 std::thread::sleep(Duration::from_millis(1500));
                 MIN_FRAMES.store(FRAME.load(Relaxed).wrapping_sub(f0) as i64, Relaxed);
                 MIN_SYNC.store(SYNC_SEEN.load(Relaxed), Relaxed);
-                ctx.window(egui::ViewportCommand::Minimized(false));
-                ctx.window(egui::ViewportCommand::Focus);
+                ctx.window(crate::output::Command::Minimized(false));
+                ctx.window(crate::output::Command::Focus);
                 ctx.again();
             }));
             next(r);

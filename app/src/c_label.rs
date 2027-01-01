@@ -140,7 +140,8 @@ pub fn cut(ui: &mut Ui, text: &str, font: FontId, color: Color32) -> Response {
 mod tests {
     use super::*;
     use crate::ui::Old;
-    use egui::{self, pos2, vec2, Context, Event, Id, LayerId, Order, Rect, RichText, ViewportId, ViewportInfo};
+    use egui::{self, pos2, vec2, Event, Id, LayerId, Order, Rect, RichText, ViewportId, ViewportInfo};
+    use crate::context::Context;
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 

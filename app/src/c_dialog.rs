@@ -8,7 +8,8 @@ use crate::c_layers::Layer;
 use crate::keep::Keep as _;
 use crate::c_controls::{area, with_mesh, Area, Paint, Point};
 use crate::c_panel::{rect, show_in, Pictures, RawPanel};
-use egui::{self, pos2, vec2, Align2, Color32, Context, CursorIcon, Id, Order, Pos2, Rect, Sense, UiBuilder, UiKind, Vec2};
+use egui::{self, pos2, vec2, Align2, Color32, CursorIcon, Id, Order, Pos2, Rect, Sense, UiBuilder, UiKind, Vec2};
+use crate::context::Context;
 use crate::ui::Ui;
 
 #[repr(C)]
