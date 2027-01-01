@@ -163,8 +163,8 @@ impl Grid {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use egui::{vec2, Rect};
-    use crate::gui::{Sense};
+    use crate::gui::{vec2, Rect};
+    use crate::gui::Sense;
     use rand::{Rng, SeedableRng};
 
     /// The places of the cells and of what is below, in three pictures. In the last some of the cells have other sizes.
@@ -172,7 +172,7 @@ mod tests {
         let ctx = Context::default();
         (0..5).map(|n| {
             let mut seen = Vec::new();
-            let input = crate::gui::RawInput { screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(900.0, 900.0))), ..Default::default() };
+            let input = crate::gui::RawInput { screen_rect: Some(Rect::from_min_size(crate::gui::Pos2::ZERO, vec2(900.0, 900.0))), ..Default::default() };
             let size = |s: Vec2| if n >= 3 && s.x > 60.0 { s + vec2(7.0, 5.0) } else { s };
             drop(ctx.run(input, |ctx| crate::c_main_view::whole(ctx, |ui| {
                 seen.clear();
@@ -188,9 +188,9 @@ mod tests {
                 } else {
                     ui.egui(|ui| egui::Grid::new("g").num_columns(columns).spacing(between).min_col_width(least).show(ui, |ui| for row in sizes {
                         for s in row {
-                            seen.push(ui.allocate_exact_size(size(*s), Sense::hover().into()).0);
-                            seen.push(ui.available_rect_before_wrap());
-                            ui.allocate_exact_size(Vec2::ZERO, Sense::hover().into());
+                            seen.push(ui.allocate_exact_size(size(*s).into(), Sense::hover().into()).0.into());
+                            seen.push(ui.available_rect_before_wrap().into());
+                            ui.allocate_exact_size(Vec2::ZERO.into(), Sense::hover().into());
                         }
                         ui.end_row();
                     }));

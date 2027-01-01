@@ -209,6 +209,6 @@ impl Now {
 #[cfg(test)]
 impl From<egui::Response> for Response {
     fn from(r: egui::Response) -> Response {
-        Response { ctx: Context::of(&r.ctx), layer_id: r.layer_id.into(), id: r.id.into(), rect: r.rect, interact_rect: r.interact_rect, sense: r.sense.into(), now: Now::of(&r), at: r.interact_pointer_pos, egui: r }
+        Response { ctx: Context::of(&r.ctx), layer_id: r.layer_id.into(), id: r.id.into(), rect: r.rect.into(), interact_rect: r.interact_rect.into(), sense: r.sense.into(), now: Now::of(&r), at: r.interact_pointer_pos.map(Into::into), egui: r }
     }
 }

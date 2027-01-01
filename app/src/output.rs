@@ -83,7 +83,7 @@ impl Output for Context {
     fn types_at(&self, r: Rect) {
         with(self, self.viewport_id(), |a| a.typing = Some(r));
         #[cfg(test)]
-        self.output_mut(|o| o.ime = Some(egui::output::IMEOutput { rect: r, cursor_rect: r }));
+        self.output_mut(|o| o.ime = Some(egui::output::IMEOutput { rect: r.into(), cursor_rect: r.into() }));
     }
 
     fn window(&self, command: Command) {
@@ -96,8 +96,8 @@ impl Output for Context {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use egui::{pos2};
-    use crate::gui::{RawInput};
+    use crate::gui::{pos2};
+    use crate::gui::RawInput;
 
     #[test]
     fn asks_once() {

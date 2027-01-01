@@ -4,8 +4,10 @@ use super::{ListTitle, ART_PART, FOLDERS, SCOPE, TARGET, TRAFFIC};
 use crate::c_text::Texts;
 use crate::theme::*;
 use crate::ui_feel::hl;
-use egui::{pos2, vec2, Align2, Color32, CornerRadius, Painter, Rect, Shape, Stroke, StrokeKind};
-use crate::gui::{Sense};
+use egui::StrokeKind;
+use crate::gui::old::{Painter, Shape};
+use crate::gui::{pos2, vec2, Align2, Color32, CornerRadius, Rect, Stroke};
+use crate::gui::Sense;
 use crate::ui::Ui;
 
 pub struct Places {

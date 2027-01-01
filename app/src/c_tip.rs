@@ -1,5 +1,5 @@
 //! Tips, the short texts that show while the mouse rests on something: when and where, and their text, from the C library
-//! (c/ui/tip.h). egui still has the layer and the frame of a tip.
+//! (c/ui/tip.h).
 
 use crate::style::Styled as _;
 use crate::wake::Again as _;
@@ -183,7 +183,7 @@ impl Tips for Response {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use egui::{Pos2, Rect};
+    use crate::gui::{Pos2, Rect};
     use crate::gui::{Event, Modifiers, PointerButton};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
@@ -253,7 +253,7 @@ mod tests {
             for (n, t) in all[..some].iter().enumerate() {
                 put(ui, n, t, old, &mut seen);
             }
-            ui.egui(|ui| egui::ScrollArea::vertical().max_height(40.0).show(ui, |ui| ui.allocate_space(vec2(30.0, 200.0))));
+            ui.egui(|ui| egui::ScrollArea::vertical().max_height(40.0).show(ui, |ui| ui.allocate_space(vec2(30.0, 200.0).into())));
         });
         let over = |ui: &mut Ui| {
             let r = ui.allocate_space(vec2(100.0, 60.0)).1;

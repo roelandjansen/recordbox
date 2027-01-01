@@ -294,7 +294,7 @@ pub fn silence(ui: &Ui, r: Rect, value: f32, levels: [f32; 2], peaks: [f32; 2]) 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use egui::Shape;
+    use crate::gui::old::Shape;
     use crate::c_deck_side::tests::compare;
     use crate::c_text::Texts;
     use crate::c_tip::Tips;
@@ -302,8 +302,9 @@ mod tests {
     use crate::theme::*;
     use crate::ui_feel::{hl, hl_if, hover_if, press_if, sel_amt};
     use crate::ui_kit::{inter, inter_bold, paint_button_t, PBLUE};
-    use egui::{pos2, Align2, Stroke, StrokeKind};
-    use crate::gui::{Sense};
+    use egui::StrokeKind;
+    use crate::gui::{pos2, Align2, Stroke};
+    use crate::gui::Sense;
     use rand::Rng;
 
     fn stroke(w: f32, c: Color32) -> Stroke {
@@ -625,7 +626,7 @@ mod tests {
         let mut pts = vec![pos2(x0, y1)];
         pts.extend((0..=24).map(|i| i as f32 / 24.0).map(|t| pos2(x0 + t * 24.0, y1 - (f(t) * 15.0).max(if kind == 0 { 1.5 } else { 0.0 }))));
         pts.push(pos2(x0 + 24.0, y1));
-        let mut m = egui::Mesh::default();
+        let mut m = crate::gui::Mesh::default();
         pts.iter().for_each(|q| m.colored_vertex(*q, WHITE.c()));
         (1..pts.len() as u32 - 1).for_each(|i| m.add_triangle(pts.len() as u32 - 1, i - 1, i));
         p.add(Shape::mesh(m));

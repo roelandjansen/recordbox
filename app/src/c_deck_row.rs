@@ -191,8 +191,9 @@ mod tests {
     use crate::c_text::Texts;
     use crate::theme::*;
     use crate::ui_player::{button, lighten, seg_button};
-    use egui::{Align2, Color32, Painter, Pos2};
-    use crate::gui::{Sense};
+    use crate::gui::old::Painter;
+    use crate::gui::{Align2, Color32, Pos2};
+    use crate::gui::Sense;
     use crate::gui::{Event, Key, Modifiers, PointerButton, RawInput, ViewportInfo};
     use crate::context::Context;
     use crate::response::Response;

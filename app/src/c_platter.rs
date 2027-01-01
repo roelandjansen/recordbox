@@ -267,8 +267,8 @@ mod tests {
     use crate::ui_feel::{hl, hl_if};
     use crate::ui_perf_layouts::arial_b;
     use crate::ui_player::{lighten, press_fired};
-    use egui::{pos2, Align2, Stroke};
-    use crate::gui::{Sense};
+    use crate::gui::{pos2, Align2, Stroke};
+    use crate::gui::Sense;
     use rand::rngs::StdRng;
     use rand::Rng;
 
@@ -330,8 +330,8 @@ mod tests {
     struct Geo {
         plat: Rect,
         d: f32,
-        cue: egui::Vec2,
-        play: egui::Vec2,
+        cue: crate::gui::Vec2,
+        play: crate::gui::Vec2,
         btn: f32,
         col_x: f32,
         ys: [f32; 3],
@@ -367,7 +367,7 @@ mod tests {
         p.write(pos2(int_r.min.x + 6.0, int_r.center().y), Align2::LEFT_CENTER, "INT", caps(8.5), WHITE.c());
         crate::c_marks::arrow_down(&p, pos2(int_r.max.x - 9.0, int_r.center().y + 0.5), 1.0, WHITE.c());
         let mut tips = vec![(int, "INTERNAL: the deck plays from the software. (DVS modes are not built in recordbox.)")];
-        let around = |c: egui::Vec2| Rect::from_center_size(o + c, vec2(pg.btn + 2.0, pg.btn + 2.0));
+        let around = |c: crate::gui::Vec2| Rect::from_center_size(o + c, vec2(pg.btn + 2.0, pg.btn + 2.0));
         let cr = crate::c_react::at(ui, around(pg.cue), ui.id().with("cuebtn"), Sense::click_and_drag());
         crate::ui_feel::round_face(&p, o + pg.cue, pg.btn, t.cue_lit, t.loaded, &cr, true);
         done.cue_pressed = press_fired(ui, &cr);
@@ -390,7 +390,7 @@ mod tests {
         let deg = t.angle;
         let wedge = |a0: f32, a1: f32, r0: f32, r1: f32, col: Color32| {
             let n = ((a1 - a0) / 1.0).round().max(1.0) as u32;
-            let mut mesh = egui::Mesh::default();
+            let mut mesh = crate::gui::Mesh::default();
             for i in 0..=n {
                 let b = (a0 + (a1 - a0) * i as f32 / n as f32).to_radians();
                 mesh.colored_vertex(c + vec2(b.cos(), b.sin()) * r0, col);
@@ -401,7 +401,7 @@ mod tests {
                     mesh.add_triangle(k - 1, k + 1, k);
                 }
             }
-            p.add(egui::Shape::mesh(mesh));
+            p.add(crate::gui::old::Shape::mesh(mesh));
         };
         if t.loaded {
             let (r0, r1) = (0.93 * d / 2.0, d / 2.0 + 1.0);
@@ -414,13 +414,13 @@ mod tests {
             let a = deg.to_radians();
             let m = c + vec2(a.cos(), a.sin()) * (0.855 * d / 2.0);
             let (u, v) = (vec2(a.cos(), a.sin()) * 0.027 * d, vec2(-a.sin(), a.cos()) * 0.027 * d);
-            p.add(egui::Shape::convex_polygon(vec![m - u - v, m + u - v, m + u + v, m - u + v], hex(0xE61E1E), Stroke::NONE));
+            p.add(crate::gui::old::Shape::convex_polygon(vec![m - u - v, m + u - v, m + u + v, m - u + v], hex(0xE61E1E), Stroke::NONE));
         }
         if t.next > 0.0 {
             // (Up to 60 pieces, and from the exact place instead of the one that is drawn.)
             let steps = (t.next / 6.0).ceil().clamp(1.0, 47.0) as usize;
             let pts: Vec<Pos2> = (0..=steps).map(|i| deg.to_radians() + (t.next.to_radians() * i as f32 / steps as f32)).map(|a| c + vec2(a.cos(), a.sin()) * (d / 2.0 - 1.5)).collect();
-            p.add(egui::Shape::line(pts, Stroke::new(2.0_f32, t.next_color)));
+            p.add(crate::gui::old::Shape::line(pts, Stroke::new(2.0_f32, t.next_color)));
         }
         if t.ready {
             crate::c_react::at(ui, Rect::from_center_size(c, vec2(d, d)), ui.id().with("platterjog"), Sense::drag());
@@ -539,7 +539,7 @@ mod tests {
         assert!([PLAY, RANGE, SLOWER, FASTER, RESET, SLIP, QUANTIZE, MASTER_TEMPO].iter().all(|n| used[*n as usize] > 2) && cues > 20 && held > 20);
     }
 
-    fn platter_places_of(size: Size) -> egui::Vec2 {
+    fn platter_places_of(size: Size) -> crate::gui::Vec2 {
         let f = unsafe { platter_find(size) };
         vec2(f.range.x, f.range.y)
     }

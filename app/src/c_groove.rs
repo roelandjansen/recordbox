@@ -1,6 +1,7 @@
 //! GROOVE CIRCUIT of PERFORMANCE and DRUM CAPTURE, from the C library (c/ui/groove.h). Here is what they tell and do, and
 //! their lists and menus. The windows, and what is dropped on the slots, are in ui_groove.rs.
 
+#[cfg(test)]
 use crate::keep::Keep as _;
 use crate::app::App;
 use crate::c_controls::{area, Area};
@@ -371,7 +372,7 @@ impl Capture {
 mod tests {
     use super::*;
     use crate::c_deck_side::tests::compare;
-    use egui::{vec2, Vec2};
+    use crate::gui::{vec2, Vec2};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 

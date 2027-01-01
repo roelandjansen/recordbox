@@ -1,5 +1,5 @@
 //! Labels: texts as they are, and those in one line that are cut to their room. Their letters come from the C library
-//! (c/ui/text.h). The right mouse button offers to copy the text; egui's own labels let the mouse select it.
+//! (c/ui/text.h). The right mouse button offers to copy the text.
 
 use crate::output::Output as _;
 use crate::c_list::in_list;
@@ -140,7 +140,8 @@ pub fn cut(ui: &mut Ui, text: &str, font: FontId, color: Color32) -> Response {
 mod tests {
     use super::*;
     use crate::ui::Old;
-    use egui::{self, pos2, vec2, Rect, RichText};
+    use egui::{self, RichText};
+    use crate::gui::{pos2, vec2, Rect};
     use crate::gui::{Id, LayerId, Order};
     use crate::gui::{Event, ViewportInfo};
     use crate::context::Context;
@@ -221,7 +222,7 @@ mod tests {
                                 0 => each(ui),
                                 1 => ui.horizontal(each).inner,
                                 2 => ui.vertical_centered(each).inner,
-                                3 => ui.with_layout(crate::gui::Layout::top_down(egui::Align::Max), each).inner,
+                                3 => ui.with_layout(crate::gui::Layout::top_down(crate::gui::Align::Max), each).inner,
                                 4 => ui.horizontal_top(each).inner,
                                 5 => (0..4).map(|n| ui.add_sized([300.0, 22.0], |ui: &mut Ui| one(ui, n))).collect(),
                                 _ => ui.egui(|ui| egui::Grid::new("g").show(ui, |ui| {

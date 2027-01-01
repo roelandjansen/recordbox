@@ -67,38 +67,6 @@ impl Tc {
     pub fn gamma_multiply(self, f: f32) -> Color32 {
         self.c().gamma_multiply(f)
     }
-    #[inline]
-    pub fn linear_multiply(self, f: f32) -> Color32 {
-        self.c().linear_multiply(f)
-    }
-    #[inline]
-    pub fn additive(self) -> Color32 {
-        self.c().additive()
-    }
-    #[inline]
-    pub fn r(self) -> u8 {
-        self.c().r()
-    }
-    #[inline]
-    pub fn g(self) -> u8 {
-        self.c().g()
-    }
-    #[inline]
-    pub fn b(self) -> u8 {
-        self.c().b()
-    }
-    #[inline]
-    pub fn a(self) -> u8 {
-        self.c().a()
-    }
-    #[inline]
-    pub fn to_array(self) -> [u8; 4] {
-        self.c().to_array()
-    }
-    #[inline]
-    pub fn lerp_to_gamma(self, other: Color32, t: f32) -> Color32 {
-        self.c().lerp_to_gamma(other, t)
-    }
 }
 
 impl From<Tc> for Color32 {

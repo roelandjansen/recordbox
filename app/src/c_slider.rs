@@ -154,7 +154,7 @@ mod tests {
     use super::*;
     use crate::ui::Old;
     use crate::c_button::tests::shapes;
-    use egui::{pos2, Rect};
+    use crate::gui::{pos2, Rect};
     use crate::gui::{Event, Modifiers, PointerButton, RawInput, ViewportInfo};
     use crate::context::Context;
     use rand::rngs::StdRng;

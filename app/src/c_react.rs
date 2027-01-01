@@ -157,12 +157,12 @@ fn begin(ctx: &crate::context::Context, windows: &Windows) {
 /// The tests compare with controls of egui: where there are some that C does not know, it gets all of egui's list. Gives the layers then.
 #[cfg(test)]
 fn with_those_of_egui(ctx: &crate::context::Context, w: &mut Window) -> Option<Vec<u64>> {
-    let order: Vec<egui::LayerId> = ctx.memory(|m| m.layer_ids().collect());
+    let order: Vec<crate::gui::LayerId> = ctx.memory(|m| m.layer_ids().map(Into::into).collect());
     ctx.viewport(|v| {
         let widgets = &v.prev_pass.widgets;
-        let mut layers: Vec<egui::LayerId> = widgets.layer_ids().collect();
+        let mut layers: Vec<crate::gui::LayerId> = widgets.layer_ids().map(Into::into).collect();
         layers.sort_by_key(|l| (l.order, order.iter().position(|o| o == l).map_or(0, |n| n + 1)));
-        let all = || layers.iter().flat_map(|l| widgets.get_layer(*l));
+        let all = || layers.iter().flat_map(|l| widgets.get_layer(egui::LayerId::from(*l)));
         // SAFETY, for these: made by react_new, and C copies what it is given.
         let known = |w: &egui::WidgetRect, r: &React| !w.sense.interactive() && !w.sense.is_focusable() || unsafe { react_find(r.0, w.id.value(), &mut control(w)) };
         if !w.egui && all().any(|e| !known(e, &w.react)) {
@@ -178,7 +178,7 @@ fn with_those_of_egui(ctx: &crate::context::Context, w: &mut Window) -> Option<V
 
 #[cfg(test)]
 fn control(w: &egui::WidgetRect) -> Control {
-    Control { id: w.id.value(), area: area(w.interact_rect), whole: area(w.rect), layer: w.layer_id.id.value(), senses: senses(w.sense.into()), enabled: w.enabled }
+    Control { id: w.id.value(), area: area(w.interact_rect.into()), whole: area(w.rect.into()), layer: w.layer_id.id.value(), senses: senses(w.sense.into()), enabled: w.enabled }
 }
 
 fn windows(ctx: &crate::context::Context) -> Windows {
@@ -346,7 +346,7 @@ fn from_c(mut resp: Response) -> Response {
         crate::focus::leave(&resp.ctx, resp.id);
     }
     #[cfg(test)]
-    assert_eq!((resp.now, resp.at), (Now::of(&resp.egui), resp.egui.interact_pointer_pos), "{:?} at {:?} {}", resp.id, resp.rect, lists(&resp.ctx));
+    assert_eq!((resp.now, resp.at), (Now::of(&resp.egui), resp.egui.interact_pointer_pos.map(Into::into)), "{:?} at {:?} {}", resp.id, resp.rect, lists(&resp.ctx));
     resp
 }
 
@@ -356,7 +356,7 @@ fn still(ui: &Ui, r: crate::gui::Rect, id: crate::gui::Id, sense: Sense) -> Resp
     {
         use egui::response::Flags;
         let flags = if ui.is_enabled() { Flags::ENABLED } else { Flags::empty() };
-        egui::Response { ctx: (**ui.ctx()).clone(), layer_id: ui.layer_id().into(), id: id.into(), rect: r, interact_rect: ui.clip_rect().intersect(r), sense: sense.into(), flags, interact_pointer_pos: None, intrinsic_size: None }.into()
+        egui::Response { ctx: (**ui.ctx()).clone(), layer_id: ui.layer_id().into(), id: id.into(), rect: r.into(), interact_rect: ui.clip_rect().intersect(r).into(), sense: sense.into(), flags, interact_pointer_pos: None, intrinsic_size: None }.into()
     }
     #[cfg(not(test))]
     Response { ctx: ui.ctx().clone(), layer_id: ui.layer_id(), id, rect: r, interact_rect: ui.clip_rect().intersect(r), sense, now: Now { enabled: ui.is_enabled(), ..Now::default() }, at: None }
@@ -406,7 +406,7 @@ pub fn at(ui: &Ui, r: crate::gui::Rect, id: crate::gui::Id, sense: Sense) -> Res
     #[cfg(test)]
     let resp = {
         let egui = ui.control_of_egui(r, id, sense);
-        assert_eq!((resp.layer_id, resp.rect, resp.interact_rect, resp.enabled()), (egui.layer_id.into(), egui.rect, egui.interact_rect, egui.enabled()).into());
+        assert_eq!((resp.layer_id, resp.rect, resp.interact_rect, resp.enabled()), (egui.layer_id.into(), egui.rect.into(), egui.interact_rect.into(), egui.enabled()));
         Response::from(egui)
     };
     from_c(resp)
@@ -416,9 +416,9 @@ pub fn at(ui: &Ui, r: crate::gui::Rect, id: crate::gui::Id, sense: Sense) -> Res
 mod tests {
     use super::*;
     use egui::response::Flags;
-    use egui::{vec2, Pos2, Rect, Vec2};
-    use crate::gui::{Order};
-    use crate::gui::{Modifiers};
+    use crate::gui::{vec2, Pos2, Rect, Vec2};
+    use crate::gui::Order;
+    use crate::gui::Modifiers;
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 
@@ -613,7 +613,7 @@ mod tests {
                             assert_eq!(c, egui, "{name}, {what}");
                             seen[n] += egui as usize;
                         }
-                        assert_eq!(a.has_at.then(|| pos2(a.at.x, a.at.y)), resp.interact_pointer_pos(), "{what}");
+                        assert_eq!(a.has_at.then(|| pos2(a.at.x, a.at.y)), resp.interact_pointer_pos().map(Into::into), "{what}");
                     }
                 });
             }

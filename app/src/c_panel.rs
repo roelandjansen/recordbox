@@ -1,5 +1,4 @@
-//! Parts of the window that are wholly in C (c/ui/panel.h). egui only tells what the mouse does, and draws the triangles
-//! with the rest.
+//! Parts of the window that are wholly in C (c/ui/panel.h).
 
 use crate::input::Seen as _;
 use crate::c_controls::{area, Area, Point, RawMesh};

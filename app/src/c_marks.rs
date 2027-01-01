@@ -4,7 +4,7 @@
 use crate::c_controls::{area, Area};
 use crate::c_controls::{with_mesh, Paint, Point};
 #[cfg(test)]
-use egui::Rect;
+use crate::gui::Rect;
 use crate::gui::{Color32, Pos2};
 use crate::painter::Painter;
 
@@ -97,10 +97,10 @@ pub fn related(p: &Painter, r: Rect, color: Color32, back: Color32) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use egui::Shape;
+    use crate::gui::old::Shape;
     use crate::c_button::tests::shapes;
-    use egui::{self, pos2, vec2, Stroke};
-    use crate::gui::{ViewportInfo};
+    use crate::gui::{pos2, vec2, Stroke};
+    use crate::gui::ViewportInfo;
     use crate::context::Context;
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
@@ -165,7 +165,7 @@ mod tests {
         let arc = |a: f32, b: f32, col: Color32| {
             let n = (((b - a) * 40.0).ceil() as usize).max(2);
             let pts: Vec<Pos2> = (0..=n).map(|i| { let g = ang(a + (b - a) * i as f32 / n as f32); c + vec2(g.cos(), g.sin()) * r }).collect();
-            p.add(egui::Shape::line(pts, Stroke::new(t, col)));
+            p.add(crate::gui::old::Shape::line(pts, Stroke::new(t, col)));
         };
         arc(0.0, 1.0, track);
         if fill != track && v > 0.001 {
@@ -174,7 +174,7 @@ mod tests {
         let a = ang(v.clamp(0.0, 1.0));
         let (dir, nrm) = (vec2(a.cos(), a.sin()), vec2(-a.sin(), a.cos()));
         let (o, i) = (r + t / 2.0, r + t / 2.0 - 5.0);
-        p.add(egui::Shape::convex_polygon(vec![c + dir * o + nrm, c + dir * i + nrm, c + dir * i - nrm, c + dir * o - nrm], pointer, Stroke::NONE));
+        p.add(crate::gui::old::Shape::convex_polygon(vec![c + dir * o + nrm, c + dir * i + nrm, c + dir * i - nrm, c + dir * o - nrm], pointer, Stroke::NONE));
     }
 
     fn decks_mark(p: &Painter, c: Pos2, row: usize, col: Color32) {

@@ -31,7 +31,7 @@ mod tests {
     use super::*;
     use crate::c_button::tests::{missing, shapes};
     use crate::c_menu::{tests as old, Items};
-    use egui::{self, pos2, vec2, Pos2, Rect};
+    use crate::gui::{pos2, vec2, Pos2, Rect};
     use crate::gui::{Event, Key, Modifiers, PointerButton, RawInput, ViewportInfo};
     use crate::context::Context;
     use rand::rngs::StdRng;

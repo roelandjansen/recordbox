@@ -252,7 +252,7 @@ mod tests {
     use super::*;
     use crate::input::Seen as _;
     use crate::keep::Keep as _;
-    use crate::gui::{Id};
+    use crate::gui::Id;
     use crate::gui::{Event, ViewportInfo};
 
     fn key(key: Key) -> RawInput {

@@ -1,6 +1,7 @@
 //! The icons of the tiles beside the browser as they were drawn before c/ui/icons.h, for its tests.
 
-use egui::{self, vec2, Color32, Painter, Pos2, Rect, Shape, Stroke};
+use crate::gui::old::{Painter, Shape};
+use crate::gui::{vec2, Color32, Pos2, Rect, Stroke};
 
 struct T {
     o: Pos2,
@@ -220,14 +221,14 @@ pub fn tile_t(p: &Painter, r: Rect, on: bool, hovered: f32, enabled: bool, panel
     if on {
         p.rect_filled(r, 1.5, blue);
         p.rect_stroke(r, 1.5, Stroke::new(1.0_f32, Color32::WHITE), egui::StrokeKind::Inside);
-        blue.c()
+        blue.c().into()
     } else {
         let edge = if !enabled {
             Color32::from_rgb(0x3A, 0x3A, 0x3A)
         } else if hovered > 0.0 {
             crate::motion::mix(Color32::from_rgb(0x64, 0x64, 0x64), Color32::from_rgb(0x8C, 0x8C, 0x8C), hovered)
         } else {
-            Color32::from_rgb(0x64, 0x64, 0x64)
+            Color32::from_rgb(0x64, 0x64, 0x64).into()
         };
         p.rect_stroke(r, 1.5, Stroke::new(1.0_f32, edge), egui::StrokeKind::Inside);
         panel

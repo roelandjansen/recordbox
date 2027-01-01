@@ -8,8 +8,8 @@ use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::c_tip::Tips;
 use crate::recorder as rec;
 #[cfg(test)]
-use egui::Color32;
-use crate::gui::{Rect};
+use crate::gui::Color32;
+use crate::gui::Rect;
 use crate::ui::Ui;
 
 const SOURCE: u32 = 1;
@@ -102,8 +102,8 @@ mod tests {
     use crate::c_text::Texts;
     use crate::theme::{caps, gy, rb, BG2, WHITE};
     use crate::ui_feel::{hl, hot_col};
-    use egui::{self, pos2, vec2, Align2, Pos2, Stroke};
-    use crate::gui::{Sense};
+    use crate::gui::{pos2, vec2, Align2, Pos2, Stroke};
+    use crate::gui::Sense;
     use crate::gui::{Event, Modifiers, PointerButton, RawInput, ViewportInfo};
     use crate::context::Context;
     use rand::rngs::StdRng;
@@ -146,7 +146,7 @@ mod tests {
         let src = crate::c_react::at(ui, b[0], ui.id().with("recsrc"), Sense::click());
         p.write(pos2(b[0].min.x + 6.0, b[0].center().y + 0.25), Align2::LEFT_CENTER, "Master Out", caps(11.75), WHITE.c());
         let cc = pos2(b[0].max.x - 4.25, b[0].center().y + 0.25);
-        p.add(egui::Shape::line(vec![cc + vec2(-3.6, -2.0), cc + vec2(0.0, 2.0), cc + vec2(3.6, -2.0)], Stroke::new(1.0_f32, WHITE)));
+        p.add(crate::gui::old::Shape::line(vec![cc + vec2(-3.6, -2.0), cc + vec2(0.0, 2.0), cc + vec2(3.6, -2.0)], Stroke::new(1.0_f32, WHITE)));
         let kc = b[1].center();
         let kresp = crate::c_react::at(ui, b[1], ui.id().with("reclevel"), Sense::click_and_drag());
         if kresp.double_clicked() {
@@ -156,7 +156,7 @@ mod tests {
         }
         let ang = |x: f32| (-225.0 + 270.0 * x).to_radians();
         let ring: Vec<Pos2> = (0..=36).map(|i| kc + vec2(ang(i as f32 / 36.0).cos(), ang(i as f32 / 36.0).sin()) * 8.75).collect();
-        p.add(egui::Shape::line(ring, Stroke::new(2.5_f32, hot_col(&kresp, gy(0x323232), gy(0x464646)))));
+        p.add(crate::gui::old::Shape::line(ring, Stroke::new(2.5_f32, hot_col(&kresp, gy(0x323232), gy(0x464646)))));
         let a = ang((done.level + 1.0) / 2.0);
         p.line_segment([kc + vec2(a.cos(), a.sin()) * 5.5, kc + vec2(a.cos(), a.sin()) * 10.0], Stroke::new(2.0_f32, WHITE));
         done.level_set = kresp.drag_stopped() || kresp.double_clicked();

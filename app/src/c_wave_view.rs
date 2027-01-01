@@ -417,7 +417,7 @@ fn moved_cue(c: &Cue, t: f64, duration: f64) -> Cue {
 mod tests {
     use super::*;
     use crate::c_deck_side::tests::compare_in;
-    use egui::{vec2, Color32, Vec2};
+    use crate::gui::{vec2, Color32, Vec2};
     use rand::rngs::StdRng;
     use rand::Rng;
 
@@ -477,11 +477,11 @@ mod tests {
                 // (Otherwise egui leaves out what is just outside, with its soft edge, which can show.)
                 ui.ctx().tessellation_options_mut(|o| o.coarse_tessellation_culling = false);
                 old::show(v, ui, r);
-                ui.ctx().input(|i| i.pointer.latest_pos()).and_then(|at| old::cue_at(v, r, at))
+                ui.ctx().input(|i| i.pointer.latest_pos()).and_then(|at| old::cue_at(v, r, at.into()))
             }, |v, ui, r| {
                 v.back(ui, r);
                 v.front(ui, r);
-                ui.ctx().input(|i| i.pointer.latest_pos()).and_then(|at| v.cue_at(r, at))
+                ui.ctx().input(|i| i.pointer.latest_pos()).and_then(|at| v.cue_at(r, at.into()))
             });
             found += hits.iter().flatten().count();
         }

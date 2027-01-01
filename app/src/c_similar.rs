@@ -162,7 +162,7 @@ pub fn rows(ui: &Ui, r: Rect, first: u32, rows: &[Row]) -> Controls {
 mod tests {
     use super::*;
     use crate::c_deck_side::tests::compare_in;
-    use egui::{vec2, Vec2};
+    use crate::gui::{vec2, Vec2};
     use rand::rngs::StdRng;
     use rand::Rng;
     use std::collections::BTreeSet;
@@ -200,7 +200,7 @@ mod tests {
                         1 => (word(&["", "House", "2026-12-30"]), String::new()),
                         _ => Default::default(),
                     };
-                    Row { selected: rng.gen_bool(0.3), missing: rng.gen_bool(0.2), picture: rng.gen_bool(0.5).then(|| (TextureId::User(rng.gen_range(5..9)), Color32::from_white_alpha(200))), title, artist, value, key, stars: (shows == 2).then(|| rng.gen_range(0..6)) }
+                    Row { selected: rng.gen_bool(0.3), missing: rng.gen_bool(0.2), picture: rng.gen_bool(0.5).then(|| (TextureId(rng.gen_range(5..9)), Color32::from_white_alpha(200))), title, artist, value, key, stars: (shows == 2).then(|| rng.gen_range(0..6)) }
                 })
                 .collect();
             State { first: rng.gen_range(1..50), rows }

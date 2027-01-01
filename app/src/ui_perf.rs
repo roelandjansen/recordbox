@@ -18,8 +18,9 @@ use crate::ui_perf_layouts as lay;
 use crate::gui::{pos2, vec2, Rect};
 use crate::ui::Ui;
 #[cfg(test)]
-use egui::{Color32, Pos2};
-use crate::gui::{Sense};
+use crate::gui::{Color32, Pos2};
+#[cfg(test)]
+use crate::gui::Sense;
 
 /// Height of the stacked waveforms.
 const WAVES_H: f32 = 143.0;

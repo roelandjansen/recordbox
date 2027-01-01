@@ -6,7 +6,9 @@
 use crate::c_controls::{area, Area};
 use crate::c_layers::RawLayer;
 use crate::keep::Keep as _;
-use crate::gui::{Color32, Id, LayerId, Mesh, Rect, TextureId, ViewportId};
+use crate::gui::{Color32, Id, LayerId, Mesh, Rect, ViewportId};
+#[cfg(test)]
+use crate::gui::TextureId;
 use crate::context::Context;
 use crate::gui::Vertex;
 use std::collections::HashMap;
@@ -79,14 +81,6 @@ fn scene(ctx: &Context, window: ViewportId) -> Arc<Mutex<Scene>> {
     scene
 }
 
-/// 0 is for triangles without a picture.
-fn number(id: TextureId) -> u64 {
-    match id {
-        TextureId::Managed(_) => 0,
-        TextureId::User(n) => n,
-    }
-}
-
 /// Gives all that a window shows, from back to front.
 pub fn show(ctx: &Context, window: ViewportId, mut each: impl FnMut(&Shape)) {
     extern "C" fn one(to: *mut c_void, shape: *const Shape) {
@@ -115,7 +109,7 @@ pub struct Painter {
     clip: Rect,
     look: Look,
     #[cfg(test)]
-    egui: egui::Painter,
+    egui: crate::gui::old::Painter,
 }
 
 const PLAIN: Look = Look { toward: Color32::TRANSPARENT, opacity: 1.0 };
@@ -125,7 +119,7 @@ impl Painter {
         Painter {
             scene: scene(&ctx, ctx.viewport_id()),
             #[cfg(test)]
-            egui: egui::Painter::new((*ctx).clone(), layer.into(), clip),
+            egui: crate::gui::old::Painter(egui::Painter::new((*ctx).clone(), layer.into(), clip.into())),
             ctx,
             layer,
             clip,
@@ -174,7 +168,7 @@ impl Painter {
     pub fn pale(&mut self, toward: Color32) {
         self.look.toward = toward;
         #[cfg(test)]
-        self.egui.set_fade_to_color(Some(toward));
+        self.egui.set_fade_to_color(Some(toward.into()));
     }
 
     pub fn multiply_opacity(&mut self, by: f32) {
@@ -199,7 +193,7 @@ impl Painter {
     fn shape(&self, m: &Mesh) -> Shape {
         Shape {
             clip: area(self.clip),
-            picture: number(m.texture_id),
+            picture: m.texture_id.0,
             vertices: m.vertices.as_ptr(),
             vertex_count: m.vertices.len(),
             indices: m.indices.as_ptr(),
@@ -214,7 +208,7 @@ impl Painter {
         }
         unsafe { scene_add(self.scene.lock().unwrap().0, crate::c_layers::raw(self.layer), &self.shape(&m), self.look) };
         #[cfg(test)]
-        self.egui.add(egui::Shape::mesh(m));
+        self.egui.add(crate::gui::old::Shape::mesh(m));
     }
 
     /// Keeps a place for something that is drawn later.
@@ -229,16 +223,16 @@ impl Painter {
     pub fn mesh_at(&self, place: Place, m: Mesh) {
         unsafe { scene_set(self.scene.lock().unwrap().0, crate::c_layers::raw(self.layer), place.n, &self.shape(&m), self.look) };
         #[cfg(test)]
-        self.egui.set(place.egui, egui::Shape::mesh(m));
+        self.egui.set(place.egui, egui::Shape::from(crate::gui::old::Shape::mesh(m)));
     }
 }
 
 /// So that the drawings of before, which are of egui, can be made where the new ones are.
 #[cfg(test)]
 impl std::ops::Deref for Painter {
-    type Target = egui::Painter;
+    type Target = crate::gui::old::Painter;
 
-    fn deref(&self) -> &egui::Painter {
+    fn deref(&self) -> &crate::gui::old::Painter {
         &self.egui
     }
 }
@@ -247,26 +241,26 @@ impl std::ops::Deref for Painter {
 impl Painter {
     /// One that draws where one of egui does.
     pub fn of(p: &egui::Painter) -> Painter {
-        Painter { egui: p.clone(), ..Painter::new(Context::of(p.ctx()), p.layer_id().into(), p.clip_rect()) }
+        Painter { egui: crate::gui::old::Painter(p.clone()), ..Painter::new(Context::of(p.ctx()), p.layer_id().into(), p.clip_rect().into()) }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use egui::{pos2, vec2};
-    use crate::gui::{Order};
-    use crate::gui::{RawInput};
+    use crate::gui::{pos2, vec2};
+    use crate::gui::Order;
+    use crate::gui::RawInput;
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 
     type Seen = (Rect, u64, Vec<Vertex>, Vec<u32>);
 
     fn mesh(rng: &mut StdRng) -> Mesh {
-        let mut m = Mesh::with_texture(if rng.gen() { TextureId::default() } else { TextureId::User(rng.gen_range(1..5)) });
+        let mut m = Mesh::with_texture(if rng.gen() { TextureId::default() } else { TextureId(rng.gen_range(1..5)) });
         for _ in 0..rng.gen_range(0..3) {
             let c = Color32::from_rgba_premultiplied(rng.gen(), rng.gen(), rng.gen(), if rng.gen() { 255 } else { rng.gen() });
-            m.add_rect_with_uv(Rect::from_min_size(pos2(rng.gen_range(0..90) as f32, 3.0), vec2(5.0, 6.0)), [egui::epaint::WHITE_UV, egui::epaint::WHITE_UV].into(), c);
+            m.add_rect_with_uv(Rect::from_min_size(pos2(rng.gen_range(0..90) as f32, 3.0), vec2(5.0, 6.0)), Rect::ZERO, c);
         }
         m
     }
@@ -313,7 +307,7 @@ mod tests {
                     fill(&Painter::on(ctx, LayerId::new(Order::Tooltip, Id::new("free"))), rng, 0);
                 });
                 let of_egui: Vec<Seen> = out.shapes.iter().filter_map(|s| match &s.shape {
-                    egui::Shape::Mesh(m) if !m.is_empty() => Some((s.clip_rect, number(m.texture_id), m.vertices.clone(), m.indices.clone())),
+                    egui::Shape::Mesh(m) if !m.is_empty() => Some((s.clip_rect.into(), TextureId::from(m.texture_id).0, Mesh::from((**m).clone()).vertices, m.indices.clone())),
                     _ => None,
                 }).collect();
                 let mut own: Vec<Seen> = vec![];

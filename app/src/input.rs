@@ -497,8 +497,8 @@ impl Seen for Ui {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use egui::{Rect};
-    use crate::gui::{RawInput};
+    use crate::gui::Rect;
+    use crate::gui::RawInput;
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 
@@ -514,24 +514,24 @@ mod tests {
         let near = |a: f32, b: f32| a == b || (a - b).abs() <= 1e-3 * (1.0 + a.abs());
         let close = |a: Vec2, b: Vec2| near(a.x, b.x) && near(a.y, b.y);
         ctx.input(|i| {
-            assert_eq!((&i.events, i.screen_rect, i.focused), (&in_egui(&own.events), own.screen, own.focused));
+            assert_eq!((&i.events, Rect::from(i.screen_rect), i.focused), (&in_egui(&own.events), own.screen, own.focused));
             assert!(Key::ALL.iter().all(|k| i.key_down((*k).into()) == own.key_down(*k)));
             let window = i.viewport();
-            assert_eq!((window.inner_rect, window.fullscreen, window.close_requested()), (own.inner, Some(own.fullscreen), own.close));
+            assert_eq!((window.inner_rect.map(Into::into), window.fullscreen, window.close_requested()), (own.inner, Some(own.fullscreen), own.close));
             let (a, b) = (&i.pointer, &own.pointer);
             assert_eq!((i.time, i.unstable_dt, i.stable_dt, i.predicted_dt, i.modifiers.into()), (own.time, own.unstable_dt, own.stable_dt, own.predicted_dt, own.modifiers));
-            assert_eq!((a.latest_pos(), a.interact_pos(), a.delta()), (b.latest_pos(), b.interact_pos(), b.delta()));
-            assert_eq!((a.press_origin(), a.press_start_time(), a.is_still()), (b.press_origin(), b.press_start_time(), b.is_still()));
+            assert_eq!((a.latest_pos().map(Into::into), a.interact_pos().map(Into::into), a.delta().into()), (b.latest_pos(), b.interact_pos(), b.delta()));
+            assert_eq!((a.press_origin().map(Into::into), a.press_start_time(), a.is_still()), (b.press_origin(), b.press_start_time(), b.is_still()));
             assert_eq!((a.any_pressed(), a.any_released(), a.any_click(), a.any_down()), (b.any_pressed(), b.any_released(), b.any_click(), b.any_down()));
             for n in [PointerButton::Primary, PointerButton::Secondary, PointerButton::Middle, PointerButton::Extra1, PointerButton::Extra2] {
                 let e = n.into();
                 assert_eq!((a.button_down(e), a.button_pressed(e), a.button_released(e)), (b.button_down(n), b.button_pressed(n), b.released & 1 << number(n) != 0), "{n:?}");
             }
-            assert!(close(a.velocity(), b.velocity()) && close(a.direction(), b.direction()), "{:?} {:?} {:?} {:?}", a.velocity(), b.velocity(), a.direction(), b.direction());
+            assert!(close(a.velocity().into(), b.velocity()) && close(a.direction().into(), b.direction()), "{:?} {:?} {:?} {:?}", a.velocity(), b.velocity(), a.direction(), b.direction());
             let since = |x: [f32; 3], y: [f32; 3]| x.iter().zip(&y).all(|(a, b)| near(*a, *b));
             let (x, y) = ([a.time_since_last_click(), a.time_since_last_movement(), i.time_since_last_scroll()], [b.time_since_last_click(), b.time_since_last_movement(), own.time_since_last_scroll()]);
             assert!(since(x, y), "{x:?} {y:?}");
-            assert!(close(i.raw_scroll_delta, own.raw_scroll_delta) && close(i.smooth_scroll_delta, own.smooth_scroll_delta) && near(i.zoom_delta(), own.zoom_delta()), "{:?} {:?} {:?} {:?} {} {}", i.raw_scroll_delta, own.raw_scroll_delta, i.smooth_scroll_delta, own.smooth_scroll_delta, i.zoom_delta(), own.zoom_delta());
+            assert!(close(i.raw_scroll_delta.into(), own.raw_scroll_delta) && close(i.smooth_scroll_delta.into(), own.smooth_scroll_delta) && near(i.zoom_delta(), own.zoom_delta()), "{:?} {:?} {:?} {:?} {} {}", i.raw_scroll_delta, own.raw_scroll_delta, i.smooth_scroll_delta, own.smooth_scroll_delta, i.zoom_delta(), own.zoom_delta());
         });
     }
 

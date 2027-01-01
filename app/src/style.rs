@@ -309,7 +309,7 @@ impl Style {
         s.interaction.tooltip_grace_time = self.tooltip_grace_time;
         s.interaction.show_tooltips_only_when_still = self.show_tooltips_only_when_still;
         macro_rules! same {
-            ($to:expr, $from:expr, $($field:ident)*) => { $($to.$field = $from.$field.clone();)* };
+            ($to:expr, $from:expr, $($field:ident)*) => { $($to.$field = $from.$field.clone().into();)* };
         }
         same!(s.spacing, p, item_spacing menu_margin menu_spacing menu_width button_padding interact_size slider_width slider_rail_height
             combo_width combo_height text_edit_width icon_width icon_width_inner icon_spacing tooltip_width default_area_size);
@@ -319,7 +319,8 @@ impl Style {
         if s.visuals.dark_mode != v.dark_mode {
             s.visuals = if v.dark_mode { egui::Visuals::dark() } else { egui::Visuals::light() };
         }
-        same!(s.visuals, v, override_text_color faint_bg_color extreme_bg_color window_fill window_stroke menu_corner_radius panel_fill clip_rect_margin);
+        s.visuals.override_text_color = v.override_text_color.map(Into::into);
+        same!(s.visuals, v, faint_bg_color extreme_bg_color window_fill window_stroke menu_corner_radius panel_fill clip_rect_margin);
         same!(s.visuals.selection, v.selection, bg_fill stroke);
         same!(s.visuals.text_cursor, v.text_cursor, stroke blink on_duration off_duration);
         let (to, from) = (&mut s.visuals.widgets, &v.widgets);
@@ -339,7 +340,7 @@ impl Style {
         own.tooltip_grace_time = s.interaction.tooltip_grace_time;
         own.show_tooltips_only_when_still = s.interaction.show_tooltips_only_when_still;
         macro_rules! same {
-            ($to:expr, $from:expr, $($field:ident)*) => { $($to.$field = $from.$field.clone();)* };
+            ($to:expr, $from:expr, $($field:ident)*) => { $($to.$field = $from.$field.clone().into();)* };
         }
         let (p, v) = (&mut own.spacing, &mut own.visuals);
         same!(p, s.spacing, item_spacing menu_margin menu_spacing menu_width button_padding interact_size slider_width slider_rail_height
@@ -347,7 +348,8 @@ impl Style {
         same!(p.scroll, s.spacing.scroll, floating bar_width handle_min_length bar_inner_margin bar_outer_margin floating_width floating_allocated_width
             foreground_color dormant_background_opacity active_background_opacity interact_background_opacity dormant_handle_opacity
             active_handle_opacity interact_handle_opacity);
-        same!(v, s.visuals, dark_mode override_text_color faint_bg_color extreme_bg_color window_fill window_stroke menu_corner_radius panel_fill clip_rect_margin);
+        v.override_text_color = s.visuals.override_text_color.map(Into::into);
+        same!(v, s.visuals, dark_mode faint_bg_color extreme_bg_color window_fill window_stroke menu_corner_radius panel_fill clip_rect_margin);
         same!(v.selection, s.visuals.selection, bg_fill stroke);
         same!(v.text_cursor, s.visuals.text_cursor, stroke blink on_duration off_duration);
         let (to, from) = (&mut v.widgets, &s.visuals.widgets);

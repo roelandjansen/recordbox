@@ -50,7 +50,7 @@ pub fn apply_style(ui: &mut Ui) {
     s.visuals.extreme_bg_color = gy(0x000000);
     let w = &mut s.visuals.widgets;
     for v in [&mut w.inactive, &mut w.hovered, &mut w.active, &mut w.open] {
-        v.corner_radius = 3.0.into();
+        v.corner_radius = crate::gui::CornerRadius::same(3);
         v.bg_stroke = Stroke::NONE;
         v.expansion = 0.0;
         v.weak_bg_fill = gy(0x000000);
@@ -618,14 +618,14 @@ impl Bars {
 /// Where the pointer says a fader should be this frame, or None when it is not being moved.
 /// Covers the press, the drag, the frame the button is released in (a fast drag's last move
 /// arrives together with the release) and a press and release that both arrive in one frame,
-/// which egui reports as neither a click nor a drag when the pointer moved in between.
+/// which is reported as neither a click nor a drag when the pointer moved in between.
 pub(crate) fn slider_pos(ui: &Ui, resp: &crate::response::Response, hit: Rect) -> Option<crate::gui::Pos2> {
     if let Some(p) = resp.interact_pointer_pos().filter(|_| resp.dragged() || resp.is_pointer_button_down_on() || resp.clicked() || resp.drag_stopped()) {
         ui.kept(|d| d.set(resp.id.with("slider_down"), resp.is_pointer_button_down_on()));
         return Some(p);
     }
     // The button was held on the fader in the frame before: a release now ends that drag,
-    // wherever the pointer has got to (egui starts no drag when the move and the release
+    // wherever the pointer has got to (no drag starts when the move and the release
     // arrive together).
     let key = resp.id.with("slider_down");
     let was_down = ui.kept(|d| d.get::<bool>(key)).unwrap_or(false);
@@ -652,8 +652,8 @@ pub(crate) fn slider_pos(ui: &Ui, resp: &crate::response::Response, hit: Rect) -
 #[cfg(test)]
 mod slider_tests {
     use super::*;
-    use egui::{pos2, vec2};
-    use crate::gui::{Sense};
+    use crate::gui::{pos2, vec2};
+    use crate::gui::Sense;
     use crate::gui::{Event, PointerButton, RawInput};
 
     /// Run one frame with these pointer events over a 100 pt fader at x 100..200 and return
@@ -704,8 +704,8 @@ mod slider_tests {
 
 #[cfg(test)]
 /// A rectangle filled with a vertical gradient (`top` to `bottom`), square-cornered.
-pub fn vgrad_rect(p: &egui::Painter, r: Rect, top: Color32, bottom: Color32) {
-    let mut m = egui::Mesh::default();
+pub fn vgrad_rect(p: &crate::gui::old::Painter, r: Rect, top: Color32, bottom: Color32) {
+    let mut m = crate::gui::Mesh::default();
     let i = m.vertices.len() as u32;
     m.colored_vertex(r.left_top(), top);
     m.colored_vertex(r.right_top(), top);
@@ -713,5 +713,5 @@ pub fn vgrad_rect(p: &egui::Painter, r: Rect, top: Color32, bottom: Color32) {
     m.colored_vertex(r.right_bottom(), bottom);
     m.add_triangle(i, i + 1, i + 2);
     m.add_triangle(i + 1, i + 3, i + 2);
-    p.add(egui::Shape::mesh(m));
+    p.add(crate::gui::old::Shape::mesh(m));
 }

@@ -1,7 +1,8 @@
 //! Simple vector icons drawn with the painter, in the line style of the original's skin
 //! (1.2–1.6 pt strokes, rounded). Each draws inside `r` with colour `c`.
 
-use egui::{vec2, Color32, Painter, Pos2, Rect, Shape, Stroke};
+use crate::gui::old::{Painter, Shape};
+use crate::gui::{vec2, Color32, Pos2, Rect, Stroke};
 
 fn s(c: Color32, w: f32) -> Stroke {
     Stroke::new(w, c)

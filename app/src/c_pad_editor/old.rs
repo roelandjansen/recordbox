@@ -3,8 +3,9 @@
 
 use super::*;
 use crate::c_text::Texts;
-use egui::{pos2, Align2, Color32, Painter, Pos2, Stroke};
-use crate::gui::{FontId};
+use crate::gui::old::Painter;
+use crate::gui::{pos2, Align2, Color32, Pos2, Stroke};
+use crate::gui::FontId;
 
 const W: f32 = 640.0;
 const TAB_H: f32 = 30.0;
@@ -20,7 +21,7 @@ fn arial(size: f32) -> FontId {
 }
 
 fn triangle_down(p: &Painter, c: Pos2, w: f32, h: f32, col: Color32) {
-    p.add(egui::Shape::convex_polygon(vec![pos2(c.x - w / 2.0, c.y - h / 2.0), pos2(c.x + w / 2.0, c.y - h / 2.0), pos2(c.x, c.y + h / 2.0)], col, Stroke::NONE));
+    p.add(crate::gui::old::Shape::convex_polygon(vec![pos2(c.x - w / 2.0, c.y - h / 2.0), pos2(c.x + w / 2.0, c.y - h / 2.0), pos2(c.x, c.y + h / 2.0)], col, Stroke::NONE));
 }
 
 pub fn editor(s: &Editor, ui: &mut Ui, rect: Rect) -> Used {

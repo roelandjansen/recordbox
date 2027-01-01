@@ -1,4 +1,4 @@
-//! The grid panel repeats while the primary button is down. egui releases
+//! The grid panel repeats while the primary button is down. C releases
 //! the click candidate after 0.8 s, before the first repeat at 1 s.
 use crate::wake::Again as _;
 use crate::input::Seen as _;
@@ -64,7 +64,7 @@ pub(crate) fn steps(ui: &Ui, resp: &Response) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use egui::{self, pos2};
+    use crate::gui::{pos2};
     use crate::gui::{Event, PointerButton};
 
     #[test]
@@ -88,7 +88,7 @@ mod tests {
             let mut step = 0;
             let _ = ctx.run(raw, |ctx| {
                 crate::ui::panel(ctx, |ui| {
-                    let r = egui::Rect::from_min_max(pos2(10., 10.), pos2(50., 50.));
+                    let r = crate::gui::Rect::from_min_max(pos2(10., 10.), pos2(50., 50.));
                     let button = crate::c_react::at(ui, r, ui.id().with("move"), crate::gui::Sense::click());
                     step = steps(ui, &button);
                 });

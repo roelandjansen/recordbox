@@ -231,7 +231,8 @@ mod tests {
     use crate::ui_kit::Bars;
     use crate::ui_perf_layouts::{arial, arial_b};
     use crate::ui_player::tri_up;
-    use egui::{self, vec2, Align2, Painter, Stroke, TextureId};
+    use crate::gui::old::Painter;
+    use crate::gui::{vec2, Align2, Stroke, TextureId};
     use crate::gui::{FontId, Sense};
     use rand::rngs::StdRng;
     use rand::Rng;
@@ -401,7 +402,7 @@ mod tests {
             let px = x_of(o.at);
             p.rect_filled(Rect::from_min_max(pos2(px - 0.5, top), pos2(px + 0.5, base)), 0.0, gy(0xC8C8C8));
             let cx = x_of(o.cue);
-            p.with_clip_rect(bx).add(egui::Shape::convex_polygon(vec![pos2(cx, base - 5.0), pos2(cx + 5.35, base + 3.5), pos2(cx - 5.35, base + 3.5)], CUE_MARK, Stroke::NONE));
+            p.with_clip_rect(bx).add(crate::gui::old::Shape::convex_polygon(vec![pos2(cx, base - 5.0), pos2(cx + 5.35, base + 3.5), pos2(cx - 5.35, base + 3.5)], CUE_MARK, Stroke::NONE));
         }
         old_use(ui, Rect::from_min_max(pos2(x0, base - full_h - 3.0), pos2(x1, base + 6.0)), x0, width)
     }
@@ -411,7 +412,7 @@ mod tests {
         let time = |rng: &mut StdRng| rng.gen_range(0.0..=length);
         let wave = match rng.gen_range(0..5) {
             0 => None,
-            1 | 2 => Some(Small::Picture(TextureId::Managed(7))),
+            1 | 2 => Some(Small::Picture(TextureId(7))),
             _ => Some(Small::Columns((0..300).map(|_| [30, 20, 10].map(|h| (rng.gen_range(0.0..h as f32), if rng.gen_bool(0.1) { Color32::TRANSPARENT } else { Color32::from_rgb(rng.gen(), h, 200) }))).collect())),
         };
         let (mut phrases, mut start) = (vec![], 0.0);

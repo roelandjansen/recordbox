@@ -116,7 +116,8 @@ pub fn whole<R>(ctx: &Context, show: impl FnOnce(&mut Ui) -> R) -> R {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use egui::{CentralPanel, Frame, Pos2, TopBottomPanel, Vec2};
+    use egui::{CentralPanel, Frame, TopBottomPanel};
+    use crate::gui::{Pos2, Vec2};
     use rand::{Rng, SeedableRng};
 
     /// With the panels of egui, as it was.
@@ -135,7 +136,7 @@ mod tests {
             (!s.browser_only || perf).then(|| at(TopBottomPanel::top("player"), s.player))
         };
         let browser = CentralPanel::default().frame(Frame::NONE).show(ctx, |ui| ui.max_rect()).inner;
-        Places { menubar, header, recorder, player, browser, footer }
+        Places { menubar: menubar.into(), header: header.into(), recorder: recorder.map(Into::into), player: player.map(Into::into), browser: browser.into(), footer: footer.into() }
     }
 
     #[test]

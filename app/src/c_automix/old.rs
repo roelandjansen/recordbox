@@ -3,7 +3,8 @@
 use super::{Head, CLEAR, SAVE, SETTINGS, START};
 use crate::c_text::Texts;
 use crate::theme::*;
-use egui::{pos2, vec2, Align2, Color32, Painter, Rect, Shape, Stroke};
+use crate::gui::old::{Painter, Shape};
+use crate::gui::{pos2, vec2, Align2, Color32, Rect, Stroke};
 use crate::gui::{FontId, Sense};
 use crate::ui::Ui;
 

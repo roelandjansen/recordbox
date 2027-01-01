@@ -154,7 +154,7 @@ pub fn show(app: &mut App, ui: &mut Ui, w: f32, columns: &[Col], bottom: f32) {
 mod tests {
     use super::*;
     use crate::c_deck_side::tests::compare_in;
-    use egui::Vec2;
+    use crate::gui::Vec2;
     use rand::rngs::StdRng;
     use rand::Rng;
     use std::collections::BTreeSet;

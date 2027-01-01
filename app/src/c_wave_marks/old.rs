@@ -6,7 +6,7 @@ use super::*;
 use crate::c_text::Texts;
 use crate::theme::*;
 use crate::ui_perf_layouts::arial_b;
-use egui::{vec2, Align2, Color32, Stroke};
+use crate::gui::{vec2, Align2, Color32, Stroke};
 use crate::gui::{FontId, Sense};
 
 pub fn marks(s: &Marks, ui: &mut Ui, r: Rect) -> u32 {

@@ -830,7 +830,9 @@ mod tests {
     use crate::ui_feel::{hl, hl_if, hot_col, press};
     use crate::ui_perf_layouts::arial;
     use crate::ui_player::{lighten, press_fired};
-    use egui::{Shape, Stroke, StrokeKind, Vec2};
+    use egui::StrokeKind;
+    use crate::gui::old::Shape;
+    use crate::gui::{Stroke, Vec2};
     use rand::rngs::StdRng;
     use rand::Rng;
 
@@ -883,7 +885,7 @@ mod tests {
                 crate::c_react::at(ui, sr.shrink(4.0), ui.id().with(("smp_empty", pad)), Sense::click());
             }
             let (playing, frac) = (slot.rest.playing, slot.rest.position);
-            let hovered = ui.ctx().pointer_latest_pos().is_some_and(|pp| sr.contains(pp));
+            let hovered = ui.ctx().pointer_latest_pos().is_some_and(|pp| sr.contains(pp.into()));
             let mr = s_at(sw - 11.0, 6.0, 4.0, 32.0);
             p.rect_filled(mr, 0.0, OFF);
             if slot.rest.level > 0.0 {

@@ -5,8 +5,10 @@ use super::*;
 use crate::c_text::Texts;
 use crate::theme::*;
 use crate::ui_kit::{self as kit, Bars};
-use egui::{vec2, Align2, Painter, Shape, Stroke, StrokeKind};
-use crate::gui::{Sense};
+use egui::StrokeKind;
+use crate::gui::old::{Painter, Shape};
+use crate::gui::{vec2, Align2, Stroke};
+use crate::gui::Sense;
 use crate::response::Response;
 
 const ICON: Color32 = hex(0x969696);

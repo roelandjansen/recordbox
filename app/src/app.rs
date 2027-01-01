@@ -1281,7 +1281,7 @@ pub struct App {
     /// The track list's vertical scroll position set by dragging its scroll bar (applied on the
     /// next frame).
     pub list_scroll_to: Option<f32>,
-    /// Edit menu commands waiting to be handed to egui as input events on the next frame:
+    /// Edit menu commands waiting to come in as input events on the next frame:
     /// 0 cut, 1 copy, 2 paste, 3 select all.
     pub edit_cmds: Vec<u8>,
     /// Library management state kept by `library_ext` (histories, Tag List, filter, preview…).

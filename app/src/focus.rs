@@ -203,9 +203,9 @@ pub fn both(r: &Response, own: bool) -> (bool, bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use egui::{pos2, vec2};
-    use crate::gui::{Sense};
-    use crate::gui::{Modifiers};
+    use crate::gui::{pos2, vec2};
+    use crate::gui::Sense;
+    use crate::gui::Modifiers;
     use rand::{rngs::StdRng, Rng, SeedableRng};
 
     /// Any controls and keys: in each picture the same one has the keyboard as with egui.

@@ -310,7 +310,7 @@ mod tests {
     use crate::theme::*;
     use crate::ui_feel::{hl, hl_if};
     use crate::ui_player::{lighten, press_fired};
-    use egui::{self, pos2, vec2, Align2, Stroke, Vec2};
+    use crate::gui::{pos2, vec2, Align2, Stroke, Vec2};
     use crate::gui::{FontId, Sense};
     use rand::rngs::StdRng;
     use rand::Rng;
@@ -326,7 +326,7 @@ mod tests {
     }
 
     fn aims(size: Vec2, form: Form) -> Vec<Vec2> {
-        (0..PADS).flat_map(|i| [0.3, 0.92].map(|x| place(Rect::from_min_size(egui::Pos2::ZERO, size), form, i).lerp_inside(vec2(x, 0.5)).to_vec2())).collect()
+        (0..PADS).flat_map(|i| [0.3, 0.92].map(|x| place(Rect::from_min_size(crate::gui::Pos2::ZERO, size), form, i).lerp_inside(vec2(x, 0.5)).to_vec2())).collect()
     }
 
     fn dark(resp: &crate::response::Response) -> Color32 {

@@ -307,6 +307,7 @@ impl UiBuilder {
         self
     }
 
+    #[cfg(test)]
     pub fn disabled(mut self) -> UiBuilder {
         self.disabled = true;
         self
@@ -339,13 +340,12 @@ pub enum TextWrapMode {
     Wrap,
     /// It makes its place wider.
     Extend,
-    /// It ends in "…".
-    Truncate,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum FontFamily {
     Proportional,
+    #[cfg(test)]
     Monospace,
     Name(Arc<str>),
 }

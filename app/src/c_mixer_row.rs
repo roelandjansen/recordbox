@@ -95,8 +95,8 @@ mod tests {
     use crate::ui_perf::knob;
     use crate::ui_perf_layouts::arial_b;
     use crate::ui_player::lighten;
-    use egui::{self, vec2, Align2, Stroke, Vec2};
-    use crate::gui::{Sense};
+    use crate::gui::{vec2, Align2, Stroke, Vec2};
+    use crate::gui::Sense;
     use rand::rngs::StdRng;
     use rand::Rng;
 
@@ -108,7 +108,7 @@ mod tests {
         let cy = r.min.y + 21.0;
         let x = |v: f32| s.middle + (v - 756.0);
         let hc = pos2(x(450.0), cy);
-        p.add(egui::Shape::line((0..=16).map(|i| { let a = (180.0 + 180.0 * i as f32 / 16.0).to_radians(); hc + vec2(a.cos() * 7.5, a.sin() * 7.5 + 2.0) }).collect(), Stroke::new(1.8_f32, WHITE)));
+        p.add(crate::gui::old::Shape::line((0..=16).map(|i| { let a = (180.0 + 180.0 * i as f32 / 16.0).to_radians(); hc + vec2(a.cos() * 7.5, a.sin() * 7.5 + 2.0) }).collect(), Stroke::new(1.8_f32, WHITE)));
         p.rect_filled(Rect::from_min_size(hc + vec2(-9.0, 1.5), vec2(3.5, 7.0)), 1.0, WHITE);
         p.rect_filled(Rect::from_min_size(hc + vec2(5.5, 1.5), vec2(3.5, 7.0)), 1.0, WHITE);
         let note = if s.headphones { "Headphones: MIX balances the cued decks (left) and the master (right); LEVEL is the headphones volume." } else { "Headphones.\nNo headphones output is set: choose one in Preferences > Audio > Input/Output (it needs a device with four or more outputs)." };

@@ -1,7 +1,7 @@
 use super::*;
 use crate::c_button::tests::{missing, shapes_in};
 use crate::theme::hex;
-use egui::{self, vec2};
+use crate::gui::{vec2};
 use crate::gui::{Event, Modifiers, MouseWheelUnit, PointerButton, RawInput, ViewportInfo};
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
@@ -46,7 +46,7 @@ fn content(ui: &mut Ui, c: &Case, range: Range<usize>, to: Option<usize>, clicke
                 if mine {
                     reveal(ui, r);
                 } else {
-                    ui.egui(|ui| ui.scroll_to_rect(r, None));
+                    ui.egui(|ui| ui.scroll_to_rect(r.into(), None));
                 }
             }
         }
@@ -88,7 +88,7 @@ trait Parts {
 
 impl<R> Parts for egui::scroll_area::ScrollAreaOutput<R> {
     fn into_parts(self) -> (Vec2, Vec2) {
-        (self.state.offset, self.content_size)
+        (self.state.offset.into(), self.content_size.into())
     }
 }
 
@@ -140,7 +140,7 @@ fn as_before() {
         };
         let c = Case { count: if c.bar == 1 { c.count.max(2) } else { c.count }, ..c };
         let scale = [1.0, 1.25, 1.5, 2.0][rng.gen_range(0..4)];
-        let r = Rect::from_min_size(egui::pos2(12.0, 9.0), vec2(170.0, 150.0));
+        let r = Rect::from_min_size(crate::gui::pos2(12.0, 9.0), vec2(170.0, 150.0));
         let both = [Context::default(), Context::default()];
         both.iter().for_each(crate::theme::apply);
         let mut trail: Vec<String> = vec![];
@@ -148,7 +148,7 @@ fn as_before() {
         let mut time = 0.0;
         let mut mouse = r.center();
         for step in 0..14 {
-            let any = |rng: &mut StdRng| if rng.gen_bool(0.5) { egui::pos2(rng.gen_range(5.0..195.0), rng.gen_range(5.0..170.0)) } else if across { egui::pos2(rng.gen_range(12.0..182.0), rng.gen_range(35.0..160.0)) } else { egui::pos2(rng.gen_range(100.0..182.0), rng.gen_range(9.0..159.0)) };
+            let any = |rng: &mut StdRng| if rng.gen_bool(0.5) { crate::gui::pos2(rng.gen_range(5.0..195.0), rng.gen_range(5.0..170.0)) } else if across { crate::gui::pos2(rng.gen_range(12.0..182.0), rng.gen_range(35.0..160.0)) } else { crate::gui::pos2(rng.gen_range(100.0..182.0), rng.gen_range(9.0..159.0)) };
             let button = |pos, pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
             let mut events: Vec<Vec<Event>> = vec![];
             let (mut at, mut to) = (None, None);
@@ -216,7 +216,7 @@ fn as_before() {
                 trail.push(format!("{step}.{n} at {at:?} to {to:?} {:?} old {:?} new {:?}", events.last(), a.0 .1, b.0 .1));
                 let far = |x: f32, y: f32| (x - y).abs() > 0.05;
                 // (Of what is hardly there, one of them may be left out.)
-                let shows = |v: &egui::epaint::Vertex| v.color.to_array().iter().any(|c| *c > 3);
+                let shows = |v: &crate::gui::Vertex| v.color.to_array().iter().any(|c| *c > 3);
                 let left = [missing(&a.2, &b.2), missing(&b.2, &a.2)].map(|l| l.into_iter().filter(shows).collect::<Vec<_>>());
                 let same = a.0 .0 == b.0 .0 && !a.0 .1.iter().zip(&b.0 .1).any(|(x, y)| (0..3).any(|k| far(x[k], y[k]))) && (a.1.min - b.1.min).length() < 0.02 && left.iter().all(Vec::is_empty);
                 let press = matches!(events.last(), Some(Event::PointerButton { pressed: true, .. }));
@@ -227,7 +227,7 @@ fn as_before() {
                 }
                 before = b.0 .1.clone();
                 if !same {
-                    let place = |v: &Vec<egui::epaint::Vertex>| v.iter().fold(Rect::NOTHING, |r, v| r.union(Rect::from_min_max(v.pos, v.pos)));
+                    let place = |v: &Vec<crate::gui::Vertex>| v.iter().fold(Rect::NOTHING, |r, v| r.union(Rect::from_min_max(v.pos, v.pos)));
                     wrong.push(format!("{}\n{what}: {:?} {:?}, after {:?} {:?}, left {} {:?} {} {:?}", trail[trail.len().saturating_sub(6)..].join("\n"), a.0, b.0, a.1.min, b.1.min, left[0].len(), place(&left[0]), left[1].len(), place(&left[1])));
                     continue 'cases;
                 }

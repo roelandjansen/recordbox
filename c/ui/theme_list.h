@@ -76,7 +76,7 @@ COLOR(BLUE, 0x1473eb, 0x1473eb)
 COLOR(BTN, 0x282828, 0xc8c8c8)
 // Frames, handles of scroll bars, filter buttons.
 COLOR(SCROLL, 0x323232, 0xc8c8c8)
-// The handle of a scroll bar, and the face of egui's plain buttons.
+// The handle of a scroll bar, and the face of plain buttons.
 COLOR(THUMB, 0x282828, 0x969696)
 // An item of a menu or list under the mouse.
 COLOR(HOVER, 0x3a3a3a, 0xffffff)

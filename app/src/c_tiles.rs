@@ -3,7 +3,7 @@
 use crate::app::{App, SideMode, View};
 use crate::c_controls::Area;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
-use crate::gui::{Rect};
+use crate::gui::Rect;
 use crate::ui::Ui;
 
 #[repr(C)]
@@ -187,8 +187,9 @@ mod tests {
     use crate::c_button::tests::{missing, shapes};
     use crate::theme::*;
     use crate::ui_feel::{hl, hover};
-    use egui::{self, pos2, vec2, Color32, Painter, Pos2, Stroke};
-    use crate::gui::{Sense};
+    use crate::gui::old::Painter;
+    use crate::gui::{pos2, vec2, Color32, Pos2, Stroke};
+    use crate::gui::Sense;
     use crate::gui::{Event, Modifiers, PointerButton, RawInput, ViewportInfo};
     use crate::context::Context;
     use rand::rngs::StdRng;
@@ -215,7 +216,7 @@ mod tests {
                 p.rect_stroke(rr, 1.5, Stroke::new(1.0_f32, WHITE), egui::StrokeKind::Inside);
                 hi.c()
             } else {
-                old::tile_t(p, rr, false, hover(&resp), true, BG2.c())
+                old::tile_t(p, rr, false, hover(&resp), true, BG2.c()).into()
             };
             LEFT[n](p, rr, WHITE.c(), bg);
             if resp.clicked() {
@@ -224,7 +225,7 @@ mod tests {
         }
         let sr = Rect::from_center_size(pos2(r.min.x + 20.0, r.max.y - 20.0), vec2(18.0, 12.0));
         let resp = crate::c_react::at(ui, sr.expand(3.0), ui.id().with("strip_sync"), Sense::click());
-        old::sync_arrows(p, sr, if s.syncing { BLUE.c() } else { hl(&resp, gy(0xDCDCDC), WHITE.c()) });
+        old::sync_arrows(p, sr, if s.syncing { BLUE.c().into() } else { hl(&resp, gy(0xDCDCDC), WHITE.c()).into() });
         if resp.clicked() && !s.syncing { SYNC } else { clicked }
     }
 
@@ -239,7 +240,7 @@ mod tests {
                 p.rect_stroke(rr, 1.5, Stroke::new(1.0_f32, WHITE), egui::StrokeKind::Inside);
                 ROW_SEL.c()
             } else {
-                old::tile_t(p, rr, false, hover(&resp), true, BG2.c())
+                old::tile_t(p, rr, false, hover(&resp), true, BG2.c()).into()
             };
             LEFT[n](p, rr, WHITE.c(), bg);
             if resp.clicked() {

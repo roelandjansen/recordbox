@@ -227,7 +227,7 @@ pub fn show(app: &mut App, ui: &mut Ui, r: Rect) {
 mod tests {
     use super::*;
     use crate::c_button::tests::{missing, shapes};
-    use egui::{self, Pos2};
+    use crate::gui::Pos2;
     use crate::gui::{Event, Modifiers, PointerButton, RawInput, ViewportInfo};
     use crate::context::Context;
     use rand::rngs::StdRng;
