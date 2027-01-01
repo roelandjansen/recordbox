@@ -263,7 +263,7 @@ mod tests {
         let mut m = Mesh::with_texture(if rng.gen() { TextureId::default() } else { TextureId::User(rng.gen_range(1..5)) });
         for _ in 0..rng.gen_range(0..3) {
             let c = Color32::from_rgba_premultiplied(rng.gen(), rng.gen(), rng.gen(), if rng.gen() { 255 } else { rng.gen() });
-            m.add_colored_rect(Rect::from_min_size(pos2(rng.gen_range(0..90) as f32, 3.0), vec2(5.0, 6.0)), c);
+            m.add_rect_with_uv(Rect::from_min_size(pos2(rng.gen_range(0..90) as f32, 3.0), vec2(5.0, 6.0)), [egui::epaint::WHITE_UV, egui::epaint::WHITE_UV].into(), c);
         }
         m
     }
