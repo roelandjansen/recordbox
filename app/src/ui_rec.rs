@@ -608,9 +608,6 @@ impl App {
     }
 }
 
-/// Height of the EXPORT mode strip.
-pub const EXPORT_H: f32 = 44.0;
-
 // ---------------------------------------------------------------- windows after a recording
 
 fn hms_ms(ms: f64) -> String {

@@ -104,8 +104,9 @@ pub fn browser(app: &mut App, ui: &mut Ui) {
     let strip = Rect::from_min_size(full.min, vec2(37.0, full.height()));
     let tree = Rect::from_min_max(pos2(strip.max.x, full.min.y), pos2(full.min.x + tw, full.max.y));
     let right_strip = Rect::from_min_max(pos2(full.max.x - 25.0, full.min.y), full.max);
-    // Which side was clicked last decides how bright the lit source tile is.
-    if let Some(pp) = ui.input(|i| if i.pointer.primary_pressed() { i.pointer.interact_pos() } else { None }) {
+    // Which side was clicked last decides how bright the lit source tile is (not a click in a menu over them).
+    let pressed = ui.input(|i| i.pointer.interact_pos().filter(|_| i.pointer.primary_pressed()));
+    if let Some(pp) = pressed.filter(|pp| ui.ctx().layer_id_at(*pp).is_none_or(|l| l == ui.layer_id())) {
         if strip.contains(pp) || tree.contains(pp) {
             app.ext.tree_focus = true;
         } else if full.contains(pp) && !right_strip.contains(pp) {

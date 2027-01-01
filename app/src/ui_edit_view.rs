@@ -73,15 +73,13 @@ pub fn hides_browser(app: &App) -> bool {
 
 /// The editor between the top bar and the browser (or the status bar, when the browser is
 /// hidden).
-pub fn top_panel(app: &mut App, ctx: &egui::Context) {
-    let avail = ctx.available_rect();
-    // rekordbox: 291 pt with the browser shown (its top bar is 1 pt taller than recordbox's);
-    // the browser draws from one point above its own panel, so this one is a point taller.
-    let h = if app.prefs.edit.show_browser { 293.0_f32.min(avail.height()) } else { avail.height() };
-    egui::TopBottomPanel::top("edit_panel").exact_height(h).show_separator_line(false).frame(egui::Frame::NONE).show(ctx, |ui| {
-        crate::c_draw::ground(ui, Color32::BLACK);
-        panel(app, ui)
-    });
+pub fn top_panel(app: &mut App, ctx: &egui::Context, at: Option<Rect>) {
+    if let Some(r) = at {
+        crate::c_main_view::panel(ctx, "edit_panel", r, r, |ui| {
+            crate::c_draw::ground(ui, Color32::BLACK);
+            panel(app, ui)
+        });
+    }
     modals(app, ctx);
 }
 

@@ -34,6 +34,7 @@ mod c_loops;
 mod c_loudness;
 mod c_list;
 mod c_marks;
+mod c_main_view;
 mod c_menu;
 mod c_menubar;
 mod c_mix_link;
@@ -251,6 +252,25 @@ mod vocal_rb_mp3;
 mod vocal_rb_net;
 
 use app::App;
+
+/// What decides on the panels of the main window.
+fn main_view(app: &App) -> c_main_view::State {
+    use ui_perf_layouts::Layout;
+    let perf = app.performance();
+    c_main_view::State {
+        screen: match perf {
+            true => c_main_view::Screen::Performance,
+            _ if ui_edit::is_edit(app) => c_main_view::Screen::Edit,
+            _ => c_main_view::Screen::Export,
+        },
+        browse: perf && matches!(ui_perf_layouts::layout(app), Layout::Browse2 | Layout::Browse4),
+        recorder: app.prefs.rec.panel,
+        recorder_export: app.prefs.rec.panel_export,
+        browser_only: app.prefs.browser_only,
+        browser: app.prefs.edit.show_browser,
+        player: app.player_height(),
+    }
+}
 
 /// Size of the main window, and the smallest one, in points.
 const WINDOW: [f32; 2] = [1512.0, 921.0 + menus::BAR_H];
@@ -511,46 +531,33 @@ impl Gui {
         }
         app.dialogs.ext.fullscreen = fs;
 
-        egui::TopBottomPanel::top("menubar").exact_height(menus::BAR_H).show_separator_line(false).frame(egui::Frame::NONE).show(ctx, |ui| {
+        let window = ctx.screen_rect();
+        let at = c_main_view::places(window, &main_view(app));
+        c_main_view::panel(ctx, "menubar", at.menubar, at.menubar, |ui| {
             c_draw::ground(ui, theme::HEADER.c());
             step!(menus::bar(app, ui));
         });
-        egui::TopBottomPanel::top("header").exact_height(28.0).show_separator_line(false).frame(egui::Frame::NONE).show(ctx, |ui| {
+        c_main_view::panel(ctx, "header", at.header, at.header, |ui| {
             c_draw::ground(ui, theme::HEADER.c());
             step!(c_header::header(app, ui));
         });
-        // The browser ends 895 pt down (a 26 pt footer) in EXPORT, PERFORMANCE's Browse layouts
-        // and with the recording panel open, and 893 (28 pt) in the other PERFORMANCE screens and
-        // in EDIT (whose tool panel draws to 895 itself): the rule fitted to the 7.2.19 captures
-        // (not traced).
-        let foot_h = if app.performance() {
-            let browse = matches!(ui_perf_layouts::layout(app), ui_perf_layouts::Layout::Browse2 | ui_perf_layouts::Layout::Browse4);
-            if browse || app.prefs.rec.panel { 26.0 } else { 28.0 }
-        } else if ui_edit::is_edit(app) {
-            28.0
-        } else {
-            26.0
-        };
-        egui::TopBottomPanel::bottom("footer").exact_height(foot_h).show_separator_line(false).frame(egui::Frame::NONE).show(ctx, |ui| {
+        // (These two can have switched to another screen.)
+        let at = c_main_view::places(window, &main_view(app));
+        c_main_view::panel(ctx, "footer", at.footer, at.footer, |ui| {
             c_draw::ground(ui, theme::BG.c());
             c_footer::footer(app, ui);
         });
-        // EXPORT mode's recording panel, a strip under the top bar.
-        if !app.performance() && app.prefs.rec.panel_export {
-            egui::TopBottomPanel::top("recstrip").exact_height(ui_rec::EXPORT_H).show_separator_line(false).frame(egui::Frame::NONE).show(ctx, |ui| {
+        if let Some(r) = at.recorder {
+            c_main_view::panel(ctx, "recstrip", r, r, |ui| {
                 c_draw::ground(ui, theme::BG2.c());
-                let r = ui.max_rect();
                 c_recorder::strip(app, ui, r)
             });
         }
-        if ui_edit::is_edit(app) { step!(ui_edit_view::top_panel(app, ctx)); } else
-        if !app.prefs.browser_only || app.performance() {
-            // The header is 28 pt and 1 Player / 2 Players 256 pt tall with no rule between them
-            // (measured on rekordbox: the player ends 284 pt below the window top); the Simple
-            // Player is one 58 pt row.
-            let h = app.player_height();
+        if ui_edit::is_edit(app) {
+            step!(ui_edit_view::top_panel(app, ctx, at.player));
+        } else if let Some(r) = at.player {
             let perf = app.performance();
-            egui::TopBottomPanel::top(egui::Id::new(("player", if perf { 9 } else { app.prefs.player_layout.min(3) }))).exact_height(h).show_separator_line(false).frame(egui::Frame::NONE).show(ctx, |ui| {
+            c_main_view::panel(ctx, &format!("player{}", if perf { 9 } else { app.prefs.player_layout.min(3) }), r, r, |ui| {
                 c_draw::ground(ui, theme::BG.c());
                 match app.prefs.player_layout {
                     _ if perf => step!(ui_perf::performance(app, ui)),
@@ -562,10 +569,9 @@ impl Gui {
         }
         // Split Screen: the browser is in a window of its own (split.rs).
         let split = split::frame(app, ctx);
-        egui::CentralPanel::default().frame(egui::Frame::NONE).show(ctx, |ui| {
+        c_main_view::panel(ctx, "browser", at.browser, window, |ui| {
             c_draw::ground(ui, theme::BG.c());
-            if ui_edit_view::hides_browser(app) { return; }
-            if !split {
+            if !ui_edit_view::hides_browser(app) && !split {
                 step!(ui_browser::browser(app, ui));
             }
         });
