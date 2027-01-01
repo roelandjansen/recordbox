@@ -1,5 +1,4 @@
-//! Menus: which one is open, where, and what its items look like, from the C library (c/ui/menu.h). egui still has the
-//! layer of each menu.
+//! Menus: which one is open, where, and what its items look like, from the C library (c/ui/menu.h).
 
 use crate::style::Styled as _;
 use crate::wake::Again as _;
@@ -130,7 +129,7 @@ fn panel(from: &Response, menu: &Shared, level: u32, id: Id, add: impl FnOnce(&m
             v.bg_stroke = Stroke::NONE;
         }
         let style = ui.style().clone();
-        crate::c_dialog::sheet(ui, &style, |ui| ui.with_layout(Layout::top_down_justified(Align::LEFT), add));
+        crate::c_dialog::sheet(ui, &style, |ui| ui.with_layout(Layout::top_down_justified(Align::Min), add));
     });
     let chosen = DRAWING.with_borrow_mut(|d| d.pop()).is_some_and(|d| d.chosen);
     // Until its size is known it may have been moved for nothing.
@@ -291,7 +290,8 @@ impl RightMenu for Response {
 pub(crate) mod tests {
     use super::*;
     use crate::ui::Old;
-    use egui::{vec2, Align2, Area as Place, Vec2};
+    use egui::{Area as Place};
+    use crate::gui::{vec2, Align2, Vec2};
     use crate::gui::{Event, Modifiers, PointerButton};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
@@ -301,8 +301,8 @@ pub(crate) mod tests {
     /// The bar as it was before c_menubar.rs: titles next to each other over the whole width.
     pub(crate) fn bar(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
         ui.horizontal(|ui| {
-            ui.spacing_mut().button_padding = egui::vec2(2.0, 0.0);
-            ui.set_min_size(egui::vec2(ui.available_width(), ui.spacing().interact_size.y));
+            ui.spacing_mut().button_padding = crate::gui::vec2(2.0, 0.0);
+            ui.set_min_size(crate::gui::vec2(ui.available_width(), ui.spacing().interact_size.y));
             add(ui)
         });
     }
@@ -398,7 +398,7 @@ pub(crate) mod tests {
                 }
             }
         });
-        Place::new(Id::new("pane").into()).order(Order::Middle.into()).anchor(Align2::RIGHT_BOTTOM, vec2(-30.0, -60.0)).show(ctx, |ui| Ui::within(ui, |ui| {
+        Place::new(Id::new("pane").into()).order(Order::Middle.into()).anchor(Align2::RIGHT_BOTTOM.into(), vec2(-30.0, -60.0)).show(ctx, |ui| Ui::within(ui, |ui| {
             if old {
                 ui.egui(|ui| ui.menu_button("More", |ui| Ui::within(ui, |ui| show(ui, &menus[5], old, &mut seen))));
             } else {

@@ -1,5 +1,5 @@
 //! Fields to type in, and those for numbers: the text, the cursor, undo and what shows, from the C library (c/ui/field.h and
-//! c/ui/number.h). egui still says which field has the keyboard.
+//! c/ui/number.h).
 
 use crate::wake::Again as _;
 use crate::output::Output as _;
@@ -214,7 +214,7 @@ fn event(ctx: &Context, f: *mut RawField, event: &Event) -> Option<bool> {
     })
 }
 
-/// A field of one line. The names are those of egui's `TextEdit`.
+/// A field of one line.
 pub struct TextField<'a> {
     text: &'a mut String,
     hint: String,
@@ -633,8 +633,9 @@ impl<N: crate::gui::Numeric> crate::ui::Widget for NumberField<'_, N> {
 mod tests {
     use super::*;
     use crate::ui::Old;
-    use egui::{epaint, Pos2};
-    use crate::gui::{PointerButton};
+    use egui::{epaint};
+    use crate::gui::Pos2;
+    use crate::gui::PointerButton;
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 
@@ -683,8 +684,8 @@ mod tests {
             let before = text.clone();
             let r = if old {
                 // (By itself egui draws it a pixel higher or lower than what is typed, at some scales.)
-                let hint = egui::text::LayoutJob::simple_singleline("hint".into(), font.clone().into(), ui.visuals().override_text_color.unwrap_or(ui.visuals().weak_text_color()));
-                let f = egui::TextEdit::singleline(text).font(egui::FontId::from(font)).margin(t.margin).frame(t.frame).horizontal_align(t.across).vertical_align(t.down).interactive(t.interactive).hint_text(hint).desired_width(60.0);
+                let hint = egui::text::LayoutJob::simple_singleline("hint".into(), font.clone().into(), ui.visuals().override_text_color.unwrap_or(ui.visuals().weak_text_color()).into());
+                let f = egui::TextEdit::singleline(text).font(egui::FontId::from(font)).margin(t.margin).frame(t.frame).horizontal_align(t.across.into()).vertical_align(t.down.into()).interactive(t.interactive).hint_text(hint).desired_width(60.0);
                 let f = if t.limit > 0 { f.char_limit(t.limit) } else { f };
                 if t.put { ui.put(t.room, Old(f)) } else { ui.allocate_new_ui(crate::gui::UiBuilder::new().max_rect(t.room), |ui| ui.add(Old(f))).inner }
             } else {
@@ -719,9 +720,10 @@ mod tests {
         let mut all = [Vec::new(), Vec::new()];
         for p in ctx.tessellate(std::mem::take(&mut out.shapes), out.pixels_per_point) {
             let epaint::Primitive::Mesh(m) = p.primitive else { panic!() };
+            let (m, clip) = (crate::gui::Mesh::from(m), Rect::from(p.clip_rect));
             for t in m.indices.chunks(3).filter(|t| t.iter().any(|i| m.vertices[*i as usize].color != Color32::TRANSPARENT)) {
                 let place = Rect::from_points(&t.iter().map(|i| m.vertices[*i as usize].pos).collect::<Vec<_>>());
-                let shows = p.clip_rect.shrink(0.1).intersects(place);
+                let shows = clip.shrink(0.1).intersects(place);
                 let corners = t.iter().map(|i| &m.vertices[*i as usize]).map(|v| ((v.pos.x * 50.0).round() as i32, (v.pos.y * 50.0).round() as i32, v.color));
                 all[1].extend(corners.clone());
                 if shows {

@@ -310,7 +310,7 @@ impl Gui {
         if self.app.screenshot.is_some() && scripted_pointer() {
             raw.events.retain(|e| !matches!(e, crate::gui::Event::PointerMoved(_) | crate::gui::Event::PointerButton { .. } | crate::gui::Event::PointerGone | crate::gui::Event::MouseWheel { .. }));
         }
-        // Edit menu commands become the input events egui's text fields and the track list act on.
+        // Edit menu commands become the input events the text fields and the track list act on.
         for c in std::mem::take(&mut self.app.edit_cmds) {
             match c {
                 0 => raw.events.push(crate::gui::Event::Cut),

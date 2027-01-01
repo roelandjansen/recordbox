@@ -772,7 +772,7 @@ fn mfx_sample_button(app: &mut App, ui: &mut Ui, i: usize, slot: usize, enabled:
 mod tests {
     use super::*;
     use crate::c_deck_side::tests::compare;
-    use egui::{vec2, Vec2};
+    use crate::gui::{vec2, Vec2};
     use rand::rngs::StdRng;
     use rand::seq::SliceRandom;
     use rand::Rng;

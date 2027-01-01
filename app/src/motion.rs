@@ -200,7 +200,7 @@ pub fn begin_frame(ctx: &crate::context::Context, db: &crate::db::Db, shot: Opti
 }
 
 /// The frame clock: the measured interval since the last frame, or (after idling, when there
-/// was no last frame to measure from) egui's predicted one, never more than a 60 Hz frame. The
+/// was no last frame to measure from) the predicted one, never more than a 60 Hz frame. The
 /// first frame of a change shows that much progress.
 fn step_clock(s: &mut Store, now: f64, stable_dt: f32) {
     let gap = (now - s.now) as f32;
@@ -249,7 +249,7 @@ pub fn last_cpu_ms() -> f32 {
     LAST_CPU_US.load(Relaxed) as f32 / 1000.0
 }
 
-/// The display clock (seconds, egui's time base): advances by whole refresh periods per frame.
+/// The display clock (seconds): advances by whole refresh periods per frame.
 pub fn display_time() -> f64 {
     STORE.with(|s| s.borrow().disp)
 }
@@ -429,7 +429,7 @@ pub fn set(id: Id, v: f32) {
     })
 }
 
-/// The frame's time (egui's input clock, seconds).
+/// The frame's time (seconds).
 pub fn now() -> f64 {
     STORE.with(|s| s.borrow().now)
 }

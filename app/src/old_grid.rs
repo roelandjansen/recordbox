@@ -5,7 +5,8 @@ use crate::c_strip::{MENU, QUANTIZE};
 use crate::c_text::Texts;
 use crate::theme::*;
 use crate::ui_player::{button, icon_button, lighten, seg_button};
-use egui::{self, pos2, vec2, Align2, Color32, FontId, Painter, Pos2, Rect, Sense, Shape, Stroke};
+use crate::gui::old::{Painter, Shape};
+use crate::gui::{pos2, vec2, Align2, Color32, FontId, Pos2, Rect, Sense, Stroke};
 use crate::response::Response;
 use crate::ui::Ui;
 
@@ -48,29 +49,29 @@ fn grid_icon(p: &Painter, r: Rect, icon: GridIcon, c: Color32) {
     match icon {
         GridIcon::MoveLeft => {
             tri(m(5.0, 15.0), m(10.0, 12.0), m(10.0, 18.0), c);
-            bars(15.0, 9.0, 21.0, grey);
+            bars(15.0, 9.0, 21.0, grey.into());
         }
         GridIcon::MoveRight => {
             tri(m(25.0, 15.0), m(20.0, 18.0), m(20.0, 12.0), c);
-            bars(8.0, 9.0, 21.0, grey);
+            bars(8.0, 9.0, 21.0, grey.into());
         }
         GridIcon::Narrow => {
             // Arrows pointing in at the beat lines.
             tri(m(9.0, 15.0), m(4.0, 18.0), m(4.0, 12.0), c);
             tri(m(22.0, 15.0), m(27.0, 12.0), m(27.0, 18.0), c);
-            bars(12.0, 9.0, 21.0, grey);
+            bars(12.0, 9.0, 21.0, grey.into());
         }
         GridIcon::Wide => {
             tri(m(4.0, 15.0), m(9.0, 12.0), m(9.0, 18.0), c);
             tri(m(27.0, 15.0), m(22.0, 18.0), m(22.0, 12.0), c);
-            bars(12.0, 9.0, 21.0, grey);
+            bars(12.0, 9.0, 21.0, grey.into());
         }
         GridIcon::Double | GridIcon::Half => {
             // Three beat lines, a multiplication cross and "2" (Double) or "1/2" as a stacked
             // fraction (Half), where the skin's artwork has them.
             let half = icon == GridIcon::Half;
             let dx = if half { -1.0 } else { 0.0 };
-            bars(4.0 + dx, 9.0, 21.0, grey);
+            bars(4.0 + dx, 9.0, 21.0, grey.into());
             let xs = Stroke::new(1.6 * k, c);
             p.line_segment([m(13.9 + dx, 12.4), m(18.1 + dx, 17.6)], xs);
             p.line_segment([m(18.1 + dx, 12.4), m(13.9 + dx, 17.6)], xs);
@@ -88,10 +89,10 @@ fn grid_icon(p: &Painter, r: Rect, icon: GridIcon, c: Color32) {
             p.rect_filled(Rect::from_min_max(m(14.0, 15.0), m(16.0, 23.0)), 0.0, hex(0xFA0000));
         }
         GridIcon::Whole | GridIcon::FromCurrent => {
-            bars(5.0, 10.0, 20.0, if icon == GridIcon::Whole { c } else { gy(0x4B4B4B) });
+            bars(5.0, 10.0, 20.0, if icon == GridIcon::Whole { c } else { gy(0x4B4B4B).into() });
             bars(18.0, 10.0, 20.0, c);
-            tri(m(15.0, 9.0), m(13.0, 6.0), m(17.0, 6.0), grey);
-            tri(m(15.0, 21.0), m(17.0, 24.0), m(13.0, 24.0), grey);
+            tri(m(15.0, 9.0), m(13.0, 6.0), m(17.0, 6.0), grey.into());
+            tri(m(15.0, 21.0), m(17.0, 24.0), m(13.0, 24.0), grey.into());
         }
         GridIcon::Undo | GridIcon::Redo => {
             // A three-quarter turn with an arrow head at its open end (mirrored for Redo).
@@ -103,7 +104,7 @@ fn grid_icon(p: &Painter, r: Rect, icon: GridIcon, c: Color32) {
                 pts.push(mm(13.6 + a.cos() * 4.6, 15.0 + a.sin() * 4.2));
             }
             // The skin draws Undo / Redo in #969696.
-            let c = if c == OFF { c } else { gy(0x969696) };
+            let c = if c == OFF { c } else { gy(0x969696).into() };
             p.add(Shape::line(pts, Stroke::new(1.7 * k / 0.8, c)));
             p.add(Shape::convex_polygon(vec![mm(9.0, 10.8), mm(13.6, 7.9), mm(13.6, 13.7)], c, Stroke::NONE));
         }
@@ -111,7 +112,7 @@ fn grid_icon(p: &Painter, r: Rect, icon: GridIcon, c: Color32) {
             // The skin's glyph (Grid_Export_Button_Metronome, 29 x 30): a base, a short post at
             // the left, a pendulum leaning right, a top bar and a rounded column at the right;
             // white (blue while it ticks), as reference 03 shows it.
-            let col = if c == OFF { c } else if on { SKIN_BLUE } else { WHITE.c() };
+            let col = if c == OFF { c } else if on { SKIN_BLUE } else { WHITE.c().into() };
             let quad = |pts: [(f32, f32); 4]| {
                 p.add(Shape::convex_polygon(pts.iter().map(|(x, y)| m(*x, *y)).collect(), col, Stroke::NONE));
             };
@@ -124,7 +125,7 @@ fn grid_icon(p: &Painter, r: Rect, icon: GridIcon, c: Color32) {
                 let u = 1.0 - t;
                 (u * u * u * a.0 + 3.0 * u * u * t * b.0 + 3.0 * u * t * t * c2.0 + t * t * t * d.0, u * u * u * a.1 + 3.0 * u * u * t * b.1 + 3.0 * u * t * t * c2.1 + t * t * t * d.1)
             };
-            let mut mesh = egui::Mesh::default();
+            let mut mesh = crate::gui::Mesh::default();
             let n = 10;
             for i in 0..=n {
                 let t = i as f32 / n as f32;
@@ -138,11 +139,11 @@ fn grid_icon(p: &Painter, r: Rect, icon: GridIcon, c: Color32) {
                     mesh.add_triangle(j - 1, j + 1, j);
                 }
             }
-            p.add(Shape::mesh(mesh));
+            p.add(Shape::mesh(mesh.into()));
         }
         GridIcon::Volume(v) => {
             for (i, (x, y0, y1)) in [(9.0, 12.0, 17.0), (13.0, 10.0, 19.0), (17.0, 8.0, 22.0)].iter().enumerate() {
-                p.rect_filled(Rect::from_min_max(m(*x, *y0), m(*x + 2.0, *y1)), 0.0, if c == OFF { c } else if (i as u8) < v { SKIN_BLUE } else { WHITE.c() });
+                p.rect_filled(Rect::from_min_max(m(*x, *y0), m(*x + 2.0, *y1)), 0.0, if c == OFF { c } else if (i as u8) < v { SKIN_BLUE } else { WHITE.c().into() });
             }
         }
         GridIcon::Lock(on) => {
@@ -177,7 +178,7 @@ pub fn grid_strip(ui: &mut Ui, s: Rect, g: &Grid, field: impl FnOnce(&mut Ui, Re
     p.write(pos2(x_of(173.0), s.min.y + 6.0), Align2::LEFT_CENTER, "GRID EDIT", caps(8.8), WHITE.c());
     let mut ib = |ui: &mut Ui, x: f32, id: u32, icon: GridIcon, dim: bool| {
         let r = Rect::from_min_size(pos2(x_of(x), y - 12.0), vec2(24.0, 24.0));
-        let resp = icon_button(ui, r, &format!("g{id}"), Some(if dim { gy(0x212121) } else { BTN.c() }), |p, r, c| grid_icon(p, r.expand2(vec2(2.0, 0.0)), icon, if loaded && !dim { c } else { OFF.c() }));
+        let resp = icon_button(ui, r, &format!("g{id}"), Some(if dim { gy(0x212121) } else { BTN.c() }), |p, r, c| grid_icon(p, r.expand2(vec2(2.0, 0.0)), icon, if loaded && !dim { c.into() } else { OFF.c().into() }));
         if resp.clicked() && (id != FIRST_BEAT || !dim) {
             done = id;
         }
@@ -215,7 +216,7 @@ pub fn grid_strip(ui: &mut Ui, s: Rect, g: &Grid, field: impl FnOnce(&mut Ui, Re
         ui.painter().write(r.center(), Align2::CENTER_CENTER, label, caps(8.8), col);
         resp
     };
-    if flat(ui, pb(880.0, 930.5), "phcut", "CUT", ink).clicked() && has {
+    if flat(ui, pb(880.0, 930.5), "phcut", "CUT", ink.into()).clicked() && has {
         done = CUT;
     }
     let lr = pb(940.0, 1020.0);
@@ -229,7 +230,7 @@ pub fn grid_strip(ui: &mut Ui, s: Rect, g: &Grid, field: impl FnOnce(&mut Ui, Re
         done = PHRASE;
     }
     let edited = g.phrases_edited;
-    if flat(ui, pb(1030.0, 1080.5), "phclear", "CLEAR", if edited { WHITE.c() } else { gy(0x505050) }).clicked() && edited {
+    if flat(ui, pb(1030.0, 1080.5), "phclear", "CLEAR", if edited { WHITE.c().into() } else { gy(0x505050).into() }).clicked() && edited {
         done = CLEAR;
     }
     if seg_button(ui, Rect::from_center_size(pos2(x_of(1222.5), y), vec2(33.0, 20.0)), "quant", "Q", g.quantize).clicked() {

@@ -70,12 +70,12 @@ impl From<Event> for egui::Event {
             Event::Paste(s) => egui::Event::Paste(s),
             Event::Text(s) => egui::Event::Text(s),
             Event::Key { key, physical_key, pressed, repeat, modifiers } => egui::Event::Key { key: key.into(), physical_key: physical_key.map(Into::into), pressed, repeat, modifiers: modifiers.into() },
-            Event::PointerMoved(p) => egui::Event::PointerMoved(p),
-            Event::PointerButton { pos, button, pressed, modifiers } => egui::Event::PointerButton { pos, button: button.into(), pressed, modifiers: modifiers.into() },
+            Event::PointerMoved(p) => egui::Event::PointerMoved(p.into()),
+            Event::PointerButton { pos, button, pressed, modifiers } => egui::Event::PointerButton { pos: pos.into(), button: button.into(), pressed, modifiers: modifiers.into() },
             Event::PointerGone => egui::Event::PointerGone,
             Event::MouseWheel { unit, delta, modifiers } => {
                 let unit = [egui::MouseWheelUnit::Point, egui::MouseWheelUnit::Line, egui::MouseWheelUnit::Page][unit as usize];
-                egui::Event::MouseWheel { unit, delta, modifiers: modifiers.into() }
+                egui::Event::MouseWheel { unit, delta: delta.into(), modifiers: modifiers.into() }
             }
             Event::Zoom(by) => egui::Event::Zoom(by),
             Event::Ime(ImeEvent::Enabled) => egui::Event::Ime(egui::ImeEvent::Enabled),
@@ -83,7 +83,7 @@ impl From<Event> for egui::Event {
             Event::Ime(ImeEvent::Commit(s)) => egui::Event::Ime(egui::ImeEvent::Commit(s)),
             Event::Ime(ImeEvent::Disabled) => egui::Event::Ime(egui::ImeEvent::Disabled),
             Event::WindowFocused(on) => egui::Event::WindowFocused(on),
-            Event::Screenshot { user_data, image } => egui::Event::Screenshot { viewport_id: egui::ViewportId::ROOT, user_data: egui::UserData { data: user_data.data }, image },
+            Event::Screenshot { user_data, image } => egui::Event::Screenshot { viewport_id: egui::ViewportId::ROOT, user_data: egui::UserData { data: user_data.data }, image: std::sync::Arc::new((*image).clone().into()) },
         }
     }
 }
@@ -92,7 +92,7 @@ impl From<RawInput> for egui::RawInput {
     fn from(i: RawInput) -> egui::RawInput {
         let window = egui::ViewportInfo {
             native_pixels_per_point: i.window.native_pixels_per_point,
-            inner_rect: i.window.inner_rect,
+            inner_rect: i.window.inner_rect.map(Into::into),
             fullscreen: Some(i.window.fullscreen),
             events: if i.window.close { vec![egui::ViewportEvent::Close] } else { vec![] },
             ..Default::default()
@@ -100,7 +100,7 @@ impl From<RawInput> for egui::RawInput {
         egui::RawInput {
             viewport_id: i.viewport_id.into(),
             viewports: std::iter::once((i.viewport_id.into(), window)).collect(),
-            screen_rect: i.screen_rect,
+            screen_rect: i.screen_rect.map(Into::into),
             time: i.time,
             predicted_dt: i.predicted_dt,
             modifiers: i.modifiers.into(),
@@ -167,15 +167,15 @@ impl From<egui::Sense> for Sense {
 
 impl From<Layout> for egui::Layout {
     fn from(l: Layout) -> egui::Layout {
-        let (main_dir, main_align) = (if l.is_horizontal() { egui::Direction::LeftToRight } else { egui::Direction::TopDown }, Align::Center);
-        egui::Layout { main_dir, main_wrap: l.main_wrap, main_align, main_justify: l.main_justify, cross_align: l.cross_align, cross_justify: l.cross_justify }
+        let (main_dir, main_align) = (if l.is_horizontal() { egui::Direction::LeftToRight } else { egui::Direction::TopDown }, egui::Align::Center);
+        egui::Layout { main_dir, main_wrap: l.main_wrap, main_align, main_justify: l.main_justify, cross_align: l.cross_align.into(), cross_justify: l.cross_justify }
     }
 }
 
 impl From<egui::Layout> for Layout {
     fn from(l: egui::Layout) -> Layout {
         let main_dir = if l.is_horizontal() { Direction::LeftToRight } else { Direction::TopDown };
-        Layout { main_dir, main_wrap: l.main_wrap, main_justify: l.main_justify, cross_align: l.cross_align, cross_justify: l.cross_justify }
+        Layout { main_dir, main_wrap: l.main_wrap, main_justify: l.main_justify, cross_align: l.cross_align.into(), cross_justify: l.cross_justify }
     }
 }
 
@@ -183,7 +183,7 @@ impl From<UiBuilder> for egui::UiBuilder {
     fn from(b: UiBuilder) -> egui::UiBuilder {
         let mut to = egui::UiBuilder::new();
         to.id_salt = b.id_salt.map(Into::into);
-        (to.layer_id, to.max_rect, to.layout) = (b.layer_id.map(Into::into), b.max_rect, b.layout.map(Into::into));
+        (to.layer_id, to.max_rect, to.layout) = (b.layer_id.map(Into::into), b.max_rect.map(Into::into), b.layout.map(Into::into));
         (to.disabled, to.invisible, to.sizing_pass) = (b.disabled, b.invisible, b.sizing_pass);
         to
     }
@@ -226,7 +226,6 @@ impl From<TextWrapMode> for egui::TextWrapMode {
         match w {
             TextWrapMode::Wrap => egui::TextWrapMode::Wrap,
             TextWrapMode::Extend => egui::TextWrapMode::Extend,
-            TextWrapMode::Truncate => egui::TextWrapMode::Truncate,
         }
     }
 }
@@ -236,7 +235,7 @@ impl From<egui::TextWrapMode> for TextWrapMode {
         match w {
             egui::TextWrapMode::Wrap => TextWrapMode::Wrap,
             egui::TextWrapMode::Extend => TextWrapMode::Extend,
-            egui::TextWrapMode::Truncate => TextWrapMode::Truncate,
+            egui::TextWrapMode::Truncate => unreachable!(),
         }
     }
 }
@@ -244,5 +243,118 @@ impl From<egui::TextWrapMode> for TextWrapMode {
 impl From<AboveOrBelow> for egui::AboveOrBelow {
     fn from(a: AboveOrBelow) -> egui::AboveOrBelow {
         if a == AboveOrBelow::Above { egui::AboveOrBelow::Above } else { egui::AboveOrBelow::Below }
+    }
+}
+
+/// Types with the same parts.
+macro_rules! parts {
+    ($($t:ident { $($part:ident),* })*) => {
+        $(
+            impl From<$t> for egui::$t {
+                fn from(v: $t) -> egui::$t {
+                    egui::$t { $($part: v.$part.into()),* }
+                }
+            }
+
+            impl From<egui::$t> for $t {
+                fn from(v: egui::$t) -> $t {
+                    $t { $($part: v.$part.into()),* }
+                }
+            }
+        )*
+    };
+}
+
+parts! {
+    Pos2 { x, y }
+    Vec2 { x, y }
+    Rect { min, max }
+    Rangef { min, max }
+    Margin { left, right, top, bottom }
+    CornerRadius { nw, ne, sw, se }
+    Stroke { width, color }
+}
+
+impl From<Align> for egui::Align {
+    fn from(a: Align) -> egui::Align {
+        [egui::Align::Min, egui::Align::Center, egui::Align::Max][a as usize]
+    }
+}
+
+impl From<egui::Align> for Align {
+    fn from(a: egui::Align) -> Align {
+        [Align::Min, Align::Center, Align::Max][a as usize]
+    }
+}
+
+impl From<Align2> for egui::Align2 {
+    fn from(a: Align2) -> egui::Align2 {
+        egui::Align2(a.0.map(Into::into))
+    }
+}
+
+impl From<egui::Align2> for Align2 {
+    fn from(a: egui::Align2) -> Align2 {
+        Align2(a.0.map(Into::into))
+    }
+}
+
+impl From<Color32> for egui::Color32 {
+    fn from(c: Color32) -> egui::Color32 {
+        egui::Color32::from_rgba_premultiplied(c[0], c[1], c[2], c[3])
+    }
+}
+
+impl From<egui::Color32> for Color32 {
+    fn from(c: egui::Color32) -> Color32 {
+        Color32::from_rgba_premultiplied(c[0], c[1], c[2], c[3])
+    }
+}
+
+impl From<TextureId> for egui::TextureId {
+    fn from(t: TextureId) -> egui::TextureId {
+        if t.0 == 0 { egui::TextureId::default() } else { egui::TextureId::User(t.0) }
+    }
+}
+
+impl From<egui::TextureId> for TextureId {
+    fn from(t: egui::TextureId) -> TextureId {
+        TextureId(if let egui::TextureId::User(n) = t { n } else { 0 })
+    }
+}
+
+impl From<Vertex> for egui::epaint::Vertex {
+    fn from(v: Vertex) -> egui::epaint::Vertex {
+        egui::epaint::Vertex { pos: v.pos.into(), uv: v.uv.into(), color: v.color.into() }
+    }
+}
+
+impl From<egui::epaint::Vertex> for Vertex {
+    fn from(v: egui::epaint::Vertex) -> Vertex {
+        Vertex { pos: v.pos.into(), uv: v.uv.into(), color: v.color.into() }
+    }
+}
+
+impl From<Mesh> for egui::Mesh {
+    fn from(m: Mesh) -> egui::Mesh {
+        egui::Mesh { indices: m.indices, vertices: m.vertices.into_iter().map(Into::into).collect(), texture_id: m.texture_id.into() }
+    }
+}
+
+impl From<egui::Mesh> for Mesh {
+    fn from(m: egui::Mesh) -> Mesh {
+        Mesh { indices: m.indices, vertices: m.vertices.into_iter().map(Into::into).collect(), texture_id: m.texture_id.into() }
+    }
+}
+
+impl From<ColorImage> for egui::ColorImage {
+    fn from(i: ColorImage) -> egui::ColorImage {
+        egui::ColorImage { size: i.size, pixels: i.pixels.into_iter().map(Into::into).collect() }
+    }
+}
+
+impl From<egui::ColorImage> for ColorImage {
+    fn from(i: egui::ColorImage) -> ColorImage {
+        ColorImage { size: i.size, pixels: i.pixels.into_iter().map(Into::into).collect() }
     }
 }

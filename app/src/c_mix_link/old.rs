@@ -5,8 +5,9 @@
 use super::*;
 use crate::c_text::Texts;
 use crate::theme::*;
-use egui::{self, vec2, Align2, Painter, Shape, Stroke};
-use crate::gui::{Sense};
+use crate::gui::old::{Painter, Shape};
+use crate::gui::{vec2, Align2, Stroke};
+use crate::gui::Sense;
 
 const LANE_X: f32 = 100.0;
 /// rekordbox's blue of lit skin buttons (0, 125, 225).
@@ -182,7 +183,7 @@ pub fn link(s: &Link, ui: &mut Ui, r: Rect) -> (Used, f64) {
         }
         // The wheel over the overview or the time labels zooms all lanes together.
         let zr = Rect::from_min_size(pos2(ox, oy), vec2(lane_w, 42.0));
-        used.on_times = ui.of_egui().rect_contains_pointer(zr);
+        used.on_times = ui.of_egui().rect_contains_pointer(zr.into());
     }
     if s.times {
         let v0 = view;

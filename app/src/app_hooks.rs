@@ -99,7 +99,7 @@ pub fn load_selected_here(app: &mut App) {
 
 /// Advanced > Browse > "Display the menu when long-pressing a track for 1 second." A track row
 /// held for a second without moving opens its menu, as a right-click would (the click is
-/// given to egui at the start of the next frame by `raw_input`).
+/// given to the window at the start of the next frame by `raw_input`).
 pub fn long_press_menu(app: &mut App, ui: &crate::ui::Ui, resp: &crate::response::Response, _id: i64, _row: usize) {
     if !app.prefs.rb.long_press_menu || !resp.is_pointer_button_down_on() || resp.dragged() {
         return;

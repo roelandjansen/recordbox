@@ -219,7 +219,8 @@ pub(crate) mod tests {
     use crate::theme::*;
     use crate::ui_feel::{hl, hl_if, press_if};
     use crate::ui_player::press_fired;
-    use egui::{self, pos2, vec2, Align2, Painter, Stroke, Vec2};
+    use crate::gui::old::Painter;
+    use crate::gui::{pos2, vec2, Align2, Stroke, Vec2};
     use crate::gui::{FontId, Sense};
     use rand::rngs::StdRng;
     use rand::Rng;
@@ -489,7 +490,7 @@ pub(crate) mod tests {
             let cy = r.center().y;
             let col = if c.end.is_some() { LOOP } else if c.color == 0 { hex(0xE61E1E) } else { label_color(c.color) };
             let at = pos2(r.min.x + 14.0, cy);
-            p.add(egui::Shape::convex_polygon(vec![at + vec2(3.5, 0.0), at + vec2(-3.5, -4.0), at + vec2(-3.5, 4.0)], col, Stroke::NONE));
+            p.add(crate::gui::old::Shape::convex_polygon(vec![at + vec2(3.5, 0.0), at + vec2(-3.5, -4.0), at + vec2(-3.5, 4.0)], col, Stroke::NONE));
             let ms = (c.start * 1000.0).round() as u64;
             let tr = p.write(pos2(r.min.x + 26.0, cy), Align2::LEFT_CENTER, format!("{:02}:{:02}:{:03}", ms / 60000, (ms / 1000) % 60, ms % 1000), FontId::proportional(10.7), gy(0xF4F4F4));
             if !c.comment.is_empty() {

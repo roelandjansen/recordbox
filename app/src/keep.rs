@@ -2,7 +2,7 @@
 //! is still being typed. Everything has a name (an `Id`) and a type; one name can have values of more than one type.
 
 use crate::context::Context;
-use crate::gui::{Id};
+use crate::gui::Id;
 use crate::ui::Ui;
 use std::any::{Any, TypeId};
 use std::collections::HashMap;

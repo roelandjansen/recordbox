@@ -483,7 +483,8 @@ mod tests {
     use crate::theme::*;
     use crate::ui_feel::{hl, hl_if, press_if};
     use crate::ui_player::press_fired;
-    use egui::{self, pos2, vec2, Align2, Painter, Pos2, Stroke, Vec2};
+    use crate::gui::old::Painter;
+    use crate::gui::{pos2, vec2, Align2, Pos2, Stroke, Vec2};
     use crate::gui::{FontId, Sense};
     use rand::rngs::StdRng;
     use rand::Rng;
@@ -573,7 +574,7 @@ mod tests {
 
     fn triangle(p: &Painter, c: Pos2, w: f32, h: f32, left: bool, col: Color32) {
         let s = if left { -1.0 } else { 1.0 };
-        p.add(egui::Shape::convex_polygon(vec![c + vec2(s * w / 2.0, 0.0), c + vec2(-s * w / 2.0, -h / 2.0), c + vec2(-s * w / 2.0, h / 2.0)], col, Stroke::NONE));
+        p.add(crate::gui::old::Shape::convex_polygon(vec![c + vec2(s * w / 2.0, 0.0), c + vec2(-s * w / 2.0, -h / 2.0), c + vec2(-s * w / 2.0, h / 2.0)], col, Stroke::NONE));
     }
 
     /// BEAT JUMP as it was drawn before.

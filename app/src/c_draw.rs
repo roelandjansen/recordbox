@@ -143,11 +143,12 @@ pub fn played(p: &Painter, r: Rect, x: f32, line: Color32) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use egui::Shape;
+    use crate::gui::old::Shape;
     use crate::c_deck_side::tests::compare;
     use crate::theme::*;
     use crate::{icons, icons_src as src};
-    use egui::{pos2, vec2, StrokeKind, Stroke, Vec2};
+    use egui::StrokeKind;
+    use crate::gui::{pos2, vec2, Stroke, Vec2};
     use crate::ui::Ui;
     use rand::Rng;
 
@@ -234,7 +235,7 @@ mod tests {
 
     #[test]
     fn stripes_as_before() {
-        let cells = |s: &(Vec<[f32; 3]>, Vec2), ui: &mut egui::Ui, row: usize| s.0[row].iter().for_each(|w| drop(ui.allocate_exact_size(vec2(*w, 10.0 + w / 4.0), crate::gui::Sense::hover().into())));
+        let cells = |s: &(Vec<[f32; 3]>, Vec2), ui: &mut egui::Ui, row: usize| s.0[row].iter().for_each(|w| drop(ui.allocate_exact_size(vec2(*w, 10.0 + w / 4.0).into(), crate::gui::Sense::hover().into())));
         for seed in 0..60 {
             // (egui takes the sizes of the picture before, so they stay the same here.)
             let mut rng = <rand::rngs::StdRng as rand::SeedableRng>::seed_from_u64(1000 + seed);

@@ -3,7 +3,8 @@
 //! function takes the glyph's centre `c` and a scale `k` (points per grid unit), so a glyph
 //! keeps its proportions wherever it is used. Sizes on screen were measured on rekordbox 7.2.19.
 
-use egui::{vec2, Color32, Painter, Pos2, Rect, Shape, Stroke};
+use crate::gui::old::{Painter, Shape};
+use crate::gui::{vec2, Color32, Pos2, Rect, Stroke};
 
 /// A ring whose stroke of width `w` is centred on radius `r` (the painter's own circle
 /// stroke lies outside its radius).

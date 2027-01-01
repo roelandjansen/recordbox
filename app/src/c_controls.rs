@@ -1,5 +1,5 @@
 //! How switches, radio buttons, check boxes, sliders and buttons look: triangles from the C library (c/ui/controls.h),
-//! which egui then draws with the rest. Amounts go from 0 to 1.
+//! drawn with the rest. Amounts go from 0 to 1.
 
 use crate::gui::{Vertex, Pos2, Rect};
 
@@ -193,7 +193,7 @@ pub fn triangle(p: &crate::painter::Painter, r: Rect, above: bool, color: crate:
 mod tests {
     use super::*;
     use crate::old_controls as old;
-    use egui::{pos2, vec2};
+    use crate::gui::{pos2, vec2};
 
     /// The triangles of what `draw` paints. Without egui's ready pictures of small discs, which C does not have.
     fn triangles(ctx: &crate::context::Context, scale: f32, draw: &dyn Fn(&crate::painter::Painter)) -> (Vec<Vertex>, Vec<u32>) {
@@ -204,10 +204,13 @@ mod tests {
         };
         let out = ctx.run(input, |c| draw(&crate::painter::Painter::of(&c.debug_painter())));
         assert_eq!(out.pixels_per_point, scale);
-        let mut all = egui::Mesh::default();
+        let mut all = crate::gui::Mesh::default();
         for p in ctx.tessellate(out.shapes, scale) {
             let egui::epaint::Primitive::Mesh(m) = p.primitive else { panic!() };
-            all.append(m);
+            let n = all.vertices.len() as u32;
+            let m = crate::gui::Mesh::from(m);
+            all.indices.extend(m.indices.iter().map(|i| i + n));
+            all.vertices.extend(m.vertices);
         }
         (all.vertices, all.indices)
     }
@@ -265,7 +268,8 @@ mod tests {
     /// The faces and arrows of lists, against egui's own rectangles and arrow.
     #[test]
     fn same_faces_as_egui() {
-        use egui::{Color32, CornerRadius, Stroke, StrokeKind};
+        use egui::StrokeKind;
+        use crate::gui::{Color32, CornerRadius, Stroke};
         use rand::{rngs::StdRng, Rng, SeedableRng};
         let ctx = crate::context::Context::default();
         let rng = &mut StdRng::seed_from_u64(7);
@@ -298,7 +302,7 @@ mod tests {
                 triangles(&ctx, scale, &|p| {
                     let r = Rect::from_center_size(r.center(), vec2(r.width() * 0.7, r.height() * 0.45));
                     let points = if above { vec![r.left_bottom(), r.right_bottom(), r.center_top()] } else { vec![r.left_top(), r.right_top(), r.center_bottom()] };
-                    p.add(egui::Shape::convex_polygon(points, edge, Stroke::NONE));
+                    p.add(crate::gui::old::Shape::convex_polygon(points, edge, Stroke::NONE));
                 }),
             ));
         }

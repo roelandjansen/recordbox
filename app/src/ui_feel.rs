@@ -11,7 +11,7 @@
 //! - Knobs and faders: Shift for fine adjustment (a tenth of the travel), the drawn value
 //!   gliding to a value set by a click or a double-click reset, value read-outs that
 //!   fade in while a control is moved (`readout`), grab cursors.
-//! - Lists: trackpad scrolling passed through 1:1 (egui smooths large trackpad steps as if they
+//! - Lists: trackpad scrolling passed through 1:1 (otherwise large trackpad steps are smoothed as if they
 //!   were wheel notches; the system already gives momentum), smooth scrolling to the selected
 //!   row (`scroll_to`, `scroll_anim`), an eased row hover and selection (`row_bg`), live guides
 //!   for column resizing and reordering.
@@ -756,7 +756,7 @@ thread_local! {
     static KB: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     /// The main window's keyboard focus is on the tree (else on the track list).
     static KB_TREE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-    /// Where the ring around a focused egui widget was last drawn, per viewport.
+    /// Where the ring around a focused control was last drawn, per viewport.
     static RING: RefCell<Vec<(crate::gui::ViewportId, crate::gui::LayerId, Rect)>> = const { RefCell::new(Vec::new()) };
     /// Dialog buttons seen this frame that answer Return / Escape: (viewport, layer, id, role).
     static KEYS: RefCell<Vec<(crate::gui::ViewportId, crate::gui::LayerId, Id, KeyRole)>> = const { RefCell::new(Vec::new()) };
@@ -798,7 +798,7 @@ pub fn focus_row(ui: &Ui, r: Rect, tree: bool) {
     }
 }
 
-/// End of a viewport's frame: the ring around the egui widget that has the keyboard focus in a
+/// End of a viewport's frame: the ring around the control that has the keyboard focus in a
 /// dialog, menu or Preferences (the main window's own panels use `focus_row`).
 fn focus_end_frame(ctx: &crate::context::Context) {
     let vp = ctx.viewport_id();
@@ -873,7 +873,7 @@ pub fn dialog_key(resp: &Response, role: Option<KeyRole>) {
     });
 }
 
-/// An egui button with a standard label that Return / Escape answer in a dialog.
+/// A button with a standard label that Return / Escape answer in a dialog.
 pub fn key_button(ui: &mut Ui, label: &str) -> Response {
     let r = ui.push(label);
     dialog_key(&r, key_role(label));
@@ -934,7 +934,7 @@ fn dialog_keys_input(ctx: &crate::context::Context, raw: &mut crate::gui::RawInp
     }
 }
 
-/// A text field has the keyboard focus (egui's `wants_keyboard_input` is true for any focused
+/// A text field has the keyboard focus (`wants_keyboard_input` is true for any focused
 /// widget, a button reached with Tab too).
 fn text_focused(ctx: &crate::context::Context) -> bool {
     crate::focus::now(ctx).is_some_and(|id| crate::c_field::is_field(ctx, id))
@@ -1278,7 +1278,7 @@ pub fn viewport_end(ctx: &crate::context::Context) {
 /// main.rs `raw_input_hook`: trackpad scrolling 1:1, film-strip pictures, the feel test.
 pub fn raw_input(app: &mut App, raw: &mut crate::gui::RawInput) {
     if motion::extras() {
-        // egui treats a trackpad step of 8 pt or more as a wheel notch and spreads it over
+        // c/ui/mouse.c treats a trackpad step of 8 pt or more as a wheel notch and spreads it over
         // 0.1 s, which smears fast swipes and lags them behind the fingers; the system already
         // gives trackpad scrolling its momentum. Split such steps so each is passed on as it is.
         let mut i = 0;

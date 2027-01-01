@@ -2,7 +2,8 @@
 
 Date: 20261228
 
-**Chosen: SDL 3, with our own controls on top.** Its windows are the standard ones since December 2026. No panel is rewritten yet.
+**Chosen: SDL 3, with our own controls on top.** Its windows are the standard ones since December 2026. Every panel has been moved,
+and the program itself has nothing of egui any more; only its tests compare with it.
 
 ## What the app needs
 
@@ -162,6 +163,7 @@ scrolling are the ones we would miss.
    The twenty-second is that the program names egui in one file only, `app/src/gui.rs`, which hands on the types that are left: places and sizes, colours, names of controls, keys and events. They are replaced there by our own, in parts.
    The twenty-third is what comes in: the events, the keys and what is held with them, and how a window is (`app/src/gui/events.rs`, `app/src/gui/keys.rs`).
    The twenty-fourth is the names: the numbers by which a control or a layer is known, the kinds of layers, what a control wants to know of the mouse, how controls follow each other, and the fonts (`app/src/gui/places.rs`).
+   The twenty-fifth is the last one: places, sizes and alignment (`app/src/gui/space.rs`), and colours, pictures and triangles (`app/src/gui/colour.rs`). Tests compare every calculation with egui's. With that egui is out of the program. It is built for the tests only, where the drawings and controls of before are still compared with the new ones.
 
 As with the library, each step can be merged on its own, and we can stop after any of them.
 

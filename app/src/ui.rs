@@ -217,7 +217,7 @@ impl Ui {
     pub fn set_clip_rect(&mut self, r: Rect) {
         self.painter.set_clip_rect(r);
         #[cfg(test)]
-        self.egui.set_clip_rect(r);
+        self.egui.set_clip_rect(r.into());
     }
 
     pub fn is_visible(&self) -> bool {
@@ -381,7 +381,7 @@ impl Ui {
     pub fn expand_to_include_rect(&mut self, r: Rect) {
         unsafe { layout_include(&mut self.places, area(r)) };
         #[cfg(test)]
-        self.egui.expand_to_include_rect(r);
+        self.egui.expand_to_include_rect(r.into());
         self.check();
     }
 
@@ -425,7 +425,7 @@ impl Ui {
         };
         #[cfg(test)]
         {
-            let egui = self.same().allocate_space(wanted).1;
+            let egui = Rect::from(self.same().allocate_space(wanted.into()).1);
             assert!((egui.min - r.min).length() < 0.05 && (egui.max - r.max).length() < 0.05, "{egui:?} {r:?}");
         }
         self.check();
@@ -434,11 +434,10 @@ impl Ui {
 
     /// Something is at `r`, so the next control comes after it.
     pub fn advance_cursor_after_rect(&mut self, r: Rect) -> Id {
-        use crate::gui::GuiRounding as _;
         let (r, gap) = (area(r.round_ui()), self.gap());
         unsafe { layout_took(&mut self.places, r, r, gap) };
         #[cfg(test)]
-        self.same().advance_cursor_after_rect(rect(r));
+        self.same().advance_cursor_after_rect(rect(r).into());
         self.check();
         self.take_id()
     }
@@ -465,7 +464,6 @@ impl Ui {
     }
 
     pub fn allocate_rect(&mut self, r: Rect, sense: Sense) -> Response {
-        use crate::gui::GuiRounding as _;
         let id = self.advance_cursor_after_rect(r);
         self.interact(r.round_ui(), id, sense)
     }
@@ -515,7 +513,7 @@ impl Ui {
         #[cfg(test)]
         {
             // (Around its middle, as egui puts an empty one on a 32nd.)
-            self.same().allocate_new_ui(UiBuilder::new().max_rect(Rect::from_center_size(r.center(), Vec2::ZERO)).into(), |ui| ui.expand_to_include_rect(r));
+            self.same().allocate_new_ui(UiBuilder::new().max_rect(Rect::from_center_size(r.center(), Vec2::ZERO)).into(), |ui| ui.expand_to_include_rect(r.into()));
             self.same_number();
         }
         self.check();
@@ -616,8 +614,8 @@ impl Ui {
         let (a, b) = ((self.min_rect(), self.max_rect(), self.cursor(), self.available_rect_before_wrap(), self.available_size(), self.next_widget_position()), one(&self.egui));
         // (An empty part can be a 64th beside that of egui.)
         let near = |a: Pos2, b: Pos2| (a.x == b.x || (a.x - b.x).abs() < 0.04) && (a.y == b.y || (a.y - b.y).abs() < 0.04);
-        let all = [(a.0, b.0), (a.1, b.1), (a.2, b.2), (a.3, b.3)].iter().all(|(a, b)| near(a.min, b.min) && near(a.max, b.max));
-        assert!(all && near(a.4.to_pos2(), b.4.to_pos2()) && near(a.5, b.5), "{a:?}\n{b:?}");
+        let all = [(a.0, b.0), (a.1, b.1), (a.2, b.2), (a.3, b.3)].iter().all(|(a, b)| near(a.min, b.min.into()) && near(a.max, b.max.into()));
+        assert!(all && near(a.4.to_pos2(), b.4.to_pos2().into()) && near(a.5, b.5.into()), "{a:?}\n{b:?}");
         assert_eq!((self.id, self.unique_id), (self.egui.id().into(), self.egui.unique_id().into()));
     }
 
@@ -642,8 +640,8 @@ impl Ui {
         let clip = self.clip_rect();
         let of = UiBuilder::new().layer_id(self.layer_id()).max_rect(Rect::from_min_size(Pos2::ZERO, Vec2::ZERO));
         let mut ui = egui::Ui::new((**self.ctx()).clone(), id.with("of egui").into(), if self.enabled { of.into() } else { of.disabled().into() });
-        ui.set_clip_rect(clip);
-        ui.interact(r, id.into(), sense.into())
+        ui.set_clip_rect(clip.into());
+        ui.interact(r.into(), id.into(), sense.into())
     }
 
     /// For rows of a long list, from number `first` on, that each keep their number.
@@ -667,7 +665,7 @@ impl Ui {
             painter: Painter::of(egui.painter()),
             style: Style::of_egui(egui.style()).into(),
             layout,
-            places: Places { way: way(&layout), used: area(used), room: area(room), next: area(next) },
+            places: Places { way: way(&layout), used: area(used.into()), room: area(room.into()), next: area(next.into()) },
             enabled: egui.is_enabled(),
             measures: egui.is_sizing_pass(),
             egui,
@@ -677,7 +675,7 @@ impl Ui {
         let out = add(&mut ui);
         let r = ui.min_rect();
         drop(ui);
-        of.advance_cursor_after_rect(r);
+        of.advance_cursor_after_rect(r.into());
         out
     }
 
@@ -685,7 +683,7 @@ impl Ui {
     pub fn egui<R>(&mut self, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
         let (enabled, clip) = (self.enabled, self.clip_rect());
         let ui = self.same();
-        ui.set_clip_rect(clip);
+        ui.set_clip_rect(clip.into());
         let mut out = None;
         // (That makes it enabled again.)
         ui.add_enabled(enabled, |ui: &mut egui::Ui| {
@@ -693,7 +691,7 @@ impl Ui {
             ui.response()
         });
         let (used, room, next) = (ui.min_rect(), ui.max_rect(), ui.cursor());
-        self.places = Places { used: area(used), room: area(room), next: area(next), ..self.places };
+        self.places = Places { used: area(used.into()), room: area(room.into()), next: area(next.into()), ..self.places };
         let now = self.egui.next_auto_id();
         self.next_id = (0..100_000).map(|n| self.next_id.wrapping_add(n)).find(|n| Id::new(*n) == now.into()).expect("more controls than that");
         out.unwrap()

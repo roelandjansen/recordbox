@@ -1,5 +1,5 @@
 //! The windows of the dialogs, from the C library (c/ui/dialog.h): their sheet, title and cross, where they are and how
-//! large. egui still has the layer of each, moves it while it is dragged, and places what is in it.
+//! large.
 
 use crate::wake::Again as _;
 use crate::output::Output as _;
@@ -305,7 +305,8 @@ mod tests {
     use super::*;
     use crate::c_button::tests::{missing, shapes_in};
     use crate::gui::Align2;
-    use egui::{Frame, RichText, Stroke};
+    use egui::{Frame, RichText};
+    use crate::gui::Stroke;
     use crate::gui::{Event, PointerButton, RawInput, ViewportInfo};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
@@ -330,9 +331,9 @@ mod tests {
     /// As it was: egui's window.
     fn old(ctx: &Context, c: &Case, open: &mut bool) -> Option<Rect> {
         ctx.all_styles_mut(|s| s.visuals.window_highlight_topmost = false);
-        let frame = Frame::window(&ctx.style()).fill(crate::theme::BG2.c()).stroke(Stroke::new(1.0_f32, crate::theme::WIN_EDGE)).inner_margin(c.margin).corner_radius(crate::theme::DIALOG_RADIUS);
+        let frame = Frame::window(&ctx.style()).fill(crate::theme::BG2.c().into()).stroke(Stroke::new(1.0_f32, crate::theme::WIN_EDGE)).inner_margin(c.margin).corner_radius(crate::theme::DIALOG_RADIUS);
         let title = RichText::new(c.title.unwrap_or("none")).font(crate::ui_kit::inter_bold(13.0).into()).color(Color32::from_rgb(0xB3, 0xB3, 0xB4));
-        let w = egui::Window::new(title).collapsible(false).resizable(false).title_bar(c.title.is_some()).frame(frame).anchor(Align2::CENTER_CENTER, vec2(0.0, -c.above));
+        let w = egui::Window::new(title).collapsible(false).resizable(false).title_bar(c.title.is_some()).frame(frame).anchor(Align2::CENTER_CENTER.into(), vec2(0.0, -c.above));
         let w = if c.closes { w.open(open) } else { w };
         w.show(ctx, |ui| Ui::within(ui, |ui| contents(ui, c.contents)))?.inner
     }

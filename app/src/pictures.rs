@@ -67,7 +67,7 @@ impl Picture {
 
     /// What a mesh shows it by.
     pub fn id(&self) -> TextureId {
-        TextureId::User(self.0.id)
+        TextureId(self.0.id)
     }
 
     /// In pixels.
@@ -79,7 +79,7 @@ impl Picture {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use egui::Color32;
+    use crate::gui::Color32;
 
     #[test]
     fn tells_what_is_new() {
@@ -88,9 +88,9 @@ mod tests {
         let a = Picture::new(&ctx, image(3, 2), true);
         let b = Picture::new(&ctx, image(1, 1), false);
         a.change([1, 0], image(2, 1));
-        assert!(a.id() != b.id() && a.id() != TextureId::default() && a.size() == egui::vec2(3.0, 2.0));
+        assert!(a.id() != b.id() && a.id() != TextureId::default() && a.size() == crate::gui::vec2(3.0, 2.0));
         let n = news(&ctx);
-        let seen: Vec<_> = n.changes.iter().map(|c| (TextureId::User(c.id), c.image.size, c.at, c.smooth)).collect();
+        let seen: Vec<_> = n.changes.iter().map(|c| (TextureId(c.id), c.image.size, c.at, c.smooth)).collect();
         assert_eq!(seen, [(a.id(), [3, 2], None, true), (b.id(), [1, 1], None, false), (a.id(), [2, 1], Some([1, 0]), true)]);
         assert!(n.gone.is_empty());
         // Gone with the last of its handles, once.
@@ -100,7 +100,7 @@ mod tests {
         let id = more.id();
         drop(more);
         let n = news(&ctx);
-        assert!(n.changes.is_empty() && n.gone.iter().map(|g| TextureId::User(*g)).eq([id]));
+        assert!(n.changes.is_empty() && n.gone.iter().map(|g| TextureId(*g)).eq([id]));
         assert!(news(&ctx).gone.is_empty());
         // Another context knows nothing of it.
         assert!(news(&Context::default()).changes.is_empty());

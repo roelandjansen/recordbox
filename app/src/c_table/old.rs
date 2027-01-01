@@ -4,7 +4,8 @@ use super::{Column, Look, Row, Sign};
 use crate::c_text::Texts;
 use crate::theme::*;
 use crate::ui_feel::{outside, sel_col};
-use egui::{self, pos2, vec2, Align2, Rect, Shape, Stroke};
+use crate::gui::old::Shape;
+use crate::gui::{pos2, vec2, Align2, Rect, Stroke};
 use crate::gui::{FontId, Sense};
 use crate::ui::Ui;
 
@@ -61,7 +62,7 @@ pub fn rows(ui: &mut Ui, r: Rect, first: u32, columns: &[Column], rows: &[Row], 
     clicked
 }
 
-fn sign(p: &egui::Painter, cr: Rect, sign: Sign) {
+fn sign(p: &crate::gui::old::Painter, cr: Rect, sign: Sign) {
     let c = cr.center();
     let deck = |number: &str, active: bool| {
         let br = Rect::from_center_size(c, vec2(13.0, 11.0));

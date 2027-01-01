@@ -124,8 +124,8 @@ mod tests {
     use crate::c_text::Texts;
     use crate::motion::fade;
     use crate::theme::{rb, rb_bold, BG, BLUE, CAUTION_BG, CAUTION_TX, DIM, TEXT};
-    use egui::{self, pos2, vec2, Align2, Rect, Stroke};
-    use crate::gui::{Sense};
+    use crate::gui::{pos2, vec2, Align2, Rect, Stroke};
+    use crate::gui::Sense;
     use crate::gui::{Event, Modifiers, PointerButton, RawInput, ViewportInfo};
     use crate::context::Context;
     use rand::rngs::StdRng;

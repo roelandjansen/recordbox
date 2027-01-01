@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 //
-// Triangles, as the graphics card draws them. A vertex is as egui's, so that egui can draw them too.
+// Triangles, as the graphics card draws them. struct vertex is Vertex of app/src/gui/colour.rs.
 //
 
 // The colours are multiplied by the alpha.

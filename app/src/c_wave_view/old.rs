@@ -4,8 +4,9 @@ use super::{Form, State, View};
 use crate::c_text::Texts;
 use crate::theme::*;
 use crate::ui_kit::Bars;
-use egui::{pos2, vec2, Align2, Color32, Painter, Pos2, Rect, Shape, Stroke};
-use crate::gui::{FontId};
+use crate::gui::old::{Painter, Shape};
+use crate::gui::{pos2, vec2, Align2, Color32, Pos2, Rect, Stroke};
+use crate::gui::FontId;
 use crate::ui::Ui;
 
 // (Their points are in the order of the C library, as it decides where triangles are split.)

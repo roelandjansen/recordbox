@@ -138,7 +138,8 @@ mod tests {
     use crate::c_tip::Tips;
     use crate::theme::*;
     use crate::ui_feel::hl;
-    use egui::{pos2, vec2, Align2, Stroke, StrokeKind, Vec2};
+    use egui::StrokeKind;
+    use crate::gui::{pos2, vec2, Align2, Stroke, Vec2};
     use crate::gui::{FontId, Sense};
     use rand::Rng;
 
@@ -256,7 +257,7 @@ mod tests {
             } else {
                 p.write(pos2(sr.min.x + 20.0, sr.center().y), Align2::LEFT_CENTER, "not assigned", FontId::proportional(11.0), DIM.c());
             }
-            if s.2 && ui.ctx().pointer_latest_pos().is_some_and(|at| sr.contains(at)) {
+            if s.2 && ui.ctx().pointer_latest_pos().is_some_and(|at| sr.contains(at.into())) {
                 p.rect_stroke(sr, 2.0, Stroke::new(1.5_f32, BLUE), StrokeKind::Inside);
             }
             if resp.tip("You can assign a playlist to a palette. You can drag and drop a track to the playlist of the palette. ").clicked() {

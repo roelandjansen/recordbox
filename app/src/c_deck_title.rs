@@ -5,7 +5,7 @@ use crate::app::App;
 use crate::c_controls::Area;
 use crate::c_panel::{show_in, Pictures, RawPanel};
 use crate::c_title::{RawText, RawTitle, Title};
-use crate::gui::{Rect};
+use crate::gui::Rect;
 use crate::ui::Ui;
 
 // The controls.
@@ -95,7 +95,7 @@ mod tests {
     use crate::c_text::Texts;
     use crate::theme::*;
     use crate::ui_player::{draw_note_icon, fit_rect, lighten, split_time, HDR_GREY};
-    use egui::{self, pos2, vec2, Align2, Pos2, Stroke};
+    use crate::gui::{pos2, vec2, Align2, Pos2, Stroke};
     use crate::gui::{FontId, Sense};
     use crate::gui::{Event, Key, Modifiers, PointerButton, RawInput, ViewportInfo};
     use crate::context::Context;

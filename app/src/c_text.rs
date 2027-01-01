@@ -82,7 +82,7 @@ pub fn install(fonts: Families) {
     *FONTS.lock().unwrap() = Some(Arc::new(fonts));
 }
 
-/// The letters drawn so far for one egui context.
+/// The letters drawn so far for one context.
 struct Text {
     raw: *mut RawText,
     /// The numbers that C gave them.
@@ -305,7 +305,7 @@ impl Line {
     }
 }
 
-/// The texts of a painter; the names of egui's own are `text` and `layout_no_wrap`.
+/// The texts of a painter.
 pub trait Texts {
     /// Draws a text with this side or corner of it at `pos`. Returns where it is.
     fn write(&self, pos: Pos2, anchor: Align2, text: impl ToString, font: FontId, color: Color32) -> Rect;
@@ -475,7 +475,7 @@ mod tests {
     use super::*;
     use crate::old_text as old;
     use crate::prefs_font::Just;
-    use egui::{pos2, vec2};
+    use crate::gui::{pos2, vec2};
     use std::collections::HashMap;
 
     /// Letters as egui is to draw them: where, the colour, and the picture (four values for each pixel).
@@ -483,7 +483,7 @@ mod tests {
 
     struct Screen {
         ctx: crate::context::Context,
-        pictures: HashMap<egui::TextureId, egui::ColorImage>,
+        pictures: HashMap<crate::gui::TextureId, crate::gui::ColorImage>,
     }
 
     impl Screen {
@@ -508,12 +508,12 @@ mod tests {
             });
             let egui_s = out.textures_delta.set.into_iter().map(|(id, d)| {
                 let image = match d.image {
-                    egui::ImageData::Color(i) => (*i).clone(),
-                    egui::ImageData::Font(i) => egui::ColorImage { size: i.size, pixels: i.srgba_pixels(None).collect() },
+                    egui::ImageData::Color(i) => (*i).clone().into(),
+                    egui::ImageData::Font(i) => crate::gui::ColorImage { size: i.size, pixels: i.srgba_pixels(None).map(Into::into).collect() },
                 };
-                (id, d.pos, image)
+                (crate::gui::TextureId::from(id), d.pos, image)
             });
-            let ours = crate::pictures::news(&self.ctx).changes.into_iter().map(|c| (egui::TextureId::User(c.id), c.at, c.image));
+            let ours = crate::pictures::news(&self.ctx).changes.into_iter().map(|c| (crate::gui::TextureId(c.id), c.at, c.image));
             for (id, at, image) in egui_s.chain(ours) {
                 match at {
                     None => drop(self.pictures.insert(id, image)),
@@ -529,6 +529,7 @@ mod tests {
             let mut letters = vec![];
             for p in self.ctx.tessellate(out.shapes, scale) {
                 let egui::epaint::Primitive::Mesh(m) = p.primitive else { panic!() };
+                let m = crate::gui::Mesh::from(m);
                 let picture = &self.pictures[&m.texture_id];
                 for q in m.indices.chunks(6) {
                     let v = |i: usize| m.vertices[q[i] as usize];
@@ -556,10 +557,10 @@ mod tests {
 
     impl Compared {
         fn add(&mut self, new: &Drawn, before: &Drawn, size_room: f32, room: f32, what: &str) {
-            assert!((new.1.min - before.1.min).length() < size_room && (new.1.max - before.1.max).length() < size_room, "{what}: {} was {}", new.1, before.1);
+            assert!((new.1.min - before.1.min).length() < size_room && (new.1.max - before.1.max).length() < size_room, "{what}: {:?} was {:?}", new.1, before.1);
             assert_eq!(new.0.len(), before.0.len(), "{what}");
             for (i, (a, b)) in new.0.iter().zip(&before.0).enumerate() {
-                assert!((a.0.min - b.0.min).length() < room && (a.0.max - b.0.max).length() < room, "{what}, letter {i}: {} was {}", a.0, b.0);
+                assert!((a.0.min - b.0.min).length() < room && (a.0.max - b.0.max).length() < room, "{what}, letter {i}: {:?} was {:?}", a.0, b.0);
                 assert_eq!(a.1, b.1, "{what}");
                 for (x, y) in a.2.iter().zip(&b.2) {
                     self.most = self.most.max(x.abs_diff(*y));
@@ -648,11 +649,11 @@ mod tests {
                             r
                         });
                         let before = screen.draw(scale, &|ui| {
-                            let mut job = egui::text::LayoutJob::simple(s.into(), font.clone().into(), c, if wrap > 0.0 { wrap } else { f32::INFINITY });
+                            let mut job = egui::text::LayoutJob::simple(s.into(), font.clone().into(), c.into(), if wrap > 0.0 { wrap } else { f32::INFINITY });
                             job.sections.iter_mut().for_each(|s| s.format.extra_letter_spacing = spacing);
                             let g = ui.painter().layout_job(job);
-                            let r = anchor.anchor_size(at, g.size());
-                            ui.painter().galley(r.min, g, c);
+                            let r = anchor.anchor_size(at, g.size().into());
+                            ui.painter().galley(r.min.into(), g, c.into());
                             r
                         });
                         let shift = if s.contains('\n') { spacing } else { 0.0 };
@@ -695,12 +696,12 @@ mod tests {
                                 Rect::from_min_size(at, l.size())
                             });
                             let before = screen.draw(scale, &|ui| {
-                                let mut job = egui::text::LayoutJob::simple(s.into(), font.clone().into(), c, room);
+                                let mut job = egui::text::LayoutJob::simple(s.into(), font.clone().into(), c.into(), room);
                                 job.wrap.max_rows = 1;
                                 job.wrap.break_anywhere = true;
                                 let g = ui.painter().layout_job(job);
-                                let r = Rect::from_min_size(at, g.size());
-                                ui.painter().galley(at, g, c);
+                                let r = Rect::from_min_size(at, g.size().into());
+                                ui.painter().galley(at.into(), g, c.into());
                                 r
                             });
                             // (egui does not put the "…" at a whole pixel before it draws it.)
@@ -708,7 +709,7 @@ mod tests {
                             // So where it just fits or just does not, one letter more or less can stay.
                             cut += 1;
                             if (new.1.width() - before.1.width()).abs() > near || new.0.len() != before.0.len() {
-                                assert!(new.0.len().abs_diff(before.0.len()) <= 1 && new.1.width() < room + 1.04, "{s:?}, {font:?}, room {room}, scale {scale}: {} was {}", new.1, before.1);
+                                assert!(new.0.len().abs_diff(before.0.len()) <= 1 && new.1.width() < room + 1.04, "{s:?}, {font:?}, room {room}, scale {scale}: {:?} was {:?}", new.1, before.1);
                                 other += 1;
                                 continue;
                             }

@@ -684,7 +684,7 @@ mod tests {
             for p in PRESETS {
                 let k = preset_key(row, p.0);
                 // (A few preset keys are symbols of another keyboard layout, "@" and ":";
-                // egui has no key for them, so those commands have no key in recordbox.)
+                // there is no key for them, so those commands have no key in recordbox.)
                 let last = k.rsplit(" + ").next().unwrap_or("");
                 if !k.is_empty() && action_of(row.id, &row.name).is_some() && !matches!(last, "@" | ":" | "*" | "^") {
                     assert!(juce_to_stored(&k).is_some(), "{} {k}", row.name);

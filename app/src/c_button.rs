@@ -1,5 +1,5 @@
 //! Buttons with a text, boxes to tick and radio buttons, as they look outside of Preferences and the dialogs in its look:
-//! from the C library (c/ui/button.h). Their colours are those of egui's style.
+//! from the C library (c/ui/button.h). Their colours are those of src/style.rs.
 
 use crate::c_controls::{self, area, with_mesh, Area, Face, Faces, Paint, Point};
 use crate::c_list::face;
@@ -359,7 +359,8 @@ impl Buttons for Ui {
 pub(crate) mod tests {
     use super::*;
     use crate::ui::Old;
-    use egui::{epaint, Pos2, RichText};
+    use egui::{epaint, RichText};
+    use crate::gui::Pos2;
     use crate::gui::{Event, Key, Modifiers, PointerButton};
     use crate::context::Context;
     use rand::rngs::StdRng;
@@ -418,7 +419,7 @@ pub(crate) mod tests {
         };
         let resp = match (t.kind, old) {
             (0..=5, true) => {
-                let mut b = egui::Button::new(if t.strong { rich().strong() } else { rich() }).min_size(t.least);
+                let mut b = egui::Button::new(if t.strong { rich().strong() } else { rich() }).min_size(t.least.into());
                 if t.selected {
                     b = b.selected(true);
                 }
@@ -494,26 +495,27 @@ pub(crate) mod tests {
 
     /// The triangles of all but the letters, and the corners of the letters, sorted.
     /// Triangles without a picture, and the corners of letters.
-    pub(crate) fn shapes(ctx: &Context, shapes: Vec<epaint::ClippedShape>, scale: f32) -> (Vec<epaint::Vertex>, Vec<(i32, i32, [u8; 4])>) {
+    pub(crate) fn shapes(ctx: &Context, shapes: Vec<epaint::ClippedShape>, scale: f32) -> (Vec<crate::gui::Vertex>, Vec<(i32, i32, [u8; 4])>) {
         shapes_in(ctx, shapes, scale, false)
     }
 
     /// The same; `cut`: only what shows, as some of them are cut off at an edge.
-    pub(crate) fn shapes_in(ctx: &Context, shapes: Vec<epaint::ClippedShape>, scale: f32, cut: bool) -> (Vec<epaint::Vertex>, Vec<(i32, i32, [u8; 4])>) {
+    pub(crate) fn shapes_in(ctx: &Context, shapes: Vec<epaint::ClippedShape>, scale: f32, cut: bool) -> (Vec<crate::gui::Vertex>, Vec<(i32, i32, [u8; 4])>) {
         let (mut all, mut letters) = (vec![], vec![]);
         for p in ctx.tessellate(shapes, scale) {
             let epaint::Primitive::Mesh(m) = p.primitive else { continue };
-            let flat = |v: &epaint::Vertex| v.uv == epaint::WHITE_UV;
+            let (m, clip) = (crate::gui::Mesh::from(m), Rect::from(p.clip_rect));
+            let flat = |v: &crate::gui::Vertex| v.uv == crate::gui::Pos2::ZERO;
             for t in m.indices.chunks(3) {
                 let mut t = [0, 1, 2].map(|i| m.vertices[t[i] as usize]);
                 if cut {
                     // (egui leaves out what is outside but for its soft edge.)
                     let all = Rect::from_points(&t.map(|v| v.pos));
-                    let least = if p.clip_rect.contains_rect(all) { 0.0 } else { 0.5 / scale + 0.05 };
-                    if all.intersect(p.clip_rect).size().min_elem() < least {
+                    let least = if clip.contains_rect(all) { 0.0 } else { 0.5 / scale + 0.05 };
+                    if all.intersect(clip).size().min_elem() < least {
                         continue;
                     }
-                    t.iter_mut().for_each(|v| v.pos = p.clip_rect.clamp(v.pos));
+                    t.iter_mut().for_each(|v| v.pos = clip.clamp(v.pos));
                 }
                 if t.iter().all(flat) {
                     all.extend(t);
@@ -528,11 +530,11 @@ pub(crate) mod tests {
     }
 
     /// The vertices of `b` that `a` does not have.
-    pub(crate) fn missing(a: &[epaint::Vertex], b: &[epaint::Vertex]) -> Vec<epaint::Vertex> {
+    pub(crate) fn missing(a: &[crate::gui::Vertex], b: &[crate::gui::Vertex]) -> Vec<crate::gui::Vertex> {
         let cell = |p: Pos2| ((p.x * 8.0).floor() as i32, (p.y * 8.0).floor() as i32);
         let mut cells = std::collections::HashMap::<(i32, i32), Vec<_>>::new();
         a.iter().for_each(|v| cells.entry(cell(v.pos)).or_default().push(v));
-        let there = |v: &epaint::Vertex| {
+        let there = |v: &crate::gui::Vertex| {
             let c = cell(v.pos);
             (-1..=1).any(|x| (-1..=1).any(|y| cells.get(&(c.0 + x, c.1 + y)).is_some_and(|c| c.iter().any(|w| w.color == v.color && (w.pos - v.pos).length() < 0.03))))
         };
@@ -587,7 +589,7 @@ pub(crate) mod tests {
                         let out = both[i].run(input, |ctx| seen = show(ctx, &mut things[i], i == 0, dialog, plain));
                         (seen, shapes(&both[i], out.shapes, scale))
                     });
-                    let what = |n: usize| format!("seed {seed}, step {step}, dialog {dialog}, plain {plain}, scale {scale}, {n}: {:?}, {} {}", things[0][n], a.0[n].rect, b.0[n].rect);
+                    let what = |n: usize| format!("seed {seed}, step {step}, dialog {dialog}, plain {plain}, scale {scale}, {n}: {:?}, {:?} {:?}", things[0][n], a.0[n].rect, b.0[n].rect);
                     for (n, (x, y)) in a.0.iter().zip(&b.0).enumerate() {
                         assert!((x.rect.min - y.rect.min).length() < 0.04 && (x.rect.max - y.rect.max).length() < 0.04, "{}", what(n));
                         assert!(x.id == y.id && (x.clicked(), x.hovered(), x.is_pointer_button_down_on(), crate::focus::both(x, false), x.changed()) == (y.clicked(), y.hovered(), y.is_pointer_button_down_on(), crate::focus::both(y, true), y.changed()), "{}", what(n));

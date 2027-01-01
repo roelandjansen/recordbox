@@ -339,7 +339,7 @@ mod tests {
     use super::*;
     use crate::c_deck_side::tests::compare_in;
     use crate::theme::{BG1, BG2, ROW_SEL};
-    use egui::{pos2, vec2, Vec2};
+    use crate::gui::{pos2, vec2, Vec2};
     use rand::rngs::StdRng;
     use rand::Rng;
 
@@ -381,7 +381,7 @@ mod tests {
                 bold: rng.gen_bool(0.3),
                 size: 10.5 + rng.gen_range(0..2) as f32,
                 tips: false,
-                picture: rng.gen_bool(0.5).then(|| (TextureId::User(rng.gen_range(5..9)), Color32::from_white_alpha(200))),
+                picture: rng.gen_bool(0.5).then(|| (TextureId(rng.gen_range(5..9)), Color32::from_white_alpha(200))),
                 no_artwork: rng.gen(),
                 whole: rng.gen(),
                 button: rng.gen(),

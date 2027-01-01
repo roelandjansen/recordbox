@@ -7,7 +7,7 @@ use crate::c_marks;
 use crate::c_text::Texts;
 use crate::theme::*;
 use crate::ui_perf_layouts::{arial, arial_b};
-use egui::{self, vec2, Align2, Stroke};
+use crate::gui::{vec2, Align2, Stroke};
 use crate::gui::{FontId, Sense};
 
 pub fn strip(s: &Strip, ui: &mut Ui, area: Rect) -> u32 {
@@ -26,10 +26,10 @@ pub fn strip(s: &Strip, ui: &mut Ui, area: Rect) -> u32 {
             match name {
                 "wave_zoom_in.svg" => crate::icons_player::zoom(pt, c, 1.0, col.c(), true),
                 "wave_zoom_out.svg" => crate::icons_player::zoom(pt, c, 1.0, col.c(), false),
-                "wave_up.svg" => { pt.add(egui::Shape::line(vec![c + vec2(4.0, 1.5), c + vec2(0.0, -2.5), c + vec2(-4.0, 1.5)], Stroke::new(1.0_f32, col))); }
-                "wave_down.svg" => { pt.add(egui::Shape::line(vec![c + vec2(4.0, -1.5), c + vec2(0.0, 2.5), c + vec2(-4.0, -1.5)], Stroke::new(1.0_f32, col))); }
-                "wave_left.svg" => { pt.add(egui::Shape::line(vec![c + vec2(2.0, -4.0), c + vec2(-2.0, 0.0), c + vec2(2.0, 4.0)], Stroke::new(1.0_f32, col))); }
-                "wave_right.svg" => { pt.add(egui::Shape::line(vec![c + vec2(-2.0, -4.0), c + vec2(2.0, 0.0), c + vec2(-2.0, 4.0)], Stroke::new(1.0_f32, col))); }
+                "wave_up.svg" => { pt.add(crate::gui::old::Shape::line(vec![c + vec2(4.0, 1.5), c + vec2(0.0, -2.5), c + vec2(-4.0, 1.5)], Stroke::new(1.0_f32, col))); }
+                "wave_down.svg" => { pt.add(crate::gui::old::Shape::line(vec![c + vec2(4.0, -1.5), c + vec2(0.0, 2.5), c + vec2(-4.0, -1.5)], Stroke::new(1.0_f32, col))); }
+                "wave_left.svg" => { pt.add(crate::gui::old::Shape::line(vec![c + vec2(2.0, -4.0), c + vec2(-2.0, 0.0), c + vec2(2.0, 4.0)], Stroke::new(1.0_f32, col))); }
+                "wave_right.svg" => { pt.add(crate::gui::old::Shape::line(vec![c + vec2(-2.0, -4.0), c + vec2(2.0, 0.0), c + vec2(-2.0, 4.0)], Stroke::new(1.0_f32, col))); }
                 "wave_matching.svg" => c_marks::link(pt, c, col.c()),
                 "wave_cut.svg" => c_marks::scissors(pt, c, col.c()),
                 _ => c_marks::capture(pt, Rect::from_center_size(c, vec2(14.0, 13.0)), col.c()),

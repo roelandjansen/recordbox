@@ -6,7 +6,7 @@ use crate::c_controls::Area;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::c_title::{RawText, RawTitle, Title};
 use crate::ui_perf_layouts::Dk;
-use crate::gui::{Rect};
+use crate::gui::Rect;
 use crate::ui::Ui;
 
 // The controls.
@@ -163,8 +163,8 @@ mod tests {
     use crate::ui_feel::{hl, hl_if};
     use crate::ui_perf_layouts::{arial, arial_b};
     use crate::ui_player::{draw_note_icon, fit_rect, lighten, split_time};
-    use egui::{self, pos2, vec2, Align2, Pos2, Stroke, Vec2};
-    use crate::gui::{Sense};
+    use crate::gui::{pos2, vec2, Align2, Pos2, Stroke, Vec2};
+    use crate::gui::Sense;
     use rand::rngs::StdRng;
     use rand::Rng;
 

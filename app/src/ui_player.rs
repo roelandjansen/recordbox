@@ -19,7 +19,9 @@ use crate::gui::{pos2, vec2, Color32, Rect, Sense};
 use crate::response::Response;
 use crate::ui::Ui;
 #[cfg(test)]
-use egui::{Align2, Pos2, Shape, Stroke};
+use crate::gui::old::Shape;
+#[cfg(test)]
+use crate::gui::{Align2, Pos2, Stroke};
 
 #[cfg(test)]
 pub fn button(ui: &mut Ui, rect: Rect, id: &str, label: &str, fill: Color32, text: Color32, size: f32) -> Response {
@@ -161,7 +163,7 @@ pub fn player_panel(app: &mut App, ui: &mut Ui) {
 #[cfg(test)]
 /// The largest rectangle of a picture's proportions centred in `bx`.
 #[cfg(test)]
-pub(crate) fn fit_rect(bx: Rect, size: egui::Vec2) -> Rect {
+pub(crate) fn fit_rect(bx: Rect, size: crate::gui::Vec2) -> Rect {
     if size.x <= 0.0 || size.y <= 0.0 {
         return bx;
     }

@@ -142,7 +142,7 @@ pub fn area_of(ctx: &Context, id: Id) -> Option<Rect> {
     let found = with(ctx, |w| unsafe { layers_find(w.raw, id.value(), &mut r) }).then(|| rect(r));
     // (The tests compare with some of egui's.)
     #[cfg(test)]
-    let found = found.or_else(|| ctx.memory(|m| m.area_rect(id)));
+    let found = found.or_else(|| ctx.memory(|m| m.area_rect(id)).map(Into::into));
     found
 }
 
@@ -346,7 +346,7 @@ impl Layer {
 mod tests {
     use super::*;
     use crate::c_button::tests::shapes;
-    use egui::{pos2, Color32};
+    use crate::gui::{pos2, Color32};
     use crate::gui::{Event, Modifiers, PointerButton, RawInput, ViewportInfo};
     use rand::{rngs::StdRng, Rng, SeedableRng};
 
@@ -396,8 +396,8 @@ mod tests {
     fn egui_one(ctx: &Context, id: Id, n: usize, a: &One) -> (Rect, bool) {
         let mut area = egui::Area::new(id.into()).order(a.order.into());
         area = match a.place {
-            Where::At(corner, at) => area.pivot(corner).fixed_pos(at),
-            Where::Middle(further) => area.anchor(Align2::CENTER_CENTER, further),
+            Where::At(corner, at) => area.pivot(corner.into()).fixed_pos(at),
+            Where::Middle(further) => area.anchor(Align2::CENTER_CENTER.into(), further),
             Where::Moves(at) if ctx.memory(|m| m.area_rect(id)).is_none() => area.current_pos(at),
             Where::Moves(_) => area,
         };
@@ -408,7 +408,7 @@ mod tests {
             area = area.sense(Sense::hover().into());
         }
         let r = area.show(ctx, |ui| Ui::within(ui, |ui| contents(ui, n, a.size))).response;
-        (r.rect, r.hovered())
+        (r.rect.into(), r.hovered())
     }
 
     fn own_one(ctx: &Context, id: Id, n: usize, a: &One) -> (Rect, bool) {
@@ -479,7 +479,7 @@ mod tests {
                             install(ctx);
                         }
                         places = all.iter().enumerate().filter(|(_, a)| a.shows).map(|(n, a)| if i == 0 { egui_one(ctx, Id::new(n), n, a) } else { own_one(ctx, Id::new(n), n, a) }).collect();
-                        top = [probe, at].map(|p| if i == 0 { ctx.layer_id_at(p).map(Into::into) } else { under(ctx, p) });
+                        top = [probe, at].map(|p| if i == 0 { ctx.layer_id_at(p.into()).map(Into::into) } else { under(ctx, p) });
                     });
                     let order = if i == 0 { both[i].memory(|m| m.layer_ids().map(Into::into).collect()) } else { super::all(&both[i]) };
                     (places, top, order, shapes(&both[i], out.shapes, scale).0)

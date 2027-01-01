@@ -261,8 +261,8 @@ mod tests {
     use crate::ui_perf::knob;
     use crate::ui_perf_layouts::{arial, arial_b};
     use crate::ui_player::lighten;
-    use egui::{self, vec2, Align2, Color32, Pos2, Vec2};
-    use crate::gui::{Sense};
+    use crate::gui::{vec2, Align2, Color32, Pos2, Vec2};
+    use crate::gui::Sense;
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 

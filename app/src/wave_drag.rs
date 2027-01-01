@@ -11,7 +11,7 @@
 use crate::app::App;
 
 /// A drag was recognised on the waveform body. The deck kept playing while
-/// egui distinguished a drag from a click. Don't replay all that pointer
+/// it was not clear yet whether it was a drag or a click. Don't replay all that pointer
 /// travel as one fast scratch. Keep the full displacement for a paused deck.
 pub fn start(app: &mut App, down: f32, pos: f64, now: f32, delta: f32) {
     if scratching(app) {

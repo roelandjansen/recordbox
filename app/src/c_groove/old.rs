@@ -7,7 +7,9 @@ use crate::c_text::Texts;
 use crate::theme::*;
 use crate::ui_kit as kit;
 use crate::ui_player::{lighten, press_fired};
-use egui::{vec2, Align2, Color32, Painter, Pos2, Stroke, StrokeKind};
+use egui::StrokeKind;
+use crate::gui::old::Painter;
+use crate::gui::{vec2, Align2, Color32, Pos2, Stroke};
 use crate::gui::{FontId, Sense};
 
 const PANEL: Tc = tc(0x1E1E1E, 0xF0F0F0);
@@ -40,29 +42,29 @@ fn fallback_icon(p: &Painter, name: &str, r: Rect, c: Color32) {
     let s = Stroke::new(1.2_f32, c);
     match name {
         "play" => {
-            p.add(egui::Shape::convex_polygon(vec![r.left_top(), pos2(r.max.x, r.center().y), r.left_bottom()], c, Stroke::NONE));
+            p.add(crate::gui::old::Shape::convex_polygon(vec![r.left_top(), pos2(r.max.x, r.center().y), r.left_bottom()], c, Stroke::NONE));
         }
         "stop" => {
             p.rect_filled(r, 0.5, c);
         }
         "eject" => {
-            p.add(egui::Shape::convex_polygon(vec![pos2(r.center().x, r.min.y), pos2(r.max.x, r.min.y + r.height() * 0.62), pos2(r.min.x, r.min.y + r.height() * 0.62)], c, Stroke::NONE));
+            p.add(crate::gui::old::Shape::convex_polygon(vec![pos2(r.center().x, r.min.y), pos2(r.max.x, r.min.y + r.height() * 0.62), pos2(r.min.x, r.min.y + r.height() * 0.62)], c, Stroke::NONE));
             p.rect_filled(Rect::from_min_max(pos2(r.min.x, r.max.y - r.height() * 0.19), r.max), 0.0, c);
         }
         "left" => {
-            p.add(egui::Shape::line(vec![r.right_top(), pos2(r.min.x, r.center().y), r.right_bottom()], s));
+            p.add(crate::gui::old::Shape::line(vec![r.right_top(), pos2(r.min.x, r.center().y), r.right_bottom()], s));
         }
         "right" => {
-            p.add(egui::Shape::line(vec![r.left_top(), pos2(r.max.x, r.center().y), r.left_bottom()], s));
+            p.add(crate::gui::old::Shape::line(vec![r.left_top(), pos2(r.max.x, r.center().y), r.left_bottom()], s));
         }
         "pulldown" | "down" => {
-            p.add(egui::Shape::line(vec![r.left_top(), pos2(r.center().x, r.max.y), r.right_top()], Stroke::new(1.0_f32, c)));
+            p.add(crate::gui::old::Shape::line(vec![r.left_top(), pos2(r.center().x, r.max.y), r.right_top()], Stroke::new(1.0_f32, c)));
         }
         "up" => {
-            p.add(egui::Shape::line(vec![r.left_bottom(), pos2(r.center().x, r.min.y), r.right_bottom()], Stroke::new(1.0_f32, c)));
+            p.add(crate::gui::old::Shape::line(vec![r.left_bottom(), pos2(r.center().x, r.min.y), r.right_bottom()], Stroke::new(1.0_f32, c)));
         }
         "caplen" => {
-            p.add(egui::Shape::convex_polygon(vec![r.left_top(), r.right_top(), pos2(r.center().x, r.max.y)], c, Stroke::NONE));
+            p.add(crate::gui::old::Shape::convex_polygon(vec![r.left_top(), r.right_top(), pos2(r.center().x, r.max.y)], c, Stroke::NONE));
         }
         "load" => {
             p.rect_stroke(Rect::from_min_max(pos2(r.min.x, r.min.y + 2.0), r.max), 0.0, s, egui::StrokeKind::Inside);
@@ -145,7 +147,7 @@ fn small_knob(ui: &mut Ui, r: Rect, id: impl std::hash::Hash, value: f32, enable
     // 3.927 to 8.639 rad from 12 o'clock, clockwise (the slot knob's rotary range): 270 degrees.
     let ang = |x: f32| (-225.0 + 270.0 * x).to_radians();
     let pts: Vec<Pos2> = (0..=30).map(|i| c + vec2(ang(i as f32 / 30.0).cos(), ang(i as f32 / 30.0).sin()) * 7.0).collect();
-    p.add(egui::Shape::line(pts, Stroke::new(2.0_f32, fade(if enabled { crate::ui_feel::hot_col(&resp, BTN_FILL.c(), gy(0x464646)) } else { BTN_FILL.c() }, a))));
+    p.add(crate::gui::old::Shape::line(pts, Stroke::new(2.0_f32, fade(if enabled { crate::ui_feel::hot_col(&resp, BTN_FILL.c(), gy(0x464646)) } else { BTN_FILL.c() }, a))));
     let t = ang(v);
     p.line_segment([c + vec2(t.cos(), t.sin()) * 3.5, c + vec2(t.cos(), t.sin()) * 8.0], Stroke::new(1.6_f32, fade(WHITE.c(), a)));
     (out, resp)

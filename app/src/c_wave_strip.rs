@@ -179,7 +179,7 @@ fn show_columns(ui: &Ui, r: Rect, decks: &[RawDeck]) {
 mod tests {
     use super::*;
     use crate::c_deck_side::tests::compare;
-    use egui::vec2;
+    use crate::gui::vec2;
     use rand::rngs::StdRng;
     use rand::Rng;
 

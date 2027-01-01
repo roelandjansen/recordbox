@@ -263,7 +263,9 @@ mod tests {
     use crate::c_tip::Tips;
     use crate::theme::*;
     use crate::ui_feel::{hover, hover_if, press_if};
-    use egui::{self, pos2, vec2, Align2, Color32, CornerRadius, Mesh, Pos2, Shape, Stroke, StrokeKind, Vec2};
+    use egui::{self, StrokeKind};
+    use crate::gui::old::Shape;
+    use crate::gui::{pos2, vec2, Align2, Color32, CornerRadius, Mesh, Pos2, Stroke, Vec2};
     use crate::gui::{FontId, Sense, UiBuilder};
     use crate::response::Response;
     use rand::{rngs::StdRng, Rng};
@@ -538,7 +540,7 @@ mod tests {
 
     #[test]
     fn middle_of_an_item() {
-        let at: Pos2 = item_at(Rect::from_min_size(egui::pos2(10.0, 20.0), vec2(100.0, 66.0)), 1);
+        let at: Pos2 = item_at(Rect::from_min_size(crate::gui::pos2(10.0, 20.0), vec2(100.0, 66.0)), 1);
         assert_eq!(at, pos2(60.0, 53.0));
     }
 }

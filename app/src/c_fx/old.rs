@@ -8,8 +8,10 @@ use crate::c_text::Texts;
 use crate::c_tip::Tips;
 use crate::ui_feel::{hl, hl_if, hot_col, knob_dy, knob_shown, press};
 use crate::ui_player::{lighten, press_fired};
-use egui::{vec2, Align2, Color32, Pos2, Shape, Stroke, StrokeKind};
-use crate::gui::{Sense};
+use egui::StrokeKind;
+use crate::gui::old::Shape;
+use crate::gui::{vec2, Align2, Color32, Pos2, Stroke};
+use crate::gui::Sense;
 use crate::response::Response;
 
 /// rekordbox lays the FX panel out in design units, 1280 across (`EffectPanelLayout`,
@@ -329,7 +331,7 @@ fn fx_knob(ui: &mut Ui, c: Pos2, rad: f32, id: u32, value: f32, bipolar: bool) -
     (out, resp.hovered() || resp.dragged(), resp)
 }
 
-fn paint_fx_knob(p: &egui::Painter, c: Pos2, rad: f32, v: f32, bipolar: bool, ring: Color32, mark: Color32) {
+fn paint_fx_knob(p: &crate::gui::old::Painter, c: Pos2, rad: f32, v: f32, bipolar: bool, ring: Color32, mark: Color32) {
     let ang = |x: f32| (-225.0 + 270.0 * x).to_radians();
     let arc = |a: f32, b: f32| -> Vec<Pos2> { (0..=32).map(|i| { let t = ang(a + (b - a) * i as f32 / 32.0); c + vec2(t.cos(), t.sin()) * rad }).collect() };
     p.add(Shape::line(arc(0.0, 1.0), Stroke::new(2.4_f32, ring)));
@@ -676,7 +678,7 @@ impl MergeStrip {
 }
 
 /// Only the outer corners are round.
-fn half(p: &egui::Painter, r: Rect, left: bool, color: Color32) {
+fn half(p: &crate::gui::old::Painter, r: Rect, left: bool, color: Color32) {
     p.rect_filled(r, 2.0, color);
     p.rect_filled(if left { r.with_min_x(r.max.x - 3.0) } else { r.with_max_x(r.min.x + 3.0) }, 0.0, color);
 }

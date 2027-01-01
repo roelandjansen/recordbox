@@ -230,7 +230,7 @@ fn palette(app: &mut App, ui: &mut Ui, y: f32) {
 mod tests {
     use super::*;
     use crate::c_deck_side::tests::compare_in;
-    use egui::{vec2, Vec2};
+    use crate::gui::{vec2, Vec2};
     use rand::rngs::StdRng;
     use rand::Rng;
     use std::collections::BTreeSet;
@@ -249,7 +249,7 @@ mod tests {
         let mut used = BTreeSet::new();
         for seed in seeds {
             let size = vec2(640.0 + (seed * 53 % 900) as f32, 26.0);
-            let l = old::Places::of(Rect::from_min_size(egui::Pos2::ZERO, size), sub);
+            let l = old::Places::of(Rect::from_min_size(crate::gui::Pos2::ZERO, size), sub);
             let aims: Vec<Vec2> = [l.title_w - 51.0, l.gx + 30.0, l.gx + 72.0, l.gx + 109.0, l.gx + 147.0, l.gx + 206.0, l.gx + 244.0, l.gx + 9.0, l.gx + 46.5, l.search.min.x + 17.0].map(|x| vec2(x, 13.0)).into();
             used.extend(compare_in(seed, size, &aims, true, some, |t, ui, r| old::show(t, ui, r), |t, ui, r| t.show(ui, r).0));
         }

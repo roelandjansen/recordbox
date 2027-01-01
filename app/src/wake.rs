@@ -157,7 +157,7 @@ pub fn on_its_way(ctx: &Context, id: Id, there: bool) -> f32 {
 mod tests {
     use super::*;
     use crate::input::Seen as _;
-    use egui::{pos2, vec2};
+    use crate::gui::{pos2, vec2};
     use crate::gui::{Event, MouseWheelUnit, RawInput};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};

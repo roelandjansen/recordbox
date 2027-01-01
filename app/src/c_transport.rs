@@ -6,7 +6,7 @@ use crate::app::App;
 use crate::c_controls::Area;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::ui_browser::dropdown;
-use crate::gui::{Rect};
+use crate::gui::Rect;
 use crate::ui::Ui;
 
 // The controls.
@@ -107,8 +107,8 @@ mod tests {
     use crate::icons_player as icons;
     use crate::theme::*;
     use crate::ui_player::{icon_button, lighten, press_fired};
-    use egui::{self, pos2, vec2, Align2, Pos2};
-    use crate::gui::{Sense};
+    use crate::gui::{pos2, vec2, Align2, Pos2};
+    use crate::gui::Sense;
     use crate::gui::{Event, Key, Modifiers, PointerButton, RawInput, ViewportInfo};
     use crate::context::Context;
     use rand::rngs::StdRng;

@@ -4,7 +4,7 @@
 use crate::app::App;
 use crate::c_controls::Area;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
-use crate::gui::{Rect};
+use crate::gui::Rect;
 use crate::ui::Ui;
 
 const PARTS: usize = 4;
@@ -148,7 +148,7 @@ mod tests {
     use crate::c_text::Texts;
     use crate::theme::*;
     use crate::ui_player::{seg_button, sx};
-    use egui::{self, pos2, vec2, Align2, Color32, Pos2, Stroke};
+    use crate::gui::{pos2, vec2, Align2, Color32, Pos2, Stroke};
     use crate::gui::{FontId, Sense};
     use crate::gui::{Event, Key, Modifiers, PointerButton, RawInput, ViewportInfo};
     use crate::context::Context;

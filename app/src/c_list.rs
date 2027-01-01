@@ -1,5 +1,5 @@
 //! Lists to choose from: which one is open, when it closes, and the look of its field and items, from the C library
-//! (c/ui/list.h). egui still has the layer and the frame of the open list, and scrolls it.
+//! (c/ui/list.h).
 
 use crate::input::Seen as _;
 use crate::keep::Keep as _;
@@ -136,7 +136,7 @@ fn popup(ui: &Ui, id: Id, field: &Response, side: AboveOrBelow, add: impl FnOnce
         ui.ctx().memory_mut(|m| m.open_popup(id.into()));
         egui::popup::popup_above_or_below_widget(ui.of_egui(), id.into(), field, side.into(), egui::PopupCloseBehavior::IgnoreClicks, |ui| Ui::within(ui, add));
         ui.ctx().memory_mut(|m| m.close_popup());
-        return (ui.ctx().read_response(id.with("move").into()).map(Response::from), ui.ctx().memory(|m| m.area_rect(egui::Id::from(id))).unwrap_or(egui::Rect::NOTHING));
+        return (ui.ctx().read_response(id.with("move").into()).map(Response::from), ui.ctx().memory(|m| m.area_rect(crate::gui::Id::from(id))).map_or(crate::gui::Rect::NOTHING, Into::into));
     }
     let (at, corner) = match side {
         AboveOrBelow::Above => (field.rect.left_top(), Align2::LEFT_BOTTOM),
@@ -146,7 +146,7 @@ fn popup(ui: &Ui, id: Id, field: &Response, side: AboveOrBelow, add: impl FnOnce
     let width = (field.rect.width() - 2.0 * crate::c_dialog::sheet_margin(ui)).max(0.0);
     let shown = crate::c_layers::Layer::new(id, Order::Foreground).corner_at(corner, at).width(width).show(ui.ctx(), |ui| {
         crate::c_dialog::sheet(ui, &style, |ui| {
-            ui.with_layout(Layout::top_down_justified(Align::LEFT), |ui| {
+            ui.with_layout(Layout::top_down_justified(Align::Min), |ui| {
                 ui.set_min_width(width);
                 add(ui)
             })
@@ -295,7 +295,8 @@ mod tests {
     use super::*;
     use crate::ui::Old;
     use crate::c_menu::Items;
-    use egui::{pos2, Pos2, Rect, RichText};
+    use egui::RichText;
+    use crate::gui::{pos2, Pos2, Rect};
     use crate::gui::{Event, Modifiers, PointerButton};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
@@ -371,7 +372,7 @@ mod tests {
         crate::ui::panel(ctx, |ui| {
             for (row, y) in [10.0, 270.0].into_iter().enumerate() {
                 let r = Rect::from_min_size(pos2(10.0, y), vec2(500.0, 30.0));
-                let mut ui = ui.new_child(crate::gui::UiBuilder::new().max_rect(r).layout(crate::gui::Layout::left_to_right(egui::Align::Center)));
+                let mut ui = ui.new_child(crate::gui::UiBuilder::new().max_rect(r).layout(crate::gui::Layout::left_to_right(crate::gui::Align::Center)));
                 if row == 1 {
                     crate::ui_kit::apply_style(&mut ui);
                 }
