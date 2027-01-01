@@ -35,6 +35,8 @@ computer, and recovering a change that was cut short. `c_tags.rs` reads the tags
 | `src/stored.[ch]` | how the library keeps beat grids and the rules of intelligent playlists (JSON) |
 | `src/backup.[ch]` | backups of that library in one zip file, and putting one back. In the same library |
 | `src/zip.[ch]`, `src/files.[ch]` | making and reading zip files of any size; writing to files, making folders and giving files their name, which several parts do |
+| `src/xml.[ch]` | reading XML element by element, and writing texts for it |
+| `src/collection.[ch]` | the XML file with a whole collection that DJ programs exchange (rekordbox.xml): reading and writing it |
 | `src/pack.[ch]` | packs of samples for the sampler: reading their list, and unpacking the samples |
 | `src/rekordbox.[ch]` | the library of rekordbox on the same computer: copying it safely while rekordbox runs, and reading its tracks, cues, My Tags, playlists and histories from the copy. In the same library |
 | `src/database_statement.[ch]` | what the files of the database share: running a statement, binding values, reading columns |

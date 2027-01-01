@@ -32,3 +32,9 @@ bool files_publish(const char *from, const char *to);
 
 // Whether its name is that of music.
 bool files_is_music(struct text path);
+
+// Opens a new file beside the one at `path`, which is to get that name when it is complete. `partial` gets its path.
+int files_open_partial(const char *path, struct buf *partial);
+
+// Writes a file, or puts it in the place of the one that is there, which stays as it is when that fails.
+bool files_save(const char *path, const void *data, size_t len);

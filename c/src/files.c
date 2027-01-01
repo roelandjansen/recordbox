@@ -5,6 +5,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -104,4 +105,61 @@ bool files_is_music(struct text path)
 			return true;
 	}
 	return false;
+}
+
+int files_open_partial(const char *path, struct buf *partial)
+{
+	for (unsigned i = 0; i < 1000; i++) {
+		char end[32];
+		int fd;
+
+		snprintf(end, sizeof(end), ".partial%u", i);
+		if (!files_path(partial, (struct text){ path, strlen(path) }, (struct text){ end, strlen(end) }, TEXT("")))
+			return -1;
+		fd = open((const char *)partial->data, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0666);
+		if (fd >= 0 || errno != EEXIST)
+			return fd;
+	}
+	return -1;
+}
+
+static bool replace(const char *path, const void *data, size_t len)
+{
+	struct buf partial = { 0 };
+	struct stat s;
+	const bool known = stat(path, &s) == 0;
+	const int fd = files_open_partial(path, &partial);
+	bool done = false;
+	int why = errno;
+
+	if (fd >= 0) {
+		// The same people can read it as before.
+		done = (!known || fchmod(fd, s.st_mode & 0777) == 0) && files_write(fd, data, len) && fsync(fd) == 0;
+		why = errno;
+		if (close(fd) != 0 && done) {
+			done = false;
+			why = errno;
+		}
+		if (done && rename((const char *)partial.data, path) != 0) {
+			done = false;
+			why = errno;
+		}
+		if (!done)
+			unlink((const char *)partial.data);
+	}
+	buf_free(&partial);
+	errno = why;
+	return done;
+}
+
+bool files_save(const char *path, const void *data, size_t len)
+{
+	// A link stays a link: the file that it leads to is replaced.
+	char *const real = realpath(path, NULL);
+	const bool done = replace(real ? real : path, data, len);
+	const int why = errno;
+
+	free(real);
+	errno = why;
+	return done;
 }

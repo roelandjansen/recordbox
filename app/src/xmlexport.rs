@@ -2,26 +2,10 @@
 //! playlists) so prepared data can move to other software.
 
 use crate::app::App;
+use crate::c_xml::{write_location as location, CollectionMark, Writer};
+use crate::export::c_api::text;
+use crate::importer::XmlExtra;
 use crate::model::*;
-
-fn esc(s: &str) -> String {
-    // Newlines and tabs as character references: XML parsers turn literal ones in attribute
-    // values into spaces.
-    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\n', "&#10;").replace('\r', "&#13;").replace('\t', "&#9;")
-}
-
-fn location(path: &str) -> String {
-    let mut out = String::from("file://localhost");
-    for b in path.bytes() {
-        let c = b as char;
-        if c.is_ascii_alphanumeric() || "/-_.~".contains(c) {
-            out.push(c);
-        } else {
-            out.push_str(&format!("%{:02X}", b));
-        }
-    }
-    out
-}
 
 /// Marks an attribute the imported XML did not have (written back as absent).
 pub const ABSENT: &str = "\u{0}absent";
@@ -71,14 +55,6 @@ pub fn track_attrs(t: &Track) -> Vec<(&'static str, String)> {
     ]
 }
 
-/// The opening TRACK element. A field whose value is unchanged since an XML import is written
-/// with the imported text (precision, key spelling, URL encoding, absent attributes); edited
-/// fields are written from Recordbox's value; unknown attributes follow.
-#[cfg(test)]
-pub fn track_line(t: &Track, extra: &crate::importer::XmlExtra) -> String {
-    track_line_id(t, extra, &t.id.to_string())
-}
-
 /// TrackIDs for export: each imported track keeps the ID its XML gave it when no other track
 /// already has it; the rest use Recordbox's own ID, or the next free number on a clash.
 pub fn export_ids(tracks: &[(i64, String)]) -> std::collections::HashMap<i64, String> {
@@ -89,7 +65,7 @@ pub fn export_ids(tracks: &[(i64, String)]) -> std::collections::HashMap<i64, St
             out.insert(*id, xml.clone());
         }
     }
-    let mut next = used.iter().filter_map(|v| v.parse::<i64>().ok()).max().unwrap_or(0).max(tracks.iter().map(|t| t.0).max().unwrap_or(0)) + 1;
+    let mut next = used.iter().filter_map(|v| v.parse::<i64>().ok()).filter(|v| *v < 1 << 53).max().unwrap_or(0).max(tracks.iter().map(|t| t.0).max().unwrap_or(0)) + 1;
     for (id, _) in tracks {
         if out.contains_key(id) {
             continue;
@@ -109,64 +85,61 @@ pub fn export_ids(tracks: &[(i64, String)]) -> std::collections::HashMap<i64, St
     out
 }
 
-pub fn track_line_id(t: &Track, extra: &crate::importer::XmlExtra, id: &str) -> String {
-    let mut line = format!("    <TRACK TrackID=\"{}\"", esc(id));
+/// The attributes of a TRACK. A field whose value is unchanged since an XML import is written
+/// with the imported text (precision, key spelling, URL encoding, absent attributes); edited
+/// fields are written from Recordbox's value; unknown attributes follow.
+fn attrs_to_write(t: &Track, extra: &XmlExtra) -> Vec<(String, String)> {
+    let mut out = vec![];
     for (k, v) in track_attrs(t) {
         let v = extra.orig.iter().find(|o| o.0 == k && o.2 == v).map(|o| o.1.clone()).unwrap_or(v);
-        if v == ABSENT || (k == "Colour" && v.is_empty()) {
-            continue;
+        if v != ABSENT && !(k == "Colour" && v.is_empty()) {
+            out.push((k.to_string(), v));
         }
-        line.push_str(&format!(" {k}=\"{}\"", esc(&v)));
     }
-    line.push_str(&extra_xml(extra, "").0);
-    line.push_str(">\n");
-    line
+    out.extend(extra.attrs.iter().cloned());
+    out
 }
 
-pub fn build(app: &App) -> String {
-    let mut x = String::new();
-    x.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<DJ_PLAYLISTS Version=\"1.0.0\">\n");
-    x.push_str("  <PRODUCT Name=\"recordbox\" Version=\"1.0\" Company=\"\"/>\n");
-    x.push_str(&format!("  <COLLECTION Entries=\"{}\">\n", app.tracks.len()));
-    let extras: std::collections::HashMap<i64, crate::importer::XmlExtra> = app.tracks.iter().map(|t| (t.id, app.db.xml_extra(t.id))).collect();
+/// A TRACK with all that is in it; unknown elements are written as they were imported.
+pub fn write_track(w: &mut Writer, t: &Track, extra: &XmlExtra, id: &str, grid: Option<BeatGrid>, cues: Vec<Cue>) {
+    w.track(id, &attrs_to_write(t, extra));
+    write_children(w, t, extra, grid, cues);
+    for (name, attributes) in &extra.nodes {
+        w.element(name, attributes);
+    }
+    for raw in &extra.raw {
+        w.raw(raw);
+    }
+    w.track_end();
+}
+
+pub fn build(app: &App) -> Writer {
+    let mut w = Writer::new();
+    w.start(app.tracks.len());
+    let extras: std::collections::HashMap<i64, XmlExtra> = app.tracks.iter().map(|t| (t.id, app.db.xml_extra(t.id))).collect();
     let ids = export_ids(&app.tracks.iter().map(|t| (t.id, extras[&t.id].xml_id.clone())).collect::<Vec<_>>());
     for t in &app.tracks {
-        // Fields Recordbox doesn't model, and original text of unchanged fields, as imported.
-        let extra = &extras[&t.id];
-        x.push_str(&track_line_id(t, extra, &ids[&t.id]));
-        let (_, extra_nodes) = extra_xml(extra, "      ");
-        x.push_str(&track_children(t, extra, app.db.grid(t.id), app.db.cues(t.id).unwrap_or_default()));
-        x.push_str(&extra_nodes);
-        x.push_str("    </TRACK>\n");
+        write_track(&mut w, t, &extras[&t.id], &ids[&t.id], app.db.grid(t.id), app.db.cues(t.id).unwrap_or_default());
     }
-    x.push_str("  </COLLECTION>\n  <PLAYLISTS>\n");
-    fn node(app: &App, ids: &std::collections::HashMap<i64, String>, parent: i64, depth: usize, x: &mut String) {
+    fn nodes(app: &App, ids: &std::collections::HashMap<i64, String>, parent: i64, depth: usize, w: &mut Writer) {
         for n in app.nodes.iter().filter(|n| n.parent == parent) {
-            let pad = "  ".repeat(depth + 3);
-            match n.kind {
-                NodeKind::Folder => {
-                    let count = app.nodes.iter().filter(|c| c.parent == n.id).count();
-                    x.push_str(&format!("{pad}<NODE Type=\"0\" Name=\"{}\" Count=\"{}\">\n", esc(&n.name), count));
-                    node(app, ids, n.id, depth + 1, x);
-                    x.push_str(&format!("{pad}</NODE>\n"));
-                }
-                _ => {
-                    let tracks = if n.kind == NodeKind::Smart { n.smart.as_ref().map(|r| app.smart_tracks(r)).unwrap_or_default() } else { app.db.playlist_tracks(n.id).unwrap_or_default() };
-                    x.push_str(&format!("{pad}<NODE Name=\"{}\" Type=\"1\" KeyType=\"0\" Entries=\"{}\">\n", esc(&n.name), tracks.len()));
-                    for t in tracks {
-                        let key = ids.get(&t).cloned().unwrap_or_else(|| t.to_string());
-                        x.push_str(&format!("{pad}  <TRACK Key=\"{}\"/>\n", esc(&key)));
-                    }
-                    x.push_str(&format!("{pad}</NODE>\n"));
+            if n.kind == NodeKind::Folder {
+                w.folder(depth, &n.name, app.nodes.iter().filter(|c| c.parent == n.id).count());
+                nodes(app, ids, n.id, depth + 1, w);
+            } else {
+                let tracks = if n.kind == NodeKind::Smart { n.smart.as_ref().map(|r| app.smart_tracks(r)).unwrap_or_default() } else { app.db.playlist_tracks(n.id).unwrap_or_default() };
+                w.list(depth, &n.name, tracks.len());
+                for t in tracks {
+                    w.key(depth, ids.get(&t).unwrap_or(&t.to_string()));
                 }
             }
+            w.node_end(depth);
         }
     }
-    let top = app.nodes.iter().filter(|n| n.parent == 0).count();
-    x.push_str(&format!("    <NODE Type=\"0\" Name=\"ROOT\" Count=\"{top}\">\n"));
-    node(app, &ids, 0, 0, &mut x);
-    x.push_str("    </NODE>\n  </PLAYLISTS>\n</DJ_PLAYLISTS>\n");
-    x
+    w.playlists(app.nodes.iter().filter(|n| n.parent == 0).count());
+    nodes(app, &ids, 0, 0, &mut w);
+    w.end();
+    w
 }
 
 /// TEMPO nodes for a mode of `bridgeExportBeatGrid` as traced: below 1 none, 1 the filtered
@@ -310,67 +283,51 @@ mod tempo_tests {
     }
 }
 
-/// Unknown TRACK attributes (" Key=\"value\"…") and child elements (one line each, with
-/// `pad`), written exactly as imported.
-pub fn extra_xml(e: &crate::importer::XmlExtra, pad: &str) -> (String, String) {
-    let attrs: String = e.attrs.iter().map(|(k, v)| format!(" {k}=\"{}\"", esc(v))).collect();
-    let nodes: String = e
-        .nodes
-        .iter()
-        .map(|(tag, a)| format!("{pad}<{tag}{}/>\n", a.iter().map(|(k, v)| format!(" {k}=\"{}\"", esc(v))).collect::<String>()))
-        .collect();
-    // Elements with children or text go back exactly as they were written.
-    let nodes = nodes + &e.raw.iter().map(|r| format!("{pad}{r}\n")).collect::<String>();
-    (attrs, nodes)
-}
 
 /// A TRACK's TEMPO and cue POSITION_MARK elements: the imported originals while the grid /
 /// cues are unchanged since an XML import, else from Recordbox's data as rekordbox writes them.
-pub fn track_children(t: &Track, extra: &crate::importer::XmlExtra, grid: Option<BeatGrid>, cues: Vec<Cue>) -> String {
-    let mut x = String::new();
-        let raw = |attrs: &Vec<(String, String)>, tag: &str| format!("      <{tag}{}/>\n", attrs.iter().map(|(k, v)| format!(" {k}=\"{}\"", esc(v))).collect::<String>());
-        if !extra.tempo.is_empty() && crate::importer::grid_fingerprint(&grid) == extra.grid_fp {
-            // Grid unchanged since the XML import: the original TEMPO elements, as written.
-            for a in &extra.tempo {
-                x.push_str(&raw(a, "TEMPO"));
-            }
-        } else if let Some(g) = grid {
-            // The per-beat records Recordbox writes to PQTZ, filtered as rekordbox does.
-            let full = if t.raw_samples > 0 && t.sample_rate > 0 { t.raw_samples as f64 / t.sample_rate as f64 } else { t.duration };
-            let recs: Vec<(u16, u16, u32)> = g.beats(full.max(t.duration)).iter().map(|b| (b.beat as u16, (b.bpm * 100.0).round() as u16, (b.time * 1000.0).round() as u32)).collect();
-            for i in tempo_select(&recs, crate::prefs_bridge::xml_beatgrid_mode()) {
-                let (beat, bpm, ms) = recs[i];
-                x.push_str(&format!("      <TEMPO Inizio=\"{:.3}\" Bpm=\"{:.2}\" Metro=\"4/4\" Battito=\"{}\"/>\n", ms as f64 * 0.001, bpm as f64 * 0.01, beat));
-            }
+pub fn write_children(w: &mut Writer, t: &Track, extra: &XmlExtra, grid: Option<BeatGrid>, cues: Vec<Cue>) {
+    if !extra.tempo.is_empty() && crate::importer::grid_fingerprint(&grid) == extra.grid_fp {
+        // Grid unchanged since the XML import: the original TEMPO elements, as written.
+        for a in &extra.tempo {
+            w.element("TEMPO", a);
         }
-        let marks_unchanged = !extra.marks.is_empty() && crate::importer::cues_fingerprint(&cues) == extra.cues_fp;
-        if marks_unchanged {
-            // Cues unchanged since the XML import: the original elements, as written.
-            for a in &extra.marks {
-                x.push_str(&raw(a, "POSITION_MARK"));
-            }
+    } else if let Some(g) = grid {
+        // The per-beat records Recordbox writes to PQTZ, filtered as rekordbox does.
+        let full = if t.raw_samples > 0 && t.sample_rate > 0 { t.raw_samples as f64 / t.sample_rate as f64 } else { t.duration };
+        let recs: Vec<(u16, u16, u32)> = g.beats(full.max(t.duration)).iter().map(|b| (b.beat as u16, (b.bpm * 100.0).round() as u16, (b.time * 1000.0).round() as u32)).collect();
+        for i in tempo_select(&recs, crate::prefs_bridge::xml_beatgrid_mode()) {
+            let (beat, bpm, ms) = recs[i];
+            w.tempo(ms, bpm, beat);
         }
-        for c in cues.into_iter().filter(|_| !marks_unchanged) {
-            // rekordbox's XML writer emits numbered cues for slots A–H only (rekordbox-rea XML-003).
-            if c.kind == CueKind::Hot && !(0..8).contains(&c.slot) {
-                continue;
-            }
-            let num = if c.kind == CueKind::Hot { c.slot } else { -1 };
-            // As rekordbox's writer: Type 4 and End whenever End is non-zero (rekordbox-rea XML-003;
-            // the colour helper alone uses end > start).
-            let end_ms = c.end.map(|e| (e * 1000.0).round() as i64).unwrap_or(0);
-            let ty = if end_ms != 0 { 4 } else { 0 };
-            let end = if end_ms != 0 { format!(" End=\"{:.3}\"", c.end.unwrap()) } else { String::new() };
-            let rgb = if c.kind == CueKind::Hot {
-                // An uncoloured hot cue gets its slot's default (loops their own), as rekordbox's
-                // writer asks its default-colour helper (rekordbox-rea native-xml-trace §1).
-                let idx = if (1..=64).contains(&c.color) { c.color } else { crate::model::hotcue_default_color(c.slot, c.is_loop()) };
-                let [r, g, b] = hotcue_rgb(idx);
-                format!(" Red=\"{r}\" Green=\"{g}\" Blue=\"{b}\"")
-            } else {
-                String::new()
-            };
-            x.push_str(&format!("      <POSITION_MARK Name=\"{}\" Type=\"{}\" Start=\"{:.3}\"{} Num=\"{}\"{}/>\n", esc(&c.comment), ty, c.start, end, num, rgb));
+    }
+    if !extra.marks.is_empty() && crate::importer::cues_fingerprint(&cues) == extra.cues_fp {
+        // Cues unchanged since the XML import: the original elements, as written.
+        for a in &extra.marks {
+            w.element("POSITION_MARK", a);
         }
-    x
+        return;
+    }
+    for c in &cues {
+        let hot = c.kind == CueKind::Hot;
+        // rekordbox's XML writer emits numbered cues for slots A–H only (rekordbox-rea XML-003).
+        if hot && !(0..8).contains(&c.slot) {
+            continue;
+        }
+        // As rekordbox's writer: Type 4 and End whenever End is non-zero (rekordbox-rea XML-003;
+        // the colour helper alone uses end > start).
+        let end = c.end.filter(|e| (e * 1000.0).round() as i64 != 0);
+        // An uncoloured hot cue gets its slot's default (loops their own), as rekordbox's
+        // writer asks its default-colour helper (rekordbox-rea native-xml-trace §1).
+        let color = if (1..=64).contains(&c.color) { c.color } else { hotcue_default_color(c.slot, c.is_loop()) };
+        w.mark(&CollectionMark {
+            name: text(&c.comment),
+            start: c.start,
+            end: end.unwrap_or(0.0),
+            number: if hot { c.slot } else { -1 },
+            is_loop: end.is_some(),
+            colored: hot,
+            color: if hot { hotcue_rgb(color) } else { [0; 3] },
+        });
+    }
 }

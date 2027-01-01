@@ -65,29 +65,19 @@ pub fn tag_placeholder(cat: &str, tag: &str) -> String {
 /// Recordbox equivalent, since dropping it would change what the list matches.
 pub fn translate_smartlist(xml: &str, tag_of: &HashMap<String, (String, String)>, keys: &HashMap<String, String>) -> Option<crate::smart::SmartRule> {
     use crate::smart::{Condition, Field, Op, SmartRule};
-    use quick_xml::events::Event;
-    let mut reader = quick_xml::Reader::from_str(xml);
+    use crate::c_xml::{Elements, Event};
     let mut rule = SmartRule { match_all: true, conditions: vec![], auto_update: true };
     let mut saw_node = false;
-    loop {
-        let ev = reader.read_event().ok()?;
-        let e = match &ev {
-            Event::Start(e) | Event::Empty(e) => e.clone(),
-            Event::Eof => break,
-            _ => continue,
-        };
-        let mut a: HashMap<String, String> = HashMap::new();
-        for at in e.attributes().flatten() {
-            a.insert(String::from_utf8_lossy(at.key.as_ref()).to_string(), at.unescape_value().map(|v| v.to_string()).unwrap_or_default());
-        }
-        let get = |k: &str| a.get(k).cloned().unwrap_or_default();
-        match e.name().as_ref() {
-            b"NODE" => {
+    for event in Elements::of(xml) {
+        let (Event::Open(name, a) | Event::Empty(name, a)) = event.ok()? else { continue };
+        let get = |k: &str| a.iter().find(|a| a.0 == k).map(|a| a.1.clone()).unwrap_or_default();
+        match name.as_str() {
+            "NODE" => {
                 saw_node = true;
                 rule.match_all = get("LogicalOperator") != "2";
                 rule.auto_update = get("AutomaticUpdate") != "0";
             }
-            b"CONDITION" => {
+            "CONDITION" => {
                 let field = match get("PropertyName").as_str() {
                     "artist" => Field::Artist,
                     "album" => Field::Album,

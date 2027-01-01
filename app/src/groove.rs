@@ -876,39 +876,30 @@ impl Settings {
     }
 
     pub fn from_xml(xml: &str) -> Settings {
-        use quick_xml::events::Event;
+        use crate::c_xml::{Elements, Event};
         let mut out = Settings::default();
-        let mut rd = quick_xml::Reader::from_str(xml);
         // The VALUE being read: its name; and the preset being read.
         let mut value = String::new();
         let mut preset: Option<Preset> = None;
         let deck_of = |name: &str, key: &str| name.strip_prefix(key).and_then(|n| n.parse::<usize>().ok()).filter(|n| (1..=DECKS).contains(n)).map(|n| n - 1);
-        loop {
-            let ev = match rd.read_event() {
-                Ok(Event::Eof) | Err(_) => break,
-                Ok(e) => e,
-            };
-            let (e, empty) = match &ev {
-                Event::Start(e) => (e, false),
-                Event::Empty(e) => (e, true),
-                Event::End(e) => {
-                    match e.name().as_ref() {
-                        b"VALUE" => value.clear(),
-                        b"Preset" => {
-                            if let Some(p) = preset.take() {
-                                out.presets.push(p);
-                            }
-                        }
+        for event in Elements::of(xml) {
+            let (name, attributes, empty) = match event {
+                Err(_) => break,
+                Ok(Event::Open(name, a)) => (name, a, false),
+                Ok(Event::Empty(name, a)) => (name, a, true),
+                Ok(Event::Close(name)) => {
+                    match name.as_str() {
+                        "VALUE" => value.clear(),
+                        "Preset" => out.presets.extend(preset.take()),
                         _ => {}
                     }
                     continue;
                 }
-                _ => continue,
             };
-            let attr = |key: &str| -> Option<String> { e.attributes().flatten().find(|a| a.key.as_ref() == key.as_bytes()).and_then(|a| a.unescape_value().ok().map(|v| v.to_string())) };
+            let attr = |key: &str| attributes.iter().find(|a| a.0 == key).map(|a| a.1.clone());
             let num = |key: &str| attr(key).and_then(|v| v.parse::<f64>().ok());
-            match e.name().as_ref() {
-                b"VALUE" => {
+            match name.as_str() {
+                "VALUE" => {
                     let name = attr("name").unwrap_or_default();
                     if let Some(v) = attr("val") {
                         let iv = v.parse::<i64>().unwrap_or(0);
@@ -924,7 +915,7 @@ impl Settings {
                         value = name;
                     }
                 }
-                b"Beat" => {
+                "Beat" => {
                     if let (Some(d), Some(i), Some(nu), Some(de)) = (deck_of(&value, "FxSet"), num("idx"), num("numerator"), num("denominator")) {
                         let b = (nu as u16, (de as u16).max(1));
                         if (0.0..3.0).contains(&i) && RFX_BEATS.contains(&b) {
@@ -932,7 +923,7 @@ impl Settings {
                         }
                     }
                 }
-                b"Preset" => {
+                "Preset" => {
                     let p = Preset { id: num("id").unwrap_or(0.0) as i64, name: attr("name").unwrap_or_default(), tracks: Default::default() };
                     if empty {
                         out.presets.push(p);
@@ -940,7 +931,7 @@ impl Settings {
                         preset = Some(p);
                     }
                 }
-                b"Track" => {
+                "Track" => {
                     let Some(idx) = num("idx").map(|i| i as usize).filter(|i| *i < SLOTS) else { continue };
                     let id = num("id").unwrap_or(0.0) as i64;
                     let url = attr("url").unwrap_or_default();

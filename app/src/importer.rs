@@ -188,275 +188,172 @@ pub struct XmlLibrary {
     pub warnings: Vec<String>,
 }
 
-pub fn decode_location(loc: &str) -> String {
-    let s = loc.strip_prefix("file://localhost").or_else(|| loc.strip_prefix("file://")).unwrap_or(loc);
-    let bytes = s.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut i = 0;
-    while i < bytes.len() {
-        if bytes[i] == b'%' && i + 2 < bytes.len() {
-            if let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16) {
-                out.push(v);
-                i += 3;
-                continue;
-            }
-        }
-        out.push(bytes[i]);
-        i += 1;
-    }
-    String::from_utf8_lossy(&out).to_string()
-}
+pub use crate::c_xml::read_location as decode_location;
 
 pub fn parse_rekordbox_xml(text: &str) -> anyhow::Result<XmlLibrary> {
-    use quick_xml::events::Event;
-    // quick-xml skips a byte-order mark without counting it in its positions; drop it first so
-    // positions index `text` (raw element capture slices by them).
-    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
-    let mut reader = quick_xml::Reader::from_str(text);
+    use crate::c_xml::{Collection, Item, Kind};
+    let file = Collection::read(text).map_err(|e| anyhow::anyhow!(e))?;
     let mut tracks: Vec<XmlTrack> = vec![];
-    let mut stack: Vec<XmlNode> = vec![];
-    let mut roots: Vec<XmlNode> = vec![];
-    let mut in_collection = false;
-    let mut cur: Option<XmlTrack> = None;
     let mut tempos: Vec<(f64, f64, u8)> = vec![];
-    let mut bad_attrs = 0usize;
-    let mut raw_capture: Option<(usize, usize)> = None;
-    let mut declared: Option<usize> = None;
-    loop {
-        let before = reader.buffer_position() as usize;
-        let ev = reader.read_event()?;
-        // Inside an unknown element of a track: copy it whole (children and text included).
-        if let Some((depth, start)) = raw_capture.as_mut() {
-            match &ev {
-                Event::Start(_) => *depth += 1,
-                Event::End(_) => {
-                    *depth -= 1;
-                    if *depth == 0 {
-                        let end = reader.buffer_position() as usize;
-                        let raw = text.get(*start..end).unwrap_or("").to_string();
-                        if let Some(t) = cur.as_mut() {
-                            t.extra.raw.push(raw);
-                        }
-                        raw_capture = None;
-                    }
-                }
-                Event::Eof => anyhow::bail!("the file ends inside an element (truncated?)"),
-                _ => {}
-            }
-            continue;
-        }
-        if let Event::Start(e) = &ev {
-            let n = e.name();
-            if cur.is_some() && in_collection && !matches!(n.as_ref(), b"TEMPO" | b"POSITION_MARK" | b"TRACK") {
-                raw_capture = Some((1usize, before));
-                continue;
+    // Each playlist or folder, and the number of the item of it.
+    let mut nodes: Vec<(usize, Option<usize>, XmlNode)> = vec![];
+    for (number, item) in file.items().enumerate() {
+        let get = |k: &str| item.get(k).unwrap_or_default();
+        // The track before it is complete; tempos can be between its cues.
+        if matches!(item.kind, Kind::Track | Kind::Node | Kind::Key) {
+            if let Some(t) = tracks.last_mut() {
+                finish_grid(t, &std::mem::take(&mut tempos));
             }
         }
-        let (e, empty) = match &ev {
-            Event::Start(e) => (Some(e.clone()), false),
-            Event::Empty(e) => (Some(e.clone()), true),
-            Event::End(e) => {
-                let name = e.name();
-                match name.as_ref() {
-                    b"COLLECTION" => in_collection = false,
-                    b"TRACK" if in_collection => {
-                        if let Some(mut t) = cur.take() {
-                            finish_grid(&mut t, &tempos);
-                            tracks.push(t);
-                        }
-                        tempos.clear();
-                    }
-                    b"NODE" => {
-                        if let Some(n) = stack.pop() {
-                            if let Some(p) = stack.last_mut() {
-                                p.children.push(n);
-                            } else {
-                                roots.push(n);
-                            }
-                        }
-                    }
-                    _ => {}
-                }
-                (None, false)
-            }
-            Event::Eof => {
-                // A document cut short (unclosed collection, track or playlist) is refused
-                // rather than imported in part.
-                if in_collection || cur.is_some() || !stack.is_empty() {
-                    anyhow::bail!("the file ends before its collection or playlists are complete (truncated?)");
-                }
-                break;
-            }
-            _ => (None, false),
-        };
-        let Some(e) = e else { continue };
-        let mut attrs = std::collections::HashMap::new();
-        let mut ordered: Vec<(String, String)> = vec![];
-        for a in e.attributes() {
-            let Ok(a) = a else {
-                bad_attrs += 1;
-                continue;
-            };
-            let k = String::from_utf8_lossy(a.key.as_ref()).to_string();
-            let v = match a.unescape_value() {
-                Ok(v) => v.to_string(),
-                Err(_) => {
-                    // Kept as written rather than emptied, and reported.
-                    bad_attrs += 1;
-                    String::from_utf8_lossy(&a.value).to_string()
-                }
-            };
-            ordered.push((k.clone(), v.clone()));
-            attrs.insert(k, v);
-        }
-        let get = |k: &str| attrs.get(k).cloned().unwrap_or_default();
-        let num = |k: &str| attrs.get(k).and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.0);
-        match e.name().as_ref() {
-            b"COLLECTION" => {
-                in_collection = true;
-                declared = attrs.get("Entries").and_then(|v| v.parse::<usize>().ok());
-            }
-            b"TRACK" if in_collection => {
-                let loc = decode_location(&get("Location"));
-                let t = Track {
-                    path: loc,
-                    title: get("Name"),
-                    artist: get("Artist"),
-                    composer: get("Composer"),
-                    album: get("Album"),
-                    grouping: get("Grouping"),
-                    genre: get("Genre"),
-                    file_type: get("Kind").split_whitespace().next().unwrap_or("").to_ascii_lowercase(),
-                    file_size: num("Size") as u64,
-                    duration: num("TotalTime"),
-                    disc_no: num("DiscNumber") as i32,
-                    track_no: num("TrackNumber") as i32,
-                    year: num("Year") as i32,
-                    bpm: num("AverageBpm"),
-                    date_added: get("DateAdded"),
-                    bitrate: num("BitRate") as u32,
-                    sample_rate: num("SampleRate") as u32,
-                    comment: get("Comments"),
-                    play_count: num("PlayCount") as u32,
-                    rating: match num("Rating") as u32 {
-                        0 => 0,
-                        r if r <= 51 => 1,
-                        r if r <= 102 => 2,
-                        r if r <= 153 => 3,
-                        r if r <= 204 => 4,
-                        _ => 5,
-                    },
-                    remixer: get("Remixer"),
-                    key: parse_key(&get("Tonality")),
-                    key_text: get("Tonality").trim().to_string(),
-                    label: get("Label"),
-                    mix_name: get("Mix"),
-                    autoload_hotcue: true,
-                    analyzed: 0,
-                    ..Default::default()
-                };
-                let colour = get("Colour").to_ascii_uppercase();
-                let color = match colour.trim_start_matches("0X") {
-                    "FF007F" => 1,
-                    "FF0000" => 2,
-                    "FFA500" => 3,
-                    "FFFF00" => 4,
-                    "00FF00" => 5,
-                    "25FDE9" => 6,
-                    "0000FF" => 7,
-                    "660099" => 8,
-                    _ => 0,
-                };
-                let extra = XmlExtra { attrs: ordered.iter().filter(|(k, _)| !XML_TRACK_ATTRS.contains(&k.as_str())).cloned().collect(), nodes: vec![], orig: vec![], xml_id: get("TrackID"), ..Default::default() };
-                let mut extra = extra;
-                let track = Track { color, ..t };
-                for (k, v) in crate::xmlexport::track_attrs(&track) {
-                    let original = attrs.get(k).cloned().unwrap_or_else(|| if k == "Colour" { String::new() } else { crate::xmlexport::ABSENT.to_string() });
-                    if original != v {
-                        extra.orig.push((k.to_string(), original, v));
-                    }
-                }
-                let xt = XmlTrack { xml_id: get("TrackID"), track, grid: None, cues: vec![], extra };
-                if empty {
-                    tracks.push(xt);
-                } else {
-                    cur = Some(xt);
+        match item.kind {
+            Kind::Track => tracks.push(read_xml_track(&item)),
+            Kind::Tempo => {
+                tempos.push((number_of(&item, "Inizio"), number_of(&item, "Bpm"), get("Battito").parse::<u8>().unwrap_or(1)));
+                if let Some(t) = tracks.last_mut() {
+                    t.extra.tempo.push(item.attributes());
                 }
             }
-            b"TEMPO" => {
-                tempos.push((num("Inizio"), num("Bpm"), get("Battito").parse::<u8>().unwrap_or(1)));
-                if let Some(t) = cur.as_mut() {
-                    t.extra.tempo.push(ordered.clone());
+            Kind::Mark => {
+                if let Some(t) = tracks.last_mut() {
+                    t.cues.push(read_xml_cue(&item));
+                    t.extra.marks.push(item.attributes());
                 }
             }
-            b"POSITION_MARK" if cur.is_some() && !matches!(get("Type").trim(), "0" | "4" | "") => {
-                // Fade-in (1), fade-out (2), load (3) and unknown types: kept as written.
-                if let Some(t) = cur.as_mut() {
-                    t.extra.nodes.push(("POSITION_MARK".into(), ordered.clone()));
+            // Fade-in (1), fade-out (2), load (3) and unknown types, and unknown elements: kept as written.
+            Kind::Other => {
+                if let Some(t) = tracks.last_mut() {
+                    t.extra.nodes.push((item.text(), item.attributes()));
                 }
             }
-            b"POSITION_MARK" => {
-                if let Some(t) = cur.as_mut() {
-                    let start = num("Start");
-                    let ty = num("Type") as i32;
-                    let end = if ty == 4 { attrs.get("End").and_then(|v| v.parse::<f64>().ok()) } else { None };
-                    let n = attrs.get("Num").and_then(|v| v.parse::<i32>().ok()).unwrap_or(-1);
-                    let (r, g, b) = (num("Red") as u8, num("Green") as u8, num("Blue") as u8);
-                    let kind = if n >= 0 { CueKind::Hot } else { CueKind::Memory };
-                    let color = if kind == CueKind::Hot && (r, g, b) != (0, 0, 0) { nearest_hot_color([r, g, b]) } else if kind == CueKind::Hot { HOTCUE_DEFAULT } else { 0 };
-                    t.cues.push(Cue { id: 0, track_id: 0, kind, slot: n, start, end, color, comment: get("Name"), active_loop: false });
-                    t.extra.marks.push(ordered.clone());
+            Kind::Raw => {
+                if let Some(t) = tracks.last_mut() {
+                    t.extra.raw.push(item.text());
                 }
             }
-            tag if cur.is_some() && in_collection && !matches!(tag, b"TEMPO" | b"POSITION_MARK" | b"TRACK") => {
-                // Unknown element inside a collection track: kept (its attributes) as written.
-                let name = String::from_utf8_lossy(tag).to_string();
-                if let Some(t) = cur.as_mut() {
-                    t.extra.nodes.push((name, ordered.clone()));
+            Kind::Node => {
+                let node = XmlNode { name: get("Name"), folder: get("Type") == "0", children: vec![], track_keys: vec![], by_location: get("KeyType") == "1", smart: None };
+                nodes.push((number, item.parent, node));
+            }
+            Kind::Key => {
+                if let Ok(i) = nodes.binary_search_by_key(&item.parent, |n| Some(n.0)) {
+                    let n = &mut nodes[i].2;
+                    n.track_keys.push(if n.by_location { decode_location(&item.text()) } else { item.text() });
                 }
             }
-            b"NODE" => {
-                let ty = get("Type");
-                let name = get("Name");
-                let node = XmlNode { name, folder: ty == "0", children: vec![], track_keys: vec![], by_location: get("KeyType") == "1", smart: None };
-                if empty {
-                    if let Some(p) = stack.last_mut() {
-                        p.children.push(node);
-                    } else {
-                        roots.push(node);
-                    }
-                } else {
-                    // Bounded nesting (a real collection is a few levels deep).
-                    if stack.len() >= 256 {
-                        anyhow::bail!("playlists are nested more than 256 levels deep");
-                    }
-                    stack.push(node);
-                }
-            }
-            b"TRACK" if !in_collection => {
-                if let Some(n) = stack.last_mut() {
-                    let k = get("Key");
-                    n.track_keys.push(if n.by_location { decode_location(&k) } else { k });
-                }
-            }
-            _ => {}
         }
     }
+    if let Some(t) = tracks.last_mut() {
+        finish_grid(t, &tempos);
+    }
+    // From the last one on, each is complete when it is moved into its folder, which is before it.
+    let mut roots: Vec<XmlNode> = vec![];
+    while let Some((_, parent, mut node)) = nodes.pop() {
+        node.children.reverse();
+        match nodes.binary_search_by_key(&parent, |n| Some(n.0)) {
+            Ok(i) => nodes[i].2.children.push(node),
+            Err(_) => roots.push(node),
+        }
+    }
+    roots.reverse();
     // The XML wraps everything in a ROOT folder node.
     let playlists = if roots.len() == 1 && roots[0].name == "ROOT" { roots.pop().unwrap().children } else { roots };
     let mut warnings = vec![];
-    if bad_attrs > 0 {
-        warnings.push(format!("{bad_attrs} attribute value(s) had invalid escapes and were kept as written"));
+    if file.wrong() > 0 {
+        warnings.push(format!("{} attribute value(s) had invalid escapes and were kept as written", file.wrong()));
     }
-    if let Some(n) = declared {
+    if let Some(n) = file.entries() {
         if n != tracks.len() {
             warnings.push(format!("the collection declares {n} tracks but contains {}", tracks.len()));
         }
     }
-    Ok(XmlLibrary { tracks, playlists, warnings })
+    return Ok(XmlLibrary { tracks, playlists, warnings });
+
+    /// 0 for one that is no number, or is without end.
+    fn number_of(item: &Item, name: &str) -> f64 {
+        item.get(name).and_then(|v| v.parse::<f64>().ok()).filter(|v| v.is_finite()).unwrap_or(0.0)
+    }
+
+    fn read_xml_track(item: &Item) -> XmlTrack {
+        let attributes = item.attributes();
+        let get = |k: &str| attributes.iter().find(|a| a.0 == k).map(|a| a.1.clone()).unwrap_or_default();
+        let num = |k: &str| number_of(item, k);
+        let track = Track {
+            path: decode_location(&get("Location")),
+            title: get("Name"),
+            artist: get("Artist"),
+            composer: get("Composer"),
+            album: get("Album"),
+            grouping: get("Grouping"),
+            genre: get("Genre"),
+            file_type: get("Kind").split_whitespace().next().unwrap_or("").to_ascii_lowercase(),
+            file_size: num("Size") as u64,
+            duration: num("TotalTime").min(LONGEST),
+            disc_no: num("DiscNumber") as i32,
+            track_no: num("TrackNumber") as i32,
+            year: num("Year") as i32,
+            bpm: num("AverageBpm"),
+            date_added: get("DateAdded"),
+            bitrate: num("BitRate") as u32,
+            sample_rate: num("SampleRate") as u32,
+            comment: get("Comments"),
+            play_count: num("PlayCount") as u32,
+            rating: match num("Rating") as u32 {
+                0 => 0,
+                r if r <= 51 => 1,
+                r if r <= 102 => 2,
+                r if r <= 153 => 3,
+                r if r <= 204 => 4,
+                _ => 5,
+            },
+            remixer: get("Remixer"),
+            key: parse_key(&get("Tonality")),
+            key_text: get("Tonality").trim().to_string(),
+            label: get("Label"),
+            mix_name: get("Mix"),
+            color: match get("Colour").to_ascii_uppercase().trim_start_matches("0X") {
+                "FF007F" => 1,
+                "FF0000" => 2,
+                "FFA500" => 3,
+                "FFFF00" => 4,
+                "00FF00" => 5,
+                "25FDE9" => 6,
+                "0000FF" => 7,
+                "660099" => 8,
+                _ => 0,
+            },
+            autoload_hotcue: true,
+            analyzed: 0,
+            ..Default::default()
+        };
+        let mut extra = XmlExtra { attrs: attributes.iter().filter(|(k, _)| !XML_TRACK_ATTRS.contains(&k.as_str())).cloned().collect(), xml_id: get("TrackID"), ..Default::default() };
+        for (k, v) in crate::xmlexport::track_attrs(&track) {
+            let original = attributes.iter().find(|a| a.0 == k).map(|a| a.1.clone()).unwrap_or_else(|| if k == "Colour" { String::new() } else { crate::xmlexport::ABSENT.to_string() });
+            if original != v {
+                extra.orig.push((k.to_string(), original, v));
+            }
+        }
+        XmlTrack { xml_id: get("TrackID"), track, grid: None, cues: vec![], extra }
+    }
+
+    fn read_xml_cue(item: &Item) -> Cue {
+        let num = |k: &str| number_of(item, k);
+        let end = if num("Type") as i32 == 4 { item.get("End").and_then(|v| v.parse::<f64>().ok()).filter(|v| v.is_finite()) } else { None };
+        let slot = item.get("Num").and_then(|v| v.parse::<i32>().ok()).unwrap_or(-1);
+        let rgb = [num("Red") as u8, num("Green") as u8, num("Blue") as u8];
+        let kind = if slot >= 0 { CueKind::Hot } else { CueKind::Memory };
+        let color = match kind {
+            CueKind::Hot if rgb != [0, 0, 0] => nearest_hot_color(rgb),
+            CueKind::Hot => HOTCUE_DEFAULT,
+            _ => 0,
+        };
+        Cue { id: 0, track_id: 0, kind, slot, start: num("Start"), end, color, comment: item.get("Name").unwrap_or_default(), active_loop: false }
+    }
 }
 
-fn finish_grid(t: &mut XmlTrack, tempos: &[(f64, f64, u8)]) {
+/// Seconds. What is longer in a file is a mistake, and would give beats without end.
+const LONGEST: f64 = 1_000_000.0;
+
+pub(crate) fn finish_grid(t: &mut XmlTrack, tempos: &[(f64, f64, u8)]) {
     if tempos.is_empty() {
         return;
     }
@@ -464,12 +361,15 @@ fn finish_grid(t: &mut XmlTrack, tempos: &[(f64, f64, u8)]) {
     // millisecond beat positions drift from the rounded tempo, so they carry timing.
     let mut anchors: Vec<GridAnchor> = vec![];
     for (time, bpm, beat) in tempos {
-        if anchors.last().map(|a| *time <= a.time).unwrap_or(false) {
+        // (One that can not be true would give no beats, or beats without end.)
+        if !(1.0..=1000.0).contains(bpm) || time.abs() > LONGEST || anchors.last().map(|a| *time <= a.time).unwrap_or(false) {
             continue;
         }
         anchors.push(GridAnchor { time: *time, bpm: *bpm, beat: (*beat).clamp(1, 4) });
     }
-    t.grid = Some(BeatGrid { anchors, ..Default::default() });
+    if !anchors.is_empty() {
+        t.grid = Some(BeatGrid { anchors, ..Default::default() });
+    }
 }
 
 #[cfg(test)]
@@ -582,13 +482,18 @@ mod xml_children_tests {
         let mut extra = xt.extra.clone();
         extra.grid_fp = super::grid_fingerprint(&xt.grid);
         extra.cues_fp = super::cues_fingerprint(&xt.cues);
-        let out = crate::xmlexport::track_children(&xt.track, &extra, xt.grid.clone(), xt.cues.clone());
+        let children = |cues| {
+            let mut w = crate::c_xml::Writer::new();
+            crate::xmlexport::write_children(&mut w, &xt.track, &extra, xt.grid.clone(), cues);
+            w.text()
+        };
+        let out = children(xt.cues.clone());
         assert!(out.contains(r#"<TEMPO Inizio="0.1204" Bpm="128.00" Metro="3/4" Battito="1"/>"#), "{out}");
         assert!(out.contains(r#"Start="12.34567" Num="0" Red="40" Green="226" Blue="20" Future="x"/>"#), "{out}");
         // A moved cue is written from Recordbox's data instead (the grid still verbatim).
         let mut moved = xt.cues.clone();
         moved[0].start = 13.0;
-        let out2 = crate::xmlexport::track_children(&xt.track, &extra, xt.grid.clone(), moved);
+        let out2 = children(moved);
         assert!(out2.contains(r#"Start="13.000""#) && !out2.contains("Future") && out2.contains("Metro=\"3/4\""), "{out2}");
     }
 }
@@ -618,7 +523,12 @@ mod xml_extra_tests {
         assert!(t.extra.nodes[0].1.contains(&("Start".to_string(), "2.5000004".to_string())));
         assert_eq!(t.extra.nodes[1], ("NEWTHING".to_string(), vec![("A".to_string(), "b".to_string())]));
         // Unchanged fields come back with their original text; edited ones from Recordbox.
-        let line = crate::xmlexport::track_line(&super::Track { id: 7, ..t.track.clone() }, &t.extra);
+        let written = |track: &super::Track| {
+            let mut w = crate::c_xml::Writer::new();
+            crate::xmlexport::write_track(&mut w, track, &t.extra, "7", None, vec![]);
+            w.text()
+        };
+        let line = written(&t.track);
         assert!(line.contains(" Name=\"A &amp; B\""), "{line}");
         assert!(line.contains(" Location=\"file://localhost/x/a.mp3\""));
         assert!(line.contains(" Tonality=\"1d\""), "{line}");
@@ -627,16 +537,14 @@ mod xml_extra_tests {
         assert!(!line.contains("Grouping="), "absent attributes stay absent: {line}");
         assert!(line.contains(" Future=\"1.23456789\""));
         let mut edited = t.track.clone();
-        edited.id = 7;
         edited.rating = 4;
-        let line2 = crate::xmlexport::track_line(&edited, &t.extra);
+        let line2 = written(&edited);
         assert!(line2.contains(" Rating=\"204\"") && line2.contains(" Tonality=\"1d\""), "{line2}");
         // A truncated document is refused.
         let cut = &x[..x.find("</TRACK>").unwrap()];
         assert!(super::parse_rekordbox_xml(cut).is_err());
         // Written back unchanged.
-        let (a, n) = crate::xmlexport::extra_xml(&t.extra, "      ");
-        assert_eq!(a, " Future=\"1.23456789\"");
+        let n = &line;
         assert!(n.contains("<POSITION_MARK Name=\"fade\" Type=\"1\" Start=\"2.5000004\" Num=\"-1\"/>"));
         assert!(n.contains("<NEWTHING A=\"b\"/>"));
         assert!(n.contains(r#"<GROUPED Kind="x"><ITEM N="1">text &amp; more</ITEM><ITEM N="2"/></GROUPED>"#), "{n}");

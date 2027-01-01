@@ -19,7 +19,6 @@ cpal = "0.15"
 midir = "0.10"
 rustfft = "6.4"
 rfd = "0.15"
-quick-xml = "0.41"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 serde = { version = "1", features = ["derive"] }
 # Preserve the exact anchor fingerprint of a shifted grid on reload.
@@ -49,6 +48,8 @@ mp3lame-encoder = "0.3"
 cc = "1"
 
 [dev-dependencies]
+# For the tests that compare with the old way of reading XML.
+quick-xml = "0.41"
 # What the controls were made of before: the tests compare them with it. The program itself has none of it.
 egui = { version = "0.31.1", default-features = false }
 # Another reader of tags, to check the ones the recorder writes.

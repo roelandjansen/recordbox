@@ -569,6 +569,7 @@ mod tests {
     use crate::db::c_database::{DbCue, DbHistory, DbPlaylist, DbRemoved, DbTag, DbTrack};
     use crate::backup::{BackupContents, BackupRequest, BackupUnpacked};
     use crate::db::c_stored::{StoredBeat, StoredCondition, StoredGrid, StoredRule};
+    use crate::c_xml::{CCollection, CollectionItem, CollectionMark, Xml, XmlAttribute};
     use crate::sampler_lib::archive::{CPack, CPackList, CPackMember, CPackTrack};
     use std::mem::{offset_of, size_of};
 
@@ -617,6 +618,11 @@ mod tests {
             CPackList: attr seq parent;
             CPackMember: track;
             CPack: track_count lists list_count members member_count folder texts grids memory;
+            XmlAttribute: value;
+            Xml: written depth attributes attribute_count wrong error memory list names at rest rest_end;
+            CollectionItem: parent text first count;
+            CCollection: item_count attributes attribute_count wrong entries xml memory;
+            CollectionMark: start end number is_loop colored color;
             StoredBeat: bpm beat;
             StoredGrid: part_count beats beat_count beats_for bar_start memory;
             StoredCondition: value2 field test months;
