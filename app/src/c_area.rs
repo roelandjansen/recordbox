@@ -5,7 +5,7 @@ use crate::wake::Again as _;
 use crate::input::Seen as _;
 use crate::keep::Keep as _;
 use crate::c_controls::{area, with_mesh, Area, Paint};
-use crate::gui::{Color32, Id, Pos2, Rangef, Rect, Sense, UiBuilder, UiKind, UiStackInfo, Vec2};
+use crate::gui::{Color32, Id, Pos2, Rangef, Rect, Sense, UiBuilder, Vec2};
 use crate::context::Context;
 use crate::ui::Ui;
 use std::ops::Range;
@@ -270,7 +270,7 @@ impl ScrollArea {
 
         let mut at = shown.min;
         at[d] -= start;
-        let mut inner = ui.new_child(UiBuilder::new().ui_stack_info(UiStackInfo::new(UiKind::ScrollArea)).max_rect(Rect::from_min_size(at, room)));
+        let mut inner = ui.new_child(UiBuilder::new().max_rect(Rect::from_min_size(at, room)));
         let mut clip = ui.clip_rect();
         let margin = ui.visuals().clip_rect_margin;
         clip.min[d] = shown.min[d] - margin;

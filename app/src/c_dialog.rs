@@ -8,7 +8,7 @@ use crate::c_layers::Layer;
 use crate::keep::Keep as _;
 use crate::c_controls::{area, with_mesh, Area, Paint, Point};
 use crate::c_panel::{rect, show_in, Pictures, RawPanel};
-use crate::gui::{pos2, vec2, Align2, Color32, CursorIcon, Id, Order, Pos2, Rect, Sense, UiBuilder, UiKind, Vec2};
+use crate::gui::{pos2, vec2, Color32, CursorIcon, Id, Order, Pos2, Rect, Sense, UiBuilder, Vec2};
 use crate::context::Context;
 use crate::ui::Ui;
 
@@ -194,7 +194,7 @@ impl<'a> Dialog<'a> {
             }
         }
 
-        let mut layer = Layer::new(id, self.order, UiKind::Window).moves().stays();
+        let mut layer = Layer::new(id, self.order).moves().stays();
         match (self.place, last) {
             (Place::Centered(above), _) => layer = layer.in_the_middle(vec2(0.0, -above)),
             (_, Some(last)) if state.placed => {
@@ -304,6 +304,7 @@ pub(crate) fn sheet_margin(ui: &Ui) -> f32 {
 mod tests {
     use super::*;
     use crate::c_button::tests::{missing, shapes_in};
+    use crate::gui::Align2;
     use egui::{Frame, RichText, Stroke};
     use crate::gui::{Event, PointerButton, RawInput, ViewportInfo};
     use rand::rngs::StdRng;
@@ -330,7 +331,7 @@ mod tests {
     fn old(ctx: &Context, c: &Case, open: &mut bool) -> Option<Rect> {
         ctx.all_styles_mut(|s| s.visuals.window_highlight_topmost = false);
         let frame = Frame::window(&ctx.style()).fill(crate::theme::BG2.c()).stroke(Stroke::new(1.0_f32, crate::theme::WIN_EDGE)).inner_margin(c.margin).corner_radius(crate::theme::DIALOG_RADIUS);
-        let title = RichText::new(c.title.unwrap_or("none")).font(crate::ui_kit::inter_bold(13.0)).color(Color32::from_rgb(0xB3, 0xB3, 0xB4));
+        let title = RichText::new(c.title.unwrap_or("none")).font(crate::ui_kit::inter_bold(13.0).into()).color(Color32::from_rgb(0xB3, 0xB3, 0xB4));
         let w = egui::Window::new(title).collapsible(false).resizable(false).title_bar(c.title.is_some()).frame(frame).anchor(Align2::CENTER_CENTER, vec2(0.0, -c.above));
         let w = if c.closes { w.open(open) } else { w };
         w.show(ctx, |ui| Ui::within(ui, |ui| contents(ui, c.contents)))?.inner

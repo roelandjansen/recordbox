@@ -178,7 +178,7 @@ fn with_those_of_egui(ctx: &crate::context::Context, w: &mut Window) -> Option<V
 
 #[cfg(test)]
 fn control(w: &egui::WidgetRect) -> Control {
-    Control { id: w.id.value(), area: area(w.interact_rect), whole: area(w.rect), layer: w.layer_id.id.value(), senses: senses(w.sense), enabled: w.enabled }
+    Control { id: w.id.value(), area: area(w.interact_rect), whole: area(w.rect), layer: w.layer_id.id.value(), senses: senses(w.sense.into()), enabled: w.enabled }
 }
 
 fn windows(ctx: &crate::context::Context) -> Windows {
@@ -313,7 +313,7 @@ fn lists(ctx: &crate::context::Context) -> String {
         let widgets = &v.prev_pass.widgets;
         widgets.layer_ids().flat_map(|l| widgets.get_layer(l)).filter(|w| w.interact_rect.expand(6.0).contains(at)).copied().collect()
     });
-    let c: Vec<_> = near.iter().map(|w| (find(ctx, w.id).map(|f| f.rect), w.layer_id, w.id, w.interact_rect, w.sense, w.enabled)).collect();
+    let c: Vec<_> = near.iter().map(|w| (find(ctx, w.id.into()).map(|f| f.rect), w.layer_id, w.id, w.interact_rect, w.sense, w.enabled)).collect();
     let meant = ctx.interaction_snapshot(|i| format!("{:?} {:?}", i.hovered, i.contains_pointer));
     format!("{meant}\n{:?} {:?}\n{c:#?}", ctx.seen(|i| (i.time, i.pointer.latest_pos())), crate::c_layers::all(ctx))
 }
@@ -356,7 +356,7 @@ fn still(ui: &Ui, r: crate::gui::Rect, id: crate::gui::Id, sense: Sense) -> Resp
     {
         use egui::response::Flags;
         let flags = if ui.is_enabled() { Flags::ENABLED } else { Flags::empty() };
-        egui::Response { ctx: (**ui.ctx()).clone(), layer_id: ui.layer_id(), id, rect: r, interact_rect: ui.clip_rect().intersect(r), sense, flags, interact_pointer_pos: None, intrinsic_size: None }.into()
+        egui::Response { ctx: (**ui.ctx()).clone(), layer_id: ui.layer_id().into(), id: id.into(), rect: r, interact_rect: ui.clip_rect().intersect(r), sense: sense.into(), flags, interact_pointer_pos: None, intrinsic_size: None }.into()
     }
     #[cfg(not(test))]
     Response { ctx: ui.ctx().clone(), layer_id: ui.layer_id(), id, rect: r, interact_rect: ui.clip_rect().intersect(r), sense, now: Now { enabled: ui.is_enabled(), ..Now::default() }, at: None }
@@ -395,7 +395,7 @@ pub fn clickable(resp: &Response) -> Response {
         return resp.clone();
     }
     #[cfg(test)]
-    return from_c(resp.egui.interact(sense).into());
+    return from_c(resp.egui.interact(sense.into()).into());
     #[cfg(not(test))]
     from_c(Response { sense, ..resp.clone() })
 }
@@ -406,7 +406,7 @@ pub fn at(ui: &Ui, r: crate::gui::Rect, id: crate::gui::Id, sense: Sense) -> Res
     #[cfg(test)]
     let resp = {
         let egui = ui.control_of_egui(r, id, sense);
-        assert_eq!((resp.layer_id, resp.rect, resp.interact_rect, resp.enabled()), (egui.layer_id, egui.rect, egui.interact_rect, egui.enabled()));
+        assert_eq!((resp.layer_id, resp.rect, resp.interact_rect, resp.enabled()), (egui.layer_id.into(), egui.rect, egui.interact_rect, egui.enabled()).into());
         Response::from(egui)
     };
     from_c(resp)
@@ -416,7 +416,8 @@ pub fn at(ui: &Ui, r: crate::gui::Rect, id: crate::gui::Id, sense: Sense) -> Res
 mod tests {
     use super::*;
     use egui::response::Flags;
-    use egui::{vec2, Order, Pos2, Rect, Vec2};
+    use egui::{vec2, Pos2, Rect, Vec2};
+    use crate::gui::{Order};
     use crate::gui::{Modifiers};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
@@ -435,7 +436,7 @@ mod tests {
                         ui.disable();
                     }
                     all = [0, 1].map(|n| {
-                        let r = ui.control_of_egui(Rect::from_min_size(pos2(20.0 + 50.0 * n as f32, 20.0), vec2(40.0, 20.0)), egui::Id::new(n), Sense::click());
+                        let r = ui.control_of_egui(Rect::from_min_size(pos2(20.0 + 50.0 * n as f32, 20.0), vec2(40.0, 20.0)), crate::gui::Id::new(n), Sense::click());
                         reaction(&r.into()).unwrap().0.key_clicked
                     });
                 });
@@ -443,16 +444,16 @@ mod tests {
             all
         };
         assert_eq!(show(true), [false, false]);
-        press_next(&ctx, egui::Id::new(1));
+        press_next(&ctx, crate::gui::Id::new(1));
         assert_eq!([show(true), show(true)], [[false, true], [false, false]]);
-        press_next(&ctx, egui::Id::new(0));
+        press_next(&ctx, crate::gui::Id::new(0));
         assert_eq!([show(false), show(true)], [[false, false], [false, false]]);
     }
 
     /// Something on the screen: its layer, place, what it senses, and whether it is enabled.
     #[derive(Clone, Copy)]
     struct Thing {
-        id: egui::Id,
+        id: crate::gui::Id,
         layer: usize,
         rect: Rect,
         sense: Sense,
@@ -469,7 +470,7 @@ mod tests {
         };
         let sense = [Sense::hover(), Sense::click(), Sense::click(), Sense::drag(), Sense::click_and_drag()][rng.gen_range(0..5)];
         Thing {
-            id: egui::Id::new(("thing", n)),
+            id: crate::gui::Id::new(("thing", n)),
             layer: rng.gen_range(0..4),
             // (Whole numbers, so that edges meet.)
             rect: Rect::from_min_size(pos2(rng.gen_range(-10..290) as f32, rng.gen_range(-10..190) as f32), vec2(side(rng), side(rng))),
@@ -497,7 +498,7 @@ mod tests {
         let mut layer = |ui: &mut crate::ui::Ui, n: usize| {
             ui.set_clip_rect(Rect::from_min_size(pos2(0.0, 0.0), SIZE));
             for t in things.iter().filter(|t| t.layer == n) {
-                ui.scope_builder(egui::UiBuilder::new().id_salt(t.id), |ui| {
+                ui.scope_builder(crate::gui::UiBuilder::new().id_salt(t.id), |ui| {
                     if !t.enabled {
                         ui.disable();
                     }
@@ -508,7 +509,7 @@ mod tests {
         crate::ui::panel(ctx, |ui| layer(ui, 0));
         for &n in order {
             let kind = if n == 3 { Order::Foreground } else { Order::Middle };
-            crate::c_layers::Layer::new(egui::Id::new(("layer", n)), kind, egui::UiKind::GenericArea).at(pos2(20.0 * n as f32, 10.0)).width(100.0).show(ctx, |ui| layer(ui, n));
+            crate::c_layers::Layer::new(crate::gui::Id::new(("layer", n)), kind).at(pos2(20.0 * n as f32, 10.0)).width(100.0).show(ctx, |ui| layer(ui, n));
         }
         all
     }
@@ -577,8 +578,8 @@ mod tests {
                         // egui took the focus away already, so C is asked as if it were still there.
                         let what = format!("seed {seed}, step {step}, {:?} at {:?}", resp.id, resp.rect);
                         let focused = had == Some(resp.id);
-                        let enter = ctx.input(|i| i.key_pressed(egui::Key::Space) || i.key_pressed(egui::Key::Enter));
-                        let who = Who { id: resp.id.value(), senses: senses(resp.sense), enabled: resp.enabled(), focused, enter };
+                        let enter = ctx.input(|i| i.key_pressed(crate::gui::Key::Space.into()) || i.key_pressed(crate::gui::Key::Enter.into()));
+                        let who = Who { id: resp.id.value(), senses: senses(resp.sense.into()), enabled: resp.enabled(), focused, enter };
                         let windows = windows(ctx);
                         let windows = windows.lock().unwrap();
                         let own = !windows[&ctx.viewport_id()].egui;
@@ -602,8 +603,8 @@ mod tests {
                             ("drag started", a.drag_started, resp.drag_started()),
                             ("dragged", a.dragged, resp.dragged()),
                             ("drag stopped", a.drag_stopped, resp.drag_stopped()),
-                            ("left click", a.clicked && (1..4).any(|n| clicks(0, n)), resp.clicked_by(egui::PointerButton::Primary)),
-                            ("right click", a.clicked && (1..4).any(|n| clicks(1, n)), resp.clicked_by(egui::PointerButton::Secondary)),
+                            ("left click", a.clicked && (1..4).any(|n| clicks(0, n)), resp.clicked_by(crate::gui::PointerButton::Primary.into())),
+                            ("right click", a.clicked && (1..4).any(|n| clicks(1, n)), resp.clicked_by(crate::gui::PointerButton::Secondary.into())),
                             ("double click", a.clicked && clicks(0, 2), resp.double_clicked()),
                             ("triple click", a.clicked && clicks(0, 3), resp.triple_clicked()),
                             ("focus lost", a.loses_focus, lost),

@@ -176,7 +176,8 @@ mod tests {
     use crate::c_text::Texts;
     use crate::theme::*;
     use crate::ui_feel::{face_if, hover_fill};
-    use egui::{pos2, vec2, Align2, Sense, Shape, Stroke};
+    use egui::{pos2, vec2, Align2, Shape, Stroke};
+    use crate::gui::{Sense};
     use rand::Rng;
 
     fn sense(on: bool) -> Sense {

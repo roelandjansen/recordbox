@@ -261,7 +261,8 @@ mod tests {
     use crate::ui_perf::knob;
     use crate::ui_perf_layouts::{arial, arial_b};
     use crate::ui_player::lighten;
-    use egui::{self, vec2, Align2, Color32, Pos2, Sense, Vec2};
+    use egui::{self, vec2, Align2, Color32, Pos2, Vec2};
+    use crate::gui::{Sense};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 
@@ -276,7 +277,7 @@ mod tests {
         let y = unsafe { mixer_places(s.layout) };
         let four = y.count == 4;
         let at = |x: f32, y: f32| pos2(r.min.x + x, r.min.y + y);
-        let write = |c: Pos2, s: &str, font: egui::FontId, col: Color32| {
+        let write = |c: Pos2, s: &str, font: crate::gui::FontId, col: Color32| {
             p.write(c, Align2::CENTER_CENTER, s, font, col);
         };
         for x in y.columns() {

@@ -55,7 +55,8 @@ mod tests {
     use crate::c_text::Texts;
     use crate::theme::*;
     use crate::ui_player::{draw_note_icon, fit_rect, split_time, sx, HDR_GREY};
-    use egui::{pos2, vec2, Align2, FontId, Sense};
+    use egui::{pos2, vec2, Align2};
+    use crate::gui::{FontId, Sense};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 

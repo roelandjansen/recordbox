@@ -325,7 +325,7 @@ fn prefs_embedded(app: &mut App, ctx: &Context) {
     // Screenshots: the window's content alone at the top left of the picture, at the
     // original's size, so it can be laid over the reference.
     if app.screenshot.is_some() {
-        crate::c_layers::Layer::new(crate::gui::Id::new("prefs_flat"), crate::gui::Order::Foreground, crate::gui::UiKind::GenericArea).show(ctx, |ui| {
+        crate::c_layers::Layer::new(crate::gui::Id::new("prefs_flat"), crate::gui::Order::Foreground).show(ctx, |ui| {
             let r = Rect::from_min_size(pos2(0.0, 0.0), WIN);
             ui.set_min_size(WIN);
             ui.painter().fill(r, 0.0, BG);

@@ -26,7 +26,7 @@ pub fn button(ui: &mut Ui, rect: Rect, id: &str, label: &str, fill: Color32, tex
     let r = crate::c_react::at(ui, rect, ui.id().with(id), Sense::click());
     let f = crate::ui_feel::face(&r, fill, lighten(fill), fill.gamma_multiply(0.7));
     ui.painter().rect_filled(rect, 3.0, f);
-    ui.painter().write(rect.center(), Align2::CENTER_CENTER, label, egui::FontId::proportional(size), text);
+    ui.painter().write(rect.center(), Align2::CENTER_CENTER, label, crate::gui::FontId::proportional(size), text);
     r
 }
 

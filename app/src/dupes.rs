@@ -267,7 +267,7 @@ fn track_table(app: &mut App, ui: &mut crate::ui::Ui, table: Rect, ids: &[i64], 
     if let Some((id, at)) = app.dupes.path_popup.clone() {
         let list = app.dupes.paths.get(&id).cloned().unwrap_or_default();
         let mut close = false;
-        let area = crate::c_layers::Layer::new(crate::gui::Id::new((salt, "paths")), crate::gui::Order::Tooltip, crate::gui::UiKind::GenericArea).at(at).show(ui.ctx(), |ui| {
+        let area = crate::c_layers::Layer::new(crate::gui::Id::new((salt, "paths")), crate::gui::Order::Tooltip).at(at).show(ui.ctx(), |ui| {
             let mut style = (**ui.style()).clone();
             style.visuals.window_fill = gy(0x202020);
             crate::c_dialog::sheet(ui, &style, |ui| {

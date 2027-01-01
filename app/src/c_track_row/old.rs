@@ -4,7 +4,8 @@
 use super::{Analysis, Kind, State, TrackRow};
 use crate::c_text::Texts;
 use crate::theme::*;
-use egui::{pos2, vec2, Align2, Color32, FontId, Painter, Pos2, Rect, Shape, Stroke, StrokeKind};
+use egui::{pos2, vec2, Align2, Color32, Painter, Pos2, Rect, Shape, Stroke, StrokeKind};
+use crate::gui::{FontId};
 use crate::ui::Ui;
 
 fn attribute_icon(p: &Painter, o: Pos2, k: f32, col: Color32) {

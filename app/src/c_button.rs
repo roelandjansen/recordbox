@@ -6,7 +6,7 @@ use crate::c_list::face;
 use crate::c_react;
 use crate::c_text::{draw_with, measure_with, RawText};
 use crate::style::WidgetVisuals;
-use crate::gui::{pos2, vec2, Color32, FontId, Rect, Sense, Stroke, TextWrapMode, Vec2};
+use crate::gui::{Align, pos2, vec2, Color32, FontId, Rect, Sense, Stroke, TextWrapMode, Vec2};
 use crate::response::Response;
 use crate::ui::{Ui, Widget};
 
@@ -221,8 +221,8 @@ impl Widget for Button {
         let room = room(ui, self.wrap);
         let font = self.caption.font(ui);
         // Where the caption goes when there is more room than it needs.
-        let align = ui.layout().align_size_within_rect(Vec2::ZERO, Rect::from_min_size(pos2(0.0, 0.0), vec2(1.0, 1.0))).min;
-        let raw = |family, color| RawButton { caption: self.caption.raw(family, &font, color), pad: point(pad), least: point(least), align: Point { x: align.x, y: align.y } };
+        let align = [ui.layout().horizontal_align(), ui.layout().vertical_align()].map(Align::to_factor);
+        let raw = |family, color| RawButton { caption: self.caption.raw(family, &font, color), pad: point(pad), least: point(least), align: Point { x: align[0], y: align[1] } };
         let size = measure_with(ui.ctx(), &font.id.family, |t, family| unsafe { button_size(t, ui.ctx().pixels_per_point(), &raw(family, Color32::WHITE), room) });
 
         let (r, resp) = c_react::row(ui, vec2(size.x, size.y), self.sense);
@@ -429,7 +429,7 @@ pub(crate) mod tests {
                     b = b.frame(false);
                 }
                 if t.wide {
-                    b = b.wrap_mode(TextWrapMode::Extend);
+                    b = b.wrap_mode(TextWrapMode::Extend.into());
                 }
                 ui.add_enabled(t.enabled, Old(b))
             }

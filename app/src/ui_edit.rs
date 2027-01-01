@@ -983,7 +983,7 @@ pub fn attribute_list(app: &mut App, ui: &mut crate::ui::Ui, hit: bool, cell: cr
     }
     if app.edit.attr_popup {
         let mut close = false;
-        let area = crate::c_layers::Layer::new(crate::gui::Id::new("attr_filter_list"), crate::gui::Order::Foreground, crate::gui::UiKind::GenericArea).at(cell.left_bottom() + vec2(0.0, 2.0)).show(ui.ctx(), |ui| {
+        let area = crate::c_layers::Layer::new(crate::gui::Id::new("attr_filter_list"), crate::gui::Order::Foreground).at(cell.left_bottom() + vec2(0.0, 2.0)).show(ui.ctx(), |ui| {
             let mut style = (**ui.style()).clone();
             style.visuals.window_fill = crate::theme::hex(0x202020);
             crate::c_dialog::sheet(ui, &style, |ui| {

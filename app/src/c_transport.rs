@@ -107,7 +107,8 @@ mod tests {
     use crate::icons_player as icons;
     use crate::theme::*;
     use crate::ui_player::{icon_button, lighten, press_fired};
-    use egui::{self, pos2, vec2, Align2, Pos2, Sense};
+    use egui::{self, pos2, vec2, Align2, Pos2};
+    use crate::gui::{Sense};
     use crate::gui::{Event, Key, Modifiers, PointerButton, RawInput, ViewportInfo};
     use crate::context::Context;
     use rand::rngs::StdRng;

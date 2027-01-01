@@ -7,7 +7,7 @@ use crate::input::Seen as _;
 use crate::keep::Keep as _;
 use crate::c_controls::{self, Area, Point};
 use crate::c_text::{Line, Texts};
-use crate::gui::{pos2, vec2, Align2, Id, LayerId, Order, Sense, UiKind, Vec2, ViewportId};
+use crate::gui::{pos2, vec2, Align2, Id, LayerId, Order, Sense, Vec2, ViewportId};
 use crate::context::Context;
 use crate::response::Response;
 use crate::ui::Ui;
@@ -145,7 +145,7 @@ fn draw(r: &Response, text: String) {
         (true, _) => Align2::RIGHT_TOP,
     };
     let width = ctx.own_style().spacing.tooltip_width;
-    let layer = crate::c_layers::Layer::new(id, Order::Tooltip, UiKind::Popup).corner_at(corner, pos2(p.at.x, p.at.y)).width(width).no_clicks();
+    let layer = crate::c_layers::Layer::new(id, Order::Tooltip).corner_at(corner, pos2(p.at.x, p.at.y)).width(width).no_clicks();
     let area = layer.show(ctx, |ui| crate::c_dialog::sheet(ui, &ctx.own_style(), |ui| words(ui, text, width))).area;
     with(ctx, |t, window| unsafe { tips_drawn(t, window, r.id.value(), c_controls::area(area)) });
 }
@@ -235,7 +235,7 @@ mod tests {
             if resp.clicked() {
                 crate::c_list::toggle(ui.ctx(), list);
             }
-            crate::c_list::show(ui, list, &resp, egui::AboveOrBelow::Below, crate::c_list::Closes::Elsewhere, |ui| {
+            crate::c_list::show(ui, list, &resp, crate::gui::AboveOrBelow::Below, crate::c_list::Closes::Elsewhere, |ui| {
                 let item = ui.add(crate::ui::Old(egui::Label::new("in the list")));
                 seen.push(("in the list".into(), item.rect));
                 if old {
@@ -260,15 +260,15 @@ mod tests {
             put(ui, 10, &Thing { area: r, enabled: true, tips: vec![(0, true)], clicks: true, opens: false }, old, &mut seen);
         };
         if old {
-            egui::Area::new(Id::new("over")).fixed_pos(pos2(150.0, 100.0)).show(ctx, |ui| Ui::within(ui, over));
+            egui::Area::new(Id::new("over").into()).fixed_pos(pos2(150.0, 100.0)).show(ctx, |ui| Ui::within(ui, over));
         } else {
-            crate::c_layers::Layer::new(Id::new("over"), Order::Middle, UiKind::GenericArea).at(pos2(150.0, 100.0)).show(ctx, over);
+            crate::c_layers::Layer::new(Id::new("over"), Order::Middle).at(pos2(150.0, 100.0)).show(ctx, over);
         }
         // The tips: every area that was drawn for one.
         for n in 0..11 {
             for k in 0..2usize {
                 let id = Id::new(("thing", n)).with(k);
-                if if old { ctx.memory(|m| m.areas().is_visible(&LayerId::new(Order::Tooltip, id))) } else { crate::c_layers::shows(ctx, id) } {
+                if if old { ctx.memory(|m| m.areas().is_visible(&LayerId::new(Order::Tooltip, id).into())) } else { crate::c_layers::shows(ctx, id) } {
                     seen.push((format!("tip {n} {k}"), crate::c_layers::area_of(ctx, id).unwrap()));
                 }
             }
@@ -321,7 +321,7 @@ mod tests {
                         seen = picture(ctx, &all, i == 0, some);
                         crate::old_controls::POPUP.set(false);
                     });
-                    (seen, out.viewport_output[&egui::ViewportId::ROOT].repaint_delay)
+                    (seen, out.viewport_output[&crate::gui::ViewportId::ROOT.into()].repaint_delay)
                 });
                 let near = |a: &(String, Rect), b: &(String, Rect)| a.0 == b.0 && (a.1.min - b.1.min).length() < 0.01 && (a.1.max - b.1.max).length() < 0.01;
                 let same = a.0.len() == b.0.len() && a.0.iter().zip(&b.0).all(|(a, b)| near(a, b)) && a.1 == b.1;

@@ -21,7 +21,7 @@ use crate::theme::*;
 use crate::gui::{pos2, vec2, Pos2, Rect};
 use crate::ui::Ui;
 #[cfg(test)]
-use egui::FontId;
+use crate::gui::FontId;
 use serde::{Deserialize, Serialize};
 use std::cell::Cell;
 
@@ -397,7 +397,7 @@ pub(crate) fn juce(h: f32) -> f32 {
 #[cfg(test)]
 /// Arial regular at a JUCE font height.
 pub(crate) fn arial(h: f32) -> FontId {
-    FontId::new(juce(h), egui::FontFamily::Name("arial".into()))
+    FontId::new(juce(h), crate::gui::FontFamily::Name("arial".into()))
 }
 /// Arial Bold at a JUCE font height.
 #[cfg(test)]

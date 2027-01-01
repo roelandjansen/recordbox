@@ -683,13 +683,13 @@ mod tests {
             let before = text.clone();
             let r = if old {
                 // (By itself egui draws it a pixel higher or lower than what is typed, at some scales.)
-                let hint = egui::text::LayoutJob::simple_singleline("hint".into(), font.clone(), ui.visuals().override_text_color.unwrap_or(ui.visuals().weak_text_color()));
-                let f = egui::TextEdit::singleline(text).font(font).margin(t.margin).frame(t.frame).horizontal_align(t.across).vertical_align(t.down).interactive(t.interactive).hint_text(hint).desired_width(60.0);
+                let hint = egui::text::LayoutJob::simple_singleline("hint".into(), font.clone().into(), ui.visuals().override_text_color.unwrap_or(ui.visuals().weak_text_color()));
+                let f = egui::TextEdit::singleline(text).font(egui::FontId::from(font)).margin(t.margin).frame(t.frame).horizontal_align(t.across).vertical_align(t.down).interactive(t.interactive).hint_text(hint).desired_width(60.0);
                 let f = if t.limit > 0 { f.char_limit(t.limit) } else { f };
-                if t.put { ui.put(t.room, Old(f)) } else { ui.allocate_new_ui(egui::UiBuilder::new().max_rect(t.room), |ui| ui.add(Old(f))).inner }
+                if t.put { ui.put(t.room, Old(f)) } else { ui.allocate_new_ui(crate::gui::UiBuilder::new().max_rect(t.room), |ui| ui.add(Old(f))).inner }
             } else {
                 let f = TextField::new(text).font(font).margin(t.margin).frame(t.frame).horizontal_align(t.across).vertical_align(t.down).interactive(t.interactive).hint_text("hint").desired_width(60.0).char_limit(t.limit);
-                if t.put { ui.put(t.room, f) } else { ui.allocate_new_ui(egui::UiBuilder::new().max_rect(t.room), |ui| ui.add(f)).inner }
+                if t.put { ui.put(t.room, f) } else { ui.allocate_new_ui(crate::gui::UiBuilder::new().max_rect(t.room), |ui| ui.add(f)).inner }
             };
             // (egui also says so when nothing was there to be deleted.)
             assert!(r.changed() || *text == before);
@@ -698,7 +698,7 @@ mod tests {
         }
         let at = |x: f32| Rect::from_min_size(pos2(x, 20.0), vec2(60.0, 20.0));
         let mut number = |x: f32, n: usize, w: &mut dyn FnMut(&mut Ui) -> Response| {
-            let r = ui.allocate_new_ui(egui::UiBuilder::new().max_rect(at(x)).id_salt(n), |ui| w(ui)).inner;
+            let r = ui.allocate_new_ui(crate::gui::UiBuilder::new().max_rect(at(x)).id_salt(n), |ui| w(ui)).inner;
             ids.push(r.id);
             seen.push((round(r.rect), false, crate::focus::both(&r, !old).0, crate::focus::both(&r, !old).1));
         };
@@ -770,7 +770,7 @@ mod tests {
                         crate::focus::ask(&r.ctx, r.id);
                     });
                 });
-                (drawn(&both[i], &mut out)[0].len(), out.viewport_output[&egui::ViewportId::ROOT].repaint_delay)
+                (drawn(&both[i], &mut out)[0].len(), out.viewport_output[&crate::gui::ViewportId::ROOT.into()].repaint_delay)
             });
             assert!(a.0 == b.0 && (a.1.as_secs_f32() - b.1.as_secs_f32()).abs() < 0.001, "{step}: {a:?} {b:?}");
             lines += a.0;
@@ -901,10 +901,10 @@ mod tests {
                     });
                     let copies: Vec<String> = out.platform_output.commands.iter().filter_map(|c| if let egui::OutputCommand::CopyText(t) = c { Some(t.clone()) } else { None }).collect();
                     let [drawn, hidden] = drawn(&both[i], &mut out);
-                    (seen, copies, out.viewport_output[&egui::ViewportId::ROOT].repaint_delay, out.platform_output.cursor_icon, drawn, ids, focused, hidden)
+                    (seen, copies, out.viewport_output[&crate::gui::ViewportId::ROOT.into()].repaint_delay, out.platform_output.cursor_icon, drawn, ids, focused, hidden)
                 });
                 let what = format!("seed {seed}, step {step}, scale {scale}, {events:?}");
-                let spans = || both[0].memory(|m| m.focused()).map(|id| (egui::text_edit::TextEditState::load(&both[0], id).and_then(|s| s.cursor.char_range()).map(|r| (r.primary.index, r.secondary.index)), states(&both[1]).lock().unwrap().get(&id).map(|s| unsafe { field_span(s.raw) })));
+                let spans = || both[0].memory(|m| m.focused()).map(|id| (egui::text_edit::TextEditState::load(&both[0], id).and_then(|s| s.cursor.char_range()).map(|r| (r.primary.index, r.secondary.index)), states(&both[1]).lock().unwrap().get(&id.into()).map(|s| unsafe { field_span(s.raw) })));
                 if std::env::var("TRACE").is_ok_and(|s| s == seed.to_string()) { eprintln!("T {step} t{time:.2} {events:?} {:?}", spans()); }
                 // Reached with the keyboard, a number of egui has the cursor where it was the last time; here all is selected.
                 let now = b.6.filter(|id| b.5.contains(id) && is_field(&both[1], *id));
@@ -912,14 +912,14 @@ mod tests {
                 focus = now;
                 if let Some(s) = first {
                     let text = both[1].kept(|d| d.get::<String>(now.unwrap())).unwrap_or_default();
-                    let mut state = egui::text_edit::TextEditState::load(&both[0], now.unwrap()).unwrap_or_default();
+                    let mut state = egui::text_edit::TextEditState::load(&both[0], now.unwrap().into()).unwrap_or_default();
                     let range = egui::text::CCursorRange::two(egui::text::CCursor::new(s.other), egui::text::CCursor::new(s.cursor));
                     state.cursor.set_char_range(Some(range));
                     // (Nor is what was undone there the last time of any use.)
                     let mut undo = egui::util::undoer::Undoer::default();
                     undo.feed_state(time, &(range, text.clone()));
                     state.set_undoer(undo);
-                    state.store(&both[0], now.unwrap());
+                    state.store(&both[0], now.unwrap().into());
                     both[0].kept(|d| d.set(now.unwrap(), text));
                     values[0] = values[1].clone();
                     rounded = true;

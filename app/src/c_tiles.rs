@@ -187,7 +187,8 @@ mod tests {
     use crate::c_button::tests::{missing, shapes};
     use crate::theme::*;
     use crate::ui_feel::{hl, hover};
-    use egui::{self, pos2, vec2, Color32, Painter, Pos2, Sense, Stroke};
+    use egui::{self, pos2, vec2, Color32, Painter, Pos2, Stroke};
+    use crate::gui::{Sense};
     use crate::gui::{Event, Modifiers, PointerButton, RawInput, ViewportInfo};
     use crate::context::Context;
     use rand::rngs::StdRng;

@@ -1395,7 +1395,7 @@ mod tests {
             let _ = ctx.run(crate::gui::RawInput { events, modifiers, ..Default::default() }, |ctx| {
                 crate::ui::panel(ctx, |ui| {
                     let r = Rect::from_min_size(pos2(10.0, 10.0), vec2(100.0, 20.0));
-                    let fader = crate::c_react::at(ui, r, Id::new("fader"), egui::Sense::click_and_drag());
+                    let fader = crate::c_react::at(ui, r, Id::new("fader"), crate::gui::Sense::click_and_drag());
                     if let Some(at) = crate::ui_kit::slider_pos(ui, &fader, r) {
                         value = small_steps(ui, &fader, value, 100.0, at.x).unwrap_or((at.x - 10.0) / 100.0);
                     }

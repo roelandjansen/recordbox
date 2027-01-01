@@ -138,7 +138,8 @@ mod tests {
     use crate::c_tip::Tips;
     use crate::theme::*;
     use crate::ui_feel::hl;
-    use egui::{pos2, vec2, Align2, FontId, Sense, Stroke, StrokeKind, Vec2};
+    use egui::{pos2, vec2, Align2, Stroke, StrokeKind, Vec2};
+    use crate::gui::{FontId, Sense};
     use rand::Rng;
 
     fn sharp(ui: &Ui) {

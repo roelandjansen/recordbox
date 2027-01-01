@@ -301,9 +301,9 @@ impl Style {
         use egui::TextStyle::*;
         let (f, p, v) = (&self.fonts, &self.spacing, &self.visuals);
         for (name, font) in [(Small, &f.small), (Body, &f.body), (Button, &f.button), (Heading, &f.heading)] {
-            s.text_styles.insert(name, font.clone());
+            s.text_styles.insert(name, font.clone().into());
         }
-        s.wrap_mode = self.wrap_mode;
+        s.wrap_mode = self.wrap_mode.map(Into::into);
         s.animation_time = self.animation_time;
         s.interaction.tooltip_delay = self.tooltip_delay;
         s.interaction.tooltip_grace_time = self.tooltip_grace_time;
@@ -332,8 +332,8 @@ impl Style {
         use egui::TextStyle::*;
         let mut own = Style::default();
         let [small, body, button, heading] = [Small, Body, Button, Heading].map(|n| s.text_styles[&n].clone());
-        own.fonts = Fonts { small, body, button, heading };
-        own.wrap_mode = s.wrap_mode;
+        own.fonts = Fonts { small: small.into(), body: body.into(), button: button.into(), heading: heading.into() };
+        own.wrap_mode = s.wrap_mode.map(Into::into);
         own.animation_time = s.animation_time;
         own.tooltip_delay = s.interaction.tooltip_delay;
         own.tooltip_grace_time = s.interaction.tooltip_grace_time;

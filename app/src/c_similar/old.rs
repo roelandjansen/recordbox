@@ -4,7 +4,8 @@ use super::{Row, Top, CRITERIA, LIST, SHOWS, SOURCE, TARGET};
 use crate::c_text::Texts;
 use crate::theme::*;
 use crate::ui_feel::{hl, outside, sel_col};
-use egui::{pos2, vec2, Align2, Color32, Painter, Pos2, Rect, Sense, Shape, Stroke, StrokeKind};
+use egui::{pos2, vec2, Align2, Color32, Painter, Pos2, Rect, Shape, Stroke, StrokeKind};
+use crate::gui::{Sense};
 use crate::ui::Ui;
 
 const NAME: f32 = 11.5;

@@ -163,7 +163,8 @@ mod tests {
     use crate::ui_feel::{hl, hl_if};
     use crate::ui_perf_layouts::{arial, arial_b};
     use crate::ui_player::{draw_note_icon, fit_rect, lighten, split_time};
-    use egui::{self, pos2, vec2, Align2, Pos2, Sense, Stroke, Vec2};
+    use egui::{self, pos2, vec2, Align2, Pos2, Stroke, Vec2};
+    use crate::gui::{Sense};
     use rand::rngs::StdRng;
     use rand::Rng;
 

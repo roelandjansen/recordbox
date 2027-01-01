@@ -302,7 +302,8 @@ mod tests {
     use crate::theme::*;
     use crate::ui_feel::{hl, hl_if, hover_if, press_if, sel_amt};
     use crate::ui_kit::{inter, inter_bold, paint_button_t, PBLUE};
-    use egui::{pos2, Align2, Sense, Stroke, StrokeKind};
+    use egui::{pos2, Align2, Stroke, StrokeKind};
+    use crate::gui::{Sense};
     use rand::Rng;
 
     fn stroke(w: f32, c: Color32) -> Stroke {

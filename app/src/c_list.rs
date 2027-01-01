@@ -8,7 +8,7 @@ use crate::c_react;
 use crate::c_text::{Item, Line, Texts};
 use crate::c_area::ScrollArea;
 use crate::style::WidgetVisuals;
-use crate::gui::{vec2, AboveOrBelow, Align, Align2, Color32, FontId, Id, Key, Layout, Order, Sense, TextWrapMode, UiKind, Vec2};
+use crate::gui::{vec2, AboveOrBelow, Align, Align2, Color32, FontId, Id, Key, Layout, Order, Sense, TextWrapMode, Vec2};
 use crate::context::Context;
 use crate::response::Response;
 use crate::ui::Ui;
@@ -133,10 +133,10 @@ pub fn show(ui: &Ui, id: Id, field: &Response, side: AboveOrBelow, closes: Close
 fn popup(ui: &Ui, id: Id, field: &Response, side: AboveOrBelow, add: impl FnOnce(&mut Ui)) -> (Option<Response>, crate::gui::Rect) {
     #[cfg(test)]
     if crate::old_controls::POPUP.get() {
-        ui.ctx().memory_mut(|m| m.open_popup(id));
-        egui::popup::popup_above_or_below_widget(ui.of_egui(), id, field, side, egui::PopupCloseBehavior::IgnoreClicks, |ui| Ui::within(ui, add));
+        ui.ctx().memory_mut(|m| m.open_popup(id.into()));
+        egui::popup::popup_above_or_below_widget(ui.of_egui(), id.into(), field, side.into(), egui::PopupCloseBehavior::IgnoreClicks, |ui| Ui::within(ui, add));
         ui.ctx().memory_mut(|m| m.close_popup());
-        return (ui.ctx().read_response(id.with("move")).map(Response::from), ui.ctx().memory(|m| m.area_rect(id)).unwrap_or(egui::Rect::NOTHING));
+        return (ui.ctx().read_response(id.with("move").into()).map(Response::from), ui.ctx().memory(|m| m.area_rect(egui::Id::from(id))).unwrap_or(egui::Rect::NOTHING));
     }
     let (at, corner) = match side {
         AboveOrBelow::Above => (field.rect.left_top(), Align2::LEFT_BOTTOM),
@@ -144,7 +144,7 @@ fn popup(ui: &Ui, id: Id, field: &Response, side: AboveOrBelow, add: impl FnOnce
     };
     let style = ui.style().clone();
     let width = (field.rect.width() - 2.0 * crate::c_dialog::sheet_margin(ui)).max(0.0);
-    let shown = crate::c_layers::Layer::new(id, Order::Foreground, UiKind::Popup).corner_at(corner, at).width(width).show(ui.ctx(), |ui| {
+    let shown = crate::c_layers::Layer::new(id, Order::Foreground).corner_at(corner, at).width(width).show(ui.ctx(), |ui| {
         crate::c_dialog::sheet(ui, &style, |ui| {
             ui.with_layout(Layout::top_down_justified(Align::LEFT), |ui| {
                 ui.set_min_width(width);
@@ -343,7 +343,7 @@ mod tests {
         let font = crate::ui_kit::inter_bold(13.0);
         let resp = if old {
             let text = RichText::new(&c.value);
-            let mut f = egui::ComboBox::from_id_salt(n).selected_text(if c.bold { text.font(font) } else { text });
+            let mut f = egui::ComboBox::from_id_salt(n).selected_text(if c.bold { text.font(font.into()) } else { text });
             if c.width > 0.0 {
                 f = f.width(c.width);
             }
@@ -371,7 +371,7 @@ mod tests {
         crate::ui::panel(ctx, |ui| {
             for (row, y) in [10.0, 270.0].into_iter().enumerate() {
                 let r = Rect::from_min_size(pos2(10.0, y), vec2(500.0, 30.0));
-                let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(r).layout(egui::Layout::left_to_right(egui::Align::Center)));
+                let mut ui = ui.new_child(crate::gui::UiBuilder::new().max_rect(r).layout(crate::gui::Layout::left_to_right(egui::Align::Center)));
                 if row == 1 {
                     crate::ui_kit::apply_style(&mut ui);
                 }
@@ -394,10 +394,10 @@ mod tests {
                 };
                 if old {
                     if resp.clicked() {
-                        ui.ctx().memory_mut(|m| m.toggle_popup(id));
+                        ui.ctx().memory_mut(|m| m.toggle_popup(id.into()));
                     }
                     let closes = if n == 4 { egui::PopupCloseBehavior::CloseOnClickOutside } else { egui::PopupCloseBehavior::CloseOnClick };
-                    ui.egui(|ui| egui::popup::popup_above_or_below_widget(ui, id, &resp, side, closes, |ui| Ui::within(ui, add)));
+                    ui.egui(|ui| egui::popup::popup_above_or_below_widget(ui, id.into(), &resp, side.into(), closes, |ui| Ui::within(ui, add)));
                 } else {
                     if resp.clicked() {
                         toggle(ui.ctx(), id);

@@ -89,7 +89,7 @@ mod tests {
             let _ = ctx.run(raw, |ctx| {
                 crate::ui::panel(ctx, |ui| {
                     let r = egui::Rect::from_min_max(pos2(10., 10.), pos2(50., 50.));
-                    let button = crate::c_react::at(ui, r, ui.id().with("move"), egui::Sense::click());
+                    let button = crate::c_react::at(ui, r, ui.id().with("move"), crate::gui::Sense::click());
                     step = steps(ui, &button);
                 });
             });
