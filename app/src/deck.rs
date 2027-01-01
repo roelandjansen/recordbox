@@ -10,6 +10,7 @@
 //! (a field of `Prefs`). The functions a controller would call are the `pub fn`s of `impl App`
 //! below; each acts on the active deck (`App::with_deck` for another).
 
+use crate::input::Seen as _;
 use crate::app::*;
 use crate::model::*;
 use serde::{Deserialize, Serialize};
@@ -1397,10 +1398,10 @@ impl App {
 pub fn platter_jog(app: &mut App, ui: &egui::Ui, n: u8, resp: &egui::Response, c: egui::Pos2, radius: f32) {
     // The ring between the inner disc (where the BPM and tempo buttons are) and the edge.
     let inner = 0.78 * radius;
-    let Some(pp) = ui.input(|i| i.pointer.latest_pos()) else { return };
-    let now = ui.input(|i| i.time);
+    let Some(pp) = ui.seen(|i| i.pointer.latest_pos()) else { return };
+    let now = ui.seen(|i| i.time);
     if resp.drag_started() {
-        let Some(origin) = ui.input(|i| i.pointer.press_origin()) else { return };
+        let Some(origin) = ui.seen(|i| i.pointer.press_origin()) else { return };
         let dist = (origin - c).length();
         if dist < inner || dist > radius {
             return;
@@ -1441,7 +1442,7 @@ pub fn platter_jog(app: &mut App, ui: &egui::Ui, n: u8, resp: &egui::Response, c
             }
         }
     }
-    if resp.drag_stopped() || !ui.input(|i| i.pointer.primary_down()) {
+    if resp.drag_stopped() || !ui.seen(|i| i.pointer.primary_down()) {
         app.deck.x.dk.platter = None;
         app.jog_touch(false);
         // Let go over another deck: instant doubles there.

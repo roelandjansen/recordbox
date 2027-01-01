@@ -1,6 +1,7 @@
 //! The effects of PERFORMANCE, from the C library (c/ui/beat_fx.h, c/ui/color_fx.h, c/ui/merge_fx.h). Here is what they
 //! tell and do, and their lists. What is chosen is kept in ui_fx.rs.
 
+use crate::input::Seen as _;
 use crate::c_grid::Grid;
 use crate::app::App;
 use crate::c_bar::Bars;
@@ -530,7 +531,7 @@ fn release_used(ui: &mut Ui, controls: &Controls, used: &Used, u: usize, control
         RELEASE_LESS => control.step(-1),
         RELEASE_MORE => control.step(1),
         AUTO => tempo.auto = true,
-        TAP => tempo.tap(ui.input(|i| i.time)),
+        TAP => tempo.tap(ui.seen(|i| i.time)),
         _ => {}
     }
     if let Some(button) = controls.get(first + RELEASE_LIST) {
@@ -657,7 +658,7 @@ pub fn merge(app: &mut App, ui: &mut Ui, r: Rect) {
                 app.prefs.fx.mfx.upper[u] = id != MERGE_DECK;
                 app.save_prefs();
             }
-            MERGE_SWITCH => mfx::toggle(app, u, ui.input(|i| i.modifiers.shift)),
+            MERGE_SWITCH => mfx::toggle(app, u, ui.seen(|i| i.modifiers.shift)),
             _ => {}
         }
         if let Some(button) = controls.get(first + MERGE_LIST) {

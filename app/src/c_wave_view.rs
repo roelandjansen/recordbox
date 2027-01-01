@@ -2,6 +2,7 @@
 //! drawn in between by ui_wave.rs. Here is what it tells, and what the mouse does: it moves the track, a cue, or an end of
 //! the loop, and changes the zoom.
 
+use crate::input::Seen as _;
 use crate::app::{App, Deck};
 use crate::c_controls::{area, Area, Point};
 use crate::c_menu::RightMenu;
@@ -301,7 +302,7 @@ pub fn show(app: &mut App, ui: &Ui, r: Rect, pos: f64, off: f32, form: Form) -> 
 /// is PLAY/PAUSE and the right one CUE; the menu then opens with Alt, or from the ≡ menu for what plays.
 fn buttons(app: &mut App, ui: &Ui, resp: &Response, v: &View) {
     let click_mode = app.prefs.wave_click_play_cue;
-    let (alt, pressed, down) = ui.input(|i| (i.modifiers.alt, i.pointer.button_pressed(PointerButton::Secondary), i.pointer.button_down(PointerButton::Secondary)));
+    let (alt, pressed, down) = ui.seen(|i| (i.modifiers.alt, i.pointer.button_pressed(PointerButton::Secondary), i.pointer.button_down(PointerButton::Secondary)));
     if resp.hovered() && pressed {
         if click_mode && !alt {
             app.deck.x.wave_cue_held = true;
@@ -334,7 +335,7 @@ fn drag(app: &mut App, ui: &Ui, resp: &Response, v: &View, r: Rect) {
     if resp.drag_started() {
         // Where the button went down: a drag is only recognised after the pointer has
         // moved a few pixels, and the marker under the press is the one being dragged.
-        let press = ui.input(|i| i.pointer.press_origin()).or(resp.interact_pointer_pos());
+        let press = ui.seen(|i| i.pointer.press_origin()).or(resp.interact_pointer_pos());
         let down = press.map_or(v.middle, |at| v.along(at));
         match (v.looped, v.edge) {
             (Some((a, _)), 1) => app.deck.x.adjust_drag = Some((down, a)),
@@ -367,11 +368,11 @@ fn drag(app: &mut App, ui: &Ui, resp: &Response, v: &View, r: Rect) {
             app.deck.x.adjust_drag = None;
         }
     } else if let (true, Some((from, t)), Some(at)) = (resp.dragged(), app.deck.drag_origin, at) {
-        let dt = ui.input(|i| i.unstable_dt) as f64;
+        let dt = ui.seen(|i| i.unstable_dt) as f64;
         app.deck.x.scrub += crate::wave_drag::to(app, t - (at - from) as f64 / v.scale, -moved / v.scale, dt);
         ui.ctx().request_repaint();
     }
-    if (resp.drag_stopped() || !ui.input(|i| i.pointer.primary_down())) && app.deck.drag_origin.is_some() {
+    if (resp.drag_stopped() || !ui.seen(|i| i.pointer.primary_down())) && app.deck.drag_origin.is_some() {
         app.deck.drag_origin = None;
         crate::wave_drag::end(app);
         if !app.playing() {
@@ -387,7 +388,7 @@ fn wheel(app: &mut App, ui: &Ui, resp: &Response, v: &View) {
     if !resp.hovered() {
         return;
     }
-    let (turned, zoom) = ui.input(|i| (i.raw_scroll_delta, i.modifiers.command || i.modifiers.ctrl));
+    let (turned, zoom) = ui.seen(|i| (i.raw_scroll_delta, i.modifiers.command || i.modifiers.ctrl));
     if zoom && turned.y.abs() > 0.5 {
         zoom_step(app, if turned.y > 0.0 { -1 } else { 1 });
     } else if turned.x.abs() > 0.5 || turned.y.abs() > 0.5 {

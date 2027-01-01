@@ -1,6 +1,7 @@
 //! The pads of a deck in PERFORMANCE that play something, from the C library (c/ui/perf_play.h): PAD FX, SAMPLER and SEQ. CALL.
 //! Here is only what they tell and what they do.
 
+use crate::input::Seen as _;
 use crate::keep::Keep as _;
 use crate::app::App;
 use crate::c_controls::Area;
@@ -159,7 +160,7 @@ fn sequences(ui: &Ui, r: Rect, form: Form, pads: &[Sequence; PADS]) -> (u32, Con
 
 /// The pad that the mouse holds, once it lets go. `held` is where its number is kept.
 fn let_go(ui: &Ui, held: Id) -> Option<usize> {
-    if ui.input(|i| i.pointer.any_released()) {
+    if ui.seen(|i| i.pointer.any_released()) {
         ui.kept(|d| d.take(held))
     } else {
         None
@@ -249,7 +250,7 @@ pub(crate) fn sampler(app: &mut App, ui: &Ui, r: Rect, n: u8, form: Form) {
         Sample { name, color: if app.px.sampler.is_muted(at) || !ready { color.gamma_multiply(0.45) } else { color }, off }
     });
     if let Some(slot) = samples(ui, r, form, first + 1, &pads).map(|i| first + i) {
-        app.sampler_deck_pad_down(n, slot, ui.input(|i| i.modifiers.shift));
+        app.sampler_deck_pad_down(n, slot, ui.seen(|i| i.modifiers.shift));
         ui.kept(|d| d.set(held, slot));
     }
     if let Some(slot) = let_go(ui, held) {
@@ -265,7 +266,7 @@ pub(crate) fn sequence_call(app: &mut App, ui: &mut Ui, r: Rect, form: Form) {
         None => (0, None, false, [1; PADS]),
     };
     // (The one that comes next blinks.)
-    let blink = (ui.input(|i| i.time) / 0.3) as i64 % 2 == 0;
+    let blink = (ui.seen(|i| i.time) / 0.3) as i64 % 2 == 0;
     let pads = std::array::from_fn(|i| Sequence {
         name: app.prefs.sampler.seq.name(i),
         bars: bars[i] as u32,
@@ -274,7 +275,7 @@ pub(crate) fn sequence_call(app: &mut App, ui: &mut Ui, r: Rect, form: Form) {
     });
     let (used, controls) = sequences(ui, r, form, &pads);
     match used {
-        PAD..=PAD_LAST => app.sampler_seq_call((used - PAD) as usize, ui.input(|i| i.modifiers.shift)),
+        PAD..=PAD_LAST => app.sampler_seq_call((used - PAD) as usize, ui.seen(|i| i.modifiers.shift)),
         DELETE..=DELETE_LAST => app.sampler_seq_delete((used - DELETE) as usize),
         _ => {}
     }

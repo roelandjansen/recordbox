@@ -1,6 +1,7 @@
 //! Parts of the window that are wholly in C (c/ui/panel.h). egui only tells what the mouse does, and draws the triangles
 //! with the rest.
 
+use crate::input::Seen as _;
 use crate::c_controls::{area, Area, Point, RawMesh};
 use crate::c_react;
 use crate::c_text::RawText;
@@ -128,8 +129,8 @@ extern "C" fn react(data: *mut c_void, id: u32, a: Area, senses: u32) -> Use {
         double_clicked: r.double_clicked(),
         dragged: r.dragged(),
         let_go: r.drag_stopped(),
-        fine: crate::motion::extras() && h.ui.input(|i| i.modifiers.shift),
-        with_key: h.ui.input(|i| i.modifiers.any()),
+        fine: crate::motion::extras() && h.ui.seen(|i| i.modifiers.shift),
+        with_key: h.ui.seen(|i| i.modifiers.any()),
         has_at: at.is_some(),
         at: at.map_or(Point { x: 0.0, y: 0.0 }, |p| Point { x: p.x, y: p.y }),
         moved: Point { x: moved.x, y: moved.y },
@@ -162,7 +163,7 @@ extern "C" fn mouse_in(data: *mut c_void, a: Area) -> bool {
 
 /// Whether the mouse is there and nothing else covers it, except a tip: what shows while the mouse is near stays then.
 pub(crate) fn mouse_near(ui: &Ui, r: Rect) -> bool {
-    let Some(at) = ui.input(|i| i.pointer.interact_pos()) else { return false };
+    let Some(at) = ui.seen(|i| i.pointer.interact_pos()) else { return false };
     let top = crate::c_layers::under(ui.ctx(), at);
     r.intersect(ui.clip_rect()).contains(at) && top.is_some_and(|top| top == ui.layer_id() || top.order == egui::Order::Tooltip)
 }
@@ -206,7 +207,7 @@ pub(crate) fn show<R>(ui: &Ui, pictures: &Pictures, draw: impl FnOnce(*mut RawPa
 pub(crate) fn show_in<R>(ui: &Ui, id: Id, place: Rect, pictures: &Pictures, draw: impl FnOnce(*mut RawPanel, Area) -> R) -> (R, Controls) {
     let ctx = ui.ctx();
     let nowhere = Area { x0: 0.0, y0: 0.0, x1: 0.0, y1: 0.0 };
-    let wheel = ui.input(|i| i.smooth_scroll_delta);
+    let wheel = ui.seen(|i| i.smooth_scroll_delta);
     let mut h = Host { ui, id, controls: vec![], tips: vec![] };
     let (meshes, r) = crate::c_text::panel_with(ctx, |text, families, letters| {
         let mut p = RawPanel {

@@ -1,6 +1,7 @@
 //! Lists and pages that are scrolled. How they move and their bar are from the C library (c/ui/area.h); this shows
 //! the content and passes the mouse on.
 
+use crate::input::Seen as _;
 use crate::keep::Keep as _;
 use crate::c_controls::{area, with_mesh, Area, Paint};
 use egui::{Color32, Context, Id, Pos2, Rangef, Rect, Sense, Shape, Ui, UiBuilder, UiKind, UiStackInfo, Vec2};
@@ -251,14 +252,14 @@ impl ScrollArea {
         let shown = Rect::from_min_size(outer.min, room);
 
         // Dragging the content is only for what nothing in it takes, so that is asked for first.
-        let (now, passed, moved) = ui.input(|i| (i.time, i.stable_dt.min(0.1), i.pointer.delta()));
+        let (now, passed, moved) = ui.seen(|i| (i.time, i.stable_dt.min(0.1), i.pointer.delta()));
         let mut hand = Hand { dragged: false, let_go: false, moved: moved[d], speed: 0.0, now, passed };
         let start = a.at;
         if let Some(r) = before.filter(|_| enabled && a.large) {
             let resp = crate::c_react::at(ui, r, id.with("area"), Sense::drag() - Sense::FOCUSABLE);
             hand.dragged = resp.dragged();
             hand.let_go = resp.drag_stopped();
-            hand.speed = ui.input(|i| i.pointer.velocity())[d];
+            hand.speed = ui.seen(|i| i.pointer.velocity())[d];
         }
         if unsafe { area_go(&mut a, &hand) } {
             ctx.request_repaint();
@@ -296,10 +297,10 @@ impl ScrollArea {
         a.large = free > 0.0;
         let under = crate::c_layers::mouse_in(ui, outer);
         if enabled && under {
-            let turned = ctx.input(|i| i.smooth_scroll_delta[d]);
+            let turned = ctx.seen(|i| i.smooth_scroll_delta[d]);
             if unsafe { area_wheel(&mut a, turned, free) } {
                 // Otherwise one around it would take it too.
-                ctx.input_mut(|i| i.smooth_scroll_delta[d] = 0.0);
+                ctx.seen_mut(|i| i.smooth_scroll_delta[d] = 0.0);
             }
         }
 
@@ -365,7 +366,7 @@ impl ScrollArea {
 
         let handle = rect(unsafe { area_handle_place(a, along) }, across);
         let v = &ui.visuals().widgets;
-        let over = resp.hovered() && ctx.input(|i| i.pointer.latest_pos()).is_some_and(|p| handle.contains(p));
+        let over = resp.hovered() && ctx.seen(|i| i.pointer.latest_pos()).is_some_and(|p| handle.contains(p));
         let v = if enabled && resp.is_pointer_button_down_on() {
             &v.active
         } else if enabled && over {

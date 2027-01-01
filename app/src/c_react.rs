@@ -136,6 +136,7 @@ fn event(e: &Event) -> Option<RawEvent> {
 
 /// The controls of the picture before, and what the mouse did since.
 fn begin(ctx: &egui::Context, windows: &Windows) {
+    crate::input::ready(ctx);
     let layers: Vec<u64> = crate::c_layers::all(ctx).iter().map(|l| l.id.value()).collect();
     let (time, events, keys) = ctx.input(|i| (i.time, i.raw.events.iter().filter_map(event).collect::<Vec<_>>(), i.raw.events.clone()));
     let mut windows = windows.lock().unwrap();
@@ -184,6 +185,7 @@ fn windows(ctx: &egui::Context) -> Windows {
         return w;
     }
     // (Those have to know of a new picture first.)
+    crate::input::install(ctx);
     crate::c_layers::install(ctx);
     let windows = Windows::default();
     ctx.kept(|d| d.set(id, windows.clone()));

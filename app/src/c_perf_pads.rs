@@ -1,6 +1,7 @@
 //! The pads of a deck in PERFORMANCE, from the C library (c/ui/perf_pads.h): those for HOT CUE and MEMORY CUE, and the button for the list
 //! of modes. Here is only what they tell and what they do. (For the other modes see c_label_pads.rs.)
 
+use crate::input::Seen as _;
 use crate::app::App;
 use crate::c_controls::Area;
 use crate::c_menu::RightMenu;
@@ -158,7 +159,7 @@ pub(crate) fn hot_cues(app: &mut App, ui: &mut Ui, r: Rect, n: u8, form: Form, c
     }
     // A pad held while paused plays until it is let go (and SLIP comes back).
     let held = app.deck.hot_preview.is_some() || app.player.state.lock().slip_hold;
-    if held && !ui.input(|i| i.pointer.any_down()) && !crate::keycmd::holding(n) {
+    if held && !ui.seen(|i| i.pointer.any_down()) && !crate::keycmd::holding(n) {
         app.hot_cue_up();
     }
 }

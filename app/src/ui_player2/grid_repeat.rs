@@ -1,5 +1,6 @@
 //! The grid panel repeats while the primary button is down. egui releases
 //! the click candidate after 0.8 s, before the first repeat at 1 s.
+use crate::input::Seen as _;
 use crate::keep::Keep as _;
 use egui::{Response, Ui};
 use std::time::Duration;
@@ -13,7 +14,7 @@ struct Press {
 /// original press explicitly so a drag from a neighbouring button cannot
 /// start a repeat. Request a wakeup at the next tick instead of polling.
 pub(crate) fn steps(ui: &Ui, resp: &Response) -> i64 {
-    let (now, pressed, down, released) = ui.input(|i| {
+    let (now, pressed, down, released) = ui.seen(|i| {
         (
             i.time,
             i.pointer.primary_pressed(),

@@ -1,6 +1,7 @@
 //! The windows of the dialogs, from the C library (c/ui/dialog.h): their sheet, title and cross, where they are and how
 //! large. egui still has the layer of each, moves it while it is dragged, and places what is in it.
 
+use crate::input::Seen as _;
 use crate::c_layers::Layer;
 use crate::keep::Keep as _;
 use crate::c_controls::{area, with_mesh, Area, Paint, Point};
@@ -193,7 +194,7 @@ impl<'a> Dialog<'a> {
         match (self.place, last) {
             (Place::Centered(above), _) => layer = layer.in_the_middle(vec2(0.0, -above)),
             (_, Some(last)) if state.placed => {
-                if let (true, Some(mouse)) = (pulls, ctx.input(|i| i.pointer.interact_pos())) {
+                if let (true, Some(mouse)) = (pulls, ctx.seen(|i| i.pointer.interact_pos())) {
                     let least = around(Pos2::ZERO, self.least).size();
                     let to = rect(unsafe { dialog_pulled(area(last), over, point(mouse.x, mouse.y), point(least.x, least.y), screen) });
                     state.room = to.size() - around(Pos2::ZERO, Vec2::ZERO).size();

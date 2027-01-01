@@ -119,6 +119,7 @@ mod fx_echo;
 mod fx_echo_plus;
 mod feel_selftest;
 mod focus;
+mod input;
 mod fonts;
 mod mfx;
 mod mfx_att;
@@ -254,6 +255,7 @@ mod windows;
 mod vocal_rb_mp3;
 mod vocal_rb_net;
 
+use crate::input::Seen as _;
 use app::App;
 
 /// What decides on the panels of the main window.
@@ -705,13 +707,13 @@ fn shortcuts(app: &mut App, ctx: &egui::Context) {
             app.hot_cue_up();
         }
         // A Search key held when the window lost focus is never seen released.
-        if app.searching() != 0 && !ctx.input(|i| i.pointer.any_down()) && !app.midi.search_held[app.px.active.min(3) as usize] {
+        if app.searching() != 0 && !ctx.seen(|i| i.pointer.any_down()) && !app.midi.search_held[app.px.active.min(3) as usize] {
             app.search(0);
         }
     }
     if app.deck.hot_preview.is_some() {
         let hot_held = (1..=8).any(|n| app.prefs.key_for(&format!("hot{n}")).map(|k| ctx.input(|i| i.key_down(k))).unwrap_or(false));
-        if !hot_held && !ctx.input(|i| i.pointer.any_down()) && !keycmd::holding(app.px.active) {
+        if !hot_held && !ctx.seen(|i| i.pointer.any_down()) && !keycmd::holding(app.px.active) {
             app.hot_cue_up();
         }
     }
@@ -757,7 +759,7 @@ fn shortcuts(app: &mut App, ctx: &egui::Context) {
     let pressed = |a: &str| hit(a, true);
     let released = |a: &str| key(a).map(|k| ctx.input(|i| i.key_released(k))).unwrap_or(false);
     let first = |a: &str| hit(a, false);
-    let shift = ctx.input(|i| i.modifiers.shift);
+    let shift = ctx.seen(|i| i.modifiers.shift);
     let cmd_a = ctx.input(|i| i.modifiers.command && i.key_pressed(Key::A));
     let (up, down, enter, left, right) = (pressed("list_up"), pressed("list_down"), pressed("load"), pressed("jump_back"), pressed("jump_fwd"));
     // Delete also answers to Backspace when it is on its default key.

@@ -1,6 +1,7 @@
 //! The layers of a window: dialogs, menus, lists and tips. Where they are and which is before which other is from the C
 //! library (c/ui/layers.h); this makes room for what is in them. egui still draws them, so it is told their order.
 
+use crate::input::Seen as _;
 use crate::c_controls::{area, Area, Point};
 use crate::c_panel::rect;
 use crate::c_react;
@@ -97,6 +98,7 @@ fn raw(l: LayerId) -> RawLayer {
 }
 
 fn begin(ctx: &Context, all: &Windows) {
+    crate::input::ready(ctx);
     let (screen, back) = (ctx.screen_rect(), LayerId::background());
     let mut all = all.lock().unwrap();
     let w = window(&mut all, ctx.viewport_id());
@@ -162,7 +164,7 @@ pub fn all(ctx: &Context) -> Vec<LayerId> {
 
 /// Whether the mouse is in this part of a layer, and no other layer covers it there.
 pub fn mouse_on(ctx: &Context, layer: LayerId, r: Rect) -> bool {
-    let at = ctx.input(|i| i.pointer.interact_pos());
+    let at = ctx.seen(|i| i.pointer.interact_pos());
     at.is_some_and(|at| r.is_positive() && r.contains(at) && under(ctx, at) == Some(layer))
 }
 
@@ -263,7 +265,7 @@ impl Layer {
             At::Middle(further) => (Align2::LEFT_TOP, further),
             At::Stays => (Align2::LEFT_TOP, Vec2::ZERO),
         };
-        let (time, picture, mouse, pressed, moved) = ctx.input(|i| (i.time, i.predicted_dt, i.pointer.interact_pos(), i.pointer.any_pressed(), i.pointer.delta()));
+        let (time, picture, mouse, pressed, moved) = ctx.seen(|i| (i.time, i.predicted_dt, i.pointer.interact_pos(), i.pointer.any_pressed(), i.pointer.delta()));
         if dragged {
             at += moved;
         }

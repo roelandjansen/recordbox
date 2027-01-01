@@ -16,6 +16,7 @@
 //! `--screenshot` runs: Full unless `PREPDECK_SHOT_MOTION=off|reduced|full` says otherwise,
 //! and every value snaps to its target from five frames before the picture (`settle`).
 
+use crate::input::Seen as _;
 use egui::{Color32, Id, Rgba};
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU8, Ordering::Relaxed};
@@ -159,7 +160,7 @@ thread_local! {
 /// Start of a frame (main.rs, before anything is drawn). `shot`: the frame number of a
 /// `--screenshot` run and whether its picture is about to be taken.
 pub fn begin_frame(ctx: &egui::Context, db: &crate::db::Db, shot: Option<(u32, bool)>) {
-    let (now, dt) = ctx.input(|i| (i.time, i.stable_dt));
+    let (now, dt) = ctx.seen(|i| (i.time, i.stable_dt));
     if !SETTING_LOADED.swap(true, Relaxed) {
         let v = db.setting("recordbox_motion").and_then(|s| s.trim().parse::<u8>().ok()).unwrap_or(0);
         SETTING.store(v.min(2), Relaxed);

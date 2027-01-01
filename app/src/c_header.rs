@@ -1,6 +1,7 @@
 //! The row at the top of the window, from the C library (c/ui/header.h). Here is only what it tells, what its buttons
 //! do, and the two lists.
 
+use crate::input::Seen as _;
 use crate::keep::Keep as _;
 use crate::app::App;
 use crate::c_controls::Area;
@@ -139,7 +140,7 @@ impl Header {
 /// How many of the last second's audio blocks had to wait for the interface or were dropped, from 0 to 1; a dropped
 /// one counts ten times.
 fn dropouts(ui: &Ui) -> f32 {
-    let now = ui.input(|i| i.time);
+    let now = ui.seen(|i| i.time);
     let key = Id::new("audio_dropouts");
     let (t0, waited0, dropped0, shown): (f64, u64, u64, f32) = ui.kept(|d| d.get(key)).unwrap_or((now, 0, 0, 0.0));
     let (waited, dropped) = (crate::audio::AUDIO_CONTENDED.load(Relaxed), crate::audio::AUDIO_DROPPED.load(Relaxed));

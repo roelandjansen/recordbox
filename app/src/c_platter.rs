@@ -1,6 +1,7 @@
 //! The lower half of a deck in PERFORMANCE beside its pads, from the C library (c/ui/platter.h): the box for loops, and the
 //! platter with CUE, PLAY and the tempo. Here is only what they tell and what they do.
 
+use crate::input::Seen as _;
 use crate::app::App;
 use crate::c_controls::{Area, Point};
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
@@ -172,7 +173,7 @@ impl Platter {
         let rpm = app.platter_rps() * 60.0;
         let next = app.hot_cue_countdown();
         // (It blinks while the track goes on in the background.)
-        let blink = app.slip_running() && (ui.input(|i| i.time) * 2.0) as i64 % 2 == 0;
+        let blink = app.slip_running() && (ui.seen(|i| i.time) * 2.0) as i64 % 2 == 0;
         Platter {
             loaded,
             ready: app.deck.audio.is_some(),
@@ -240,10 +241,10 @@ pub(crate) fn show(app: &mut App, ui: &mut Ui, o: Pos2, n: u8, dk: Dk, keys: boo
 /// Up is faster, 250 points for the whole range (`BpmLabel`).
 fn drag_bpm(app: &mut App, ui: &Ui, resp: &Response) {
     if resp.drag_started() {
-        let from = ui.input(|i| i.pointer.press_origin()).map_or(resp.rect.center().y, |p| p.y);
+        let from = ui.seen(|i| i.pointer.press_origin()).map_or(resp.rect.center().y, |p| p.y);
         app.deck.x.dk.bpm_drag = Some((from, app.effective_bpm()));
     }
-    if let (true, Some((from, start)), Some(at)) = (resp.dragged(), app.deck.x.dk.bpm_drag, ui.input(|i| i.pointer.latest_pos())) {
+    if let (true, Some((from, start)), Some(at)) = (resp.dragged(), app.deck.x.dk.bpm_drag, ui.seen(|i| i.pointer.latest_pos())) {
         ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeVertical);
         app.bpm_drag_to(crate::deck::bpm_drag_value(start, app.current_bpm(), app.tempo_range(), at.y - from));
     }

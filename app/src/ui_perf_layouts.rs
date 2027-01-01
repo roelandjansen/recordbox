@@ -9,6 +9,7 @@
 //! and the captures `rekordbox-reference/performance/01` to `05` at 1512 pt. Positions are in
 //! points; "player" coordinates start just under the 28 pt top bar.
 
+use crate::input::Seen as _;
 use crate::c_wave_marks::Dragged;
 use crate::c_wave_view::{self, Form};
 use crate::app::*;
@@ -318,8 +319,8 @@ pub(crate) fn capture_drop(app: &mut App, ui: &mut Ui, full: Rect) {
     let sampler = if app.prefs.perf_sampler { Some(Rect::from_min_max(pos2(full.min.x, full.max.y - crate::ui_sampler::SAMPLER_H), full.max)) } else { None };
     LAST_SAMPLER.with(|c| c.set(sampler));
     let Some((n, slicer)) = CAPTURE_DRAG.with(|c| c.get()) else { return };
-    let ptr = ui.ctx().pointer_latest_pos();
-    let down = ui.input(|i| i.pointer.primary_down());
+    let ptr = ui.mouse();
+    let down = ui.seen(|i| i.pointer.primary_down());
     let slot_at = |pp: Pos2| -> Option<usize> {
         let s = sampler?;
         (0..app.sampler_pads()).find(|pad| crate::c_sampler::slot_place(s, *pad).contains(pp))
@@ -546,7 +547,7 @@ pub(crate) fn performance_alt(app: &mut App, ui: &mut Ui) -> bool {
 /// What every layout does after drawing: the pressed deck becomes the active one, the level
 /// meters are read, and the screen keeps repainting while something moves.
 pub(crate) fn finish(app: &mut App, ui: &mut Ui, full: Rect, rects: &[Rect], lanes: &[(u8, Rect)]) {
-    let pressed = ui.input(|i| if i.pointer.any_pressed() { i.pointer.interact_pos() } else { None });
+    let pressed = ui.seen(|i| if i.pointer.any_pressed() { i.pointer.interact_pos() } else { None });
     if let Some(pp) = pressed.filter(|pp| full.contains(*pp)) {
         if let Some(n) = rects.iter().position(|r| r.contains(pp)) {
             app.activate_deck(n as u8);

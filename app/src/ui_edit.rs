@@ -4,6 +4,7 @@
 //! file, the audio engine and the renderer are `edit_model.rs`, `edit_project.rs`,
 //! `edit_audio.rs` and `edit_render.rs`. Spec: checks/re-7.2.19/edit-mode.md.
 
+use crate::input::Seen as _;
 use crate::c_button::Tick;
 use crate::app::*;
 use crate::audio::Decoded;
@@ -1000,7 +1001,7 @@ pub fn attribute_list(app: &mut App, ui: &mut egui::Ui, hit: bool, cell: egui::R
                 }
             });
         });
-        if ui.input(|i| i.key_pressed(egui::Key::Escape)) || !hit && ui.input(|i| i.pointer.any_pressed()) && !area.area.contains(ui.input(|i| i.pointer.interact_pos().unwrap_or_default())) {
+        if ui.input(|i| i.key_pressed(egui::Key::Escape)) || !hit && ui.seen(|i| i.pointer.any_pressed()) && !area.area.contains(ui.seen(|i| i.pointer.interact_pos().unwrap_or_default())) {
             close = true;
         }
         if close {

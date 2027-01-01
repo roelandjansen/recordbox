@@ -1,6 +1,7 @@
 //! A row of the list of tracks and of the lists of duplicates, from the C library (c/ui/track_row.h). Here is what each
 //! column shows. The waveform of the Preview column is drawn in it by ui_browser.rs.
 
+use crate::input::Seen as _;
 use crate::app::{App, Col};
 use crate::c_controls::{area, Area, Point};
 use crate::c_panel::{show_in, Pictures, RawPanel};
@@ -213,7 +214,7 @@ fn status(app: &mut App, t: &Track) -> Status {
         let total = app.analysis_total.max(1) as f32;
         let pending = app.pool.pending.load(std::sync::atomic::Ordering::Relaxed) as f32;
         progress = ((total - pending) / total).clamp(0.0, 1.0);
-        turn = (app.ctx.input(|i| i.time) * 4.0 % std::f64::consts::TAU) as f32;
+        turn = (app.ctx.seen(|i| i.time) * 4.0 % std::f64::consts::TAU) as f32;
         app.ctx.request_repaint();
     }
     let analysis = match t.analyzed {

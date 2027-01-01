@@ -18,6 +18,7 @@
 //! There is no picture of the pane in the reference set: the positions above are rekordbox's
 //! own numbers, the colours and the list's columns are recordbox's (they follow its other lists).
 
+use crate::input::Seen as _;
 use crate::c_dialog::Dialog;
 use crate::c_draw::Draw;
 use crate::c_bar::Bars;
@@ -105,8 +106,8 @@ pub fn pane(app: &mut App, ui: &mut Ui, list: Rect) -> Rect {
 
     // ---- drops: tracks dragged from a list are added; a playlist dragged from the tree
     // becomes the Automix playlist (asked first when the list has tracks).
-    let ptr = ui.ctx().pointer_latest_pos();
-    let released = ui.input(|i| i.pointer.any_released());
+    let ptr = ui.mouse();
+    let released = ui.seen(|i| i.pointer.any_released());
     let over = ptr.is_some_and(|pp| r.contains(pp));
     if (app.drag.is_some() || dragged_node.is_some() || app.node_drag.is_some()) && crate::ui_feel::drop_glow(ui, egui::Id::new(("feel_tgt", r.min.x as i32, r.min.y as i32)), r, over, 2.0) {
         ui.painter().edge(r, 2.0, 1.5, BLUE);
@@ -164,7 +165,7 @@ pub fn pane(app: &mut App, ui: &mut Ui, list: Rect) -> Rect {
             rects.push(resp.rect);
             let sel = app.mixx.automix.selected.contains(&ri);
             if resp.clicked() || (resp.secondary_clicked() && !sel) {
-                let (cmd, shift) = ui.input(|i| (i.modifiers.command, i.modifiers.shift));
+                let (cmd, shift) = ui.seen(|i| (i.modifiers.command, i.modifiers.shift));
                 let s = &mut app.mixx.automix;
                 match (shift, s.anchor, cmd) {
                     (true, Some(a), _) => s.selected = (a.min(ri)..=a.max(ri)).collect(),
@@ -181,7 +182,7 @@ pub fn pane(app: &mut App, ui: &mut Ui, list: Rect) -> Rect {
                 }
             }
             // Double-click loads to a deck only when the setting allows it, or with Alt held.
-            if resp.double_clicked() && (app.prefs.mixx.automix.double_click_load || ui.input(|i| i.modifiers.alt)) {
+            if resp.double_clicked() && (app.prefs.mixx.automix.double_click_load || ui.seen(|i| i.modifiers.alt)) {
                 load = Some((ri, standby_deck(app)));
             }
             resp.right_menu(|ui| {
@@ -221,7 +222,7 @@ fn remove_rows(app: &mut App, rows: Vec<usize>) {
 /// of tracks would remove those that are chosen there. Before all other keys.
 pub fn keys(app: &mut App, ctx: &egui::Context) {
     let shown = app.prefs.mixx.automix.pane && app.performance() && app.mixx.automix.ask.is_none() && app.dialogs.confirm_remove.is_none();
-    let over = app.mixx.automix.ui.pane.zip(ctx.pointer_latest_pos()).is_some_and(|(r, at)| r.contains(at));
+    let over = app.mixx.automix.ui.pane.zip(ctx.mouse()).is_some_and(|(r, at)| r.contains(at));
     if !shown || !over || app.mixx.automix.selected.is_empty() || crate::focus::now(ctx).is_some() {
         return;
     }

@@ -1,6 +1,7 @@
 //! MIX POINT LINK of PERFORMANCE, from the C library (c/ui/mix_link.h). Here is what it tells and does; the waveforms in it,
 //! and its preferences, are in ui_mpl.rs.
 
+use crate::input::Seen as _;
 use crate::app::App;
 use crate::c_controls::{area, Area};
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
@@ -337,7 +338,7 @@ pub fn strip(app: &mut App, ui: &mut Ui, r: Rect) {
 
 /// The wheel changes what all of the lanes show. `fits`: they show all of the longest track.
 fn zoom(app: &mut App, ui: &Ui, fits: bool) {
-    let turned = ui.input(|i| i.raw_scroll_delta.y);
+    let turned = ui.seen(|i| i.raw_scroll_delta.y);
     let m = &mut app.mixx.mpl;
     if turned > 0.5 && m.zoom > 1 {
         m.zoom -= 1;

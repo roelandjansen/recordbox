@@ -1,6 +1,7 @@
 //! The strip below the player's waveform in EXPORT, from the C library (c/ui/strip.h). Here is only what it tells, what
 //! its buttons do, and its lists and menus. (For GRID and STEMS see c_strip_grid.rs and c_strip_stems.rs.)
 
+use crate::input::Seen as _;
 use crate::app::App;
 use crate::c_controls::Area;
 use crate::c_button::Buttons;
@@ -108,13 +109,13 @@ pub fn show(app: &mut App, ui: &mut Ui, r: Rect) {
 
     if done.pressed > 0 {
         let slot = done.pressed as usize - 1;
-        if !ui.input(|i| i.modifiers.shift) {
+        if !ui.seen(|i| i.modifiers.shift) {
             app.hot_cue_down(slot as i32);
         } else if let Some(c) = &cues[slot] {
             app.delete_cue(c.id);
         }
     }
-    if controls.get(PAD).is_some() && app.deck.hot_preview.is_some() && ui.input(|i| i.pointer.primary_released()) {
+    if controls.get(PAD).is_some() && app.deck.hot_preview.is_some() && ui.seen(|i| i.pointer.primary_released()) {
         app.hot_cue_up();
     }
     state.loops.done(app, ui, &controls, done.clicked, LOOPS);

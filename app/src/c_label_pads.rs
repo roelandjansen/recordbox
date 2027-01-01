@@ -1,6 +1,7 @@
 //! The pads for BEAT JUMP, BEAT LOOP, KEY SHIFT, KEYBOARD, SLICER, ACT. CENSOR and USER of a deck in PERFORMANCE, and what is below them, from the C
 //! library (c/ui/perf_pads.h). Here is only what they tell and what they do.
 
+use crate::input::Seen as _;
 use crate::keep::Keep as _;
 use crate::app::App;
 use crate::c_controls::Area;
@@ -206,13 +207,13 @@ pub(crate) fn beat_jump(app: &mut App, ui: &Ui, r: Rect, below: Rect, n: u8, for
         app.pad_beat_jump(id);
         app.pads.deck[n].jump_down = Some(id);
     }
-    if app.pads.deck[n].jump_down.is_some() && !ui.input(|i| i.pointer.any_down()) {
+    if app.pads.deck[n].jump_down.is_some() && !ui.seen(|i| i.pointer.any_down()) {
         app.pads.deck[n].jump_down = None;
     }
     if form != Form::Grid {
         *scrolled(app, n, PadMode::BeatJump) = Some(at);
     } else if let Some(on) = pages(ui, below, page > 1, page < 9, &format!("PAGE {page}"), app.prefs.tooltips) {
-        app.prefs.pads.beat_jump_page[n] = jump_page_step(page, on, ui.input(|i| i.modifiers.shift));
+        app.prefs.pads.beat_jump_page[n] = jump_page_step(page, on, ui.seen(|i| i.modifiers.shift));
         app.save_prefs();
     }
 }
@@ -287,7 +288,7 @@ pub(crate) fn keys(app: &mut App, ui: &Ui, r: Rect, below: Rect, n: u8, form: Fo
     }
     if keyboard {
         let held = app.deck.hot_preview.is_some() || app.player.state.lock().slip_hold;
-        if held && !ui.input(|i| i.pointer.any_down()) && !crate::keycmd::holding(n) {
+        if held && !ui.seen(|i| i.pointer.any_down()) && !crate::keycmd::holding(n) {
             app.pad_keyboard_up();
         }
     }
@@ -326,9 +327,9 @@ pub(crate) fn user(app: &mut App, ui: &Ui, r: Rect, n: u8, form: Form, which: u8
     let pressed = state.show(ui, ui.id().with(("user_pads", which)), r, &mut at);
     *scrolled(app, n, mode) = Some(at);
     if let Some(item) = pressed.and_then(|n| items.get(n)) {
-        app.user_pad_down(item, ui.input(|i| i.modifiers.shift));
+        app.user_pad_down(item, ui.seen(|i| i.modifiers.shift));
     }
-    if !ui.input(|i| i.pointer.any_down()) {
+    if !ui.seen(|i| i.pointer.any_down()) {
         app.user_pad_up();
     }
 }
@@ -405,7 +406,7 @@ pub(crate) fn slicer(app: &mut App, ui: &mut Ui, r: Rect, below: Rect, n: u8, fo
         app.slicer_pad(i as u8, true);
         ui.kept(|d| d.set(held, i as u8));
     }
-    if ui.input(|i| i.pointer.any_released() || !i.pointer.any_down()) {
+    if ui.seen(|i| i.pointer.any_released() || !i.pointer.any_down()) {
         if let Some(i) = ui.kept(|d| d.take::<u8>(held)) {
             app.slicer_pad(i, false);
         }

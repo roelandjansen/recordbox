@@ -5,6 +5,7 @@
 //! is no capture: the timeline follows the spec's numbers and colours.
 //! Its parts are drawn by the C library (c_edit.rs), but for the waveforms themselves.
 
+use crate::input::Seen as _;
 use crate::focus::Keys as _;
 use crate::c_grid::{Cells, Grid};
 use crate::keep::Keep as _;
@@ -215,13 +216,13 @@ fn player_panel(app: &mut App, ui: &mut Ui, r: Rect, look: &mut Look) {
 
 /// A track dragged from the browser, or a file from the file manager, dropped on the player loads.
 fn drop_target(app: &mut App, ui: &mut Ui, r: Rect) {
-    let over = ui.ctx().pointer_latest_pos().map(|pp| r.contains(pp)).unwrap_or(false);
+    let over = ui.mouse().map(|pp| r.contains(pp)).unwrap_or(false);
     if let Some(ids) = app.drag.clone() {
         if crate::ui_feel::drop_glow(ui, egui::Id::new(("feel_tgt", r.min.x as i32, r.min.y as i32)), r, over, 0.0) {
             ui.painter().edge(r.shrink(1.0), 0.0, 1.0, WHITE.c());
         }
         if over {
-            if ui.input(|i| i.pointer.any_released()) {
+            if ui.seen(|i| i.pointer.any_released()) {
                 if let Some(id) = ids.first() {
                     load_track(app, *id);
                 }
@@ -351,7 +352,7 @@ fn detail(app: &mut App, ui: &mut Ui, d: Rect, look: &Look) {
     let v0 = app.edit.view_start;
     // Where a palette entry that is dragged here would be inserted.
     let drop = match app.edit.gesture {
-        Gesture::DragPalette(_) => ui.ctx().pointer_latest_pos().filter(|pp| d.contains(*pp)).map(|pp| (v0 + (pp.x - d.min.x) as f64 / ppb).round().clamp(0.0, len)),
+        Gesture::DragPalette(_) => ui.mouse().filter(|pp| d.contains(*pp)).map(|pp| (v0 + (pp.x - d.min.x) as f64 / ppb).round().clamp(0.0, len)),
         _ => None,
     };
     let view = c::Wave {
@@ -383,11 +384,11 @@ fn wave_input(app: &mut App, ui: &mut Ui, d: Rect, wave: Rect, controls: &Contro
     let (Some(rresp), Some(resp)) = (controls.get(wave::RULER), controls.get(wave::WAVE)) else { return };
     let b_of = |x: f32| v0 + (x - wave.min.x) as f64 / ppb;
     let unit = app.edit.unit();
-    let ptr = ui.ctx().pointer_latest_pos();
-    let shift = ui.input(|i| i.modifiers.shift);
+    let ptr = ui.mouse();
+    let shift = ui.seen(|i| i.modifiers.shift);
     // Ruler: drag to scroll.
     if rresp.drag_started() {
-        if let Some(pp) = ui.input(|i| i.pointer.press_origin()) {
+        if let Some(pp) = ui.seen(|i| i.pointer.press_origin()) {
             app.edit.gesture = Gesture::Scroll { start: v0, x: pp.x };
         }
     }
@@ -395,7 +396,7 @@ fn wave_input(app: &mut App, ui: &mut Ui, d: Rect, wave: Rect, controls: &Contro
         if rresp.dragged() {
             app.edit.view_start = start - (pp.x - x) as f64 / ppb;
         }
-        if rresp.drag_stopped() || !ui.input(|i| i.pointer.any_down()) {
+        if rresp.drag_stopped() || !ui.seen(|i| i.pointer.any_down()) {
             app.edit.gesture = Gesture::None;
         }
     }
@@ -415,7 +416,7 @@ fn wave_input(app: &mut App, ui: &mut Ui, d: Rect, wave: Rect, controls: &Contro
         }
     }
     if resp.drag_started_by(egui::PointerButton::Primary) {
-        if let Some(pp) = ui.input(|i| i.pointer.press_origin()) {
+        if let Some(pp) = ui.seen(|i| i.pointer.press_origin()) {
             let anchor = b_of(pp.x);
             let inside = app.edit.project.as_ref().and_then(|p| p.session.selection.range()).filter(|(a, b)| anchor >= *a && anchor < *b);
             app.edit.gesture = Gesture::Select { anchor, from: pp, inside, moved: false };
@@ -517,7 +518,7 @@ fn wave_input(app: &mut App, ui: &mut Ui, d: Rect, wave: Rect, controls: &Contro
     // A palette entry dropped here is inserted at that beat.
     if let (Gesture::DragPalette(id), Some(pp)) = (app.edit.gesture.clone(), ptr) {
         if d.contains(pp) {
-            if ui.input(|i| i.pointer.any_released()) {
+            if ui.seen(|i| i.pointer.any_released()) {
                 if let Some(pr) = app.edit.project.as_mut() {
                     pr.session.insert_palette(id, b_of(pp.x));
                 }
@@ -527,7 +528,7 @@ fn wave_input(app: &mut App, ui: &mut Ui, d: Rect, wave: Rect, controls: &Contro
     }
     // Wheel: sideways scrolls, up and down zooms (as does a pinch), around the pointer.
     if let Some(pp) = ptr.filter(|pp| d.contains(*pp)) {
-        let (scroll, pinch) = ui.input(|i| (i.smooth_scroll_delta, i.zoom_delta()));
+        let (scroll, pinch) = ui.seen(|i| (i.smooth_scroll_delta, i.zoom_delta()));
         if scroll.x.abs() > scroll.y.abs() && scroll.x != 0.0 {
             app.edit.view_start -= scroll.x as f64 / ppb;
         } else if scroll.y != 0.0 || pinch != 1.0 {
@@ -610,7 +611,7 @@ fn tool_panel(app: &mut App, ui: &mut Ui, r: Rect, glyph_y: f32, look: &Look) {
     let del = app.edit.palette_delete && count > 0;
     // The selected range carried here from the waveform becomes an entry.
     let carried = open && app.edit.gesture == Gesture::DragSelection;
-    let over = carried && ui.ctx().pointer_latest_pos().map(|pp| r.contains(pp)).unwrap_or(false);
+    let over = carried && ui.mouse().map(|pp| r.contains(pp)).unwrap_or(false);
     let (body, controls) = c::Tools { open, filled: count > 0, deletes: del, takes: over, arrow: glyph_y }.show(ui, r, look);
     app.edit.map.tell(&controls, &[("tool_strip", tools::FOLD), ("trash", tools::TRASH)]);
     if clicked(&controls, tools::FOLD) {
@@ -642,7 +643,7 @@ fn tool_panel(app: &mut App, ui: &mut Ui, r: Rect, glyph_y: f32, look: &Look) {
             app.edit.queue.push(Cmd::AddToPalette);
         }
     });
-    if carried && ui.input(|i| i.pointer.any_released()) {
+    if carried && ui.seen(|i| i.pointer.any_released()) {
         if over {
             app.edit.queue.push(Cmd::AddToPalette);
         }
@@ -680,7 +681,7 @@ fn palette_row(app: &mut App, ui: &mut Ui, r: Rect, id: u32, index: usize, del: 
             app.edit.gesture = Gesture::DragPalette(id);
         }
     }
-    if app.edit.gesture == Gesture::DragPalette(id) && !ui.input(|i| i.pointer.any_down()) {
+    if app.edit.gesture == Gesture::DragPalette(id) && !ui.seen(|i| i.pointer.any_down()) {
         app.edit.gesture = Gesture::None;
     }
     if clicked(&controls, clip::PLAY) {
@@ -730,9 +731,9 @@ fn drag_ghost(app: &mut App, ui: &mut Ui) {
         Gesture::DragPalette(id) => app.edit.project.as_ref().and_then(|p| p.session.palettes.iter().find(|c| c.id == *id)).map(|c| c.name.clone()),
         _ => None,
     };
-    let (Some(label), Some(pp)) = (label, ui.ctx().pointer_latest_pos()) else { return };
+    let (Some(label), Some(pp)) = (label, ui.mouse()) else { return };
     c::note(ui, pp + vec2(17.0, 9.0), f32::INFINITY, true, &label);
-    if !ui.input(|i| i.pointer.any_down()) {
+    if !ui.seen(|i| i.pointer.any_down()) {
         app.edit.gesture = Gesture::None;
     }
     ui.ctx().request_repaint();
