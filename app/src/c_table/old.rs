@@ -4,7 +4,8 @@ use super::{Column, Look, Row, Sign};
 use crate::c_text::Texts;
 use crate::theme::*;
 use crate::ui_feel::{outside, sel_col};
-use egui::{self, pos2, vec2, Align2, FontId, Rect, Sense, Shape, Stroke, Ui};
+use egui::{self, pos2, vec2, Align2, FontId, Rect, Sense, Shape, Stroke};
+use crate::ui::Ui;
 
 /// (The names over numbers were at the left in the libraries of other programs.)
 pub fn head(ui: &mut Ui, r: Rect, title: &str, columns: &[Column]) {

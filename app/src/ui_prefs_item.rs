@@ -22,7 +22,8 @@ use crate::c_menu::Items;
 use crate::prefs_font as pf;
 use crate::theme::*;
 use crate::ui_kit::{self as kit, Just, CTL, ROW_H, SEP};
-use egui::{pos2, vec2, Color32, Pos2, Rect, Response, Sense, Ui, Vec2};
+use egui::{pos2, vec2, Color32, Pos2, Rect, Response, Sense, Vec2};
+use crate::ui::Ui;
 
 /// Width of an item.
 pub const W: f32 = 628.0;

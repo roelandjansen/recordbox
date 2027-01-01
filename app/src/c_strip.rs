@@ -10,7 +10,8 @@ use crate::c_menu::RightMenu;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::model::{Cue, CueKind};
 use crate::ui_browser::dropdown;
-use egui::{Color32, Id, Rect, Ui};
+use egui::{Color32, Id, Rect};
+use crate::ui::Ui;
 
 pub const CUE_LOOP: u8 = 0;
 pub const GRID: u8 = 1;
@@ -391,7 +392,7 @@ pub(crate) mod tests {
                         };
                         let mut done = Default::default();
                         let out = both[i].run(input, |ctx| {
-                            egui::CentralPanel::default().frame(egui::Frame::NONE).show(ctx, |ui| {
+                            crate::ui::bare_panel(ctx, |ui| {
                                 done = if i == 0 {
                                     old(&now, ui, r)
                                 } else {

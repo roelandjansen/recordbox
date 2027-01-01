@@ -7,7 +7,8 @@ use crate::c_controls::{area, Area, Point};
 use crate::c_panel::rect;
 use crate::c_react;
 use crate::keep::Keep as _;
-use egui::{vec2, Align2, Context, Id, LayerId, Order, Pos2, Rect, Response, Sense, Ui, UiBuilder, UiKind, UiStackInfo, Vec2, ViewportId};
+use egui::{vec2, Align2, Context, Id, LayerId, Order, Pos2, Rect, Response, Sense, UiBuilder, UiKind, UiStackInfo, Vec2, ViewportId};
+use crate::ui::Ui;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
@@ -393,7 +394,7 @@ mod tests {
         if !a.clicks {
             area = area.sense(Sense::hover());
         }
-        let r = area.show(ctx, |ui| contents(ui, n, a.size)).response;
+        let r = area.show(ctx, |ui| Ui::within(ui, |ui| contents(ui, n, a.size))).response;
         (r.rect, r.hovered())
     }
 

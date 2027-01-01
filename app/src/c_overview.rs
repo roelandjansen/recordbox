@@ -8,7 +8,8 @@ use crate::model::CueKind;
 use crate::theme::*;
 use crate::ui_perf_layouts::DeckGeo;
 use crate::ui_wave::Small;
-use egui::{pos2, Color32, Pos2, Rect, Ui};
+use egui::{pos2, Color32, Pos2, Rect};
+use crate::ui::Ui;
 use std::sync::Arc;
 
 #[repr(C)]

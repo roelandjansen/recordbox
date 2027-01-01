@@ -4,7 +4,8 @@
 use crate::app::App;
 use crate::c_controls::Area;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
-use egui::{Rect, Ui};
+use egui::{Rect};
+use crate::ui::Ui;
 
 const PARTS: usize = 4;
 
@@ -242,7 +243,7 @@ mod tests {
                         };
                         let mut clicked = 0;
                         let out = both[i].run(input, |ctx| {
-                            egui::CentralPanel::default().frame(egui::Frame::NONE).show(ctx, |ui| clicked = if i == 0 { old(&now, ui, r) } else { now.show(ui, r).0 });
+                            crate::ui::bare_panel(ctx, |ui| clicked = if i == 0 { old(&now, ui, r) } else { now.show(ui, r).0 });
                         });
                         let (flat, letters) = shapes(&both[i], out.shapes, scale);
                         (clicked, flat, letters)

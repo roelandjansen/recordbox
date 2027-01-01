@@ -5,7 +5,8 @@ use crate::c_controls::{self, area, with_mesh, Area, Face, Faces, Paint, Point};
 use crate::c_list::face;
 use crate::c_react;
 use crate::c_text::{draw_with, measure_with, RawText};
-use egui::{self, pos2, style::WidgetVisuals, vec2, Color32, FontId, Rect, Response, Sense, Stroke, TextStyle, TextWrapMode, Ui, Vec2, Widget};
+use egui::{self, pos2, style::WidgetVisuals, vec2, Color32, FontId, Rect, Response, Sense, Stroke, TextStyle, TextWrapMode, Vec2};
+use crate::ui::{Ui, Widget};
 
 #[repr(C)]
 struct RawCaption {
@@ -355,6 +356,7 @@ impl Buttons for Ui {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use crate::ui::Old;
     use egui::{epaint, Context, Event, Key, Modifiers, PointerButton, Pos2, RichText};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
@@ -425,25 +427,25 @@ pub(crate) mod tests {
                 if t.wide {
                     b = b.wrap_mode(TextWrapMode::Extend);
                 }
-                ui.add_enabled(t.enabled, b)
+                ui.add_enabled(t.enabled, Old(b))
             }
             (0..=5, false) => {
                 let mut b = Button::new(s).min_size(t.least).selected(t.selected).frame(t.frame);
                 (b.caption.size, b.caption.color, b.caption.strong, b.fill) = (t.size, t.color, t.strong, t.fill);
                 ui.add_enabled(t.enabled, if t.wide { b.in_one_line() } else { b })
             }
-            (6, true) => ui.small_button(s),
+            (6, true) => ui.egui(|ui| ui.small_button(s)),
             (6, false) => ui.push_small(s),
             (7 | 8, true) => {
                 let text = rich();
-                ui.add_enabled(t.enabled, egui::Checkbox::new(&mut t.on, text).indeterminate(t.partly))
+                ui.add_enabled(t.enabled, Old(egui::Checkbox::new(&mut t.on, text).indeterminate(t.partly)))
             }
             (7 | 8, false) => {
                 let mut k = Tick::new(&mut t.on, s).partly(t.partly);
                 (k.caption.size, k.caption.color) = (t.size, t.color);
                 ui.add_enabled(t.enabled, k)
             }
-            (_, true) => ui.radio(t.on, s),
+            (_, true) => ui.egui(|ui| ui.radio(t.on, s)),
             (_, false) => ui.choice(t.on, s),
         };
         if t.kind == 9 && resp.clicked() {
@@ -455,7 +457,7 @@ pub(crate) mod tests {
     /// Rows and columns as in the app: next to each other, broken into rows, below each other, in the middle, in a table, at a place.
     fn show(ctx: &Context, all: &mut [Thing], old: bool, dialog: bool, plain: bool) -> Vec<Response> {
         let mut seen = vec![];
-        egui::CentralPanel::default().show(ctx, |ui| {
+        crate::ui::panel(ctx, |ui| {
             if dialog {
                 crate::ui_kit::apply_style(ui);
             }
@@ -474,7 +476,7 @@ pub(crate) mod tests {
             ui.scope(&mut two);
             ui.vertical_centered(&mut two);
             ui.vertical_centered_justified(&mut two);
-            egui::Grid::new("g").show(ui, &mut two);
+            ui.egui(|ui| egui::Grid::new("g").show(ui, |ui| Ui::within(ui, &mut two)));
             ui.allocate_ui(vec2(90.0, 10.0), &mut two);
             let (mut last, places) = (n, [Rect::from_min_size(pos2(300.0, 300.0), vec2(140.0, 20.0)), Rect::from_min_size(pos2(300.0, 330.0), vec2(140.0, 60.0))]);
             for r in places {

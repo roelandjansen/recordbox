@@ -15,7 +15,8 @@ use crate::c_field::TextField;
 use crate::groove::{self, DECKS, ROWS, SLOTS};
 use crate::theme::*;
 use crate::ui_kit as kit;
-use egui::{pos2, vec2, Pos2, Rect, Ui};
+use egui::{pos2, vec2, Pos2, Rect};
+use crate::ui::Ui;
 
 /// The panel's height.
 const PANEL_H: f32 = 53.0;

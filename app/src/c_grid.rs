@@ -4,7 +4,8 @@ use crate::wake::Again as _;
 use crate::c_controls::{area, with_mesh, Area, Paint};
 use crate::keep::Keep as _;
 use crate::c_label::Labels as _;
-use egui::{Align, Color32, Context, Layout, Response, Shape, Ui, UiBuilder, Vec2, Widget};
+use egui::{Align, Color32, Context, Layout, Response, Shape, UiBuilder, Vec2};
+use crate::ui::{Ui, Widget};
 use std::hash::Hash;
 
 const COLUMNS: usize = 8;
@@ -182,14 +183,14 @@ mod tests {
                         g.end_row();
                     });
                 } else {
-                    egui::Grid::new("g").num_columns(columns).spacing(between).min_col_width(least).show(ui, |ui| for row in sizes {
+                    ui.egui(|ui| egui::Grid::new("g").num_columns(columns).spacing(between).min_col_width(least).show(ui, |ui| for row in sizes {
                         for s in row {
                             seen.push(ui.allocate_exact_size(size(*s), Sense::hover()).0);
                             seen.push(ui.available_rect_before_wrap());
                             ui.allocate_exact_size(Vec2::ZERO, Sense::hover());
                         }
                         ui.end_row();
-                    });
+                    }));
                 }
                 seen.push(ui.allocate_exact_size(vec2(5.0, 5.0), Sense::hover()).0);
             })));

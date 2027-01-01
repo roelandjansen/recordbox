@@ -4,7 +4,8 @@
 use crate::app::App;
 use crate::c_controls::Area;
 use crate::c_panel::{show_in, Pictures, RawPanel};
-use egui::{Rect, Ui};
+use egui::{Rect};
+use crate::ui::Ui;
 
 // The controls.
 const ZOOM_IN: u32 = 2;

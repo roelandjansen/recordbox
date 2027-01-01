@@ -51,24 +51,24 @@ pub enum Just {
 }
 
 /// The width `s` takes at JUCE height `h`, and `h` for each of its lines.
-pub fn size(ui: &egui::Ui, s: &str, h: f32, bold: bool) -> egui::Vec2 {
+pub fn size(ui: &crate::ui::Ui, s: &str, h: f32, bold: bool) -> egui::Vec2 {
     crate::c_text::size(ui.ctx(), s, h, bold)
 }
 
 /// What `juce::Font(h).getStringWidth(s)` gives.
-pub fn width(ui: &egui::Ui, s: &str, h: f32, bold: bool) -> f32 {
+pub fn width(ui: &crate::ui::Ui, s: &str, h: f32, bold: bool) -> f32 {
     size(ui, s, h, bold).x
 }
 
 /// Draws text as `juce::Graphics::drawText(s, r, just)` does at font height `h`; returns the
 /// rectangle the text takes.
-pub fn draw(ui: &egui::Ui, r: Rect, s: &str, h: f32, bold: bool, color: Color32, just: Just) -> Rect {
+pub fn draw(ui: &crate::ui::Ui, r: Rect, s: &str, h: f32, bold: bool, color: Color32, just: Just) -> Rect {
     crate::c_text::draw(ui.painter(), r, s, h, bold, color, just)
 }
 
 /// A `juce::Label` at `r`: the text sits inside its 1 pt (top, bottom) and 5 pt (left, right)
 /// border.
-pub fn label(ui: &egui::Ui, r: Rect, s: &str, h: f32, bold: bool, color: Color32, just: Just) -> Rect {
+pub fn label(ui: &crate::ui::Ui, r: Rect, s: &str, h: f32, bold: bool, color: Color32, just: Just) -> Rect {
     draw(ui, Rect::from_min_max(pos2(r.min.x + 5.0, r.min.y + 1.0), pos2(r.max.x - 5.0, r.max.y - 1.0)), s, h, bold, color, just)
 }
 

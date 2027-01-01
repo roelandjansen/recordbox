@@ -14,7 +14,8 @@ pub(crate) mod release;
 
 use crate::app::*;
 use crate::fx::{self, Kind, UnitParams};
-use egui::{pos2, vec2, Rect, Ui};
+use egui::{pos2, vec2, Rect};
+use crate::ui::Ui;
 use serde::{Deserialize, Serialize};
 
 /// RbxEffectPanel::getDefaultPanelHeight includes the 3 pt gutter below the controls.

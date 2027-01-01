@@ -8,7 +8,8 @@ use crate::app::App;
 use crate::c_controls::{Area, Point};
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::ui_perf_layouts::Dk;
-use egui::{self, vec2, Color32, Pos2, Rect, Response, Ui};
+use egui::{self, vec2, Color32, Pos2, Rect, Response};
+use crate::ui::Ui;
 
 // The controls of the box.
 const LOOP_SIZE: u32 = 1;

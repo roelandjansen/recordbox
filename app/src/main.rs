@@ -163,6 +163,7 @@ mod midi_universal;
 mod mix_selftest;
 mod mixer;
 mod groove;
+mod ui;
 mod ui_groove;
 mod pad_audio;
 mod pads;

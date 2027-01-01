@@ -5,7 +5,8 @@ use crate::input::Seen as _;
 use crate::c_controls::{area, with_mesh, Area, Paint, Point};
 use crate::c_react;
 use crate::c_text::{Line, Texts};
-use egui::{self, vec2, Color32, Response, Sense, TextStyle, Ui, Vec2, Widget};
+use egui::{self, vec2, Color32, Response, Sense, TextStyle, Vec2};
+use crate::ui::{Ui, Widget};
 
 extern "C" {
     fn bar_draw(p: *const Paint, r: Area, done: f32, back: Color32, fill: Color32);
@@ -105,6 +106,7 @@ impl Bars for Ui {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ui::Old;
     use crate::c_button::tests::shapes;
     use egui::{pos2, Context, Rect, RawInput, ViewportId, ViewportInfo};
     use rand::rngs::StdRng;
@@ -133,7 +135,7 @@ mod tests {
                         ..Default::default()
                     };
                     let out = ctx.run(input, |ctx| {
-                        egui::CentralPanel::default().show(ctx, |ui| {
+                        crate::ui::panel(ctx, |ui| {
                             if dialog {
                                 crate::ui_kit::apply_style(ui);
                             }
@@ -144,9 +146,9 @@ mod tests {
                             ui.set_max_width(width);
                             let all = |ui: &mut Ui| {
                                 if old {
-                                    let mut all = vec![ui.add(if side { egui::ProgressBar::new(done).desired_width(width) } else { egui::ProgressBar::new(done) }.text("12 / 34  (22 remaining)")), ui.separator()];
-                                    all.push(ui.add(egui::ProgressBar::new(done).desired_width(width / 2.0).show_percentage()));
-                                    all.extend([ui.separator(), ui.spinner(), ui.add(egui::ProgressBar::new(done).desired_width(60.0))]);
+                                    let mut all = vec![ui.add(Old(if side { egui::ProgressBar::new(done).desired_width(width) } else { egui::ProgressBar::new(done) }.text("12 / 34  (22 remaining)"))), ui.egui(|ui| ui.separator())];
+                                    all.push(ui.add(Old(egui::ProgressBar::new(done).desired_width(width / 2.0).show_percentage())));
+                                    all.extend([ui.egui(|ui| ui.separator()), ui.egui(|ui| ui.spinner()), ui.add(Old(egui::ProgressBar::new(done).desired_width(60.0)))]);
                                     all
                                 } else {
                                     let mut all = vec![ui.add(if side { Bar::new(done).width(width) } else { Bar::new(done) }.text("12 / 34  (22 remaining)")), ui.line()];

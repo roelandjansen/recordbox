@@ -23,7 +23,8 @@ use crate::app::*;
 use crate::model::*;
 use crate::theme::*;
 use crate::ui_browser::{tree_row, TreeIcon};
-use egui::{Context, Ui};
+use egui::{Context};
+use crate::ui::Ui;
 use serde::{Deserialize, Serialize};
 
 pub const SLOTS: usize = 8;

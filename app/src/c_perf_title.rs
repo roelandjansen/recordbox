@@ -6,7 +6,8 @@ use crate::c_controls::Area;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::c_title::{RawText, RawTitle, Title};
 use crate::ui_perf_layouts::Dk;
-use egui::{Rect, Ui};
+use egui::{Rect};
+use crate::ui::Ui;
 
 // The controls.
 const ARTWORK: u32 = 1;
@@ -388,7 +389,7 @@ mod tests {
             let mut events = vec![egui::Event::PointerMoved(pos2(x, 15.0))];
             events.extend(pressed.map(|pressed| egui::Event::PointerButton { pos: pos2(x, 15.0), button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE }));
             let _ = ctx.run(egui::RawInput { events, ..Default::default() }, |ctx| {
-                egui::CentralPanel::default().show(ctx, |ui| done = new(&state, ui, Rect::from_min_size(Pos2::ZERO, vec2(632.0, 54.0))));
+                crate::ui::panel(ctx, |ui| done = new(&state, ui, Rect::from_min_size(Pos2::ZERO, vec2(632.0, 54.0))));
             });
             done
         };

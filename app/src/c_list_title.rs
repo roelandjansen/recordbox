@@ -13,7 +13,8 @@ use crate::theme::{rb, OFF};
 use crate::traffic::target_label;
 use crate::ui_browser::{dropdown, view_title};
 use crate::ui_browser_ext::{path_menu, set_right_panel};
-use egui::{self, pos2, Rect, Ui};
+use egui::{self, pos2, Rect};
+use crate::ui::Ui;
 
 #[cfg(test)]
 mod old;

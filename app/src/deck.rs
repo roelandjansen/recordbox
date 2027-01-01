@@ -1396,7 +1396,7 @@ impl App {
 
 /// The platter under the pointer, `resp` (from c_platter.rs, with its centre and outer radius): pressing it is a touch,
 /// dragging around the centre scratches, letting go over another deck's area makes that deck an instant double of this one.
-pub fn platter_jog(app: &mut App, ui: &egui::Ui, n: u8, resp: &egui::Response, c: egui::Pos2, radius: f32) {
+pub fn platter_jog(app: &mut App, ui: &crate::ui::Ui, n: u8, resp: &egui::Response, c: egui::Pos2, radius: f32) {
     // The ring between the inner disc (where the BPM and tempo buttons are) and the edge.
     let inner = 0.78 * radius;
     let Some(pp) = ui.seen(|i| i.pointer.latest_pos()) else { return };

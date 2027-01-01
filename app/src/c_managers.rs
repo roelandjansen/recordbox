@@ -3,7 +3,8 @@
 use crate::c_controls::{area, with_mesh, Area, Paint, Point};
 use crate::c_panel::{rect, show_in, Controls, Pictures, RawPanel};
 use crate::theme::is_light;
-use egui::{Painter, Pos2, Rect, Shape, Ui, Vec2};
+use egui::{Painter, Pos2, Rect, Shape, Vec2};
+use crate::ui::Ui;
 
 /// struct fx_text.
 #[repr(C)]

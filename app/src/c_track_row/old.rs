@@ -4,7 +4,8 @@
 use super::{Analysis, Kind, State, TrackRow};
 use crate::c_text::Texts;
 use crate::theme::*;
-use egui::{pos2, vec2, Align2, Color32, FontId, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, Ui};
+use egui::{pos2, vec2, Align2, Color32, FontId, Painter, Pos2, Rect, Shape, Stroke, StrokeKind};
+use crate::ui::Ui;
 
 fn attribute_icon(p: &Painter, o: Pos2, k: f32, col: Color32) {
     let at = |x: f32, y: f32| o + vec2(x * k, y * k);
@@ -191,7 +192,7 @@ fn artwork(t: &TrackRow, ui: &Ui, p: &Painter, r: Rect, i: usize) {
             p.image(tex, cell, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, band)), tint);
         }
     }
-    let a = if t.button { crate::ui_feel::near_amt(ui.id().with(("old", i)), t.plays || ui.rect_contains_pointer(r)) } else { 0.0 };
+    let a = if t.button { crate::ui_feel::near_amt(ui.id().with(("old", i)), t.plays || ui.of_egui().rect_contains_pointer(r)) } else { 0.0 };
     if a > 0.0 {
         let c = pos2(r.min.x + 10.0, r.center().y);
         let pp = ui.painter();

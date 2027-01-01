@@ -14,7 +14,7 @@ use crate::theme::*;
 use crate::ui_kit::Just;
 use crate::ui_prefs_item::{item, item_bare, Item};
 use crate::ui_prefs_perf::{heading, STORED};
-use egui::Ui;
+use crate::ui::Ui;
 
 fn stored(it: &mut Item, what: &str) {
     it.hint(format!("{what} {STORED}"));

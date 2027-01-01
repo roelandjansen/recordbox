@@ -4,7 +4,8 @@ use crate::app::App;
 use crate::c_controls::Area;
 use crate::c_panel::{show_in, Pictures, RawPanel};
 use crate::c_title::{RawTitle, Title};
-use egui::{Rect, Ui};
+use egui::{Rect};
+use crate::ui::Ui;
 
 // The controls.
 const PLAY: u32 = 1;

@@ -3,7 +3,8 @@
 use crate::output::Output as _;
 use crate::c_controls::{area, Area};
 use crate::c_panel::{rect, show_in, Controls, Pictures, RawPanel};
-use egui::{Id, Rect, Ui};
+use egui::{Id, Rect};
+use crate::ui::Ui;
 
 pub const COLUMNS: usize = 6;
 pub const ROW_HEIGHT: f32 = 22.0;

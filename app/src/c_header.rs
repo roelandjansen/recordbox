@@ -13,7 +13,8 @@ use crate::c_tip::Tips;
 use crate::theme::{WHITE};
 use crate::ui_browser::dropdown;
 use crate::ui_perf_layouts as lay;
-use egui::{pos2, vec2, Id, Rect, Response, Ui};
+use egui::{pos2, vec2, Id, Rect, Response};
+use crate::ui::Ui;
 use std::sync::atomic::Ordering::Relaxed;
 use std::time::Duration;
 
@@ -555,7 +556,7 @@ mod tests {
                         let now = Header { volume: volumes[i], tiles: vec![], clock: String::new(), ..h };
                         let now = Header { tiles: h.tiles.iter().map(|t| Tile { ..*t }).collect(), clock: h.clock.clone(), ..now };
                         let out = both[i].run(input, |ctx| {
-                            egui::CentralPanel::default().frame(egui::Frame::NONE).show(ctx, |ui| done = if i == 0 { old(&now, ui) } else { now.show(ui).0 });
+                            crate::ui::bare_panel(ctx, |ui| done = if i == 0 { old(&now, ui) } else { now.show(ui).0 });
                         });
                         volumes[i] = done.volume;
                         let (flat, letters) = shapes(&both[i], out.shapes, scale);

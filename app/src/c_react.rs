@@ -3,6 +3,7 @@
 
 use crate::input::Seen as _;
 use crate::keep::Keep as _;
+use crate::ui::Ui;
 use crate::c_controls::{area, Area, Point};
 use crate::focus::Focus;
 use egui::response::Flags;
@@ -300,7 +301,8 @@ fn lists(ctx: &egui::Context) -> String {
         widgets.layer_ids().flat_map(|l| widgets.get_layer(l)).filter(|w| w.interact_rect.expand(6.0).contains(at)).copied().collect()
     });
     let c: Vec<_> = near.iter().map(|w| (find(ctx, w.id).map(|f| f.rect), w.layer_id, w.id, w.interact_rect, w.sense, w.enabled)).collect();
-    format!("{c:#?}")
+    let meant = ctx.interaction_snapshot(|i| format!("{:?} {:?}", i.hovered, i.contains_pointer));
+    format!("{meant}\n{:?} {:?}\n{c:#?}", ctx.seen(|i| (i.time, i.pointer.latest_pos())), crate::c_layers::all(ctx))
 }
 
 /// The same control with what C makes of it.
@@ -332,27 +334,61 @@ fn from_c(mut resp: Response) -> Response {
     resp
 }
 
+/// The control as it is when nothing happens to it.
+fn still(ui: &Ui, r: egui::Rect, id: egui::Id, sense: Sense) -> Response {
+    let mut flags = Flags::empty();
+    flags.set(Flags::ENABLED, ui.is_enabled());
+    Response { ctx: ui.ctx().clone(), layer_id: ui.layer_id(), id, rect: r, interact_rect: ui.clip_rect().intersect(r), sense, flags, interact_pointer_pos: None, intrinsic_size: None }
+}
+
+/// The ground of `ui`, as large as it is known by now. The mouse goes through it.
+pub fn ground(ui: &Ui, r: egui::Rect) -> Response {
+    let resp = still(ui, r, ui.unique_id(), Sense::hover());
+    shows(&resp);
+    resp
+}
+
+/// Whether the mouse is somewhere in this ground or control, as it was in the picture before.
+pub fn is_over(ctx: &egui::Context, id: egui::Id) -> bool {
+    let windows = windows(ctx);
+    let windows = windows.lock().unwrap();
+    let Some(w) = windows.get(&ctx.viewport_id()).filter(|w| !w.react.0.is_null()) else { return false };
+    // SAFETY: made by react_new.
+    unsafe { react_to(w.react.0, Who { id: id.value(), senses: 0, enabled: true, focused: false, enter: false }) }.inside
+}
+
 /// Takes the next `size` of space for a control, as `Ui::allocate_exact_size`.
-pub fn space(ui: &mut egui::Ui, size: egui::Vec2, sense: Sense) -> (egui::Rect, Response) {
-    let (r, resp) = ui.allocate_exact_size(size, sense);
-    (r, from_c(resp))
+pub fn space(ui: &mut Ui, size: egui::Vec2, sense: Sense) -> (egui::Rect, Response) {
+    ui.allocate_exact_size(size, sense)
 }
 
 /// Takes the next space for a control, `size` or more, as `Ui::allocate_at_least`.
-pub fn row(ui: &mut egui::Ui, size: egui::Vec2, sense: Sense) -> (egui::Rect, Response) {
-    let (r, resp) = ui.allocate_at_least(size, sense);
-    (r, from_c(resp))
+pub fn row(ui: &mut Ui, size: egui::Vec2, sense: Sense) -> (egui::Rect, Response) {
+    ui.allocate_at_least(size, sense)
 }
 
-/// Something that can be clicked too from now on, as `Response::interact`. The Tab key does not stop there, unless it did
-/// before.
+/// Something that can be clicked too from now on. The Tab key does not stop there, unless it did before.
 pub fn clickable(resp: &Response) -> Response {
-    from_c(resp.interact(Sense::click() - Sense::FOCUSABLE))
+    let sense = resp.sense | (Sense::click() - Sense::FOCUSABLE);
+    if sense == resp.sense {
+        return resp.clone();
+    }
+    #[cfg(test)]
+    return from_c(resp.interact(sense));
+    #[cfg(not(test))]
+    from_c(Response { sense, ..resp.clone() })
 }
 
-/// A control at a place of its own, as `Ui::interact`.
-pub fn at(ui: &egui::Ui, r: egui::Rect, id: egui::Id, sense: Sense) -> Response {
-    from_c(ui.interact(r, id, sense))
+/// A control at a place of its own.
+pub fn at(ui: &Ui, r: egui::Rect, id: egui::Id, sense: Sense) -> Response {
+    let resp = still(ui, r, id, sense);
+    #[cfg(test)]
+    let resp = {
+        let egui = ui.control_of_egui(r, id, sense);
+        assert_eq!((resp.layer_id, resp.rect, resp.interact_rect, resp.enabled()), (egui.layer_id, egui.rect, egui.interact_rect, egui.enabled()));
+        egui
+    };
+    from_c(resp)
 }
 
 #[cfg(test)]
@@ -371,12 +407,12 @@ mod tests {
         let show = |enabled: bool| {
             let mut all = [false; 2];
             let _ = ctx.run(Default::default(), |ctx| {
-                egui::CentralPanel::default().show(ctx, |ui| {
+                crate::ui::panel(ctx, |ui| {
                     if !enabled {
                         ui.disable();
                     }
                     all = [0, 1].map(|n| {
-                        let r = ui.interact(Rect::from_min_size(pos2(20.0 + 50.0 * n as f32, 20.0), vec2(40.0, 20.0)), egui::Id::new(n), Sense::click());
+                        let r = ui.control_of_egui(Rect::from_min_size(pos2(20.0 + 50.0 * n as f32, 20.0), vec2(40.0, 20.0)), egui::Id::new(n), Sense::click());
                         reaction(&r).unwrap().key_clicked
                     });
                 });
@@ -435,18 +471,18 @@ mod tests {
     /// `own`: C is told of them; else it reads them from egui.
     fn show(ctx: &egui::Context, things: &[Thing], order: &[usize], own: bool) -> Vec<Response> {
         let mut all = Vec::new();
-        let mut layer = |ui: &mut egui::Ui, n: usize| {
+        let mut layer = |ui: &mut crate::ui::Ui, n: usize| {
             ui.set_clip_rect(Rect::from_min_size(pos2(0.0, 0.0), SIZE));
             for t in things.iter().filter(|t| t.layer == n) {
                 ui.scope_builder(egui::UiBuilder::new().id_salt(t.id), |ui| {
                     if !t.enabled {
                         ui.disable();
                     }
-                    all.push(if own { at(ui, t.rect, t.id, t.sense) } else { ui.interact(t.rect, t.id, t.sense) });
+                    all.push(if own { at(ui, t.rect, t.id, t.sense) } else { ui.control_of_egui(t.rect, t.id, t.sense) });
                 });
             }
         };
-        egui::CentralPanel::default().show(ctx, |ui| layer(ui, 0));
+        crate::ui::panel(ctx, |ui| layer(ui, 0));
         for &n in order {
             let kind = if n == 3 { Order::Foreground } else { Order::Middle };
             crate::c_layers::Layer::new(egui::Id::new(("layer", n)), kind, egui::UiKind::GenericArea).at(pos2(20.0 * n as f32, 10.0)).width(100.0).show(ctx, |ui| layer(ui, n));

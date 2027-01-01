@@ -6,7 +6,8 @@ use crate::app::App;
 use crate::c_controls::Area;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::ui_browser::dropdown;
-use egui::{Rect, Ui};
+use egui::{Rect};
+use crate::ui::Ui;
 
 // The controls.
 const PREVIOUS: u32 = 1;
@@ -198,7 +199,7 @@ mod tests {
                         };
                         let mut done = Use::default();
                         let out = both[i].run(input, |ctx| {
-                            egui::CentralPanel::default().frame(egui::Frame::NONE).show(ctx, |ui| done = if i == 0 { old(&now, ui, r) } else { now.show(ui, r).0 });
+                            crate::ui::bare_panel(ctx, |ui| done = if i == 0 { old(&now, ui, r) } else { now.show(ui, r).0 });
                         });
                         let (flat, letters) = shapes(&both[i], out.shapes, scale);
                         (done, flat, letters)

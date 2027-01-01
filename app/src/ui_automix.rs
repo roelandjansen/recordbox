@@ -30,7 +30,8 @@ use crate::automix::{Ask, State};
 use crate::theme::*;
 
 use crate::ui_kit as kit;
-use egui::{pos2, Rect, Ui};
+use egui::{pos2, Rect};
+use crate::ui::Ui;
 
 /// Where the pane's controls were last drawn (the scripted run aims at these).
 #[derive(Default, Clone)]

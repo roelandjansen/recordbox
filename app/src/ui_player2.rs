@@ -15,7 +15,8 @@ use crate::app::*;
 use crate::player_ext::{beats_text, JUMP_BARS, JUMP_BEATS, LOOP_SIZES};
 use crate::theme::*;
 use crate::c_wave_view::{self, Form};
-use egui::{pos2, Rect, Ui};
+use egui::{pos2, Rect};
+use crate::ui::Ui;
 
 /// Height of the Simple Player row.
 pub const SIMPLE_HEIGHT: f32 = 59.0;

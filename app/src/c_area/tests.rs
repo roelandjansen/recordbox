@@ -45,7 +45,7 @@ fn content(ui: &mut Ui, c: &Case, range: Range<usize>, to: Option<usize>, clicke
                 if mine {
                     reveal(ui, r);
                 } else {
-                    ui.scroll_to_rect(r, None);
+                    ui.egui(|ui| ui.scroll_to_rect(r, None));
                 }
             }
         }
@@ -71,11 +71,11 @@ fn old(ui: &mut Ui, c: &Case, at: Option<f32>, to: Option<usize>, seen: &mut See
     }
     let out = if c.nested {
         let inner = Case { across: !c.across, nested: false, rows: false, most: None, ..*c };
-        a.show(ui, |ui| old(ui, &inner, None, to, seen)).into_parts()
+        ui.egui(|ui| a.show(ui, |ui| Ui::within(ui, |ui| old(ui, &inner, None, to, seen)))).into_parts()
     } else if c.rows {
-        a.show_rows(ui, 18.0, c.count, |ui, range| content(ui, c, range, to, &mut seen.0, false)).into_parts()
+        ui.egui(|ui| a.show_rows(ui, 18.0, c.count, |ui, range| Ui::within_rows(ui, range.start, |ui| content(ui, c, range, to, &mut seen.0, false)))).into_parts()
     } else {
-        a.show(ui, |ui| content(ui, c, 0..c.count, to, &mut seen.0, false)).into_parts()
+        ui.egui(|ui| a.show(ui, |ui| Ui::within(ui, |ui| content(ui, c, 0..c.count, to, &mut seen.0, false)))).into_parts()
     };
     let d = usize::from(!c.across);
     seen.1.push([out.0[d], out.1.x, out.1.y]);
@@ -194,7 +194,7 @@ fn as_before() {
                     let mut after = Rect::NOTHING;
                     let out = both[i].run(input, |ctx| {
                         seen = Seen::default();
-                        egui::CentralPanel::default().frame(egui::Frame::NONE).show(ctx, |ui| {
+                        crate::ui::bare_panel(ctx, |ui| {
                             let mut ui = ui.new_child(UiBuilder::new().max_rect(r));
                             style(&mut ui, c.style);
                             if !c.enabled {

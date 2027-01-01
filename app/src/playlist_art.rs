@@ -77,7 +77,7 @@ fn dirs_pictures() -> Option<PathBuf> {
 }
 
 /// The playlist menu's artwork items (called from `ui_library_ext::node_menu`).
-pub fn menu(app: &mut App, ui: &mut egui::Ui, id: i64) {
+pub fn menu(app: &mut App, ui: &mut crate::ui::Ui, id: i64) {
     match app.playlist_art(id) {
         None => {
             if ui.item("Add Artwork").clicked() {

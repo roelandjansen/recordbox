@@ -14,7 +14,8 @@ use crate::c_wave_marks::Wave;
 use crate::model::{Cue, CueKind};
 use crate::ui_perf_layouts::{span, zoom_step};
 use crate::ui_wave::{Detail, Lane};
-use egui::{self, CursorIcon, Key, PointerButton, Pos2, Rect, Response, Ui};
+use egui::{self, CursorIcon, Key, PointerButton, Pos2, Rect, Response};
+use crate::ui::Ui;
 use std::sync::Arc;
 
 #[cfg(test)]
@@ -475,11 +476,11 @@ mod tests {
                 // (Otherwise egui leaves out what is just outside, with its soft edge, which can show.)
                 ui.ctx().tessellation_options_mut(|o| o.coarse_tessellation_culling = false);
                 old::show(v, ui, r);
-                ui.input(|i| i.pointer.latest_pos()).and_then(|at| old::cue_at(v, r, at))
+                ui.ctx().input(|i| i.pointer.latest_pos()).and_then(|at| old::cue_at(v, r, at))
             }, |v, ui, r| {
                 v.back(ui, r);
                 v.front(ui, r);
-                ui.input(|i| i.pointer.latest_pos()).and_then(|at| v.cue_at(r, at))
+                ui.ctx().input(|i| i.pointer.latest_pos()).and_then(|at| v.cue_at(r, at))
             });
             found += hits.iter().flatten().count();
         }

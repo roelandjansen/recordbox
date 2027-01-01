@@ -15,7 +15,8 @@ use crate::c_label::Label;
 use crate::c_tip::Tips;
 use crate::theme::*;
 use crate::c_text::Texts;
-use egui::{pos2, vec2, Align2, Color32, FontId, Rect, Response, Sense, Stroke, Ui, Vec2};
+use egui::{pos2, vec2, Align2, Color32, FontId, Rect, Response, Sense, Stroke, Vec2};
+use crate::ui::Ui;
 pub use crate::prefs_font::{pref, pref_bold, Just};
 pub use crate::theme::{CARD_W, ROW_H, SEP};
 
@@ -507,7 +508,7 @@ impl Btn {
     }
 }
 
-impl egui::Widget for Btn {
+impl crate::ui::Widget for Btn {
     fn ui(self, ui: &mut Ui) -> Response {
         let en = ui.is_enabled();
         let role = crate::ui_feel::key_role(&self.text);
@@ -573,7 +574,7 @@ pub fn combo_plain(id: impl std::hash::Hash) -> crate::c_list::Field {
 /// A checkbox without a label (list rows).
 pub struct Check<'a>(pub &'a mut bool);
 
-impl egui::Widget for Check<'_> {
+impl crate::ui::Widget for Check<'_> {
     fn ui(self, ui: &mut Ui) -> Response {
         let (r, mut resp) = crate::c_react::space(ui, vec2(16.0, 16.0), Sense::click());
         if resp.clicked() {
@@ -661,7 +662,7 @@ mod slider_tests {
         let mut out = None;
         let raw = RawInput { screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(400.0, 100.0))), events, ..Default::default() };
         let _ = ctx.run(raw, |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+            crate::ui::panel(ctx, |ui| {
                 let hit = Rect::from_min_max(pos2(94.0, 30.0), pos2(206.0, 54.0));
                 let resp = crate::c_react::at(ui, hit, ui.id().with("f"), Sense::click_and_drag());
                 out = slider_pos(ui, &resp, hit).map(|p| ((p.x - 100.0) / 100.0).clamp(0.0, 1.0));

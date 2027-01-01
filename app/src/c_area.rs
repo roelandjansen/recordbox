@@ -5,7 +5,8 @@ use crate::wake::Again as _;
 use crate::input::Seen as _;
 use crate::keep::Keep as _;
 use crate::c_controls::{area, with_mesh, Area, Paint};
-use egui::{Color32, Context, Id, Pos2, Rangef, Rect, Sense, Shape, Ui, UiBuilder, UiKind, UiStackInfo, Vec2};
+use egui::{Color32, Context, Id, Pos2, Rangef, Rect, Sense, Shape, UiBuilder, UiKind, UiStackInfo, Vec2};
+use crate::ui::Ui;
 use std::ops::Range;
 
 #[cfg(test)]

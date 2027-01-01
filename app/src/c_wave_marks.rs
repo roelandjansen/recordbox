@@ -8,7 +8,8 @@ use crate::c_controls::{Area, Point};
 use crate::c_panel::{show_in, Pictures, RawPanel};
 use crate::pads::PadMode;
 use crate::ui_perf_layouts as lay;
-use egui::{self, pos2, Pos2, Rect, Ui};
+use egui::{self, pos2, Pos2, Rect};
+use crate::ui::Ui;
 
 #[cfg(test)]
 mod old;

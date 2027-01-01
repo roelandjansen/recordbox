@@ -10,7 +10,8 @@ use crate::c_tip::Tips;
 use crate::groove::{self, ROWS};
 use crate::theme::BG;
 use crate::ui_browser::dropdown;
-use egui::{self, pos2, Rect, Response, Ui};
+use egui::{self, pos2, Rect, Response};
+use crate::ui::Ui;
 
 #[cfg(test)]
 mod old;

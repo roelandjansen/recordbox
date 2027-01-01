@@ -12,7 +12,8 @@ use crate::c_loops::{Loops, RawLoops};
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::theme::WHITE;
 use crate::ui_player2::grid_repeat;
-use egui::{self, pos2, vec2, FontId, Rect, Ui};
+use egui::{self, pos2, vec2, FontId, Rect};
+use crate::ui::Ui;
 
 // The controls.
 const GRID_LEFT: u32 = 1;
@@ -337,7 +338,7 @@ mod tests {
                         };
                         let mut done = (0, 0);
                         let out = both[i].run(input, |ctx| {
-                            egui::CentralPanel::default().frame(egui::Frame::NONE).show(ctx, |ui| {
+                            crate::ui::bare_panel(ctx, |ui| {
                                 done = if i == 0 {
                                     let clicked = old(&now, ui, r);
                                     let held = |id: &str| ui.ctx().read_response(ui.id().with(id)).is_some_and(|r| r.is_pointer_button_down_on());

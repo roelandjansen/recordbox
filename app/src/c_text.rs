@@ -492,7 +492,7 @@ mod tests {
             screen
         }
 
-        fn draw(&mut self, scale: f32, f: &dyn Fn(&egui::Ui) -> Rect) -> Drawn {
+        fn draw(&mut self, scale: f32, f: &dyn Fn(&crate::ui::Ui) -> Rect) -> Drawn {
             let input = egui::RawInput {
                 screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(2000.0, 6000.0))),
                 viewports: std::iter::once((egui::ViewportId::ROOT, egui::ViewportInfo { native_pixels_per_point: Some(scale), ..Default::default() })).collect(),
@@ -500,7 +500,7 @@ mod tests {
             };
             let mut place = Rect::NOTHING;
             let out = self.ctx.run(input, |c| {
-                egui::Area::new("a".into()).fixed_pos(Pos2::ZERO).fade_in(false).show(c, |ui| place = f(ui));
+                egui::Area::new("a".into()).fixed_pos(Pos2::ZERO).fade_in(false).show(c, |ui| crate::ui::Ui::within(ui, |ui| place = f(ui)));
             });
             let egui_s = out.textures_delta.set.into_iter().map(|(id, d)| {
                 let image = match d.image {

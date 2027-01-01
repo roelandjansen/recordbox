@@ -28,7 +28,8 @@ use crate::c_menu::Items;
 use crate::app::*;
 use crate::fx::{Kind, PadSet, SlotParams};
 use crate::theme::*;
-use egui::{Rect, Ui};
+use egui::{Rect};
+use crate::ui::Ui;
 use serde::{Deserialize, Serialize};
 
 /// `PlayerExt::pad_mode` value of PAD FX (100 + rekordbox's PadMode 1).

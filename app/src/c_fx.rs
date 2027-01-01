@@ -19,7 +19,8 @@ use crate::theme::*;
 use crate::ui_browser::dropdown;
 use crate::ui_feel as feel;
 use crate::ui_fx::{release, FxUi, Snap};
-use egui::{self, pos2, Rect, Ui};
+use egui::{self, pos2, Rect};
+use crate::ui::Ui;
 
 #[cfg(test)]
 mod old;

@@ -4,11 +4,10 @@
 //! before it when one is installed (see desktop.rs). What neither has is taken from the next font in the list.
 
 use egui::FontFamily::{self, Name, Proportional};
-use std::borrow::Cow;
 use std::sync::Arc;
 
 pub struct Font {
-    pub bytes: Cow<'static, [u8]>,
+    pub bytes: &'static [u8],
     /// In a file with more than one.
     pub index: u32,
     /// How large its letters are drawn.
@@ -21,14 +20,21 @@ pub struct Font {
 pub type Families = Vec<(FontFamily, Vec<Arc<Font>>)>;
 
 fn file(bytes: &'static [u8], scale: f32, skip: [u32; 2]) -> Arc<Font> {
-    Arc::new(Font { bytes: Cow::Borrowed(bytes), index: 0, scale, skip })
+    Arc::new(Font { bytes, index: 0, scale, skip })
 }
 
 fn installed(f: crate::desktop::Face) -> Arc<Font> {
-    Arc::new(Font { bytes: Cow::Owned(f.bytes), index: f.index, scale: 1.0, skip: [0; 2] })
+    // (They are read once, and stay until the program ends.)
+    Arc::new(Font { bytes: Box::leak(f.bytes.into_boxed_slice()), index: f.index, scale: 1.0, skip: [0; 2] })
 }
 
+/// Reads them the first time.
 pub fn load() -> Families {
+    static ALL: std::sync::OnceLock<Families> = std::sync::OnceLock::new();
+    ALL.get_or_init(read).clone()
+}
+
+fn read() -> Families {
     let inter = file(include_bytes!("../assets/fonts/Inter-Regular.ttf"), 1.0, [0; 2]);
     let inter_bold = file(include_bytes!("../assets/fonts/Inter-Bold.ttf"), 1.0, [0; 2]);
     let mut others = vec![
@@ -60,7 +66,7 @@ pub fn for_egui(families: &Families) -> egui::FontDefinitions {
         // (egui does not leave out the letters of `skip`.)
         let names = fonts.iter().map(|f| format!("{:p}", Arc::as_ptr(f)));
         for (name, f) in names.clone().zip(fonts) {
-            let mut data = egui::FontData { font: f.bytes.clone(), index: f.index, tweak: Default::default() };
+            let mut data = egui::FontData { font: f.bytes.into(), index: f.index, tweak: Default::default() };
             data.tweak.scale = f.scale;
             all.font_data.insert(name, Arc::new(data));
         }

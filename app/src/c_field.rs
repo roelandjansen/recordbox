@@ -9,7 +9,8 @@ use crate::c_button::Button;
 use crate::c_controls::{self, with_mesh, Area, Face, Faces, Paint, Point};
 use crate::c_react;
 use crate::c_text::{self, Line, RawField, Texts};
-use egui::{self, pos2, response::Flags, vec2, Align, Align2, Color32, Context, CursorIcon, Event, EventFilter, FontId, FontSelection, Id, ImeEvent, Key, Margin, Modifiers, Rect, Response, Sense, Ui, Vec2, ViewportId};
+use egui::{self, pos2, response::Flags, vec2, Align, Align2, Color32, Context, CursorIcon, Event, EventFilter, FontId, FontSelection, Id, ImeEvent, Key, Margin, Modifiers, Rect, Response, Sense, Vec2, ViewportId};
+use crate::ui::Ui;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
@@ -493,7 +494,7 @@ fn draw_cursor(ui: &Ui, p: &egui::Painter, r: Rect, since: f32) {
     }
 }
 
-impl egui::Widget for TextField<'_> {
+impl crate::ui::Widget for TextField<'_> {
     fn ui(self, ui: &mut Ui) -> Response {
         self.show(ui)
     }
@@ -532,7 +533,7 @@ impl<'a, N: egui::emath::Numeric> NumberField<'a, N> {
     }
 }
 
-impl<N: egui::emath::Numeric> egui::Widget for NumberField<'_, N> {
+impl<N: egui::emath::Numeric> crate::ui::Widget for NumberField<'_, N> {
     fn ui(self, ui: &mut Ui) -> Response {
         let pixel = 1.0 / ui.ctx().pixels_per_point() as f64;
         let mut n = unsafe {
@@ -631,6 +632,7 @@ impl<N: egui::emath::Numeric> egui::Widget for NumberField<'_, N> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ui::Old;
     use egui::{epaint, PointerButton, Pos2};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
@@ -683,7 +685,7 @@ mod tests {
                 let hint = egui::text::LayoutJob::simple_singleline("hint".into(), font.clone(), ui.visuals().override_text_color.unwrap_or(ui.visuals().weak_text_color()));
                 let f = egui::TextEdit::singleline(text).font(font).margin(t.margin).frame(t.frame).horizontal_align(t.across).vertical_align(t.down).interactive(t.interactive).hint_text(hint).desired_width(60.0);
                 let f = if t.limit > 0 { f.char_limit(t.limit) } else { f };
-                if t.put { ui.put(t.room, f) } else { ui.allocate_new_ui(egui::UiBuilder::new().max_rect(t.room), |ui| ui.add(f)).inner }
+                if t.put { ui.put(t.room, Old(f)) } else { ui.allocate_new_ui(egui::UiBuilder::new().max_rect(t.room), |ui| ui.add(Old(f))).inner }
             } else {
                 let f = TextField::new(text).font(font).margin(t.margin).frame(t.frame).horizontal_align(t.across).vertical_align(t.down).interactive(t.interactive).hint_text("hint").desired_width(60.0).char_limit(t.limit);
                 if t.put { ui.put(t.room, f) } else { ui.allocate_new_ui(egui::UiBuilder::new().max_rect(t.room), |ui| ui.add(f)).inner }
@@ -700,9 +702,9 @@ mod tests {
             seen.push((round(r.rect), false, crate::focus::both(&r, !old).0, crate::focus::both(&r, !old).1));
         };
         if old {
-            number(530.0, 1, &mut |ui| ui.add(egui::DragValue::new(&mut v.whole).range(0..=999).suffix(" ★")));
-            number(590.0, 2, &mut |ui| ui.add(egui::DragValue::new(&mut v.two).range(0.0..=499.0).speed(0.25).fixed_decimals(2)));
-            number(645.0, 3, &mut |ui| ui.add(egui::DragValue::new(&mut v.any).range(1.0..=50.0).speed(0.5).suffix("%")));
+            number(530.0, 1, &mut |ui| ui.add(Old(egui::DragValue::new(&mut v.whole).range(0..=999).suffix(" ★"))));
+            number(590.0, 2, &mut |ui| ui.add(Old(egui::DragValue::new(&mut v.two).range(0.0..=499.0).speed(0.25).fixed_decimals(2))));
+            number(645.0, 3, &mut |ui| ui.add(Old(egui::DragValue::new(&mut v.any).range(1.0..=50.0).speed(0.5).suffix("%"))));
         } else {
             number(530.0, 1, &mut |ui| ui.add(NumberField::new(&mut v.whole, 0..=999).suffix(" ★")));
             number(590.0, 2, &mut |ui| ui.add(NumberField::new(&mut v.two, 0.0..=499.0).speed(0.25).decimals(2)));
@@ -762,8 +764,8 @@ mod tests {
             let [a, b] = [0, 1].map(|i| {
                 let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, SIZE)), time: Some(0.07 * step as f64), events: events.clone(), ..Default::default() };
                 let mut out = both[i].run(input, |ctx| {
-                    egui::CentralPanel::default().show(ctx, |ui| {
-                        let r = if i == 0 { ui.add(egui::TextEdit::singleline(&mut texts[i])) } else { ui.add(TextField::new(&mut texts[i])) };
+                    crate::ui::panel(ctx, |ui| {
+                        let r = if i == 0 { ui.add(Old(egui::TextEdit::singleline(&mut texts[i]))) } else { ui.add(TextField::new(&mut texts[i])) };
                         crate::focus::ask(&r.ctx, r.id);
                     });
                 });
@@ -789,16 +791,16 @@ mod tests {
                 let events = if step == hit || step == hit + 1 { vec![key(true), key(false)] } else { vec![] };
                 let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, SIZE)), time: Some(0.05 * step as f64), events, ..Default::default() };
                 let _ = ctx.run(input, |ctx| {
-                    egui::CentralPanel::default().show(ctx, |ui| {
+                    crate::ui::panel(ctx, |ui| {
                         let r = Rect::from_min_size(pos2(5.0, 5.0), vec2(120.0, 20.0));
-                        let r = if own { ui.put(r, TextField::new(&mut text)) } else { ui.put(r, egui::TextEdit::singleline(&mut text)) };
+                        let r = if own { ui.put(r, TextField::new(&mut text)) } else { ui.put(r, Old(egui::TextEdit::singleline(&mut text))) };
                         if step > 0 && !asked {
                             crate::focus::ask(&r.ctx, r.id);
                             asked = !own || !arrow_pressed(ctx);
                         }
                         has = crate::focus::both(&r, own).0;
                         assert!(!own || !crate::focus::both(&r, own).1, "{hit} {step}");
-                        let below = ui.put(Rect::from_min_size(pos2(5.0, 40.0), vec2(120.0, 20.0)), egui::Button::new("below"));
+                        let below = ui.put(Rect::from_min_size(pos2(5.0, 40.0), vec2(120.0, 20.0)), Old(egui::Button::new("below")));
                         crate::focus::wants(ctx, below.layer_id, below.id, below.rect);
                     });
                 });
@@ -894,7 +896,7 @@ mod tests {
                     let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, SIZE)), time: Some(time), events: events.clone(), modifiers, viewports, ..Default::default() };
                     let (mut seen, mut ids, mut focused) = (Vec::new(), Vec::new(), None);
                     let mut out = both[i].run(input, |ctx| {
-                        egui::CentralPanel::default().show(ctx, |ui| (seen, ids, focused) = show(ui, &all, &mut values[i], i == 0));
+                        crate::ui::panel(ctx, |ui| (seen, ids, focused) = show(ui, &all, &mut values[i], i == 0));
                     });
                     let copies: Vec<String> = out.platform_output.commands.iter().filter_map(|c| if let egui::OutputCommand::CopyText(t) = c { Some(t.clone()) } else { None }).collect();
                     let [drawn, hidden] = drawn(&both[i], &mut out);
@@ -966,7 +968,7 @@ mod tests {
         let mut show = |events: Vec<Event>, text: &mut String| {
             let input = egui::RawInput { events, ..Default::default() };
             let _ = ctx.run(input, |ctx| {
-                egui::CentralPanel::default().show(ctx, |ui| {
+                crate::ui::panel(ctx, |ui| {
                     let r = ui.add(TextField::new(text).id(Id::new("tempo")).select_all());
                     if crate::focus::both(&r, true) == (false, false) {
                         crate::focus::ask(&r.ctx, r.id);

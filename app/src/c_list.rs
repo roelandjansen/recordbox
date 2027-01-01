@@ -7,7 +7,8 @@ use crate::c_controls::{self, Area, Face, Faces, Point};
 use crate::c_react;
 use crate::c_text::{Item, Line, Texts};
 use crate::c_area::ScrollArea;
-use egui::{self, style::WidgetVisuals, vec2, AboveOrBelow, Align, Align2, Color32, Context, FontId, Id, Key, Layout, Order, Response, Sense, TextStyle, TextWrapMode, Ui, UiKind, Vec2};
+use egui::{self, style::WidgetVisuals, vec2, AboveOrBelow, Align, Align2, Color32, Context, FontId, Id, Key, Layout, Order, Response, Sense, TextStyle, TextWrapMode, UiKind, Vec2};
+use crate::ui::Ui;
 use std::cell::Cell;
 
 #[repr(C)]
@@ -129,10 +130,10 @@ pub fn show(ui: &Ui, id: Id, field: &Response, side: AboveOrBelow, closes: Close
 fn popup(ui: &Ui, id: Id, field: &Response, side: AboveOrBelow, add: impl FnOnce(&mut Ui)) -> (Option<Response>, egui::Rect) {
     #[cfg(test)]
     if crate::old_controls::POPUP.get() {
-        ui.memory_mut(|m| m.open_popup(id));
-        egui::popup::popup_above_or_below_widget(ui, id, field, side, egui::PopupCloseBehavior::IgnoreClicks, add);
-        ui.memory_mut(|m| m.close_popup());
-        return (ui.ctx().read_response(id.with("move")), ui.memory(|m| m.area_rect(id)).unwrap_or(egui::Rect::NOTHING));
+        ui.ctx().memory_mut(|m| m.open_popup(id));
+        egui::popup::popup_above_or_below_widget(ui.of_egui(), id, field, side, egui::PopupCloseBehavior::IgnoreClicks, |ui| Ui::within(ui, add));
+        ui.ctx().memory_mut(|m| m.close_popup());
+        return (ui.ctx().read_response(id.with("move")), ui.ctx().memory(|m| m.area_rect(id)).unwrap_or(egui::Rect::NOTHING));
     }
     let (at, corner) = match side {
         AboveOrBelow::Above => (field.rect.left_top(), Align2::LEFT_BOTTOM),
@@ -289,6 +290,7 @@ impl Field {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ui::Old;
     use crate::c_menu::Items;
     use egui::{pos2, Event, Modifiers, PointerButton, Pos2, Rect, RichText};
     use rand::rngs::StdRng;
@@ -320,11 +322,11 @@ mod tests {
 
     fn entries(ui: &mut Ui, c: &Choice, old: bool, closes: bool, seen: &mut Seen) {
         for (label, on, enabled) in &c.entries {
-            let resp = if old { ui.add_enabled(*enabled, egui::SelectableLabel::new(*on, label)) } else { ui.item_on_if(*enabled, *on, label) };
+            let resp = if old { ui.add_enabled(*enabled, Old(egui::SelectableLabel::new(*on, label))) } else { ui.item_on_if(*enabled, *on, label) };
             seen.push((label.clone(), resp.rect, resp.clicked()));
             if resp.clicked() && closes {
                 if old {
-                    ui.memory_mut(|m| m.close_popup());
+                    ui.ctx().memory_mut(|m| m.close_popup());
                 } else {
                     close(ui.ctx());
                 }
@@ -344,7 +346,7 @@ mod tests {
             if let Some(h) = c.height {
                 f = f.height(h);
             }
-            f.show_ui(ui, |ui| entries(ui, c, old, false, &mut inner)).response
+            ui.egui(|ui| f.show_ui(ui, |ui| Ui::within(ui, |ui| entries(ui, c, old, false, &mut inner)))).response
         } else {
             let mut f = Field::new(n).width(c.width).selected_text(&c.value);
             if c.bold {
@@ -362,7 +364,7 @@ mod tests {
     /// Fields on two rows, one low; two things that open a list on a click; two tabs.
     fn picture(ctx: &Context, all: &[Choice], old: bool, shown: bool) -> Seen {
         let mut seen = Vec::new();
-        egui::CentralPanel::default().show(ctx, |ui| {
+        crate::ui::panel(ctx, |ui| {
             for (row, y) in [10.0, 270.0].into_iter().enumerate() {
                 let r = Rect::from_min_size(pos2(10.0, y), vec2(500.0, 30.0));
                 let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(r).layout(egui::Layout::left_to_right(egui::Align::Center)));
@@ -374,7 +376,7 @@ mod tests {
                         field(&mut ui, row * 2 + n, &all[row * 2 + n], old, &mut seen);
                     }
                 }
-                let after = ui.label("after");
+                let after = ui.add(Old(egui::Label::new("after")));
                 seen.push(("after".into(), after.rect, false));
             }
             for n in 4..6 {
@@ -388,10 +390,10 @@ mod tests {
                 };
                 if old {
                     if resp.clicked() {
-                        ui.memory_mut(|m| m.toggle_popup(id));
+                        ui.ctx().memory_mut(|m| m.toggle_popup(id));
                     }
                     let closes = if n == 4 { egui::PopupCloseBehavior::CloseOnClickOutside } else { egui::PopupCloseBehavior::CloseOnClick };
-                    egui::popup::popup_above_or_below_widget(ui, id, &resp, side, closes, add);
+                    ui.egui(|ui| egui::popup::popup_above_or_below_widget(ui, id, &resp, side, closes, |ui| Ui::within(ui, add)));
                 } else {
                     if resp.clicked() {
                         toggle(ui.ctx(), id);
@@ -491,7 +493,7 @@ mod tests {
                 let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, SIZE)), time: Some(time), events, ..Default::default() };
                 let _ = ctx.run(input, |ctx| {
                     seen.clear();
-                    egui::CentralPanel::default().show(ctx, |ui| {
+                    crate::ui::panel(ctx, |ui| {
                         let gear = ui.interact(Rect::from_min_size(pos2(20.0, 20.0), vec2(300.0, 20.0)), Id::new("gear"), Sense::click());
                         if gear.clicked() {
                             toggle(ui.ctx(), Id::new("panel"));
@@ -561,7 +563,7 @@ mod tests {
                 let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, SIZE)), time: Some(time), events, ..Default::default() };
                 let _ = ctx.run(input, |ctx| {
                     items.clear();
-                    egui::CentralPanel::default().show(ctx, |ui| {
+                    crate::ui::panel(ctx, |ui| {
                         let thing = crate::c_react::at(ui, Rect::from_min_size(pos2(40.0, 200.0), vec2(90.0, 24.0)), Id::new("thing"), Sense::click());
                         if thing.clicked() {
                             toggle(ui.ctx(), Id::new("list"));

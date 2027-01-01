@@ -22,7 +22,8 @@ use crate::browser_ext::*;
 use crate::model::*;
 use crate::theme::*;
 use crate::ui_browser::{dropdown, tree_row, TreeIcon};
-use egui::{pos2, vec2, Align2, Rect, Sense, Ui};
+use egui::{pos2, vec2, Align2, Rect, Sense};
+use crate::ui::Ui;
 use std::collections::HashSet;
 
 // ------------------------------------------------------------------------------ right-hand windows
