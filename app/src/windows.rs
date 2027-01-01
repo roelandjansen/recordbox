@@ -270,7 +270,7 @@ impl Shared {
         self.freed.extend(news.gone);
     }
 
-    fn draw(&mut self, ctx: &egui::Context, i: usize, shapes: &[epaint::ClippedShape], scale: f32) {
+    fn draw(&mut self, ctx: &egui::Context, i: usize, scale: f32) {
         let w = &mut self.windows[i];
         let info = info(w.win);
         // SAFETY: the window is open, and the lengths are those of the lists.
@@ -278,9 +278,11 @@ impl Shared {
             if !win_draw_begin(w.win) {
                 return;
             }
-            for s in shapes {
-                draw_shape(w.win, &pixels(s.clip_rect, scale), &s.shape, scale);
-            }
+            // Everything that shows is triangles already, made by the C library.
+            crate::painter::show(ctx, w.viewport, |s| {
+                let clip = pixels(crate::c_panel::rect(s.clip), scale);
+                win_draw_mesh(w.win, &clip, s.picture, s.vertices, s.vertex_count, s.indices, s.index_count, scale);
+            });
             for user_data in std::mem::take(&mut w.shots) {
                 let mut image = egui::ColorImage::new([info.w as usize, info.h as usize], egui::Color32::BLACK);
                 if win_draw_read(w.win, image.pixels.as_mut_ptr().cast(), info.w, info.h) {
@@ -415,14 +417,6 @@ fn error() -> String {
     unsafe { CStr::from_ptr(win_error()).to_string_lossy().into_owned() }
 }
 
-/// 0 is for shapes without a picture.
-fn number(id: egui::TextureId) -> u64 {
-    match id {
-        egui::TextureId::Managed(_) => 0,
-        egui::TextureId::User(n) => n,
-    }
-}
-
 /// A part of the window in whole pixels.
 fn pixels(r: egui::Rect, scale: f32) -> Area {
     let at = |v: f32| (v * scale).round().clamp(-1.0e6, 1.0e6) as i32;
@@ -478,26 +472,6 @@ fn place_name(id: ViewportId) -> &'static str {
     }
 }
 
-// ------------------------------------------------------------------ shapes
-
-/// Everything that shows is triangles already, made by the C library. What egui adds itself has no colour.
-///
-/// # Safety
-/// The window is open, and being drawn.
-unsafe fn draw_shape(w: *mut Win, clip: &Area, shape: &epaint::Shape, scale: f32) {
-    match shape {
-        epaint::Shape::Mesh(m) => {
-            win_draw_mesh(w, clip, number(m.texture_id), m.vertices.as_ptr(), m.vertices.len(), m.indices.as_ptr(), m.indices.len(), scale);
-        }
-        epaint::Shape::Vec(all) => all.iter().for_each(|s| draw_shape(w, clip, s, scale)),
-        s if s.visual_bounding_rect().is_positive() => {
-            static TOLD: std::sync::Once = std::sync::Once::new();
-            TOLD.call_once(|| eprintln!("recordbox: a shape that is not drawn: {s:?}"));
-        }
-        _ => {}
-    }
-}
-
 // ------------------------------------------------------------------ one picture
 
 /// Works out and draws window `i`. `ui` runs without the shared state being held, as it may show more windows.
@@ -510,7 +484,7 @@ fn picture(shared: &RefCell<Shared>, ctx: &egui::Context, i: usize, raw: egui::R
     let i = s.index(viewport).unwrap_or(i);
     s.output(ctx, i);
     s.pictures(crate::pictures::news(ctx));
-    s.draw(ctx, i, &out.shapes, out.pixels_per_point);
+    s.draw(ctx, i, out.pixels_per_point);
     out.viewport_output
 }
 

@@ -5,7 +5,7 @@ use crate::wake::Again as _;
 use crate::input::Seen as _;
 use crate::keep::Keep as _;
 use crate::c_controls::{area, with_mesh, Area, Paint};
-use egui::{Color32, Context, Id, Pos2, Rangef, Rect, Sense, Shape, UiBuilder, UiKind, UiStackInfo, Vec2};
+use egui::{Color32, Context, Id, Pos2, Rangef, Rect, Sense, UiBuilder, UiKind, UiStackInfo, Vec2};
 use crate::ui::Ui;
 use std::ops::Range;
 
@@ -380,6 +380,6 @@ impl ScrollArea {
         let handle_color = if ui.spacing().scroll.foreground_color { v.fg_stroke.color } else { v.bg_fill };
         let c = unsafe { area_bar_shown(look, Colors { ground: ui.visuals().extreme_bg_color, handle: handle_color }, used, under, near) };
         let mesh = with_mesh(ctx.pixels_per_point(), |p| unsafe { area_bar_draw(&p, area(r), area(handle), v.corner_radius.ne.into(), c.ground, c.handle) }).0;
-        ui.painter().add(Shape::mesh(mesh));
+        ui.painter().mesh(mesh);
     }
 }

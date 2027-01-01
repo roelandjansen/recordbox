@@ -1,7 +1,8 @@
 //! Loose shapes and the small signs of the browser, drawn by the C library (c/ui/paint.h, c/ui/signs.h).
 
 use crate::c_controls::{area, with_mesh, Area, Paint, Point};
-use egui::{Color32, Painter, Pos2, Rect, Shape, TextureId, Vec2};
+use egui::{Color32, Pos2, Rect, TextureId};
+use crate::painter::Painter;
 use crate::ui::Ui;
 
 extern "C" {
@@ -39,7 +40,7 @@ fn point(p: Pos2) -> Point {
 fn add(p: &Painter, draw: impl FnOnce(&Paint)) {
     let mesh = with_mesh(p.ctx().pixels_per_point(), |paint| draw(&paint)).0;
     if !mesh.is_empty() {
-        p.add(Shape::mesh(mesh));
+        p.mesh(mesh);
     }
 }
 
@@ -71,7 +72,7 @@ impl Draw for Painter {
     fn picture(&self, id: TextureId, r: Rect, tint: Color32) {
         let mut mesh = with_mesh(self.ctx().pixels_per_point(), |p| unsafe { paint_picture(&p, area(r), tint) }).0;
         mesh.texture_id = id;
-        self.add(Shape::mesh(mesh));
+        self.mesh(mesh);
     }
 }
 
@@ -82,10 +83,10 @@ pub fn ground(ui: &Ui, color: Color32) {
 
 /// A ground as large as what `show` puts on it.
 pub fn on_ground(ui: &mut Ui, color: Color32, show: impl FnOnce(&mut Ui)) {
-    let ground = ui.painter().add(Shape::Noop);
+    let ground = ui.painter().place();
     let r = ui.scope(show).response.rect;
     let mesh = with_mesh(ui.ctx().pixels_per_point(), |p| unsafe { paint_rect(&p, area(r), 0.0, color) }).0;
-    ui.painter().set(ground, Shape::mesh(mesh));
+    ui.painter().mesh_at(ground, mesh);
 }
 
 pub fn fold(p: &Painter, r: Rect, color: Color32) {
@@ -142,10 +143,11 @@ pub fn played(p: &Painter, r: Rect, x: f32, line: Color32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use egui::Shape;
     use crate::c_deck_side::tests::compare;
     use crate::theme::*;
     use crate::{icons, icons_src as src};
-    use egui::{pos2, vec2, StrokeKind, Stroke};
+    use egui::{pos2, vec2, StrokeKind, Stroke, Vec2};
     use crate::ui::Ui;
     use rand::Rng;
 

@@ -246,7 +246,7 @@ pub(crate) fn show_in<R>(ui: &Ui, id: Id, place: Rect, pictures: &Pictures, draw
     for (m, inside) in meshes {
         let p = ui.painter();
         let clip = inside.map_or(p.clip_rect(), |r| r.intersect(p.clip_rect()));
-        p.with_clip_rect(clip).add(egui::Shape::mesh(m));
+        p.with_clip_rect(clip).mesh(m);
     }
     let controls = Controls(h.controls);
     for (id, text) in h.tips {

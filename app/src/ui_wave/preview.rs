@@ -7,7 +7,8 @@ use crate::pictures::Picture;
 use crate::db::Db;
 use crate::model::{WaveOverview, Waveform};
 use crate::theme::*;
-use egui::{self, Color32, ColorImage, Painter, Rect};
+use egui::{self, Color32, ColorImage, Rect};
+use crate::painter::Painter;
 use std::sync::Arc;
 
 const CACHE_LIMIT: usize = 160;
@@ -101,7 +102,7 @@ pub(crate) fn draw(p: &Painter, rect: Rect, db: &Db, id: i64, data: &Arc<[u8]>, 
         }
         Image::Legacy(mut mesh) if !mesh.is_empty() => {
             mesh.translate(rect.left_bottom().to_vec2());
-            p.add(egui::Shape::mesh(mesh));
+            p.mesh(mesh);
         }
         _ => {}
     }

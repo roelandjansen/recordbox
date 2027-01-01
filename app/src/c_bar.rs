@@ -18,7 +18,7 @@ extern "C" {
 
 fn draw(ui: &Ui, f: impl FnOnce(*const Paint)) {
     let mesh = with_mesh(ui.ctx().pixels_per_point(), |p| f(&p)).0;
-    ui.painter().add(egui::Shape::mesh(mesh));
+    ui.painter().mesh(mesh);
 }
 
 /// How far something is, from 0 to 1, with a text on it.

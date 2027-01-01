@@ -147,7 +147,11 @@ impl Text {
             let p = text_picture(self.raw);
             (std::slice::from_raw_parts(p.pixels, PICTURE * PICTURE), p)
         };
-        let image = |x: usize, y: usize, w: usize, h: usize| egui::ColorImage { size: [w, h], pixels: (y..y + h).flat_map(|r| &p[r * PICTURE + x..][..w]).copied().collect() };
+        let image = |x: usize, y: usize, w: usize, h: usize| {
+            let mut pixels = Vec::with_capacity(w * h);
+            (y..y + h).for_each(|r| pixels.extend_from_slice(&p[r * PICTURE + x..][..w]));
+            egui::ColorImage { size: [w, h], pixels }
+        };
         match &mut self.texture {
             None => self.texture = Some(crate::pictures::Picture::new(ctx, image(0, 0, PICTURE, PICTURE), true)),
             Some(t) if all.width > 0 => {
@@ -177,7 +181,7 @@ fn with<R>(ctx: &egui::Context, f: impl FnOnce(&mut Text) -> R) -> R {
     f(&mut t)
 }
 
-fn paint<R>(p: &egui::Painter, f: impl FnOnce(&Text, *const Paint) -> R) -> R {
+fn paint<R>(p: &crate::painter::Painter, f: impl FnOnce(&Text, *const Paint) -> R) -> R {
     let (mesh, r) = with(p.ctx(), |t| {
         let (mut mesh, r) = with_mesh(p.ctx().pixels_per_point(), |paint| f(t, &paint));
         if !mesh.is_empty() {
@@ -186,7 +190,7 @@ fn paint<R>(p: &egui::Painter, f: impl FnOnce(&Text, *const Paint) -> R) -> R {
         (mesh, r)
     });
     if !mesh.is_empty() {
-        p.add(egui::Shape::mesh(mesh));
+        p.mesh(mesh);
     }
     r
 }
@@ -199,7 +203,7 @@ pub(crate) fn measure_with<R>(ctx: &egui::Context, family: &FontFamily, f: impl 
 }
 
 /// The same for what it draws, with the mesh, which shows the letters.
-pub(crate) fn draw_with<R>(p: &egui::Painter, family: &FontFamily, f: impl FnOnce(*mut RawText, *const Paint, i32) -> R) -> R {
+pub(crate) fn draw_with<R>(p: &crate::painter::Painter, family: &FontFamily, f: impl FnOnce(*mut RawText, *const Paint, i32) -> R) -> R {
     paint(p, |t, paint| f(t.raw, paint, t.family(family)))
 }
 
@@ -291,7 +295,7 @@ impl Line {
     }
 
     /// With its left top at `at`.
-    pub fn draw(&self, p: &egui::Painter, at: Pos2) {
+    pub fn draw(&self, p: &crate::painter::Painter, at: Pos2) {
         // (Letters can be a little outside their line.)
         if !p.clip_rect().intersects(Rect::from_min_size(at, self.size).expand(self.font.size)) {
             return;
@@ -311,7 +315,7 @@ pub trait Texts {
     fn put(&self, pos: Pos2, line: &Line);
 }
 
-impl Texts for egui::Painter {
+impl Texts for crate::painter::Painter {
     fn put(&self, pos: Pos2, line: &Line) {
         line.draw(self, pos);
     }
@@ -349,7 +353,7 @@ pub(crate) fn line_height(ctx: &egui::Context, font: &FontId) -> f32 {
     with(ctx, |t| unsafe { text_line_height(t.raw, ctx.pixels_per_point(), &l.style(t)) })
 }
 
-pub(crate) fn draw_field(p: &egui::Painter, f: *const RawField, font: &FontId, color: Color32, at: Pos2) {
+pub(crate) fn draw_field(p: &crate::painter::Painter, f: *const RawField, font: &FontId, color: Color32, at: Pos2) {
     let l = Line { text: String::new(), font: font.clone(), color, spacing: 0.0, wrap: 0.0, align: 0.0, raised: 0.0, size: Vec2::ZERO };
     paint(p, |t, paint| unsafe { field_draw(f, t.raw, paint, &l.style(t), Point { x: at.x, y: at.y }) });
 }
@@ -364,7 +368,7 @@ pub fn size(ctx: &egui::Context, s: &str, h: f32, bold: bool) -> Vec2 {
 }
 
 /// With its left top at `at`.
-pub fn draw_at(p: &egui::Painter, at: Pos2, s: &str, h: f32, bold: bool, color: Color32) {
+pub fn draw_at(p: &crate::painter::Painter, at: Pos2, s: &str, h: f32, bold: bool, color: Color32) {
     if crate::contrast::wanted() {
         crate::contrast::note(p, Rect::from_min_size(at, size(p.ctx(), s, h, bold)), color, s);
     }
@@ -372,7 +376,7 @@ pub fn draw_at(p: &egui::Painter, at: Pos2, s: &str, h: f32, bold: bool, color: 
 }
 
 /// In the box `r`; returns where the text is.
-pub fn draw(p: &egui::Painter, r: Rect, s: &str, h: f32, bold: bool, color: Color32, just: crate::prefs_font::Just) -> Rect {
+pub fn draw(p: &crate::painter::Painter, r: Rect, s: &str, h: f32, bold: bool, color: Color32, just: crate::prefs_font::Just) -> Rect {
     use crate::prefs_font::Just;
     let place = match just {
         Just::TopLeft => 0,
@@ -448,17 +452,17 @@ impl Item {
         egui::vec2(s.x, s.y)
     }
 
-    pub fn draw(&self, p: &egui::Painter, r: Rect, room: f32, hovered: f32, pressed: f32) {
+    pub fn draw(&self, p: &crate::painter::Painter, r: Rect, room: f32, hovered: f32, pressed: f32) {
         let light = crate::theme::is_light();
         let face = with(p.ctx(), |t| with_mesh(p.ctx().pixels_per_point(), |paint| unsafe { menu_item_face(&paint, &self.raw(t), area(r), hovered, pressed, light) }).0);
         if !face.is_empty() {
-            p.add(egui::Shape::mesh(face));
+            p.mesh(face);
         }
         self.text(p, r, room);
     }
 
     /// The texts only.
-    pub fn text(&self, p: &egui::Painter, r: Rect, room: f32) {
+    pub fn text(&self, p: &crate::painter::Painter, r: Rect, room: f32) {
         let light = crate::theme::is_light();
         let a = paint(p, |t, paint| unsafe { menu_item_text(t.raw, paint, &self.raw(t), area(r), room, light) });
         let color = if self.color == Color32::TRANSPARENT { crate::theme::TEXT.c() } else { self.color };

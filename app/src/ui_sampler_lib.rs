@@ -232,7 +232,7 @@ pub fn drag_frame(app: &mut App, ctx: &egui::Context) {
         return;
     }
     if let Some(pp) = ctx.mouse() {
-        let lp = ctx.layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("smplib_drag")));
+        let lp = crate::painter::Painter::on(ctx, egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("smplib_drag")));
         let name = if rows.len() == 1 { rows[0].name.clone() } else { format!("{} samples", rows.len()) };
         let r = Rect::from_min_size(pp + vec2(12.0, 6.0), vec2(8.0 + name.chars().count().min(40) as f32 * 6.5, 18.0));
         lp.fill(r, 3.0, gy(0x2A2A2A));

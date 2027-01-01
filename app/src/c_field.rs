@@ -307,7 +307,7 @@ impl<'a> TextField<'a> {
 
     fn show(self, ui: &mut Ui) -> Response {
         let ctx = ui.ctx().clone();
-        let background = ui.painter().add(egui::Shape::Noop);
+        let background = ui.painter().place();
         let font = self.font.unwrap_or_else(|| FontSelection::default().resolve(ui.style()));
         let v = ui.visuals();
         let color = self.color.or(v.override_text_color).unwrap_or_else(|| v.widgets.inactive.text_color());
@@ -425,7 +425,7 @@ impl<'a> TextField<'a> {
                 let selection = Area { x0: view.from + x, y0: y, x1: view.to + x, y1: y + size.y };
                 if look.open && view.to > view.from {
                     let fill = ui.visuals().selection.bg_fill;
-                    painter.add(egui::Shape::mesh(with_mesh(ctx.pixels_per_point(), |p| unsafe { paint_gradient(&p, selection, fill, fill) }).0));
+                    painter.mesh(with_mesh(ctx.pixels_per_point(), |p| unsafe { paint_gradient(&p, selection, fill, fill) }).0);
                 }
                 crate::contrast::note(&painter, Rect::from_min_size(pos2(view.at.x, view.at.y), size), color, self.text);
                 c_text::draw_field(&painter, f, &font, color, pos2(view.at.x, view.at.y));
@@ -465,7 +465,7 @@ impl<'a> TextField<'a> {
                 let w = ui.style().interact(&resp);
                 let line = if open { v.selection.stroke } else { w.bg_stroke };
                 let f = Face { there: true, fill: v.extreme_bg_color, edge: line.color, edge_width: line.width, radius: w.corner_radius.nw as f32, grow: w.expansion };
-                ui.painter().set(background, egui::Shape::mesh(c_controls::face_mesh(ctx.pixels_per_point(), outer, &Faces { rest: f, over: f, down: f, hovered: 0.0, pressed: 0.0 })));
+                ui.painter().mesh_at(background, c_controls::face_mesh(ctx.pixels_per_point(), outer, &Faces { rest: f, over: f, down: f, hovered: 0.0, pressed: 0.0 }));
             }
         }
         resp.rect = rect;
@@ -480,14 +480,14 @@ pub fn arrow_pressed(ctx: &Context) -> bool {
 }
 
 /// The blinking line; `since`: seconds since it moved.
-fn draw_cursor(ui: &Ui, p: &egui::Painter, r: Rect, since: f32) {
+fn draw_cursor(ui: &Ui, p: &crate::painter::Painter, r: Rect, since: f32) {
     let look = &ui.visuals().text_cursor;
     let cycle = look.on_duration + look.off_duration;
     let at = since.max(0.0) % cycle;
     if !look.blink || at < look.on_duration {
         let x = r.center().x;
         let (a, b) = (Point { x, y: r.min.y }, Point { x, y: r.max.y });
-        p.add(egui::Shape::mesh(with_mesh(p.ctx().pixels_per_point(), |paint| unsafe { paint_straight(&paint, a, b, look.stroke.width, look.stroke.color) }).0));
+        p.mesh(with_mesh(p.ctx().pixels_per_point(), |paint| unsafe { paint_straight(&paint, a, b, look.stroke.width, look.stroke.color) }).0);
     }
     if look.blink {
         ui.ctx().again_after_secs(if at < look.on_duration { look.on_duration - at } else { cycle - at });

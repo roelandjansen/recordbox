@@ -51,7 +51,7 @@ fn marker_icon(p: &Painter, r: Rect, out: bool, on: bool, deck: usize) {
     p.rect_filled(Rect::from_min_max(pos2(x0, y1 - 1.0), pos2(x1, y1)), 0.0, fg);
     if on {
         let lx = if out { 14.5 } else { 8.5 };
-        p.write(o + vec2(lx, 11.5), Align2::CENTER_CENTER, ((b'A' + deck as u8) as char).to_string(), caps(8.0), fg);
+        crate::painter::Painter::of(p).write(o + vec2(lx, 11.5), Align2::CENTER_CENTER, ((b'A' + deck as u8) as char).to_string(), caps(8.0), fg);
     }
 }
 

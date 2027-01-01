@@ -8,7 +8,7 @@ use crate::c_layers::Layer;
 use crate::keep::Keep as _;
 use crate::c_controls::{area, with_mesh, Area, Paint, Point};
 use crate::c_panel::{rect, show_in, Pictures, RawPanel};
-use egui::{self, pos2, vec2, Align2, Color32, Context, CursorIcon, Id, Order, Pos2, Rect, Sense, Shape, UiBuilder, UiKind, Vec2};
+use egui::{self, pos2, vec2, Align2, Color32, Context, CursorIcon, Id, Order, Pos2, Rect, Sense, UiBuilder, UiKind, Vec2};
 use crate::ui::Ui;
 
 #[repr(C)]
@@ -230,7 +230,7 @@ impl<'a> Dialog<'a> {
                     ctx.cursor(cursor);
                 }
             }
-            let ground = ui.painter().add(Shape::Noop);
+            let ground = ui.painter().place();
             let nowhere = Rect::from_min_size(at, Vec2::ZERO);
             let bar = show_in(ui, id.with("bar"), nowhere, &Pictures::default(), |p, _| unsafe { dialog_least(p, &raw) }).0;
             let most = unsafe { dialog_room(&raw, screen) };
@@ -247,7 +247,7 @@ impl<'a> Dialog<'a> {
 
             let r = around(at, state.contents.max(vec2(bar.min(state.room.x), 0.0)));
             let light = crate::theme::is_light();
-            ui.painter().set(ground, Shape::mesh(with_mesh(ctx.pixels_per_point(), |p| unsafe { dialog_back_show(&p, area(r), &raw, light) }).0));
+            ui.painter().mesh_at(ground, with_mesh(ctx.pixels_per_point(), |p| unsafe { dialog_back_show(&p, area(r), &raw, light) }).0);
             ui.advance_cursor_after_rect(r);
             closed = show_in(ui, id.with("bar"), r, &Pictures::default(), |p, r| unsafe { dialog_show(p, r, &raw, over, lit) }).0;
             done
@@ -282,14 +282,14 @@ pub(crate) fn sheet<R>(ui: &mut Ui, style: &egui::Style, add: impl FnOnce(&mut U
     let v = &style.visuals;
     let (fill, light, radius) = (v.window_fill, !v.dark_mode, v.menu_corner_radius.nw as f32);
     let margin = sheet_margin(ui);
-    let ground = ui.painter().add(Shape::Noop);
+    let ground = ui.painter().place();
     let room = ui.available_rect_before_wrap();
     let inside = Rect::from_min_max(room.min + Vec2::splat(margin), room.max - Vec2::splat(margin));
     let mut contents = ui.new_child(UiBuilder::new().max_rect(Rect::from_min_max(inside.min, inside.max.max(inside.min))));
     let done = add(&mut contents);
     let r = contents.min_rect().expand(margin);
     let mesh = with_mesh(ui.ctx().pixels_per_point(), |p| unsafe { sheet_show(&p, area(r), 0, radius, fill, light) }).0;
-    ui.painter().set(ground, Shape::mesh(mesh));
+    ui.painter().mesh_at(ground, mesh);
     ui.advance_cursor_after_rect(r);
     done
 }

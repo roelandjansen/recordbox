@@ -4,7 +4,8 @@ use crate::c_controls::{area, with_mesh, Area, Paint, Point};
 use crate::c_panel::{rect, show_in, Controls, Pictures, RawPanel};
 use crate::prefs_rb as rb;
 use crate::theme::is_light;
-use egui::{vec2, Color32, Id, Painter, Pos2, Rect, Response, Shape, Vec2};
+use egui::{vec2, Color32, Id, Pos2, Rect, Response, Vec2};
+use crate::painter::Painter;
 use crate::ui::Ui;
 
 /// struct fx_text.
@@ -166,7 +167,7 @@ pub fn search_place(r: Rect) -> Rect {
 // ---------------------------------------------------------------- drawings
 
 fn draw(p: &Painter, at: Pos2, f: impl FnOnce(*const Paint, Point)) {
-    p.add(Shape::mesh(with_mesh(p.ctx().pixels_per_point(), |paint| f(&paint, Point { x: at.x, y: at.y })).0));
+    p.mesh(with_mesh(p.ctx().pixels_per_point(), |paint| f(&paint, Point { x: at.x, y: at.y })).0);
 }
 
 pub fn knob(p: &Painter, at: Pos2, value: f32, enabled: bool) {
@@ -292,6 +293,7 @@ pub fn silence(ui: &Ui, r: Rect, value: f32, levels: [f32; 2], peaks: [f32; 2]) 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use egui::Shape;
     use crate::c_deck_side::tests::compare;
     use crate::c_text::Texts;
     use crate::c_tip::Tips;

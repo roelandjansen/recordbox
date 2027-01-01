@@ -3,7 +3,8 @@
 use crate::c_controls::{area, with_mesh, Area, Paint, Point};
 use crate::c_panel::{rect, show_in, Controls, Pictures, RawPanel};
 use crate::theme::is_light;
-use egui::{Painter, Pos2, Rect, Shape, Vec2};
+use egui::{Pos2, Rect, Vec2};
+use crate::painter::Painter;
 use crate::ui::Ui;
 
 /// struct fx_text.
@@ -110,7 +111,7 @@ pub fn heads(ui: &Ui, r: Rect, columns: &[(&str, f32)]) {
 
 /// That a track is in a playlist.
 pub fn path(p: &Painter, at: Pos2) {
-    p.add(Shape::mesh(with_mesh(p.ctx().pixels_per_point(), |p| unsafe { duplicates_path(&p, Point { x: at.x, y: at.y }, is_light()) }).0));
+    p.mesh(with_mesh(p.ctx().pixels_per_point(), |p| unsafe { duplicates_path(&p, Point { x: at.x, y: at.y }, is_light()) }).0);
 }
 
 // ---------------------------------------------------------------- missing files

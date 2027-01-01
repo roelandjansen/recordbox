@@ -74,11 +74,11 @@ fn grid_icon(p: &Painter, r: Rect, icon: GridIcon, c: Color32) {
             p.line_segment([m(13.9 + dx, 12.4), m(18.1 + dx, 17.6)], xs);
             p.line_segment([m(18.1 + dx, 12.4), m(13.9 + dx, 17.6)], xs);
             if half {
-                p.write(m(23.0, 8.3), Align2::CENTER_CENTER, "1", caps(9.8 * k), c);
+                crate::painter::Painter::of(p).write(m(23.0, 8.3), Align2::CENTER_CENTER, "1", caps(9.8 * k), c);
                 p.rect_filled(Rect::from_min_max(m(20.0, 14.0), m(27.0, 15.0)), 0.0, c);
-                p.write(m(23.3, 20.8), Align2::CENTER_CENTER, "2", caps(11.2 * k), c);
+                crate::painter::Painter::of(p).write(m(23.3, 20.8), Align2::CENTER_CENTER, "2", caps(11.2 * k), c);
             } else {
-                p.write(m(24.1, 14.0), Align2::CENTER_CENTER, "2", caps(12.0 * k), c);
+                crate::painter::Painter::of(p).write(m(24.1, 14.0), Align2::CENTER_CENTER, "2", caps(12.0 * k), c);
             }
         }
         GridIcon::Center => {

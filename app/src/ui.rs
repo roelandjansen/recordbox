@@ -5,7 +5,8 @@
 
 use crate::c_controls::{area, Area, Point};
 use crate::c_panel::rect;
-use egui::{pos2, vec2, Align, Context, Direction, Id, LayerId, Layout, Painter, Pos2, Rect, Response, Sense, Style, TextWrapMode, UiBuilder, Vec2};
+use crate::painter::Painter;
+use egui::{pos2, vec2, Align, Context, Direction, Id, LayerId, Layout, Pos2, Rect, Response, Sense, Style, TextWrapMode, UiBuilder, Vec2};
 use std::hash::Hash;
 use std::sync::Arc;
 
@@ -229,7 +230,7 @@ impl Ui {
     pub fn disable(&mut self) {
         self.enabled = false;
         if self.is_visible() {
-            self.painter.set_fade_to_color(Some(self.style.visuals.fade_out_to_color()));
+            self.painter.pale(self.style.visuals.fade_out_to_color());
         }
     }
 
@@ -649,7 +650,7 @@ impl Ui {
             id: egui.id(),
             unique_id: egui.unique_id(),
             next_id: egui.unique_id().value().wrapping_add(1),
-            painter: egui.painter().clone(),
+            painter: Painter::of(egui.painter()),
             style: egui.style().clone(),
             layout,
             places: Places { way: way(&layout), used: area(used), room: area(room), next: area(next) },

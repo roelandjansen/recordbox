@@ -247,7 +247,7 @@ pub fn browser(app: &mut App, ui: &mut Ui) {
         let ptr = ui.mouse();
         if let Some(pp) = ptr {
             let label = if ids.len() == 1 { app.track(ids[0]).map(|t| t.display_title()).unwrap_or_default() } else { format!("{} tracks", ids.len()) };
-            let lp = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("dragl")));
+            let lp = crate::painter::Painter::on(ui.ctx(), egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("dragl")));
             if !crate::ui_feel::drag_label(ui, pp, &label) {
                 let rr = Rect::from_min_size(pp + vec2(12.0, 6.0), vec2(8.0 + label.len() as f32 * 6.5, 18.0));
                 // (A selected row keeps rekordbox's fixed blue and white text in Light: `ListViewer::findTextColour`.)

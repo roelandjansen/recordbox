@@ -251,7 +251,7 @@ fn drop_target(app: &mut App, ui: &mut Ui, r: Rect) {
 
 /// Draw the score's waveform over `r`: timeline beats `b0`.. at `ppb` points a beat, each
 /// column read from the song where the position score points.
-fn score_wave(p: &egui::Painter, r: Rect, s: &ScoreSet, w: &Waveform, mode: u8, b0: f64, ppb: f64, scale: f32, skip_muted: bool) {
+fn score_wave(p: &crate::painter::Painter, r: Rect, s: &ScoreSet, w: &Waveform, mode: u8, b0: f64, ppb: f64, scale: f32, skip_muted: bool) {
     let mut bars = kit::Bars::new();
     let (mid, half) = (r.center().y, r.height() / 2.0);
     let mut detail = crate::ui_wave::Detail::new(w, mode, None);

@@ -4,7 +4,7 @@
 //! (`checks/ui-compare/light-2026-11-28/tools/contrast.py`).
 
 
-/// Writes one line per text shape: layer, x0, y0, x1, y1 (points, clipped), colour #RRGGBBAA,
+/// Writes one line per text: layer, x0, y0, x1, y1 (points, clipped), colour #RRGGBBAA,
 /// text (tabs and line breaks replaced by spaces).
 pub fn dump(ctx: &egui::Context, path: &str) {
     let mut order: Vec<egui::LayerId> = vec![egui::LayerId::background()];
@@ -16,14 +16,6 @@ pub fn dump(ctx: &egui::Context, path: &str) {
             out.push_str(&format!("#area {}\t{:.1}\t{:.1}\t{:.1}\t{:.1}\t\t\n", id.short_debug_format(), r.min.x, r.min.y, r.max.x, r.max.y));
         }
     }
-    ctx.graphics(|g| {
-        for id in &order {
-            let Some(list) = g.get(*id) else { continue };
-            for cs in list.all_entries() {
-                collect(&cs.shape, cs.clip_rect, id, &mut out);
-            }
-        }
-    });
     DRAWN.with_borrow(|(of, list)| {
         for (id, r, color, text) in list.iter().filter(|_| *of == ctx.cumulative_pass_nr()) {
             line(id, *r, *color, text, &mut out);
@@ -41,19 +33,6 @@ fn line(id: &egui::LayerId, r: egui::Rect, color: egui::Color32, text: &str, out
     out.push_str(&format!("{}\t{:.1}\t{:.1}\t{:.1}\t{:.1}\t#{r8:02X}{g8:02X}{b8:02X}{a8:02X}\t{text}\n", id.short_debug_format(), r.min.x, r.min.y, r.max.x, r.max.y));
 }
 
-fn collect(shape: &egui::Shape, clip: egui::Rect, id: &egui::LayerId, out: &mut String) {
-    match shape {
-        egui::Shape::Vec(v) => v.iter().for_each(|s| collect(s, clip, id, out)),
-        egui::Shape::Text(t) => {
-            let r = t.galley.rect.translate(t.pos.to_vec2()).intersect(clip);
-            let sec = t.galley.job.sections.first().map(|s| s.format.color).unwrap_or(t.fallback_color);
-            let c = t.override_text_color.unwrap_or(if sec == egui::Color32::PLACEHOLDER { t.fallback_color } else { sec });
-            line(id, r, c.gamma_multiply(t.opacity_factor), t.galley.text(), out);
-        }
-        _ => {}
-    }
-}
-
 /// A text that C draws: (its layer, where, clipped, its colour, the text).
 type Drawn = (egui::LayerId, egui::Rect, egui::Color32, String);
 thread_local! { static DRAWN: std::cell::RefCell<(u64, Vec<Drawn>)> = const { std::cell::RefCell::new((0, Vec::new())) }; }
@@ -63,8 +42,8 @@ pub fn wanted() -> bool {
     *ON.get_or_init(|| std::env::var_os("PREPDECK_CONTRAST").is_some())
 }
 
-/// egui gets only triangles of the texts that C draws, so these are told here.
-pub fn note(p: &egui::Painter, r: egui::Rect, color: egui::Color32, text: &str) {
+/// Only triangles are drawn, so the texts are told here.
+pub fn note(p: &crate::painter::Painter, r: egui::Rect, color: egui::Color32, text: &str) {
     if !wanted() {
         return;
     }

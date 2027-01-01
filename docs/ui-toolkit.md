@@ -155,6 +155,7 @@ scrolling are the ones we would miss.
    The fifteenth is what the program asks of its windows: the form of the cursor, text for the clipboard, where somebody types, full screen, closing (`app/src/output.rs`). `app/src/windows.rs` does it after each picture.
    The sixteenth is when the next picture is due, so that nothing is drawn while nothing changes: `c/ui/wake.c`, used by `app/src/wake.rs` (`ctx.again()`, `ctx.again_after(…)`).
    The seventeenth is where each control goes: `c/ui/layout.c`, used by `app/src/ui.rs`. The `Ui` in there takes the place of the one of egui everywhere; the controls are told only to C now. In the tests each has one of egui with it, and both must agree after every step.
+   The eighteenth is the list of all that a window shows, in the order of its layers: `c/ui/scene.c`, used by `app/src/painter.rs`. The `Painter` in there takes the place of the one of egui, and `app/src/windows.rs` draws what is on that list. So egui no longer knows what shows; only the tests still tell it.
 
 As with the library, each step can be merged on its own, and we can stop after any of them.
 

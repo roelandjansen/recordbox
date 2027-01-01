@@ -514,8 +514,8 @@ fn drop_on_slots(app: &mut App, ui: &Ui, r: Rect, bank: usize, count: usize) {
 }
 
 /// What goes with the mouse while something is dragged.
-fn drag_label(ui: &Ui, id: &'static str, at: Pos2, width: f32, color: Color32, text: impl FnOnce(&egui::Painter, Rect)) {
-    let p = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::new(id)));
+fn drag_label(ui: &Ui, id: &'static str, at: Pos2, width: f32, color: Color32, text: impl FnOnce(&crate::painter::Painter, Rect)) {
+    let p = crate::painter::Painter::on(ui.ctx(), egui::LayerId::new(egui::Order::Tooltip, egui::Id::new(id)));
     let r = Rect::from_min_size(at + vec2(12.0, 6.0), vec2(width, 18.0));
     p.fill(r, 3.0, color);
     text(&p.with_clip_rect(r), r);
@@ -750,7 +750,7 @@ fn drag_pattern(app: &mut App, ui: &Ui, name: &Response) {
     let deck = pointer.and_then(|at| (0..app.deck_count()).find(|d| app.px.sampler.deck_rects[*d as usize].contains(at)));
     if let Some(at) = pointer {
         if let Some(d) = deck {
-            let p = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("seq_dragl")));
+            let p = crate::painter::Painter::on(ui.ctx(), egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("seq_dragl")));
             p.edge(app.px.sampler.deck_rects[d as usize].shrink(1.0), 0.0, 2.0, BLUE);
         }
         drag_label(ui, "seq_dragl", at, 110.0, BLUE.into(), |p, r| {

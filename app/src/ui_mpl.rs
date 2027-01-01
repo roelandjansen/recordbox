@@ -3,7 +3,8 @@
 use crate::app::*;
 use crate::mpl::*;
 use crate::ui_kit as kit;
-use egui::{pos2, vec2, Painter, Rect, Sense};
+use egui::{pos2, vec2, Rect, Sense};
+use crate::painter::Painter;
 use crate::ui::Ui;
 
 /// Where the strip's controls were last drawn (the scripted run aims at these), and the

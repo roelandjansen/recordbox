@@ -1,5 +1,5 @@
 //! The layers of a window: dialogs, menus, lists and tips. Where they are and which is before which other is from the C
-//! library (c/ui/layers.h); this makes room for what is in them. egui still draws them, so it is told their order.
+//! library (c/ui/layers.h); this makes room for what is in them.
 
 use crate::wake::Again as _;
 use crate::input::Seen as _;
@@ -14,7 +14,7 @@ use std::sync::{Arc, Mutex};
 
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
-struct RawLayer {
+pub struct RawLayer {
     id: u64,
     kind: u32,
 }
@@ -95,7 +95,7 @@ fn point(x: f32, y: f32) -> Point {
     Point { x, y }
 }
 
-fn raw(l: LayerId) -> RawLayer {
+pub fn raw(l: LayerId) -> RawLayer {
     RawLayer { id: l.id.value(), kind: l.order as u32 }
 }
 
@@ -109,6 +109,10 @@ fn begin(ctx: &Context, all: &Windows) {
 }
 
 fn with<R>(ctx: &Context, f: impl FnOnce(&mut Window) -> R) -> R {
+    within(ctx, ctx.viewport_id(), f)
+}
+
+fn within<R>(ctx: &Context, window_id: ViewportId, f: impl FnOnce(&mut Window) -> R) -> R {
     let id = Id::new("c_layers");
     let all = ctx.kept(|d| d.get::<Windows>(id)).unwrap_or_else(|| {
         let all = Windows::default();
@@ -121,7 +125,7 @@ fn with<R>(ctx: &Context, f: impl FnOnce(&mut Window) -> R) -> R {
         all
     });
     let mut all = all.lock().unwrap();
-    f(window(&mut all, ctx.viewport_id()))
+    f(window(&mut all, window_id))
 }
 
 /// From now on C knows the layers of all windows of this context. (Else from the first one on.)
@@ -154,7 +158,11 @@ pub fn under(ctx: &Context, at: Pos2) -> Option<LayerId> {
 
 /// All layers from back to front.
 pub fn all(ctx: &Context) -> Vec<LayerId> {
-    with(ctx, |w| {
+    all_in(ctx, ctx.viewport_id())
+}
+
+pub fn all_in(ctx: &Context, window: ViewportId) -> Vec<LayerId> {
+    within(ctx, window, |w| {
         let mut list = vec![];
         let mut a = RawLayer::default();
         while unsafe { layers_get(w.raw, list.len(), &mut a) } {
@@ -292,6 +300,8 @@ impl Layer {
             unsafe { layers_place(w.raw, &ask) }
         });
         if place.raised {
+            // (The tests compare with layers of egui.)
+            #[cfg(test)]
             ctx.memory_mut(|m| m.areas_mut().move_to_top(layer));
             ctx.again();
         }

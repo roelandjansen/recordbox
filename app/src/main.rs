@@ -121,6 +121,7 @@ mod feel_selftest;
 mod focus;
 mod input;
 mod output;
+mod painter;
 mod wake;
 mod fonts;
 mod mfx;

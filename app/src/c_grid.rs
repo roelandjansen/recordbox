@@ -4,7 +4,7 @@ use crate::wake::Again as _;
 use crate::c_controls::{area, with_mesh, Area, Paint};
 use crate::keep::Keep as _;
 use crate::c_label::Labels as _;
-use egui::{Align, Color32, Context, Layout, Response, Shape, UiBuilder, Vec2};
+use egui::{Align, Color32, Context, Layout, Response, UiBuilder, Vec2};
 use crate::ui::{Ui, Widget};
 use std::hash::Hash;
 
@@ -139,7 +139,7 @@ impl Grid {
         }
         let ctx = ui.ctx().clone();
         let (raw, done) = ui.allocate_new_ui(around, |ui| {
-            let ground = ui.painter().add(Shape::Noop);
+            let ground = ui.painter().place();
             let mut cells = Cells { raw, ui };
             let done = show(&mut cells);
             let mut raw = cells.raw;
@@ -148,7 +148,7 @@ impl Grid {
             }
             if self.striped {
                 let color = ui.visuals().faint_bg_color;
-                ui.painter().set(ground, Shape::mesh(with_mesh(ctx.pixels_per_point(), |p| unsafe { grid_stripes(&p, &*raw, color) }).0));
+                ui.painter().mesh_at(ground, with_mesh(ctx.pixels_per_point(), |p| unsafe { grid_stripes(&p, &*raw, color) }).0);
             }
             ui.expand_to_include_rect(crate::c_panel::rect(raw.all));
             (raw, done)
