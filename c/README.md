@@ -40,6 +40,7 @@ computer, and recovering a change that was cut short. `c_tags.rs` reads the tags
 | `src/playlist_file.[ch]` | files with a playlist: m3u, pls and the table of rekordbox |
 | `src/itunes.[ch]` | the library of iTunes, from the XML file that it writes |
 | `src/order.[ch]` | searching lists and putting them in order |
+| `src/related.[ch]` | how well tracks go together, for Track Suggestion |
 | `src/found.[ch]` | finding music, and files that were moved, in folders |
 | `src/mounts.[ch]` | the USB drives and cards that are mounted, and taking them out |
 | `src/desktop.[ch]` | what the app asks of the desktop: opening files, its settings, its fonts |

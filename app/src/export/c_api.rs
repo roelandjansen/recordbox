@@ -572,6 +572,7 @@ mod tests {
     use crate::c_rule::{CRule, RuleTrack};
     use crate::c_order::{CSearch, OrderRow, OrderValue};
     use crate::c_found::{CFound, FoundFile};
+    use crate::c_related::{CRelated, RelatedNames, RelatedScores, RelatedTrack};
     use crate::drives::{CDrive, Drives, Mount, Mounts};
     use crate::itunes::{Itunes, ItunesList, ItunesTrack};
     use crate::playlist_files::{PlaylistEntry, PlaylistFile};
@@ -636,6 +637,10 @@ mod tests {
             CSearch: memory;
             OrderRow: number second place;
             OrderValue: count;
+            RelatedTrack: artist remixer original_artist label album genre release_date bpm key year tags tag_count sound has_sound matched;
+            RelatedNames: list;
+            CRelated: other texts memory scratch bpm key year tags tag_count sound has_sound;
+            RelatedScores: era mood association;
             FoundFile: name;
             CFound: count memory paths names;
             Mount: point fs source read_only;
