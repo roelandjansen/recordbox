@@ -2,6 +2,7 @@
 //! Track Filter, the docked Information window, Missing File Manager, Histories, Tag List,
 //! Matching, Related Tracks lists, the Playlist Palette and the iTunes / rekordbox xml sources.
 
+use crate::c_grid::{Cells, Grid};
 use crate::keep::Keep as _;
 use crate::c_dialog::Dialog;
 use crate::c_draw::Draw;
@@ -1473,8 +1474,8 @@ fn common_text(app: &App, ids: &[i64], col: Col) -> Option<String> {
 
 /// One editable field of the Information window. With several tracks the field is blank when
 /// their values differ; what is typed is applied to all of them.
-fn info_field(app: &mut App, ui: &mut Ui, label: &str, col: Col, ids: &[i64], width: f32) {
-    ui.put_text(Label::new(label).size(11.0).color(DIM2));
+fn info_field(app: &mut App, g: &mut Cells, label: &str, col: Col, ids: &[i64], width: f32) {
+    g.text(Label::new(label).size(11.0).color(DIM2));
     let common = common_text(app, ids, col);
     let editing = matches!(&app.ext.info_edit, Some((c, _)) if *c == col);
     let mut s = if editing { app.ext.info_edit.as_ref().unwrap().1.clone() } else { common.clone().unwrap_or_default() };
@@ -1482,7 +1483,7 @@ fn info_field(app: &mut App, ui: &mut Ui, label: &str, col: Col, ids: &[i64], wi
     if common.is_none() && ids.len() > 1 {
         te = te.hint_text("").hint_look(DIM.c(), None);
     }
-    let resp = ui.add(te);
+    let resp = g.add(te);
     if resp.has_focus() || resp.changed() {
         // Focus moved here from another field that was still being edited: that one is applied
         // first.
@@ -1494,7 +1495,7 @@ fn info_field(app: &mut App, ui: &mut Ui, label: &str, col: Col, ids: &[i64], wi
         app.ext.info_edit = Some((col, s.clone()));
     }
     if resp.lost_focus() && editing {
-        let esc = ui.input(|i| i.key_pressed(egui::Key::Escape));
+        let esc = g.ctx().input(|i| i.key_pressed(egui::Key::Escape));
         if let Some((c, text)) = app.ext.info_edit.take() {
             if c == col && !esc {
                 commit_info(app, ids, c, &text);
@@ -1503,7 +1504,7 @@ fn info_field(app: &mut App, ui: &mut Ui, label: &str, col: Col, ids: &[i64], wi
             }
         }
     }
-    ui.end_row();
+    g.end_row();
 }
 
 fn commit_info(app: &mut App, ids: &[i64], col: Col, text: &str) {
@@ -1514,10 +1515,10 @@ fn commit_info(app: &mut App, ids: &[i64], col: Col, text: &str) {
     }
 }
 
-fn info_readonly(ui: &mut Ui, label: &str, value: String) {
-    ui.put_text(Label::new(label).size(11.0).color(DIM2));
-    crate::c_label::cut(ui, &value, FontId::proportional(11.5), TEXT.c());
-    ui.end_row();
+fn info_readonly(g: &mut Cells, label: &str, value: String) {
+    g.text(Label::new(label).size(11.0).color(DIM2));
+    g.cell(|ui| crate::c_label::cut(ui, &value, FontId::proportional(11.5), TEXT.c()));
+    g.end_row();
 }
 
 fn common_of<T: PartialEq + Clone>(app: &App, ids: &[i64], f: impl Fn(&Track) -> T) -> Option<T> {
@@ -1643,7 +1644,7 @@ pub fn info_panel(app: &mut App, ui: &mut Ui, r: Rect) {
     crate::c_area::ScrollArea::vertical().id_salt("info_panel").auto_shrink([false, false]).show(ui, |ui| {
         match app.ext.info_tab {
             1 => {
-                egui::Grid::new("info_fields").num_columns(2).spacing(vec2(6.0, 3.0)).show(ui, |ui| {
+                Grid::new("info_fields", 2, vec2(6.0, 3.0)).show(ui, |g| {
                     for (label, col) in [
                         ("Title", Col::Title),
                         ("Artist", Col::Artist),
@@ -1666,12 +1667,12 @@ pub fn info_panel(app: &mut App, ui: &mut Ui, r: Rect) {
                         ("Disc number", Col::DiscNumber),
                         ("Message", Col::Message),
                     ] {
-                        info_field(app, ui, label, col, &ids, field_w);
+                        info_field(app, g, label, col, &ids, field_w);
                     }
                     // Rating
-                    ui.put_text(Label::new("Rating").size(11.0).color(DIM2));
+                    g.text(Label::new("Rating").size(11.0).color(DIM2));
                     let rating = common_of(app, &ids, |t| t.rating);
-                    if let Some(s) = crate::c_filter::stars(ui, rating.unwrap_or(0)) {
+                    if let Some(s) = g.cell(|ui| crate::c_filter::stars(ui, rating.unwrap_or(0))) {
                         let v = if rating == Some(s) { 0 } else { s };
                         for id in &ids {
                             if let Some(t) = app.track_mut(*id) {
@@ -1680,11 +1681,11 @@ pub fn info_panel(app: &mut App, ui: &mut Ui, r: Rect) {
                             app.save_track(*id);
                         }
                     }
-                    ui.end_row();
+                    g.end_row();
                     // Colour
-                    ui.put_text(Label::new("Color").size(11.0).color(DIM2));
+                    g.text(Label::new("Color").size(11.0).color(DIM2));
                     let color = common_of(app, &ids, |t| t.color);
-                    ui.horizontal(|ui| {
+                    g.line(|ui| {
                         ui.spacing_mut().item_spacing.x = 2.0;
                         for i in (1..=8u8).chain([0u8]) {
                             let (cr, cresp) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::click());
@@ -1702,20 +1703,20 @@ pub fn info_panel(app: &mut App, ui: &mut Ui, r: Rect) {
                             }
                         }
                     });
-                    ui.end_row();
+                    g.end_row();
                     // File fields: fixed.
                     let ro = |f: &dyn Fn(&Track) -> String| common_of(app, &ids, |t| f(t)).unwrap_or_default();
-                    info_readonly(ui, "Duration", ro(&|t| if t.duration > 0.0 { fmt_time(t.duration, false) } else { String::new() }));
-                    info_readonly(ui, "File Type", ro(&|t| file_type_name(t)));
-                    info_readonly(ui, "Size", ro(&|t| megabytes(t.file_size)));
-                    info_readonly(ui, "Sample Rate", ro(&|t| if t.sample_rate > 0 { format!("{} Hz", t.sample_rate) } else { String::new() }));
-                    info_readonly(ui, "Bitrate", ro(&|t| if t.bitrate > 0 { format!("{} kbps", t.bitrate) } else { String::new() }));
-                    info_readonly(ui, "Bitdepth", ro(&|t| if t.bit_depth > 0 { format!("{} bit", t.bit_depth) } else { String::new() }));
-                    info_readonly(ui, "File Name", ro(&|t| t.file_name()));
-                    info_readonly(ui, "Location", ro(&|t| t.path.clone()));
-                    info_readonly(ui, "Date Added", ro(&|t| t.date_added.get(..10).unwrap_or(&t.date_added).to_string()));
-                    info_readonly(ui, "Date Created", ro(&|t| t.date_created.get(..10).unwrap_or(&t.date_created).to_string()));
-                    info_readonly(ui, "DJ Play Count", ro(&|t| t.play_count.to_string()));
+                    info_readonly(g, "Duration", ro(&|t| if t.duration > 0.0 { fmt_time(t.duration, false) } else { String::new() }));
+                    info_readonly(g, "File Type", ro(&|t| file_type_name(t)));
+                    info_readonly(g, "Size", ro(&|t| megabytes(t.file_size)));
+                    info_readonly(g, "Sample Rate", ro(&|t| if t.sample_rate > 0 { format!("{} Hz", t.sample_rate) } else { String::new() }));
+                    info_readonly(g, "Bitrate", ro(&|t| if t.bitrate > 0 { format!("{} kbps", t.bitrate) } else { String::new() }));
+                    info_readonly(g, "Bitdepth", ro(&|t| if t.bit_depth > 0 { format!("{} bit", t.bit_depth) } else { String::new() }));
+                    info_readonly(g, "File Name", ro(&|t| t.file_name()));
+                    info_readonly(g, "Location", ro(&|t| t.path.clone()));
+                    info_readonly(g, "Date Added", ro(&|t| t.date_added.get(..10).unwrap_or(&t.date_added).to_string()));
+                    info_readonly(g, "Date Created", ro(&|t| t.date_created.get(..10).unwrap_or(&t.date_created).to_string()));
+                    info_readonly(g, "DJ Play Count", ro(&|t| t.play_count.to_string()));
                 });
                 ui.add_space(4.0);
                 let auto = common_of(app, &ids, |t| t.autoload_hotcue);

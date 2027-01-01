@@ -3,6 +3,7 @@
 //! dropping tracks or playlists on a device. Everything that writes to a drive goes through
 //! the journaled writer in export/usb.rs.
 
+use crate::c_grid::Grid;
 use crate::c_dialog::Dialog;
 use crate::ui_kit as kit;
 use crate::c_bar::{Bar, Bars};
@@ -918,11 +919,11 @@ fn property_window(app: &mut App, ctx: &Context) {
                 ui.put_text(Label::new("Background Color is kept on the drive for recordbox (it colours the device's row). The standard device library has no field for it; rekordbox stores it in the OneLibrary database, which recordbox does not write.").size(10.5).color(DIM));
                 ui.add_space(8.0);
                 ui.put_text(Label::new("Customize Color Comments").strong());
-                egui::Grid::new("device_color_names").num_columns(2).spacing([10.0, 4.0]).show(ui, |ui| {
+                Grid::new("device_color_names", 2, egui::vec2(10.0, 4.0)).show(ui, |g| {
                     for i in 0..8 {
-                        ui.put_text(Label::new(format!("■ {}", COLOR_NAMES[i + 1])).color(label_color(i as u8 + 1)));
-                        ui.add(TextField::new(&mut st.colors[i]).desired_width(260.0).char_limit(63));
-                        ui.end_row();
+                        g.text(Label::new(format!("■ {}", COLOR_NAMES[i + 1])).color(label_color(i as u8 + 1)));
+                        g.add(TextField::new(&mut st.colors[i]).desired_width(260.0).char_limit(63));
+                        g.end_row();
                     }
                 });
                 ui.put_text(Label::new("Written to the device's colour table; the players show these names in the COLOR category.").size(10.5).color(DIM));

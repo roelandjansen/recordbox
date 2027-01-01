@@ -5,6 +5,7 @@
 //! is no capture: the timeline follows the spec's numbers and colours.
 //! Its parts are drawn by the C library (c_edit.rs), but for the waveforms themselves.
 
+use crate::c_grid::{Cells, Grid};
 use crate::keep::Keep as _;
 use crate::c_dialog::Dialog;
 use crate::c_draw::Draw;
@@ -882,18 +883,18 @@ fn render_dialog(app: &mut App, ctx: &egui::Context, mut dlg: RenderDlg) -> Opti
         ui.set_min_width(520.0);
         ui.put_text(Label::new("Render Audio").font(kit::inter_bold(em(22.0))).color(WHITE));
         ui.add_space(10.0);
-        let label = |ui: &mut Ui, s: &str| {
-            ui.add_sized([150.0, 22.0], kit::text(s, em(16.0)).color(hex(0xC8C8C8)));
+        let label = |g: &mut Cells, s: &str| {
+            g.cell(|ui| ui.add_sized([150.0, 22.0], kit::text(s, em(16.0)).color(hex(0xC8C8C8))));
         };
-        egui::Grid::new("edit_render_grid").num_columns(2).spacing(vec2(10.0, 8.0)).show(ui, |ui| {
-            label(ui, "Track");
-            ui.add(TextField::new(&mut dlg.track).desired_width(340.0));
-            ui.end_row();
-            label(ui, "Artist");
-            ui.add(TextField::new(&mut dlg.artist).desired_width(340.0));
-            ui.end_row();
-            label(ui, "Location of Files");
-            ui.horizontal(|ui| {
+        Grid::new("edit_render_grid", 2, vec2(10.0, 8.0)).show(ui, |g| {
+            label(g, "Track");
+            g.add(TextField::new(&mut dlg.track).desired_width(340.0));
+            g.end_row();
+            label(g, "Artist");
+            g.add(TextField::new(&mut dlg.artist).desired_width(340.0));
+            g.end_row();
+            label(g, "Location of Files");
+            g.line(|ui| {
                 let mut shown = dir.to_string_lossy().to_string();
                 ui.add_enabled(false, TextField::new(&mut shown).desired_width(262.0));
                 if ui.add(kit::btn("Browse").min_size(vec2(70.0, 22.0))).clicked() {
@@ -907,49 +908,49 @@ fn render_dialog(app: &mut App, ctx: &egui::Context, mut dlg: RenderDlg) -> Opti
                     }
                 }
             });
-            ui.end_row();
-            label(ui, "File Format");
+            g.end_row();
+            label(g, "File Format");
             let e = &mut app.prefs.edit;
             let cur = e.render_format.min(3) as usize;
-            kit::combo_plain("edit_render_format").width(140.0).selected_text(crate::edit_render::FORMATS[cur].0).show_ui(ui, |ui| {
+            g.cell(|ui| kit::combo_plain("edit_render_format").width(140.0).selected_text(crate::edit_render::FORMATS[cur].0).show_ui(ui, |ui| {
                 for (i, (name, _)) in crate::edit_render::FORMATS.iter().enumerate() {
                     ui.pick(&mut e.render_format, i as u8, *name);
                 }
-            });
-            ui.end_row();
+            }));
+            g.end_row();
             match e.render_format {
                 1 | 2 => {
-                    label(ui, "Sampling Rate");
+                    label(g, "Sampling Rate");
                     let text = |r: u32| if r == 48000 { "48 kHz" } else { "44.1 kHz" };
-                    kit::combo_plain("edit_render_rate").width(140.0).selected_text(text(e.render_rate)).show_ui(ui, |ui| {
+                    g.cell(|ui| kit::combo_plain("edit_render_rate").width(140.0).selected_text(text(e.render_rate)).show_ui(ui, |ui| {
                         for r in crate::edit_render::RATES {
                             ui.pick(&mut e.render_rate, r, text(r));
                         }
-                    });
+                    }));
                 }
                 3 => {
-                    label(ui, "Bitrate");
-                    kit::combo_plain("edit_render_bps").width(140.0).selected_text(format!("{} kbps", e.render_aac_bps / 1000)).show_ui(ui, |ui| {
+                    label(g, "Bitrate");
+                    g.cell(|ui| kit::combo_plain("edit_render_bps").width(140.0).selected_text(format!("{} kbps", e.render_aac_bps / 1000)).show_ui(ui, |ui| {
                         for r in crate::edit_render::AAC_RATES {
                             ui.pick(&mut e.render_aac_bps, r, format!("{} kbps", r / 1000));
                         }
-                    });
+                    }));
                 }
                 _ => {
-                    label(ui, "Compression Levels");
+                    label(g, "Compression Levels");
                     let text = |l: u8| match l {
                         8 => "8 Most Compression (Smallest File)".to_string(),
                         0 => "0 Least Compression (Largest File)".to_string(),
                         n => n.to_string(),
                     };
-                    kit::combo_plain("edit_render_flac").width(260.0).selected_text(text(e.render_flac_level)).show_ui(ui, |ui| {
+                    g.cell(|ui| kit::combo_plain("edit_render_flac").width(260.0).selected_text(text(e.render_flac_level)).show_ui(ui, |ui| {
                         for l in (0..=8u8).rev() {
                             ui.pick(&mut e.render_flac_level, l, text(l));
                         }
-                    });
+                    }));
                 }
             }
-            ui.end_row();
+            g.end_row();
         });
         ui.add_space(8.0);
         kit::checkbox(ui, &mut app.prefs.edit.render_show, "Show track in collection after render");
