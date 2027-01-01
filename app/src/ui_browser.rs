@@ -598,18 +598,7 @@ fn devices_tree(app: &mut App, ui: &mut Ui) {
             let eb = eb.tip("Disconnect USB Device");
             if eb.clicked() {
                 ejected = true;
-                if app.export_job.is_some() {
-                    app.toast_err("Wait for the export to finish before disconnecting the device.");
-                } else {
-                    match crate::drives::eject(&root) {
-                        Ok(()) => {
-                            app.toast(format!("{name} can now be removed safely."));
-                            app.set_view(View::Device { root: String::new(), node: None });
-                            app.scan_devices();
-                        }
-                        Err(e) => app.toast_err(format!("Could not disconnect {name}: {e}")),
-                    }
-                }
+                app.disconnect_device(&root, &name);
             }
         }
         if resp.clicked() && !ejected {
@@ -671,18 +660,8 @@ fn devices_tree(app: &mut App, ui: &mut Ui) {
                 ui.close_menus();
             }
             if fs != "folder" && ui.item("Disconnect USB Device").clicked() {
-                if app.export_job.is_some() {
-                    app.toast_err("Wait for the export to finish before disconnecting the device.");
-                } else {
-                    match crate::drives::eject(&r2) {
-                        Ok(()) => {
-                            app.toast("The device can now be removed safely.");
-                            app.set_view(View::Device { root: String::new(), node: None });
-                            app.scan_devices();
-                        }
-                        Err(e) => app.toast_err(format!("Could not disconnect the device: {e}")),
-                    }
-                }
+                let name = app.devices.iter().find(|d| d.root == r2).map(|d| d.name.clone()).unwrap_or_else(|| "the device".into());
+                app.disconnect_device(&r2, &name);
                 ui.close_menus();
             }
             if fs == "folder" && ui.item("Remove USB Device").tip("Take this folder off the device list. Nothing in the folder is deleted.").clicked() {

@@ -570,6 +570,7 @@ mod tests {
     use crate::backup::{BackupContents, BackupRequest, BackupUnpacked};
     use crate::db::c_stored::{RuleKey, RuleNames, RuleTag, StoredBeat, StoredCondition, StoredGrid, StoredRule};
     use crate::c_rule::{CRule, RuleTrack};
+    use crate::drives::{CDrive, Drives, Mount, Mounts};
     use crate::itunes::{Itunes, ItunesList, ItunesTrack};
     use crate::playlist_files::{PlaylistEntry, PlaylistFile};
     use crate::c_xml::{CCollection, CollectionItem, CollectionMark, Xml, XmlAttribute};
@@ -630,6 +631,10 @@ mod tests {
             StoredGrid: part_count beats beat_count beats_for bar_start memory;
             StoredCondition: value2 field test months;
             StoredRule: count all auto_update memory texts;
+            Mount: point fs source read_only;
+            CDrive: name fs;
+            Mounts: count memory text;
+            Drives: drives folders;
             ItunesTrack: title artist album genre composer grouping comments bpm ms year rating;
             ItunesList: folder parent tracks count;
             Itunes: track_count lists list_count xml memory;

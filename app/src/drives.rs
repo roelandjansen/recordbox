@@ -1,9 +1,12 @@
-//! Finding the mounted USB drives and SD cards, and disconnecting them.
+//! Finding the mounted USB drives and SD cards, and disconnecting them: connecting code for
+//! `c/src/mounts.h`.
 //!
 //! Filesystems carry the names the export knows them by ("msdos" = FAT32, "exfat", "hfs",
 //! "apfs"), because its naming and size rules go by those names.
 
-use std::path::{Path, PathBuf};
+use crate::export::c_api::{buf_free, given, text, Buf, Text};
+use std::mem::zeroed;
+use std::path::PathBuf;
 
 /// A mounted drive that can be used as a device.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -13,207 +16,80 @@ pub struct Drive {
     pub fs: String,
 }
 
-/// One line of /proc/self/mountinfo.
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct Mount {
-    /// "major:minor" of the block device.
-    dev: String,
-    point: String,
-    fs: String,
-    source: String,
-    read_only: bool,
+#[repr(C)]
+pub(crate) struct Mount {
+    pub device: Text,
+    pub point: Text,
+    pub fs: Text,
+    pub source: Text,
+    pub read_only: bool,
 }
 
-/// Undo the kernel's octal escapes (space, tab, newline and backslash).
-fn unescape(s: &str) -> Option<String> {
-    let b = s.as_bytes();
-    let mut out = Vec::with_capacity(b.len());
-    let mut i = 0;
-    while i < b.len() {
-        let octal = b.get(i + 1..i + 4).filter(|d| b[i] == b'\\' && d[0] <= b'3' && d.iter().all(|c| (b'0'..=b'7').contains(c)));
-        if let Some(d) = octal {
-            out.push((d[0] - b'0') * 64 + (d[1] - b'0') * 8 + (d[2] - b'0'));
-            i += 4;
-        } else {
-            out.push(b[i]);
-            i += 1;
-        }
+#[repr(C)]
+pub(crate) struct CDrive {
+    pub root: Text,
+    pub name: Text,
+    pub fs: Text,
+}
+
+#[repr(C)]
+pub(crate) struct Mounts {
+    pub list: *const Mount,
+    pub count: usize,
+    pub memory: Buf,
+    pub text: Buf,
+}
+
+#[repr(C)]
+pub(crate) struct Drives {
+    pub mounts: Mounts,
+    pub drives: Buf,
+    pub folders: Buf,
+}
+
+extern "C" {
+    fn drives_find(d: *mut Drives) -> bool;
+    fn drives_free(d: *mut Drives);
+    fn drives_eject(root: Text, error: *mut Buf) -> bool;
+}
+
+/// What is in a buffer, as a list of `T`.
+unsafe fn all<T>(b: &Buf) -> &[T] {
+    if b.len == 0 { &[] } else { std::slice::from_raw_parts(b.data.cast(), b.len / std::mem::size_of::<T>()) }
+}
+
+fn with_drives<T>(f: impl FnOnce(&Drives) -> T) -> T {
+    // SAFETY: what was found is there until it is freed; `f` copies what it gives back.
+    unsafe {
+        let mut d: Drives = zeroed();
+        // (Without memory there are none.)
+        drives_find(&mut d);
+        let out = f(&d);
+        drives_free(&mut d);
+        out
     }
-    String::from_utf8(out).ok()
-}
-
-/// "36 25 8:17 / /media/dj/MY\040USB rw,nosuid shared:1 - vfat /dev/sdb1 rw,uid=1000"
-fn parse_line(line: &str) -> Option<Mount> {
-    let (left, right) = line.split_once(" - ")?;
-    let l: Vec<&str> = left.split(' ').collect();
-    let r: Vec<&str> = right.split(' ').collect();
-    // The second set of options is the filesystem's own: a damaged FAT drive that the
-    // kernel switched to read-only shows it only there.
-    let read_only = [l.get(5)?, r.get(2)?].iter().any(|o| o.split(',').any(|x| x == "ro"));
-    Some(Mount { dev: l.get(2)?.to_string(), point: unescape(l.get(4)?)?, fs: r.first()?.to_string(), source: unescape(r.get(1)?)?, read_only })
-}
-
-fn mounts() -> Vec<Mount> {
-    // Read as bytes: one mount with a name that is not UTF-8 must not hide the others.
-    let text = std::fs::read("/proc/self/mountinfo").unwrap_or_default();
-    String::from_utf8_lossy(&text).lines().filter_map(parse_line).collect()
-}
-
-/// The name the export uses for a Linux filesystem; None if it can't be a device.
-fn export_fs(fs: &str) -> Option<&'static str> {
-    match fs {
-        "vfat" | "msdos" => Some("msdos"),
-        "exfat" => Some("exfat"),
-        "hfsplus" => Some("hfs"),
-        "apfs" => Some("apfs"),
-        _ => None,
-    }
-}
-
-/// The whole disk a partition is on, as its sysfs directory.
-fn disk_of(dev: &str) -> Option<PathBuf> {
-    let p = std::fs::canonicalize(Path::new("/sys/dev/block").join(dev)).ok()?;
-    if p.join("partition").exists() {
-        p.parent().map(Path::to_path_buf)
-    } else {
-        Some(p)
-    }
-}
-
-fn is_external(disk: &Path) -> bool {
-    let usb = disk.components().any(|c| c.as_os_str().to_string_lossy().starts_with("usb"));
-    usb || std::fs::read_to_string(disk.join("removable")).map(|s| s.trim() == "1").unwrap_or(false)
-}
-
-/// Desktops mount removable drives below /media or /run/media. Anywhere else the disk
-/// itself has to be external, and the system's own partitions (the EFI one is FAT32 too)
-/// never count: a device is written to as soon as it is found when an export was cut short.
-fn usable_point(point: &str, external: impl FnOnce() -> bool) -> bool {
-    let p = Path::new(point);
-    if ["/boot", "/efi"].iter().any(|s| p.starts_with(s)) || p == Path::new("/") {
-        return false;
-    }
-    ["/media", "/run/media"].iter().any(|s| p.starts_with(s) && p != Path::new(s)) || external()
-}
-
-fn drives(mounts: &[Mount], external: impl Fn(&str) -> bool) -> Vec<Drive> {
-    let mut seen: Vec<&str> = vec![];
-    let mut found = vec![];
-    for m in mounts {
-        let Some(fs) = export_fs(&m.fs) else { continue };
-        if m.read_only || seen.contains(&m.dev.as_str()) || !usable_point(&m.point, || external(&m.dev)) {
-            continue;
-        }
-        seen.push(&m.dev);
-        let name = Path::new(&m.point).file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-        found.push(Drive { root: m.point.clone(), name, fs: fs.to_string() });
-    }
-    found
 }
 
 pub fn list() -> Vec<Drive> {
-    drives(&mounts(), |dev| disk_of(dev).map(|d| is_external(&d)).unwrap_or(false))
+    // SAFETY: the list and its texts are there during the call.
+    let own = |t| unsafe { given(t) }.into_owned();
+    with_drives(|d| unsafe { all::<CDrive>(&d.drives) }.iter().map(|x| Drive { root: own(x.root), name: own(x.name), fs: own(x.fs) }).collect())
 }
 
 /// Folders where drives are mounted for the user, whatever their filesystem.
-fn mounted_below(mounts: &[Mount]) -> Vec<PathBuf> {
-    let mut v: Vec<PathBuf> = mounts.iter().map(|m| PathBuf::from(&m.point)).filter(|p| ["/media", "/run/media", "/mnt"].iter().any(|s| p.starts_with(s) && p != Path::new(s))).collect();
-    v.sort();
-    v.dedup();
-    v
-}
-
 pub fn mounted_folders() -> Vec<PathBuf> {
-    mounted_below(&mounts())
+    with_drives(|d| unsafe { all::<Text>(&d.folders) }.iter().map(|t| PathBuf::from(unsafe { given(*t) }.into_owned())).collect())
 }
 
-/// The block devices to unmount for `root`: its own first, then the other mounted
-/// partitions of the same disk.
-fn to_unmount(mounts: &[Mount], root: &str, disk: impl Fn(&str) -> Option<PathBuf>) -> Vec<String> {
-    // The last mount on a path is the one that is visible.
-    let Some(own) = mounts.iter().rev().find(|m| m.point == root) else { return vec![] };
-    let mut out = vec![own.source.clone()];
-    if let Some(d) = disk(&own.dev) {
-        for m in mounts {
-            if !out.contains(&m.source) && disk(&m.dev).as_ref() == Some(&d) {
-                out.push(m.source.clone());
-            }
-        }
-    }
-    out
-}
-
-/// Unmounts every partition of the disk behind `root`, so that it can be pulled out.
-/// Goes through udisks as the current user and never asks for a password.
+/// Unmounts every partition of the disk behind `root`, so that it can be pulled out. This
+/// waits until all of it is written.
 pub fn eject(root: &str) -> Result<(), String> {
-    let devices = to_unmount(&mounts(), root, disk_of);
-    if devices.is_empty() {
-        return Err("it is no longer mounted".into());
-    }
-    for d in &devices {
-        match std::process::Command::new("udisksctl").args(["unmount", "--no-user-interaction", "-b", d]).output() {
-            Ok(o) if o.status.success() => {}
-            Ok(o) => return Err(format!("{d}: {}", String::from_utf8_lossy(&o.stderr).trim())),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err("udisksctl was not found (package udisks2)".into()),
-            Err(e) => return Err(e.to_string()),
-        }
-    }
-    Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    const INFO: &str = r"28 1 259:2 / / rw,relatime shared:1 - ext4 /dev/nvme0n1p2 rw
-30 28 259:1 / /boot/efi rw,relatime shared:2 - vfat /dev/nvme0n1p1 rw,fmask=0077
-36 28 8:17 / /media/dj/MY\040USB rw,nosuid,nodev shared:3 - vfat /dev/sdb1 rw,uid=1000,errors=remount-ro
-37 28 8:18 / /run/media/dj/SECOND rw,nosuid - exfat /dev/sdb2 rw,uid=1000
-38 28 8:33 / /media/dj/DAMAGED rw,nosuid - vfat /dev/sdc1 ro,uid=1000,errors=remount-ro
-39 28 8:49 / /media/dj/Backup rw,nosuid - ext4 /dev/sdd1 rw
-40 28 8:65 / /mnt/stick rw - vfat /dev/sde1 rw
-41 28 259:3 / /mnt/data rw - vfat /dev/nvme0n1p3 rw
-42 28 8:17 / /home/dj/same rw - vfat /dev/sdb1 rw
-43 28 8:81 / /media/dj/Mac rw - hfsplus /dev/sdf1 rw";
-
-    fn info() -> Vec<Mount> {
-        INFO.lines().filter_map(parse_line).collect()
-    }
-
-    #[test]
-    fn finds_only_writable_player_drives() {
-        assert_eq!(info().len(), 10);
-        let got: Vec<(String, String, String)> = drives(&info(), |d| d.starts_with("8:")).into_iter().map(|d| (d.root, d.name, d.fs)).collect();
-        let want = [("/media/dj/MY USB", "MY USB", "msdos"), ("/run/media/dj/SECOND", "SECOND", "exfat"), ("/mnt/stick", "stick", "msdos"), ("/media/dj/Mac", "Mac", "hfs")];
-        assert_eq!(got, want.map(|(a, b, c)| (a.to_string(), b.to_string(), c.to_string())));
-    }
-
-    #[test]
-    fn browsable_folders_have_any_filesystem() {
-        let want = ["/media/dj/Backup", "/media/dj/DAMAGED", "/media/dj/MY USB", "/media/dj/Mac", "/mnt/data", "/mnt/stick", "/run/media/dj/SECOND"];
-        assert_eq!(mounted_below(&info()), want.map(PathBuf::from));
-    }
-
-    #[test]
-    fn system_partitions_never_count() {
-        for p in ["/", "/boot", "/boot/efi", "/efi"] {
-            assert!(!usable_point(p, || true), "{p}");
-        }
-        assert!(!usable_point("/mediafiles", || false));
-    }
-
-    #[test]
-    fn unescapes_names() {
-        assert_eq!(unescape(r"a\040b\134c\011").as_deref(), Some("a b\\c\t"));
-        assert_eq!(unescape(r"end\04").as_deref(), Some(r"end\04"));
-        assert_eq!(unescape("Größe").as_deref(), Some("Größe"));
-    }
-
-    #[test]
-    fn eject_takes_all_partitions_of_the_disk() {
-        let disk = |d: &str| Some(PathBuf::from(if d == "8:17" || d == "8:18" { "sdb" } else { d }));
-        assert_eq!(to_unmount(&info(), "/media/dj/MY USB", disk), ["/dev/sdb1", "/dev/sdb2"]);
-        assert_eq!(to_unmount(&info(), "/mnt/stick", disk), ["/dev/sde1"]);
-        assert!(to_unmount(&info(), "/media/dj/GONE", disk).is_empty());
+    // SAFETY: the message is copied before it is freed.
+    unsafe {
+        let mut error: Buf = zeroed();
+        let done = drives_eject(text(root), &mut error);
+        let why = String::from_utf8_lossy(all(&error)).into_owned();
+        buf_free(&mut error);
+        if done { Ok(()) } else { Err(why) }
     }
 }

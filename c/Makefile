@@ -4,7 +4,7 @@ WARN = -Wall -Wextra -Wpedantic -Wconversion -Wshadow
 SAN = -fsanitize=address,undefined -fno-sanitize-recover=all
 B = build
 
-LIB_SRC = src/buf.c src/text.c src/pdb.c src/library.c src/library_read.c src/library_write.c src/library_tags.c src/library_edit.c src/rows.c src/anlz.c src/analysis.c src/grid.c src/settings.c src/files.c src/drive.c src/json.c src/stored.c src/records.c src/notes.c src/contents.c src/change.c src/unused.c src/edits.c src/import.c src/export.c src/tags.c src/tags_id3.c src/tags_mpeg.c src/tags_vorbis.c src/tags_mp4.c src/tags_iff.c src/unpack.c src/zip.c src/pack.c src/xml.c src/rekordbox_rule.c src/fold.c src/key_name.c src/rule.c src/text_number.c src/playlist_file.c src/itunes.c src/collection.c src/fft.c src/key_spectrum.c src/key_model.c src/key.c src/loudness.c src/waveform.c src/beats.c src/beats_follow.c
+LIB_SRC = src/buf.c src/text.c src/pdb.c src/library.c src/library_read.c src/library_write.c src/library_tags.c src/library_edit.c src/rows.c src/anlz.c src/analysis.c src/grid.c src/settings.c src/files.c src/drive.c src/json.c src/stored.c src/records.c src/notes.c src/contents.c src/change.c src/unused.c src/edits.c src/import.c src/export.c src/tags.c src/tags_id3.c src/tags_mpeg.c src/tags_vorbis.c src/tags_mp4.c src/tags_iff.c src/unpack.c src/zip.c src/pack.c src/xml.c src/rekordbox_rule.c src/fold.c src/key_name.c src/rule.c src/text_number.c src/playlist_file.c src/itunes.c src/run.c src/mounts.c src/desktop.c src/collection.c src/fft.c src/key_spectrum.c src/key_model.c src/key.c src/loudness.c src/waveform.c src/beats.c src/beats_follow.c
 # The library on the computer. Needs sqlite3.h, and SQLite when a program uses it.
 DB_SRC = src/backup.c src/database.c src/database_analysis.c src/database_file.c src/database_open.c src/database_sampler.c src/database_statement.c src/database_trash.c src/database_write.c src/rekordbox.c
 # The windows of the app. Need SDL 3.
@@ -77,7 +77,7 @@ $(B)/test_backup $(B)/test_database $(B)/test_database_file $(B)/test_database_t
 	@mkdir -p $(B)
 	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -lsqlite3 -lm -o $@
 
-$(B)/test_key $(B)/test_loudness $(B)/test_waveform $(B)/test_beats $(B)/test_stored $(B)/test_zip $(B)/test_pack $(B)/test_xml $(B)/test_rekordbox_rule $(B)/test_rule $(B)/test_playlist_file $(B)/test_itunes: $(B)/%: tests/%.c $(LIB_SRC:%.c=$(B)/san2/%.o) $(HDR)
+$(B)/test_key $(B)/test_loudness $(B)/test_waveform $(B)/test_beats $(B)/test_stored $(B)/test_zip $(B)/test_pack $(B)/test_xml $(B)/test_rekordbox_rule $(B)/test_rule $(B)/test_playlist_file $(B)/test_itunes $(B)/test_mounts: $(B)/%: tests/%.c $(LIB_SRC:%.c=$(B)/san2/%.o) $(HDR)
 	@mkdir -p $(B)
 	$(CC) -std=c11 $(WARN) $(SAN) -O2 -g $(filter-out %.h,$^) -lm -o $@
 
@@ -169,7 +169,7 @@ $(B)/test_paint: tests/test_paint.c $(PAINT_SRC:%.c=$(B)/san/%.o) $(HDR)
 	@mkdir -p $(B)
 	$(CC) -std=c11 $(WARN) $(SAN) -O1 -g $(filter-out %.h,$^) -lm -o $@
 
-test: $(B)/test_format $(B)/test_drive $(B)/test_tags $(B)/test_database $(B)/test_database_write $(B)/test_database_trash $(B)/test_stored $(B)/test_zip $(B)/test_pack $(B)/test_xml $(B)/test_rekordbox_rule $(B)/test_rule $(B)/test_playlist_file $(B)/test_itunes $(B)/test_backup $(B)/test_database_open $(B)/test_database_file $(B)/test_database_more $(B)/test_rekordbox $(B)/test_key $(B)/test_loudness $(B)/test_waveform $(B)/test_beats $(B)/test_places $(B)/test_paint $(B)/test_text $(B)/test_react $(B)/test_button $(B)/test_slider $(B)/test_footer $(B)/test_header $(B)/test_recorder $(B)/test_menubar $(B)/test_tiles $(B)/test_strip $(B)/test_strip_grid $(B)/test_strip_stems $(B)/test_transport $(B)/test_title $(B)/test_deck_title $(B)/test_perf_title $(B)/test_perf_deck $(B)/test_perf_pads $(B)/test_perf_play $(B)/test_platter $(B)/test_overview $(B)/test_perf_grid $(B)/test_sampler $(B)/test_fx $(B)/test_groove $(B)/test_mix_link $(B)/test_wave_strip $(B)/test_wave_marks $(B)/test_pad_editor $(B)/test_automix $(B)/test_table $(B)/test_similar $(B)/test_list_title $(B)/test_columns $(B)/test_track_row $(B)/test_area $(B)/test_logo $(B)/test_browse $(B)/test_wave_view $(B)/test_edit $(B)/test_dialog $(B)/test_prefs $(B)/test_midi $(B)/test_track_info $(B)/test_tree $(B)/test_deck_row $(B)/test_deck_side $(B)/test_decks $(B)/test_simple $(B)/test_mixer $(B)/test_mixer_row $(B)/test_cues $(B)/test_info $(B)/test_menu $(B)/test_list $(B)/test_tip $(B)/test_field $(B)/test_main_view $(B)/test_grid $(B)/test_focus $(B)/test_layers $(B)/test_mouse $(B)/test_held $(B)/test_wake $(B)/test_layout $(B)/test_scene
+test: $(B)/test_format $(B)/test_drive $(B)/test_tags $(B)/test_database $(B)/test_database_write $(B)/test_database_trash $(B)/test_stored $(B)/test_zip $(B)/test_pack $(B)/test_xml $(B)/test_rekordbox_rule $(B)/test_rule $(B)/test_playlist_file $(B)/test_itunes $(B)/test_mounts $(B)/test_backup $(B)/test_database_open $(B)/test_database_file $(B)/test_database_more $(B)/test_rekordbox $(B)/test_key $(B)/test_loudness $(B)/test_waveform $(B)/test_beats $(B)/test_places $(B)/test_paint $(B)/test_text $(B)/test_react $(B)/test_button $(B)/test_slider $(B)/test_footer $(B)/test_header $(B)/test_recorder $(B)/test_menubar $(B)/test_tiles $(B)/test_strip $(B)/test_strip_grid $(B)/test_strip_stems $(B)/test_transport $(B)/test_title $(B)/test_deck_title $(B)/test_perf_title $(B)/test_perf_deck $(B)/test_perf_pads $(B)/test_perf_play $(B)/test_platter $(B)/test_overview $(B)/test_perf_grid $(B)/test_sampler $(B)/test_fx $(B)/test_groove $(B)/test_mix_link $(B)/test_wave_strip $(B)/test_wave_marks $(B)/test_pad_editor $(B)/test_automix $(B)/test_table $(B)/test_similar $(B)/test_list_title $(B)/test_columns $(B)/test_track_row $(B)/test_area $(B)/test_logo $(B)/test_browse $(B)/test_wave_view $(B)/test_edit $(B)/test_dialog $(B)/test_prefs $(B)/test_midi $(B)/test_track_info $(B)/test_tree $(B)/test_deck_row $(B)/test_deck_side $(B)/test_decks $(B)/test_simple $(B)/test_mixer $(B)/test_mixer_row $(B)/test_cues $(B)/test_info $(B)/test_menu $(B)/test_list $(B)/test_tip $(B)/test_field $(B)/test_main_view $(B)/test_grid $(B)/test_focus $(B)/test_layers $(B)/test_mouse $(B)/test_held $(B)/test_wake $(B)/test_layout $(B)/test_scene
 	$(B)/test_format
 	$(B)/test_drive
 	$(B)/test_tags
@@ -260,6 +260,7 @@ test: $(B)/test_format $(B)/test_drive $(B)/test_tags $(B)/test_database $(B)/te
 	$(B)/test_rule
 	$(B)/test_playlist_file
 	$(B)/test_itunes
+	$(B)/test_mounts
 	$(B)/test_backup
 
 test-files: $(B)/test_format

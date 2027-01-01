@@ -4275,7 +4275,7 @@ impl App {
 
     // ------------------------------------------------------------------ devices / export
     pub fn scan_devices(&mut self) {
-        let mut found: Vec<(String, String, String)> = crate::drives::list().into_iter().map(|d| (d.root, d.name, d.fs)).collect();
+        let mut found: Vec<(String, String, String)> = crate::drives::list().into_iter().filter(|d| !self.ext.ejecting.iter().any(|e| e.0 == d.root)).map(|d| (d.root, d.name, d.fs)).collect();
         for extra in &self.prefs.devices_extra {
             if std::path::Path::new(extra).is_dir() {
                 let name = std::path::Path::new(extra).file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
