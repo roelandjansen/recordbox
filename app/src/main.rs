@@ -120,6 +120,7 @@ mod fx_echo_plus;
 mod feel_selftest;
 mod focus;
 mod input;
+mod output;
 mod fonts;
 mod mfx;
 mod mfx_att;
@@ -255,6 +256,7 @@ mod windows;
 mod vocal_rb_mp3;
 mod vocal_rb_net;
 
+use crate::output::Output as _;
 use crate::input::Seen as _;
 use app::App;
 
@@ -532,7 +534,7 @@ impl Gui {
         // Full screen (View menu, keyboard): the window follows; the menu tick follows the window.
         let fs = ctx.seen(|i| i.fullscreen);
         if std::mem::take(&mut app.dialogs.ext.toggle_fullscreen) {
-            ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(!fs));
+            ctx.window(egui::ViewportCommand::Fullscreen(!fs));
         }
         app.dialogs.ext.fullscreen = fs;
 
@@ -663,7 +665,7 @@ impl Gui {
                 if let Ok(p) = std::env::var("PREPDECK_CONTRAST") {
                     contrast::dump(ctx, &p);
                 }
-                ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::default()));
+                ctx.window(egui::ViewportCommand::Screenshot(egui::UserData::default()));
             }
             if frames > 1500 + bench {
                 std::process::exit(1);

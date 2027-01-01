@@ -1,5 +1,6 @@
 //! The browser: sidebar tree, track list, My Tag panel, devices. The row above it is in c_header.rs, the footer in c_footer.rs.
 
+use crate::output::Output as _;
 use crate::input::Seen as _;
 use crate::focus::Keys as _;
 use crate::keep::Keep as _;
@@ -185,7 +186,7 @@ pub fn browser(app: &mut App, ui: &mut Ui) {
         let dr = Rect::from_min_max(pos2(tree.max.x, full.min.y), pos2(tree.max.x + 5.0, full.max.y));
         let d = crate::c_react::at(ui, dr, ui.id().with("tree_divider"), Sense::drag() - Sense::FOCUSABLE);
         if d.hovered() || d.dragged() {
-            ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
+            ui.ctx().cursor(egui::CursorIcon::ResizeHorizontal);
         }
         if d.dragged() {
             app.prefs.bx.tree_w = (tw + d.drag_delta().x).clamp(170.0, (full.width() - 420.0).max(170.0));

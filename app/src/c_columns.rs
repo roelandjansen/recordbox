@@ -1,6 +1,7 @@
 //! The names of the columns over the list of tracks, from the C library (c/ui/columns.h). Here is what a click, moving a
 //! column and a new width do.
 
+use crate::output::Output as _;
 use crate::app::{App, Col};
 use crate::c_controls::Area;
 use crate::c_draw::Draw;
@@ -115,7 +116,7 @@ pub fn show(app: &mut App, ui: &mut Ui, w: f32, columns: &[Col], bottom: f32) {
         crate::ui_feel::column_guide(ui, x, r.max.y, bottom, 1.0);
     }
     if u.over_edge {
-        ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
+        ui.ctx().cursor(egui::CursorIcon::ResizeHorizontal);
     }
     crate::ui_feel::column_guide(ui, u.edge - 0.5, r.min.y, bottom, u.edge_shows);
     if let Some(c) = column(u.moved) {

@@ -8,6 +8,7 @@
 //! panel is 344 x 38 pt, the Export one 438 x 44) and measurements of
 //! `rekordbox-reference/performance/09-recording.jpg` and `preferences/11`.
 
+use crate::output::Output as _;
 use crate::input::Seen as _;
 use crate::keep::Keep as _;
 use crate::c_dialog::Dialog;
@@ -648,7 +649,7 @@ pub const MSG_QUIT: &str = "Now recording. Quit recordbox?";
 
 fn quit_guard(app: &mut App, ctx: &egui::Context) {
     if ctx.seen(|i| i.close) && app.rec.recording() && !app.rec.quit_ok {
-        ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+        ctx.window(egui::ViewportCommand::CancelClose);
         app.rec.quit_ask = true;
     }
     if !app.rec.quit_ask {
@@ -676,7 +677,7 @@ fn quit_guard(app: &mut App, ctx: &egui::Context) {
             app.rec_stop();
             // (Only the file is finished; the questions and the tag window are not shown.)
             app.rec.posts.clear();
-            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            ctx.window(egui::ViewportCommand::Close);
         }
         Some(_) => app.rec.quit_ask = false,
         None => {}
@@ -1503,7 +1504,7 @@ impl App {
         if let Some(rest) = name.strip_prefix("QUIT:") {
             let what = rest.split('|').next().unwrap_or("");
             match (what, f) {
-                ("close", 3) => self.ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+                ("close", 3) => self.ctx.window(egui::ViewportCommand::Close),
                 ("No", 0) => {
                     if let Some((_, no)) = self.rec.quit_pts {
                         raw.events.push(egui::Event::PointerMoved(no));

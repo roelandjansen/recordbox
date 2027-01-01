@@ -22,6 +22,7 @@
 //! - Waveforms: the drawn play position advances with the frame clock between audio
 //!   callbacks (`shown_pos`), so a playing deck scrolls by the same amount every frame.
 
+use crate::output::Output as _;
 use crate::input::Seen as _;
 use crate::focus::Keys as _;
 use crate::keep::Keep as _;
@@ -279,9 +280,9 @@ pub fn grab_cursor(resp: &Response) {
         return;
     }
     if resp.dragged() || resp.is_pointer_button_down_on() {
-        resp.ctx.set_cursor_icon(CursorIcon::Grabbing);
+        resp.ctx.cursor(CursorIcon::Grabbing);
     } else if resp.hovered() {
-        resp.ctx.set_cursor_icon(CursorIcon::Grab);
+        resp.ctx.cursor(CursorIcon::Grab);
     }
 }
 

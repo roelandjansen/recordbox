@@ -152,6 +152,7 @@ scrolling are the ones we would miss.
    The twelfth is the list of controls: each says to C itself where it is and what it takes (`react_shows` in `c/ui/react.h`), so C does not read it from egui any more.
    The thirteenth is what the mouse did and the time: `c/ui/mouse.c`, used by `app/src/input.rs` (`ui.seen(|i| …)`).
    The fourteenth are the keys: which are held, which only repeat and which a command takes (`c/ui/held.c`). How the window is (its size, full screen, files dropped on it) comes the same way, so the program asks nothing of egui's input any more.
+   The fifteenth is what the program asks of its windows: the form of the cursor, text for the clipboard, where somebody types, full screen, closing (`app/src/output.rs`). `app/src/windows.rs` does it after each picture.
 
 As with the library, each step can be merged on its own, and we can stop after any of them.
 

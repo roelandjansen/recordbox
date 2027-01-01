@@ -8,6 +8,7 @@
 //! browser had, and both return when the browser window is closed or the command is chosen
 //! again.
 
+use crate::output::Output as _;
 use crate::input::Seen as _;
 use crate::app::*;
 
@@ -47,11 +48,11 @@ fn shot_step(app: &mut App, ctx: &egui::Context, frame: u32, browser: Option<egu
         }
         60 => say("after the split", app),
         70 => {
-            ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(true));
+            ctx.window(egui::ViewportCommand::Fullscreen(true));
             say("main window to full screen", app);
         }
         170 => say("in full screen (the browser must be back in the main window)", app),
-        180 => ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(false)),
+        180 => ctx.window(egui::ViewportCommand::Fullscreen(false)),
         270 => {
             say("full screen left", app);
             app.split_toggle();
@@ -85,8 +86,8 @@ pub fn frame(app: &mut App, ctx: &egui::Context) -> bool {
     if !app.split.open {
         // (In full screen the size goes back once full screen is left.)
         if let Some(size) = if fullscreen { None } else { app.split.restore.take() } {
-            ctx.send_viewport_cmd(egui::ViewportCommand::MinInnerSize(egui::vec2(1100.0, 700.0 + crate::menus::BAR_H)));
-            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(size));
+            ctx.window(egui::ViewportCommand::MinInnerSize(egui::vec2(1100.0, 700.0 + crate::menus::BAR_H)));
+            ctx.window(egui::ViewportCommand::InnerSize(size));
         }
         if run {
             shot_step(app, ctx, frame, None);
@@ -100,8 +101,8 @@ pub fn frame(app: &mut App, ctx: &egui::Context) -> bool {
             app.split.restore = main_size;
         }
         if let Some(size) = main_size {
-            ctx.send_viewport_cmd(egui::ViewportCommand::MinInnerSize(egui::vec2(1100.0, dh)));
-            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(size.x, dh)));
+            ctx.window(egui::ViewportCommand::MinInnerSize(egui::vec2(1100.0, dh)));
+            ctx.window(egui::ViewportCommand::InnerSize(egui::vec2(size.x, dh)));
         }
     }
     let was = app.split.restore.unwrap_or(egui::vec2(1512.0, 921.0 + crate::menus::BAR_H));
@@ -128,8 +129,8 @@ pub fn frame(app: &mut App, ctx: &egui::Context) -> bool {
         app.split.open = false;
         app.split.applied = false;
         if let Some(size) = app.split.restore.take() {
-            ctx.send_viewport_cmd(egui::ViewportCommand::MinInnerSize(egui::vec2(1100.0, 700.0 + crate::menus::BAR_H)));
-            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(size));
+            ctx.window(egui::ViewportCommand::MinInnerSize(egui::vec2(1100.0, 700.0 + crate::menus::BAR_H)));
+            ctx.window(egui::ViewportCommand::InnerSize(size));
         }
         return false;
     }

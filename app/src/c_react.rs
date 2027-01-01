@@ -187,6 +187,7 @@ fn windows(ctx: &egui::Context) -> Windows {
     }
     // (Those have to know of a new picture first.)
     crate::input::install(ctx);
+    crate::output::install(ctx);
     crate::c_layers::install(ctx);
     let windows = Windows::default();
     ctx.kept(|d| d.set(id, windows.clone()));
