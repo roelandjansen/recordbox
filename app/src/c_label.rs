@@ -6,7 +6,8 @@ use crate::c_list::in_list;
 use crate::c_menu::{in_menu, Items, RightMenu};
 use crate::c_text::{Keep, Line, Texts};
 use crate::c_tip::Tips;
-use egui::{Color32, FontId, FontSelection, Response, Sense, TextWrapMode};
+use egui::{Color32, FontId, FontSelection, Sense, TextWrapMode};
+use crate::response::Response;
 use crate::ui::{Ui, Widget};
 
 /// For the right mouse button only; the Tab key does not stop here.

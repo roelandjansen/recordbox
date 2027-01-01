@@ -384,7 +384,7 @@ pub fn add_to_playlist_menu(app: &mut App, ui: &mut Ui, sel: &[i64]) {
 }
 
 /// A menu entry with a tick box (rekordbox's checkmark entries); true when clicked.
-fn check_item(ui: &mut Ui, on: bool, label: &str) -> egui::Response {
+fn check_item(ui: &mut Ui, on: bool, label: &str) -> crate::response::Response {
     let mut v = on;
     ui.tick(&mut v, label)
 }

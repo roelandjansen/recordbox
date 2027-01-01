@@ -6,7 +6,8 @@ use crate::input::Seen as _;
 use crate::keep::Keep as _;
 use crate::c_controls::{self, Area, Point};
 use crate::c_text::{Line, Texts};
-use egui::{self, pos2, vec2, Align2, Context, Id, LayerId, Order, Response, Sense, TextStyle, UiKind, Vec2, ViewportId};
+use egui::{self, pos2, vec2, Align2, Context, Id, LayerId, Order, Sense, TextStyle, UiKind, Vec2, ViewportId};
+use crate::response::Response;
 use crate::ui::Ui;
 use std::collections::HashMap;
 
@@ -220,8 +221,8 @@ mod tests {
         for (text, enabled) in &t.tips {
             let text = TEXTS[*text];
             resp = match (old, enabled) {
-                (true, true) => resp.on_hover_text(text),
-                (true, false) => resp.on_disabled_hover_text(text),
+                (true, true) => resp.egui.on_hover_text(text).into(),
+                (true, false) => resp.egui.on_disabled_hover_text(text).into(),
                 (false, true) => resp.tip(text),
                 (false, false) => resp.tip_disabled(text),
             };
@@ -235,7 +236,7 @@ mod tests {
                 let item = ui.add(crate::ui::Old(egui::Label::new("in the list")));
                 seen.push(("in the list".into(), item.rect));
                 if old {
-                    item.on_hover_text("tip of the item");
+                    item.egui.on_hover_text("tip of the item");
                 } else {
                     item.tip("tip of the item");
                 }

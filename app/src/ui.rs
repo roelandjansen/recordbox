@@ -6,7 +6,8 @@
 use crate::c_controls::{area, Area, Point};
 use crate::c_panel::rect;
 use crate::painter::Painter;
-use egui::{pos2, vec2, Align, Context, Direction, Id, LayerId, Layout, Pos2, Rect, Response, Sense, Style, TextWrapMode, UiBuilder, Vec2};
+use egui::{pos2, vec2, Align, Context, Direction, Id, LayerId, Layout, Pos2, Rect, Sense, Style, TextWrapMode, UiBuilder, Vec2};
+use crate::response::Response;
 use std::hash::Hash;
 use std::sync::Arc;
 
@@ -624,7 +625,7 @@ impl Ui {
     }
 
     /// A control of egui, as this one has it.
-    pub fn control_of_egui(&self, r: Rect, id: Id, sense: Sense) -> Response {
+    pub fn control_of_egui(&self, r: Rect, id: Id, sense: Sense) -> egui::Response {
         let clip = self.clip_rect();
         let of = UiBuilder::new().layer_id(self.layer_id()).max_rect(Rect::from_min_size(Pos2::ZERO, Vec2::ZERO));
         let mut ui = egui::Ui::new(self.ctx().clone(), id.with("of egui"), if self.enabled { of } else { of.disabled() });
@@ -704,7 +705,7 @@ pub struct Old<W>(pub W);
 #[cfg(test)]
 impl<W: egui::Widget> Widget for Old<W> {
     fn ui(self, ui: &mut Ui) -> Response {
-        ui.egui(|ui| ui.add(self.0))
+        ui.egui(|ui| ui.add(self.0)).into()
     }
 }
 

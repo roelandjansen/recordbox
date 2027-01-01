@@ -7,7 +7,8 @@ use crate::c_controls::{self, Area, Face, Faces, Point};
 use crate::c_react;
 use crate::c_text::{Item, Line, Texts};
 use crate::c_area::ScrollArea;
-use egui::{self, style::WidgetVisuals, vec2, AboveOrBelow, Align, Align2, Color32, Context, FontId, Id, Key, Layout, Order, Response, Sense, TextStyle, TextWrapMode, UiKind, Vec2};
+use egui::{self, style::WidgetVisuals, vec2, AboveOrBelow, Align, Align2, Color32, Context, FontId, Id, Key, Layout, Order, Sense, TextStyle, TextWrapMode, UiKind, Vec2};
+use crate::response::Response;
 use crate::ui::Ui;
 use std::cell::Cell;
 
@@ -133,7 +134,7 @@ fn popup(ui: &Ui, id: Id, field: &Response, side: AboveOrBelow, add: impl FnOnce
         ui.ctx().memory_mut(|m| m.open_popup(id));
         egui::popup::popup_above_or_below_widget(ui.of_egui(), id, field, side, egui::PopupCloseBehavior::IgnoreClicks, |ui| Ui::within(ui, add));
         ui.ctx().memory_mut(|m| m.close_popup());
-        return (ui.ctx().read_response(id.with("move")), ui.ctx().memory(|m| m.area_rect(id)).unwrap_or(egui::Rect::NOTHING));
+        return (ui.ctx().read_response(id.with("move")).map(Response::from), ui.ctx().memory(|m| m.area_rect(id)).unwrap_or(egui::Rect::NOTHING));
     }
     let (at, corner) = match side {
         AboveOrBelow::Above => (field.rect.left_top(), Align2::LEFT_BOTTOM),
@@ -260,7 +261,7 @@ impl Field {
         if ui.is_rect_visible(all) {
             let (hovered, pressed) = crate::ui_feel::item(&resp);
             let w = &ui.visuals().widgets;
-            let now = if opened { &w.open } else { ui.style().interact(&resp) };
+            let now = if opened { &w.open } else { resp.look(ui.style()) };
             let faces = if opened { Faces { rest: face(now, true), over: face(now, true), down: face(now, true), hovered, pressed } } else { Faces { rest: face(&w.inactive, true), over: face(&w.hovered, true), down: face(&w.active, true), hovered, pressed } };
             c_controls::face(ui.painter(), all, &faces);
             let at = Align2::RIGHT_CENTER.align_size_within_rect(icon, place).expand(now.expansion);
@@ -346,7 +347,7 @@ mod tests {
             if let Some(h) = c.height {
                 f = f.height(h);
             }
-            ui.egui(|ui| f.show_ui(ui, |ui| Ui::within(ui, |ui| entries(ui, c, old, false, &mut inner)))).response
+            ui.egui(|ui| f.show_ui(ui, |ui| Ui::within(ui, |ui| entries(ui, c, old, false, &mut inner)))).response.into()
         } else {
             let mut f = Field::new(n).width(c.width).selected_text(&c.value);
             if c.bold {

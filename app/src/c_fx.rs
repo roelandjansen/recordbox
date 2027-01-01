@@ -556,7 +556,7 @@ fn release_used(ui: &mut Ui, controls: &Controls, used: &Used, u: usize, control
 const COLORED: [usize; CHANNELS] = [fx::SAMPLER, 2, 0, 1, 3, fx::MASTER];
 
 /// The list of effects. Returns the one that was chosen.
-fn color_list(ui: &mut Ui, button: &egui::Response, id: &str, kind: u8) -> Option<u8> {
+fn color_list(ui: &mut Ui, button: &crate::response::Response, id: &str, kind: u8) -> Option<u8> {
     let mut chosen = None;
     dropdown(ui, button, id, |ui| {
         for (name, k) in crate::cfx::LIST {
@@ -680,7 +680,7 @@ pub fn merge(app: &mut App, ui: &mut Ui, r: Rect) {
     }
 }
 
-fn merge_settings(app: &mut App, ui: &mut Ui, gear: &egui::Response) {
+fn merge_settings(app: &mut App, ui: &mut Ui, gear: &crate::response::Response) {
     dropdown(ui, gear, "mfxsettingspop", |ui| {
         // "MERGE FX Settings": for each of MERGE FX 1..4 a preset and its four parts.
         ui.set_min_width(640.0);

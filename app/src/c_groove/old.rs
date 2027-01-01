@@ -80,7 +80,7 @@ fn fallback_icon(p: &Painter, name: &str, r: Rect, c: Color32) {
 }
 
 /// How a `CustomTextButton` shows hover, press and disabled: (opacity, hover highlight).
-fn feedback(resp: &egui::Response, enabled: bool) -> (f32, f32) {
+fn feedback(resp: &crate::response::Response, enabled: bool) -> (f32, f32) {
     if !enabled {
         (0.3, 0.0)
     } else {
@@ -95,7 +95,7 @@ fn fade(c: Color32, a: f32) -> Color32 {
 }
 
 /// A, B, SINGLE, MULTI: a 1 pt outline (#969696, blue when on), white bold text.
-fn outline_button(ui: &mut Ui, r: Rect, id: impl std::hash::Hash, label: &str, on: bool, font: FontId) -> egui::Response {
+fn outline_button(ui: &mut Ui, r: Rect, id: impl std::hash::Hash, label: &str, on: bool, font: FontId) -> crate::response::Response {
     let resp = crate::c_react::at(ui, r, ui.id().with(id), Sense::click());
     let (a, hot) = feedback(&resp, true);
     let p = ui.painter();
@@ -107,7 +107,7 @@ fn outline_button(ui: &mut Ui, r: Rect, id: impl std::hash::Hash, label: &str, o
     resp
 }
 
-fn icon_button(ui: &mut Ui, r: Rect, id: impl std::hash::Hash, name: &'static str, at: Rect, enabled: bool) -> egui::Response {
+fn icon_button(ui: &mut Ui, r: Rect, id: impl std::hash::Hash, name: &'static str, at: Rect, enabled: bool) -> crate::response::Response {
     let resp = crate::c_react::at(ui, r, ui.id().with(id), if enabled { Sense::click() } else { Sense::hover() });
     let (a, hot) = feedback(&resp, enabled);
     let p = ui.painter().clone();
@@ -120,7 +120,7 @@ fn icon_button(ui: &mut Ui, r: Rect, id: impl std::hash::Hash, name: &'static st
 }
 
 /// An 18 pt rotary knob for a value 0..100 (step 1): drag up or down, double click for 50.
-fn small_knob(ui: &mut Ui, r: Rect, id: impl std::hash::Hash, value: f32, enabled: bool) -> (Option<f32>, egui::Response) {
+fn small_knob(ui: &mut Ui, r: Rect, id: impl std::hash::Hash, value: f32, enabled: bool) -> (Option<f32>, crate::response::Response) {
     let resp = crate::c_react::at(ui, r, ui.id().with(id), if enabled { Sense::click_and_drag() } else { Sense::hover() });
     let mut out = None;
     let acc = resp.id.with("acc");
@@ -150,7 +150,7 @@ fn small_knob(ui: &mut Ui, r: Rect, id: impl std::hash::Hash, value: f32, enable
     (out, resp)
 }
 
-fn turned(used: &mut Used, id: u32, value: &mut f32, knob: (Option<f32>, egui::Response)) {
+fn turned(used: &mut Used, id: u32, value: &mut f32, knob: (Option<f32>, crate::response::Response)) {
     if let Some(v) = knob.0 {
         if v != *value {
             used.turned = id;
@@ -206,7 +206,7 @@ pub fn groove<'a>(s: &Groove<'a>, ui: &mut Ui, place: Rect) -> (Used, Groove<'a>
         p.rect_filled(r, 2.0, c);
         p.rect_filled(inner, 0.0, c);
     };
-    let bright = |resp: &egui::Response| crate::motion::mix(BTN_FILL.c(), lighten(BTN_FILL.c()), crate::ui_feel::hot(resp));
+    let bright = |resp: &crate::response::Response| crate::motion::mix(BTN_FILL.c(), lighten(BTN_FILL.c()), crate::ui_feel::hot(resp));
     half(name_r, Rect::from_min_max(pos2(name_r.max.x - 3.0, name_r.min.y), name_r.max), if lit { BTN_FILL.c() } else { bright(&nresp) });
     if lit {
         p.rect_stroke(name_r, 2.0, Stroke::new(1.0_f32, BLUE), StrokeKind::Inside);

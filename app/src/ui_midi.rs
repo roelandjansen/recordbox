@@ -479,7 +479,7 @@ fn sort_rows(w: &mut Win, col: usize) {
 // ---------------------------------------------------------------------- drawing
 
 /// One of the window's lists. Returns the item picked.
-fn menu_popup(ui: &mut Ui, resp: &egui::Response, id: egui::Id, width: f32, items: &[String], at: &mut HashMap<String, Pos2>) -> Option<usize> {
+fn menu_popup(ui: &mut Ui, resp: &crate::response::Response, id: egui::Id, width: f32, items: &[String], at: &mut HashMap<String, Pos2>) -> Option<usize> {
     if resp.clicked() {
         crate::c_list::toggle(ui.ctx(), id);
     }
@@ -592,7 +592,7 @@ fn content(app: &mut App, ui: &mut Ui, all: Rect, live: bool) {
 }
 
 /// The ADD menu: the current tab's commands, those of each category below its name.
-fn add_menu(app: &mut App, ui: &mut Ui, resp: &egui::Response) {
+fn add_menu(app: &mut App, ui: &mut Ui, resp: &crate::response::Response) {
     let id = ui.id().with("add_pop");
     if resp.clicked() {
         crate::c_list::toggle(ui.ctx(), id);

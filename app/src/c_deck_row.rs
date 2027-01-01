@@ -163,7 +163,7 @@ fn type_tempo(app: &mut App, ui: &mut Ui, r: Rect) {
 }
 
 /// True on a click, and again every 50 ms once the button has been held for 0.4 s.
-pub(crate) fn click_or_repeat(ui: &Ui, resp: &egui::Response) -> bool {
+pub(crate) fn click_or_repeat(ui: &Ui, resp: &crate::response::Response) -> bool {
     if resp.clicked() {
         return true;
     }
@@ -191,14 +191,15 @@ mod tests {
     use crate::c_text::Texts;
     use crate::theme::*;
     use crate::ui_player::{button, lighten, seg_button};
-    use egui::{Align2, Color32, Context, Event, Key, Modifiers, Painter, PointerButton, Pos2, RawInput, Response, Sense, ViewportId, ViewportInfo};
+    use egui::{Align2, Color32, Context, Event, Key, Modifiers, Painter, PointerButton, Pos2, RawInput, Sense, ViewportId, ViewportInfo};
+    use crate::response::Response;
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
     use std::cell::Cell;
 
     // As it was drawn before; but the two ends of a loop and the way back were wider than their buttons.
 
-    fn row_button(ui: &mut Ui, r: Rect, id: &str, label: &str, lit: bool, enabled: bool) -> egui::Response {
+    fn row_button(ui: &mut Ui, r: Rect, id: &str, label: &str, lit: bool, enabled: bool) -> crate::response::Response {
         let resp = crate::c_react::at(ui, r, ui.id().with(id), Sense::click());
         let fill = if lit { BLUE.c() } else { crate::ui_feel::face(&resp, BTN.c(), lighten(BTN.c()), BG2.c()) };
         ui.painter().rect_filled(r, 2.0, fill);
@@ -206,11 +207,11 @@ mod tests {
         resp
     }
 
-    fn row_icon(ui: &mut Ui, r: Rect, id: &str, draw: impl FnOnce(&Painter, Pos2, Color32, bool)) -> egui::Response {
+    fn row_icon(ui: &mut Ui, r: Rect, id: &str, draw: impl FnOnce(&Painter, Pos2, Color32, bool)) -> crate::response::Response {
         row_icon_on(ui, r, id, true, draw)
     }
 
-    fn row_icon_on(ui: &mut Ui, r: Rect, id: &str, enabled: bool, draw: impl FnOnce(&Painter, Pos2, Color32, bool)) -> egui::Response {
+    fn row_icon_on(ui: &mut Ui, r: Rect, id: &str, enabled: bool, draw: impl FnOnce(&Painter, Pos2, Color32, bool)) -> crate::response::Response {
         let resp = crate::c_react::at(ui, r, ui.id().with(id), Sense::click());
         let fill = if !enabled { gy(0x212121) } else { crate::ui_feel::face(&resp, BTN.c(), lighten(BTN.c()), BG2.c()) };
         ui.painter().rect_filled(r, 2.0, fill);

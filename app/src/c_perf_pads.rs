@@ -9,7 +9,8 @@ use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::model::{Cue, CueKind};
 use crate::pads::PadMode;
 use crate::theme::{hex, hotcue_color, label_color};
-use egui::{Color32, Rect, Response};
+use egui::{Color32, Rect};
+use crate::response::Response;
 use crate::ui::Ui;
 
 const PADS: usize = 16;
@@ -289,12 +290,12 @@ pub(crate) mod tests {
         (view, (*frac * over).round())
     }
 
-    pub(crate) fn old_body(ui: &mut Ui, p: &Painter, r: Rect, clip: Rect, id: egui::Id, radius: f32, enabled: bool, lit: bool) -> egui::Response {
+    pub(crate) fn old_body(ui: &mut Ui, p: &Painter, r: Rect, clip: Rect, id: egui::Id, radius: f32, enabled: bool, lit: bool) -> crate::response::Response {
         old_body_of(ui, p, r, clip, id, radius, enabled, lit, BG1.c())
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn old_body_of(ui: &mut Ui, p: &Painter, r: Rect, clip: Rect, id: egui::Id, radius: f32, enabled: bool, lit: bool, face: Color32) -> egui::Response {
+    pub(crate) fn old_body_of(ui: &mut Ui, p: &Painter, r: Rect, clip: Rect, id: egui::Id, radius: f32, enabled: bool, lit: bool, face: Color32) -> crate::response::Response {
         let resp = crate::c_react::at(ui, r.intersect(clip), id, Sense::click());
         let mut fill = hl_if(&resp, enabled, face, blend(face, Color32::WHITE, 0.1));
         let dn = press_if(&resp, enabled);

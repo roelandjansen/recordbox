@@ -70,7 +70,7 @@ fn explanation(app: &mut App, ctx: &egui::Context) {
 }
 
 /// The list of EXPORT in the stem strip: Vocals / Instrumental. `button` opens it.
-pub fn strip_list(app: &mut App, ui: &mut Ui, button: &egui::Response) {
+pub fn strip_list(app: &mut App, ui: &mut Ui, button: &crate::response::Response) {
     app.stemx.rects.insert("strip_export".into(), button.rect);
     if app.deck.track.is_none() {
         return;

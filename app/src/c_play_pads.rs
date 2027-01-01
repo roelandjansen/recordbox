@@ -328,7 +328,7 @@ mod tests {
         (0..PADS).flat_map(|i| [0.3, 0.92].map(|x| place(Rect::from_min_size(egui::Pos2::ZERO, size), form, i).lerp_inside(vec2(x, 0.5)).to_vec2())).collect()
     }
 
-    fn dark(resp: &egui::Response) -> Color32 {
+    fn dark(resp: &crate::response::Response) -> Color32 {
         hl(resp, gy(0x161616), gy(0x1E1E1E))
     }
 

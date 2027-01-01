@@ -2,7 +2,8 @@
 
 use crate::c_controls::Area;
 use crate::c_panel::{show_in, Pictures, RawPanel};
-use egui::{vec2, Response, Sense};
+use egui::{vec2, Sense};
+use crate::response::Response;
 use crate::ui::Ui;
 
 #[cfg(test)]
