@@ -183,9 +183,9 @@ impl<'a> Dialog<'a> {
         let grip_id = |n: u32| id.with(("grip", n));
         let (mut over, mut pulls) = (0, false);
         for n in 0..if sizes { GRIPS } else { 0 } {
-            let Some(r) = ctx.read_response(grip_id(n)) else { continue };
-            if r.dragged() || (r.hovered() && !pulls) {
-                (over, pulls) = (grip(Rect::ZERO, n).1, r.dragged());
+            let r = crate::c_react::used(ctx, grip_id(n), Sense::drag());
+            if r.dragged || (r.hovered && !pulls) {
+                (over, pulls) = (grip(Rect::ZERO, n).1, r.dragged);
             }
         }
 

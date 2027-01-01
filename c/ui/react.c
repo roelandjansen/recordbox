@@ -18,7 +18,16 @@ struct near {
 	bool inside;
 };
 
+// Controls, and where the one with a certain id is.
+struct list {
+	struct react_control *all;
+	size_t count;
+	size_t room;			// a power of two
+	uint32_t *places;		// twice as many: its number and 1 more, near where its id belongs; 0: free
+};
+
 struct react {
+	struct list shown;		// in this picture, for the next one
 	struct react_control *controls;
 	size_t control_count;
 	size_t control_room;
@@ -78,6 +87,8 @@ void react_free(struct react *r)
 {
 	if (!r)
 		return;
+	free(r->shown.all);
+	free(r->shown.places);
 	free(r->controls);
 	free(r->near);
 	free(r);
@@ -375,34 +386,125 @@ static void react(struct react *r, const struct react_event *events, size_t coun
 	r->drag_stopped = r->dragged != before ? before : 0;
 }
 
-static bool take_controls(struct react *r, const struct react_control *controls, size_t count)
+// Where this id is in `places`, or the free place for it.
+static size_t place_of(const struct list *l, uint64_t id)
 {
+	const size_t mask = l->room * 2 - 1;
+	size_t i = (size_t)(id * UINT64_C(0x9E3779B97F4A7C15) >> 32) & mask;
+
+	while (l->places[i] && l->all[l->places[i] - 1].id != id)
+		i = (i + 1) & mask;
+	return i;
+}
+
+static bool grow(struct list *l)
+{
+	const size_t room = l->room ? l->room * 2 : 64;
+	struct react_control *all = realloc(l->all, room * sizeof(*all));
+	uint32_t *places;
+
+	if (!all)
+		return false;
+	l->all = all;
+	places = calloc(room * 2, sizeof(*places));
+	if (!places)
+		return false;
+	free(l->places);
+	l->places = places;
+	l->room = room;
+	for (size_t i = 0; i < l->count; i++)
+		l->places[place_of(l, l->all[i].id)] = (uint32_t)i + 1;
+	return true;
+}
+
+bool react_shows(struct react *r, const struct react_control *c)
+{
+	struct list *l = &r->shown;
+	struct react_control *known;
+	size_t i;
+
+	if (l->count == l->room && !grow(l))
+		return false;
+	i = place_of(l, c->id);
+	if (!l->places[i]) {
+		l->all[l->count++] = *c;
+		l->places[i] = (uint32_t)l->count;
+		return true;
+	}
+	known = &l->all[l->places[i] - 1];
+	known->area = c->area;
+	known->whole = c->whole;
+	known->senses |= c->senses;
+	known->enabled |= c->enabled;
+	return true;
+}
+
+bool react_find(const struct react *r, uint64_t id, struct react_control *c)
+{
+	const struct list *l = &r->shown;
+	const struct react_control *before;
+
+	if (l->count > 0) {
+		const size_t i = place_of(l, id);
+
+		if (l->places[i]) {
+			*c = l->all[l->places[i] - 1];
+			return true;
+		}
+	}
+	before = find(r, id);
+	if (before)
+		*c = *before;
+	return before != NULL;
+}
+
+// The controls of this layer, or with `others` those of none of them, in the order in which they were shown.
+static void take_layer(struct react *r, const uint64_t *layers, size_t count, bool others)
+{
+	for (size_t i = 0; i < r->shown.count; i++) {
+		const struct react_control *c = &r->shown.all[i];
+		bool in = false;
+
+		for (size_t k = 0; k < count && !in; k++)
+			in = c->layer == layers[k];
+		if (in != others)
+			r->controls[r->control_count++] = *c;
+	}
+}
+
+// From back to front, layer by layer.
+static bool take_controls(struct react *r, const uint64_t *layers, size_t layer_count)
+{
+	struct list *l = &r->shown;
+
 	r->control_count = 0;
 	r->near_count = 0;
-	if (count > r->control_room) {
-		const size_t room = count + count / 2;
-		struct react_control *c = realloc(r->controls, room * sizeof(*c));
+	if (l->count > r->control_room) {
+		struct react_control *c = realloc(r->controls, l->room * sizeof(*c));
 		struct near *n;
 
 		if (!c)
 			return false;
 		r->controls = c;
-		n = realloc(r->near, room * sizeof(*n));
+		n = realloc(r->near, l->room * sizeof(*n));
 		if (!n)
 			return false;
 		r->near = n;
-		r->control_room = room;
+		r->control_room = l->room;
 	}
-	if (count > 0)
-		memcpy(r->controls, controls, count * sizeof(*controls));
-	r->control_count = count;
+	take_layer(r, layers, layer_count, true);
+	for (size_t i = 0; i < layer_count; i++)
+		take_layer(r, &layers[i], 1, false);
+	l->count = 0;
+	if (l->places)
+		memset(l->places, 0, l->room * 2 * sizeof(*l->places));
 	return true;
 }
 
-bool react_begin(struct react *r, double time, const struct react_control *controls, size_t control_count, const struct react_event *events,
+bool react_begin(struct react *r, double time, const uint64_t *layers, size_t layer_count, const struct react_event *events,
 	size_t event_count)
 {
-	const bool ok = take_controls(r, controls, control_count);
+	const bool ok = take_controls(r, layers, layer_count);
 
 	r->time = time;
 	take_events(r, events, event_count);
