@@ -4,6 +4,7 @@
 pub(crate) mod c_analysis;
 pub(crate) mod c_database;
 pub(crate) mod c_file;
+pub(crate) mod c_rekordbox;
 pub(crate) mod c_sampler;
 pub(crate) mod c_write;
 pub(crate) mod grid;
@@ -11,6 +12,8 @@ pub(crate) mod grid;
 mod old_open;
 #[cfg(test)]
 mod old_reads;
+#[cfg(test)]
+mod old_rekordbox;
 #[cfg(test)]
 mod old_writes;
 
