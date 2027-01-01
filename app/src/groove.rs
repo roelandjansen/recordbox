@@ -1539,7 +1539,7 @@ impl App {
             match r {
                 Ok((dir, pack)) => {
                     let tracks = kits::first_kit(&dir, &pack);
-                    match crate::sampler_lib::register_pack(&self.db.conn, &dir, &pack) {
+                    match crate::sampler_lib::register_pack(&self.db, &dir, &pack) {
                         Ok(_) => {
                             self.mixx.lib.measured_all = false;
                             self.smplib_reload();

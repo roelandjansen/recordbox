@@ -366,15 +366,15 @@ fn store_fresh_cues(db: &crate::db::Db, track: i64, cues: &[Cue]) -> anyhow::Res
     if cues.is_empty() {
         return Ok(false);
     }
-    let tx = db.conn.unchecked_transaction()?;
-    if !db.cues(track)?.is_empty() {
-        return Ok(false);
-    }
-    for cue in cues {
-        db.save_cue(cue)?;
-    }
-    tx.commit()?;
-    Ok(true)
+    db.together(|| {
+        if !db.cues(track)?.is_empty() {
+            return Ok(false);
+        }
+        for cue in cues {
+            db.save_cue(cue)?;
+        }
+        Ok(true)
+    })
 }
 
 /// Personal CUE tendency: where the user's cues sit, in whole bars from the first downbeat.

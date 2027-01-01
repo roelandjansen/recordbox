@@ -841,17 +841,7 @@ pub fn link_key(id: i64) -> String {
 /// The tracks made by stem exports.
 pub fn made_set(app: &mut App) -> &HashSet<i64> {
     if app.stemx.made.is_none() {
-        let mut set = HashSet::new();
-        if let Ok(mut st) = app.db.conn.prepare("SELECT key FROM settings WHERE substr(key, 1, 8) = 'stem_of_'") {
-            if let Ok(rows) = st.query_map([], |r| r.get::<_, String>(0)) {
-                for k in rows.flatten() {
-                    if let Some(id) = k.strip_prefix("stem_of_").and_then(|v| v.parse::<i64>().ok()) {
-                        set.insert(id);
-                    }
-                }
-            }
-        }
-        app.stemx.made = Some(set);
+        app.stemx.made = Some(app.db.ids(crate::db::c_database::Numbers::Stems, 0).unwrap_or_default().into_iter().collect());
     }
     app.stemx.made.as_ref().unwrap()
 }

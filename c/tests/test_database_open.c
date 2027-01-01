@@ -97,7 +97,7 @@ static void test_open(const char *dir)
 		CHECK(db_make_ready(db, p, &error) && error.len == 0 && sqlite3_get_autocommit(db));
 		CHECK(query(db, "PRAGMA user_version") == DB_VERSION && query(db, "PRAGMA foreign_keys") == 1 && query(db, "PRAGMA synchronous") == 1);
 		CHECK(query(db, "SELECT COUNT(*) FROM mytags") == 28 && query(db, "SELECT COUNT(*) FROM mytags WHERE parent=0") == 4);
-		CHECK(query(db, "SELECT COUNT(*) FROM sqlite_master WHERE type='table'") == 23 && query(db, "SELECT COUNT(*) FROM sqlite_master WHERE sql LIKE 'CREATE INDEX%'") == 4);
+		CHECK(query(db, "SELECT COUNT(*) FROM sqlite_master WHERE type='table'") == 25 && query(db, "SELECT COUNT(*) FROM sqlite_master WHERE sql LIKE 'CREATE INDEX%'") == 5);
 	}
 	CHECK(copies(dir, "", copy, sizeof(copy)) == 0 && db_make_sampler(db, &error) && sqlite3_close(db) == SQLITE_OK);
 

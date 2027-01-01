@@ -726,6 +726,13 @@ pub struct CensorRegion {
 }
 
 impl CensorRegion {
+    /// As the library keeps it.
+    pub(crate) fn row(&self) -> crate::db::c_analysis::Censor {
+        crate::db::c_analysis::Censor { id: self.id, start: self.a * 1000.0, end: self.b * 1000.0, beats: crate::pads_ext::encode_beats(&self.beats) }
+    }
+}
+
+impl CensorRegion {
     pub fn beat(&self, kind: usize) -> f64 {
         let (n, d) = self.beats[kind.min(3)];
         n as f64 / d.max(1) as f64

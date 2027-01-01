@@ -4853,29 +4853,14 @@ pub fn migrate_lufs_default(db: &Db, prefs: &Prefs, raw_prefs: Option<&str>) -> 
     if was_old_default {
         next.target_lufs = -10.0;
     }
-    db.begin()?;
-    let r = (|| -> anyhow::Result<()> {
+    db.together(|| {
         if was_old_default {
-            db.conn.execute("UPDATE tracks SET gain_db = gain_db - 2.0 WHERE analyzed = 1 AND gain_db IS NOT NULL", [])?;
-            db.conn.execute(
-                "UPDATE trash SET json = json_set(json, '$.track.gain_db', json_extract(json, '$.track.gain_db') - 2.0) WHERE json_extract(json, '$.track.analyzed') = 1 AND json_extract(json, '$.track.gain_db') IS NOT NULL",
-                [],
-            )?;
-            db.conn.execute("INSERT OR REPLACE INTO settings(key,value) VALUES('prefs', ?1)", [serde_json::to_string(&next)?])?;
+            db.add_to_gains(-2.0)?;
+            db.save_setting("prefs", &serde_json::to_string(&next)?)?;
         }
-        db.conn.execute("INSERT OR REPLACE INTO settings(key,value) VALUES('lufs_default_migrated', '1')", [])?;
-        Ok(())
-    })();
-    match r {
-        Ok(()) => {
-            db.commit()?;
-            Ok(next)
-        }
-        Err(e) => {
-            db.rollback();
-            Err(e)
-        }
-    }
+        db.save_setting("lufs_default_migrated", "1")
+    })?;
+    Ok(next)
 }
 
 /// Identity of a device play history for "already imported" counting: drive name, history

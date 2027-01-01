@@ -70,11 +70,10 @@ fn a_track_reference_is_confined_to_its_own_pack() {
     std::fs::write(base.path().join("original.wav"), b"original").unwrap();
     let xml = KIT.replace("Kit/One.wav", "../original.wav");
     let archive = archive(base.path(), &xml, &[("Kit/Two.wav", b"two")]);
-    let db = Connection::open_in_memory().unwrap();
-    ensure(&db).unwrap();
+    let db = Db::open(Path::new(":memory:")).unwrap();
     if let Ok((dir, pack)) = unpack(&archive, base.path()) {
         register_pack(&db, &dir, &pack).unwrap();
-        let rows = all_samples(&db).unwrap();
+        let rows = db.samples().unwrap();
         assert!(rows.iter().all(|r| r.name == "Two"));
     }
     assert_eq!(
@@ -194,15 +193,15 @@ fn reference_grid_follows_the_right_sample_into_the_collection() {
     assert!(!dir.join("sampler_pack.xml").exists());
     let library = base.path().join("library.db");
     let db = crate::db::Db::open(&library).unwrap();
-    let id = register_pack(&db.conn, &dir, &pack).unwrap();
+    let id = register_pack(&db, &dir, &pack).unwrap();
     let same = super::archive::factory(&packfile, &dir).unwrap();
-    assert_eq!(register_pack(&db.conn, &dir, &same).unwrap(), id);
-    assert_eq!(lists(&db.conn).unwrap().len(), 2);
+    assert_eq!(register_pack(&db, &dir, &same).unwrap(), id);
+    assert_eq!(db.sampler_lists().unwrap().len(), 2);
     drop(db);
     let db = crate::db::Db::open(&library).unwrap();
-    let lid = kits::downloaded_id(&db.conn, "Bass Music Kit").unwrap();
-    assert!(kits::downloaded_id(&db.conn, "Hard Groove Kit").is_none());
-    let slots = kits::list_slots(&db.conn, lid).unwrap();
+    let lid = kits::downloaded_id(&db, "Bass Music Kit").unwrap();
+    assert!(kits::downloaded_id(&db, "Hard Groove Kit").is_none());
+    let slots = kits::list_slots(&db, lid).unwrap();
     let first = slots[0].as_ref().unwrap();
     assert_eq!(
         (first.name.as_str(), first.bpm, first.first_beat),
@@ -228,7 +227,7 @@ fn reference_grid_follows_the_right_sample_into_the_collection() {
     db.save_grid(id, &grid).unwrap();
     // An edit of this test-only WAV must not inherit the previous grid.
     std::fs::write(path, b"replacement").unwrap();
-    assert!(pack_grid::for_path(&db.conn, &first.url).unwrap().is_none());
+    assert!(db.pack_grid(&first.url).unwrap().is_none());
     let replacement = super::archive::factory(&packfile, &dir).unwrap();
     assert!(!replacement.grids.contains_key(&2));
     assert_eq!(std::fs::read(path).unwrap(), b"replacement");
@@ -244,12 +243,11 @@ fn registration_rolls_back_on_a_database_error() {
         &[("Kit/One.wav", b"first"), ("Kit/Two.wav", b"second")],
     );
     let (dir, pack) = unpack(&zip, base.path()).unwrap();
-    let db = Connection::open_in_memory().unwrap();
-    ensure(&db).unwrap();
-    db.execute_batch("CREATE TRIGGER reject_list BEFORE INSERT ON sampler_list_tracks BEGIN SELECT RAISE(ABORT, 'test'); END;").unwrap();
+    let db = Db::open(Path::new(":memory:")).unwrap();
+    db.conn.execute_batch("CREATE TRIGGER reject_list BEFORE INSERT ON sampler_list_tracks BEGIN SELECT RAISE(ABORT, 'test'); END;").unwrap();
     assert!(register_pack(&db, &dir, &pack).is_err());
-    assert!(lists(&db).unwrap().is_empty());
-    assert!(all_samples(&db).unwrap().is_empty());
+    assert!(db.sampler_lists().unwrap().is_empty());
+    assert!(db.samples().unwrap().is_empty());
 }
 
 #[test]

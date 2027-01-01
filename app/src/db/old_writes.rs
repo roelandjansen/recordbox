@@ -13,6 +13,7 @@ impl Old<'_> {
     }
     /// Insert a track; returns its new id.
     pub fn insert_track(&self, t: &Track) -> Result<i64> {
+        let id = self.last_track_id()? + 1;
         self.conn.execute(
             "INSERT INTO tracks(path,title,artist,album,album_artist,genre,label,remixer,original_artist,composer,lyricist,mix_name,comment,grouping,message,year,track_no,disc_no,release_date,duration,sample_rate,bitrate,bit_depth,file_size,file_type,bpm,key,rating,color,date_added,date_created,play_count,analyzed,grid_locked,autoload_hotcue,gain_db,artwork,raw_samples,key_manual,key_text)
              VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24,?25,?26,?27,?28,?29,?30,?31,?32,?33,?34,?35,?36,?37,?38,?39,?40)",
@@ -24,7 +25,16 @@ impl Old<'_> {
                 t.autoload_hotcue as i64, t.gain_db, t.artwork, t.raw_samples as i64, t.key_manual as i64, t.key_text
             ],
         )?;
-        Ok(self.conn.last_insert_rowid())
+        self.conn.execute("UPDATE tracks SET id=?1 WHERE id=?2", params![id, self.conn.last_insert_rowid()])?;
+        Ok(id)
+    }
+    /// (New: an id is never used again. The old code gave the lowest one behind those that were there.)
+    fn last_track_id(&self) -> Result<i64> {
+        let mut last = self.setting("last_track_id").map_or(0, |v| v.parse().unwrap());
+        for sql in ["SELECT COALESCE(MAX(id), 0) FROM tracks", "SELECT COALESCE(MAX(track_id), 0) FROM trash"] {
+            last = last.max(self.conn.query_row(sql, [], |r| r.get(0))?);
+        }
+        Ok(last)
     }
     pub fn update_track(&self, t: &Track) -> Result<()> {
         self.conn.execute(
@@ -139,6 +149,9 @@ impl Old<'_> {
         Ok(())
     }
     pub fn delete_track(&self, id: i64) -> Result<()> {
+        if self.track(id).is_some() {
+            self.set_setting("last_track_id", &self.last_track_id()?.to_string());
+        }
         self.conn.execute("DELETE FROM tracks WHERE id=?1", [id])?;
         Ok(())
     }
@@ -332,6 +345,10 @@ fn dump(db: &Db) -> Vec<String> {
     out
 }
 
+fn tracks(conn: &rusqlite::Connection) -> Vec<i64> {
+    conn.prepare_cached("SELECT id FROM tracks ORDER BY id").unwrap().query_map([], |r| r.get(0)).unwrap().map(|id| id.unwrap()).collect()
+}
+
 /// Numbers that look random, and are the same each time.
 struct Dice(u64);
 
@@ -420,7 +437,10 @@ impl Dice {
 macro_rules! change {
     ($db:expr, $dice:expr) => {{
         let (db, d) = (&$db, &mut *$dice);
-        let (track, node, tag, seq) = (1 + d.n(45), 1 + d.n(12), 1 + d.n(35), d.n(6));
+        // Mostly one that is there.
+        let there = tracks(&db.conn);
+        let track = if d.n(4) == 0 || there.is_empty() { 1 + d.n(45) } else { there[d.n(there.len() as i64) as usize] };
+        let (node, tag, seq) = (1 + d.n(12), 1 + d.n(35), d.n(6));
         let what = d.n(36);
         let mut id = None;
         let done = match what {

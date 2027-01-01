@@ -188,10 +188,18 @@ enum db_numbers {
 	DB_FILE_STAMPS,				// track, size of its file, and time it was changed
 	DB_PLACES,					// playlist, and the number of tracks before it; for each place of a track
 	DB_TAGS_OF,					// tag; those of a track
+	DB_WITH_WAVE,				// track; those with a stored waveform
+	DB_WITH_VOCALS,				// track; those with stored vocals
+	DB_RENDERED,				// track; those made by rendering an edit or stems
+	DB_STEMS,					// track; those made from the stems of another
+	DB_CENSOR_STATE,			// 1 when it is on, effect; of a track, and nothing when it never was set
+	DB_SAMPLER_COUNTS,			// sampler list, number of samples; -1 for all samples
+	DB_SAMPLE_MODES,			// track, mode of the sample made from it (database_sampler.h)
+	DB_SAMPLE_MODE,				// mode of the sample made from a track
 	DB_NUMBER_LISTS,
 };
 
-// `id` is used by the first three and the last two only.
+// `id` is for the lists of a playlist, history or track, and not used by the others.
 struct sqlite3_stmt *db_numbers(struct sqlite3 *db, enum db_numbers list, int64_t id);
 
 // Reads the first `count` numbers of a row.

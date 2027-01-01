@@ -1,8 +1,10 @@
 //! The app's own private library database (SQLite in ~/.local/share/Recordbox).
 //! It never opens or writes rekordbox's library, and never writes to audio files.
 
+pub(crate) mod c_analysis;
 pub(crate) mod c_database;
 pub(crate) mod c_file;
+pub(crate) mod c_sampler;
 pub(crate) mod c_write;
 pub(crate) mod grid;
 #[cfg(test)]

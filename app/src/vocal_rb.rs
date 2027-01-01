@@ -861,8 +861,8 @@ pub fn backfill_poll(app: &mut crate::app::App) {
         // Tracks with a stored waveform (analysed) and no vocal levels from either source.
         let rb = rb_anlz(app);
         let has_rb = |path: &str| rb.get(path).map(|b| crate::export::anlz::read_sections(&std::path::PathBuf::from(b).with_extension("2EX")).contains_key("PVDI")).unwrap_or(false);
-        let with_vocal: std::collections::HashSet<i64> = app.db.conn.prepare("SELECT track_id FROM vocals").and_then(|mut st| st.query_map([], |r| r.get::<_, i64>(0)).map(|it| it.flatten().collect())).unwrap_or_default();
-        let with_wave: std::collections::HashSet<i64> = app.db.conn.prepare("SELECT track_id FROM waves").and_then(|mut st| st.query_map([], |r| r.get::<_, i64>(0)).map(|it| it.flatten().collect())).unwrap_or_default();
+        let with_vocal: std::collections::HashSet<i64> = app.db.ids(crate::db::c_database::Numbers::WithVocals, 0).unwrap_or_default().into_iter().collect();
+        let with_wave: std::collections::HashSet<i64> = app.db.ids(crate::db::c_database::Numbers::WithWave, 0).unwrap_or_default().into_iter().collect();
         let q: Vec<(i64, String)> = app.tracks.iter().filter(|t| !t.missing && with_wave.contains(&t.id) && !with_vocal.contains(&t.id) && !has_rb(&t.path)).map(|t| (t.id, t.path.clone())).collect();
         if std::env::var("PREPDECK_VOCAL_BACKFILL").is_ok() {
             eprintln!("vocal backfill: {} tracks to fill in", q.len());

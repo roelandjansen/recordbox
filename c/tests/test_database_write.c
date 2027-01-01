@@ -235,6 +235,19 @@ static void test_tags(sqlite3 *db)
 	CHECK(db_history_of(db, TEXT("x"), &history, &error) && db_delete_histories(db, &error) && query(db, "SELECT COUNT(*) FROM histories") == 0);
 
 	CHECK(db_delete_track(db, 1, &error) && query(db, "SELECT COUNT(*) FROM tracks") == 1 && query(db, "SELECT COUNT(*) FROM cues") == 0 && error.len == 0);
+
+	// An id is never used again: not after the last track went, nor that of one that can come back.
+	struct db_track t = some_track(TEXT("/new.mp3"));
+	CHECK(db_add_track(db, &t, &b, &error) && b == 3 && db_delete_track(db, 3, &error) && db_delete_track(db, 99, &error));
+	CHECK(db_add_track(db, &t, &b, &error) && b == 4 && db_delete_track(db, 4, &error) && db_delete_track(db, 2, &error));
+	CHECK(sqlite3_exec(db, "DELETE FROM settings WHERE key='last_track_id'; INSERT INTO trash VALUES(1, 20, '/old', '', '', 0, '', NULL, NULL)", NULL, NULL, NULL) == SQLITE_OK);
+	CHECK(db_add_track(db, &t, &b, &error) && b == 21 && query(db, "SELECT COUNT(*) FROM tracks") == 1);
+
+	// The picture goes with its playlist, also in a folder.
+	CHECK(sqlite3_exec(db, "INSERT INTO playlists VALUES(50, 0, 'F', 1, 9, NULL), (51, 50, 'P', 0, 0, NULL);"
+		"INSERT INTO settings VALUES('playlist_art_51', '/x.png'), ('playlist_art_5', '/y.png')", NULL, NULL, NULL) == SQLITE_OK);
+	CHECK(db_delete_playlist(db, 50, &error) && query(db, "SELECT COUNT(*) FROM settings WHERE key GLOB 'playlist_art_*'") == 1);
+	CHECK(query(db, "SELECT COUNT(*) FROM playlists WHERE id IN (50, 51)") == 0);
 	buf_free(&error);
 }
 

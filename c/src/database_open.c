@@ -58,6 +58,14 @@ static const char *const tables[] = {
 	"CREATE TABLE IF NOT EXISTS track_matches(a INTEGER NOT NULL " OF_TRACK ", b INTEGER NOT NULL " OF_TRACK ", PRIMARY KEY(a, b))",
 };
 
+// Parts of tracks that are censored. (Not for tracks only that are there: they stay for one that comes back.)
+static const char *const censor_tables[] = {
+	"CREATE TABLE IF NOT EXISTS active_censor(id INTEGER PRIMARY KEY, track_id INTEGER NOT NULL, in_ms REAL NOT NULL, out_ms REAL NOT NULL, "
+		"params TEXT NOT NULL DEFAULT '')",
+	"CREATE INDEX IF NOT EXISTS active_censor_track ON active_censor(track_id)",
+	"CREATE TABLE IF NOT EXISTS active_censor_content(track_id INTEGER PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 0, effect INTEGER NOT NULL DEFAULT 0)",
+};
+
 static const char *const sampler_tables[] = {
 	"CREATE TABLE IF NOT EXISTS sampler_lists(id INTEGER PRIMARY KEY, seq INTEGER NOT NULL, name TEXT NOT NULL, "
 		"attribute INTEGER NOT NULL, parent_id INTEGER NOT NULL)",
@@ -200,7 +208,7 @@ static bool upgrade(sqlite3 *db, struct buf *error)
 {
 	char version[40];
 
-	if (!run_all(db, tables, COUNT(tables), error) || !db_make_sampler(db, error))
+	if (!run_all(db, tables, COUNT(tables), error) || !db_make_sampler(db, error) || !run_all(db, censor_tables, COUNT(censor_tables), error))
 		return false;
 	for (size_t i = 0; i < COUNT(columns); i++) {
 		if (!has(db, columns[i].test) && !run(db, columns[i].add, error))

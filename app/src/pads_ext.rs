@@ -86,17 +86,15 @@ pub struct PadsState {
     /// Where each deck's pad panel was last drawn (for the scripted run), and in which layout.
     pub rects: [crate::gui::Rect; 4],
     pub c4: bool,
-    /// The censor's tables exist in the database.
-    tables: bool,
 }
 
 impl Default for PadsState {
     fn default() -> PadsState {
-        PadsState { deck: Default::default(), editor_open: false, rects: [crate::gui::Rect::NOTHING; 4], c4: false, tables: false }
+        PadsState { deck: Default::default(), editor_open: false, rects: [crate::gui::Rect::NOTHING; 4], c4: false }
     }
 }
 
-fn encode_beats(b: &[(u16, u16); 4]) -> String {
+pub(crate) fn encode_beats(b: &[(u16, u16); 4]) -> String {
     b.iter().map(|x| format!("{}/{}", x.0, x.1)).collect::<Vec<_>>().join(",")
 }
 
@@ -618,35 +616,17 @@ impl App {
 
     // ------------------------------------------------------------------ ACT. CENSR
 
-    fn censor_tables(&mut self) {
-        if self.pads.tables {
-            return;
-        }
-        // (rekordbox: a `djmdActiveCensor` row per region and on / effect per content.)
-        let _ = self.db.conn.execute_batch(
-            "CREATE TABLE IF NOT EXISTS active_censor(id INTEGER PRIMARY KEY, track_id INTEGER NOT NULL, in_ms REAL NOT NULL, out_ms REAL NOT NULL, params TEXT NOT NULL DEFAULT '');
-             CREATE INDEX IF NOT EXISTS active_censor_track ON active_censor(track_id);
-             CREATE TABLE IF NOT EXISTS active_censor_content(track_id INTEGER PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 0, effect INTEGER NOT NULL DEFAULT 0);",
-        );
-        self.pads.tables = true;
-    }
-
     /// Read the loaded track's regions (`ActiveCensorView::getFromDb` 0x101087dd8).
     pub fn censor_load(&mut self) {
-        self.censor_tables();
         let track = self.deck.track;
         let mut regions = Vec::new();
         let (mut on, mut kind) = (false, 0u8);
         if let Some(id) = track {
-            if let Ok(mut q) = self.db.conn.prepare("SELECT id, in_ms, out_ms, params FROM active_censor WHERE track_id=?1 ORDER BY in_ms") {
-                if let Ok(rows) = q.query_map([id], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, f64>(1)?, r.get::<_, f64>(2)?, r.get::<_, String>(3)?))) {
-                    for (rid, a, b, p) in rows.flatten() {
-                        regions.push(CensorRegion { id: rid, a: a / 1000.0, b: b / 1000.0, beats: decode_beats(&p) });
-                    }
-                }
+            for c in self.db.censors(id).unwrap_or_default() {
+                regions.push(CensorRegion { id: c.id, a: c.start / 1000.0, b: c.end / 1000.0, beats: decode_beats(&c.beats) });
             }
-            if let Ok((e, k)) = self.db.conn.query_row("SELECT enabled, effect FROM active_censor_content WHERE track_id=?1", [id], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?))) {
-                on = e != 0;
+            if let Some((e, k)) = self.db.censor_state(id) {
+                on = e;
                 kind = k.clamp(0, 3) as u8;
             }
         }
@@ -660,9 +640,15 @@ impl App {
         self.censor_push();
     }
 
+    fn censor_saved(&mut self, done: anyhow::Result<()>) {
+        if let Err(e) = done {
+            self.toast_err(format!("The censored parts could not be saved ({e})."));
+        }
+    }
+
     fn censor_save_content(&mut self) {
         let (Some(id), on, kind) = (self.pdr().censor.track, self.pdr().censor.on, self.pdr().censor.kind) else { return };
-        let _ = self.db.conn.execute("INSERT OR REPLACE INTO active_censor_content(track_id, enabled, effect) VALUES(?1, ?2, ?3)", rusqlite::params![id, on as i64, kind as i64]);
+        self.censor_saved(self.db.set_censor_state(id, on, kind as i64));
     }
 
     /// Hand the regions to the audio thread (with the beat of the effect in use, in seconds).
@@ -780,10 +766,10 @@ impl App {
         if !censor_can_add(&self.pdr().censor.regions, a, b) {
             return false;
         }
-        self.censor_tables();
         let mut r = CensorRegion { id: 0, a, b, beats: CENSOR_DEFAULT_BEATS };
-        if self.db.conn.execute("INSERT INTO active_censor(track_id, in_ms, out_ms, params) VALUES(?1, ?2, ?3, ?4)", rusqlite::params![track, a * 1000.0, b * 1000.0, encode_beats(&r.beats)]).is_ok() {
-            r.id = self.db.conn.last_insert_rowid();
+        match self.db.add_censor(track, &r.row()) {
+            Ok(id) => r.id = id,
+            Err(e) => self.censor_saved(Err(e)),
         }
         let c = &mut self.pd().censor;
         c.regions.push(r);
@@ -824,7 +810,7 @@ impl App {
         self.pd().censor.adjust = 0;
         let Some(r) = self.pdr().censor.regions.get(i).cloned() else { return };
         if r.id > 0 {
-            let _ = self.db.conn.execute("UPDATE active_censor SET in_ms=?1, out_ms=?2 WHERE id=?3", rusqlite::params![r.a * 1000.0, r.b * 1000.0, r.id]);
+            self.censor_saved(self.db.change_censor(&r.row()));
         }
     }
 
@@ -848,7 +834,7 @@ impl App {
         };
         let r = self.pd().censor.regions.remove(i);
         if r.id > 0 {
-            let _ = self.db.conn.execute("DELETE FROM active_censor WHERE id=?1", [r.id]);
+            self.censor_saved(self.db.delete_censor(r.id));
         }
         self.censor_push();
         true
@@ -861,7 +847,6 @@ impl App {
         }
         let on = !self.pdr().censor.on;
         self.pd().censor.on = on;
-        self.censor_tables();
         self.censor_save_content();
         self.censor_push();
     }
@@ -885,13 +870,13 @@ impl App {
         if new == cur {
             return;
         }
-        let (id, text) = {
+        let row = {
             let r = &mut self.pd().censor.regions[i];
             r.beats[kind] = new;
-            (r.id, encode_beats(&r.beats))
+            r.row()
         };
-        if id > 0 {
-            let _ = self.db.conn.execute("UPDATE active_censor SET params=?1 WHERE id=?2", rusqlite::params![text, id]);
+        if row.id > 0 {
+            self.censor_saved(self.db.change_censor(&row));
         }
         self.censor_push();
     }
