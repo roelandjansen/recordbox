@@ -801,7 +801,7 @@ fn focus_end_frame(ctx: &egui::Context) {
         RING.with(|r| r.borrow_mut().retain(|x| x.0 != vp));
         return;
     }
-    let target = crate::focus::now(ctx).and_then(|id| ctx.read_response(id)).filter(|r| keyboard() && (r.layer_id != egui::LayerId::background() || vp != egui::ViewportId::ROOT) && r.rect.is_positive());
+    let target = crate::focus::now(ctx).and_then(|id| crate::c_react::find(ctx, id)).filter(|r| keyboard() && (r.layer_id != egui::LayerId::background() || vp != egui::ViewportId::ROOT) && r.rect.is_positive());
     let a = motion::toward(Id::new(("feel_ring_a", vp)), target.is_some() as u8 as f32, motion::FEEDBACK, motion::HOVER_OUT, Kind::Fade);
     let shown = RING.with(|rg| {
         let mut rg = rg.borrow_mut();
@@ -891,7 +891,7 @@ fn dialog_keys_input(ctx: &egui::Context, raw: &mut egui::RawInput) {
         eprintln!("feeldebug: keys seen, {} buttons known", cands.len());
     }
     // A widget of that dialog reached with Tab takes Return itself.
-    let focus_in_top = crate::focus::now(ctx).and_then(|id| ctx.read_response(id)).is_some_and(|r| r.layer_id == top);
+    let focus_in_top = crate::focus::now(ctx).and_then(|id| crate::c_react::find(ctx, id)).is_some_and(|r| r.layer_id == top);
     // From outside the dialog, the first Tab goes to its default button.
     let first = cands.iter().filter(|c| c.1 == top).find(|c| c.3 != KeyRole::Escape).or_else(|| cands.iter().find(|c| c.1 == top)).map(|c| c.2);
     if let Some(f) = first.filter(|_| !focus_in_top) {

@@ -253,7 +253,7 @@ impl Layer {
     pub fn show<R>(self, ctx: &Context, add: impl FnOnce(&mut Ui) -> R) -> Shown<R> {
         let layer = LayerId::new(self.order, self.id);
         let ground = self.id.with("move");
-        let (clicked, dragged) = c_react::used(ctx, ground, self.sense);
+        let c_react::Used { clicked, dragged, .. } = c_react::used(ctx, ground, self.sense);
         let screen = ctx.screen_rect();
         let style = ctx.style();
         let usual = style.spacing.default_area_size;
@@ -314,6 +314,10 @@ impl Layer {
         ctx.kept(|k| k.set(self.id.with("seen"), ctx.cumulative_pass_nr()));
         let r = rect(with(ctx, |w| unsafe { layers_drawn(w.raw, self.id.value(), point(size.x, size.y)) }));
         (resp.rect, resp.interact_rect) = (r, r);
+        if r != rect(place.area) && !place.measures {
+            // For the mouse of the next picture: as large as it is now. (It senses what it did; egui warns if that is said twice.)
+            c_react::at(&ui, r, ground, Sense::hover());
+        }
         if place.measures {
             // It was probably in the wrong place.
             ctx.request_repaint();

@@ -505,7 +505,7 @@ fn scenario_events(app: &mut App, s: &str, frame: u32, raw: &mut egui::RawInput)
                 5 | 17 | 29 => key(raw, egui::Key::Tab, false),
                 44 => key(raw, k, true),
                 45 => key(raw, k, false),
-                10 | 22 | 34 => eprintln!("feeltest: dialog focus {:?} keyboard {}", crate::focus::now(&app.ctx).map(|i| (i.short_debug_format(), app.ctx.read_response(i).map(|r| (r.layer_id, r.rect, r.sense)))), crate::ui_feel::keyboard()),
+                10 | 22 | 34 => eprintln!("feeltest: dialog focus {:?} keyboard {}", crate::focus::now(&app.ctx).map(|i| (i.short_debug_format(), crate::c_react::find(&app.ctx, i).map(|r| (r.layer_id, r.rect)))), crate::ui_feel::keyboard()),
                 40 => eprintln!("feeltest: dialog before the key: open {}", app.dialogs.confirm_delete_node.is_some()),
                 50 => eprintln!("feeltest: dialog after {:?}: open {}, playlists view {:?}", k, app.dialogs.confirm_delete_node.is_some(), app.view),
                 _ => {}

@@ -1,8 +1,8 @@
 //! What controls do when the mouse or the keyboard is used on them, from the C library (c/ui/react.h): which one is meant,
-//! what is a click and what is dragging. egui still keeps the places of all controls and the order of the windows and menus.
+//! what is a click and what is dragging. C also keeps the places of all controls.
 
 use crate::keep::Keep as _;
-use crate::c_controls::{Area, Point};
+use crate::c_controls::{area, Area, Point};
 use crate::focus::Focus;
 use egui::response::Flags;
 use egui::{self, pos2, Event, Key, PointerButton, Response, Sense, ViewportId};
@@ -21,7 +21,8 @@ const STOP: u32 = 3;
 struct Control {
     id: u64,
     area: Area,
-    layer: u32,
+    whole: Area,
+    layer: u64,
     senses: u32,
     enabled: bool,
 }
@@ -66,7 +67,9 @@ struct RawReact {
 extern "C" {
     fn react_new() -> *mut RawReact;
     fn react_free(r: *mut RawReact);
-    fn react_begin(r: *mut RawReact, time: f64, controls: *const Control, control_count: usize, events: *const RawEvent, event_count: usize) -> bool;
+    fn react_shows(r: *mut RawReact, c: *const Control) -> bool;
+    fn react_begin(r: *mut RawReact, time: f64, layers: *const u64, layer_count: usize, events: *const RawEvent, event_count: usize) -> bool;
+    fn react_find(r: *const RawReact, id: u64, c: *mut Control) -> bool;
     fn react_to(r: *const RawReact, who: Who) -> Reaction;
     fn react_dragging(r: *const RawReact) -> bool;
     #[cfg(test)]
@@ -92,6 +95,11 @@ struct Window {
     /// The control that a key presses in the next picture, and in this one.
     asked: Option<egui::Id>,
     pressed: Option<egui::Id>,
+    /// The layers that controls are in, by their numbers.
+    layers: HashMap<u64, egui::LayerId>,
+    /// See `with_those_of_egui`.
+    #[cfg(test)]
+    egui: bool,
 }
 
 /// One for each window.
@@ -99,7 +107,7 @@ type Windows = Arc<Mutex<HashMap<ViewportId, Window>>>;
 
 fn window(windows: &mut HashMap<ViewportId, Window>, id: ViewportId) -> &mut Window {
     // SAFETY: react_new makes one, or gives null.
-    windows.entry(id).or_insert_with(|| Window { react: React(unsafe { react_new() }), focus: Focus::new(), asked: None, pressed: None })
+    windows.entry(id).or_insert_with(|| Window { react: React(unsafe { react_new() }), focus: Focus::new(), asked: None, pressed: None, layers: HashMap::new(), #[cfg(test)] egui: false })
 }
 
 fn senses(s: Sense) -> u32 {
@@ -126,38 +134,48 @@ fn event(e: &Event) -> Option<RawEvent> {
     }
 }
 
-/// The controls of the picture before from back to front, and what the mouse did since.
+/// The controls of the picture before, and what the mouse did since.
 fn begin(ctx: &egui::Context, windows: &Windows) {
-    let mut layers = crate::c_layers::all(ctx);
-    // (Keeps the order of those of the same kind.)
-    layers.sort_by_key(|l| l.order);
-    let (time, controls, events, keys) = ctx.viewport(|v| {
-        let widgets = &v.prev_pass.widgets;
-        let mut controls = Vec::new();
-        // Those that no window or menu has are behind the others of their kind.
-        let mut all: Vec<egui::LayerId> = widgets.layer_ids().filter(|l| !layers.contains(l)).collect();
-        all.append(&mut layers);
-        all.sort_by_key(|l| l.order);
-        for (n, layer) in all.into_iter().enumerate() {
-            controls.extend(widgets.get_layer(layer).map(|w| Control {
-                id: w.id.value(),
-                area: Area { x0: w.interact_rect.min.x, y0: w.interact_rect.min.y, x1: w.interact_rect.max.x, y1: w.interact_rect.max.y },
-                layer: n as u32,
-                senses: senses(w.sense),
-                enabled: w.enabled,
-            }));
-        }
-        (v.input.time, controls, v.input.raw.events.iter().filter_map(event).collect::<Vec<_>>(), v.input.raw.events.clone())
-    });
+    let layers: Vec<u64> = crate::c_layers::all(ctx).iter().map(|l| l.id.value()).collect();
+    let (time, events, keys) = ctx.input(|i| (i.time, i.raw.events.iter().filter_map(event).collect::<Vec<_>>(), i.raw.events.clone()));
     let mut windows = windows.lock().unwrap();
     let w = window(&mut windows, ctx.viewport_id());
     w.pressed = w.asked.take();
     w.focus.begin(&keys);
+    #[cfg(test)]
+    let layers = with_those_of_egui(ctx, w).unwrap_or(layers);
     let r = &w.react;
     if !r.0.is_null() {
         // SAFETY: both lists are as long as is told; C copies what it keeps. Without memory nothing reacts.
-        let _ = unsafe { react_begin(r.0, time, controls.as_ptr(), controls.len(), events.as_ptr(), events.len()) };
+        let _ = unsafe { react_begin(r.0, time, layers.as_ptr(), layers.len(), events.as_ptr(), events.len()) };
     }
+}
+
+/// The tests compare with controls of egui: where there are some that C does not know, it gets all of egui's list. Gives the layers then.
+#[cfg(test)]
+fn with_those_of_egui(ctx: &egui::Context, w: &mut Window) -> Option<Vec<u64>> {
+    let order: Vec<egui::LayerId> = ctx.memory(|m| m.layer_ids().collect());
+    ctx.viewport(|v| {
+        let widgets = &v.prev_pass.widgets;
+        let mut layers: Vec<egui::LayerId> = widgets.layer_ids().collect();
+        layers.sort_by_key(|l| (l.order, order.iter().position(|o| o == l).map_or(0, |n| n + 1)));
+        let all = || layers.iter().flat_map(|l| widgets.get_layer(*l));
+        // SAFETY, for these: made by react_new, and C copies what it is given.
+        let known = |w: &egui::WidgetRect, r: &React| !w.sense.interactive() && !w.sense.is_focusable() || unsafe { react_find(r.0, w.id.value(), &mut control(w)) };
+        if !w.egui && all().any(|e| !known(e, &w.react)) {
+            w.egui = true;
+            unsafe { react_begin(w.react.0, v.input.time, std::ptr::null(), 0, std::ptr::null(), 0) };
+        }
+        w.egui.then(|| {
+            all().for_each(|e| assert!(unsafe { react_shows(w.react.0, &control(e)) }));
+            layers.iter().map(|l| l.id.value()).collect()
+        })
+    })
+}
+
+#[cfg(test)]
+fn control(w: &egui::WidgetRect) -> Control {
+    Control { id: w.id.value(), area: area(w.interact_rect), whole: area(w.rect), layer: w.layer_id.id.value(), senses: senses(w.sense), enabled: w.enabled }
 }
 
 fn windows(ctx: &egui::Context) -> Windows {
@@ -203,14 +221,21 @@ pub fn dragging(ctx: &egui::Context) -> bool {
     windows.get(&ctx.viewport_id()).is_some_and(|w| !w.react.0.is_null() && unsafe { react_dragging(w.react.0) })
 }
 
-/// Whether a control, that is only shown after this, is clicked and dragged.
-pub fn used(ctx: &egui::Context, id: egui::Id, sense: Sense) -> (bool, bool) {
+#[derive(Default)]
+pub struct Used {
+    pub clicked: bool,
+    pub dragged: bool,
+    pub hovered: bool,
+}
+
+/// What the mouse does with a control that is only shown after this.
+pub fn used(ctx: &egui::Context, id: egui::Id, sense: Sense) -> Used {
     let windows = windows(ctx);
     let windows = windows.lock().unwrap();
-    let Some(w) = windows.get(&ctx.viewport_id()).filter(|w| !w.react.0.is_null()) else { return (false, false) };
+    let Some(w) = windows.get(&ctx.viewport_id()).filter(|w| !w.react.0.is_null()) else { return Used::default() };
     // SAFETY: made by react_new.
     let a = unsafe { react_to(w.react.0, Who { id: id.value(), senses: senses(sense), enabled: true, focused: false, enter: false }) };
-    (a.clicked, a.dragged)
+    Used { clicked: a.clicked, dragged: a.dragged, hovered: a.hovered }
 }
 
 fn reaction(resp: &Response) -> Option<Reaction> {
@@ -227,8 +252,56 @@ fn reaction(resp: &Response) -> Option<Reaction> {
     Some(a)
 }
 
+/// C gets to know where it is, for the next picture.
+fn shows(resp: &Response) {
+    let windows = windows(&resp.ctx);
+    let mut windows = windows.lock().unwrap();
+    let w = window(&mut windows, resp.ctx.viewport_id());
+    w.layers.insert(resp.layer_id.id.value(), resp.layer_id);
+    #[cfg(test)]
+    if w.egui {
+        return;
+    }
+    if !w.react.0.is_null() {
+        let c = Control { id: resp.id.value(), area: area(resp.interact_rect), whole: area(resp.rect), layer: resp.layer_id.id.value(), senses: senses(resp.sense), enabled: resp.enabled() };
+        // SAFETY: made by react_new; C copies it. Without memory it does not react.
+        let _ = unsafe { react_shows(w.react.0, &c) };
+    }
+}
+
+/// Where a control is.
+pub struct Found {
+    pub layer_id: egui::LayerId,
+    pub rect: egui::Rect,
+}
+
+/// In this picture, or if it did not show in it yet, in the one before.
+pub fn find(ctx: &egui::Context, id: egui::Id) -> Option<Found> {
+    let windows = windows(ctx);
+    let windows = windows.lock().unwrap();
+    let w = windows.get(&ctx.viewport_id()).filter(|w| !w.react.0.is_null())?;
+    let nowhere = area(egui::Rect::ZERO);
+    let mut c = Control { id: 0, area: nowhere, whole: nowhere, layer: 0, senses: 0, enabled: false };
+    // SAFETY: made by react_new.
+    let found = unsafe { react_find(w.react.0, id.value(), &mut c) };
+    found.then(|| w.layers.get(&c.layer).map(|l| Found { layer_id: *l, rect: crate::c_panel::rect(c.whole) })).flatten()
+}
+
+/// What is near the mouse in egui's list, and what C has of it.
+#[cfg(test)]
+fn lists(ctx: &egui::Context) -> String {
+    let near: Vec<egui::WidgetRect> = ctx.viewport(|v| {
+        let at = v.input.pointer.interact_pos().unwrap_or_default();
+        let widgets = &v.prev_pass.widgets;
+        widgets.layer_ids().flat_map(|l| widgets.get_layer(l)).filter(|w| w.interact_rect.expand(6.0).contains(at)).copied().collect()
+    });
+    let c: Vec<_> = near.iter().map(|w| (find(ctx, w.id).map(|f| f.rect), w.layer_id, w.id, w.interact_rect, w.sense, w.enabled)).collect();
+    format!("{c:#?}")
+}
+
 /// The same control with what C makes of it.
 fn from_c(mut resp: Response) -> Response {
+    shows(&resp);
     if resp.enabled() && resp.sense.is_focusable() {
         crate::focus::wants(&resp.ctx, resp.layer_id, resp.id, resp.rect);
     } else {
@@ -248,8 +321,9 @@ fn from_c(mut resp: Response) -> Response {
     if a.loses_focus {
         crate::focus::leave(&resp.ctx, resp.id);
     }
-    if cfg!(test) {
-        assert_eq!((resp.flags.bits(), resp.interact_pointer_pos), (from_egui.0.bits(), from_egui.1), "{:?} at {:?}", resp.id, resp.rect);
+    #[cfg(test)]
+    {
+        assert_eq!((resp.flags.bits(), resp.interact_pointer_pos), (from_egui.0.bits(), from_egui.1), "{:?} at {:?} {}", resp.id, resp.rect, lists(&resp.ctx));
     }
     resp
 }
@@ -354,7 +428,8 @@ mod tests {
         }
     }
 
-    fn show(ctx: &egui::Context, things: &[Thing], order: &[usize]) -> Vec<Response> {
+    /// `own`: C is told of them; else it reads them from egui.
+    fn show(ctx: &egui::Context, things: &[Thing], order: &[usize], own: bool) -> Vec<Response> {
         let mut all = Vec::new();
         let mut layer = |ui: &mut egui::Ui, n: usize| {
             ui.set_clip_rect(Rect::from_min_size(pos2(0.0, 0.0), SIZE));
@@ -363,7 +438,7 @@ mod tests {
                     if !t.enabled {
                         ui.disable();
                     }
-                    all.push(ui.interact(t.rect, t.id, t.sense));
+                    all.push(if own { at(ui, t.rect, t.id, t.sense) } else { ui.interact(t.rect, t.id, t.sense) });
                 });
             }
         };
@@ -434,7 +509,7 @@ mod tests {
                 let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), SIZE)), time: Some(time), events, ..Default::default() };
                 let _ = ctx.run(input, |ctx| {
                     let had = ctx.memory(|m| m.focused());
-                    for resp in show(ctx, &things, &order) {
+                    for resp in show(ctx, &things, &order, seed % 2 == 0) {
                         // egui took the focus away already, so C is asked as if it were still there.
                         let what = format!("seed {seed}, step {step}, {:?} at {:?}", resp.id, resp.rect);
                         let focused = had == Some(resp.id);
@@ -442,6 +517,12 @@ mod tests {
                         let who = Who { id: resp.id.value(), senses: senses(resp.sense), enabled: resp.enabled(), focused, enter };
                         let windows = windows(ctx);
                         let windows = windows.lock().unwrap();
+                        let own = !windows[&ctx.viewport_id()].egui;
+                        assert!(seed % 2 == 1 || own);
+                        if seed % 2 == 1 && own {
+                            // (Only things that cannot be clicked, which C was not told of.)
+                            continue;
+                        }
                         let raw = windows[&ctx.viewport_id()].react.0;
                         // SAFETY: made by react_new.
                         let a = unsafe { react_to(raw, who) };
