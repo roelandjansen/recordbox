@@ -51,7 +51,7 @@ extern "C" {
     fn db_purge_removed(db: *mut sqlite3, before: i64, count: *mut i64, error: *mut Buf) -> bool;
 }
 
-pub(super) fn path_text(p: &Path) -> Text {
+pub(crate) fn path_text(p: &Path) -> Text {
     blob(p.as_os_str().as_bytes())
 }
 
@@ -112,7 +112,7 @@ fn c_cue(c: &Cue) -> DbCue {
 ///
 /// SAFETY of the calls in this file: the connection is open, and what is pointed to is there during the
 /// call. The C library keeps nothing.
-pub(super) fn call(db: *mut sqlite3, change: impl FnOnce(*mut sqlite3, *mut Buf) -> bool) -> Result<(), String> {
+pub(crate) fn call(db: *mut sqlite3, change: impl FnOnce(*mut sqlite3, *mut Buf) -> bool) -> Result<(), String> {
     // SAFETY: a buffer of zeros is an empty one; the text is copied before it is freed.
     unsafe {
         let mut error: Buf = zeroed();

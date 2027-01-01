@@ -1,310 +1,186 @@
-//! File > Library > Backup Library / Restore Library.
+//! File > Library > Backup Library / Restore Library, through the C library (`c/src/backup.h`, which tells what is in a backup).
 //!
-//! A backup is one zip archive:
-//!   manifest.json     what the archive holds (format version, counts, music file map)
-//!   library.db        a consistent snapshot of the library (VACUUM INTO)
-//!   preferences.json  the saved preferences, as text (they also live inside library.db)
-//!   artwork/<file>    the artwork images
-//!   music/<n>/<file>  the music files (only when asked for)
-//!
-//! Restore validates the archive, keeps a copy of the present library, then copies the
-//! snapshot over the open database through SQLite's online backup, so the app keeps running.
-//! Music files are only ever added: a file that exists is never written over.
+//! Restoring checks the backup, keeps a copy of the present library, and then replaces what is in the open database, so
+//! the app keeps running. Music files are only ever added: a file that exists is never written over.
 
-use crate::db::c_file::{check, State};
+use crate::db::c_write::{call, path_text};
 use crate::db::Db;
+use crate::export::c_api::{buf_free, Buf, Text};
 use crate::wake::Again as _;
-use anyhow::{anyhow, bail, Context, Result};
-use serde::{Deserialize, Serialize};
-use std::io::{Read, Write};
+use anyhow::{anyhow, Result};
+use rusqlite::ffi::sqlite3;
+use std::ffi::{c_int, c_void, OsStr};
+use std::mem::zeroed;
+use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
+use std::ptr::null_mut;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
-pub const FORMAT: u32 = 1;
+#[cfg(test)]
+mod old;
 
-#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
-pub struct Manifest {
-    pub app: String,
-    pub format: u32,
-    pub created: String,
-    pub schema: i64,
-    pub tracks: usize,
-    pub artwork_files: usize,
-    /// (original path, entry in the archive).
-    pub music: Vec<(String, String)>,
-    /// Music files that could not be read when the backup was made.
-    pub music_missing: Vec<String>,
+#[repr(C)]
+pub(crate) struct BackupRequest {
+    pub archive: Text,
+    pub library: Text,
+    pub pictures: Text,
+    pub music: bool,
+    pub progress: unsafe extern "C" fn(*mut c_void, u64, u64, Text) -> bool,
+    pub context: *mut c_void,
 }
 
-#[derive(Clone, Debug, Default)]
-pub struct Summary {
-    pub tracks: usize,
-    pub artwork: usize,
-    pub music: usize,
-    pub music_missing: usize,
-    pub bytes: u64,
+#[repr(C)]
+pub(crate) struct BackupContents {
+    pub tracks: u64,
+    pub pictures: u64,
+    pub music: u64,
+    pub missing: u64,
+    pub created: Buf,
+    pub list: Buf,
+}
+
+#[repr(C)]
+pub(crate) struct BackupUnpacked {
+    pub contents: BackupContents,
+    pub music: u64,
+    pub failed: u64,
+}
+
+extern "C" {
+    fn backup_free_contents(c: *mut BackupContents);
+    fn backup_write(r: *const BackupRequest, contents: *mut BackupContents, size: *mut u64, error: *mut Buf) -> c_int;
+    fn backup_read(archive: Text, contents: *mut BackupContents, error: *mut Buf) -> bool;
+    fn backup_unpack(r: *const BackupRequest, u: *mut BackupUnpacked, error: *mut Buf) -> c_int;
+    fn backup_restore(db: *mut sqlite3, folder: Text, copies: Text, copy: *mut Buf, error: *mut Buf) -> bool;
+}
+
+/// What is in a backup.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Contents {
+    /// Date and time, such as 2024-01-31T23:59:59+01:00.
+    pub created: String,
+    pub tracks: u64,
+    pub artwork: u64,
+    pub music: u64,
+    /// Music files that could not be read when it was made.
+    pub music_missing: u64,
+}
+
+impl Contents {
+    /// SAFETY: `c` is one of the C library; it is freed.
+    unsafe fn take(c: &mut BackupContents) -> Contents {
+        let contents = Contents { created: String::from_utf8_lossy(bytes(&c.created)).into_owned(), tracks: c.tracks, artwork: c.pictures, music: c.music, music_missing: c.missing };
+        backup_free_contents(c);
+        contents
+    }
+
+    /// Without the seconds.
+    pub fn made(&self) -> String {
+        self.created.get(..16).unwrap_or(&self.created).replace('T', " ")
+    }
+}
+
+/// SAFETY: the buffer is a valid one, and not changed while the bytes are used.
+unsafe fn bytes(b: &Buf) -> &[u8] {
+    if b.len > 0 { std::slice::from_raw_parts(b.data, b.len) } else { &[] }
 }
 
 /// Progress: (done, total, what is being written).
 pub type Progress<'a> = &'a dyn Fn(u64, u64, &str);
 
-fn cancelled(c: &AtomicBool) -> Result<()> {
-    if c.load(Ordering::Relaxed) {
-        bail!("cancelled");
-    }
-    Ok(())
-}
-
 pub fn is_cancel(e: &anyhow::Error) -> bool {
     e.to_string() == "cancelled"
 }
 
-fn stored() -> zip::write::SimpleFileOptions {
-    zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored).large_file(true)
+struct Reports<'a> {
+    progress: Progress<'a>,
+    cancel: &'a AtomicBool,
 }
 
-fn add_file(zw: &mut zip::ZipWriter<std::fs::File>, name: &str, src: &Path, cancel: &AtomicBool) -> Result<u64> {
-    let mut f = std::fs::File::open(src).with_context(|| format!("open {}", src.display()))?;
-    zw.start_file(name, stored())?;
-    let mut buf = vec![0u8; 1 << 20];
-    let mut n = 0u64;
-    loop {
-        cancelled(cancel)?;
-        let k = f.read(&mut buf)?;
-        if k == 0 {
-            break;
-        }
-        zw.write_all(&buf[..k])?;
-        n += k as u64;
-    }
-    Ok(n)
+/// SAFETY: `context` is a `Reports`, and the text is there during the call.
+unsafe extern "C" fn report(context: *mut c_void, done: u64, total: u64, what: Text) -> bool {
+    let r = &*context.cast::<Reports>();
+    (r.progress)(done, total, &crate::export::c_api::given(what));
+    !r.cancel.load(Ordering::Relaxed)
 }
 
-/// Write a backup of the library at `db_path` to `dest`. The archive appears under its final
-/// name only once it is complete.
-pub fn write_backup(db_path: &Path, artwork_dir: &Path, dest: &Path, with_music: bool, progress: Progress, cancel: &AtomicBool) -> Result<Summary> {
-    let tmp = dest.with_extension("partial");
-    let r = write_backup_to(db_path, artwork_dir, &tmp, with_music, progress, cancel);
-    match r {
-        Ok(mut s) => {
-            std::fs::rename(&tmp, dest)?;
-            s.bytes = dest.metadata().map(|m| m.len()).unwrap_or(0);
-            Ok(s)
-        }
-        Err(e) => {
-            let _ = std::fs::remove_file(&tmp);
-            Err(e)
-        }
+/// Calls `work` with what it asks for. `library` is a folder when a backup is put back.
+fn run(archive: &Path, library: &Path, pictures: &Path, music: bool, progress: Progress, cancel: &AtomicBool, work: impl FnOnce(*const BackupRequest, *mut Buf) -> c_int) -> Result<()> {
+    let mut reports = Reports { progress, cancel };
+    let request = BackupRequest { archive: path_text(archive), library: path_text(library), pictures: path_text(pictures), music, progress: report, context: (&raw mut reports).cast() };
+    let mut cancelled = false;
+    let done = call(null_mut(), |_, e| {
+        let result = work(&request, e);
+        cancelled = result == 2;
+        result == 0
+    });
+    done.map_err(|why| if cancelled { anyhow!("cancelled") } else { anyhow!(why) })
+}
+
+/// Write a backup of the library at `db_path` to `dest`, and give what is in it and its size. The archive appears under
+/// its final name only once it is complete.
+pub fn write_backup(db_path: &Path, artwork_dir: &Path, dest: &Path, with_music: bool, progress: Progress, cancel: &AtomicBool) -> Result<(Contents, u64)> {
+    // SAFETY: contents of zeros are empty ones; they are freed by `take`.
+    unsafe {
+        let (mut c, mut size): (BackupContents, u64) = (zeroed(), 0);
+        let done = run(dest, db_path, artwork_dir, with_music, progress, cancel, |r, e| backup_write(r, &mut c, &mut size, e));
+        let contents = Contents::take(&mut c);
+        done.map(|()| (contents, size))
     }
 }
 
-fn write_backup_to(db_path: &Path, artwork_dir: &Path, tmp: &Path, with_music: bool, progress: Progress, cancel: &AtomicBool) -> Result<Summary> {
-    progress(0, 1, "Preparing backup...");
-    // A consistent snapshot, taken through a second connection (it includes the write-ahead log).
-    let snap = tmp.with_extension("snapshot.db");
-    let _ = std::fs::remove_file(&snap);
-    struct Cleanup(PathBuf);
-    impl Drop for Cleanup {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_file(&self.0);
-        }
+pub fn read_contents(archive: &Path) -> Result<Contents> {
+    // SAFETY: as above.
+    unsafe {
+        let mut c: BackupContents = zeroed();
+        let done = call(null_mut(), |_, e| backup_read(path_text(archive), &mut c, e));
+        let contents = Contents::take(&mut c);
+        done.map(|()| contents).map_err(|why| anyhow!(why))
     }
-    let _cleanup = Cleanup(snap.clone());
-    let (schema, tracks, prefs): (i64, Vec<String>, Option<String>) = {
-        Db::open_copy(db_path)?.copy_to(&snap)?;
-        let s = Db::open_copy(&snap)?;
-        let tracks = s.all_tracks()?.into_iter().map(|t| t.path).collect();
-        (s.version(), tracks, s.setting("prefs"))
-    };
-    cancelled(cancel)?;
-    let art: Vec<PathBuf> = std::fs::read_dir(artwork_dir).map(|d| d.flatten().map(|e| e.path()).filter(|p| p.is_file()).collect()).unwrap_or_default();
-    let music: Vec<&String> = if with_music { tracks.iter().collect() } else { vec![] };
-    let size = |p: &Path| p.metadata().map(|m| m.len()).unwrap_or(0);
-    let total: u64 = size(&snap) + art.iter().map(|p| size(p)).sum::<u64>() + music.iter().map(|p| size(Path::new(p))).sum::<u64>();
-    let mut done = 0u64;
-
-    let mut zw = zip::ZipWriter::new(std::fs::File::create(tmp).with_context(|| format!("create {}", tmp.display()))?);
-    progress(done, total, "Database file");
-    done += add_file(&mut zw, "library.db", &snap, cancel)?;
-    if let Some(p) = &prefs {
-        zw.start_file("preferences.json", stored())?;
-        zw.write_all(p.as_bytes())?;
-    }
-    let mut artwork_files = 0;
-    for a in &art {
-        let Some(name) = a.file_name().and_then(|n| n.to_str()) else { continue };
-        progress(done, total, "Analysis and image files");
-        done += add_file(&mut zw, &format!("artwork/{name}"), a, cancel)?;
-        artwork_files += 1;
-    }
-    let mut map = vec![];
-    let mut missing = vec![];
-    for (i, p) in music.iter().enumerate() {
-        let src = Path::new(p.as_str());
-        let name = src.file_name().and_then(|n| n.to_str()).unwrap_or("track");
-        if !src.is_file() {
-            missing.push(p.to_string());
-            continue;
-        }
-        progress(done, total, name);
-        let entry = format!("music/{i}/{name}");
-        match add_file(&mut zw, &entry, src, cancel) {
-            Ok(n) => {
-                done += n;
-                map.push((p.to_string(), entry));
-            }
-            Err(e) if is_cancel(&e) => return Err(e),
-            // An unreadable music file does not stop the backup; it is listed in the manifest.
-            Err(_) => {
-                zw.abort_file()?;
-                missing.push(p.to_string());
-            }
-        }
-    }
-    let m = Manifest { app: "recordbox".into(), format: FORMAT, created: chrono::Local::now().to_rfc3339(), schema, tracks: tracks.len(), artwork_files, music: map, music_missing: missing };
-    zw.start_file("manifest.json", stored())?;
-    zw.write_all(&serde_json::to_vec_pretty(&m)?)?;
-    let f = zw.finish()?;
-    f.sync_all()?;
-    progress(total, total, "");
-    Ok(Summary { tracks: m.tracks, artwork: m.artwork_files, music: m.music.len(), music_missing: m.music_missing.len(), bytes: 0 })
 }
 
-/// A validated backup, unpacked and ready to be put in place.
+/// A backup that was checked, with its library ready to be put in place.
 #[derive(Debug)]
 pub struct Staged {
-    pub manifest: Manifest,
-    /// The snapshot, upgraded to the current schema and with artwork paths pointing at this
-    /// computer's artwork folder.
-    pub db: PathBuf,
+    pub contents: Contents,
     pub work_dir: PathBuf,
-    pub music_restored: usize,
+    pub music_restored: u64,
     /// Music files that could not be put back at their original place.
-    pub music_failed: Vec<String>,
-}
-
-pub fn read_manifest(archive: &Path) -> Result<Manifest> {
-    let mut za = zip::ZipArchive::new(std::fs::File::open(archive)?).map_err(|_| anyhow!("This file is not a recordbox library backup."))?;
-    let mut s = String::new();
-    za.by_name("manifest.json").map_err(|_| anyhow!("This file is not a recordbox library backup."))?.read_to_string(&mut s)?;
-    let m: Manifest = serde_json::from_str(&s).map_err(|_| anyhow!("The backup's contents list cannot be read."))?;
-    // Archives written before the name was lowercased say "Recordbox".
-    if !m.app.eq_ignore_ascii_case("recordbox") {
-        bail!("This file is not a recordbox library backup.");
-    }
-    if m.format > FORMAT {
-        bail!("This backup was made by a newer version of recordbox.");
-    }
-    if za.by_name("library.db").is_err() {
-        bail!("The backup has no database file.");
-    }
-    Ok(m)
-}
-
-fn extract(za: &mut zip::ZipArchive<std::fs::File>, entry: &str, dest: &Path, cancel: &AtomicBool) -> Result<u64> {
-    let mut e = za.by_name(entry)?;
-    if let Some(p) = dest.parent() {
-        std::fs::create_dir_all(p)?;
-    }
-    let tmp = dest.with_extension("restoring");
-    let mut out = std::fs::File::create(&tmp)?;
-    let mut buf = vec![0u8; 1 << 20];
-    let mut n = 0u64;
-    loop {
-        if cancel.load(Ordering::Relaxed) {
-            drop(out);
-            let _ = std::fs::remove_file(&tmp);
-            bail!("cancelled");
-        }
-        let k = e.read(&mut buf)?;
-        if k == 0 {
-            break;
-        }
-        out.write_all(&buf[..k])?;
-        n += k as u64;
-    }
-    out.sync_all()?;
-    std::fs::rename(&tmp, dest)?;
-    Ok(n)
+    pub music_failed: u64,
 }
 
 /// Unpack and check a backup without touching the present library. Artwork and (when
 /// `with_music`) music files that are absent on this computer are added; nothing that exists
 /// is replaced.
 pub fn stage_restore(archive: &Path, work_dir: &Path, artwork_dir: &Path, with_music: bool, progress: Progress, cancel: &AtomicBool) -> Result<Staged> {
-    progress(0, 1, "Preparing restore...");
-    let manifest = read_manifest(archive)?;
-    let _ = std::fs::remove_dir_all(work_dir);
-    std::fs::create_dir_all(work_dir)?;
-    let mut za = zip::ZipArchive::new(std::fs::File::open(archive)?)?;
-    let names: Vec<String> = za.file_names().map(|s| s.to_string()).collect();
-    let total: u64 = (0..za.len()).filter_map(|i| za.by_index(i).ok().map(|f| f.size())).sum();
-    let mut done = 0u64;
-    let db = work_dir.join("library.db");
-    progress(done, total, "Database file");
-    done += extract(&mut za, "library.db", &db, cancel)?;
-    // The snapshot must be a sound library; an older one is upgraded here, on the copy.
-    match check(&db) {
-        State::Sound => {}
-        State::Damaged => bail!("The backup's database file is damaged."),
-        State::Other => bail!("The backup's database file is not a recordbox library."),
+    // SAFETY: as above.
+    unsafe {
+        let mut u: BackupUnpacked = zeroed();
+        let done = run(archive, work_dir, artwork_dir, with_music, progress, cancel, |r, e| backup_unpack(r, &mut u, e));
+        let contents = Contents::take(&mut u.contents);
+        done.map(|()| Staged { contents, work_dir: work_dir.to_path_buf(), music_restored: u.music, music_failed: u.failed })
     }
-    {
-        let d = Db::open(&db)?;
-        // Artwork paths are absolute: point them at this computer's artwork folder.
-        d.move_artwork(artwork_dir)?;
-        d.make_single()?;
-    }
-    cancelled(cancel)?;
-    for n in names.iter().filter(|n| n.starts_with("artwork/")) {
-        let Some(file) = Path::new(n).file_name() else { continue };
-        let dest = artwork_dir.join(file);
-        progress(done, total, "Analysis and image files");
-        if dest.exists() {
-            continue;
-        }
-        done += extract(&mut za, n, &dest, cancel)?;
-    }
-    let mut music_restored = 0;
-    let mut music_failed = vec![];
-    if with_music {
-        for (orig, entry) in &manifest.music {
-            let dest = Path::new(orig);
-            if dest.exists() || !dest.is_absolute() {
-                continue;
-            }
-            progress(done, total, dest.file_name().and_then(|n| n.to_str()).unwrap_or(""));
-            match extract(&mut za, entry, dest, cancel) {
-                Ok(n) => {
-                    done += n;
-                    music_restored += 1;
-                }
-                Err(e) if is_cancel(&e) => return Err(e),
-                Err(_) => music_failed.push(orig.clone()),
-            }
-        }
-    }
-    progress(total, total, "");
-    Ok(Staged { manifest, db, work_dir: work_dir.to_path_buf(), music_restored, music_failed })
 }
 
 /// Put a staged backup in place of the open library: first a copy of the present library is
 /// written to `safety_dir`, then the snapshot replaces the database's contents in one step.
 /// Returns the path of the safety copy.
 pub fn apply_restore(db: &Db, staged: &Staged, safety_dir: &Path) -> Result<PathBuf> {
-    std::fs::create_dir_all(safety_dir)?;
-    let safety = safety_dir.join(format!("library-before-restore-{}.db", chrono::Local::now().format("%Y%m%d-%H%M%S%3f")));
-    db.copy_to(&safety).context("copy of the present library")?;
-    db.replace_with(&staged.db)?;
-    let _ = std::fs::remove_dir_all(&staged.work_dir);
-    Ok(safety)
+    // SAFETY: a buffer of zeros is an empty one; its bytes are copied before it is freed.
+    unsafe {
+        let mut copy: Buf = zeroed();
+        let done = call(db.handle(), |db, e| backup_restore(db, path_text(&staged.work_dir), path_text(safety_dir), &mut copy, e));
+        let path = PathBuf::from(OsStr::from_bytes(bytes(&copy)));
+        buf_free(&mut copy);
+        done.map(|()| path).map_err(|why| anyhow!(why))
+    }
 }
 
 // ------------------------------------------------------------------ background job
 
 pub enum Outcome {
-    Backup(Result<Summary>, PathBuf),
+    Backup(Result<(Contents, u64)>, PathBuf),
     Restore(Result<Staged>),
 }
 
@@ -352,7 +228,7 @@ pub fn poll(app: &mut crate::app::App) {
     let Ok(out) = job.rx.try_recv() else { return };
     app.dialogs.ext.backup_job = None;
     let done = match out {
-        Outcome::Backup(Ok(s), dest) => {
+        Outcome::Backup(Ok((s, size)), dest) => {
             let mut t = format!("{} track(s), {} artwork file(s)", s.tracks, s.artwork);
             if s.music > 0 || s.music_missing > 0 {
                 t.push_str(&format!(", {} music file(s)", s.music));
@@ -360,7 +236,7 @@ pub fn poll(app: &mut crate::app::App) {
             if s.music_missing > 0 {
                 t.push_str(&format!(" ({} music file(s) could not be read and are not in the backup)", s.music_missing));
             }
-            ("Library Backup".to_string(), format!("Backup is finished.\n{t}\n{:.1} MB: {}", s.bytes as f64 / 1e6, dest.display()))
+            ("Library Backup".to_string(), format!("Backup is finished.\n{t}\n{:.1} MB: {}", size as f64 / 1e6, dest.display()))
         }
         Outcome::Backup(Err(e), _) if is_cancel(&e) => ("Library Backup".into(), "Backup has been canceled.".into()),
         Outcome::Backup(Err(e), _) => ("Library Backup".into(), format!("Failed to back up the collection.\n{e:#}")),
@@ -371,13 +247,13 @@ pub fn poll(app: &mut crate::app::App) {
             match apply_restore(&app.db, &staged, &safety_dir) {
                 Ok(safety) => {
                     reload_after_restore(app);
-                    let made = staged.manifest.created.get(..16).unwrap_or(&staged.manifest.created).replace('T', " ");
+                    let made = staged.contents.made();
                     let mut t = format!("Collection was restored.\n{} track(s), from the backup made {made}.", app.tracks.len());
                     if staged.music_restored > 0 {
                         t.push_str(&format!(" {} music file(s) put back.", staged.music_restored));
                     }
-                    if !staged.music_failed.is_empty() {
-                        t.push_str(&format!("\nOne or more tracks were not restored: {} music file(s) could not be written to their original location.", staged.music_failed.len()));
+                    if staged.music_failed > 0 {
+                        t.push_str(&format!("\nOne or more tracks were not restored: {} music file(s) could not be written to their original location.", staged.music_failed));
                     }
                     t.push_str(&format!("\nThe library as it was before is kept at {}", safety.display()));
                     ("Library Restoration".into(), t)
@@ -420,7 +296,9 @@ fn reload_after_restore(app: &mut crate::app::App) {
 
 #[cfg(test)]
 mod tests {
+    use super::old::{stored, Manifest, FORMAT};
     use super::*;
+    use std::io::Write;
 
     fn dir(name: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("recordbox_backup_{name}_{}", std::process::id()));
@@ -460,13 +338,12 @@ mod tests {
         let archive = d.join("backup.zip");
         let never = AtomicBool::new(false);
         let seen = std::cell::Cell::new(0u64);
-        let s = write_backup(&db_path, &art, &archive, true, &|done, _, _| seen.set(seen.get().max(done)), &never).unwrap();
+        let (s, size) = write_backup(&db_path, &art, &archive, true, &|done, _, _| seen.set(seen.get().max(done)), &never).unwrap();
         assert_eq!((s.tracks, s.artwork, s.music, s.music_missing), (2, 1, 1, 1));
         assert!(seen.get() >= 3000, "progress counts bytes");
-        assert!(!archive.with_extension("partial").exists());
-        let m = read_manifest(&archive).unwrap();
-        assert_eq!(m.music.len(), 1);
-        assert_eq!(m.music_missing, vec![gone.path.clone()]);
+        assert!(!d.join("backup.zip.partial").exists());
+        assert_eq!(size, archive.metadata().unwrap().len());
+        assert_eq!(read_contents(&archive).unwrap(), s);
 
         // The library changes after the backup; the music file and artwork disappear.
         db.conn.execute("DELETE FROM tracks WHERE title='One'", []).unwrap();
@@ -479,7 +356,7 @@ mod tests {
 
         let staged = stage_restore(&archive, &d.join("work"), &art, true, &|_, _, _| {}, &never).unwrap();
         assert_eq!(staged.music_restored, 1);
-        assert!(staged.music_failed.is_empty());
+        assert_eq!(staged.music_failed, 0);
         // Staging leaves the open library alone.
         assert_eq!(titles(&db.conn), vec!["Changed"]);
         let safety = apply_restore(&db, &staged, &d.join("backups")).unwrap();
@@ -534,7 +411,7 @@ mod tests {
             zw.write_all(b"hi").unwrap();
             zw.finish().unwrap();
         }
-        assert!(read_manifest(&other).is_err());
+        assert!(read_contents(&other).is_err());
         let bad = d.join("bad.zip");
         {
             let mut zw = zip::ZipWriter::new(std::fs::File::create(&bad).unwrap());
@@ -553,7 +430,7 @@ mod tests {
             zw.write_all(&serde_json::to_vec(&Manifest { app: "recordbox".into(), format: FORMAT + 1, ..Default::default() }).unwrap()).unwrap();
             zw.finish().unwrap();
         }
-        assert!(read_manifest(&newer).unwrap_err().to_string().contains("newer"));
+        assert!(read_contents(&newer).unwrap_err().to_string().contains("newer"));
         assert_eq!(titles(&db.conn), vec!["Keep"]);
 
         // Cancelling leaves no archive behind.
@@ -561,7 +438,7 @@ mod tests {
         let out = d.join("c.zip");
         let e = write_backup(&db_path, &art, &out, true, &|_, _, _| {}, &cancelled).unwrap_err();
         assert!(is_cancel(&e));
-        assert!(!out.exists() && !out.with_extension("partial").exists());
+        assert!(!out.exists() && !d.join("c.zip.partial").exists());
         db.flush(true);
         let _ = std::fs::remove_dir_all(&d);
     }

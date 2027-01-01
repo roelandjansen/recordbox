@@ -567,6 +567,7 @@ mod tests {
     use crate::c_beats::{Anchor, Beats};
     use crate::c_key::Answer as KeyAnswer;
     use crate::db::c_database::{DbCue, DbHistory, DbPlaylist, DbRemoved, DbTag, DbTrack};
+    use crate::backup::{BackupContents, BackupRequest, BackupUnpacked};
     use crate::db::c_stored::{StoredBeat, StoredCondition, StoredGrid, StoredRule};
     use std::mem::{offset_of, size_of};
 
@@ -608,6 +609,9 @@ mod tests {
             DbTag: parent seq name;
             DbHistory: count name date;
             DbRemoved: time title artist path;
+            BackupRequest: library pictures music progress context;
+            BackupContents: pictures music missing created list;
+            BackupUnpacked: music failed;
             StoredBeat: bpm beat;
             StoredGrid: part_count beats beat_count beats_for bar_start memory;
             StoredCondition: value2 field test months;

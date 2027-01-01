@@ -16,6 +16,7 @@
 #include <unistd.h>
 
 #include "analysis.h"
+#include "files.h"
 
 #define JOURNAL ".Recordbox/journal"
 #define JOURNAL_LOG JOURNAL "/journal.log"
@@ -71,18 +72,6 @@ static struct path parent_of(const struct path *p)
 	return dir;
 }
 
-static bool sync_dir(const char *path)
-{
-	int fd = open(path, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
-
-	if (fd < 0)
-		return false;
-	// Not every filesystem can do this for a folder.
-	bool ok = fsync(fd) == 0 || errno == EINVAL;
-	close(fd);
-	return ok;
-}
-
 // Makes the missing folders below `root`.
 static bool make_dirs(const char *root, const struct path *dir)
 {
@@ -100,21 +89,6 @@ static bool make_dirs(const char *root, const struct path *dir)
 		if (end == '\0')
 			return true;
 	}
-}
-
-static bool write_all(int fd, const uint8_t *data, size_t len)
-{
-	while (len) {
-		ssize_t n = write(fd, data, len);
-
-		if (n < 0 && errno == EINTR)
-			continue;
-		if (n < 0)
-			return false;
-		data += n;
-		len -= (size_t)n;
-	}
-	return true;
 }
 
 // Reads until `len` bytes or the end of the file; -1 on failure.
@@ -165,7 +139,7 @@ static bool write_new(const char *path, const struct buf *data)
 {
 	int fd = create_new(path);
 
-	return fd >= 0 && close_written(fd, write_all(fd, data->data, data->len));
+	return fd >= 0 && close_written(fd, files_write(fd, data->data, data->len));
 }
 
 static bool copy_new(const char *from, const char *to)
@@ -183,7 +157,7 @@ static bool copy_new(const char *from, const char *to)
 			ok = n == 0;
 			break;
 		}
-		ok = write_all(out, chunk, (size_t)n);
+		ok = files_write(out, chunk, (size_t)n);
 	}
 	if (out >= 0) {
 		ok = close_written(out, ok);
@@ -229,7 +203,7 @@ static bool publish(const struct path *from, const struct path *to)
 {
 	struct path dir = parent_of(to);
 
-	return rename(from->s, to->s) == 0 && sync_dir(dir.s);
+	return rename(from->s, to->s) == 0 && files_sync_folder(dir.s);
 }
 
 // Writes a file so that its old contents stay until the new ones are complete.
@@ -406,7 +380,7 @@ __attribute__((format(printf, 2, 3))) static bool log_line(struct drive *d, cons
 	}
 	if (fault(d))
 		return false;
-	if (!write_all(d->log, (const uint8_t *)line, (size_t)n) || fsync(d->log) != 0)
+	if (!files_write(d->log, (const uint8_t *)line, (size_t)n) || fsync(d->log) != 0)
 		return fail(d, "journal");
 	return !fault(d);
 }
@@ -422,7 +396,7 @@ static bool will_write(struct drive *d, const char *rel, const struct path *file
 	if (!make_path(&copy, "%s/" JOURNAL "/r%u", d->root, d->saved) || !copy_new(file->s, copy.s))
 		return fail(d, "%s could not be kept", file->s);
 	dir = parent_of(&copy);
-	if (!sync_dir(dir.s))
+	if (!files_sync_folder(dir.s))
 		return fail(d, "%s", dir.s);
 	return log_line(d, "R\t%s\tr%u\n", rel, d->saved++);
 }
@@ -534,7 +508,7 @@ static bool put_back(const char *root, const struct entry *e, const struct path 
 		return errno == ENOENT;
 	if (!S_ISREG(st.st_mode))
 		return true;
-	return rename(copy.s, file->s) == 0 && sync_dir(dir.s);
+	return rename(copy.s, file->s) == 0 && files_sync_folder(dir.s);
 }
 
 static bool undo(const char *root, const struct entry *list, size_t count)
@@ -655,10 +629,10 @@ bool drive_begin(struct drive *d, const char *root)
 	if (!remove_journal(d->root) || !make_dirs(d->root, &dir))
 		return fail(d, "%s", dir.s);
 	d->log = open(log.s, O_WRONLY | O_CREAT | O_EXCL | O_APPEND | O_CLOEXEC, 0666);
-	if (d->log < 0 || !sync_dir(dir.s))
+	if (d->log < 0 || !files_sync_folder(dir.s))
 		return fail(d, "%s", log.s);
 	dir = parent_of(&dir);
-	if (!sync_dir(dir.s) || !sync_dir(d->root))
+	if (!files_sync_folder(dir.s) || !files_sync_folder(d->root))
 		return fail(d, "%s", dir.s);
 	return log_line(d, "B\n");
 }
@@ -851,7 +825,7 @@ bool drive_commit(struct drive *d, const struct library *lib, struct text date)
 	if (ok) {
 		struct path dir = parent_of(&file[0]);
 
-		ok = sync_dir(dir.s) || fail(d, "%s", dir.s);
+		ok = files_sync_folder(dir.s) || fail(d, "%s", dir.s);
 	}
 	if (!ok)
 		return false;

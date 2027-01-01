@@ -3,6 +3,7 @@
 
 #include <stddef.h>
 
+#include "backup.h"
 #include "beats.h"
 #include "change.h"
 #include "contents.h"
@@ -59,6 +60,9 @@ const size_t recordbox_layout[] = {
 	SIZE(db_tag), AT(db_tag, parent), AT(db_tag, seq), AT(db_tag, name),
 	SIZE(db_history), AT(db_history, count), AT(db_history, name), AT(db_history, date),
 	SIZE(db_removed), AT(db_removed, time), AT(db_removed, title), AT(db_removed, artist), AT(db_removed, path),
+	SIZE(backup_request), AT(backup_request, library), AT(backup_request, pictures), AT(backup_request, music), AT(backup_request, progress), AT(backup_request, context),
+	SIZE(backup_contents), AT(backup_contents, pictures), AT(backup_contents, music), AT(backup_contents, missing), AT(backup_contents, created), AT(backup_contents, list),
+	SIZE(backup_unpacked), AT(backup_unpacked, music), AT(backup_unpacked, failed),
 	SIZE(stored_beat), AT(stored_beat, bpm), AT(stored_beat, beat),
 	SIZE(stored_grid), AT(stored_grid, part_count), AT(stored_grid, beats), AT(stored_grid, beat_count), AT(stored_grid, beats_for), AT(stored_grid, bar_start), AT(stored_grid, memory),
 	SIZE(stored_condition), AT(stored_condition, value2), AT(stored_condition, field), AT(stored_condition, test), AT(stored_condition, months),

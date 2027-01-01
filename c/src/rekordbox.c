@@ -14,6 +14,7 @@
 #include <sqlite3.h>
 
 #include "database_statement.h"
+#include "files.h"
 
 #define COUNT(a) (sizeof(a) / sizeof((a)[0]))
 
@@ -60,21 +61,6 @@ static bool same(const struct stat *a, const struct stat *b)
 		&& a->st_mtim.tv_sec == b->st_mtim.tv_sec && a->st_mtim.tv_nsec == b->st_mtim.tv_nsec;
 }
 
-static bool write_all(int file, const uint8_t *data, size_t len)
-{
-	while (len > 0) {
-		const ssize_t n = write(file, data, len);
-
-		if (n < 0 && errno == EINTR)
-			continue;
-		if (n <= 0)
-			return false;
-		data += n;
-		len -= (size_t)n;
-	}
-	return true;
-}
-
 // `block` has room for BLOCK bytes.
 static bool copy(int from, int to, uint8_t *block)
 {
@@ -85,7 +71,7 @@ static bool copy(int from, int to, uint8_t *block)
 			return true;
 		if (n < 0 && errno == EINTR)
 			continue;
-		if (n < 0 || !write_all(to, block, (size_t)n))
+		if (n < 0 || !files_write(to, block, (size_t)n))
 			return false;
 	}
 }
