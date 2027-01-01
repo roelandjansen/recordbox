@@ -20,24 +20,8 @@ pub const DEMOS: [DemoSpec; 4] = [
 ];
 
 pub fn write_wav(path: &Path, sr: u32, stereo: &[f32]) -> std::io::Result<()> {
-    let n = stereo.len();
-    let mut b = Vec::with_capacity(44 + n * 2);
-    b.extend_from_slice(b"RIFF");
-    b.extend_from_slice(&((36 + n * 2) as u32).to_le_bytes());
-    b.extend_from_slice(b"WAVEfmt ");
-    b.extend_from_slice(&16u32.to_le_bytes());
-    b.extend_from_slice(&1u16.to_le_bytes());
-    b.extend_from_slice(&2u16.to_le_bytes());
-    b.extend_from_slice(&sr.to_le_bytes());
-    b.extend_from_slice(&(sr * 4).to_le_bytes());
-    b.extend_from_slice(&4u16.to_le_bytes());
-    b.extend_from_slice(&16u16.to_le_bytes());
-    b.extend_from_slice(b"data");
-    b.extend_from_slice(&((n * 2) as u32).to_le_bytes());
-    for s in stereo {
-        b.extend_from_slice(&((s.clamp(-1.0, 1.0) * 32000.0) as i16).to_le_bytes());
-    }
-    std::fs::write(path, b)
+    let samples: Vec<i32> = stereo.iter().map(|s| (s.clamp(-1.0, 1.0) * 32000.0) as i32).collect();
+    crate::c_xml::save_file(path, &crate::c_sound_file::bytes(crate::c_sound_file::Format::Wav, &samples, 2, 16, sr))
 }
 
 fn freq(midi: f64) -> f64 {
