@@ -5,7 +5,7 @@ use std::cmp::Ordering;
 use std::collections::HashMap;
 
 /// Open Key starts at A minor / C major, seven places past Camelot's origin.
-pub(super) fn open_key(number: i32, minor: bool) -> i32 {
+pub(crate) fn open_key(number: i32, minor: bool) -> i32 {
     (number + 6) % 12 + if minor { 0 } else { 12 }
 }
 

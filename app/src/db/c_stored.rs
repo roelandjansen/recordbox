@@ -124,11 +124,16 @@ pub(crate) fn decode_grid(json: &str) -> Option<BeatGrid> {
     }
 }
 
-pub(crate) fn encode_rule(r: &SmartRule) -> Result<String> {
+/// Gives `f` the rule as the C library has it, for during the call.
+pub(crate) fn with_rule<T>(r: &SmartRule, f: impl FnOnce(*const StoredRule) -> T) -> T {
     let conditions: Vec<_> = r.conditions.iter().map(|c| StoredCondition { value: text(&c.value), value2: text(&c.value2), field: c.field as u8, test: c.op as u8, months: c.months }).collect();
     // SAFETY: as for a grid.
     let rule = StoredRule { conditions: conditions.as_ptr(), count: conditions.len(), all: r.match_all, auto_update: r.auto_update, memory: unsafe { zeroed() }, texts: unsafe { zeroed() } };
-    written(|out| unsafe { stored_write_rule(out, &rule) })
+    f(&rule)
+}
+
+pub(crate) fn encode_rule(r: &SmartRule) -> Result<String> {
+    written(|out| with_rule(r, |rule| unsafe { stored_write_rule(out, rule) }))
 }
 
 /// SAFETY: the lists and texts of `r` have to be there during the call.
