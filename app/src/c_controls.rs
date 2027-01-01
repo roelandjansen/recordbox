@@ -1,11 +1,11 @@
 //! How switches, radio buttons, check boxes, sliders and buttons look: triangles from the C library (c/ui/controls.h),
 //! which egui then draws with the rest. Amounts go from 0 to 1.
 
-use egui::{self, epaint, Pos2, Rect};
+use crate::gui::{Vertex, Pos2, Rect};
 
 #[repr(C)]
 pub(crate) struct RawMesh {
-    vertices: *mut epaint::Vertex,
+    vertices: *mut Vertex,
     indices: *mut u32,
     vertex_count: usize,
     index_count: usize,
@@ -25,7 +25,7 @@ impl RawMesh {
     ///
     /// # Safety
     /// Only C may have changed it.
-    pub unsafe fn lists(&self) -> (&[epaint::Vertex], &[u32]) {
+    pub unsafe fn lists(&self) -> (&[Vertex], &[u32]) {
         if self.failed || self.vertex_count == 0 || self.index_count == 0 {
             return (&[], &[]);
         }
@@ -41,7 +41,7 @@ impl RawMesh {
 }
 
 // struct vertex is egui's, which is marked repr(C).
-const _: () = assert!(size_of::<epaint::Vertex>() == 20 && std::mem::offset_of!(epaint::Vertex, uv) == 8 && std::mem::offset_of!(epaint::Vertex, color) == 16);
+const _: () = assert!(size_of::<Vertex>() == 20 && std::mem::offset_of!(Vertex, uv) == 8 && std::mem::offset_of!(Vertex, color) == 16);
 
 #[repr(C)]
 pub(crate) struct Paint {
@@ -82,7 +82,7 @@ extern "C" {
     fn control_arrow(l: *const Look, r: Area, padding: f32, dimmed: bool);
     fn control_hint(l: *const Look, r: Area);
     fn control_face(p: *const Paint, r: Area, f: *const Faces);
-    fn control_triangle(p: *const Paint, r: Area, above: bool, color: egui::Color32);
+    fn control_triangle(p: *const Paint, r: Area, above: bool, color: crate::gui::Color32);
 }
 
 fn light() -> bool {
@@ -103,10 +103,10 @@ pub(crate) fn area(r: Rect) -> Area {
 }
 
 /// What `draw` makes, for a screen of `scale` pixels per point.
-pub(crate) fn with_mesh<R>(scale: f32, draw: impl FnOnce(Paint) -> R) -> (egui::Mesh, R) {
+pub(crate) fn with_mesh<R>(scale: f32, draw: impl FnOnce(Paint) -> R) -> (crate::gui::Mesh, R) {
     let mut raw = RawMesh::default();
     let r = draw(Paint { mesh: &mut raw, scale });
-    let mut m = egui::Mesh::default();
+    let mut m = crate::gui::Mesh::default();
     // SAFETY: only C changed it.
     unsafe {
         let (vertices, indices) = raw.lists();
@@ -158,8 +158,8 @@ pub fn hint(p: &crate::painter::Painter, r: Rect) {
 #[derive(Clone, Copy)]
 pub struct Face {
     pub there: bool,
-    pub fill: egui::Color32,
-    pub edge: egui::Color32,
+    pub fill: crate::gui::Color32,
+    pub edge: crate::gui::Color32,
     pub edge_width: f32,
     pub radius: f32,
     pub grow: f32,
@@ -174,7 +174,7 @@ pub struct Faces {
     pub pressed: f32,
 }
 
-pub(crate) fn face_mesh(scale: f32, r: Rect, f: &Faces) -> egui::Mesh {
+pub(crate) fn face_mesh(scale: f32, r: Rect, f: &Faces) -> crate::gui::Mesh {
     with_mesh(scale, |paint| unsafe { control_face(&paint, area(r), f) }).0
 }
 
@@ -185,7 +185,7 @@ pub fn face(p: &crate::painter::Painter, r: Rect, f: &Faces) {
     }
 }
 
-pub fn triangle(p: &crate::painter::Painter, r: Rect, above: bool, color: egui::Color32) {
+pub fn triangle(p: &crate::painter::Painter, r: Rect, above: bool, color: crate::gui::Color32) {
     p.mesh(with_mesh(p.ctx().pixels_per_point(), |paint| unsafe { control_triangle(&paint, area(r), above, color) }).0);
 }
 
@@ -196,7 +196,7 @@ mod tests {
     use egui::{pos2, vec2};
 
     /// The triangles of what `draw` paints. Without egui's ready pictures of small discs, which C does not have.
-    fn triangles(ctx: &crate::context::Context, scale: f32, draw: &dyn Fn(&crate::painter::Painter)) -> (Vec<epaint::Vertex>, Vec<u32>) {
+    fn triangles(ctx: &crate::context::Context, scale: f32, draw: &dyn Fn(&crate::painter::Painter)) -> (Vec<Vertex>, Vec<u32>) {
         let input = egui::RawInput {
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1000.0, 1000.0))),
             viewports: std::iter::once((egui::ViewportId::ROOT, egui::ViewportInfo { native_pixels_per_point: Some(scale), ..Default::default() })).collect(),
@@ -206,7 +206,7 @@ mod tests {
         assert_eq!(out.pixels_per_point, scale);
         let mut all = egui::Mesh::default();
         for p in ctx.tessellate(out.shapes, scale) {
-            let epaint::Primitive::Mesh(m) = p.primitive else { panic!() };
+            let egui::epaint::Primitive::Mesh(m) = p.primitive else { panic!() };
             all.append(m);
         }
         (all.vertices, all.indices)
@@ -275,7 +275,7 @@ mod tests {
             let (fill, edge) = ([Color32::TRANSPARENT, Color32::from_gray(58), Color32::from_rgba_unmultiplied(20, 115, 235, 90)][rng.gen_range(0..3)], [Color32::TRANSPARENT, Color32::from_gray(150)][rng.gen_range(0..2)]);
             let (width, radius, grow) = ([0.0, 0.3, 1.0, 1.0, 1.5, 3.0][rng.gen_range(0..6)], rng.gen_range(0..7) as f32, [0.0, 1.0][rng.gen_range(0..2)]);
             let what = format!("{n}: {scale} {r:?} {fill:?} {edge:?} {width} {radius} {grow}");
-            let same = |(a, b): ((Vec<epaint::Vertex>, Vec<u32>), (Vec<epaint::Vertex>, Vec<u32>))| {
+            let same = |(a, b): ((Vec<Vertex>, Vec<u32>), (Vec<Vertex>, Vec<u32>))| {
                 assert_eq!((a.0.len(), &a.1), (b.0.len(), &b.1), "{what}");
                 for (x, y) in a.0.iter().zip(&b.0) {
                     assert!((x.pos - y.pos).length() < 2e-4 && x.color == y.color, "{what}: {x:?} was {y:?}");

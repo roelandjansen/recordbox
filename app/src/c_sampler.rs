@@ -19,7 +19,7 @@ use crate::sampler_ext::{pad_color, PAD_COLORS, PICKER};
 use crate::sequencer::PATTERNS;
 use crate::theme::*;
 use crate::ui_browser::dropdown;
-use egui::{self, pos2, vec2, Align2, Color32, FontId, Pos2, Rect, Sense};
+use crate::gui::{pos2, vec2, Align2, Color32, FontId, Pos2, Rect, Sense};
 use crate::response::Response;
 use crate::ui::Ui;
 
@@ -183,7 +183,7 @@ struct Slot<'a> {
 }
 
 /// `count`: of the slots that are in use. `mode`: of the sequencer, 1 to mute, 2 to erase.
-fn slots(ui: &Ui, id: egui::Id, r: Rect, slots: &[Slot; PADS], count: usize, mode: u8, recording: bool, tips: bool) -> (u32, Controls) {
+fn slots(ui: &Ui, id: crate::gui::Id, r: Rect, slots: &[Slot; PADS], count: usize, mode: u8, recording: bool, tips: bool) -> (u32, Controls) {
     let raw = slots.each_ref().map(|s| RawSlot {
         name: s.name.map_or(std::ptr::null(), str::as_ptr),
         name_length: s.name.map_or(0, str::len),
@@ -210,7 +210,7 @@ impl Sampler {
 }
 
 impl Edit {
-    fn show(&mut self, ui: &Ui, id: egui::Id, r: Rect) -> (u32, Controls) {
+    fn show(&mut self, ui: &Ui, id: crate::gui::Id, r: Rect) -> (u32, Controls) {
         // SAFETY: as above.
         show_in(ui, id, r, &Pictures::default(), |p, r| unsafe { sampler_edit_show(p, r, self) })
     }
@@ -344,7 +344,7 @@ fn dropped_files(app: &mut App, ui: &Ui, r: Rect, bank: usize) {
         app.px.sampler.dropped = Some((files, now));
     }
     let Some((files, since)) = app.px.sampler.dropped.clone() else { return };
-    let moved = ui.seen(|i| i.events.iter().any(|e| matches!(e, egui::Event::PointerMoved(_))));
+    let moved = ui.seen(|i| i.events.iter().any(|e| matches!(e, crate::gui::Event::PointerMoved(_))));
     if !moved && now - since <= 0.6 {
         ui.ctx().again();
         return;
@@ -477,7 +477,7 @@ fn drop_on_slots(app: &mut App, ui: &Ui, r: Rect, bank: usize, count: usize) {
         let mark = || {
             ui.painter().edge(place.shrink(3.0), 0.0, 2.0, BLUE);
         };
-        let glow = || crate::ui_feel::drop_glow(ui, egui::Id::new(("feel_tgt", place.min.x as i32, place.min.y as i32)), place, over, 0.0);
+        let glow = || crate::ui_feel::drop_glow(ui, crate::gui::Id::new(("feel_tgt", place.min.x as i32, place.min.y as i32)), place, over, 0.0);
         crate::ui_sampler_lib::note_slot(app, idx, place);
         if let Some(ids) = app.drag.clone() {
             if glow() {
@@ -516,7 +516,7 @@ fn drop_on_slots(app: &mut App, ui: &Ui, r: Rect, bank: usize, count: usize) {
 
 /// What goes with the mouse while something is dragged.
 fn drag_label(ui: &Ui, id: &'static str, at: Pos2, width: f32, color: Color32, text: impl FnOnce(&crate::painter::Painter, Rect)) {
-    let p = crate::painter::Painter::on(ui.ctx(), egui::LayerId::new(egui::Order::Tooltip, egui::Id::new(id)));
+    let p = crate::painter::Painter::on(ui.ctx(), crate::gui::LayerId::new(crate::gui::Order::Tooltip, crate::gui::Id::new(id)));
     let r = Rect::from_min_size(at + vec2(12.0, 6.0), vec2(width, 18.0));
     p.fill(r, 3.0, color);
     text(&p.with_clip_rect(r), r);
@@ -583,7 +583,7 @@ fn show_sampler(app: &mut App, ui: &mut Ui, r: Rect) {
 /// A tempo from 40 to 499 can be typed.
 fn type_bpm(app: &mut App, ui: &mut Ui, r: Rect) -> bool {
     let Some(mut text) = app.px.sampler.bpm_edit.take() else { return false };
-    let field = ui.put(r.expand2(vec2(6.0, 0.0)), TextField::new(&mut text).id(ui.id().with("smp_bpm_edit")).font(bold(13.0)).horizontal_align(egui::Align::Center).margin(vec2(2.0, 2.0)));
+    let field = ui.put(r.expand2(vec2(6.0, 0.0)), TextField::new(&mut text).id(ui.id().with("smp_bpm_edit")).font(bold(13.0)).horizontal_align(crate::gui::Align::Center).margin(vec2(2.0, 2.0)));
     if !field.lost_keys() {
         if !field.has_keys() {
             field.ask_keys();
@@ -591,7 +591,7 @@ fn type_bpm(app: &mut App, ui: &mut Ui, r: Rect) -> bool {
         app.px.sampler.bpm_edit = Some(text);
         return false;
     }
-    if !ui.seen(|i| i.key_pressed(egui::Key::Enter)) {
+    if !ui.seen(|i| i.key_pressed(crate::gui::Key::Enter)) {
         return false;
     }
     match text.trim().replace(',', ".").parse::<f32>().ok().filter(|v| (40.0..=499.0).contains(v)) {
@@ -731,7 +731,7 @@ fn type_name(app: &mut App, ui: &mut Ui, r: Rect) {
             field.ask_keys();
         }
         app.px.sampler.name_edit = Some((slot, text));
-    } else if ui.seen(|i| i.key_pressed(egui::Key::Enter)) {
+    } else if ui.seen(|i| i.key_pressed(crate::gui::Key::Enter)) {
         let names = &mut app.prefs.sampler.seq.names;
         names.resize(PATTERNS, String::new());
         names[slot % PATTERNS] = if text.trim() == format!("PATTERN {}", slot + 1) { String::new() } else { text.trim().to_string() };
@@ -751,7 +751,7 @@ fn drag_pattern(app: &mut App, ui: &Ui, name: &Response) {
     let deck = pointer.and_then(|at| (0..app.deck_count()).find(|d| app.px.sampler.deck_rects[*d as usize].contains(at)));
     if let Some(at) = pointer {
         if let Some(d) = deck {
-            let p = crate::painter::Painter::on(ui.ctx(), egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("seq_dragl")));
+            let p = crate::painter::Painter::on(ui.ctx(), crate::gui::LayerId::new(crate::gui::Order::Tooltip, crate::gui::Id::new("seq_dragl")));
             p.edge(app.px.sampler.deck_rects[d as usize].shrink(1.0), 0.0, 2.0, BLUE);
         }
         drag_label(ui, "seq_dragl", at, 110.0, BLUE.into(), |p, r| {

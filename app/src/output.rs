@@ -4,7 +4,7 @@
 use crate::wake::Again as _;
 use crate::keep::Keep as _;
 use crate::context::Context;
-use egui::{CursorIcon, Id, Rect, Vec2, ViewportId};
+use crate::gui::{CursorIcon, Id, Rect, Vec2, ViewportId};
 use std::collections::HashMap;
 
 
@@ -21,7 +21,7 @@ pub enum Command {
     /// In front of the others, with the keyboard.
     Focus,
     /// A picture of it, that comes with the input of a next one; with what it is for.
-    Screenshot(egui::UserData),
+    Screenshot(crate::gui::UserData),
 }
 
 /// What a window is asked in one picture.

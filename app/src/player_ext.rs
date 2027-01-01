@@ -2062,10 +2062,10 @@ impl App {
     /// Pointer events for PREPDECK_SHOT_PLAYER=menu (right-click on the enlarged waveform,
     /// 150 pt right of the playhead), =padclear (click the clear cross of hot cue pad A) and
     /// =dropload (release a dragged track over the player). Results go to stderr.
-    pub fn shot_player_events(&mut self, frame: u32, raw: &mut egui::RawInput) {
+    pub fn shot_player_events(&mut self, frame: u32, raw: &mut crate::gui::RawInput) {
         let flags = shot_flags();
         let has = |f: &str| flags.iter().any(|x| x == f);
-        let button = |pos: egui::Pos2, button: egui::PointerButton, pressed: bool| egui::Event::PointerButton { pos, button, pressed, modifiers: Default::default() };
+        let button = |pos: crate::gui::Pos2, button: crate::gui::PointerButton, pressed: bool| crate::gui::Event::PointerButton { pos, button, pressed, modifiers: Default::default() };
         // PREPDECK_SHOT_CLICK=x,y (window points, optional ",r" for a right click).
         // Additional points after "|" can pick a menu item or several filters.
         // ",hold" on the first point tests the one-second grid repeat with
@@ -2086,10 +2086,10 @@ impl App {
             if let Some(target) = target {
                 let mut parts = target.split(',').map(str::trim);
                 if let (Some(Ok(x)), Some(Ok(y))) = (parts.next().map(str::parse::<f32>), parts.next().map(str::parse::<f32>)) {
-                    let pos = egui::pos2(x, y);
-                    let b = if parts.next() == Some("r") { egui::PointerButton::Secondary } else { egui::PointerButton::Primary };
+                    let pos = crate::gui::pos2(x, y);
+                    let b = if parts.next() == Some("r") { crate::gui::PointerButton::Secondary } else { crate::gui::PointerButton::Primary };
                     raw.events.push(match frame {
-                        f if (f - 98) % 16 == 0 => egui::Event::PointerMoved(pos),
+                        f if (f - 98) % 16 == 0 => crate::gui::Event::PointerMoved(pos),
                         f if (f - 98) % 16 == 2 => button(pos, b, true),
                         _ => button(pos, b, false),
                     });
@@ -2098,26 +2098,26 @@ impl App {
         }
         let Some((r, _, _)) = self.deck.detail_map else { return };
         if has("menu") {
-            let at = egui::pos2(r.center().x + 150.0, r.center().y - 20.0);
+            let at = crate::gui::pos2(r.center().x + 150.0, r.center().y - 20.0);
             match frame {
-                80 => raw.events.push(egui::Event::PointerMoved(at)),
-                82 => raw.events.push(button(at, egui::PointerButton::Secondary, true)),
-                83 => raw.events.push(button(at, egui::PointerButton::Secondary, false)),
+                80 => raw.events.push(crate::gui::Event::PointerMoved(at)),
+                82 => raw.events.push(button(at, crate::gui::PointerButton::Secondary, true)),
+                83 => raw.events.push(button(at, crate::gui::PointerButton::Secondary, false)),
                 _ => {}
             }
         }
         if has("padclear") {
             // Pad A: centred 420.4 pt on the 1512 pt design, 22.6 pt into the strip that starts
             // 121 pt below the waveform's top; its cross is in the top right corner.
-            let at = egui::pos2(r.min.x + (420.4 - 81.0) * (r.width() / 1219.0) + 9.5, r.min.y + 121.0 + 22.6 - 9.5);
+            let at = crate::gui::pos2(r.min.x + (420.4 - 81.0) * (r.width() / 1219.0) + 9.5, r.min.y + 121.0 + 22.6 - 9.5);
             let a = |app: &App| app.deck.cues.iter().filter(|c| c.kind == CueKind::Hot && c.slot == 0).count();
             match frame {
                 80 => {
                     eprintln!("padclear: hot cue A set: {}", a(self));
-                    raw.events.push(egui::Event::PointerMoved(at));
+                    raw.events.push(crate::gui::Event::PointerMoved(at));
                 }
-                100 => raw.events.push(button(at, egui::PointerButton::Primary, true)),
-                101 => raw.events.push(button(at, egui::PointerButton::Primary, false)),
+                100 => raw.events.push(button(at, crate::gui::PointerButton::Primary, true)),
+                101 => raw.events.push(button(at, crate::gui::PointerButton::Primary, false)),
                 104 => eprintln!("padclear: after clicking the cross: {} (playing {})", a(self), self.playing()),
                 105 => {
                     self.undo_edit();
@@ -2129,13 +2129,13 @@ impl App {
         if has("dropload") {
             let at = r.center();
             match frame {
-                80 => raw.events.push(egui::Event::PointerMoved(at)),
+                80 => raw.events.push(crate::gui::Event::PointerMoved(at)),
                 82 => {
                     let other = self.tracks.iter().find(|t| Some(t.id) != self.deck.track && !t.missing && t.analyzed == 1).map(|t| t.id);
                     eprintln!("dropload: loaded {:?}, dragging {:?}", self.deck.track, other);
                     self.drag = other.map(|id| vec![id]);
                 }
-                100 => raw.events.push(button(at, egui::PointerButton::Primary, false)),
+                100 => raw.events.push(button(at, crate::gui::PointerButton::Primary, false)),
                 103 => eprintln!("dropload: after the drop: loaded {:?}, drag {:?}", self.deck.track, self.drag),
                 _ => {}
             }

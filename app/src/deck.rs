@@ -1316,7 +1316,7 @@ impl App {
     /// The platter's countdown to the next hot cue (`UiPlayer::checkHotCueCountDown`): within
     /// five turns of the platter before it, the arc's length in degrees (359 at five turns,
     /// 0 at the cue) and the cue's colour.
-    pub fn hot_cue_countdown(&self) -> Option<(f32, egui::Color32)> {
+    pub fn hot_cue_countdown(&self) -> Option<(f32, crate::gui::Color32)> {
         if !self.prefs.deck.hot_cue_countdown || self.deck.audio.is_none() {
             return None;
         }
@@ -1396,7 +1396,7 @@ impl App {
 
 /// The platter under the pointer, `resp` (from c_platter.rs, with its centre and outer radius): pressing it is a touch,
 /// dragging around the centre scratches, letting go over another deck's area makes that deck an instant double of this one.
-pub fn platter_jog(app: &mut App, ui: &crate::ui::Ui, n: u8, resp: &crate::response::Response, c: egui::Pos2, radius: f32) {
+pub fn platter_jog(app: &mut App, ui: &crate::ui::Ui, n: u8, resp: &crate::response::Response, c: crate::gui::Pos2, radius: f32) {
     // The ring between the inner disc (where the BPM and tempo buttons are) and the edge.
     let inner = 0.78 * radius;
     let Some(pp) = ui.seen(|i| i.pointer.latest_pos()) else { return };

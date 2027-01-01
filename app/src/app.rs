@@ -421,7 +421,7 @@ pub use crate::prefs_ext::ACTIONS;
 /// A key with modifiers, stored as "Ctrl+Alt+Shift+Key" (any subset, in that order; rekordbox's command key is Ctrl here).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Shortcut {
-    pub key: egui::Key,
+    pub key: crate::gui::Key,
     pub ctrl: bool,
     pub alt: bool,
     pub shift: bool,
@@ -429,7 +429,7 @@ pub struct Shortcut {
 
 impl Shortcut {
     pub fn parse(s: &str) -> Option<Shortcut> {
-        let mut sc = Shortcut { key: egui::Key::Space, ctrl: false, alt: false, shift: false };
+        let mut sc = Shortcut { key: crate::gui::Key::Space, ctrl: false, alt: false, shift: false };
         let mut parts: Vec<&str> = s.split('+').collect();
         // "Shift++" style is not used: the key name is always the last part.
         let key = parts.pop()?;
@@ -441,10 +441,10 @@ impl Shortcut {
                 _ => return None,
             }
         }
-        sc.key = egui::Key::from_name(key)?;
+        sc.key = crate::gui::Key::from_name(key)?;
         Some(sc)
     }
-    pub fn from_event(key: egui::Key, m: &egui::Modifiers) -> Shortcut {
+    pub fn from_event(key: crate::gui::Key, m: &crate::gui::Modifiers) -> Shortcut {
         Shortcut { key, ctrl: m.ctrl || m.command, alt: m.alt, shift: m.shift }
     }
     /// Stored form.
@@ -468,7 +468,7 @@ impl Shortcut {
     }
     /// The held modifiers are exactly this shortcut's. `free_shift`: Shift may be added
     /// (beat jumps use it for a one-beat jump).
-    pub fn mods_match(&self, m: &egui::Modifiers, free_shift: bool) -> bool {
+    pub fn mods_match(&self, m: &crate::gui::Modifiers, free_shift: bool) -> bool {
         let o = Shortcut::from_event(self.key, m);
         o.ctrl == self.ctrl && o.alt == self.alt && (o.shift == self.shift || (free_shift && !self.shift))
     }
@@ -481,7 +481,7 @@ impl Prefs {
         Shortcut::parse(&name)
     }
     /// The key of an action's shortcut (releases end previews whatever modifiers are held).
-    pub fn key_for(&self, action: &str) -> Option<egui::Key> {
+    pub fn key_for(&self, action: &str) -> Option<crate::gui::Key> {
         self.shortcut_for(action).map(|s| s.key)
     }
 }
@@ -1054,7 +1054,7 @@ pub struct Deck {
     pub cue_drag: Option<(i64, Vec<Cue>, f64)>,
     /// Where the zoomed waveform was last drawn (rect, playhead time, pixels per second), so
     /// the scripted screenshot check (PREPDECK_SHOT_DRAG) can aim at a marker.
-    pub detail_map: Option<(egui::Rect, f64, f64)>,
+    pub detail_map: Option<(crate::gui::Rect, f64, f64)>,
     pub editing_comment: Option<i64>,
     pub metronome: bool,
     pub bpm_text: String,
@@ -1552,7 +1552,7 @@ impl App {
                             Some((it.next()??, it.next().flatten().unwrap_or(0)))
                         }).unwrap_or((1, 0));
                         app.dialogs.prefs_tab = t as u8;
-                        egui_ctx.kept(|d| d.set(egui::Id::new(format!("prefs_subtab_{t}")), st));
+                        egui_ctx.kept(|d| d.set(crate::gui::Id::new(format!("prefs_subtab_{t}")), st));
                     }
                     "mytag" => app.prefs.show_mytag = true,
                     "shortcuts" => app.dialogs.ext.shortcuts_open = true,

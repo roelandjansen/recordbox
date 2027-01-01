@@ -42,7 +42,7 @@ use crate::app::*;
 use crate::model::*;
 use crate::theme::*;
 use crate::ui_kit as kit;
-use egui::{pos2, vec2, Rect, Sense};
+use crate::gui::{pos2, vec2, Rect, Sense};
 use std::collections::{BTreeSet, HashMap};
 
 #[derive(Default)]
@@ -61,7 +61,7 @@ pub struct Dupes {
     /// Where each listed track is ("Playlists / ..."), read when the list is made.
     pub paths: HashMap<i64, Vec<String>>,
     /// The path list dropped from a row's last cell: the track and where it opens.
-    pub path_popup: Option<(i64, egui::Pos2)>,
+    pub path_popup: Option<(i64, crate::gui::Pos2)>,
 }
 
 /// Groups of duplicated tracks: same title (not empty) and same artist, in the order of
@@ -192,13 +192,13 @@ fn track_table(app: &mut App, ui: &mut crate::ui::Ui, table: Rect, ids: &[i64], 
     // (Location takes the width that is left; a long path is cut, as in rekordbox's list.)
     let content_w = (fixed + 120.0).max(table.width());
     let loc = content_w - fixed;
-    let mut tui = ui.new_child(egui::UiBuilder::new().max_rect(table).id_salt(salt));
+    let mut tui = ui.new_child(crate::gui::UiBuilder::new().max_rect(table).id_salt(salt));
     tui.set_clip_rect(table);
     crate::ui_browser_ext::bar_style(&mut tui);
     tui.spacing_mut().item_spacing = vec2(0.0, 0.0);
     let (cmd, shift) = ui.seen(|i| (i.modifiers.command, i.modifiers.shift));
     let mut pick_one = pick_one;
-    let mut open_paths: Option<(i64, egui::Pos2)> = None;
+    let mut open_paths: Option<(i64, crate::gui::Pos2)> = None;
     let row_h = crate::ui_browser::row_height(app);
     crate::c_area::ScrollArea::horizontal().id_salt((salt, "h")).auto_shrink([false, false]).show(&mut tui, |ui| {
         ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
@@ -267,7 +267,7 @@ fn track_table(app: &mut App, ui: &mut crate::ui::Ui, table: Rect, ids: &[i64], 
     if let Some((id, at)) = app.dupes.path_popup.clone() {
         let list = app.dupes.paths.get(&id).cloned().unwrap_or_default();
         let mut close = false;
-        let area = crate::c_layers::Layer::new(egui::Id::new((salt, "paths")), egui::Order::Tooltip, egui::UiKind::GenericArea).at(at).show(ui.ctx(), |ui| {
+        let area = crate::c_layers::Layer::new(crate::gui::Id::new((salt, "paths")), crate::gui::Order::Tooltip, crate::gui::UiKind::GenericArea).at(at).show(ui.ctx(), |ui| {
             let mut style = (**ui.style()).clone();
             style.visuals.window_fill = gy(0x202020);
             crate::c_dialog::sheet(ui, &style, |ui| {
@@ -351,7 +351,7 @@ pub fn windows(app: &mut App, ctx: &crate::context::Context) {
     let mut open = true;
     let ids: Vec<i64> = app.dupes.rows.iter().map(|(id, _)| *id).collect();
     let modal = app.dupes.confirm_delete || app.dupes.merge.is_some() || app.dupes.merged_msg;
-    Dialog::new("Duplicated File Manager").id(egui::Id::new("dupes_manager")).open(&mut open).sizes([520.0, 320.0]).size([830.0, 600.0]).flat(gy(0x191919)).show(ctx, |ui| {
+    Dialog::new("Duplicated File Manager").id(crate::gui::Id::new("dupes_manager")).open(&mut open).sizes([520.0, 320.0]).size([830.0, 600.0]).flat(gy(0x191919)).show(ctx, |ui| {
         let size = ui.available_size().max(vec2(520.0, 320.0));
         let (r, _) = ui.allocate_exact_size(size, Sense::hover());
         let (done, controls) = managers::duplicates(ui, r, ids.len(), app.dupes.sel.len(), modal);
@@ -370,7 +370,7 @@ pub fn windows(app: &mut App, ctx: &crate::context::Context) {
             None => {}
         }
         // Delete key: the same as the Delete button.
-        if !modal && n > 0 && ui.seen(|i| i.key_pressed(egui::Key::Delete) || i.key_pressed(egui::Key::Backspace)) && crate::focus::now(ui.ctx()).is_none() {
+        if !modal && n > 0 && ui.seen(|i| i.key_pressed(crate::gui::Key::Delete) || i.key_pressed(crate::gui::Key::Backspace)) && crate::focus::now(ui.ctx()).is_none() {
             app.dupes.confirm_delete = true;
         }
     });
@@ -379,7 +379,7 @@ pub fn windows(app: &mut App, ctx: &crate::context::Context) {
     }
     if app.dupes.confirm_delete {
         let mut answer = None;
-        Dialog::new("Remove").id(egui::Id::new("dupes_remove")).centered(0.0).on_top().show(ctx, |ui| {
+        Dialog::new("Remove").id(crate::gui::Id::new("dupes_remove")).centered(0.0).on_top().show(ctx, |ui| {
             kit::apply_style(ui);
             ui.set_width(400.0);
             kit::message(ui, "Are you sure you want to remove the selected tracks?");
@@ -398,7 +398,7 @@ pub fn windows(app: &mut App, ctx: &crate::context::Context) {
     }
     if let Some((chosen, mut keep)) = app.dupes.merge.clone() {
         let mut answer = None;
-        Dialog::new("Select Representative File").id(egui::Id::new("dupes_merge_window")).sizes([520.0, 320.0]).size([830.0, 600.0]).on_top().flat(gy(0x191919)).show(ctx, |ui| {
+        Dialog::new("Select Representative File").id(crate::gui::Id::new("dupes_merge_window")).sizes([520.0, 320.0]).size([830.0, 600.0]).on_top().flat(gy(0x191919)).show(ctx, |ui| {
             let size = ui.available_size().max(vec2(520.0, 320.0));
             let (r, _) = ui.allocate_exact_size(size, Sense::hover());
             let (done, controls) = managers::merge(ui, r, keep.is_some());
@@ -421,7 +421,7 @@ pub fn windows(app: &mut App, ctx: &crate::context::Context) {
     }
     if app.dupes.merged_msg {
         let mut close = false;
-        Dialog::new(" ").id(egui::Id::new("dupes_merged")).centered(0.0).on_top().show(ctx, |ui| {
+        Dialog::new(" ").id(crate::gui::Id::new("dupes_merged")).centered(0.0).on_top().show(ctx, |ui| {
             kit::apply_style(ui);
             ui.set_width(320.0);
             kit::message(ui, "Selected files have been merged.");
@@ -457,7 +457,7 @@ pub fn shot_setup(app: &mut App, name: &str) {
 /// events: OK in the question, a row, its path list, Delete and OK, two rows of one group,
 /// Merge Duplicate Files, the representative, Merge, OK. Each step's result goes to stderr as
 /// "dupestest:" lines.
-pub fn shot_events(app: &mut App, frame: u32, raw: &mut egui::RawInput) {
+pub fn shot_events(app: &mut App, frame: u32, raw: &mut crate::gui::RawInput) {
     if !std::env::var("PREPDECK_SHOT_PLAYER").map(|v| v.split(',').any(|x| x.trim() == "dupestest")).unwrap_or(false) {
         return;
     }
@@ -487,24 +487,24 @@ pub fn shot_events(app: &mut App, frame: u32, raw: &mut egui::RawInput) {
         app.dupes.rows.iter().position(|r| Some(r.1) != g)
     };
     let first_with_paths = |app: &App| app.dupes.rows.iter().position(|(id, _)| app.dupes.paths.get(id).map(|p| !p.is_empty()).unwrap_or(false));
-    let click = |raw: &mut egui::RawInput, r: Option<Rect>, mods: egui::Modifiers| {
+    let click = |raw: &mut crate::gui::RawInput, r: Option<Rect>, mods: crate::gui::Modifiers| {
         let Some(r) = r else { return };
         let at = r.center();
         match f {
-            1 => raw.events.push(egui::Event::PointerMoved(at)),
+            1 => raw.events.push(crate::gui::Event::PointerMoved(at)),
             3 => {
                 raw.modifiers = mods;
-                raw.events.push(egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed: true, modifiers: mods });
+                raw.events.push(crate::gui::Event::PointerButton { pos: at, button: crate::gui::PointerButton::Primary, pressed: true, modifiers: mods });
             }
             5 => {
                 raw.modifiers = mods;
-                raw.events.push(egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed: false, modifiers: mods });
+                raw.events.push(crate::gui::Event::PointerButton { pos: at, button: crate::gui::PointerButton::Primary, pressed: false, modifiers: mods });
             }
             _ => {}
         }
     };
-    let none = egui::Modifiers::default();
-    let cmdm = egui::Modifiers { ctrl: true, command: true, ..Default::default() };
+    let none = crate::gui::Modifiers::default();
+    let cmdm = crate::gui::Modifiers { ctrl: true, command: true, ..Default::default() };
     static BEFORE: std::sync::Mutex<Option<(i64, Vec<i64>, Vec<(i64, Vec<i64>)>)>> = std::sync::Mutex::new(None);
     let name = match step {
         0 => {

@@ -13,7 +13,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use egui::{self, epaint, Event, ImeEvent, Key, Modifiers, PointerButton, ViewportId, ViewportIdMap, ViewportInfo};
+use crate::gui::{Vertex, Event, ImeEvent, Key, Modifiers, PointerButton, ViewportId, ViewportIdMap, ViewportInfo};
 
 use crate::Gui;
 
@@ -90,7 +90,7 @@ struct Area {
 }
 
 // struct win_vertex is that of epaint, which is marked repr(C).
-const _: () = assert!(size_of::<epaint::Vertex>() == 20 && std::mem::offset_of!(epaint::Vertex, uv) == 8 && std::mem::offset_of!(epaint::Vertex, color) == 16);
+const _: () = assert!(size_of::<Vertex>() == 20 && std::mem::offset_of!(Vertex, uv) == 8 && std::mem::offset_of!(Vertex, color) == 16);
 
 extern "C" {
     fn win_start(places: *const c_char) -> bool;
@@ -118,7 +118,7 @@ extern "C" {
     fn win_picture_change(id: u64, part: *const Area, rgba: *const u8) -> bool;
     fn win_picture_free(id: u64);
     fn win_draw_begin(w: *mut Win) -> bool;
-    fn win_draw_mesh(w: *mut Win, clip: *const Area, picture: u64, vertices: *const epaint::Vertex, vertex_count: usize, indices: *const u32, index_count: usize, scale: f32) -> bool;
+    fn win_draw_mesh(w: *mut Win, clip: *const Area, picture: u64, vertices: *const Vertex, vertex_count: usize, indices: *const u32, index_count: usize, scale: f32) -> bool;
     fn win_draw_read(w: *mut Win, rgba: *mut u8, width: i32, height: i32) -> bool;
     fn win_draw_end(w: *mut Win);
 }
@@ -146,9 +146,9 @@ pub fn paste() -> Option<String> {
 /// How a window begins, and how small and large it can be made.
 pub struct About {
     pub title: &'static str,
-    pub size: egui::Vec2,
-    pub min: egui::Vec2,
-    pub max: Option<egui::Vec2>,
+    pub size: crate::gui::Vec2,
+    pub min: crate::gui::Vec2,
+    pub max: Option<crate::gui::Vec2>,
 }
 
 // ------------------------------------------------------------------ the windows
@@ -157,17 +157,17 @@ struct Window {
     win: *mut Win,
     viewport: ViewportId,
     /// Input for the next picture.
-    raw: egui::RawInput,
+    raw: crate::gui::RawInput,
     close: bool,
     /// The mouse is in it.
     mouse: bool,
     /// An input method is at work in a text field.
     composing: bool,
     /// Whoever asked for a picture of the window.
-    shots: Vec<egui::UserData>,
+    shots: Vec<crate::gui::UserData>,
     /// What the program asks of it, until the main picture is done.
     commands: Vec<Command>,
-    size_limits: (egui::Vec2, egui::Vec2),
+    size_limits: (crate::gui::Vec2, crate::gui::Vec2),
 }
 
 struct Shared {
@@ -187,7 +187,7 @@ impl Shared {
 
     fn open(&mut self, id: ViewportId, name: &str, b: &About, plain: bool) -> Result<usize, String> {
         let (name, title) = (c_string(name), c_string(b.title));
-        let (size, min, max) = (b.size, b.min, b.max.unwrap_or(egui::Vec2::ZERO));
+        let (size, min, max) = (b.size, b.min, b.max.unwrap_or(crate::gui::Vec2::ZERO));
         let main = id == ViewportId::ROOT;
         let options = Options { name: name.as_ptr(), title: title.as_ptr(), w: size.x, h: size.y, min_w: min.x, min_h: min.y, max_w: max.x, max_h: max.y, main, plain };
         // SAFETY: the texts live until the end of this function.
@@ -209,7 +209,7 @@ impl Shared {
     }
 
     /// The input for window `i`: what came since its last picture, and how all windows are.
-    fn input(&mut self, ctx: &Context, i: usize) -> egui::RawInput {
+    fn input(&mut self, ctx: &Context, i: usize) -> crate::gui::RawInput {
         let zoom = ctx.zoom_factor();
         let viewports: ViewportIdMap<ViewportInfo> = self.windows.iter().map(|w| (w.viewport, w.info(zoom))).collect();
         let w = &mut self.windows[i];
@@ -221,7 +221,7 @@ impl Shared {
         w.raw.hovered_files = raw.hovered_files.clone();
         raw.viewport_id = w.viewport;
         raw.viewports = viewports;
-        raw.screen_rect = (info.w > 0 && info.h > 0).then(|| egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(info.w as f32, info.h as f32) / scale));
+        raw.screen_rect = (info.w > 0 && info.h > 0).then(|| crate::gui::Rect::from_min_size(crate::gui::Pos2::ZERO, crate::gui::vec2(info.w as f32, info.h as f32) / scale));
         raw.max_texture_side = Some(info.max_texture as usize);
         raw.time = Some(self.start.elapsed().as_secs_f64());
         raw.focused = info.focused;
@@ -294,7 +294,7 @@ impl Shared {
                 win_draw_mesh(w.win, &clip, s.picture, s.vertices, s.vertex_count, s.indices, s.index_count, scale);
             });
             for user_data in std::mem::take(&mut w.shots) {
-                let mut image = egui::ColorImage::new([info.w as usize, info.h as usize], egui::Color32::BLACK);
+                let mut image = crate::gui::ColorImage::new([info.w as usize, info.h as usize], crate::gui::Color32::BLACK);
                 if win_draw_read(w.win, image.pixels.as_mut_ptr().cast(), info.w, info.h) {
                     w.raw.events.push(Event::Screenshot { viewport_id: w.viewport, user_data, image: Arc::new(image) });
                     ctx.again();
@@ -335,7 +335,7 @@ impl Shared {
     fn event(&mut self, ctx: &Context, e: &RawEvent) {
         let Some(w) = self.windows.iter_mut().find(|w| w.win == e.window) else { return };
         let scale = info(w.win).scale * ctx.zoom_factor();
-        let pos = egui::pos2(e.x, e.y) / scale;
+        let pos = crate::gui::pos2(e.x, e.y) / scale;
         let ctrl = e.modifiers & 1 != 0;
         let modifiers = Modifiers { ctrl, command: ctrl, shift: e.modifiers & 2 != 0, alt: e.modifiers & 4 != 0, mac_cmd: false };
         // SAFETY: both are texts that end with a zero, until the next event.
@@ -355,7 +355,7 @@ impl Shared {
                 let button = [PointerButton::Primary, PointerButton::Secondary, PointerButton::Middle, PointerButton::Extra1, PointerButton::Extra2][e.button.min(4) as usize];
                 events.push(Event::PointerButton { pos, button, pressed: e.pressed, modifiers });
             }
-            WHEEL => events.push(Event::MouseWheel { unit: egui::MouseWheelUnit::Line, delta: egui::vec2(e.x, e.y), modifiers }),
+            WHEEL => events.push(Event::MouseWheel { unit: crate::gui::MouseWheelUnit::Line, delta: crate::gui::vec2(e.x, e.y), modifiers }),
             KEY => key(events, &text, &physical, e.pressed, modifiers),
             TEXT if w.composing => {
                 w.composing = false;
@@ -382,7 +382,7 @@ impl Shared {
             DROP_FILE => {
                 // The sampler and Groove Circuit look which slot it is for.
                 events.push(Event::PointerMoved(pos));
-                w.raw.dropped_files.push(egui::DroppedFile { path: Some(PathBuf::from(&*text)), ..Default::default() });
+                w.raw.dropped_files.push(crate::gui::DroppedFile { path: Some(PathBuf::from(&*text)), ..Default::default() });
             }
             DROP_END => w.raw.hovered_files.clear(),
             CLOSE => w.close = true,
@@ -395,12 +395,12 @@ impl Window {
     fn info(&self, zoom: f32) -> ViewportInfo {
         let i = info(self.win);
         let scale = i.scale * zoom;
-        let rect = egui::Rect::from_min_size(egui::pos2(i.x as f32, i.y as f32) / scale, egui::vec2(i.w as f32, i.h as f32) / scale);
+        let rect = crate::gui::Rect::from_min_size(crate::gui::pos2(i.x as f32, i.y as f32) / scale, crate::gui::vec2(i.w as f32, i.h as f32) / scale);
         ViewportInfo {
             parent: (self.viewport != ViewportId::ROOT).then_some(ViewportId::ROOT),
-            events: if self.close { vec![egui::ViewportEvent::Close] } else { vec![] },
+            events: if self.close { vec![crate::gui::ViewportEvent::Close] } else { vec![] },
             native_pixels_per_point: Some(i.scale),
-            monitor_size: (i.screen_w > 0).then(|| egui::vec2(i.screen_w as f32, i.screen_h as f32) / scale),
+            monitor_size: (i.screen_w > 0).then(|| crate::gui::vec2(i.screen_w as f32, i.screen_h as f32) / scale),
             inner_rect: Some(rect),
             minimized: Some(i.minimized),
             maximized: Some(i.maximized),
@@ -424,14 +424,14 @@ fn error() -> String {
 }
 
 /// A part of the window in whole pixels.
-fn pixels(r: egui::Rect, scale: f32) -> Area {
+fn pixels(r: crate::gui::Rect, scale: f32) -> Area {
     let at = |v: f32| (v * scale).round().clamp(-1.0e6, 1.0e6) as i32;
     let (x, y) = (at(r.min.x).max(0), at(r.min.y).max(0));
     Area { x, y, w: at(r.max.x) - x, h: at(r.max.y) - y }
 }
 
-fn cursor(icon: egui::CursorIcon) -> u32 {
-    use egui::CursorIcon::*;
+fn cursor(icon: crate::gui::CursorIcon) -> u32 {
+    use crate::gui::CursorIcon::*;
     match icon {
         None => 1,
         PointingHand => 2,
@@ -481,7 +481,7 @@ fn place_name(id: ViewportId) -> &'static str {
 // ------------------------------------------------------------------ one picture
 
 /// Works out and draws window `i`. `ui` runs without the shared state being held, as it may show more windows.
-fn picture(shared: &RefCell<Shared>, ctx: &Context, i: usize, raw: egui::RawInput, ui: impl FnMut(&Context)) {
+fn picture(shared: &RefCell<Shared>, ctx: &Context, i: usize, raw: crate::gui::RawInput, ui: impl FnMut(&Context)) {
     let viewport = raw.viewport_id;
     let scale = ctx.picture(raw, ui);
     let mut s = shared.borrow_mut();
@@ -514,7 +514,7 @@ pub fn second(ctx: &Context, id: ViewportId, about: &About, mut draw: impl FnMut
             },
         };
         s.shown.push(id);
-        let limits = (about.min, about.max.unwrap_or(egui::Vec2::ZERO));
+        let limits = (about.min, about.max.unwrap_or(crate::gui::Vec2::ZERO));
         if s.windows[i].size_limits != limits {
             s.windows[i].size_limits = limits;
             // SAFETY: the window is open.
@@ -542,7 +542,7 @@ pub fn run(plain: bool, app: impl FnOnce(&Context) -> Gui) -> Result<(), String>
     }
 
     let shared = Rc::new(RefCell::new(Shared { windows: vec![], shown: vec![], freed: vec![], start: Instant::now(), cursor: None }));
-    let about = About { title: "recordbox", size: egui::Vec2::from(crate::WINDOW), min: egui::Vec2::from(crate::WINDOW_MIN), max: None };
+    let about = About { title: "recordbox", size: crate::gui::Vec2::from(crate::WINDOW), min: crate::gui::Vec2::from(crate::WINDOW_MIN), max: None };
     shared.borrow_mut().open(ViewportId::ROOT, "main", &about, plain)?;
 
     let ctx = Context::default();

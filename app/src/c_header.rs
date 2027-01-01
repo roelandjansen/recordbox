@@ -13,7 +13,7 @@ use crate::c_tip::Tips;
 use crate::theme::{WHITE};
 use crate::ui_browser::dropdown;
 use crate::ui_perf_layouts as lay;
-use egui::{pos2, vec2, Id, Rect};
+use crate::gui::{pos2, vec2, Id, Rect};
 use crate::response::Response;
 use crate::ui::Ui;
 use std::sync::atomic::Ordering::Relaxed;

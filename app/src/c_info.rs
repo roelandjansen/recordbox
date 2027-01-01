@@ -6,7 +6,7 @@ use crate::c_controls::Area;
 use crate::c_field::TextField;
 use crate::c_panel::{show_in, Pictures, RawPanel};
 use crate::theme::{gy, label_color, WHITE};
-use egui::{pos2, Color32, FontId, Rect};
+use crate::gui::{pos2, Color32, FontId, Rect};
 use crate::ui::Ui;
 
 const COLORS: usize = 9;

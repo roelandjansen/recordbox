@@ -473,7 +473,7 @@ struct State {
     sig: Option<(Mode, String, String)>,
     table: Vec<Bind>,
     /// Commands whose key is down: (key, command id, action, unit).
-    held: Vec<(egui::Key, u16, Ka, u8)>,
+    held: Vec<(crate::gui::Key, u16, Ka, u8)>,
     hub: Option<Arc<crate::midi::Hub>>,
     /// What ran, for the scripted run: (command id, pressed).
     pub log: Vec<(u16, bool)>,
@@ -543,7 +543,7 @@ pub fn frame(app: &mut App, ctx: &crate::context::Context) {
         release_all(app);
         return;
     }
-    let events: Vec<egui::Event> = ctx.seen(|i| i.events.iter().filter(|e| matches!(e, egui::Event::Key { .. })).cloned().collect());
+    let events: Vec<crate::gui::Event> = ctx.seen(|i| i.events.iter().filter(|e| matches!(e, crate::gui::Event::Key { .. })).cloned().collect());
     let focused = ctx.seen(|i| i.focused);
     let held_any = with_state(|s| !s.held.is_empty());
     if events.is_empty() && !held_any {
@@ -564,11 +564,11 @@ pub fn frame(app: &mut App, ctx: &crate::context::Context) {
         });
     }
     let typing = app.ext.typing(ctx) || prefs_waits_for_key(ctx);
-    let mut ran: Vec<(egui::Key, egui::Modifiers)> = vec![];
+    let mut ran: Vec<(crate::gui::Key, crate::gui::Modifiers)> = vec![];
     for e in events {
-        let egui::Event::Key { key, pressed, repeat, modifiers, .. } = e else { continue };
+        let crate::gui::Event::Key { key, pressed, repeat, modifiers, .. } = e else { continue };
         if !pressed {
-            let rel: Vec<(egui::Key, u16, Ka, u8)> = with_state(|s| {
+            let rel: Vec<(crate::gui::Key, u16, Ka, u8)> = with_state(|s| {
                 let (r, keep): (Vec<_>, Vec<_>) = s.held.drain(..).partition(|h| h.0 == key);
                 s.held = keep;
                 r
@@ -605,13 +605,13 @@ pub fn frame(app: &mut App, ctx: &crate::context::Context) {
         }
     }
     if !ran.is_empty() {
-        ctx.seen_mut(|i| i.events.retain(|e| !matches!(e, egui::Event::Key { key, pressed: true, modifiers, .. } if ran.contains(&(*key, *modifiers)))));
+        ctx.seen_mut(|i| i.events.retain(|e| !matches!(e, crate::gui::Event::Key { key, pressed: true, modifiers, .. } if ran.contains(&(*key, *modifiers)))));
     }
 }
 
 /// A key of the tree with the focus (see `frame`). True: it was the tree's.
-pub fn tree_key(app: &mut App, key: egui::Key) -> bool {
-    use egui::Key as K;
+pub fn tree_key(app: &mut App, key: crate::gui::Key) -> bool {
+    use crate::gui::Key as K;
     match key {
         K::ArrowUp => crate::prefs_ext::tree_step(app, -1),
         K::ArrowDown => crate::prefs_ext::tree_step(app, 1),
@@ -659,7 +659,7 @@ pub fn tree_key(app: &mut App, key: egui::Key) -> bool {
 
 /// The Preferences > Keyboard page is waiting for the key of a command.
 pub fn prefs_waits_for_key(ctx: &crate::context::Context) -> bool {
-    ctx.kept(|d| d.get::<Option<u16>>(egui::Id::new("prefs_key_wait"))).flatten().is_some()
+    ctx.kept(|d| d.get::<Option<u16>>(crate::gui::Id::new("prefs_key_wait"))).flatten().is_some()
 }
 
 /// A key holds a hot cue or a pad of deck `n` (the on-screen pads leave its preview alone).
@@ -669,7 +669,7 @@ pub fn holding(n: u8) -> bool {
 
 /// Let go of every held command (focus lost, mode changed).
 pub fn release_all(app: &mut App) {
-    let held: Vec<(egui::Key, u16, Ka, u8)> = with_state(|s| s.held.drain(..).collect());
+    let held: Vec<(crate::gui::Key, u16, Ka, u8)> = with_state(|s| s.held.drain(..).collect());
     for (_, _, ka, unit) in held {
         run(app, ka, unit, false);
     }
@@ -889,15 +889,15 @@ pub fn run(app: &mut App, ka: Ka, unit: u8, press: bool) {
             }
         }
         PerfLayout(k) => crate::app_hooks::set_perf_layout(app, k),
-        SearchList => app.ctx.kept(|d| d.set(egui::Id::new("kc_search_focus"), true)),
+        SearchList => app.ctx.kept(|d| d.set(crate::gui::Id::new("kc_search_focus"), true)),
         SearchCollection => {
             app.side = SideMode::Collection;
             app.set_view(View::Collection);
-            app.ctx.kept(|d| d.set(egui::Id::new("kc_search_focus"), true));
+            app.ctx.kept(|d| d.set(crate::gui::Id::new("kc_search_focus"), true));
         }
         SearchTree => {
             app.ext.tree_search_open = true;
-            app.ctx.kept(|d| d.set(egui::Id::new("tree_search_focus"), true));
+            app.ctx.kept(|d| d.set(crate::gui::Id::new("tree_search_focus"), true));
         }
         PreviewPlay => {
             if app.preview_status().is_some() {
@@ -1352,7 +1352,7 @@ pub fn edit_keys(app: &App, ctx: &crate::context::Context) -> Vec<crate::ui_edit
             match sc {
                 Some(sc) => Some((sc, None, r.id)),
                 // (A key egui has no name for, such as "*": matched by its text.)
-                None if last.chars().count() == 1 => Some((Shortcut { key: egui::Key::Space, ctrl: false, alt: false, shift: false }, Some(last), r.id)),
+                None if last.chars().count() == 1 => Some((Shortcut { key: crate::gui::Key::Space, ctrl: false, alt: false, shift: false }, Some(last), r.id)),
                 None => None,
             }
         })
@@ -1361,11 +1361,11 @@ pub fn edit_keys(app: &App, ctx: &crate::context::Context) -> Vec<crate::ui_edit
     ctx.seen(|i| {
         for e in &i.events {
             match e {
-                egui::Event::Key { key, pressed: true, repeat: false, modifiers, .. } => {
+                crate::gui::Event::Key { key, pressed: true, repeat: false, modifiers, .. } => {
                     for (sc, text, id) in &binds {
                         // (Delete answers to both of the Mac's delete keys, as in rekordbox.)
-                        let k = if *key == egui::Key::Delete { egui::Key::Backspace } else { *key };
-                        let want = if sc.key == egui::Key::Delete { egui::Key::Backspace } else { sc.key };
+                        let k = if *key == crate::gui::Key::Delete { crate::gui::Key::Backspace } else { *key };
+                        let want = if sc.key == crate::gui::Key::Delete { crate::gui::Key::Backspace } else { sc.key };
                         if text.is_none() && k == want && sc.mods_match(modifiers, false) {
                             if let Some(c) = edit_cmd(*id) {
                                 out.push(c);
@@ -1373,7 +1373,7 @@ pub fn edit_keys(app: &App, ctx: &crate::context::Context) -> Vec<crate::ui_edit
                         }
                     }
                 }
-                egui::Event::Text(t) => {
+                crate::gui::Event::Text(t) => {
                     for (_, text, id) in &binds {
                         if text.as_deref() == Some(t.as_str()) {
                             if let Some(c) = edit_cmd(*id) {

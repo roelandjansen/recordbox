@@ -8,7 +8,7 @@ use crate::app::App;
 use crate::c_controls::{Area, Point};
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::ui_perf_layouts::Dk;
-use egui::{self, vec2, Color32, Pos2, Rect};
+use crate::gui::{vec2, Color32, Pos2, Rect};
 use crate::response::Response;
 use crate::ui::Ui;
 
@@ -59,7 +59,7 @@ impl Size {
         }
     }
 
-    fn area(self) -> egui::Vec2 {
+    fn area(self) -> crate::gui::Vec2 {
         match self {
             Size::Rows => vec2(200.0, 126.0),
             Size::Low => vec2(188.0, 112.0),
@@ -118,14 +118,14 @@ extern "C" {
 }
 
 pub(crate) struct Places {
-    middle: egui::Vec2,
+    middle: crate::gui::Vec2,
     radius: f32,
-    pub cue: egui::Vec2,
-    pub play: egui::Vec2,
-    pub range: egui::Vec2,
-    pub slip: egui::Vec2,
-    pub quantize: egui::Vec2,
-    pub master_tempo: egui::Vec2,
+    pub cue: crate::gui::Vec2,
+    pub play: crate::gui::Vec2,
+    pub range: crate::gui::Vec2,
+    pub slip: crate::gui::Vec2,
+    pub quantize: crate::gui::Vec2,
+    pub master_tempo: crate::gui::Vec2,
 }
 
 pub(crate) fn places(dk: Dk) -> Places {
@@ -249,7 +249,7 @@ fn drag_bpm(app: &mut App, ui: &Ui, resp: &Response) {
         app.deck.x.dk.bpm_drag = Some((from, app.effective_bpm()));
     }
     if let (true, Some((from, start)), Some(at)) = (resp.dragged(), app.deck.x.dk.bpm_drag, ui.seen(|i| i.pointer.latest_pos())) {
-        ui.ctx().cursor(egui::CursorIcon::ResizeVertical);
+        ui.ctx().cursor(crate::gui::CursorIcon::ResizeVertical);
         app.bpm_drag_to(crate::deck::bpm_drag_value(start, app.current_bpm(), app.tempo_range(), at.y - from));
     }
     if resp.drag_stopped() {

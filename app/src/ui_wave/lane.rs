@@ -4,7 +4,7 @@
 
 use super::Detail;
 use crate::analysis::rb_wave::{colour, zoom};
-use egui::{pos2, Color32, Mesh, Rect};
+use crate::gui::{pos2, Color32, Mesh, Rect};
 use crate::painter::Painter;
 use std::ops::Range;
 

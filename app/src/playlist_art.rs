@@ -88,14 +88,14 @@ pub fn menu(app: &mut App, ui: &mut crate::ui::Ui, id: i64) {
         Some(path) => {
             // The artwork as the first item: fitted into 100 x 100, centred, 10 pt down.
             let w = ui.available_width().max(120.0);
-            let (r, _) = ui.allocate_exact_size(egui::vec2(w, 120.0), egui::Sense::hover());
+            let (r, _) = ui.allocate_exact_size(crate::gui::vec2(w, 120.0), crate::gui::Sense::hover());
             if let Some(tex) = crate::ui_browser::artwork_texture(app, &path) {
                 let (tw, th) = (tex.size().x, tex.size().y);
                 let k = (100.0 / tw.max(1.0)).min(100.0 / th.max(1.0));
-                let size = egui::vec2(tw * k, th * k);
-                let area = egui::Rect::from_min_size(egui::pos2(r.center().x - 50.0, r.min.y + 10.0), egui::vec2(100.0, 100.0));
-                let img = egui::Rect::from_center_size(area.center(), size);
-                crate::c_draw::Draw::picture(ui.painter(), tex.id(), img, egui::Color32::WHITE);
+                let size = crate::gui::vec2(tw * k, th * k);
+                let area = crate::gui::Rect::from_min_size(crate::gui::pos2(r.center().x - 50.0, r.min.y + 10.0), crate::gui::vec2(100.0, 100.0));
+                let img = crate::gui::Rect::from_center_size(area.center(), size);
+                crate::c_draw::Draw::picture(ui.painter(), tex.id(), img, crate::gui::Color32::WHITE);
             }
             if ui.item("Change Artwork").clicked() {
                 ui.close_menus();

@@ -6,7 +6,7 @@ use crate::c_controls::Area;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::ui_browser::{list_font, ROW_H};
 use crate::c_area::ScrollArea;
-use egui::{vec2, Id, Rect, Sense, UiBuilder, Vec2};
+use crate::gui::{vec2, Id, Rect, Sense, UiBuilder, Vec2};
 use crate::ui::Ui;
 use std::ops::Range;
 

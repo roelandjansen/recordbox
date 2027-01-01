@@ -9,7 +9,7 @@ use crate::c_button::{Button, Buttons};
 use crate::c_controls::{Area, Point};
 use crate::c_react;
 use crate::c_text::Item;
-use egui::{self, pos2, Align, Color32, Id, Key, LayerId, Layout, Order, Pos2, Rect, Sense, Stroke};
+use crate::gui::{pos2, Align, Color32, Id, Key, LayerId, Layout, Order, Pos2, Rect, Sense, Stroke};
 use crate::context::Context;
 use crate::response::Response;
 use crate::ui::Ui;
@@ -118,12 +118,12 @@ fn panel(from: &Response, menu: &Shared, level: u32, id: Id, add: impl FnOnce(&m
 
     let (layer, at) = (LayerId::new(Order::Foreground, id.with("__menu")), pos2(p.area.x0, p.area.y0));
     DRAWING.with_borrow_mut(|d| d.push(Drawing { menu: menu.clone(), level, layer, opening: 0, chosen: false }));
-    let place = crate::c_layers::Layer::new(layer.id, layer.order, egui::UiKind::Menu).at(at).width(ctx.own_style().spacing.menu_width).no_clicks();
+    let place = crate::c_layers::Layer::new(layer.id, layer.order, crate::gui::UiKind::Menu).at(at).width(ctx.own_style().spacing.menu_width).no_clicks();
     let mut measured = false;
     let out = place.show(ctx, |ui| {
         measured = !ui.is_sizing_pass();
         // Buttons in it have no ground or edge of their own until the mouse is on them.
-        ui.spacing_mut().button_padding = egui::vec2(2.0, 0.0);
+        ui.spacing_mut().button_padding = crate::gui::vec2(2.0, 0.0);
         let w = &mut ui.visuals_mut().widgets;
         w.inactive.weak_bg_fill = Color32::TRANSPARENT;
         for v in [&mut w.active, &mut w.hovered, &mut w.inactive] {

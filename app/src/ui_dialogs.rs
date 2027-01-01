@@ -16,7 +16,7 @@ use crate::model::*;
 use crate::smart::*;
 use crate::theme::*;
 use crate::ui_kit::{self as kit, btn};
-use egui::{vec2};
+use crate::gui::{vec2};
 use crate::context::Context;
 use crate::ui::Ui;
 
@@ -33,7 +33,7 @@ fn info_window(app: &mut App, ctx: &Context) {
     let Some(mut t) = app.dialogs.info_track.clone() else { return };
     // The track as it was when the window opened (for this track), so only fields edited here
     // are saved. One slot: switching the window to another track starts a new snapshot.
-    let orig_id = egui::Id::new("prop_orig");
+    let orig_id = crate::gui::Id::new("prop_orig");
     let orig: Track = match ctx.kept(|d| d.get::<Track>(orig_id)).filter(|o| o.id == t.id) {
         Some(o) => o,
         None => {
@@ -488,7 +488,7 @@ fn confirm_windows(app: &mut App, ctx: &Context) {
     if let Some((root, id, name)) = app.dialogs.device_remove.clone() {
         let mut answer = None;
         let del = app.prefs.delete_device_tracks;
-        Dialog::new("Delete Playlist").id(egui::Id::new("Delete from device")).centered(0.0).show(ctx, |ui| {
+        Dialog::new("Delete Playlist").id(crate::gui::Id::new("Delete from device")).centered(0.0).show(ctx, |ui| {
             kit::apply_style(ui);
             ui.set_width(400.0);
             kit::message(ui, "Are you sure you want to delete this playlist?");
@@ -528,7 +528,7 @@ fn confirm_windows(app: &mut App, ctx: &Context) {
                 }
             });
             ui.horizontal(|ui| {
-                let confirm_id = egui::Id::new("cleanup_confirm");
+                let confirm_id = crate::gui::Id::new("cleanup_confirm");
                 let armed: bool = ui.ctx().kept(|d| d.get(confirm_id)).unwrap_or(false);
                 let label = if armed { format!("Click again to delete {} file(s)", files.len()) } else { format!("Delete {} File(s)", files.len()) };
                 if ui.add(btn(label)).clicked() {
@@ -545,7 +545,7 @@ fn confirm_windows(app: &mut App, ctx: &Context) {
                     ui.ctx().kept(|d| d.set(confirm_id, !armed));
                 }
                 if ui.add(btn("Cancel")).clicked() {
-                    ui.ctx().kept(|d| d.set(egui::Id::new("cleanup_confirm"), false));
+                    ui.ctx().kept(|d| d.set(crate::gui::Id::new("cleanup_confirm"), false));
                     close = true;
                 }
             });
@@ -599,7 +599,7 @@ fn confirm_windows(app: &mut App, ctx: &Context) {
                     act = Some(true);
                 }
                 // Two clicks: the entries cannot be restored afterwards.
-                let confirm_id = egui::Id::new("trash_confirm");
+                let confirm_id = crate::gui::Id::new("trash_confirm");
                 let armed: bool = ui.ctx().kept(|d| d.get(confirm_id)).unwrap_or(false);
                 let label = if armed { format!("Click again to forget {} permanently", picked.len()) } else { "Delete Permanently".to_string() };
                 if ui.add_enabled(!picked.is_empty(), btn(label)).tip("Forget these entries now; they can't be restored afterwards. The music files are not affected.").clicked() {

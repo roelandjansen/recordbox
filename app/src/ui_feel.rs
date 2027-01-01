@@ -33,7 +33,7 @@ use crate::app::App;
 use crate::c_text::Texts;
 use crate::motion::{self, Kind};
 use crate::theme::Tc;
-use egui::{pos2, vec2, Color32, CursorIcon, Id, Pos2, Rect, Stroke};
+use crate::gui::{pos2, vec2, Color32, CursorIcon, Id, Pos2, Rect, Stroke};
 use crate::response::Response;
 use crate::ui::Ui;
 use std::cell::RefCell;
@@ -204,7 +204,7 @@ fn paint_swaps(ctx: &crate::context::Context) {
         if s.is_empty() {
             return;
         }
-        let lp = crate::painter::Painter::on(ctx, egui::LayerId::background());
+        let lp = crate::painter::Painter::on(ctx, crate::gui::LayerId::background());
         for (r, c) in s.drain(..) {
             lp.with_clip_rect(r).fill(r, 0.0, c);
         }
@@ -424,7 +424,7 @@ pub fn readout(ui: &Ui, id: Id, at: Pos2, active: bool, text: impl FnOnce() -> S
         return;
     }
     let text = text();
-    let lp = crate::painter::Painter::on(ui.ctx(), egui::LayerId::new(egui::Order::Tooltip, Id::new("feel_readout")));
+    let lp = crate::painter::Painter::on(ui.ctx(), crate::gui::LayerId::new(crate::gui::Order::Tooltip, Id::new("feel_readout")));
     let font = crate::theme::rb_bold(10.0);
     let g = lp.measure(text, font, motion::fade(READOUT_TX.c(), a));
     let r = Rect::from_center_size(pos2(at.x, at.y - 8.0 - 2.0 * (1.0 - a)), vec2(g.size().x + 10.0, 15.0));
@@ -505,7 +505,7 @@ pub fn scroll_to(ui: &Ui, sa: crate::c_area::ScrollArea, state_id: Id, y: f32) -
 /// The in-flight smooth scroll of `state_id`, if any, applied to `sa`. A wheel, trackpad or
 /// scroll-bar move by the user cancels it.
 pub fn scroll_anim(ui: &Ui, sa: crate::c_area::ScrollArea, state_id: Id) -> crate::c_area::ScrollArea {
-    let user = ui.seen(|i| i.raw_scroll_delta != egui::Vec2::ZERO || i.smooth_scroll_delta != egui::Vec2::ZERO);
+    let user = ui.seen(|i| i.raw_scroll_delta != crate::gui::Vec2::ZERO || i.smooth_scroll_delta != crate::gui::Vec2::ZERO);
     let cur = crate::c_area::scrolled(ui.ctx(), state_id);
     let now = motion::now();
     SCROLLS.with(|s| {
@@ -534,7 +534,7 @@ pub fn column_guide(ui: &Ui, x: f32, top: f32, bottom: f32, strength: f32) {
     if !motion::extras() || strength <= 0.0 {
         return;
     }
-    let lp = crate::painter::Painter::on(ui.ctx(), egui::LayerId::new(egui::Order::Foreground, Id::new("feel_guide")));
+    let lp = crate::painter::Painter::on(ui.ctx(), crate::gui::LayerId::new(crate::gui::Order::Foreground, Id::new("feel_guide")));
     lp.fill(Rect::from_min_max(pos2(x - 0.5, top), pos2(x + 0.5, bottom)), 0.0, motion::fade(GUIDE.c(), 0.8 * strength));
 }
 
@@ -574,7 +574,7 @@ pub fn drop_glow(ui: &Ui, id: Id, rect: Rect, over: bool, rounding: f32) -> bool
     }
     let a = motion::toward(id.with("feel_drop"), over as u8 as f32, motion::FEEDBACK, motion::HOVER_OUT, Kind::Fade);
     if a > 0.0 {
-        let lp = crate::painter::Painter::on(ui.ctx(), egui::LayerId::new(egui::Order::Foreground, Id::new("feel_drop")));
+        let lp = crate::painter::Painter::on(ui.ctx(), crate::gui::LayerId::new(crate::gui::Order::Foreground, Id::new("feel_drop")));
         let r = rect.intersect(ui.clip_rect());
         lp.fill(r, rounding, motion::fade(DROP_WASH.c(), 0.16 * a));
         lp.edge(r, rounding, 1.5, motion::fade(crate::theme::BLUE.c(), a));
@@ -603,7 +603,7 @@ pub fn drag_label(ui: &Ui, pp: Pos2, label: &str) -> bool {
 }
 
 fn paint_label(ctx: &crate::context::Context, pp: Pos2, label: &str, a: f32) {
-    let lp = crate::painter::Painter::on(ctx, egui::LayerId::new(egui::Order::Tooltip, Id::new("dragl")));
+    let lp = crate::painter::Painter::on(ctx, crate::gui::LayerId::new(crate::gui::Order::Tooltip, Id::new("dragl")));
     let font = crate::theme::rb(11.0);
     let g = lp.measure(label.to_string(), font, motion::fade(crate::theme::ON_ACCENT.c(), a));
     let rr = Rect::from_min_size(pp + vec2(12.0, 6.0), vec2(g.size().x + 12.0, 18.0));
@@ -704,7 +704,7 @@ fn paint_veils(ctx: &crate::context::Context) {
             return;
         }
         let now = motion::now();
-        let lp = crate::painter::Painter::on(ctx, egui::LayerId::background());
+        let lp = crate::painter::Painter::on(ctx, crate::gui::LayerId::background());
         vs.retain(|(_, v)| {
             let dur = if motion::moves() { motion::PANEL } else { motion::PANEL * 0.7 };
             let p = ((now - v.t0) as f32 / dur).clamp(0.0, 1.0);
@@ -757,10 +757,10 @@ thread_local! {
     /// The main window's keyboard focus is on the tree (else on the track list).
     static KB_TREE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     /// Where the ring around a focused egui widget was last drawn, per viewport.
-    static RING: RefCell<Vec<(egui::ViewportId, egui::LayerId, Rect)>> = const { RefCell::new(Vec::new()) };
+    static RING: RefCell<Vec<(crate::gui::ViewportId, crate::gui::LayerId, Rect)>> = const { RefCell::new(Vec::new()) };
     /// Dialog buttons seen this frame that answer Return / Escape: (viewport, layer, id, role).
-    static KEYS: RefCell<Vec<(egui::ViewportId, egui::LayerId, Id, KeyRole)>> = const { RefCell::new(Vec::new()) };
-    static KEYS_LAST: RefCell<Vec<(egui::ViewportId, egui::LayerId, Id, KeyRole)>> = const { RefCell::new(Vec::new()) };
+    static KEYS: RefCell<Vec<(crate::gui::ViewportId, crate::gui::LayerId, Id, KeyRole)>> = const { RefCell::new(Vec::new()) };
+    static KEYS_LAST: RefCell<Vec<(crate::gui::ViewportId, crate::gui::LayerId, Id, KeyRole)>> = const { RefCell::new(Vec::new()) };
 }
 
 /// True while the keyboard is being used to move around: a navigation key (Tab, the arrows,
@@ -769,12 +769,12 @@ pub fn keyboard() -> bool {
     motion::extras() && KB.with(|k| k.get())
 }
 
-fn kb_input(events: &[egui::Event]) {
-    use egui::Key::*;
+fn kb_input(events: &[crate::gui::Event]) {
+    use crate::gui::Key::*;
     for e in events {
         match e {
-            egui::Event::Key { key: Tab | ArrowUp | ArrowDown | ArrowLeft | ArrowRight | Home | End | PageUp | PageDown, pressed: true, modifiers, .. } if !modifiers.command && !modifiers.ctrl => KB.with(|k| k.set(true)),
-            egui::Event::PointerButton { pressed: true, .. } => KB.with(|k| k.set(false)),
+            crate::gui::Event::Key { key: Tab | ArrowUp | ArrowDown | ArrowLeft | ArrowRight | Home | End | PageUp | PageDown, pressed: true, modifiers, .. } if !modifiers.command && !modifiers.ctrl => KB.with(|k| k.set(true)),
+            crate::gui::Event::PointerButton { pressed: true, .. } => KB.with(|k| k.set(false)),
             _ => {}
         }
     }
@@ -806,7 +806,7 @@ fn focus_end_frame(ctx: &crate::context::Context) {
         RING.with(|r| r.borrow_mut().retain(|x| x.0 != vp));
         return;
     }
-    let target = crate::focus::now(ctx).and_then(|id| crate::c_react::find(ctx, id)).filter(|r| keyboard() && (r.layer_id != egui::LayerId::background() || vp != egui::ViewportId::ROOT) && r.rect.is_positive());
+    let target = crate::focus::now(ctx).and_then(|id| crate::c_react::find(ctx, id)).filter(|r| keyboard() && (r.layer_id != crate::gui::LayerId::background() || vp != crate::gui::ViewportId::ROOT) && r.rect.is_positive());
     let a = motion::toward(Id::new(("feel_ring_a", vp)), target.is_some() as u8 as f32, motion::FEEDBACK, motion::HOVER_OUT, Kind::Fade);
     let shown = RING.with(|rg| {
         let mut rg = rg.borrow_mut();
@@ -859,7 +859,7 @@ pub fn key_role(label: &str) -> Option<KeyRole> {
 /// presses: the frontmost dialog's button is clicked on the next key press.
 pub fn dialog_key(resp: &Response, role: Option<KeyRole>) {
     let Some(role) = role else { return };
-    if resp.layer_id == egui::LayerId::background() || !resp.enabled() {
+    if resp.layer_id == crate::gui::LayerId::background() || !resp.enabled() {
         return;
     }
     let vp = resp.ctx.viewport_id();
@@ -882,17 +882,17 @@ pub fn key_button(ui: &mut Ui, label: &str) -> Response {
 
 /// Return or Escape pressed (no text field taking it): the frontmost dialog's matching button
 /// is pressed, and nothing else sees the key.
-fn dialog_keys_input(ctx: &crate::context::Context, raw: &mut egui::RawInput) {
+fn dialog_keys_input(ctx: &crate::context::Context, raw: &mut crate::gui::RawInput) {
     let vp = ctx.viewport_id();
     let cands = KEYS_LAST.with(|k| k.borrow().iter().filter(|x| x.0 == vp && motion::extras()).copied().collect::<Vec<_>>());
     // The frontmost layer that has such buttons.
     let order = crate::c_layers::all(ctx);
-    let rank = |l: egui::LayerId| (l.order as usize, order.iter().position(|x| *x == l).unwrap_or(0));
+    let rank = |l: crate::gui::LayerId| (l.order as usize, order.iter().position(|x| *x == l).unwrap_or(0));
     let top = cands.iter().map(|c| c.1).max_by_key(|l| rank(*l));
     // Tab goes around in the front dialog, and never to what is behind it.
     crate::focus::stay_in(ctx, top);
     let Some(top) = top.filter(|_| !text_focused(ctx)) else { return };
-    if std::env::var("PREPDECK_FEEL_DEBUG").is_ok() && raw.events.iter().any(|e| matches!(e, egui::Event::Key { key: egui::Key::Escape | egui::Key::Enter, pressed: true, .. })) {
+    if std::env::var("PREPDECK_FEEL_DEBUG").is_ok() && raw.events.iter().any(|e| matches!(e, crate::gui::Event::Key { key: crate::gui::Key::Escape | crate::gui::Key::Enter, pressed: true, .. })) {
         eprintln!("feeldebug: keys seen, {} buttons known", cands.len());
     }
     // A widget of that dialog reached with Tab takes Return itself.
@@ -900,7 +900,7 @@ fn dialog_keys_input(ctx: &crate::context::Context, raw: &mut egui::RawInput) {
     // From outside the dialog, the first Tab goes to its default button.
     let first = cands.iter().filter(|c| c.1 == top).find(|c| c.3 != KeyRole::Escape).or_else(|| cands.iter().find(|c| c.1 == top)).map(|c| c.2);
     if let Some(f) = first.filter(|_| !focus_in_top) {
-        if let Some(k) = raw.events.iter().position(|e| matches!(e, egui::Event::Key { key: egui::Key::Tab, pressed: true, modifiers, .. } if !modifiers.command && !modifiers.ctrl)) {
+        if let Some(k) = raw.events.iter().position(|e| matches!(e, crate::gui::Event::Key { key: crate::gui::Key::Tab, pressed: true, modifiers, .. } if !modifiers.command && !modifiers.ctrl)) {
             crate::focus::ask(ctx, f);
             raw.events.remove(k);
             KB.with(|k| k.set(true));
@@ -909,8 +909,8 @@ fn dialog_keys_input(ctx: &crate::context::Context, raw: &mut egui::RawInput) {
     let mut i = 0;
     while i < raw.events.len() {
         let hit = match &raw.events[i] {
-            egui::Event::Key { key: egui::Key::Enter, pressed: true, modifiers, repeat: false, .. } if modifiers.is_none() && !focus_in_top => Some(KeyRole::Return),
-            egui::Event::Key { key: egui::Key::Escape, pressed: true, modifiers, repeat: false, .. } if modifiers.is_none() => Some(KeyRole::Escape),
+            crate::gui::Event::Key { key: crate::gui::Key::Enter, pressed: true, modifiers, repeat: false, .. } if modifiers.is_none() && !focus_in_top => Some(KeyRole::Return),
+            crate::gui::Event::Key { key: crate::gui::Key::Escape, pressed: true, modifiers, repeat: false, .. } if modifiers.is_none() => Some(KeyRole::Escape),
             _ => None,
         };
         // A dialog's only button answers both keys.
@@ -1198,7 +1198,7 @@ pub fn list_totals(app: &App) -> (usize, f64, u64) {
 
 struct ArtLoader {
     tx: crossbeam_channel::Sender<String>,
-    rx: crossbeam_channel::Receiver<(String, Option<egui::ColorImage>)>,
+    rx: crossbeam_channel::Receiver<(String, Option<crate::gui::ColorImage>)>,
     pending: std::collections::HashSet<String>,
 }
 
@@ -1226,7 +1226,7 @@ pub fn list_artwork(app: &mut App, path: &str) -> Option<crate::pictures::Pictur
                     for p in jobs {
                         let img = image::open(&p).ok().map(|img| {
                             let small = img.thumbnail(96, 96).to_rgba8();
-                            egui::ColorImage::from_rgba_unmultiplied([small.width() as usize, small.height() as usize], &small)
+                            crate::gui::ColorImage::from_rgba_unmultiplied([small.width() as usize, small.height() as usize], &small)
                         });
                         if done.send((p, img)).is_err() {
                             break;
@@ -1276,21 +1276,21 @@ pub fn viewport_end(ctx: &crate::context::Context) {
 // ------------------------------------------------------------------ frame hooks
 
 /// main.rs `raw_input_hook`: trackpad scrolling 1:1, film-strip pictures, the feel test.
-pub fn raw_input(app: &mut App, raw: &mut egui::RawInput) {
+pub fn raw_input(app: &mut App, raw: &mut crate::gui::RawInput) {
     if motion::extras() {
         // egui treats a trackpad step of 8 pt or more as a wheel notch and spreads it over
         // 0.1 s, which smears fast swipes and lags them behind the fingers; the system already
         // gives trackpad scrolling its momentum. Split such steps so each is passed on as it is.
         let mut i = 0;
         while i < raw.events.len() {
-            if let egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta, modifiers } = raw.events[i] {
+            if let crate::gui::Event::MouseWheel { unit: crate::gui::MouseWheelUnit::Point, delta, modifiers } = raw.events[i] {
                 let len = delta.length();
                 if len >= 8.0 && !(modifiers.ctrl || modifiers.mac_cmd || modifiers.command) {
                     let n = (len / 7.5).ceil() as usize;
                     let part = delta / n as f32;
-                    raw.events[i] = egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: part, modifiers };
+                    raw.events[i] = crate::gui::Event::MouseWheel { unit: crate::gui::MouseWheelUnit::Point, delta: part, modifiers };
                     for _ in 1..n {
-                        raw.events.insert(i + 1, egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: part, modifiers });
+                        raw.events.insert(i + 1, crate::gui::Event::MouseWheel { unit: crate::gui::MouseWheelUnit::Point, delta: part, modifiers });
                     }
                     i += n;
                     continue;

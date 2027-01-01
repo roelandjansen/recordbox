@@ -5,7 +5,7 @@ use crate::wake::Again as _;
 use crate::keep::Keep as _;
 use crate::fonts::Families;
 use crate::c_controls::{area, with_mesh, Area, Paint, Point};
-use egui::{self, Align2, Color32, FontFamily, FontId, Pos2, Rect, Vec2};
+use crate::gui::{Align2, Color32, FontFamily, FontId, Pos2, Rect, Vec2};
 use std::sync::{Arc, Mutex};
 
 const PICTURE: usize = 2048;
@@ -141,7 +141,7 @@ impl Text {
     }
 
     /// Tells the windows what is new in the picture.
-    fn show(&mut self, ctx: &crate::context::Context) -> egui::TextureId {
+    fn show(&mut self, ctx: &crate::context::Context) -> crate::gui::TextureId {
         // SAFETY: the picture is PICTURE x PICTURE colours, and what changed lies in it.
         let (p, all) = unsafe {
             let p = text_picture(self.raw);
@@ -150,7 +150,7 @@ impl Text {
         let image = |x: usize, y: usize, w: usize, h: usize| {
             let mut pixels = Vec::with_capacity(w * h);
             (y..y + h).for_each(|r| pixels.extend_from_slice(&p[r * PICTURE + x..][..w]));
-            egui::ColorImage { size: [w, h], pixels }
+            crate::gui::ColorImage { size: [w, h], pixels }
         };
         match &mut self.texture {
             None => self.texture = Some(crate::pictures::Picture::new(ctx, image(0, 0, PICTURE, PICTURE), true)),
@@ -171,7 +171,7 @@ impl Text {
 
 fn with<R>(ctx: &crate::context::Context, f: impl FnOnce(&mut Text) -> R) -> R {
     let frame = ctx.cumulative_pass_nr();
-    let t = ctx.kept(|d| d.get_or(egui::Id::NULL, || Arc::new(Mutex::new(Text::new()))).clone());
+    let t = ctx.kept(|d| d.get_or(crate::gui::Id::NULL, || Arc::new(Mutex::new(Text::new()))).clone());
     let mut t = t.lock().unwrap();
     if t.frame != frame {
         t.frame = frame;
@@ -209,7 +209,7 @@ pub(crate) fn draw_with<R>(p: &crate::painter::Painter, family: &FontFamily, f: 
 
 /// For a panel that is wholly in C: the letters, the numbers of the fonts of the browser and the dialogs, and what gives the picture of the
 /// letters once all of it is drawn.
-pub(crate) fn panel_with<R>(ctx: &crate::context::Context, f: impl FnOnce(*mut RawText, [i32; 4], &mut dyn FnMut() -> egui::TextureId) -> R) -> R {
+pub(crate) fn panel_with<R>(ctx: &crate::context::Context, f: impl FnOnce(*mut RawText, [i32; 4], &mut dyn FnMut() -> crate::gui::TextureId) -> R) -> R {
     with(ctx, |t| {
         let families = ["rb", "rb-bold", "inter", "inter-bold"].map(|n| t.family(&FontFamily::Name(n.into())));
         let mut shown = None;
@@ -264,7 +264,7 @@ impl Line {
         let l = &mut self;
         let scale = ctx.pixels_per_point();
         let s = with(ctx, |t| unsafe { text_extent(t.raw, scale, &l.style(t), l.text.as_ptr(), l.text.len()) });
-        l.size = egui::vec2(s.x, s.y);
+        l.size = crate::gui::vec2(s.x, s.y);
         self
     }
 
@@ -344,7 +344,7 @@ pub(crate) struct RawField {
 pub(crate) fn measure_field(ctx: &crate::context::Context, f: *mut RawField, font: &FontId) -> Vec2 {
     let l = Line { text: String::new(), font: font.clone(), color: Color32::WHITE, spacing: 0.0, wrap: 0.0, align: 0.0, raised: 0.0, size: Vec2::ZERO };
     let s = with(ctx, |t| unsafe { field_measure(f, t.raw, ctx.pixels_per_point(), &l.style(t)) });
-    egui::vec2(s.x, s.y)
+    crate::gui::vec2(s.x, s.y)
 }
 
 /// The height of a line as the font has it.
@@ -364,7 +364,7 @@ pub(crate) fn draw_field(p: &crate::painter::Painter, f: *const RawField, font: 
 pub fn size(ctx: &crate::context::Context, s: &str, h: f32, bold: bool) -> Vec2 {
     let scale = ctx.pixels_per_point();
     let p = with(ctx, |t| unsafe { label_extent(t.raw, scale, &t.style(h, bold, Color32::WHITE), s.as_ptr(), s.len()) });
-    egui::vec2(p.x, p.y)
+    crate::gui::vec2(p.x, p.y)
 }
 
 /// With its left top at `at`.
@@ -387,7 +387,7 @@ pub fn draw(p: &crate::painter::Painter, r: Rect, s: &str, h: f32, bold: bool, c
     };
 
     let a = paint(p, |t, paint| unsafe { label_draw(t.raw, paint, &t.style(h, bold, color), area(r), place, s.as_ptr(), s.len()) });
-    let r = Rect::from_min_max(egui::pos2(a.x0, a.y0), egui::pos2(a.x1, a.y1));
+    let r = Rect::from_min_max(crate::gui::pos2(a.x0, a.y0), crate::gui::pos2(a.x1, a.y1));
     crate::contrast::note(p, r, color, s);
     r
 }
@@ -449,7 +449,7 @@ impl Item {
     pub fn size(&self, ctx: &crate::context::Context, room: f32) -> Vec2 {
         let scale = ctx.pixels_per_point();
         let s = with(ctx, |t| unsafe { menu_item_size(t.raw, scale, &self.raw(t), room) });
-        egui::vec2(s.x, s.y)
+        crate::gui::vec2(s.x, s.y)
     }
 
     pub fn draw(&self, p: &crate::painter::Painter, r: Rect, room: f32, hovered: f32, pressed: f32) {
@@ -466,7 +466,7 @@ impl Item {
         let light = crate::theme::is_light();
         let a = paint(p, |t, paint| unsafe { menu_item_text(t.raw, paint, &self.raw(t), area(r), room, light) });
         let color = if self.color == Color32::TRANSPARENT { crate::theme::TEXT.c() } else { self.color };
-        crate::contrast::note(p, Rect::from_min_max(egui::pos2(a.x0, a.y0), egui::pos2(a.x1, a.y1)), color, &self.label);
+        crate::contrast::note(p, Rect::from_min_max(crate::gui::pos2(a.x0, a.y0), crate::gui::pos2(a.x1, a.y1)), color, &self.label);
     }
 }
 

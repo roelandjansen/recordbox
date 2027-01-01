@@ -330,7 +330,7 @@ fn layout(app: &mut App, ui: &mut Ui, mode: Mode) {
 const PAD_COLORS: [&str; 9] = ["Pink", "Red", "Orange", "Yellow", "Green", "Aqua", "Blue", "Purple", "Teal"];
 
 /// The dot colours of the PAD FX dropdowns (sampled from preferences/06 where shown).
-fn pad_color(i: u8) -> egui::Color32 {
+fn pad_color(i: u8) -> crate::gui::Color32 {
     [hex(0xFF5AA5), hex(0xF03C3C), hex(0xFF8C19), hex(0xF8E330), hex(0x24E01F), hex(0x00DFFE), hex(0x56B2FB), hex(0xB133FF), hex(0x28A092)][(i.clamp(1, 9) - 1) as usize]
 }
 
@@ -390,7 +390,7 @@ fn color(app: &mut App, ui: &mut Ui, mode: Mode) {
                     let cur = p.pad_fx_colors.get(&key).copied().unwrap_or(*def).clamp(1, 9);
                     it.text(x, y, 110.0, 22.0, n, 16.0, Just::Left);
                     let o = it.painter().1;
-                    let r = egui::Rect::from_min_size(egui::pos2(o.x + x + 110.0, o.y + y), egui::vec2(80.0, 22.0));
+                    let r = crate::gui::Rect::from_min_size(crate::gui::pos2(o.x + x + 110.0, o.y + y), crate::gui::vec2(80.0, 22.0));
                     crate::c_prefs::color(it.ui.painter(), r, pad_color(cur));
                     if it.sense(x + 110.0, y, 80.0, 22.0, "color", n).tip(PAD_COLORS[cur as usize - 1]).clicked() {
                         p.pad_fx_colors.insert(key, cur % 9 + 1);

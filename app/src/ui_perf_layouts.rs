@@ -18,7 +18,7 @@ use crate::app::*;
 use crate::c_draw::Draw;
 use crate::model::*;
 use crate::theme::*;
-use egui::{pos2, vec2, Pos2, Rect};
+use crate::gui::{pos2, vec2, Pos2, Rect};
 use crate::ui::Ui;
 #[cfg(test)]
 use egui::FontId;
@@ -332,7 +332,7 @@ pub(crate) fn capture_drop(app: &mut App, ui: &mut Ui, full: Rect) {
         if let Some(pp) = ptr {
             crate::c_wave_marks::dragged(ui.ctx(), pp, if slicer { Dragged::Slicer } else { Dragged::Loop });
             if slot_at(pp).is_some() {
-                ui.ctx().cursor(egui::CursorIcon::Copy);
+                ui.ctx().cursor(crate::gui::CursorIcon::Copy);
             }
         }
         ui.ctx().again();
@@ -514,7 +514,7 @@ pub(crate) fn h_lanes(wa: Rect, count: u8) -> Vec<Rect> {
 /// lane's top, 2.5 pt above its bottom), with the Performance zoom and wheel zoom.
 pub(crate) fn h_lane(app: &mut App, ui: &mut Ui, lane: Rect, n: u8) {
     let r = Rect::from_min_max(pos2(lane.min.x, lane.min.y + 1.0), pos2(lane.max.x, lane.max.y - 2.5));
-    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(lane).id_salt(("perfwave", n)));
+    let mut child = ui.new_child(crate::gui::UiBuilder::new().max_rect(lane).id_salt(("perfwave", n)));
     child.set_clip_rect(lane.intersect(ui.clip_rect()));
     app.with_deck(n, |app| {
         let pos = crate::ui_feel::shown_pos(app);
@@ -569,7 +569,7 @@ pub(crate) fn finish(app: &mut App, ui: &mut Ui, full: Rect, rects: &[Rect], lan
 
 /// One deck of a layout, as `ui_perf::deck` draws it for the variant `d`.
 pub(crate) fn deck_at(app: &mut App, ui: &mut Ui, dr: Rect, n: u8, d: Dk) {
-    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(dr).id_salt(("perfdeck", n)));
+    let mut child = ui.new_child(crate::gui::UiBuilder::new().max_rect(dr).id_salt(("perfdeck", n)));
     child.set_clip_rect(dr.intersect(ui.clip_rect()));
     let is_active = app.px.active == n;
     let parts = parts_row_h(app);
@@ -642,7 +642,7 @@ fn vertical(app: &mut App, ui: &mut Ui) {
     for (i, n) in order.iter().enumerate() {
         let lane = Rect::from_min_max(pos2(wa.min.x + lane_w * i as f32, view_top), pos2(wa.min.x + lane_w * (i + 1) as f32, view_bot));
         lanes.push((*n, lane));
-        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(lane).id_salt(("perfvwave", *n)));
+        let mut child = ui.new_child(crate::gui::UiBuilder::new().max_rect(lane).id_salt(("perfvwave", *n)));
         child.set_clip_rect(lane.intersect(ui.clip_rect()));
         let label = app.with_deck(*n, |app| {
             let pos = crate::ui_feel::shown_pos(app);
@@ -944,7 +944,7 @@ pub(crate) fn shot_tick(app: &mut App) {
 /// `PREPDECK_BENCH=<frames>`): presses the main controls of the decks in the layout showing
 /// with real pointer events, at the places the layout's own geometry gives, and prints the
 /// state after each.
-pub(crate) fn shot_layout_events(app: &mut App, frame: u32, raw: &mut egui::RawInput) {
+pub(crate) fn shot_layout_events(app: &mut App, frame: u32, raw: &mut crate::gui::RawInput) {
     if !std::env::var("PREPDECK_SHOT_PLAYER").map(|v| v.split(',').any(|x| x.trim() == "laytest")).unwrap_or(false) || !app.performance() {
         return;
     }
@@ -957,11 +957,11 @@ pub(crate) fn shot_layout_events(app: &mut App, frame: u32, raw: &mut egui::RawI
     let i = ((frame - START) / SPAN) as usize;
     let f = (frame - START) % SPAN;
     let Some((name, a, b)) = steps.get(i).cloned() else { return };
-    let button = |pos: Pos2, pressed: bool| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+    let button = |pos: Pos2, pressed: bool| crate::gui::Event::PointerButton { pos, button: crate::gui::PointerButton::Primary, pressed, modifiers: Default::default() };
     match f {
-        0 => raw.events.push(egui::Event::PointerMoved(a)),
+        0 => raw.events.push(crate::gui::Event::PointerMoved(a)),
         3 => raw.events.push(button(a, true)),
-        4..=11 if a != b => raw.events.push(egui::Event::PointerMoved(a + (b - a) * ((f - 3) as f32 / 8.0))),
+        4..=11 if a != b => raw.events.push(crate::gui::Event::PointerMoved(a + (b - a) * ((f - 3) as f32 / 8.0))),
         12 => raw.events.push(button(b, false)),
         24 => eprintln!("laytest [{:?}] {name}: {}", layout(app), layout_state(app)),
         _ => {}

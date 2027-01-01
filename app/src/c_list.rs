@@ -8,7 +8,7 @@ use crate::c_react;
 use crate::c_text::{Item, Line, Texts};
 use crate::c_area::ScrollArea;
 use crate::style::WidgetVisuals;
-use egui::{self, vec2, AboveOrBelow, Align, Align2, Color32, FontId, Id, Key, Layout, Order, Sense, TextWrapMode, UiKind, Vec2};
+use crate::gui::{vec2, AboveOrBelow, Align, Align2, Color32, FontId, Id, Key, Layout, Order, Sense, TextWrapMode, UiKind, Vec2};
 use crate::context::Context;
 use crate::response::Response;
 use crate::ui::Ui;
@@ -130,7 +130,7 @@ pub fn show(ui: &Ui, id: Id, field: &Response, side: AboveOrBelow, closes: Close
 }
 
 /// Its sheet, at least as wide as the field.
-fn popup(ui: &Ui, id: Id, field: &Response, side: AboveOrBelow, add: impl FnOnce(&mut Ui)) -> (Option<Response>, egui::Rect) {
+fn popup(ui: &Ui, id: Id, field: &Response, side: AboveOrBelow, add: impl FnOnce(&mut Ui)) -> (Option<Response>, crate::gui::Rect) {
     #[cfg(test)]
     if crate::old_controls::POPUP.get() {
         ui.ctx().memory_mut(|m| m.open_popup(id));
@@ -250,7 +250,7 @@ impl Field {
         let width = if self.width > 0.0 { self.width } else { ui.spacing().combo_width };
         let mut room = ui.available_rect_before_wrap();
         room.set_height(room.height().max(min_height));
-        let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(room.shrink2(pad)));
+        let mut inner = ui.new_child(crate::gui::UiBuilder::new().max_rect(room.shrink2(pad)));
         let font = self.font.clone().unwrap_or_else(|| ui.style().fonts.button.clone());
         let color = if self.color == Color32::TRANSPARENT { ui.visuals().override_text_color.unwrap_or(ui.visuals().text_color()) } else { self.color };
         let wrap = if ui.wrap_mode() == TextWrapMode::Extend { 0.0 } else { (inner.available_width() - gap - icon.x).max(1.0) };

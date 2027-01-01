@@ -10,7 +10,7 @@ use crate::c_menu::RightMenu;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::model::{Cue, CueKind};
 use crate::ui_browser::dropdown;
-use egui::{Color32, Id, Rect};
+use crate::gui::{Color32, Id, Rect};
 use crate::ui::Ui;
 
 pub const CUE_LOOP: u8 = 0;

@@ -6,7 +6,7 @@ use crate::keep::Keep as _;
 use crate::ui::Ui;
 use crate::c_controls::{area, Area, Point};
 use crate::focus::Focus;
-use egui::{self, pos2, Event, Key, PointerButton, Sense, ViewportId};
+use crate::gui::{pos2, Event, Key, PointerButton, Sense, ViewportId};
 use crate::response::{Now, Response};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -95,10 +95,10 @@ struct Window {
     react: React,
     focus: Focus,
     /// The control that a key presses in the next picture, and in this one.
-    asked: Option<egui::Id>,
-    pressed: Option<egui::Id>,
+    asked: Option<crate::gui::Id>,
+    pressed: Option<crate::gui::Id>,
     /// The layers that controls are in, by their numbers.
-    layers: HashMap<u64, egui::LayerId>,
+    layers: HashMap<u64, crate::gui::LayerId>,
     /// See `with_those_of_egui`.
     #[cfg(test)]
     egui: bool,
@@ -117,7 +117,7 @@ fn senses(s: Sense) -> u32 {
 }
 
 fn event(e: &Event) -> Option<RawEvent> {
-    let new = |kind, at: egui::Pos2, button, pressed| Some(RawEvent { kind, at: Point { x: at.x, y: at.y }, button, pressed });
+    let new = |kind, at: crate::gui::Pos2, button, pressed| Some(RawEvent { kind, at: Point { x: at.x, y: at.y }, button, pressed });
     match *e {
         Event::PointerMoved(at) => new(MOVE, at, 0, false),
         Event::PointerButton { pos, button, pressed, .. } => {
@@ -182,7 +182,7 @@ fn control(w: &egui::WidgetRect) -> Control {
 }
 
 fn windows(ctx: &crate::context::Context) -> Windows {
-    let id = egui::Id::new("c_react");
+    let id = crate::gui::Id::new("c_react");
     if let Some(w) = ctx.kept(|d| d.get::<Windows>(id)) {
         return w;
     }
@@ -213,7 +213,7 @@ pub fn with_focus<R>(ctx: &crate::context::Context, f: impl FnOnce(&mut Focus) -
 }
 
 /// Presses this control in the next picture of this window, as if it was clicked: for keys that belong to a button.
-pub fn press_next(ctx: &crate::context::Context, id: egui::Id) {
+pub fn press_next(ctx: &crate::context::Context, id: crate::gui::Id) {
     let windows = windows(ctx);
     window(&mut windows.lock().unwrap(), ctx.viewport_id()).asked = Some(id);
 }
@@ -243,7 +243,7 @@ pub struct Used {
 }
 
 /// What the mouse does with a control that is only shown after this.
-pub fn used(ctx: &crate::context::Context, id: egui::Id, sense: Sense) -> Used {
+pub fn used(ctx: &crate::context::Context, id: crate::gui::Id, sense: Sense) -> Used {
     let windows = windows(ctx);
     let windows = windows.lock().unwrap();
     let Some(w) = windows.get(&ctx.viewport_id()).filter(|w| !w.react.0.is_null()) else { return Used::default() };
@@ -289,16 +289,16 @@ fn shows(resp: &Response) {
 
 /// Where a control is.
 pub struct Found {
-    pub layer_id: egui::LayerId,
-    pub rect: egui::Rect,
+    pub layer_id: crate::gui::LayerId,
+    pub rect: crate::gui::Rect,
 }
 
 /// In this picture, or if it did not show in it yet, in the one before.
-pub fn find(ctx: &crate::context::Context, id: egui::Id) -> Option<Found> {
+pub fn find(ctx: &crate::context::Context, id: crate::gui::Id) -> Option<Found> {
     let windows = windows(ctx);
     let windows = windows.lock().unwrap();
     let w = windows.get(&ctx.viewport_id()).filter(|w| !w.react.0.is_null())?;
-    let nowhere = area(egui::Rect::ZERO);
+    let nowhere = area(crate::gui::Rect::ZERO);
     let mut c = Control { id: 0, area: nowhere, whole: nowhere, layer: 0, senses: 0, enabled: false };
     // SAFETY: made by react_new.
     let found = unsafe { react_find(w.react.0, id.value(), &mut c) };
@@ -351,7 +351,7 @@ fn from_c(mut resp: Response) -> Response {
 }
 
 /// The control as it is when nothing happens to it.
-fn still(ui: &Ui, r: egui::Rect, id: egui::Id, sense: Sense) -> Response {
+fn still(ui: &Ui, r: crate::gui::Rect, id: crate::gui::Id, sense: Sense) -> Response {
     #[cfg(test)]
     {
         use egui::response::Flags;
@@ -363,14 +363,14 @@ fn still(ui: &Ui, r: egui::Rect, id: egui::Id, sense: Sense) -> Response {
 }
 
 /// The ground of `ui`, as large as it is known by now. The mouse goes through it.
-pub fn ground(ui: &Ui, r: egui::Rect) -> Response {
+pub fn ground(ui: &Ui, r: crate::gui::Rect) -> Response {
     let resp = still(ui, r, ui.unique_id(), Sense::hover());
     shows(&resp);
     resp
 }
 
 /// Whether the mouse is somewhere in this ground or control, as it was in the picture before.
-pub fn is_over(ctx: &crate::context::Context, id: egui::Id) -> bool {
+pub fn is_over(ctx: &crate::context::Context, id: crate::gui::Id) -> bool {
     let windows = windows(ctx);
     let windows = windows.lock().unwrap();
     let Some(w) = windows.get(&ctx.viewport_id()).filter(|w| !w.react.0.is_null()) else { return false };
@@ -379,12 +379,12 @@ pub fn is_over(ctx: &crate::context::Context, id: egui::Id) -> bool {
 }
 
 /// Takes the next `size` of space for a control, as `Ui::allocate_exact_size`.
-pub fn space(ui: &mut Ui, size: egui::Vec2, sense: Sense) -> (egui::Rect, Response) {
+pub fn space(ui: &mut Ui, size: crate::gui::Vec2, sense: Sense) -> (crate::gui::Rect, Response) {
     ui.allocate_exact_size(size, sense)
 }
 
 /// Takes the next space for a control, `size` or more, as `Ui::allocate_at_least`.
-pub fn row(ui: &mut Ui, size: egui::Vec2, sense: Sense) -> (egui::Rect, Response) {
+pub fn row(ui: &mut Ui, size: crate::gui::Vec2, sense: Sense) -> (crate::gui::Rect, Response) {
     ui.allocate_at_least(size, sense)
 }
 
@@ -401,7 +401,7 @@ pub fn clickable(resp: &Response) -> Response {
 }
 
 /// A control at a place of its own.
-pub fn at(ui: &Ui, r: egui::Rect, id: egui::Id, sense: Sense) -> Response {
+pub fn at(ui: &Ui, r: crate::gui::Rect, id: crate::gui::Id, sense: Sense) -> Response {
     let resp = still(ui, r, id, sense);
     #[cfg(test)]
     let resp = {

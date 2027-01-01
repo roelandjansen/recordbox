@@ -23,7 +23,7 @@ use crate::c_text::{Keep, Line, Texts};
 use crate::recorder::{self as rec, CueHead, CueTrack, Recorded, TagInfo};
 use crate::theme::*;
 use crate::ui_kit::{self as kit, btn, card, inter, inter_bold, radio, separator, toggle};
-use egui::{pos2, vec2, Align2, Color32, Pos2, Rect, Sense};
+use crate::gui::{pos2, vec2, Align2, Color32, Pos2, Rect, Sense};
 use crate::ui::Ui;
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
@@ -628,7 +628,7 @@ pub fn windows(app: &mut App, ctx: &crate::context::Context) {
         Stage::AskSplit => split_window(app, ctx, &mut post),
         Stage::Working => {
             if let Some(job) = &post.job {
-                Dialog::new("recordbox").id(egui::Id::new("rec_progress")).centered(0.0).show(ctx, |ui| {
+                Dialog::new("recordbox").id(crate::gui::Id::new("rec_progress")).centered(0.0).show(ctx, |ui| {
                     kit::apply_style(ui);
                     ui.set_width(360.0);
                     kit::message(ui, job.label);
@@ -663,7 +663,7 @@ fn quit_guard(app: &mut App, ctx: &crate::context::Context) {
     }
     let mut answer = None;
     let mut pts = None;
-    Dialog::new(" ").id(egui::Id::new("rec_quit")).centered(0.0).on_top().show(ctx, |ui| {
+    Dialog::new(" ").id(crate::gui::Id::new("rec_quit")).centered(0.0).on_top().show(ctx, |ui| {
         kit::apply_style(ui);
         ui.set_width(360.0);
         kit::message(ui, MSG_QUIT);
@@ -692,7 +692,7 @@ fn split_window(app: &mut App, ctx: &crate::context::Context, post: &mut Post) {
     let lengths = rec::split_lengths(total, &post.splits);
     let mut answer: Option<bool> = None;
     let mut split_o = None;
-    Dialog::new("recordbox").id(egui::Id::new("rec_split")).centered(0.0).show(ctx, |ui| {
+    Dialog::new("recordbox").id(crate::gui::Id::new("rec_split")).centered(0.0).show(ctx, |ui| {
         kit::apply_style(ui);
         let (r, _) = ui.allocate_exact_size(vec2(580.0 - 32.0, 400.0 - 32.0), Sense::hover());
         let o = r.min - vec2(16.0, 16.0);
@@ -783,7 +783,7 @@ fn tag_window(app: &mut App, ctx: &crate::context::Context, post: &mut Post) {
     }
     let (mut go, mut ok, mut delete) = (0i32, false, false);
     let mut pts = None;
-    Dialog::new("recordbox").id(egui::Id::new("rec_tags")).centered(0.0).show(ctx, |ui| {
+    Dialog::new("recordbox").id(crate::gui::Id::new("rec_tags")).centered(0.0).show(ctx, |ui| {
         kit::apply_style(ui);
         let (r, _) = ui.allocate_exact_size(vec2(600.0 - 32.0, 400.0 - 32.0), Sense::hover());
         let o = r.min - vec2(16.0, 16.0);
@@ -801,7 +801,7 @@ fn tag_window(app: &mut App, ctx: &crate::context::Context, post: &mut Post) {
             text(80.0, y, l, WHITE.c());
             let field = Rect::from_min_size(o + vec2(90.0, y + 24.0), vec2(400.0, 24.0));
             // (rekordbox keeps the characters a file name cannot hold out of these fields.)
-            let resp = ui.put(field, TextField::new(&mut post.fields[i]).id(egui::Id::new(("rec_tag_field", i))).font(inter(13.0)));
+            let resp = ui.put(field, TextField::new(&mut post.fields[i]).id(crate::gui::Id::new(("rec_tag_field", i))).font(inter(13.0)));
             if resp.changed() {
                 post.fields[i].retain(|c| !matches!(c, '/' | ':' | '\\' | '\0'));
             }
@@ -951,7 +951,7 @@ pub fn tree(app: &mut App, ui: &mut Ui) {
     let now = ui.seen(|i| i.time);
     // Folder listings are read twice a second at most.
     let listing = |ui: &Ui, dir: &Path| -> Vec<PathBuf> {
-        let key = egui::Id::new(("rec_dirs", dir.to_string_lossy().to_string()));
+        let key = crate::gui::Id::new(("rec_dirs", dir.to_string_lossy().to_string()));
         let cached: Option<(f64, Vec<PathBuf>)> = ui.ctx().kept(|d| d.get(key));
         match cached {
             Some((t, v)) if now - t < 0.5 => v,
@@ -962,7 +962,7 @@ pub fn tree(app: &mut App, ui: &mut Ui) {
             }
         }
     };
-    let open_key = egui::Id::new("rec_tree_open");
+    let open_key = crate::gui::Id::new("rec_tree_open");
     let open = ui.ctx().kept(|d| d.get::<bool>(open_key)).unwrap_or(true);
     let sel = app.view == View::Explorer(rs.clone());
     let r = tree_row(ui, 0, "Recordings", None, sel, if open { TreeIcon::Open } else { TreeIcon::Closed }, 15.0);
@@ -976,7 +976,7 @@ pub fn tree(app: &mut App, ui: &mut Ui) {
     crate::c_area::ScrollArea::vertical().id_salt("rec_tree").auto_shrink([false, false]).show(ui, |ui| {
         for artist in listing(ui, &root) {
             let aps = artist.to_string_lossy().to_string();
-            let key = egui::Id::new(("rec_open", aps.clone()));
+            let key = crate::gui::Id::new(("rec_open", aps.clone()));
             let albums = listing(ui, &artist);
             let inside = matches!(&app.view, View::Explorer(d) if Path::new(d).starts_with(&artist));
             let open = ui.ctx().kept(|d| d.get::<bool>(key)).unwrap_or(inside);
@@ -1034,7 +1034,7 @@ pub fn rec_columns(app: &App) -> Vec<(Col, f32)> {
 pub fn list(app: &mut App, ui: &mut Ui, dir: &str) {
     let r = ui.max_rect();
     let now = ui.seen(|i| i.time);
-    let key = egui::Id::new(("rec_files", dir.to_string()));
+    let key = crate::gui::Id::new(("rec_files", dir.to_string()));
     let cached: Option<(f64, Vec<(PathBuf, u64, f64)>)> = ui.ctx().kept(|d| d.get(key));
     let files = match cached {
         Some((t, v)) if now - t < 1.0 => v,
@@ -1101,7 +1101,7 @@ pub fn list(app: &mut App, ui: &mut Ui, dir: &str) {
         ..Default::default()
     };
     let preview_x = cols.iter().position(|c| c.0 == Col::Preview).map(|n| (cols[..n].iter().map(|c| c.1).sum::<f32>(), cols[n].1));
-    let all = c_table::Rows { id: egui::Id::new("rec_list"), columns: &columns, count: files.len(), sign_column: None, drag: true };
+    let all = c_table::Rows { id: crate::gui::Id::new("rec_list"), columns: &columns, count: files.len(), sign_column: None, drag: true };
     c_table::rows(app, ui, place, &all, row, |app, ui, range, controls| {
         for i in range {
             let Some(resp) = controls.get(i as u32 + 1) else { continue };
@@ -1173,7 +1173,7 @@ pub fn list(app: &mut App, ui: &mut Ui, dir: &str) {
             });
         }
     });
-    if crate::focus::now(ui.ctx()).is_none() && ui.seen(|i| i.key_pressed(egui::Key::Escape)) {
+    if crate::focus::now(ui.ctx()).is_none() && ui.seen(|i| i.key_pressed(crate::gui::Key::Escape)) {
         app.preview_stop();
     }
     app.rec.list_sel = sel;
@@ -1195,7 +1195,7 @@ fn play(app: &mut App, t: &crate::model::Track, frac: f64) {
 fn remove_window(app: &mut App, ctx: &crate::context::Context) {
     let Some(f) = app.rec.remove_ask.clone() else { return };
     let mut done = None;
-    Dialog::new("Remove Recording File").id(egui::Id::new("rec_remove")).centered(0.0).show(ctx, |ui| {
+    Dialog::new("Remove Recording File").id(crate::gui::Id::new("rec_remove")).centered(0.0).show(ctx, |ui| {
         kit::apply_style(ui);
         ui.set_width(380.0);
         kit::message(ui, "Are you sure you want to delete the selected file(s)?");
@@ -1251,7 +1251,7 @@ pub fn prefs_page(app: &mut App, ui: &mut Ui) {
     let mut changed = false;
     // (The card's heading is set a little wider than the kit's other headings: drawn here.)
     let top = ui.cursor().min;
-    let mut title_ui = ui.new_child(egui::UiBuilder::new().max_rect(ui.max_rect()));
+    let mut title_ui = ui.new_child(crate::gui::UiBuilder::new().max_rect(ui.max_rect()));
     card(ui, "", |ui| {
         kit::paint_text(&title_ui, pos2(top.x + 25.0, top.y + 31.0), Align2::LEFT_CENTER, "Recordings", inter_bold(17.0), WHITE.c(), 0.6);
         let _ = &mut title_ui;
@@ -1409,7 +1409,7 @@ impl App {
     /// `PREPDECK_SHOT_PLAYER=rectest` (with --screenshot, `PREPDECK_SHOT_VIEW=perfrec` and
     /// `PREPDECK_BENCH=<frames>`): works the recording panel with real pointer and key events
     /// while deck 1 plays, records twice, and checks the files against what was played.
-    pub fn shot_rec_events(&mut self, frame: u32, raw: &mut egui::RawInput) {
+    pub fn shot_rec_events(&mut self, frame: u32, raw: &mut crate::gui::RawInput) {
         if !std::env::var("PREPDECK_SHOT_PLAYER").map(|v| v.split(',').any(|x| x.trim() == "rectest")).unwrap_or(false) {
             return;
         }
@@ -1478,7 +1478,7 @@ impl App {
             // (A wait lasts about 0.7 s whatever the screen's refresh rate.)
             std::thread::sleep(std::time::Duration::from_millis(17));
             if f == 0 {
-                raw.events.push(egui::Event::PointerMoved(a));
+                raw.events.push(crate::gui::Event::PointerMoved(a));
             }
             if f == 30 {
                 say(self, name);
@@ -1488,8 +1488,8 @@ impl App {
         if let Some(rest) = name.strip_prefix("KEY:") {
             let combo = rest.split('|').next().unwrap_or("");
             if let Some(sc) = Shortcut::parse(combo) {
-                let modifiers = egui::Modifiers { alt: sc.alt, ctrl: sc.ctrl, shift: sc.shift, mac_cmd: false, command: sc.ctrl };
-                let key = |pressed: bool| egui::Event::Key { key: sc.key, physical_key: None, pressed, repeat: false, modifiers };
+                let modifiers = crate::gui::Modifiers { alt: sc.alt, ctrl: sc.ctrl, shift: sc.shift, mac_cmd: false, command: sc.ctrl };
+                let key = |pressed: bool| crate::gui::Event::Key { key: sc.key, physical_key: None, pressed, repeat: false, modifiers };
                 match f {
                     3 => {
                         raw.modifiers = modifiers;
@@ -1509,12 +1509,12 @@ impl App {
                 ("close", 3) => self.ctx.window(crate::output::Command::Close),
                 ("No", 0) => {
                     if let Some((_, no)) = self.rec.quit_pts {
-                        raw.events.push(egui::Event::PointerMoved(no));
+                        raw.events.push(crate::gui::Event::PointerMoved(no));
                     }
                 }
                 ("No", 3) | ("No", 5) => {
                     if let Some((_, no)) = self.rec.quit_pts {
-                        raw.events.push(egui::Event::PointerButton { pos: no, button: egui::PointerButton::Primary, pressed: f == 3, modifiers: Default::default() });
+                        raw.events.push(crate::gui::Event::PointerButton { pos: no, button: crate::gui::PointerButton::Primary, pressed: f == 3, modifiers: Default::default() });
                     }
                 }
                 (_, 30) => eprintln!("rectest: {name}: asking {} | {}", self.rec.quit_ask, self.rec_state()),
@@ -1526,16 +1526,16 @@ impl App {
             // The tag information window sits in the middle of the window: 600 x 400.
             let (field, ok) = self.rec.tag_pts.unwrap_or((a, a));
             let (pt, typed) = if name.ends_with("OK") { (ok, None) } else { (field, Some("Friday Warm Up")) };
-            let button = |pos: Pos2, pressed: bool| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+            let button = |pos: Pos2, pressed: bool| crate::gui::Event::PointerButton { pos, button: crate::gui::PointerButton::Primary, pressed, modifiers: Default::default() };
             match f {
-                0 => raw.events.push(egui::Event::PointerMoved(pt)),
+                0 => raw.events.push(crate::gui::Event::PointerMoved(pt)),
                 3 => raw.events.push(button(pt, true)),
                 5 => raw.events.push(button(pt, false)),
                 8 if typed.is_some() => {
-                    raw.modifiers = egui::Modifiers::COMMAND | egui::Modifiers::MAC_CMD;
-                    raw.events.push(egui::Event::Key { key: egui::Key::A, physical_key: None, pressed: true, repeat: false, modifiers: raw.modifiers });
+                    raw.modifiers = crate::gui::Modifiers::COMMAND | crate::gui::Modifiers::MAC_CMD;
+                    raw.events.push(crate::gui::Event::Key { key: crate::gui::Key::A, physical_key: None, pressed: true, repeat: false, modifiers: raw.modifiers });
                 }
-                11 if typed.is_some() => raw.events.push(egui::Event::Text(typed.unwrap().to_string())),
+                11 if typed.is_some() => raw.events.push(crate::gui::Event::Text(typed.unwrap().to_string())),
                 30 => {
                     let fields = self.rec.posts.front().map(|p| p.fields.clone());
                     eprintln!("rectest: {name}: fields {fields:?} | {}", self.rec_state());
@@ -1584,8 +1584,8 @@ impl App {
             let yes = self.rec.split_o.map(|o| o + vec2(240.0, 360.0));
             if let Some(y) = yes {
                 match f {
-                    0 => raw.events.push(egui::Event::PointerMoved(y)),
-                    3 | 5 => raw.events.push(egui::Event::PointerButton { pos: y, button: egui::PointerButton::Primary, pressed: f == 3, modifiers: Default::default() }),
+                    0 => raw.events.push(crate::gui::Event::PointerMoved(y)),
+                    3 | 5 => raw.events.push(crate::gui::Event::PointerButton { pos: y, button: crate::gui::PointerButton::Primary, pressed: f == 3, modifiers: Default::default() }),
                     _ => {}
                 }
             }
@@ -1611,9 +1611,9 @@ impl App {
             }
             return;
         }
-        let button = |pos: Pos2, pressed: bool| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+        let button = |pos: Pos2, pressed: bool| crate::gui::Event::PointerButton { pos, button: crate::gui::PointerButton::Primary, pressed, modifiers: Default::default() };
         match f {
-            0 => raw.events.push(egui::Event::PointerMoved(a)),
+            0 => raw.events.push(crate::gui::Event::PointerMoved(a)),
             3 => {
                 raw.events.push(button(a, true));
                 if name.starts_with("DBL") {
@@ -1626,7 +1626,7 @@ impl App {
             }
             4..=11 => {
                 if a != b {
-                    raw.events.push(egui::Event::PointerMoved(a + (b - a) * ((f - 3) as f32 / 8.0)));
+                    raw.events.push(crate::gui::Event::PointerMoved(a + (b - a) * ((f - 3) as f32 / 8.0)));
                 }
             }
             12 => {

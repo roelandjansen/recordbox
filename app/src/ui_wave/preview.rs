@@ -7,7 +7,7 @@ use crate::pictures::Picture;
 use crate::db::Db;
 use crate::model::{WaveOverview, Waveform};
 use crate::theme::*;
-use egui::{self, Color32, ColorImage, Rect};
+use crate::gui::{Color32, ColorImage, Rect};
 use crate::painter::Painter;
 use std::sync::Arc;
 
@@ -16,7 +16,7 @@ const CACHE_LIMIT: usize = 160;
 #[derive(Clone)]
 enum Image {
     Measured(Picture),
-    Legacy(egui::Mesh),
+    Legacy(crate::gui::Mesh),
 }
 
 struct Cached {
@@ -184,10 +184,10 @@ fn display_columns(pv: &[u8]) -> Vec<[u8; 4]> {
     }
 }
 
-fn legacy(pv: &[u8], n: usize, hh: f32, wave_color: u8) -> egui::Mesh {
+fn legacy(pv: &[u8], n: usize, hh: f32, wave_color: u8) -> crate::gui::Mesh {
     let src = display_columns(pv);
     if src.is_empty() {
-        return egui::Mesh::default();
+        return crate::gui::Mesh::default();
     }
     let len = src.len().max(1);
     let cols: Vec<[u8; 4]> = (0..n)

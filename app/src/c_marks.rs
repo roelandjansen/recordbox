@@ -5,7 +5,7 @@ use crate::c_controls::{area, Area};
 use crate::c_controls::{with_mesh, Paint, Point};
 #[cfg(test)]
 use egui::Rect;
-use egui::{Color32, Pos2};
+use crate::gui::{Color32, Pos2};
 use crate::painter::Painter;
 
 #[repr(C)]

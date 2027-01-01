@@ -5,7 +5,7 @@ use crate::app::App;
 use crate::c_controls::Area;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::ui_feel as feel;
-use egui::{pos2, Rect};
+use crate::gui::{pos2, Rect};
 use crate::ui::Ui;
 
 const DECKS: usize = 4;

@@ -14,7 +14,7 @@ use crate::c_wave_marks::Wave;
 use crate::model::{Cue, CueKind};
 use crate::ui_perf_layouts::{span, zoom_step};
 use crate::ui_wave::{Detail, Lane};
-use egui::{self, CursorIcon, Key, PointerButton, Pos2, Rect};
+use crate::gui::{CursorIcon, Key, PointerButton, Pos2, Rect};
 use crate::response::Response;
 use crate::ui::Ui;
 use std::sync::Arc;
@@ -285,10 +285,10 @@ pub fn show(app: &mut App, ui: &Ui, r: Rect, pos: f64, off: f32, form: Form) -> 
             (false, false) => r.center().y + 0.5,
         };
         let around = match form {
-            Form::Up => Rect::from_min_max(r.min - egui::vec2(0.0, 27.0), r.max + egui::vec2(0.0, 0.5)),
-            Form::Down => Rect::from_min_max(r.min - egui::vec2(0.0, 0.5), r.max + egui::vec2(0.0, 27.0)),
+            Form::Up => Rect::from_min_max(r.min - crate::gui::vec2(0.0, 27.0), r.max + crate::gui::vec2(0.0, 0.5)),
+            Form::Down => Rect::from_min_max(r.min - crate::gui::vec2(0.0, 0.5), r.max + crate::gui::vec2(0.0, 27.0)),
             Form::Upright => r,
-            _ => Rect::from_min_max(r.min - egui::vec2(0.0, 20.0), r.max + egui::vec2(0.0, 6.0)),
+            _ => Rect::from_min_max(r.min - crate::gui::vec2(0.0, 20.0), r.max + crate::gui::vec2(0.0, 6.0)),
         };
         let lane = Lane { range: first..last, baseline, vertical: upright, half: half_wave, down: form == Form::Down, full, duration: d.duration, pps: scale, zero };
         Detail::new(w, app.prefs.wave_color, (!stems).then_some(d)).paint(&ui.painter_at(around), lane);

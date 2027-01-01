@@ -15,7 +15,7 @@ use crate::c_field::TextField;
 use crate::groove::{self, DECKS, ROWS, SLOTS};
 use crate::theme::*;
 use crate::ui_kit as kit;
-use egui::{pos2, vec2, Pos2, Rect};
+use crate::gui::{pos2, vec2, Pos2, Rect};
 use crate::ui::Ui;
 
 /// The panel's height.
@@ -41,7 +41,7 @@ pub fn row(app: &mut App, ui: &mut Ui, decks: &[Rect]) {
     for (n, dr) in decks.iter().enumerate().take(DECKS) {
         let r = Rect::from_min_max(pos2(dr.min.x, dr.max.y - PANEL_H), dr.max);
         app.gc.panel_rects[n] = Rect::from_min_max(pos2(r.min.x + 1.0, r.min.y + 1.0), pos2(r.max.x - 1.0, r.max.y));
-        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(r).id_salt(("groove", n)));
+        let mut child = ui.new_child(crate::gui::UiBuilder::new().max_rect(r).id_salt(("groove", n)));
         child.set_clip_rect(r.intersect(ui.clip_rect()));
         crate::c_groove::panel(app, &mut child, r, n);
         dropped_on_slots(app, &child, r, n);
@@ -70,7 +70,7 @@ fn dropped_on_slots(app: &mut App, ui: &Ui, panel: Rect, deck: usize) {
             }
         }
         let Some(ids) = app.drag.clone() else { continue };
-        if crate::ui_feel::drop_glow(ui, egui::Id::new(("feel_tgt", r.min.x as i32, r.min.y as i32)), r, over, 0.0) {
+        if crate::ui_feel::drop_glow(ui, crate::gui::Id::new(("feel_tgt", r.min.x as i32, r.min.y as i32)), r, over, 0.0) {
             ui.painter().edge(r, 0.0, 2.0, BLUE);
         }
         if over && ui.seen(|i| i.pointer.any_released()) {
@@ -92,7 +92,7 @@ fn dialogs(app: &mut App, ctx: &crate::context::Context) {
                 te.ask_keys();
             }
             let left = te.lost_keys();
-            let (enter, escape) = ui.seen(|i| (left && i.key_pressed(egui::Key::Enter), left && i.key_pressed(egui::Key::Escape)));
+            let (enter, escape) = ui.seen(|i| (left && i.key_pressed(crate::gui::Key::Enter), left && i.key_pressed(crate::gui::Key::Escape)));
             match kit::dialog_buttons(ui, &["OK", "Cancel"]) {
                 Some(0) => done = Some(true),
                 Some(_) => done = Some(false),
@@ -147,7 +147,7 @@ fn dropped_files(app: &mut App, ui: &mut Ui) {
         app.gc.dropped = Some((files, now));
     }
     let Some((files, t0)) = app.gc.dropped.clone() else { return };
-    let moved = ui.seen(|i| i.events.iter().any(|e| matches!(e, egui::Event::PointerMoved(_))));
+    let moved = ui.seen(|i| i.events.iter().any(|e| matches!(e, crate::gui::Event::PointerMoved(_))));
     if !moved && now - t0 <= 0.6 {
         ui.ctx().again();
         return;
@@ -192,7 +192,7 @@ fn shot_flags() -> Vec<String> {
 /// - `PREPDECK_SHOT_PLAYER=gctest` with `PREPDECK_BENCH=<frames>` (so that deck 1 plays):
 ///   the scripted pointer run, which presses every control and prints the state after each
 ///   step (lines starting "gctest:").
-pub fn frame_hook(app: &mut App, raw: &mut egui::RawInput) {
+pub fn frame_hook(app: &mut App, raw: &mut crate::gui::RawInput) {
     if let Some((_, frame)) = app.screenshot.clone() {
         shot_events(app, frame, raw);
     }
@@ -210,7 +210,7 @@ fn cap_c(app: &App) -> Pos2 {
     pos2((xa + xb) / 2.0, r.center().y)
 }
 
-fn shot_events(app: &mut App, frame: u32, raw: &mut egui::RawInput) {
+fn shot_events(app: &mut App, frame: u32, raw: &mut crate::gui::RawInput) {
     let view = std::env::var("PREPDECK_SHOT_VIEW").unwrap_or_default();
     if !view.starts_with("perfgroove") {
         return;
@@ -245,7 +245,7 @@ fn shot_events(app: &mut App, frame: u32, raw: &mut egui::RawInput) {
             app.groove_slot_play(app.px.active as usize, 0);
         }
         if has("gchover") && frame >= 100 {
-            raw.events.push(egui::Event::PointerMoved(slot_c(app, 1)));
+            raw.events.push(crate::gui::Event::PointerMoved(slot_c(app, 1)));
         }
         if frame == 100 && has("gccapture") {
             app.gc.page = 2;
@@ -359,7 +359,7 @@ fn shot_events(app: &mut App, frame: u32, raw: &mut egui::RawInput) {
         ('c', "top bar: GROOVE CIRCUIT button (show it again for the picture)", top, Pos2::ZERO),
     ];
     let Some((kind, name, a, b)) = steps.get(i).copied() else { return };
-    let button = |pos: Pos2, pressed: bool| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+    let button = |pos: Pos2, pressed: bool| crate::gui::Event::PointerButton { pos, button: crate::gui::PointerButton::Primary, pressed, modifiers: Default::default() };
     if i == 1 && f == 30 {
         // Without the factory kit the first slots have the track of the deck.
         if let Some(id) = app.deck_of(0).track {
@@ -373,7 +373,7 @@ fn shot_events(app: &mut App, frame: u32, raw: &mut egui::RawInput) {
             // (About 0.6 s, so that what plays in real time gets somewhere.)
             std::thread::sleep(std::time::Duration::from_millis(16));
             if f == 0 {
-                raw.events.push(egui::Event::PointerMoved(pos2(900.0, 500.0)));
+                raw.events.push(crate::gui::Event::PointerMoved(pos2(900.0, 500.0)));
             }
         }
         'x' => {
@@ -408,17 +408,17 @@ fn shot_events(app: &mut App, frame: u32, raw: &mut egui::RawInput) {
                 let f = groove::factory_dir().join("4-Floor Breaks Kit").join("Techno1.wav");
                 let own = || app.deck_of(0).track.and_then(|id| app.track(id)).map(|t| t.path.clone().into());
                 let f = if f.is_file() { f } else { own().unwrap_or(f) };
-                raw.dropped_files.push(egui::DroppedFile { path: Some(f), ..Default::default() });
+                raw.dropped_files.push(crate::gui::DroppedFile { path: Some(f), ..Default::default() });
             }
-            5 => raw.events.push(egui::Event::PointerMoved(a)),
+            5 => raw.events.push(crate::gui::Event::PointerMoved(a)),
             _ => {}
         },
         _ => match f {
-            0 => raw.events.push(egui::Event::PointerMoved(a)),
+            0 => raw.events.push(crate::gui::Event::PointerMoved(a)),
             3 => raw.events.push(button(a, true)),
             4..=11 if kind == 'd' => {
                 let k = (f - 3) as f32 / 8.0;
-                raw.events.push(egui::Event::PointerMoved(a + (b - a) * k));
+                raw.events.push(crate::gui::Event::PointerMoved(a + (b - a) * k));
             }
             12 => raw.events.push(button(if kind == 'd' { b } else { a }, false)),
             _ => {}

@@ -9,7 +9,7 @@ use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::model::{Cue, CueKind};
 use crate::pads::PadMode;
 use crate::theme::{hex, hotcue_color, label_color};
-use egui::{Color32, Rect};
+use crate::gui::{Color32, Rect};
 use crate::response::Response;
 use crate::ui::Ui;
 

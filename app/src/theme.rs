@@ -11,7 +11,7 @@
 
 use crate::style::Styled as _;
 use crate::wake::Again as _;
-use egui::Color32;
+use crate::gui::Color32;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
 pub const fn hex(v: u32) -> Color32 {
@@ -108,9 +108,9 @@ impl From<Tc> for Color32 {
     }
 }
 
-impl From<Tc> for egui::Rgba {
+impl From<Tc> for crate::gui::Rgba {
     #[inline]
-    fn from(t: Tc) -> egui::Rgba {
+    fn from(t: Tc) -> crate::gui::Rgba {
         t.c().into()
     }
 }
@@ -204,7 +204,7 @@ pub fn gy(v: u32) -> Color32 {
 #[allow(dead_code)]
 mod list {
     use super::{hex, tc, Tc};
-    use egui::Color32;
+    use crate::gui::Color32;
     include!(concat!(env!("OUT_DIR"), "/theme_list.rs"));
 }
 pub use list::*;
@@ -226,18 +226,18 @@ pub fn caps(size: f32) -> egui::FontId {
 }
 
 /// Bold system font at `size` pt.
-pub fn bold(size: f32) -> egui::FontId {
-    egui::FontId::new(size, egui::FontFamily::Name("bold".into()))
+pub fn bold(size: f32) -> crate::gui::FontId {
+    crate::gui::FontId::new(size, crate::gui::FontFamily::Name("bold".into()))
 }
 
 /// rekordbox's browser face (Helvetica; the references fit it at 10.5 pt) at `size` pt.
-pub fn rb(size: f32) -> egui::FontId {
-    egui::FontId::new(size, egui::FontFamily::Name("rb".into()))
+pub fn rb(size: f32) -> crate::gui::FontId {
+    crate::gui::FontId::new(size, crate::gui::FontFamily::Name("rb".into()))
 }
 
 /// Bold of the browser face.
-pub fn rb_bold(size: f32) -> egui::FontId {
-    egui::FontId::new(size, egui::FontFamily::Name("rb-bold".into()))
+pub fn rb_bold(size: f32) -> crate::gui::FontId {
+    crate::gui::FontId::new(size, crate::gui::FontFamily::Name("rb-bold".into()))
 }
 
 pub fn apply(ctx: &crate::context::Context) {
@@ -246,12 +246,12 @@ pub fn apply(ctx: &crate::context::Context) {
     ctx.set_fonts(crate::fonts::for_egui(&fonts));
     crate::c_text::install(fonts);
     crate::c_react::install(ctx);
-    let font = |size| egui::FontId::new(size, egui::FontFamily::Proportional);
+    let font = |size| crate::gui::FontId::new(size, crate::gui::FontFamily::Proportional);
     ctx.change_style(|s| {
         s.fonts = crate::style::Fonts { small: font(TEXT_SMALL), body: font(TEXT_BODY), button: font(TEXT_BODY), heading: font(TEXT_HEADING) };
         visuals(&mut s.visuals);
-        s.spacing.item_spacing = egui::vec2(GAP_X, GAP_Y);
-        s.spacing.button_padding = egui::vec2(BUTTON_PAD_X, BUTTON_PAD_Y);
+        s.spacing.item_spacing = crate::gui::vec2(GAP_X, GAP_Y);
+        s.spacing.button_padding = crate::gui::vec2(BUTTON_PAD_X, BUTTON_PAD_Y);
         s.spacing.scroll.bar_width = SCROLL_BAR;
     });
 }
@@ -265,7 +265,7 @@ fn visuals(v: &mut crate::style::Visuals) {
     v.faint_bg_color = BG1.c();
     v.override_text_color = Some(TEXT.c());
     v.selection.bg_fill = BLUE.c();
-    v.selection.stroke = egui::Stroke::new(1.0_f32, ON_ACCENT);
+    v.selection.stroke = crate::gui::Stroke::new(1.0_f32, ON_ACCENT);
     v.widgets.noninteractive.bg_fill = BG2.c();
     v.widgets.inactive.bg_fill = THUMB.c();
     v.widgets.inactive.weak_bg_fill = BTN.c();
@@ -273,7 +273,7 @@ fn visuals(v: &mut crate::style::Visuals) {
     v.widgets.hovered.weak_bg_fill = HOVER.c();
     v.widgets.active.bg_fill = BLUE.c();
     v.widgets.active.weak_bg_fill = BLUE.c();
-    v.window_stroke = egui::Stroke::new(1.0_f32, WIN_EDGE);
+    v.window_stroke = crate::gui::Stroke::new(1.0_f32, WIN_EDGE);
     crate::ui_feel::text_look(v);
 }
 

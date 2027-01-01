@@ -19,7 +19,7 @@ use crate::theme::*;
 use crate::ui_browser::dropdown;
 use crate::ui_feel as feel;
 use crate::ui_fx::{release, FxUi, Snap};
-use egui::{self, pos2, Rect};
+use crate::gui::{pos2, Rect};
 use crate::ui::Ui;
 
 #[cfg(test)]
@@ -685,7 +685,7 @@ fn merge_settings(app: &mut App, ui: &mut Ui, gear: &crate::response::Response) 
         // "MERGE FX Settings": for each of MERGE FX 1..4 a preset and its four parts.
         ui.set_min_width(640.0);
         ui.put_text(Label::new("MERGE FX Settings").strong());
-        Grid::new("mfxgrid", 6, egui::vec2(8.0, 4.0)).show(ui, |g| {
+        Grid::new("mfxgrid", 6, crate::gui::vec2(8.0, 4.0)).show(ui, |g| {
             g.text("");
             g.text("PRESET");
             for (title, _) in mfx::COLUMNS {

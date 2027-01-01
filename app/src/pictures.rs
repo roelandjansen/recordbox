@@ -2,7 +2,7 @@
 //! (c/ui/draw.c), which keep them until the last `Picture` of one is dropped.
 
 use crate::keep::Keep as _;
-use egui::{ColorImage, Id, TextureId, Vec2};
+use crate::gui::{ColorImage, Id, TextureId, Vec2};
 use crate::context::Context;
 use parking_lot::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};

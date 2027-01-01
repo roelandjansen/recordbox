@@ -3,7 +3,7 @@
 
 use crate::c_controls::{area, Area};
 use crate::context::Context;
-use egui::{Event, Id, Key, LayerId, Rect};
+use crate::gui::{Event, Id, Key, LayerId, Rect};
 use crate::response::Response;
 use std::collections::HashMap;
 

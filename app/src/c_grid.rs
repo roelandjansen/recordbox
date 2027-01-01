@@ -4,7 +4,7 @@ use crate::wake::Again as _;
 use crate::c_controls::{area, with_mesh, Area, Paint};
 use crate::keep::Keep as _;
 use crate::c_label::Labels as _;
-use egui::{Align, Color32, Layout, UiBuilder, Vec2};
+use crate::gui::{Align, Color32, Layout, UiBuilder, Vec2};
 use crate::context::Context;
 use crate::response::Response;
 use crate::ui::{Ui, Widget};
@@ -102,7 +102,7 @@ impl Cells<'_> {
 }
 
 pub struct Grid {
-    name: egui::Id,
+    name: crate::gui::Id,
     look: Look,
     least_width: Option<f32>,
     striped: bool,
@@ -111,7 +111,7 @@ pub struct Grid {
 impl Grid {
     /// The last of the columns has all the room to the right.
     pub fn new(name: impl Hash, columns: u32, between: Vec2) -> Self {
-        Grid { name: egui::Id::new(name), look: Look { columns, between, least: Vec2::ZERO }, least_width: None, striped: false }
+        Grid { name: crate::gui::Id::new(name), look: Look { columns, between, least: Vec2::ZERO }, least_width: None, striped: false }
     }
 
     /// No column is narrower.

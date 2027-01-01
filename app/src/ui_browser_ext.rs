@@ -22,7 +22,7 @@ use crate::browser_ext::*;
 use crate::model::*;
 use crate::theme::*;
 use crate::ui_browser::{dropdown, tree_row, TreeIcon};
-use egui::{pos2, vec2, Align2, Rect, Sense};
+use crate::gui::{pos2, vec2, Align2, Rect, Sense};
 use crate::ui::Ui;
 use std::collections::HashSet;
 
@@ -93,7 +93,7 @@ pub const MYTAG_FONT: f32 = 14.25;
 
 /// A text field in a list row: returns the text once the field gives up focus.
 fn row_edit(ui: &mut Ui, r: Rect, text: &mut String, hint: &str) -> bool {
-    let resp = ui.put(r, TextField::new(text).font(rb(12.0)).margin(egui::Margin::symmetric(3, 1)).hint_text(hint).hint_look(OFF.c(), None));
+    let resp = ui.put(r, TextField::new(text).font(rb(12.0)).margin(crate::gui::Margin::symmetric(3, 1)).hint_text(hint).hint_look(OFF.c(), None));
     // Whether the field just gave up focus must be read before focus is asked for again.
     let gave_up = resp.lost_keys();
     if !gave_up {
@@ -115,7 +115,7 @@ pub fn mytag_panel(app: &mut App, ui: &mut Ui, r: Rect) {
     let body = Rect::from_min_max(pos2(r.min.x + 4.0, r.min.y + 4.0), pos2(r.max.x, r.max.y - 2.0));
     let sel: Vec<i64> = app.list.iter().copied().filter(|t| app.selected.contains(t)).collect();
     let cats: Vec<MyTag> = app.mytags.iter().filter(|t| t.parent == 0).cloned().collect();
-    let mut bui = ui.new_child(egui::UiBuilder::new().max_rect(body).id_salt("mytag_win"));
+    let mut bui = ui.new_child(crate::gui::UiBuilder::new().max_rect(body).id_salt("mytag_win"));
     bui.set_clip_rect(body.intersect(ui.clip_rect()));
     bar_style(&mut bui);
     bui.spacing_mut().item_spacing = vec2(0.0, 0.0);
@@ -460,7 +460,7 @@ pub fn related_window(app: &mut App, ui: &mut Ui, r: Rect, which: usize) {
         }
     };
     let body = c_similar::place(r);
-    let mut bui = ui.new_child(egui::UiBuilder::new().max_rect(body).id_salt(("relwin_body", which)));
+    let mut bui = ui.new_child(crate::gui::UiBuilder::new().max_rect(body).id_salt(("relwin_body", which)));
     bui.set_clip_rect(body.intersect(ui.clip_rect()));
     bar_style(&mut bui);
     bui.spacing_mut().item_spacing = vec2(0.0, 0.0);
@@ -515,7 +515,7 @@ pub fn related_window(app: &mut App, ui: &mut Ui, r: Rect, which: usize) {
     // The criteria of the selected "Related Tracks", in a small window by the gear.
     if which == 0 && app.ext.criteria_open {
         let mut open = true;
-        Dialog::new("Criteria").id(egui::Id::new("relwin_criteria")).open(&mut open).at(pos2(right - 290.0, t + 30.0)).show(ui.ctx(), |ui| {
+        Dialog::new("Criteria").id(crate::gui::Id::new("relwin_criteria")).open(&mut open).at(pos2(right - 290.0, t + 30.0)).show(ui.ctx(), |ui| {
             crate::ui_kit::apply_style(ui);
             crate::ui_library_ext::related_criteria(app, ui);
         });
@@ -641,13 +641,13 @@ pub fn column_view(app: &mut App, ui: &mut Ui, drop: &mut Vec<(Rect, i64)>) {
     let cols = columns_for(&app.nodes, shown);
     let area = ui.available_rect_before_wrap();
     let area = Rect::from_min_max(area.min, pos2(area.max.x + 12.0, area.max.y));
-    let mut aui = ui.new_child(egui::UiBuilder::new().max_rect(area).id_salt("column_view"));
+    let mut aui = ui.new_child(crate::gui::UiBuilder::new().max_rect(area).id_salt("column_view"));
     aui.set_clip_rect(area.intersect(ui.clip_rect()));
     bar_style(&mut aui);
     aui.spacing_mut().item_spacing = vec2(0.0, 0.0);
     let n_cols = cols.len();
     // A newly shown node brings the last column into view.
-    let last_key = egui::Id::new("cv_last_shown");
+    let last_key = crate::gui::Id::new("cv_last_shown");
     let last: Option<i64> = ui.ctx().kept(|d| d.get(last_key)).unwrap_or(None);
     if last != shown {
         ui.ctx().kept(|d| d.set(last_key, shown));
@@ -666,7 +666,7 @@ pub fn column_view(app: &mut App, ui: &mut Ui, drop: &mut Vec<(Rect, i64)>) {
             if ci > 0 {
                 ui.painter().fill(Rect::from_min_max(cr.min, pos2(cr.min.x + 1.0, cr.max.y)), 0.0, BG);
             }
-            let mut cui = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_max(pos2(cr.min.x + 1.0, cr.min.y), cr.max)).id_salt(("cv_col", ci)));
+            let mut cui = ui.new_child(crate::gui::UiBuilder::new().max_rect(Rect::from_min_max(pos2(cr.min.x + 1.0, cr.min.y), cr.max)).id_salt(("cv_col", ci)));
             cui.set_clip_rect(cr.intersect(ui.clip_rect()));
             cui.spacing_mut().item_spacing = vec2(0.0, 0.0);
             crate::c_area::ScrollArea::vertical().id_salt(("cv_rows", ci)).auto_shrink([false, false]).show(&mut cui, |ui| {
@@ -887,7 +887,7 @@ pub fn sub_browser(app: &mut App, ui: &mut Ui, r: Rect, drop: &mut Vec<(Rect, i6
         app.set_view(v);
     }
     {
-        let mut strip = ui.new_child(egui::UiBuilder::new().max_rect(r).id_salt("sub_sources"));
+        let mut strip = ui.new_child(crate::gui::UiBuilder::new().max_rect(r).id_salt("sub_sources"));
         strip.set_clip_rect(p.clip_rect());
         crate::c_tiles::sub_sources(app, &strip, r);
     }
@@ -899,7 +899,7 @@ pub fn sub_browser(app: &mut App, ui: &mut Ui, r: Rect, drop: &mut Vec<(Rect, i6
     };
     let mut sub_drop: Vec<(Rect, i64)> = vec![];
     {
-        let mut tui = ui.new_child(egui::UiBuilder::new().max_rect(inner).id_salt("sub_tree"));
+        let mut tui = ui.new_child(crate::gui::UiBuilder::new().max_rect(inner).id_salt("sub_tree"));
         tui.set_clip_rect(Rect::from_min_max(pos2(r.min.x + 28.0, r.min.y), pane.max).intersect(ui.clip_rect()));
         tui.spacing_mut().item_spacing.y = 0.0;
         crate::ui_browser::tree_pane(app, &mut tui, &mut sub_drop);
@@ -907,7 +907,7 @@ pub fn sub_browser(app: &mut App, ui: &mut Ui, r: Rect, drop: &mut Vec<(Rect, i6
     // Track list.
     let list = Rect::from_min_max(pos2(tree_right + 5.0, r.min.y), r.max);
     if list.width() > 60.0 {
-        let mut lui = ui.new_child(egui::UiBuilder::new().max_rect(list).id_salt("sub_list"));
+        let mut lui = ui.new_child(crate::gui::UiBuilder::new().max_rect(list).id_salt("sub_list"));
         lui.set_clip_rect(list.intersect(ui.clip_rect()));
         crate::ui_browser::list_for_view(app, &mut lui);
     }

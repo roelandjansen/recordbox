@@ -10,7 +10,7 @@ use crate::c_tip::Tips;
 use crate::groove::{self, ROWS};
 use crate::theme::BG;
 use crate::ui_browser::dropdown;
-use egui::{self, pos2, Rect};
+use crate::gui::{pos2, Rect};
 use crate::response::Response;
 use crate::ui::Ui;
 
@@ -279,7 +279,7 @@ pub fn panel(app: &mut App, ui: &mut Ui, r: Rect, deck: usize) {
     // (Each menu has its own id, so that one closes only itself.)
     for id in [LOAD, SAVE] {
         if let Some(button) = controls.get(id) {
-            let ui = ui.new_child(egui::UiBuilder::new().max_rect(button.rect).id_salt(("gcpreset", id)));
+            let ui = ui.new_child(crate::gui::UiBuilder::new().max_rect(button.rect).id_salt(("gcpreset", id)));
             preset_menu(app, &ui, button, deck, id == LOAD);
         }
     }

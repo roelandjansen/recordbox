@@ -6,7 +6,7 @@ use crate::c_list::face;
 use crate::c_react;
 use crate::c_text::{draw_with, measure_with, RawText};
 use crate::style::WidgetVisuals;
-use egui::{self, pos2, vec2, Color32, FontId, Rect, Sense, Stroke, TextWrapMode, Vec2};
+use crate::gui::{pos2, vec2, Color32, FontId, Rect, Sense, Stroke, TextWrapMode, Vec2};
 use crate::response::Response;
 use crate::ui::{Ui, Widget};
 

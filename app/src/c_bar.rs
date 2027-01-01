@@ -5,7 +5,7 @@ use crate::input::Seen as _;
 use crate::c_controls::{area, with_mesh, Area, Paint, Point};
 use crate::c_react;
 use crate::c_text::{Line, Texts};
-use egui::{self, vec2, Color32, Sense, Vec2};
+use crate::gui::{vec2, Color32, Sense, Vec2};
 use crate::response::Response;
 use crate::ui::{Ui, Widget};
 

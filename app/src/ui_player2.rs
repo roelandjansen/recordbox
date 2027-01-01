@@ -15,7 +15,7 @@ use crate::app::*;
 use crate::player_ext::{beats_text, JUMP_BARS, JUMP_BEATS, LOOP_SIZES};
 use crate::theme::*;
 use crate::c_wave_view::{self, Form};
-use egui::{pos2, Rect};
+use crate::gui::{pos2, Rect};
 use crate::ui::Ui;
 
 /// Height of the Simple Player row.
@@ -181,7 +181,7 @@ pub fn drop_to_load(app: &mut App, ui: &mut Ui, rect: Rect) {
         return;
     }
     let Some(pp) = ui.mouse() else { return };
-    if crate::ui_feel::drop_glow(ui, egui::Id::new(("feel_tgt", rect.min.x as i32, rect.min.y as i32)), rect, rect.contains(pp), 0.0) {
+    if crate::ui_feel::drop_glow(ui, crate::gui::Id::new(("feel_tgt", rect.min.x as i32, rect.min.y as i32)), rect, rect.contains(pp), 0.0) {
         ui.painter().edge(rect.shrink(1.0), 0.0, 2.0, BLUE);
     }
     if !rect.contains(pp) {
@@ -256,7 +256,7 @@ pub fn two_players(app: &mut App, ui: &mut Ui) {
     let mut jumped: Option<(u8, f64)> = None;
     for n in 0..2u8 {
         let is_active = app.px.active == n;
-        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(full).id_salt(("deck", n)));
+        let mut child = ui.new_child(crate::gui::UiBuilder::new().max_rect(full).id_salt(("deck", n)));
         child.set_clip_rect(full.intersect(ui.clip_rect()));
         let rows = if n == 0 { &ROWS_A } else { &ROWS_B };
         app.with_deck(n, |app| {
@@ -353,7 +353,7 @@ pub fn simple_player(app: &mut App, ui: &mut Ui) {
     crate::c_overview::show(app, ui, Rect::from_min_max(pos2(l + 128.0, t + 18.0), pos2(crate::ui_player::sx(main, 1290.0), t + 51.0)), pos);
     // The INFO sheet.
     let sheet = Rect::from_min_max(pos2(r - 201.0, t + 6.0), pos2(r - 11.0, t + 54.0));
-    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(sheet).id_salt("simpleinfo"));
+    let mut child = ui.new_child(crate::gui::UiBuilder::new().max_rect(sheet).id_salt("simpleinfo"));
     child.set_clip_rect(sheet);
     crate::c_info::show(app, &mut child, sheet);
     drop_to_load(app, ui, full);

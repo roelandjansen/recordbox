@@ -17,7 +17,7 @@ use crate::app::*;
 pub struct Split {
     pub open: bool,
     /// The main window's size before the split, to put back.
-    restore: Option<egui::Vec2>,
+    restore: Option<crate::gui::Vec2>,
     /// The main window has been resized for the split.
     applied: bool,
 }
@@ -38,7 +38,7 @@ fn shot_run() -> bool {
     std::env::var("PREPDECK_SHOT_SPLIT").is_ok()
 }
 
-fn shot_step(app: &mut App, ctx: &crate::context::Context, frame: u32, browser: Option<egui::Rect>) {
+fn shot_step(app: &mut App, ctx: &crate::context::Context, frame: u32, browser: Option<crate::gui::Rect>) {
     let main = ctx.seen(|i| i.inner.map(|r| r.size()));
     let fs = ctx.seen(|i| i.fullscreen);
     let say = |what: &str, app: &App| eprintln!("splittest: frame {frame}: {what}: split open {} | main window {:?} full screen {fs} | browser window {:?} | decks height {:.0}", app.split.open, main, browser.map(|r| r.size()), decks_height(app));
@@ -87,7 +87,7 @@ pub fn frame(app: &mut App, ctx: &crate::context::Context) -> bool {
     if !app.split.open {
         // (In full screen the size goes back once full screen is left.)
         if let Some(size) = if fullscreen { None } else { app.split.restore.take() } {
-            ctx.window(crate::output::Command::MinSize(egui::vec2(1100.0, 700.0 + crate::menus::BAR_H)));
+            ctx.window(crate::output::Command::MinSize(crate::gui::vec2(1100.0, 700.0 + crate::menus::BAR_H)));
             ctx.window(crate::output::Command::Size(size));
         }
         if run {
@@ -102,15 +102,15 @@ pub fn frame(app: &mut App, ctx: &crate::context::Context) -> bool {
             app.split.restore = main_size;
         }
         if let Some(size) = main_size {
-            ctx.window(crate::output::Command::MinSize(egui::vec2(1100.0, dh)));
-            ctx.window(crate::output::Command::Size(egui::vec2(size.x, dh)));
+            ctx.window(crate::output::Command::MinSize(crate::gui::vec2(1100.0, dh)));
+            ctx.window(crate::output::Command::Size(crate::gui::vec2(size.x, dh)));
         }
     }
-    let was = app.split.restore.unwrap_or(egui::vec2(1512.0, 921.0 + crate::menus::BAR_H));
-    let about = crate::windows::About { title: "recordbox", size: egui::vec2(was.x, (was.y - dh).max(300.0)), min: egui::vec2(900.0, 240.0), max: None };
+    let was = app.split.restore.unwrap_or(crate::gui::vec2(1512.0, 921.0 + crate::menus::BAR_H));
+    let about = crate::windows::About { title: "recordbox", size: crate::gui::vec2(was.x, (was.y - dh).max(300.0)), min: crate::gui::vec2(900.0, 240.0), max: None };
     let mut browser_rect = None;
     let mut close = false;
-    let shown = crate::windows::second(ctx, egui::ViewportId::from_hash_of("recordbox_browser"), &about, |vctx| {
+    let shown = crate::windows::second(ctx, crate::gui::ViewportId::from_hash_of("recordbox_browser"), &about, |vctx| {
         crate::c_main_view::whole(vctx, |ui| {
             crate::c_draw::ground(ui, crate::theme::BG.c());
             crate::ui_browser::browser(app, ui);
@@ -126,7 +126,7 @@ pub fn frame(app: &mut App, ctx: &crate::context::Context) -> bool {
         app.split.open = false;
         app.split.applied = false;
         if let Some(size) = app.split.restore.take() {
-            ctx.window(crate::output::Command::MinSize(egui::vec2(1100.0, 700.0 + crate::menus::BAR_H)));
+            ctx.window(crate::output::Command::MinSize(crate::gui::vec2(1100.0, 700.0 + crate::menus::BAR_H)));
             ctx.window(crate::output::Command::Size(size));
         }
         return false;

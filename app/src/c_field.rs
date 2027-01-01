@@ -9,7 +9,7 @@ use crate::c_button::Button;
 use crate::c_controls::{self, with_mesh, Area, Face, Faces, Paint, Point};
 use crate::c_react;
 use crate::c_text::{self, Line, RawField, Texts};
-use egui::{self, pos2, vec2, Align, Align2, Color32, CursorIcon, Event, EventFilter, FontId, Id, ImeEvent, Key, Margin, Modifiers, Rect, Sense, Vec2, ViewportId};
+use crate::gui::{pos2, vec2, Align, Align2, Color32, CursorIcon, Event, EventFilter, FontId, Id, ImeEvent, Key, Margin, Modifiers, Rect, Sense, Vec2, ViewportId};
 use crate::context::Context;
 use crate::response::Response;
 use crate::ui::Ui;
@@ -475,7 +475,7 @@ impl<'a> TextField<'a> {
 
 /// An arrow key, and nothing that takes the keyboard elsewhere on purpose.
 pub fn arrow_pressed(ctx: &Context) -> bool {
-    use egui::Key::{ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Tab};
+    use crate::gui::Key::{ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Tab};
     ctx.seen(|i| [ArrowDown, ArrowLeft, ArrowRight, ArrowUp].iter().any(|k| i.key_pressed(*k)) && !i.key_pressed(Tab) && !i.pointer.any_pressed())
 }
 
@@ -510,7 +510,7 @@ pub struct NumberField<'a, N> {
     suffix: &'a str,
 }
 
-impl<'a, N: egui::emath::Numeric> NumberField<'a, N> {
+impl<'a, N: crate::gui::Numeric> NumberField<'a, N> {
     pub fn new(value: &'a mut N, range: std::ops::RangeInclusive<N>) -> Self {
         NumberField { value, least: range.start().to_f64(), most: range.end().to_f64(), speed: 1.0, decimals: None, suffix: "" }
     }
@@ -533,7 +533,7 @@ impl<'a, N: egui::emath::Numeric> NumberField<'a, N> {
     }
 }
 
-impl<N: egui::emath::Numeric> crate::ui::Widget for NumberField<'_, N> {
+impl<N: crate::gui::Numeric> crate::ui::Widget for NumberField<'_, N> {
     fn ui(self, ui: &mut Ui) -> Response {
         let pixel = 1.0 / ui.ctx().pixels_per_point() as f64;
         let mut n = unsafe {

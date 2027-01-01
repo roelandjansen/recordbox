@@ -8,7 +8,7 @@
 use crate::keep::Keep as _;
 use crate::app::*;
 use crate::automix::State;
-use egui::Pos2;
+use crate::gui::Pos2;
 
 fn mode() -> String {
     std::env::var("PREPDECK_SHOT_MIX").unwrap_or_default()
@@ -95,7 +95,7 @@ pub fn shot_setup(app: &mut App) {
             app.prefs.mixx.mpl = Default::default();
             app.dialogs.prefs_open = true;
             app.dialogs.prefs_tab = 7;
-            app.ctx.kept(|d| d.set(egui::Id::new("prefs_subtab_7"), 4usize));
+            app.ctx.kept(|d| d.set(crate::gui::Id::new("prefs_subtab_7"), 4usize));
         }
         "sampler" => {
             app.side = SideMode::Sampler;
@@ -127,7 +127,7 @@ struct Run {
 
 static RUN: std::sync::Mutex<Run> = std::sync::Mutex::new(Run { step: 0, since: 0, t0: None, done: false });
 
-fn center(r: Option<egui::Rect>) -> Option<Pos2> {
+fn center(r: Option<crate::gui::Rect>) -> Option<Pos2> {
     r.map(|r| r.center())
 }
 
@@ -220,7 +220,7 @@ fn smp_state(app: &App) -> String {
 /// A point on the on-screen crossfader (where `ui_perf` draws it: x 711..801 of the 1512 pt
 /// mixer layout, on the mixer's bottom row).
 fn xfader_at(app: &App, v: f32) -> Option<Pos2> {
-    app.mixx.automix.ui.xfader.map(|r| egui::pos2(r.min.x + 6.0 + v * (r.width() - 12.0), r.center().y))
+    app.mixx.automix.ui.xfader.map(|r| crate::gui::pos2(r.min.x + 6.0 + v * (r.width() - 12.0), r.center().y))
 }
 
 fn active_deck(app: &App) -> Option<usize> {
@@ -238,7 +238,7 @@ fn skip_to_fade(app: &mut App) {
 
 fn lane_x(app: &App, d: usize, t: f64) -> Option<Pos2> {
     let (lr, v0, pps) = app.mixx.mpl.ui.lanes[d]?;
-    Some(egui::pos2(lr.min.x + ((t - v0) * pps) as f32, lr.center().y))
+    Some(crate::gui::pos2(lr.min.x + ((t - v0) * pps) as f32, lr.center().y))
 }
 
 fn deck_secs(app: &App, d: usize) -> f64 {
@@ -409,7 +409,7 @@ fn steps(m: &str) -> Vec<(&'static str, Act)> {
             })),
             ("drag an OSC sample across deck 2 and release outside the player", Drag(
                 |a| a.mixx.lib.ui.iter().find(|x| x.0 == "row1").map(|x| x.1.center()),
-                |_| Some(egui::pos2(1300.0, 5.0)),
+                |_| Some(crate::gui::pos2(1300.0, 5.0)),
             )),
             ("cancelled drop did not add the OSC sample to the collection", Call(|a| {
                 let imported = a.mixx.lib.rows.get(1).and_then(|s| a.db.track_by_path(&s.path));
@@ -477,7 +477,7 @@ fn steps(m: &str) -> Vec<(&'static str, Act)> {
 }
 
 impl App {
-    pub fn shot_mix_events(&mut self, frame: u32, raw: &mut egui::RawInput) {
+    pub fn shot_mix_events(&mut self, frame: u32, raw: &mut crate::gui::RawInput) {
         let m = mode();
         let list = steps(&m);
         if list.is_empty() || frame < 75 {
@@ -514,7 +514,7 @@ impl App {
                     0 => {
                         *at = target(self);
                         match *at {
-                            Some(p) => raw.events.push(egui::Event::PointerMoved(p)),
+                            Some(p) => raw.events.push(crate::gui::Event::PointerMoved(p)),
                             None => {
                                 eprintln!("mixtest: {name}: NOT ON SCREEN");
                                 next = true;
@@ -523,10 +523,10 @@ impl App {
                     }
                     2 | 3 => {
                         if let Some(p) = *at {
-                            raw.events.push(egui::Event::PointerButton { pos: p, button: egui::PointerButton::Primary, pressed: f == 2, modifiers: Default::default() });
+                            raw.events.push(crate::gui::Event::PointerButton { pos: p, button: crate::gui::PointerButton::Primary, pressed: f == 2, modifiers: Default::default() });
                         }
                     }
-                    5 => raw.events.push(egui::Event::PointerMoved(egui::pos2(700.0, 5.0))),
+                    5 => raw.events.push(crate::gui::Event::PointerMoved(crate::gui::pos2(700.0, 5.0))),
                     9 => {
                         eprintln!("mixtest: {name} [click at {:.0}, {:.0}]: {}", at.map(|p| p.x).unwrap_or(0.0), at.map(|p| p.y).unwrap_or(0.0), state(self));
                         next = true;
@@ -538,12 +538,12 @@ impl App {
                 let quick = matches!(act, Act::QuickDrop(..));
                 static AT: std::sync::Mutex<Option<(Pos2, Pos2)>> = std::sync::Mutex::new(None);
                 let mut at = AT.lock().unwrap();
-                let btn = |p: Pos2, down: bool| egui::Event::PointerButton { pos: p, button: egui::PointerButton::Primary, pressed: down, modifiers: Default::default() };
+                let btn = |p: Pos2, down: bool| crate::gui::Event::PointerButton { pos: p, button: crate::gui::PointerButton::Primary, pressed: down, modifiers: Default::default() };
                 match f {
                     0 => {
                         *at = from(self).zip(to(self));
                         match *at {
-                            Some((a, _)) => raw.events.push(egui::Event::PointerMoved(a)),
+                            Some((a, _)) => raw.events.push(crate::gui::Event::PointerMoved(a)),
                             None => {
                                 eprintln!("mixtest: {name}: NOT ON SCREEN");
                                 next = true;
@@ -557,23 +557,23 @@ impl App {
                     }
                     3..=14 if quick => {
                         if let Some((a, _)) = *at {
-                            raw.events.push(egui::Event::PointerMoved(a + egui::vec2(16., 0.)));
+                            raw.events.push(crate::gui::Event::PointerMoved(a + crate::gui::vec2(16., 0.)));
                         }
                     }
                     3..=14 => {
                         if let Some((a, b)) = *at {
-                            raw.events.push(egui::Event::PointerMoved(a + (b - a) * ((f - 2) as f32 / 12.0)));
+                            raw.events.push(crate::gui::Event::PointerMoved(a + (b - a) * ((f - 2) as f32 / 12.0)));
                         }
                     }
                     16 => {
                         if let Some((_, b)) = *at {
                             if quick {
-                                raw.events.push(egui::Event::PointerMoved(b));
+                                raw.events.push(crate::gui::Event::PointerMoved(b));
                             }
                             raw.events.push(btn(b, false));
                         }
                     }
-                    18 => raw.events.push(egui::Event::PointerMoved(egui::pos2(700.0, 5.0))),
+                    18 => raw.events.push(crate::gui::Event::PointerMoved(crate::gui::pos2(700.0, 5.0))),
                     24 => {
                         eprintln!("mixtest: {name}: {}", state(self));
                         next = true;

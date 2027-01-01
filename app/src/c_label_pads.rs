@@ -13,7 +13,7 @@ use crate::c_perf_pads::Form;
 use crate::model::CueKind;
 use crate::pads::*;
 use crate::theme::hotcue_color;
-use egui::{Color32, Id, Rect};
+use crate::gui::{Color32, Id, Rect};
 use crate::ui::Ui;
 
 const PADS: usize = 32;

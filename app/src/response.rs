@@ -6,7 +6,7 @@
 use crate::input::Seen as _;
 use crate::style::{Style, WidgetVisuals};
 use crate::context::Context;
-use egui::{Id, LayerId, PointerButton, Pos2, Rect, Sense, Vec2};
+use crate::gui::{Id, LayerId, PointerButton, Pos2, Rect, Sense, Vec2};
 
 /// What goes on with it.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

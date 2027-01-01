@@ -3,7 +3,7 @@
 use crate::style::Styled as _;
 use crate::keep::Keep as _;
 use crate::context::Context;
-use egui::{Id, ViewportId};
+use crate::gui::{Id, ViewportId};
 use parking_lot::Mutex;
 use std::collections::HashMap;
 use std::sync::Arc;

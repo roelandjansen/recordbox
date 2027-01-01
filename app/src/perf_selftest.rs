@@ -5,10 +5,10 @@
 //! 1512 pt screenshot window.
 
 use crate::app::*;
-use egui::pos2;
+use crate::gui::pos2;
 
 impl App {
-    pub fn shot_perf_events(&mut self, frame: u32, raw: &mut egui::RawInput) {
+    pub fn shot_perf_events(&mut self, frame: u32, raw: &mut crate::gui::RawInput) {
         if !std::env::var("PREPDECK_SHOT_PLAYER").map(|v| v.split(',').any(|x| x.trim() == "perftest")).unwrap_or(false) {
             return;
         }
@@ -25,16 +25,16 @@ impl App {
         let by = t + 368.0 + extra + 1.5;
         let d2 = 812.0;
         // (name, start, end of a drag or the same point for a click)
-        let steps: Vec<(&str, egui::Pos2, egui::Pos2)> = vec![
+        let steps: Vec<(&str, crate::gui::Pos2, crate::gui::Pos2)> = vec![
             // (PREPDECK_BENCH has the deck playing from frame 60, so the loop and SLIP are tried
             // on a playing deck; the last step pauses it.)
-            ("SLIP", o + egui::vec2(185.0, 19.0), o + egui::vec2(185.0, 19.0)),
+            ("SLIP", o + crate::gui::vec2(185.0, 19.0), o + crate::gui::vec2(185.0, 19.0)),
             ("loop size (start loop)", pos2(446.0, ly + 22.0), pos2(446.0, ly + 22.0)),
             ("loop size (end loop)", pos2(446.0, ly + 22.0), pos2(446.0, ly + 22.0)),
             ("hot cue pad B", pos2(128.0, ly + 38.7), pos2(128.0, ly + 38.7)),
-            ("tempo range", o + egui::vec2(121.0, 77.0), o + egui::vec2(121.0, 77.0)),
-            ("Q", o + egui::vec2(185.0, 47.0), o + egui::vec2(185.0, 47.0)),
-            ("MT", o + egui::vec2(185.0, 111.0), o + egui::vec2(185.0, 111.0)),
+            ("tempo range", o + crate::gui::vec2(121.0, 77.0), o + crate::gui::vec2(121.0, 77.0)),
+            ("Q", o + crate::gui::vec2(185.0, 47.0), o + crate::gui::vec2(185.0, 47.0)),
+            ("MT", o + crate::gui::vec2(185.0, 111.0), o + crate::gui::vec2(185.0, 111.0)),
             ("key shift up", pos2(700.0 - 97.0, my + 38.0), pos2(700.0 - 97.0, my + 38.0)),
             ("channel fader 1 down", pos2(729.5, my + 169.5), pos2(729.5, my + 209.5)),
             ("HIGH knob 1 to the left", pos2(729.5, my + 51.0), pos2(729.5, my + 51.0 + 80.0)),
@@ -57,7 +57,7 @@ impl App {
             ("quick click on master volume, half way", pos2(1512.0 - 223.25, crate::menus::BAR_H + 13.75), pos2(1512.0 - 223.25, crate::menus::BAR_H + 13.75)),
             // The deck engine (`deck.rs`): the platter dragged a quarter turn (a scratch), then
             // its rules called as a controller would, on the playing deck 1.
-            ("platter drag scratch held", o + egui::vec2(105.0 + 49.0, 65.0), o + egui::vec2(105.0, 65.0 + 49.0)),
+            ("platter drag scratch held", o + crate::gui::vec2(105.0 + 49.0, 65.0), o + crate::gui::vec2(105.0, 65.0 + 49.0)),
             ("DECK:reverse|reverse on", o, o),
             ("DECK:reverse|reverse off", o, o),
             ("DECK:slipreverse|slip reverse on", o, o),
@@ -92,7 +92,7 @@ impl App {
             ("DECK:eqnxs|EQ type back", o, o),
             ("DECK:timemode|time mode of deck 1 toggled", o, o),
             ("DECK:userbpm|USER pad BPM + MEDIUM (+0.50 %)", o, o),
-            ("BPM drag up 25 pt on the platter's BPM", o + egui::vec2(100.0, 52.5), o + egui::vec2(100.0, 27.5)),
+            ("BPM drag up 25 pt on the platter's BPM", o + crate::gui::vec2(100.0, 52.5), o + crate::gui::vec2(100.0, 27.5)),
             ("DECK:slicer|pad mode SLICER (SLIP was on: switched off with the message)", o, o),
             ("DECK:slip|SLIP while the slicer is on (refused)", o, o),
             ("DECK:hotcue|pad mode HOT CUE", o, o),
@@ -100,7 +100,7 @@ impl App {
             ("GRID: beat grid right (1 ms)", pos2(28.0 - 45.0 + 295.0, ly + 34.5), pos2(28.0 - 45.0 + 295.0, ly + 34.5)),
             ("GRID: undo", pos2(28.0 - 45.0 + 388.0, ly + 34.5), pos2(28.0 - 45.0 + 388.0, ly + 34.5)),
             ("PAD tab of deck 1", pos2(14.0, ly + 30.0), pos2(14.0, ly + 30.0)),
-            ("PLAY/PAUSE deck 1 (pause)", o + egui::vec2(20.0, 102.0), o + egui::vec2(20.0, 102.0)),
+            ("PLAY/PAUSE deck 1 (pause)", o + crate::gui::vec2(20.0, 102.0), o + crate::gui::vec2(20.0, 102.0)),
         ];
         let _ = d2;
         // The 4Deck Horizontal layout has its own positions (decks 655 pt wide, mixer from 661,
@@ -113,7 +113,7 @@ impl App {
             let (sx, sy) = (796.0, py + 88.0);
             let s10 = 1512.0 - 4.0 - 3.0 * 179.0;
             let p = |x: f32, y: f32| (pos2(x, y), pos2(x, y));
-            let st = |n: &'static str, (a, b): (egui::Pos2, egui::Pos2)| (n, a, b);
+            let st = |n: &'static str, (a, b): (crate::gui::Pos2, crate::gui::Pos2)| (n, a, b);
             vec![
                 st("SMP PLAY slot 1 (one-shot)", p(23.0, py + 34.0)),
                 st("SMP Shift-free second PLAY restarts it", p(23.0, py + 34.0)),
@@ -210,7 +210,7 @@ impl App {
             let y3 = y1 + 190.0 + extra;
             let ly3 = y3 + 76.0 + extra;
             let p = |x: f32, y: f32| (pos2(x, y), pos2(x, y));
-            let st = |n: &'static str, (a, b): (egui::Pos2, egui::Pos2)| (n, a, b);
+            let st = |n: &'static str, (a, b): (crate::gui::Pos2, crate::gui::Pos2)| (n, a, b);
             vec![
                 st("4D FX panel button", p(205.0, 14.0)),
                 st("4D MASTER deck 3 (lower half)", p(655.0 - 42.0, y3 + 39.0)),
@@ -258,8 +258,8 @@ impl App {
         if let Some(rest) = name.strip_prefix("KEY:") {
             let combo = rest.split('|').next().unwrap_or("");
             if let Some(sc) = Shortcut::parse(combo) {
-                let modifiers = egui::Modifiers { alt: sc.alt, ctrl: sc.ctrl, shift: sc.shift, mac_cmd: false, command: sc.ctrl };
-                let key = |pressed: bool| egui::Event::Key { key: sc.key, physical_key: None, pressed, repeat: false, modifiers };
+                let modifiers = crate::gui::Modifiers { alt: sc.alt, ctrl: sc.ctrl, shift: sc.shift, mac_cmd: false, command: sc.ctrl };
+                let key = |pressed: bool| crate::gui::Event::Key { key: sc.key, physical_key: None, pressed, repeat: false, modifiers };
                 match f {
                     3 => {
                         raw.modifiers = modifiers;
@@ -280,15 +280,15 @@ impl App {
         // Text typed into the field that has the focus, then Return.
         if let Some(rest) = name.strip_prefix("TYPE:") {
             let text = rest.split('|').next().unwrap_or("");
-            let key = |key: egui::Key, modifiers: egui::Modifiers, pressed: bool| egui::Event::Key { key, physical_key: None, pressed, repeat: false, modifiers };
+            let key = |key: crate::gui::Key, modifiers: crate::gui::Modifiers, pressed: bool| crate::gui::Event::Key { key, physical_key: None, pressed, repeat: false, modifiers };
             match f {
                 3 => {
-                    raw.modifiers = egui::Modifiers::COMMAND | egui::Modifiers::MAC_CMD;
-                    raw.events.push(key(egui::Key::A, raw.modifiers, true));
+                    raw.modifiers = crate::gui::Modifiers::COMMAND | crate::gui::Modifiers::MAC_CMD;
+                    raw.events.push(key(crate::gui::Key::A, raw.modifiers, true));
                 }
-                6 => raw.events.push(egui::Event::Text(text.to_string())),
-                9 => raw.events.push(key(egui::Key::Enter, Default::default(), true)),
-                10 => raw.events.push(key(egui::Key::Enter, Default::default(), false)),
+                6 => raw.events.push(crate::gui::Event::Text(text.to_string())),
+                9 => raw.events.push(key(crate::gui::Key::Enter, Default::default(), true)),
+                10 => raw.events.push(key(crate::gui::Key::Enter, Default::default(), false)),
                 30 => eprintln!("perftest: {name}: {}", self.perf_state_sampler()),
                 _ => {}
             }
@@ -300,10 +300,10 @@ impl App {
             match f {
                 3 => {
                     if let Some(t) = self.tracks.iter().find(|t| !t.missing) {
-                        raw.dropped_files.push(egui::DroppedFile { path: Some(std::path::PathBuf::from(&t.path)), ..Default::default() });
+                        raw.dropped_files.push(crate::gui::DroppedFile { path: Some(std::path::PathBuf::from(&t.path)), ..Default::default() });
                     }
                 }
-                5 => raw.events.push(egui::Event::PointerMoved(a)),
+                5 => raw.events.push(crate::gui::Event::PointerMoved(a)),
                 30 => eprintln!("perftest: {name}: {}", self.perf_state_sampler()),
                 _ => {}
             }
@@ -339,21 +339,21 @@ impl App {
             // 0.65 s, so that the pattern, which runs in real time, gets somewhere.)
             std::thread::sleep(std::time::Duration::from_millis(16));
             if f == 0 {
-                raw.events.push(egui::Event::PointerMoved(a));
+                raw.events.push(crate::gui::Event::PointerMoved(a));
             }
             if f == 30 {
                 eprintln!("perftest: {name}: {}", self.perf_state_sampler());
             }
             return;
         }
-        let which = if name.starts_with("RIGHT") { egui::PointerButton::Secondary } else { egui::PointerButton::Primary };
-        let modifiers = egui::Modifiers { shift: fxt && name.contains("Shift + ON"), ..Default::default() };
+        let which = if name.starts_with("RIGHT") { crate::gui::PointerButton::Secondary } else { crate::gui::PointerButton::Primary };
+        let modifiers = crate::gui::Modifiers { shift: fxt && name.contains("Shift + ON"), ..Default::default() };
         if modifiers.shift && (3..=12).contains(&f) {
             raw.modifiers = modifiers;
         }
-        let button = |pos: egui::Pos2, pressed: bool| egui::Event::PointerButton { pos, button: which, pressed, modifiers };
+        let button = |pos: crate::gui::Pos2, pressed: bool| crate::gui::Event::PointerButton { pos, button: which, pressed, modifiers };
         match f {
-            0 => raw.events.push(egui::Event::PointerMoved(a)),
+            0 => raw.events.push(crate::gui::Event::PointerMoved(a)),
             3 => {
                 raw.events.push(button(a, true));
                 if name.starts_with("quick") || name.starts_with("DBL") {
@@ -371,7 +371,7 @@ impl App {
             4..=11 => {
                 if a != b {
                     let k = (f - 3) as f32 / 8.0;
-                    raw.events.push(egui::Event::PointerMoved(a + (b - a) * k));
+                    raw.events.push(crate::gui::Event::PointerMoved(a + (b - a) * k));
                 }
             }
             12 => {
@@ -390,7 +390,7 @@ impl App {
 
     /// Exercise the controller dispatcher without creating ports or starting a MIDI service.
     /// Check the rack several frames after each edge so an intervening repaint is observable.
-    fn shot_release_fx(&mut self, frame: u32, raw: &mut egui::RawInput) {
+    fn shot_release_fx(&mut self, frame: u32, raw: &mut crate::gui::RawInput) {
         use crate::keycmd::{self, Ka};
         let send = |app: &mut App, name: &str, down: bool| {
             let (hub, _) = crate::midi::Hub::new(app.player.decks.clone(), crate::db::data_dir().join("MidiMappings"));
@@ -404,10 +404,10 @@ impl App {
             150 => send(self, "FX1ReleaseFXOn", true),
             160 => keycmd::run(self, Ka::FxReleaseOn, 0, true),
             170 => send(self, "FX1ReleaseFXOn", false),
-            179 | 219 | 349 => raw.events.push(egui::Event::PointerMoved(pos)),
-            180 | 200 | 220 | 240 | 350 | 360 => raw.events.push(egui::Event::PointerButton {
-                pos, button: egui::PointerButton::Primary, pressed: matches!(frame, 180 | 220 | 350),
-                modifiers: egui::Modifiers::default(),
+            179 | 219 | 349 => raw.events.push(crate::gui::Event::PointerMoved(pos)),
+            180 | 200 | 220 | 240 | 350 | 360 => raw.events.push(crate::gui::Event::PointerButton {
+                pos, button: crate::gui::PointerButton::Primary, pressed: matches!(frame, 180 | 220 | 350),
+                modifiers: crate::gui::Modifiers::default(),
             }),
             190 => keycmd::run(self, Ka::FxReleaseOn, 0, false),
             210 => keycmd::run(self, Ka::FxReleaseOn, 0, true),

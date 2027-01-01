@@ -115,7 +115,7 @@ pub enum Gesture {
     None,
     /// Selecting: the beat under the press, where it was pressed, and the range selected at
     /// that moment when the press was inside it (it can then be dragged to the palette).
-    Select { anchor: f64, from: egui::Pos2, inside: Option<(f64, f64)>, moved: bool },
+    Select { anchor: f64, from: crate::gui::Pos2, inside: Option<(f64, f64)>, moved: bool },
     /// The selected range being dragged out of the waveform.
     DragSelection,
     /// A palette entry being dragged.
@@ -609,9 +609,9 @@ fn keys(app: &mut App, ctx: &crate::context::Context) {
     ctx.seen(|i| {
         for e in &i.events {
             match e {
-                egui::Event::Copy => out.push(Cmd::Edit(EditCmd::Copy)),
-                egui::Event::Cut => out.push(Cmd::Edit(EditCmd::Cut)),
-                egui::Event::Paste(_) => out.push(Cmd::Edit(EditCmd::Insert)),
+                crate::gui::Event::Copy => out.push(Cmd::Edit(EditCmd::Copy)),
+                crate::gui::Event::Cut => out.push(Cmd::Edit(EditCmd::Cut)),
+                crate::gui::Event::Paste(_) => out.push(Cmd::Edit(EditCmd::Insert)),
                 _ => {}
             }
         }
@@ -975,15 +975,15 @@ pub fn attribute_pass(app: &App, id: i64) -> bool {
 }
 
 /// The Attribute list, under its `cell` of the column names. `hit`: that was clicked.
-pub fn attribute_list(app: &mut App, ui: &mut crate::ui::Ui, hit: bool, cell: egui::Rect) {
-    use egui::vec2;
+pub fn attribute_list(app: &mut App, ui: &mut crate::ui::Ui, hit: bool, cell: crate::gui::Rect) {
+    use crate::gui::vec2;
     if hit {
         app.edit.attr_popup = !app.edit.attr_popup;
         edited_set(app);
     }
     if app.edit.attr_popup {
         let mut close = false;
-        let area = crate::c_layers::Layer::new(egui::Id::new("attr_filter_list"), egui::Order::Foreground, egui::UiKind::GenericArea).at(cell.left_bottom() + vec2(0.0, 2.0)).show(ui.ctx(), |ui| {
+        let area = crate::c_layers::Layer::new(crate::gui::Id::new("attr_filter_list"), crate::gui::Order::Foreground, crate::gui::UiKind::GenericArea).at(cell.left_bottom() + vec2(0.0, 2.0)).show(ui.ctx(), |ui| {
             let mut style = (**ui.style()).clone();
             style.visuals.window_fill = crate::theme::hex(0x202020);
             crate::c_dialog::sheet(ui, &style, |ui| {
@@ -1003,7 +1003,7 @@ pub fn attribute_list(app: &mut App, ui: &mut crate::ui::Ui, hit: bool, cell: eg
                 }
             });
         });
-        if ui.seen(|i| i.key_pressed(egui::Key::Escape)) || !hit && ui.seen(|i| i.pointer.any_pressed()) && !area.area.contains(ui.seen(|i| i.pointer.interact_pos().unwrap_or_default())) {
+        if ui.seen(|i| i.key_pressed(crate::gui::Key::Escape)) || !hit && ui.seen(|i| i.pointer.any_pressed()) && !area.area.contains(ui.seen(|i| i.pointer.interact_pos().unwrap_or_default())) {
             close = true;
         }
         if close {

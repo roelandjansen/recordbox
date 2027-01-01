@@ -114,7 +114,7 @@ fn database(app: &mut App, ui: &mut Ui, mode: Mode) {
         }
     }
     let (mut add, mut del) = (false, false);
-    let sel_id = egui::Id::new("prefs_relocate_sel");
+    let sel_id = crate::gui::Id::new("prefs_relocate_sel");
     let mut sel: usize = ui.ctx().kept(|d| d.get(sel_id)).unwrap_or(0);
     item(ui, "DetailAutoRelocate", 202.0, |it| {
         it.title("Auto Relocate Search Folders");
@@ -211,10 +211,10 @@ fn browse(app: &mut App, ui: &mut Ui, mode: Mode) {
         for i in 0..8usize {
             let (x, y) = (52.0 + 280.0 * (i / 4) as f32, 56.0 + 34.0 * (i % 4) as f32);
             let o = it.painter().1;
-            it.ui.painter().fill(egui::Rect::from_min_size(egui::pos2(o.x + x, o.y + y + 3.0), egui::vec2(16.0, 16.0)), 0.0, label_color(i as u8 + 1));
-            let r = egui::Rect::from_min_size(egui::pos2(o.x + x + 26.0, o.y + y), egui::vec2(200.0, 22.0));
+            it.ui.painter().fill(crate::gui::Rect::from_min_size(crate::gui::pos2(o.x + x, o.y + y + 3.0), crate::gui::vec2(16.0, 16.0)), 0.0, label_color(i as u8 + 1));
+            let r = crate::gui::Rect::from_min_size(crate::gui::pos2(o.x + x + 26.0, o.y + y), crate::gui::vec2(200.0, 22.0));
             it.ui.painter().fill(r, 3.0, crate::theme::gy(0x000000));
-            let resp = it.ui.put(r.shrink2(egui::vec2(4.0, 1.0)), TextField::new(&mut app.prefs.color_names[i]).frame(false).font(crate::ui_kit::pref(16.0)).text_color(WHITE.c()).hint_text(crate::model::COLOR_NAMES[i + 1]));
+            let resp = it.ui.put(r.shrink2(crate::gui::vec2(4.0, 1.0)), TextField::new(&mut app.prefs.color_names[i]).frame(false).font(crate::ui_kit::pref(16.0)).text_color(WHITE.c()).hint_text(crate::model::COLOR_NAMES[i + 1]));
             dirty |= resp.changed();
         }
     });
@@ -287,12 +287,12 @@ fn others(app: &mut App, ui: &mut Ui, mode: Mode) {
             it.title("Computer Name");
             it.sub(52.0, 56.0, "Export Name");
             let o = it.painter().1;
-            let r = egui::Rect::from_min_size(egui::pos2(o.x + 88.0, o.y + 90.0), egui::vec2(520.0, 22.0));
+            let r = crate::gui::Rect::from_min_size(crate::gui::pos2(o.x + 88.0, o.y + 90.0), crate::gui::vec2(520.0, 22.0));
             it.ui.painter().fill(r, 3.0, crate::theme::gy(0x000000));
             let host = crate::desktop::computer_name();
-            let hint_id = egui::Id::new("prefs_host");
+            let hint_id = crate::gui::Id::new("prefs_host");
             let host = it.ui.ctx().kept(|d| d.get_or(hint_id, || host.unwrap_or_else(|| "This computer".into())).clone());
-            it.ui.put(r.shrink2(egui::vec2(4.0, 1.0)), TextField::new(&mut app.prefs.rb.export_name).frame(false).font(crate::ui_kit::pref_bold(16.0)).text_color(WHITE.c()).hint_text(host)).tip(format!("The name this computer has for players and devices. {STORED}"));
+            it.ui.put(r.shrink2(crate::gui::vec2(4.0, 1.0)), TextField::new(&mut app.prefs.rb.export_name).frame(false).font(crate::ui_kit::pref_bold(16.0)).text_color(WHITE.c()).hint_text(host)).tip(format!("The name this computer has for players and devices. {STORED}"));
         });
         item(ui, "DetailQuantizeBeat", 98.0, |it| {
             it.title("QUANTIZE BEAT VALUE");
@@ -488,7 +488,7 @@ pub fn dj_general_more(app: &mut App, ui: &mut Ui) {
             p.jog_custom_image = custom;
         }
         let o = it.painter().1;
-        crate::c_prefs::jog(it.ui.painter(), o + egui::vec2(88.0, 142.0));
+        crate::c_prefs::jog(it.ui.painter(), o + crate::gui::vec2(88.0, 142.0));
         it.en = false;
         it.text(245.0, 163.0, 325.0, 20.0, "Import image file", 15.0, Just::Left);
         it.text(245.0, 201.0, 325.0, 20.0, "Delete image", 15.0, Just::Left);

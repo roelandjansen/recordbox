@@ -119,8 +119,8 @@ pub fn long_press_menu(app: &mut App, ui: &crate::ui::Ui, resp: &crate::response
 }
 
 /// Before a frame: input that features ask for (the long press's right-click).
-pub fn raw_input(app: &mut App, raw: &mut egui::RawInput) {
-    use egui::{Event, PointerButton};
+pub fn raw_input(app: &mut App, raw: &mut crate::gui::RawInput) {
+    use crate::gui::{Event, PointerButton};
     if let Some(pos) = app.wiring.long_press.take() {
         let m = raw.modifiers;
         raw.events.push(Event::PointerButton { pos, button: PointerButton::Primary, pressed: false, modifiers: m });

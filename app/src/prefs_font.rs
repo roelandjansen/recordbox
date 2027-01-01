@@ -15,7 +15,7 @@
 //! Arial, or a free font of the same widths (Liberation Sans, Arimo), is used where installed.
 //! Without it the bundled Inter stands in, at the size that gives the same height.
 
-use egui::{pos2, Color32, FontId, Rect};
+use crate::gui::{pos2, Color32, FontId, Rect};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 static ARIAL: AtomicBool = AtomicBool::new(false);
@@ -32,12 +32,12 @@ pub(crate) fn em_per_h() -> f32 {
 
 /// The regular face at JUCE font height `h`.
 pub fn pref(h: f32) -> FontId {
-    FontId::new(h * em_per_h(), egui::FontFamily::Name("pref".into()))
+    FontId::new(h * em_per_h(), crate::gui::FontFamily::Name("pref".into()))
 }
 
 /// The bold face at JUCE font height `h`.
 pub fn pref_bold(h: f32) -> FontId {
-    FontId::new(h * em_per_h(), egui::FontFamily::Name("pref-bold".into()))
+    FontId::new(h * em_per_h(), crate::gui::FontFamily::Name("pref-bold".into()))
 }
 
 /// Where JUCE puts text in its box (`juce::Justification`: 9, 33, 36, 34, 10).
@@ -51,7 +51,7 @@ pub enum Just {
 }
 
 /// The width `s` takes at JUCE height `h`, and `h` for each of its lines.
-pub fn size(ui: &crate::ui::Ui, s: &str, h: f32, bold: bool) -> egui::Vec2 {
+pub fn size(ui: &crate::ui::Ui, s: &str, h: f32, bold: bool) -> crate::gui::Vec2 {
     crate::c_text::size(ui.ctx(), s, h, bold)
 }
 

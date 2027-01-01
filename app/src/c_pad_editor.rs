@@ -10,7 +10,7 @@ use crate::c_menu::Items;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::pads::*;
 use crate::theme::hex;
-use egui::{self, vec2, AboveOrBelow, Id, Rect, Sense, Vec2};
+use crate::gui::{vec2, AboveOrBelow, Id, Rect, Sense, Vec2};
 use crate::response::Response;
 use crate::ui::Ui;
 

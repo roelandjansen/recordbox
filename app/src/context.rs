@@ -4,7 +4,7 @@
 //! In the tests each has one of egui with it, in which the drawings of before are made.
 
 use crate::keep::Kept;
-use egui::{Key, Modifiers, RawInput, ViewportId};
+use crate::gui::{Key, Modifiers, RawInput, ViewportId};
 use parking_lot::Mutex;
 use std::collections::HashMap;
 use std::sync::Arc;

@@ -223,13 +223,13 @@ pub fn windows(app: &mut App, ctx: &Context) {
     let source_cues: Vec<Cue> = source.as_ref().map(|t| app.db.cues(t.id).unwrap_or_default().into_iter().filter(|c| c.kind == CueKind::Hot).collect()).unwrap_or_default();
     let mut open = true;
     let mut changed = false;
-    Dialog::new("Hot Cue Bank List").id(egui::Id::new("hot_cue_bank")).open(&mut open).width(520.0).sizes([96.0, 32.0]).show(ctx, |ui| {
+    Dialog::new("Hot Cue Bank List").id(crate::gui::Id::new("hot_cue_bank")).open(&mut open).width(520.0).sizes([96.0, 32.0]).show(ctx, |ui| {
         kit::apply_style(ui);
         match app.device_ui.banks.rename.clone() {
             Some((rid, mut text)) if rid == id => {
                 ui.horizontal(|ui| {
                     let r = ui.add(TextField::new(&mut text).desired_width(300.0));
-                    let done = ui.push("OK").clicked() || (r.lost_keys() && ui.seen(|i| i.key_pressed(egui::Key::Enter)));
+                    let done = ui.push("OK").clicked() || (r.lost_keys() && ui.seen(|i| i.key_pressed(crate::gui::Key::Enter)));
                     if done {
                         if banks.rename(id, &text) {
                             changed = true;
@@ -257,7 +257,7 @@ pub fn windows(app: &mut App, ctx: &Context) {
             None => ui.put_text(Label::new("Select or load a track to put its hot cues into the slots.").size(11.0).color(DIM)),
         };
         ui.line();
-        Grid::new("bank_slots", 4, egui::vec2(10.0, 6.0)).striped().show(ui, |g| {
+        Grid::new("bank_slots", 4, crate::gui::vec2(10.0, 6.0)).striped().show(ui, |g| {
             for i in 0..SLOTS {
                 g.text(Label::new(slot_letter(i).to_string()).strong());
                 match &bank.slots[i] {

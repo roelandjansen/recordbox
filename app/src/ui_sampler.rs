@@ -6,7 +6,7 @@
 use crate::app::*;
 use crate::sampler::{self, Clip, MODE_GATE, MODE_LOOP, PADS};
 use crate::sequencer::{Pattern, PATTERNS};
-use egui::Rect;
+use crate::gui::Rect;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 

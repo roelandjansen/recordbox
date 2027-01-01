@@ -7,7 +7,7 @@ use crate::c_panel::{show_in, Pictures, RawPanel};
 use crate::model::CueKind;
 use crate::theme::hotcue_color;
 use crate::ui_perf_layouts as lay;
-use egui::{pos2, Color32, Rect};
+use crate::gui::{pos2, Color32, Rect};
 use crate::ui::Ui;
 
 #[cfg(test)]

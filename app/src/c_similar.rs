@@ -3,7 +3,7 @@
 
 use crate::c_controls::Area;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
-use egui::{Color32, Rect, TextureId};
+use crate::gui::{Color32, Rect, TextureId};
 use crate::ui::Ui;
 
 #[cfg(test)]

@@ -18,7 +18,7 @@
 
 use crate::wake::Again as _;
 use crate::input::Seen as _;
-use egui::{Color32, Id, Rgba};
+use crate::gui::{Color32, Id, Rgba};
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU8, Ordering::Relaxed};
 
@@ -140,7 +140,7 @@ struct Anim {
 }
 
 struct Store {
-    map: egui::IdMap<Anim>,
+    map: crate::gui::IdMap<Anim>,
     now: f64,
     prev: f64,
     dt: f32,
@@ -155,7 +155,7 @@ struct Store {
 }
 
 thread_local! {
-    static STORE: RefCell<Store> = RefCell::new(Store { map: egui::IdMap::default(), now: 0.0, prev: 0.0, dt: 1.0 / 60.0, lead: 1.0 / 60.0, frame: 0, active: 0, last_poll: -10.0, disp: 0.0, disp_step: 0.0, period: 1.0 / 120.0 });
+    static STORE: RefCell<Store> = RefCell::new(Store { map: crate::gui::IdMap::default(), now: 0.0, prev: 0.0, dt: 1.0 / 60.0, lead: 1.0 / 60.0, frame: 0, active: 0, last_poll: -10.0, disp: 0.0, disp_step: 0.0, period: 1.0 / 120.0 });
 }
 
 /// Start of a frame (main.rs, before anything is drawn). `shot`: the frame number of a

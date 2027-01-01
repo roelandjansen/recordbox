@@ -15,7 +15,7 @@ use crate::app::*;
 use crate::c_text::Texts;
 use crate::model::*;
 use crate::theme::*;
-use egui::{pos2, vec2, Color32, Rect, Sense};
+use crate::gui::{pos2, vec2, Color32, Rect, Sense};
 use crate::response::Response;
 use crate::ui::Ui;
 #[cfg(test)]

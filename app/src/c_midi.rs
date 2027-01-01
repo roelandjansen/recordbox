@@ -3,7 +3,7 @@
 use crate::output::Output as _;
 use crate::c_controls::{area, Area};
 use crate::c_panel::{rect, show_in, Controls, Pictures, RawPanel};
-use egui::{Id, Rect};
+use crate::gui::{Id, Rect};
 use crate::ui::Ui;
 
 pub const COLUMNS: usize = 6;
@@ -185,7 +185,7 @@ pub fn heads(ui: &Ui, id: Id, r: Rect, widths: &[f32; COLUMNS], sorted: Option<(
     let raw = RawHeads { widths: *widths, sorted: sorted.map_or(0, |s| s.0 as u32 + 1), up: sorted.is_some_and(|s| s.1), live };
     let (done, controls) = show_in(ui, id, r, &Pictures::default(), |p, r| unsafe { midi_heads_show(p, r, &raw) });
     if (0..COLUMNS as u32).filter_map(|n| controls.get(100 + n)).any(|r| r.hovered() || r.dragged()) {
-        ui.ctx().cursor(egui::CursorIcon::ResizeHorizontal);
+        ui.ctx().cursor(crate::gui::CursorIcon::ResizeHorizontal);
     }
     match done.what {
         1 => Some(Head::Sort(done.column as usize)),
@@ -244,15 +244,15 @@ pub struct Item<'a> {
 /// The items of a list, at least so wide. Returns the one that was clicked, and where they are.
 pub fn items(ui: &mut Ui, width: f32, items: &[Item]) -> (Option<usize>, Rect) {
     let raw: Vec<_> = items.iter().map(|i| RawItem { name: Text::new(i.name), opens: i.opens, inside: i.inside, off: i.off }).collect();
-    let size = egui::vec2(ui.available_width().max(width), ROW_HEIGHT * raw.len() as f32);
-    let (r, _) = crate::c_react::space(ui, size, egui::Sense::hover());
+    let size = crate::gui::vec2(ui.available_width().max(width), ROW_HEIGHT * raw.len() as f32);
+    let (r, _) = crate::c_react::space(ui, size, crate::gui::Sense::hover());
     let clicked = show_in(ui, ui.id().with("midi_items"), r, &Pictures::default(), |p, r| unsafe { midi_items_show(p, r, raw.as_ptr(), raw.len() as u32) }).0;
     ((clicked as usize).checked_sub(1), r)
 }
 
 /// Where one of them is.
-pub fn item_at(r: Rect, n: usize) -> egui::Pos2 {
-    egui::pos2(r.center().x, r.min.y + ROW_HEIGHT * (n as f32 + 0.5))
+pub fn item_at(r: Rect, n: usize) -> crate::gui::Pos2 {
+    crate::gui::pos2(r.center().x, r.min.y + ROW_HEIGHT * (n as f32 + 0.5))
 }
 
 #[cfg(test)]

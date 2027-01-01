@@ -22,7 +22,7 @@ use crate::c_track_row;
 use crate::c_text::Texts;
 use crate::model::*;
 use crate::theme::*;
-use egui::{pos2, vec2, Align2, FontId, Rect, Sense};
+use crate::gui::{pos2, vec2, Align2, FontId, Rect, Sense};
 use crate::ui::Ui;
 use std::collections::HashMap;
 
@@ -36,7 +36,7 @@ pub fn dropdown(ui: &mut Ui, resp: &crate::response::Response, id: &str, add: im
     if resp.clicked() {
         crate::c_list::toggle(ui.ctx(), pid);
     }
-    crate::c_list::show(ui, pid, resp, egui::AboveOrBelow::Below, crate::c_list::Closes::Elsewhere, |ui| {
+    crate::c_list::show(ui, pid, resp, crate::gui::AboveOrBelow::Below, crate::c_list::Closes::Elsewhere, |ui| {
         ui.set_min_width(160.0);
         add(ui);
     });
@@ -51,7 +51,7 @@ pub fn artwork_texture(app: &mut App, path: &str) -> Option<crate::pictures::Pic
     }
     let tex = image::open(path).ok().map(|img| {
         let small = img.thumbnail(96, 96).to_rgba8();
-        let ci = egui::ColorImage::from_rgba_unmultiplied([small.width() as usize, small.height() as usize], &small);
+        let ci = crate::gui::ColorImage::from_rgba_unmultiplied([small.width() as usize, small.height() as usize], &small);
         crate::pictures::Picture::new(&app.ctx, ci, true)
     });
     app.textures.insert(path.to_string(), tex.clone());
@@ -166,7 +166,7 @@ pub fn browser(app: &mut App, ui: &mut Ui) {
     p.fill(Rect::from_min_max(pos2(full.min.x, full.min.y + 21.0), pos2(full.min.x + tw + 5.0, full.min.y + 22.0)), 0.0, BG);
 
     {
-        let mut sui = ui.new_child(egui::UiBuilder::new().max_rect(strip));
+        let mut sui = ui.new_child(crate::gui::UiBuilder::new().max_rect(strip));
         sui.set_clip_rect(strip.intersect(ui.clip_rect()));
         crate::c_tiles::sources(app, &sui, strip);
     }
@@ -179,7 +179,7 @@ pub fn browser(app: &mut App, ui: &mut Ui) {
     } else {
         Rect::from_min_max(pos2(full.min.x + 37.0, full.min.y + 22.0), pos2(tree.max.x - 12.0, full.max.y - 4.0))
     };
-    let mut tui = ui.new_child(egui::UiBuilder::new().max_rect(tree_inner));
+    let mut tui = ui.new_child(crate::gui::UiBuilder::new().max_rect(tree_inner));
     tui.set_clip_rect(Rect::from_min_max(tree_inner.min, pos2(tree.max.x, tree_inner.max.y)).intersect(ui.clip_rect()));
     tui.spacing_mut().item_spacing.y = 0.0;
     tree_pane(app, &mut tui, &mut drop_targets);
@@ -188,7 +188,7 @@ pub fn browser(app: &mut App, ui: &mut Ui) {
         let dr = Rect::from_min_max(pos2(tree.max.x, full.min.y), pos2(tree.max.x + 5.0, full.max.y));
         let d = crate::c_react::at(ui, dr, ui.id().with("tree_divider"), Sense::drag() - Sense::FOCUSABLE);
         if d.hovered() || d.dragged() {
-            ui.ctx().cursor(egui::CursorIcon::ResizeHorizontal);
+            ui.ctx().cursor(crate::gui::CursorIcon::ResizeHorizontal);
         }
         if d.dragged() {
             app.prefs.bx.tree_w = (tw + d.drag_delta().x).clamp(170.0, (full.width() - 420.0).max(170.0));
@@ -228,7 +228,7 @@ pub fn browser(app: &mut App, ui: &mut Ui) {
         }
     }
     let list = crate::ui_automix::pane(app, ui, list);
-    let mut lui = ui.new_child(egui::UiBuilder::new().max_rect(list));
+    let mut lui = ui.new_child(crate::gui::UiBuilder::new().max_rect(list));
     lui.set_clip_rect(list.intersect(ui.clip_rect()));
     list_for_view(app, &mut lui);
     match rp {
@@ -247,7 +247,7 @@ pub fn browser(app: &mut App, ui: &mut Ui) {
         let ptr = ui.mouse();
         if let Some(pp) = ptr {
             let label = if ids.len() == 1 { app.track(ids[0]).map(|t| t.display_title()).unwrap_or_default() } else { format!("{} tracks", ids.len()) };
-            let lp = crate::painter::Painter::on(ui.ctx(), egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("dragl")));
+            let lp = crate::painter::Painter::on(ui.ctx(), crate::gui::LayerId::new(crate::gui::Order::Tooltip, crate::gui::Id::new("dragl")));
             if !crate::ui_feel::drag_label(ui, pp, &label) {
                 let rr = Rect::from_min_size(pp + vec2(12.0, 6.0), vec2(8.0 + label.len() as f32 * 6.5, 18.0));
                 // (A selected row keeps rekordbox's fixed blue and white text in Light: `ListViewer::findTextColour`.)
@@ -256,7 +256,7 @@ pub fn browser(app: &mut App, ui: &mut Ui) {
                 lp.write(rr.left_center() + vec2(4.0, 0.0), Align2::LEFT_CENTER, label, rb(11.0), WHITE.c());
             }
             for (r, _id) in &drop_targets {
-                if crate::ui_feel::drop_glow(ui, egui::Id::new(("feel_tgt", r.min.x as i32, r.min.y as i32)), *r, r.contains(pp), 2.0) {
+                if crate::ui_feel::drop_glow(ui, crate::gui::Id::new(("feel_tgt", r.min.x as i32, r.min.y as i32)), *r, r.contains(pp), 2.0) {
                     lp.edge(*r, 2.0, 1.5, BLUE);
                 }
             }
@@ -319,7 +319,7 @@ pub(crate) fn tree_pane(app: &mut App, ui: &mut Ui, drop: &mut Vec<(Rect, i64)>)
                 }
                 all.right_menu(|ui| crate::ui_library_ext::collection_menu(app, ui));
                 for (fi, f) in ["Date Added", "Genre", "Artist", "Album"].iter().enumerate() {
-                    let key = egui::Id::new(("cat_open", fi));
+                    let key = crate::gui::Id::new(("cat_open", fi));
                     let open = ui.ctx().kept(|d| d.get::<bool>(key)).unwrap_or(false);
                     let r = collection_row(ui, f, Some(open), 0.0, None, false, 18.0);
                     if r.clicked() {
@@ -371,7 +371,7 @@ pub(crate) fn tree_pane(app: &mut App, ui: &mut Ui, drop: &mut Vec<(Rect, i64)>)
             if sresp.clicked() {
                 app.ext.tree_search_open = !app.ext.tree_search_open;
                 if app.ext.tree_search_open {
-                    ui.ctx().kept(|d| d.set(egui::Id::new("tree_search_focus"), true));
+                    ui.ctx().kept(|d| d.set(crate::gui::Id::new("tree_search_focus"), true));
                 } else {
                     app.ext.tree_search.clear();
                 }
@@ -450,7 +450,7 @@ pub(crate) fn tree_pane(app: &mut App, ui: &mut Ui, drop: &mut Vec<(Rect, i64)>)
 }
 
 fn node_rows(app: &mut App, ui: &mut Ui, parent: i64, depth: usize, drop: &mut Vec<(Rect, i64)>) {
-    if depth == 1 && app.node_drag.is_some() && ui.seen(|i| i.key_pressed(egui::Key::Escape)) {
+    if depth == 1 && app.node_drag.is_some() && ui.seen(|i| i.key_pressed(crate::gui::Key::Escape)) {
         app.node_drag = None;
     }
     let show_cue_pl = app.prefs.tree_item("CUE Analysis Playlist");
@@ -746,7 +746,7 @@ fn explorer_tree(app: &mut App, ui: &mut Ui) {
 }
 
 fn explorer_node(app: &mut App, ui: &mut Ui, name: &str, path: &std::path::Path, depth: usize) {
-    let key = egui::Id::new(("exp_open", path.to_string_lossy().to_string()));
+    let key = crate::gui::Id::new(("exp_open", path.to_string_lossy().to_string()));
     let open = ui.ctx().kept(|d| d.get::<bool>(key)).unwrap_or(false);
     let ps = path.to_string_lossy().to_string();
     let sel = app.view == View::Explorer(ps.clone());
@@ -757,7 +757,7 @@ fn explorer_node(app: &mut App, ui: &mut Ui, name: &str, path: &std::path::Path,
     }
     if open && depth < 14 {
         // Subfolder listings are cached for five seconds instead of read every frame.
-        let ck = egui::Id::new(("exp_dirs", path.to_string_lossy().to_string()));
+        let ck = crate::gui::Id::new(("exp_dirs", path.to_string_lossy().to_string()));
         let now = ui.seen(|i| i.time);
         let cached: Option<(f64, Vec<std::path::PathBuf>)> = ui.ctx().kept(|d| d.get(ck));
         let dirs_ = match cached {
@@ -785,7 +785,7 @@ fn explorer_node(app: &mut App, ui: &mut Ui, name: &str, path: &std::path::Path,
 fn explorer_list(app: &mut App, ui: &mut Ui, dir: &str) {
     let r = ui.max_rect();
     // The folder listing is cached for two seconds rather than read on every frame.
-    let cache_key = egui::Id::new(("explorer_files", dir.to_string()));
+    let cache_key = crate::gui::Id::new(("explorer_files", dir.to_string()));
     let cached: Option<(f64, Vec<(std::path::PathBuf, u64)>)> = ui.ctx().kept(|d| d.get(cache_key));
     let now = ui.seen(|i| i.time);
     let files_sz: Vec<(std::path::PathBuf, u64)> = match cached {
@@ -810,7 +810,7 @@ fn explorer_list(app: &mut App, ui: &mut Ui, dir: &str) {
         let pl = app.is_manual_playlist();
         app.import_paths(files.clone(), pl);
     }
-    let sel_key = egui::Id::new("explorer_sel");
+    let sel_key = crate::gui::Id::new("explorer_sel");
     let chosen: Option<String> = ui.ctx().kept(|d| d.get(sel_key));
     let row = |_: &App, i: usize| {
         let (f, size) = &files_sz[i];
@@ -827,7 +827,7 @@ fn explorer_list(app: &mut App, ui: &mut Ui, dir: &str) {
             ],
         }
     };
-    let all = c_table::Rows { id: egui::Id::new(("explorer_rows", dir)), columns: &columns, count: files.len(), sign_column: Some(3), drag: false };
+    let all = c_table::Rows { id: crate::gui::Id::new(("explorer_rows", dir)), columns: &columns, count: files.len(), sign_column: Some(3), drag: false };
     c_table::rows(app, ui, place, &all, row, |app, ui, range, controls| {
         for i in range {
             let Some(resp) = controls.get(i as u32 + 1) else { continue };
@@ -895,7 +895,7 @@ fn device_list(app: &mut App, ui: &mut Ui, root: &str, node: Option<u32>, histor
     };
     if dev.lib.is_none() {
         c_table::head_with(ui, r, &title, &space, 0.0, &[], None);
-        let mut body = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_max(pos2(r.min.x, r.min.y + 27.0), r.max)));
+        let mut body = ui.new_child(crate::gui::UiBuilder::new().max_rect(Rect::from_min_max(pos2(r.min.x, r.min.y + 27.0), r.max)));
         body.add_space(30.0);
         body.vertical_centered(|ui| {
             ui.put_text(Label::new("This device has no DJ library yet.").color(DIM));
@@ -933,7 +933,7 @@ fn device_list(app: &mut App, ui: &mut Ui, root: &str, node: Option<u32>, histor
             ..Default::default()
         }
     };
-    let all = c_table::Rows { id: egui::Id::new(("device_rows", root, node, history)), columns: &columns, count: tracks.len(), sign_column: None, drag: false };
+    let all = c_table::Rows { id: crate::gui::Id::new(("device_rows", root, node, history)), columns: &columns, count: tracks.len(), sign_column: None, drag: false };
     c_table::rows(app, ui, place, &all, row, |app, ui, range, controls| {
         for i in range {
             let Some(row) = controls.get(i as u32 + 1) else { continue };
@@ -1003,7 +1003,7 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
     if app.filter_open {
         let fr = Rect::from_min_size(pos2(r.min.x, top), vec2(r.width(), 28.0));
         ui.painter().fill(fr, 0.0, BG1);
-        let mut fui = ui.new_child(egui::UiBuilder::new().max_rect(fr.shrink2(vec2(10.0, 3.0))).layout(egui::Layout::left_to_right(egui::Align::Center)));
+        let mut fui = ui.new_child(crate::gui::UiBuilder::new().max_rect(fr.shrink2(vec2(10.0, 3.0))).layout(crate::gui::Layout::left_to_right(crate::gui::Align::Center)));
         crate::ui_library_ext::filter_bar(app, &mut fui);
         top = fr.max.y;
     }
@@ -1016,7 +1016,7 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
     // (black track, 6.5 pt #323232 thumb) and a solid horizontal bar along the bottom.
     let vbar_x = r.max.x - 12.0;
     let area = Rect::from_min_max(pos2(r.min.x, top + 4.0), pos2(vbar_x, r.max.y));
-    let mut aui = ui.new_child(egui::UiBuilder::new().max_rect(area));
+    let mut aui = ui.new_child(crate::gui::UiBuilder::new().max_rect(area));
     aui.spacing_mut().item_spacing = vec2(0.0, 0.0);
     aui.spacing_mut().scroll = crate::style::ScrollStyle {
         floating: false,
@@ -1090,7 +1090,7 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
                 // (A selected row keeps rekordbox's fixed blue and white text in Light: `ListViewer::findTextColour`.)
                 let _sel_dark = crate::theme::dark_scope(sel);
                 let loaded = app.deck.track == Some(id);
-                let bg = crate::ui_feel::row_bg(ui, egui::Id::new(("feel_row", id)), rr, sel, crate::ui_feel::outside(if i % 2 == 0 { BG1 } else { BG2 }), ROW_SEL.c());
+                let bg = crate::ui_feel::row_bg(ui, crate::gui::Id::new(("feel_row", id)), rr, sel, crate::ui_feel::outside(if i % 2 == 0 { BG1 } else { BG2 }), ROW_SEL.c());
                 let previewing = app.preview_status().map(|s| s.0) == Some(id);
                 c_track_row::show(app, ui, rr, &t, i, &c_track_row::Look { columns: &columns, ground: bg, edge: loaded && !sel, lines: true, button: true });
                 if app.anchor == Some(i) {
@@ -1253,12 +1253,12 @@ pub(crate) fn track_list(app: &mut App, ui: &mut Ui) {
     // playlists.
     if !app.ext.typing(ui.ctx()) && app.ext.sub_focus == app.ext.in_sub {
         // Select All (Edit menu / Ctrl+A) selects every track of the list shown.
-        if ui.seen_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::A)) {
+        if ui.seen_mut(|i| i.consume_key(crate::gui::Modifiers::COMMAND, crate::gui::Key::A)) {
             app.select_all();
         }
         let (esc, del, copy, cut, paste) = ui.seen(|i| {
-            let ev = |f: &dyn Fn(&egui::Event) -> bool| i.events.iter().any(|e| f(e));
-            (i.key_pressed(egui::Key::Escape), [egui::Key::Delete, egui::Key::Backspace].iter().any(|k| i.pressed_with(*k).is_some_and(|m| m.is_none())), ev(&|e| matches!(e, egui::Event::Copy)), ev(&|e| matches!(e, egui::Event::Cut)), ev(&|e| matches!(e, egui::Event::Paste(_))))
+            let ev = |f: &dyn Fn(&crate::gui::Event) -> bool| i.events.iter().any(|e| f(e));
+            (i.key_pressed(crate::gui::Key::Escape), [crate::gui::Key::Delete, crate::gui::Key::Backspace].iter().any(|k| i.pressed_with(*k).is_some_and(|m| m.is_none())), ev(&|e| matches!(e, crate::gui::Event::Copy)), ev(&|e| matches!(e, crate::gui::Event::Cut)), ev(&|e| matches!(e, crate::gui::Event::Paste(_))))
         });
         if esc {
             app.preview_stop();

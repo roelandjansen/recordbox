@@ -28,7 +28,7 @@ use crate::c_menu::Items;
 use crate::app::*;
 use crate::fx::{Kind, PadSet, SlotParams};
 use crate::theme::*;
-use egui::{Rect};
+use crate::gui::{Rect};
 use crate::ui::Ui;
 use serde::{Deserialize, Serialize};
 
@@ -62,7 +62,7 @@ pub fn color_key(fx: u8) -> String {
 /// A pad's colour: the one chosen in Preferences (PAD FX color, 1..9: Pink, Red, Orange,
 /// Yellow, Green, Aqua, Blue, Purple, Teal, the page's dot colours), else rekordbox's default
 /// controller colour code for the effect.
-pub fn pad_fx_color(chosen: &std::collections::BTreeMap<String, u8>, fx: u8) -> egui::Color32 {
+pub fn pad_fx_color(chosen: &std::collections::BTreeMap<String, u8>, fx: u8) -> crate::gui::Color32 {
     const DOTS: [u32; 9] = [0xFF5AA5, 0xF03C3C, 0xFF8C19, 0xF8E330, 0x24E01F, 0x00DFFE, 0x56B2FB, 0xB133FF, 0x28A092];
     match chosen.get(&color_key(fx)) {
         Some(&c) => hex(DOTS[(c.clamp(1, 9) - 1) as usize]),

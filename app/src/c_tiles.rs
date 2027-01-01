@@ -3,7 +3,7 @@
 use crate::app::{App, SideMode, View};
 use crate::c_controls::Area;
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
-use egui::{Rect};
+use crate::gui::{Rect};
 use crate::ui::Ui;
 
 #[repr(C)]

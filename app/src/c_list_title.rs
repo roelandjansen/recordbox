@@ -13,7 +13,7 @@ use crate::theme::{rb, OFF};
 use crate::traffic::target_label;
 use crate::ui_browser::{dropdown, view_title};
 use crate::ui_browser_ext::{path_menu, set_right_panel};
-use egui::{self, pos2, Rect};
+use crate::gui::{pos2, Rect};
 use crate::ui::Ui;
 
 #[cfg(test)]
@@ -197,12 +197,12 @@ pub fn show(app: &mut App, ui: &mut Ui, r: Rect) -> Rect {
     }
     let hint = if app.prefs.search_scope == 0 { "Search within this track list".to_string() } else { format!("Search {}", SEARCH_SCOPES[app.prefs.search_scope as usize % 8]) };
     let mut s = app.search.clone();
-    let te = ui.put(t.field(r), TextField::new(&mut s).frame(false).margin(egui::Margin::ZERO).hint_text(hint).hint_look(OFF.c(), Some(12.0)).vertical_align(egui::Align::Center).font(rb(12.0)));
+    let te = ui.put(t.field(r), TextField::new(&mut s).frame(false).margin(crate::gui::Margin::ZERO).hint_text(hint).hint_look(OFF.c(), Some(12.0)).vertical_align(crate::gui::Align::Center).font(rb(12.0)));
     if te.changed() {
         app.search = s;
         app.list_dirty = true;
     }
-    if app.ext.sub_focus == sub && (ui.seen(|i| i.pressed_with(egui::Key::F)).is_some_and(|m| m.command) || ui.ctx().kept(|d| d.take::<bool>(egui::Id::new("kc_search_focus"))).unwrap_or(false)) {
+    if app.ext.sub_focus == sub && (ui.seen(|i| i.pressed_with(crate::gui::Key::F)).is_some_and(|m| m.command) || ui.ctx().kept(|d| d.take::<bool>(crate::gui::Id::new("kc_search_focus"))).unwrap_or(false)) {
         te.ask_keys();
     }
     if !sub {

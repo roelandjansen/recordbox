@@ -2,7 +2,7 @@
 
 use crate::c_controls::{area, Area};
 use crate::c_panel::{rect, show_in, Controls, Pictures, RawPanel};
-use egui::{Rect, TextureId};
+use crate::gui::{Rect, TextureId};
 use crate::ui::Ui;
 
 /// struct fx_text.

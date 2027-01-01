@@ -14,7 +14,7 @@ pub(crate) mod release;
 
 use crate::app::*;
 use crate::fx::{self, Kind, UnitParams};
-use egui::{pos2, vec2, Rect};
+use crate::gui::{pos2, vec2, Rect};
 use crate::ui::Ui;
 use serde::{Deserialize, Serialize};
 
@@ -538,7 +538,7 @@ pub fn prefs_effect_page(app: &mut App, ui: &mut Ui) {
 /// The scripted run of the FX panel (`PREPDECK_SHOT_VIEW=perffx2` with
 /// `PREPDECK_SHOT_PLAYER=perftest`): single mode, CFX multi mode, MERGE FX and the PAD FX
 /// pads, with real pointer events at the places the controls are drawn (1512 pt wide).
-pub fn selftest_steps(app: &App) -> Vec<(&'static str, egui::Pos2, egui::Pos2)> {
+pub fn selftest_steps(app: &App) -> Vec<(&'static str, crate::gui::Pos2, crate::gui::Pos2)> {
     let k = 1512.0 / 1280.0;
     let bars = crate::menus::BAR_H + 28.0;
     let top = bars + 3.0;
@@ -547,7 +547,7 @@ pub fn selftest_steps(app: &App) -> Vec<(&'static str, egui::Pos2, egui::Pos2)> 
     let my = bars + 1.0 + panel_height((true, true)) + 15.0;
     let mfx = |x: f32| (pos2(x, my), pos2(x, my));
     let p = |x: f32, y: f32| (pos2(x * k, y), pos2(x * k, y));
-    let st = |n: &'static str, (a, b): (egui::Pos2, egui::Pos2)| (n, a, b);
+    let st = |n: &'static str, (a, b): (crate::gui::Pos2, crate::gui::Pos2)| (n, a, b);
     let pad = |i: usize| { let c = app.px.fxx.pad.rects[0][i].center(); (c, c) };
     vec![
         st("FX1 assign deck 1", p(73.0, ya)),
@@ -604,13 +604,13 @@ pub fn selftest_steps(app: &App) -> Vec<(&'static str, egui::Pos2, egui::Pos2)> 
 }
 
 /// A step of the scripted run that is not a pointer event.
-pub fn selftest_call(app: &mut App, name: &str, f: u32, raw: &mut egui::RawInput) {
+pub fn selftest_call(app: &mut App, name: &str, f: u32, raw: &mut crate::gui::RawInput) {
     if name.contains("wait") {
         // (About 0.65 s a step, so the audio, which runs in real time, gets somewhere.)
         std::thread::sleep(std::time::Duration::from_millis(16));
     }
     if f == 0 {
-        raw.events.push(egui::Event::PointerMoved(pos2(700.0, 500.0)));
+        raw.events.push(crate::gui::Event::PointerMoved(pos2(700.0, 500.0)));
     }
     if f == 3 {
         if name.contains("padfx deck 1") {

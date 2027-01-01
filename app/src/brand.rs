@@ -4,7 +4,7 @@
 use crate::keep::Keep as _;
 use crate::c_draw::Draw;
 use crate::pictures::Picture;
-use egui::{Color32, ColorImage, TextureId};
+use crate::gui::{Color32, ColorImage, TextureId};
 use crate::context::Context;
 use crate::ui::Ui;
 use parking_lot::Mutex;
@@ -39,7 +39,7 @@ pub fn logo_texture(ctx: &Context, c: Color32, height: f32) -> Option<TextureId>
     type Drawn = Arc<Mutex<HashMap<([usize; 2], Color32), Picture>>>;
     let scale = ctx.pixels_per_point();
     let size = [height * LOGO_ASPECT, height].map(|v| (v * scale).round().max(1.0) as usize);
-    let drawn: Drawn = ctx.kept(|d| d.get_or::<Drawn>(egui::Id::new("logo"), Default::default).clone());
+    let drawn: Drawn = ctx.kept(|d| d.get_or::<Drawn>(crate::gui::Id::new("logo"), Default::default).clone());
     let mut drawn = drawn.lock();
     if !drawn.contains_key(&(size, c)) {
         drawn.insert((size, c), Picture::new(ctx, draw_logo(size, c)?, true));
@@ -49,7 +49,7 @@ pub fn logo_texture(ctx: &Context, c: Color32, height: f32) -> Option<TextureId>
 
 /// The logo in the flow of a page.
 pub fn logo(ui: &mut Ui, c: Color32, height: f32) {
-    let r = ui.allocate_exact_size(egui::vec2(height * LOGO_ASPECT, height), egui::Sense::hover()).0;
+    let r = ui.allocate_exact_size(crate::gui::vec2(height * LOGO_ASPECT, height), crate::gui::Sense::hover()).0;
     if let Some(t) = logo_texture(ui.ctx(), c, height) {
         ui.painter().picture(t, r, Color32::WHITE);
     }
@@ -57,10 +57,10 @@ pub fn logo(ui: &mut Ui, c: Color32, height: f32) {
 
 /// The app icon as RGBA pixels, for the window icon. `dark`: the variant for the
 /// system's dark appearance.
-pub fn app_icon(dark: bool) -> Option<egui::IconData> {
+pub fn app_icon(dark: bool) -> Option<crate::gui::IconData> {
     let img = image::load_from_memory(if dark { ICON_DARK_PNG } else { ICON_PNG }).ok()?.to_rgba8();
     let (width, height) = (img.width(), img.height());
-    Some(egui::IconData { rgba: img.into_raw(), width, height })
+    Some(crate::gui::IconData { rgba: img.into_raw(), width, height })
 }
 
 #[cfg(test)]

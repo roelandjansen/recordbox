@@ -10,7 +10,7 @@ use crate::c_menu::{Items, RightMenu};
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::model::{Cue, CueKind};
 use crate::theme::{hotcue_color, label_color, BAR_RED, DIM};
-use egui::{pos2, Color32, FontId, Rect, UiBuilder};
+use crate::gui::{pos2, Color32, FontId, Rect, UiBuilder};
 use crate::response::Response;
 use crate::ui::Ui;
 

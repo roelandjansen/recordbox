@@ -9,7 +9,7 @@ use crate::c_tip::Tips;
 use crate::recorder as rec;
 #[cfg(test)]
 use egui::Color32;
-use egui::{Rect};
+use crate::gui::{Rect};
 use crate::ui::Ui;
 
 const SOURCE: u32 = 1;

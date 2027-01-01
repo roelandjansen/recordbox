@@ -24,7 +24,7 @@ use crate::library_ext::*;
 use crate::model::*;
 use crate::theme::*;
 use crate::ui_browser::{list_font, tree_row, TreeIcon};
-use egui::{pos2, vec2, Align2, Color32, FontId, Rect, Sense};
+use crate::gui::{pos2, vec2, Align2, Color32, FontId, Rect, Sense};
 use crate::ui::Ui;
 use std::collections::HashSet;
 
@@ -142,7 +142,7 @@ pub fn inline_editor(app: &mut App, ui: &mut Ui, r: Rect) {
     let Some(mut ed) = app.ext.edit.take() else { return };
     let font = list_font(app);
     ui.painter().fill(r, 0.0, BG);
-    let te = ui.put(r.shrink2(vec2(0.5, 0.0)), TextField::new(&mut ed.text).font(font).margin(egui::Margin::symmetric(4, 0)).vertical_align(egui::Align::Center));
+    let te = ui.put(r.shrink2(vec2(0.5, 0.0)), TextField::new(&mut ed.text).font(font).margin(crate::gui::Margin::symmetric(4, 0)).vertical_align(crate::gui::Align::Center));
     ui.painter().edge(r, 0.0, 1.0, BLUE);
     app.ext.edit_drawn = true;
     if !ed.focused {
@@ -154,7 +154,7 @@ pub fn inline_editor(app: &mut App, ui: &mut Ui, r: Rect) {
         return;
     }
     if te.lost_keys() {
-        if ui.seen(|i| i.key_pressed(egui::Key::Escape)) {
+        if ui.seen(|i| i.key_pressed(crate::gui::Key::Escape)) {
             return;
         }
         app.ext.edit = Some(ed);
@@ -169,7 +169,7 @@ pub fn color_picker(app: &mut App, ctx: &crate::context::Context) {
     let Some((id, pos, opened)) = app.ext.color_pick else { return };
     let now = ctx.seen(|i| i.time);
     let mut chosen: Option<u8> = None;
-    let area = crate::c_layers::Layer::new(egui::Id::new("color_pick"), egui::Order::Foreground, egui::UiKind::GenericArea).at(pos).show(ctx, |ui| {
+    let area = crate::c_layers::Layer::new(crate::gui::Id::new("color_pick"), crate::gui::Order::Foreground, crate::gui::UiKind::GenericArea).at(pos).show(ctx, |ui| {
         let style = ui.style().clone();
         crate::c_dialog::sheet(ui, &style, |ui| {
             ui.spacing_mut().item_spacing = vec2(0.0, 1.0);
@@ -200,7 +200,7 @@ pub fn color_picker(app: &mut App, ctx: &crate::context::Context) {
         return;
     }
     let outside = ctx.seen(|i| i.pointer.any_pressed() && i.pointer.interact_pos().map(|p| !area.area.contains(p)).unwrap_or(false));
-    if (outside && now - opened > 0.15) || ctx.seen(|i| i.key_pressed(egui::Key::Escape)) {
+    if (outside && now - opened > 0.15) || ctx.seen(|i| i.key_pressed(crate::gui::Key::Escape)) {
         app.ext.color_pick = None;
     }
 }
@@ -263,7 +263,7 @@ pub fn filter_bar(app: &mut App, ui: &mut Ui) {
     if kb.clicked() {
         crate::c_list::toggle(ui.ctx(), pid);
     }
-    crate::c_list::show(ui, pid, &kb, egui::AboveOrBelow::Below, crate::c_list::Closes::Elsewhere, |ui| {
+    crate::c_list::show(ui, pid, &kb, crate::gui::AboveOrBelow::Below, crate::c_list::Closes::Elsewhere, |ui| {
         ui.set_min_width(12.0 * 34.0 + 8.0);
         ui.spacing_mut().item_spacing = vec2(2.0, 2.0);
         // Two rows in key-wheel order: minor (A) keys above major (B) keys.
@@ -320,7 +320,7 @@ pub fn filter_bar(app: &mut App, ui: &mut Ui) {
     if tb.clicked() {
         crate::c_list::toggle(ui.ctx(), tpid);
     }
-    crate::c_list::show(ui, tpid, &tb, egui::AboveOrBelow::Below, crate::c_list::Closes::Elsewhere, |ui| {
+    crate::c_list::show(ui, tpid, &tb, crate::gui::AboveOrBelow::Below, crate::c_list::Closes::Elsewhere, |ui| {
         ui.set_min_width(200.0);
         crate::c_area::ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
             let cats: Vec<MyTag> = app.mytags.iter().filter(|t| t.parent == 0).cloned().collect();
@@ -820,11 +820,11 @@ pub fn tree_search_field(app: &mut App, ui: &mut Ui) {
     let fr = Rect::from_min_max(pos2(row.min.x + 2.0, row.min.y + 1.0), pos2(row.max.x - 2.0, row.max.y - 2.0));
     ui.painter().fill(fr, 0.0, BG);
     let mut s = app.ext.tree_search.clone();
-    let te = ui.put(Rect::from_min_max(pos2(fr.min.x + 4.0, fr.min.y), pos2(fr.max.x - 16.0, fr.max.y)), TextField::new(&mut s).frame(false).hint_text("Search").hint_look(DIM.c(), None).vertical_align(egui::Align::Center).font(FontId::proportional(11.5)));
+    let te = ui.put(Rect::from_min_max(pos2(fr.min.x + 4.0, fr.min.y), pos2(fr.max.x - 16.0, fr.max.y)), TextField::new(&mut s).frame(false).hint_text("Search").hint_look(DIM.c(), None).vertical_align(crate::gui::Align::Center).font(FontId::proportional(11.5)));
     if te.changed() {
         app.ext.tree_search = s;
     }
-    let focus_key = egui::Id::new("tree_search_focus");
+    let focus_key = crate::gui::Id::new("tree_search_focus");
     if ui.ctx().kept(|d| d.get::<bool>(focus_key)).unwrap_or(false) {
         te.ask_keys();
         ui.ctx().kept(|d| d.set(focus_key, false));
@@ -924,7 +924,7 @@ pub fn palette_bar(app: &mut App, ui: &mut Ui, r: Rect, drop: &mut Vec<(Rect, i6
             crate::c_list::open(ui.ctx(), pid);
             app.ext.palette_pick = None;
         }
-        crate::c_list::show(ui, pid, resp, egui::AboveOrBelow::Above, crate::c_list::Closes::Elsewhere, |ui| {
+        crate::c_list::show(ui, pid, resp, crate::gui::AboveOrBelow::Above, crate::c_list::Closes::Elsewhere, |ui| {
             ui.set_min_width(180.0);
             crate::c_area::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
                 let pls: Vec<(i64, String)> = app.nodes.iter().filter(|n| n.kind == NodeKind::Playlist).map(|n| (n.id, n.name.clone())).collect();
@@ -977,7 +977,7 @@ pub fn history_tree(app: &mut App, ui: &mut Ui) {
         let groups = history_groups(&app.ext.histories);
         let newest = groups.first().map(|y| (y.0.clone(), y.1.first().map(|m| m.0.clone()).unwrap_or_default()));
         for (year, months) in groups {
-            let yk = egui::Id::new(("hist_year", year.clone()));
+            let yk = crate::gui::Id::new(("hist_year", year.clone()));
             let ydef = newest.as_ref().map(|n| n.0 == year).unwrap_or(false);
             let yopen = ui.ctx().kept(|d| d.get::<bool>(yk)).unwrap_or(ydef);
             if tree_row(ui, 1, &year, None, false, if yopen { TreeIcon::FolderOpen } else { TreeIcon::FolderClosed }, 15.0).clicked() {
@@ -987,7 +987,7 @@ pub fn history_tree(app: &mut App, ui: &mut Ui) {
                 continue;
             }
             for (month, list) in months {
-                let mk = egui::Id::new(("hist_month", year.clone(), month.clone()));
+                let mk = crate::gui::Id::new(("hist_month", year.clone(), month.clone()));
                 let mdef = newest.as_ref().map(|n| n.0 == year && n.1 == month).unwrap_or(false);
                 let mopen = ui.ctx().kept(|d| d.get::<bool>(mk)).unwrap_or(mdef);
                 if tree_row(ui, 2, month_name(&month), None, false, if mopen { TreeIcon::FolderOpen } else { TreeIcon::FolderClosed }, 15.0).clicked() {
@@ -1378,7 +1378,7 @@ pub fn source_list(app: &mut App, ui: &mut Ui, kind: u8, node: &str) {
             ],
         }
     };
-    let all = c_table::Rows { id: egui::Id::new(("src_rows", kind)), columns: &columns, count: rows.len(), sign_column: Some(0), drag: false };
+    let all = c_table::Rows { id: crate::gui::Id::new(("src_rows", kind)), columns: &columns, count: rows.len(), sign_column: Some(0), drag: false };
     c_table::rows(app, ui, place, &all, row, |app, ui, range, controls| {
         for ri in range {
             let Some(resp) = controls.get(ri as u32 + 1) else { continue };
@@ -1443,7 +1443,7 @@ fn artwork_large(app: &mut App, path: &str) -> Option<crate::pictures::Picture> 
     }
     let tex = image::open(path).ok().map(|img| {
         let small = img.thumbnail(480, 480).to_rgba8();
-        let ci = egui::ColorImage::from_rgba_unmultiplied([small.width() as usize, small.height() as usize], &small);
+        let ci = crate::gui::ColorImage::from_rgba_unmultiplied([small.width() as usize, small.height() as usize], &small);
         crate::pictures::Picture::new(&app.ctx, ci, true)
     });
     app.textures.insert(key, tex.clone());
@@ -1483,7 +1483,7 @@ fn info_field(app: &mut App, g: &mut Cells, label: &str, col: Col, ids: &[i64], 
     let common = common_text(app, ids, col);
     let editing = matches!(&app.ext.info_edit, Some((c, _)) if *c == col);
     let mut s = if editing { app.ext.info_edit.as_ref().unwrap().1.clone() } else { common.clone().unwrap_or_default() };
-    let mut te = TextField::new(&mut s).desired_width(width).font(FontId::proportional(11.5)).margin(egui::Margin::symmetric(4, 1));
+    let mut te = TextField::new(&mut s).desired_width(width).font(FontId::proportional(11.5)).margin(crate::gui::Margin::symmetric(4, 1));
     if common.is_none() && ids.len() > 1 {
         te = te.hint_text("").hint_look(DIM.c(), None);
     }
@@ -1499,7 +1499,7 @@ fn info_field(app: &mut App, g: &mut Cells, label: &str, col: Col, ids: &[i64], 
         app.ext.info_edit = Some((col, s.clone()));
     }
     if resp.lost_keys() && editing {
-        let esc = g.ctx().seen(|i| i.key_pressed(egui::Key::Escape));
+        let esc = g.ctx().seen(|i| i.key_pressed(crate::gui::Key::Escape));
         if let Some((c, text)) = app.ext.info_edit.take() {
             if c == col && !esc {
                 commit_info(app, ids, c, &text);
@@ -1535,14 +1535,14 @@ fn common_of<T: PartialEq + Clone>(app: &App, ids: &[i64], f: impl Fn(&Track) ->
 /// leaves it.
 fn summary_typing(app: &mut App, ui: &mut Ui, r: Rect, col: Col, ids: &[i64]) {
     let Some((_, mut s)) = app.ext.info_edit.clone().filter(|e| e.0 == col) else { return };
-    let resp = ui.put(r, TextField::new(&mut s).font(rb(13.5)).margin(egui::Margin::symmetric(2, 0)));
+    let resp = ui.put(r, TextField::new(&mut s).font(rb(13.5)).margin(crate::gui::Margin::symmetric(2, 0)));
     // Whether the field just gave up focus must be read before focus is asked for again.
     if !resp.lost_keys() {
         resp.ask_keys();
         app.ext.info_edit = Some((col, s));
         return;
     }
-    let esc = ui.seen(|i| i.key_pressed(egui::Key::Escape));
+    let esc = ui.seen(|i| i.key_pressed(crate::gui::Key::Escape));
     app.ext.info_edit = None;
     if !esc {
         commit_info(app, ids, col, &s);
@@ -1593,7 +1593,7 @@ pub fn info_panel(app: &mut App, ui: &mut Ui, r: Rect) {
     }
     let art = common_of(app, &ids, |t| t.artwork.clone()).unwrap_or_default();
     let body = Rect::from_min_max(pos2(l + 3.0, t + 34.0), pos2(right, r.max.y - 3.0));
-    let mut bui = ui.new_child(egui::UiBuilder::new().max_rect(body).id_salt("info_body"));
+    let mut bui = ui.new_child(crate::gui::UiBuilder::new().max_rect(body).id_salt("info_body"));
     bui.set_clip_rect(body.intersect(ui.clip_rect()));
     bui.spacing_mut().scroll = crate::style::ScrollStyle { floating: false, bar_width: 8.0, bar_inner_margin: 2.0, bar_outer_margin: 2.0, foreground_color: false, dormant_background_opacity: 1.0, active_background_opacity: 1.0, interact_background_opacity: 1.0, dormant_handle_opacity: 1.0, active_handle_opacity: 1.0, interact_handle_opacity: 1.0, ..crate::style::ScrollStyle::solid() };
     bui.visuals_mut().extreme_bg_color = FIELD.c();
@@ -1642,7 +1642,7 @@ pub fn info_panel(app: &mut App, ui: &mut Ui, r: Rect) {
         return;
     }
     let pad = Rect::from_min_max(pos2(body.min.x + 6.5, body.min.y + 6.0), pos2(body.max.x, body.max.y));
-    let mut pui = bui.new_child(egui::UiBuilder::new().max_rect(pad));
+    let mut pui = bui.new_child(crate::gui::UiBuilder::new().max_rect(pad));
     let ui = &mut pui;
     let field_w = (ui.available_width() - 130.0).max(80.0);
     crate::c_area::ScrollArea::vertical().id_salt("info_panel").auto_shrink([false, false]).show(ui, |ui| {
@@ -1780,7 +1780,7 @@ pub fn windows(app: &mut App, ctx: &crate::context::Context) {
     if let Some((pl, ids)) = app.ext.dup_confirm.clone() {
         let name = app.node(pl).map(|n| n.name.clone()).unwrap_or_default();
         let mut answer: Option<Option<bool>> = None;
-        Dialog::new("Add To Playlist").id(egui::Id::new("dup_confirm")).centered(0.0).show(ctx, |ui| {
+        Dialog::new("Add To Playlist").id(crate::gui::Id::new("dup_confirm")).centered(0.0).show(ctx, |ui| {
             kit::apply_style(ui);
             ui.set_width(400.0);
             kit::message(ui, "There are duplicates being added to the playlist.\nWould you like to add the duplicates or skip them?");
@@ -1793,7 +1793,7 @@ pub fn windows(app: &mut App, ctx: &crate::context::Context) {
                 Some(_) => answer = Some(None),
                 None => {}
             }
-            if ui.seen(|i| i.key_pressed(egui::Key::Escape)) {
+            if ui.seen(|i| i.key_pressed(crate::gui::Key::Escape)) {
                 answer = Some(None);
             }
         });
@@ -1806,7 +1806,7 @@ pub fn windows(app: &mut App, ctx: &crate::context::Context) {
     // After a manual relocate: look for the others next to it?
     if let Some(dir) = app.ext.reloc_offer.clone() {
         let mut answer = None;
-        Dialog::new("Relocate").id(egui::Id::new("reloc_offer")).centered(0.0).show(ctx, |ui| {
+        Dialog::new("Relocate").id(crate::gui::Id::new("reloc_offer")).centered(0.0).show(ctx, |ui| {
             kit::apply_style(ui);
             ui.set_width(420.0);
             // The original's sentence, with this application's name.
@@ -1817,7 +1817,7 @@ pub fn windows(app: &mut App, ctx: &crate::context::Context) {
                 Some(_) => answer = Some(false),
                 None => {}
             }
-            if ui.seen(|i| i.key_pressed(egui::Key::Escape)) {
+            if ui.seen(|i| i.key_pressed(crate::gui::Key::Escape)) {
                 answer = Some(false);
             }
         });
@@ -1831,7 +1831,7 @@ pub fn windows(app: &mut App, ctx: &crate::context::Context) {
     // Delete History / Clear History.
     if let Some(which) = app.ext.history_confirm {
         let mut answer = None;
-        Dialog::new(if which.is_some() { "Delete History" } else { "Clear History" }).id(egui::Id::new("history_confirm")).centered(0.0).show(ctx, |ui| {
+        Dialog::new(if which.is_some() { "Delete History" } else { "Clear History" }).id(crate::gui::Id::new("history_confirm")).centered(0.0).show(ctx, |ui| {
             kit::apply_style(ui);
             ui.set_width(360.0);
             match which {
@@ -1847,7 +1847,7 @@ pub fn windows(app: &mut App, ctx: &crate::context::Context) {
                 Some(_) => answer = Some(false),
                 None => {}
             }
-            if ui.seen(|i| i.key_pressed(egui::Key::Escape)) {
+            if ui.seen(|i| i.key_pressed(crate::gui::Key::Escape)) {
                 answer = Some(false);
             }
         });
@@ -1891,7 +1891,7 @@ fn missing_file_manager(app: &mut App, ctx: &crate::context::Context) {
         }
         let table = managers::missing_place(r);
         let content_w = managers::wide(ui, &missing).max(table.width());
-        let mut tui = ui.new_child(egui::UiBuilder::new().max_rect(table).id_salt("mfm_table"));
+        let mut tui = ui.new_child(crate::gui::UiBuilder::new().max_rect(table).id_salt("mfm_table"));
         tui.set_clip_rect(table);
         crate::ui_browser_ext::bar_style(&mut tui);
         tui.spacing_mut().scroll.bar_width = 4.0;

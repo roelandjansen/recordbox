@@ -12,7 +12,7 @@ use crate::c_loops::{Loops, RawLoops};
 use crate::c_panel::{show_in, Controls, Pictures, RawPanel};
 use crate::theme::WHITE;
 use crate::ui_player2::grid_repeat;
-use egui::{self, pos2, vec2, FontId, Rect};
+use crate::gui::{pos2, vec2, FontId, Rect};
 use crate::ui::Ui;
 
 // The controls.
@@ -149,11 +149,11 @@ fn type_tempo(app: &mut App, ui: &mut Ui, r: Rect) {
     let field = unsafe { deck_row_field(Area { x0: r.min.x, y0: r.min.y, x1: r.max.x, y1: r.max.y }) };
     let field = Rect::from_min_max(pos2(field.x0, field.y0), pos2(field.x1, field.y1)).shrink2(vec2(4.0, 0.0));
     let mut text = std::mem::take(&mut app.deck.x.tempo_text);
-    let resp = ui.put(field, TextField::new(&mut text).horizontal_align(egui::Align::Center).select_all().frame(false).font(FontId::proportional(11.5)).text_color(WHITE.c()));
+    let resp = ui.put(field, TextField::new(&mut text).horizontal_align(crate::gui::Align::Center).select_all().frame(false).font(FontId::proportional(11.5)).text_color(WHITE.c()));
     // Whether the field just gave up focus must be read before focus is asked for again.
     if resp.lost_keys() {
         app.deck.x.tempo_editing = false;
-        if ui.seen(|i| i.key_pressed(egui::Key::Enter)) {
+        if ui.seen(|i| i.key_pressed(crate::gui::Key::Enter)) {
             app.tempo_enter_bpm(&text);
         }
     } else if !resp.has_keys() {

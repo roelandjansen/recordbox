@@ -4,7 +4,7 @@
 use crate::app::App;
 use crate::c_controls::Area;
 use crate::c_panel::{show_in, Pictures, RawPanel};
-use egui::{Color32, Rect, TextureId, Vec2};
+use crate::gui::{Color32, Rect, TextureId, Vec2};
 use crate::ui::Ui;
 
 // The controls.
