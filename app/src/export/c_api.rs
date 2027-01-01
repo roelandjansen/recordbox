@@ -569,6 +569,7 @@ mod tests {
     use crate::db::c_database::{DbCue, DbHistory, DbPlaylist, DbRemoved, DbTag, DbTrack};
     use crate::backup::{BackupContents, BackupRequest, BackupUnpacked};
     use crate::db::c_stored::{StoredBeat, StoredCondition, StoredGrid, StoredRule};
+    use crate::sampler_lib::archive::{CPack, CPackList, CPackMember, CPackTrack};
     use std::mem::{offset_of, size_of};
 
     extern "C" {
@@ -612,6 +613,10 @@ mod tests {
             BackupRequest: library pictures music progress context;
             BackupContents: pictures music missing created list;
             BackupUnpacked: music failed;
+            CPackTrack: mode bpm has_bpm location grid;
+            CPackList: attr seq parent;
+            CPackMember: track;
+            CPack: track_count lists list_count members member_count folder texts grids memory;
             StoredBeat: bpm beat;
             StoredGrid: part_count beats beat_count beats_for bar_start memory;
             StoredCondition: value2 field test months;

@@ -14,6 +14,8 @@
 //! recordbox's data folder; nothing of it is in this repository.
 
 pub(crate) mod archive;
+#[cfg(test)]
+mod old_archive;
 mod deck_drop;
 pub(crate) mod pack_grid;
 
@@ -189,51 +191,10 @@ pub fn attr(el: &str, name: &str) -> Option<String> {
     None
 }
 
-/// Read `sampler_pack.xml`. (rekordbox's own OSC pack closes its root element under another
-/// name than it opens it with, so this reads element by element and does not ask for a
-/// well-formed document.)
-pub fn parse_pack_xml(xml: &str) -> Pack {
-    let mut pack = Pack::default();
-    let mut stack: Vec<usize> = vec![];
-    let mut in_tracks = false;
-    for el in xml.split('<').skip(1) {
-        let Some(end) = el.find('>') else { continue };
-        let body = el[..end].trim();
-        let self_closed = body.ends_with('/');
-        let body = body.trim_end_matches('/').trim();
-        let name = body.split(|c: char| c.is_whitespace()).next().unwrap_or("");
-        match name {
-            "TRACKS" => in_tracks = !self_closed,
-            "/TRACKS" => in_tracks = false,
-            "TRACK" if in_tracks => {
-                if let (Some(id), Some(location)) = (attr(body, "id").and_then(|v| v.parse().ok()), attr(body, "location")) {
-                    pack.tracks.push(PackTrack { id, location, mode: attr(body, "mode").and_then(|v| v.parse().ok()).unwrap_or(0), bpm: attr(body, "bpm").and_then(|v| v.parse().ok()) });
-                }
-            }
-            "TRACK" => {
-                if let (Some(l), Some(key)) = (stack.last(), attr(body, "key").and_then(|v| v.parse().ok())) {
-                    pack.lists[*l].keys.push(key);
-                }
-            }
-            "LIST" => {
-                pack.lists.push(PackList { name: attr(body, "name").unwrap_or_default(), attr: attr(body, "attr").and_then(|v| v.parse().ok()).unwrap_or(ATTR_LIST), seq: attr(body, "seq").and_then(|v| v.parse().ok()).unwrap_or(0), parent: stack.last().copied(), keys: vec![] });
-                if !self_closed {
-                    stack.push(pack.lists.len() - 1);
-                }
-            }
-            "/LIST" => {
-                stack.pop();
-            }
-            _ => {}
-        }
-    }
-    pack
-}
-
 /// Import listed sample audio into a fresh folder, keeping the pack's
 /// lists and beat grids in memory for registration.
 pub fn unpack(zip_path: &Path, dest: &Path) -> Result<(PathBuf, Pack), String> {
-    archive::unpack(zip_path, dest, false).map_err(|e| format!("{e:#}"))
+    archive::unpack(zip_path, dest, false)
 }
 
 /// Put an unpacked pack into the database. Returns the id of its first top-level row (the
@@ -628,7 +589,7 @@ mod tests {
     #[test]
     fn pack_xml_is_read_even_when_its_root_does_not_close() {
         let xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<SAMPLER_PACK Version=\"1.0.0\">\n <TRACKS num=\"3\">\n  <TRACK id=\"1\" location=\"A/one.wav\" mode=\"0\"/>\n  <TRACK id=\"2\" location=\"A/two &amp; a half.wav\" mode=\"1\" bpm=\"127.5\"/>\n  <TRACK id=\"3\" location=\"B/three.wav\" mode=\"1\"/>\n </TRACKS>\n <LISTS>\n  <LIST id=\"1\" name=\"PACK\" attr=\"3\" seq=\"0\">\n   <LIST id=\"2\" name=\"A\" attr=\"2\" seq=\"0\">\n    <TRACK key=\"1\"/>\n    <TRACK key=\"2\"/>\n   </LIST>\n   <LIST id=\"3\" name=\"B\" attr=\"2\" seq=\"1\"><TRACK key=\"3\"/></LIST>\n  </LIST>\n </LISTS>\n</SAMPLE_PACK>\n";
-        let p = parse_pack_xml(xml);
+        let p = archive::read_list(xml);
         assert_eq!(p.tracks.len(), 3);
         assert_eq!(p.tracks[1], PackTrack { id: 2, location: "A/two & a half.wav".into(), mode: 1, bpm: Some(127.5) });
         assert_eq!(p.lists.iter().map(|l| (l.name.as_str(), l.attr, l.parent, l.keys.clone())).collect::<Vec<_>>(), vec![("PACK", 3, None, vec![]), ("A", 2, Some(0), vec![1, 2]), ("B", 2, Some(0), vec![3])]);

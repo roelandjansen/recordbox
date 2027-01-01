@@ -8,6 +8,7 @@
 #include <string.h>
 #include <unistd.h>
 
+#include "../src/unpack.h"
 #include "../src/zip.h"
 
 static int failures;
@@ -114,6 +115,51 @@ static void test_sum(void)
 	CHECK(sum == 0xcbf43926);
 }
 
+// The three kinds of blocks that compressed data has.
+static void test_blocks(void)
+{
+	static const uint8_t stored[] = { 1, 12, 0, 243, 255, 's', 't', 'o', 'r', 'e', 'd', ' ', 'b', 'l', 'o', 'c', 'k' };
+	static const uint8_t fixed[] = {
+		43, 74, 77, 206, 47, 74, 73, 202, 175, 80, 40, 78, 204, 45, 200, 73, 45, 194, 160, 115, 50, 139, 75, 144, 8,
+		3, 67, 35, 99, 19, 83, 51, 115, 11, 203, 162, 1, 209, 10, 0
+	};
+	static const uint8_t dynamic[] = {
+		37, 142, 1, 138, 69, 49, 8, 3, 207, 26, 104, 160, 66, 81, 208, 188, 251, 111, 252, 91, 74, 177, 58, 38, 121,
+		67, 138, 160, 170, 79, 158, 147, 82, 10, 95, 85, 112, 248, 97, 192, 59, 12, 241, 190, 40, 25, 5, 192, 224,
+		17, 184, 231, 76, 1, 226, 71, 38, 219, 19, 214, 131, 151, 100, 196, 100, 46, 33, 68, 139, 237, 218, 66, 197,
+		180, 150, 79, 237, 131, 82, 129, 93, 46, 6, 120, 135, 53, 101, 179, 161, 180, 13, 48, 215, 69, 17, 142, 228,
+		132, 247, 110, 82, 255, 209, 121, 213, 30, 23, 101, 51, 89, 149, 99, 196, 183, 169, 31, 28, 95, 253, 155,
+		180, 234, 188, 116, 158, 221, 212, 133, 23, 214, 160, 76, 174, 118, 185, 29, 252, 3
+	};
+	static const char letters[] = "eeeeeeeeeeeettttttaaaaaooooiinnsshrdlu";
+	static const char line[] = "recordbox sampler sampler sampler list list list 0123456789";
+	static const uint8_t wrong[] = { 7, 0, 0 };
+	struct buf out = { 0 };
+	uint64_t x = 12345;
+
+	CHECK(deflate_unpack(&out, stored, sizeof(stored), 12) && text_equal((struct text){ (const char *)out.data, out.len }, TEXT("stored block")));
+	out.len = 0;
+	CHECK(deflate_unpack(&out, fixed, sizeof(fixed), 1000) && out.len == 3 * (sizeof(line) - 1));
+	for (size_t i = 0; i < out.len; i++)
+		CHECK(out.data[i] == (uint8_t)line[i % (sizeof(line) - 1)]);
+	out.len = 0;
+	CHECK(deflate_unpack(&out, dynamic, sizeof(dynamic), 260) && out.len == 260);
+	for (size_t i = 0; i < out.len; i++) {
+		x = (x * 1103515245 + 12345) & 0x7fffffff;
+		CHECK(out.data[i] == (uint8_t)letters[(x >> 16) % (sizeof(letters) - 1)]);
+	}
+	// Cut short, damaged, and more than there may be.
+	for (size_t i = 0; i < sizeof(dynamic); i++) {
+		out.len = 0;
+		CHECK(!deflate_unpack(&out, dynamic, i, 260));
+	}
+	out.len = 0;
+	CHECK(!deflate_unpack(&out, wrong, sizeof(wrong), 260));
+	out.len = 0;
+	CHECK(!deflate_unpack(&out, dynamic, sizeof(dynamic), 259));
+	buf_free(&out);
+}
+
 // `limit`: from where the 64-bit fields are used, which otherwise takes files of 4 GB.
 static void test_making(uint64_t limit)
 {
@@ -167,6 +213,53 @@ static void test_others(void)
 	CHECK(!zip_open(&z, "/tmp"));
 	zip_close(&z);
 	CHECK(write_file("not a zip at all, and long enough to be one", 43) && !zip_open(&z, path));
+	zip_close(&z);
+}
+
+// Names that are not in UTF-8: in the letters of code page 437, and with a field beside it that has it in UTF-8.
+static void test_names(void)
+{
+	static const uint8_t field[] = { 0x75, 0x70, 14, 0, 1 };
+	static const char better[] = "b\xc3\xa9tter.x";
+	uint8_t data[1000];
+	struct zip_writer w;
+	struct zip_sum s;
+	struct zip z;
+	size_t len;
+	uint8_t *list;
+	uint32_t sum;
+
+	CHECK(zip_create(&w, path) && zip_begin(&w, TEXT("caf\x82 \xe1")) && zip_add(&w, "1", 1) && zip_end(&w) && zip_finish(&w));
+	zip_close_writer(&w);
+	len = load(data, sizeof(data));
+	list = memmem(data, len, "PK\x01\x02", 4);
+	CHECK(list && len + 18 < sizeof(data));
+	// Without the mark for UTF-8.
+	list[9] = 0;
+	CHECK(write_file(data, len));
+	CHECK(zip_open(&z, path) && holds(&z, "caf\xc3\xa9 \xc3\x9f", "1", 1) && holds(&z, "caf\x82 \xe1", "1", 1) && !zip_find(&z, TEXT("caf\xc3\xa9 ")) && !zip_find(&z, TEXT("caf\xc3\xa9 \xc3\x9f!")));
+	zip_close(&z);
+
+	// Behind the name, which has 6 bytes.
+	memmove(list + 52 + 18, list + 52, len - (size_t)(list - data) - 52);
+	memcpy(list + 52, field, 5);
+	zip_sum_start(&s);
+	sum = zip_sum_add(&s, 0, list + 46, 6);
+	for (int i = 0; i < 4; i++)
+		list[57 + i] = (uint8_t)(sum >> 8 * i);
+	memcpy(list + 61, better, 9);
+	list[30] = 18;
+	len += 18;
+	data[len - 10] = (uint8_t)(data[len - 10] + 18);
+	CHECK(write_file(data, len) && zip_open(&z, path) && holds(&z, better, "1", 1) && !zip_find(&z, TEXT("caf\xc3\xa9 \xc3\x9f")));
+	zip_close(&z);
+	// It is for another name.
+	list[57] ^= 1;
+	CHECK(write_file(data, len) && zip_open(&z, path) && !zip_find(&z, (struct text){ better, 9 }) && zip_find(&z, TEXT("caf\xc3\xa9 \xc3\x9f")) && !z.entries[0].link);
+	zip_close(&z);
+	list[5] = 3;
+	list[41] = 0xa1;
+	CHECK(write_file(data, len) && zip_open(&z, path) && z.entries[0].link);
 	zip_close(&z);
 }
 
@@ -227,10 +320,12 @@ int main(void)
 		return 1;
 	close(fd);
 	test_sum();
+	test_blocks();
 	test_making(UINT32_MAX);
 	test_making(1);
 	test_making(100);
 	test_others();
+	test_names();
 	test_damage();
 	unlink(path);
 	printf("%s (zip files)\n", failures ? "failed" : "ok");

@@ -1,213 +1,122 @@
-//! Sample packs contain a manifest, sample audio and optional analysis files.
-//! Only take audio named in the manifest. Never overwrite an existing sample
-//! or follow a link inside a kit, even when some of the kit is missing.
-use super::Pack;
+//! Packs of samples, through the C library (`c/src/pack.h`).
+
+use super::{Pack, PackList, PackTrack};
+use crate::db::c_write::{call, path_text};
+use crate::export::c_api::{buf_free, given, Buf, Text};
 use crate::export::anlz;
-use anyhow::{ensure, Context, Result};
-use std::fs::{self, File};
-use std::io::{self, BufReader, Read};
+use std::ffi::OsStr;
+use std::mem::zeroed;
+use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
-use zip::ZipArchive;
+use std::ptr::null_mut;
 
-type Archive = ZipArchive<BufReader<File>>;
-
-fn safe_location(name: &str) -> bool {
-    !name.contains(['\0', '\\', ':'])
-        && name.split('/').all(|p| !matches!(p, "" | "." | ".."))
-        && !name.starts_with("Anlz/")
-        && !name.starts_with("__MACOSX/")
-        && crate::audio::has_audio_extension(Path::new(name))
+#[repr(C)]
+pub(crate) struct CPackTrack {
+    pub id: i64,
+    pub mode: i64,
+    pub bpm: f64,
+    pub has_bpm: bool,
+    pub location: Text,
+    pub grid: Text,
 }
 
-fn directory(dir: &Path) -> Result<()> {
-    match fs::create_dir(dir) {
-        Ok(()) => Ok(()),
-        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
-            ensure!(
-                dir.symlink_metadata()?.is_dir(),
-                "Expected a directory at {}",
-                dir.display()
-            );
-            Ok(())
-        }
-        Err(e) => Err(e.into()),
-    }
+#[repr(C)]
+pub(crate) struct CPackList {
+    pub name: Text,
+    pub attr: i64,
+    pub seq: i64,
+    pub parent: i64,
 }
 
-/// Check each component when opening for registration as well as extraction.
-/// The caller may be reusing an existing folder.
-fn target(dir: &Path, name: &str, create: bool) -> Result<PathBuf> {
-    ensure!(safe_location(name), "Invalid sample location");
-    ensure!(dir.symlink_metadata()?.is_dir(), "Invalid sample folder");
-    let mut path = dir.to_owned();
-    let mut parts = name.split('/').peekable();
-    while let Some(part) = parts.next() {
-        path.push(part);
-        if parts.peek().is_some() {
-            if create {
-                directory(&path)?;
-            } else {
-                ensure!(
-                    path.symlink_metadata()?.is_dir(),
-                    "Invalid sample subfolder"
-                );
-            }
-        }
-    }
-    Ok(path)
+#[repr(C)]
+pub(crate) struct CPackMember {
+    pub list: usize,
+    pub track: i64,
 }
 
-pub(super) fn sample_path(dir: &Path, name: &str) -> Option<PathBuf> {
-    let path = target(dir, name, false).ok()?;
-    path.symlink_metadata().ok()?.is_file().then_some(path)
+#[repr(C)]
+pub(crate) struct CPack {
+    pub tracks: *const CPackTrack,
+    pub track_count: usize,
+    pub lists: *const CPackList,
+    pub list_count: usize,
+    pub members: *const CPackMember,
+    pub member_count: usize,
+    pub folder: Buf,
+    pub texts: Buf,
+    pub grids: Buf,
+    pub memory: [Buf; 3],
 }
 
-fn reserve(parent: &Path, stem: &str) -> Result<PathBuf> {
-    ensure!(!matches!(stem, "" | "." | ".."), "Invalid pack name");
-    fs::create_dir_all(parent)?;
-    ensure!(parent.symlink_metadata()?.is_dir(), "Invalid pack folder");
-    // An import running concurrently may also be looking for this name.
-    for i in 0u64.. {
-        let path = if i == 0 {
-            parent.join(stem)
-        } else {
-            parent.join(format!("{stem}({i})"))
-        };
-        match fs::create_dir(&path) {
-            Ok(()) => return Ok(path),
-            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
-            Err(e) => return Err(e.into()),
+extern "C" {
+    fn pack_free(p: *mut CPack);
+    #[cfg(test)]
+    fn pack_read_list(xml: Text, p: *mut CPack) -> bool;
+    fn pack_unpack(archive: Text, to: Text, own_folder: bool, p: *mut CPack, error: *mut Buf) -> bool;
+    fn pack_sample_path(folder: Text, location: Text, path: *mut Buf) -> bool;
+}
+
+/// SAFETY: `count` of them have to be there as long as the list is used.
+unsafe fn list<'a, T>(first: *const T, count: usize) -> &'a [T] {
+    if count == 0 { &[] } else { std::slice::from_raw_parts(first, count) }
+}
+
+/// SAFETY: the pack is one that the C library read, and is not freed yet.
+unsafe fn copy(p: &CPack) -> Pack {
+    let mut pack = Pack::default();
+    for t in list(p.tracks, p.track_count) {
+        pack.tracks.push(PackTrack { id: t.id, location: given(t.location).into_owned(), mode: t.mode, bpm: t.has_bpm.then_some(t.bpm) });
+        let grid = anlz::read_grid(&[], list(t.grid.s.cast(), t.grid.len));
+        if let Some(json) = grid.and_then(|g| crate::db::c_stored::encode_grid(&g).ok()) {
+            pack.grids.insert(t.id, json);
         }
     }
-    unreachable!()
+    for l in list(p.lists, p.list_count) {
+        pack.lists.push(PackList { name: given(l.name).into_owned(), attr: l.attr, seq: l.seq, parent: usize::try_from(l.parent).ok(), keys: vec![] });
+    }
+    for m in list(p.members, p.member_count) {
+        pack.lists[m.list].keys.push(m.track);
+    }
+    pack
 }
 
-fn metadata(zip: &mut Archive, name: &str) -> Result<Vec<u8>> {
-    let entry = zip.by_name(name)?;
-    let len = entry.size();
-    ensure!(
-        entry.is_file() && !entry.is_symlink() && len <= 16 * 1024 * 1024,
-        "Invalid {name}"
-    );
-    let mut bytes = Vec::new();
-    entry.take(len + 1).read_to_end(&mut bytes)?;
-    ensure!(bytes.len() as u64 == len, "Incomplete {name}");
-    Ok(bytes)
+/// Reads `sampler_pack.xml`.
+#[cfg(test)]
+pub(crate) fn read_list(xml: &str) -> Pack {
+    // SAFETY: a pack of zeros is an empty one; it is copied before it is freed.
+    unsafe {
+        let mut p: CPack = zeroed();
+        assert!(pack_read_list(crate::export::c_api::text(xml), &mut p));
+        let pack = copy(&p);
+        pack_free(&mut p);
+        pack
+    }
 }
 
-fn grid(zip: &mut Archive, id: i64) -> Option<String> {
-    // importSamplerPackBeatInfo uses the TRACK id, not its index in the list.
-    let dat = metadata(zip, &format!("Anlz/{id:05}.DAT")).ok()?;
-    let grid = anlz::read_grid(&[], &dat)?;
-    crate::db::c_stored::encode_grid(&grid).ok()
-}
-
-/// True if this path now contains the pack's actual audio. An existing
-/// user edit takes priority and must not inherit the factory beat grid.
-fn install(zip: &mut Archive, index: usize, path: &Path, reuse: bool) -> Result<bool> {
-    let entry = zip.by_index(index)?;
-    ensure!(
-        entry.is_file() && !entry.is_symlink(),
-        "Expected a sample file"
-    );
-    let size = entry.size();
-    let mut source = entry.take(size.checked_add(1).context("Invalid sample length")?);
-    match path.symlink_metadata() {
-        Ok(meta) => {
-            ensure!(
-                reuse && meta.is_file(),
-                "Refusing to replace {}",
-                path.display()
-            );
-            if meta.len() != size {
-                return Ok(false);
-            }
-            use sha2::{Digest, Sha256};
-            let mut expected = Sha256::new();
-            let mut existing = Sha256::new();
-            ensure!(
-                io::copy(&mut source, &mut expected)? == size,
-                "Incomplete sample"
-            );
-            io::copy(&mut File::open(path)?, &mut existing)?;
-            return Ok(expected.finalize() == existing.finalize());
-        }
-        Err(e) if e.kind() == io::ErrorKind::NotFound => {}
-        Err(e) => return Err(e.into()),
+/// The folder with the samples, and what is in the pack. Without `factory` they get a folder of their own in
+/// `destination`; else that is their folder, in which only the samples that are missing are added.
+pub(super) fn unpack(path: &Path, destination: &Path, factory: bool) -> Result<(PathBuf, Pack), String> {
+    // SAFETY: as above.
+    unsafe {
+        let mut p: CPack = zeroed();
+        let done = call(null_mut(), |_, e| pack_unpack(path_text(path), path_text(destination), !factory, &mut p, e));
+        let result = done.map(|()| (PathBuf::from(OsStr::from_bytes(list(p.folder.data, p.folder.len))), copy(&p)));
+        pack_free(&mut p);
+        result
     }
-    // Read to EOF to verify the archive CRC before publishing the file.
-    let mut tmp = tempfile::NamedTempFile::new_in(path.parent().context("No sample folder")?)?;
-    ensure!(
-        io::copy(&mut source, tmp.as_file_mut())? == size,
-        "Incomplete sample"
-    );
-    tmp.persist_noclobber(path).map_err(|e| e.error)?;
-    Ok(true)
-}
-
-pub(super) fn unpack(path: &Path, destination: &Path, factory: bool) -> Result<(PathBuf, Pack)> {
-    let mut zip = Archive::new(BufReader::new(File::open(path)?))?;
-    let xml =
-        metadata(&mut zip, "sampler_pack.xml").context("Missing or damaged sampler_pack.xml")?;
-    let mut pack = super::parse_pack_xml(&String::from_utf8_lossy(&xml));
-    for track in &mut pack.tracks {
-        track.location = track.location.replace('\\', "/");
-        ensure!(
-            safe_location(&track.location),
-            "Invalid sample location in sampler_pack.xml"
-        );
-    }
-    if factory {
-        pack.tracks
-            .retain(|t| t.location.to_ascii_lowercase().ends_with(".wav"));
-    }
-    ensure!(!pack.tracks.is_empty(), "The pack holds no samples.");
-    let dir = if factory {
-        if let Some(parent) = destination.parent() {
-            fs::create_dir_all(parent)?;
-        }
-        directory(destination)?;
-        destination.to_owned()
-    } else {
-        let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("pack");
-        reserve(destination, stem)?
-    };
-    let mut installed = std::collections::HashMap::new();
-    for t in &pack.tracks {
-        let name = &t.location;
-        // A TRACK may appear in more than one list or share its file.
-        let matches = if let Some(&same) = installed.get(name) {
-            same
-        } else {
-            let Some(index) = zip
-                .index_for_name(name)
-                .or_else(|| zip.index_for_name(&name.replace('/', "\\")))
-            else {
-                // Packs can include references to missing samples.
-                continue;
-            };
-            let file = target(&dir, name, true)?;
-            let same = install(&mut zip, index, &file, factory)
-                .with_context(|| format!("Importing {name}"))?;
-            installed.insert(name.clone(), same);
-            same
-        };
-        if matches {
-            if let Some(json) = grid(&mut zip, t.id) {
-                pack.grids.insert(t.id, json);
-            }
-        }
-    }
-    pack.tracks.retain(|t| installed.contains_key(&t.location));
-    ensure!(
-        !pack.tracks.is_empty(),
-        "No listed sample audio in the pack."
-    );
-    Ok((dir, pack))
 }
 
 pub(crate) fn factory(pack: &Path, dir: &Path) -> Result<Pack, String> {
-    unpack(pack, dir, true)
-        .map(|(_, p)| p)
-        .map_err(|e| format!("{e:#}"))
+    unpack(pack, dir, true).map(|(_, p)| p)
+}
+
+/// The path of a sample of a pack. None when there is no file, or when there is a link on the way to it.
+pub(super) fn sample_path(dir: &Path, name: &str) -> Option<PathBuf> {
+    // SAFETY: a buffer of zeros is an empty one; its bytes are copied before it is freed.
+    unsafe {
+        let mut path: Buf = zeroed();
+        let found = pack_sample_path(path_text(dir), crate::export::c_api::text(name), &mut path).then(|| PathBuf::from(OsStr::from_bytes(list(path.data, path.len))));
+        buf_free(&mut path);
+        found
+    }
 }

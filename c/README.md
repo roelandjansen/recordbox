@@ -34,7 +34,8 @@ computer, and recovering a change that was cut short. `c_tags.rs` reads the tags
 | `src/database_trash.[ch]` | removing a track with everything that belongs to it, and putting it back. In the same library |
 | `src/stored.[ch]` | how the library keeps beat grids and the rules of intelligent playlists (JSON) |
 | `src/backup.[ch]` | backups of that library in one zip file, and putting one back. In the same library |
-| `src/zip.[ch]`, `src/files.[ch]` | making and reading zip files of any size; writing to files, which several parts do |
+| `src/zip.[ch]`, `src/files.[ch]` | making and reading zip files of any size; writing to files, making folders and giving files their name, which several parts do |
+| `src/pack.[ch]` | packs of samples for the sampler: reading their list, and unpacking the samples |
 | `src/rekordbox.[ch]` | the library of rekordbox on the same computer: copying it safely while rekordbox runs, and reading its tracks, cues, My Tags, playlists and histories from the copy. In the same library |
 | `src/database_statement.[ch]` | what the files of the database share: running a statement, binding values, reading columns |
 | `src/database_open.[ch]` | making a new library, and upgrading an older one after a copy was made. In the same library |

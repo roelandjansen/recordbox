@@ -14,6 +14,7 @@
 #include "import.h"
 #include "key.h"
 #include "notes.h"
+#include "pack.h"
 #include "stored.h"
 #include "tags.h"
 #include "unused.h"
@@ -63,6 +64,10 @@ const size_t recordbox_layout[] = {
 	SIZE(backup_request), AT(backup_request, library), AT(backup_request, pictures), AT(backup_request, music), AT(backup_request, progress), AT(backup_request, context),
 	SIZE(backup_contents), AT(backup_contents, pictures), AT(backup_contents, music), AT(backup_contents, missing), AT(backup_contents, created), AT(backup_contents, list),
 	SIZE(backup_unpacked), AT(backup_unpacked, music), AT(backup_unpacked, failed),
+	SIZE(pack_track), AT(pack_track, mode), AT(pack_track, bpm), AT(pack_track, has_bpm), AT(pack_track, location), AT(pack_track, grid),
+	SIZE(pack_list), AT(pack_list, attr), AT(pack_list, seq), AT(pack_list, parent),
+	SIZE(pack_member), AT(pack_member, track),
+	SIZE(pack), AT(pack, track_count), AT(pack, lists), AT(pack, list_count), AT(pack, members), AT(pack, member_count), AT(pack, folder), AT(pack, texts), AT(pack, grids), AT(pack, memory),
 	SIZE(stored_beat), AT(stored_beat, bpm), AT(stored_beat, beat),
 	SIZE(stored_grid), AT(stored_grid, part_count), AT(stored_grid, beats), AT(stored_grid, beat_count), AT(stored_grid, beats_for), AT(stored_grid, bar_start), AT(stored_grid, memory),
 	SIZE(stored_condition), AT(stored_condition, value2), AT(stored_condition, field), AT(stored_condition, test), AT(stored_condition, months),

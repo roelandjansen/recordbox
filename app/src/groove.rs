@@ -2071,7 +2071,7 @@ mod tests {
     #[test]
     fn the_factory_pack_list_is_read_in_the_kits_order() {
         let xml = "<?xml version=\"1.0\"?><GROOVE_CIRCUIT_FACTORY_SAMPLES Version=\"1.0.0\"><TRACKS num=\"2\"><TRACK id=\"1\" location=\"Kit/One.wav\" mode=\"1\" bpm=\"123.00\" /><TRACK id=\"2\" location=\"Kit/Two.wav\" mode=\"1\" bpm=\"125.00\" /></TRACKS><LISTS><LIST id=\"1\" name=\"x\"><TRACK key=\"1\" /></LIST></LISTS></GROOVE_CIRCUIT_FACTORY_SAMPLES>";
-        let parsed = crate::sampler_lib::parse_pack_xml(xml);
+        let parsed = crate::sampler_lib::archive::read_list(xml);
         assert_eq!(parsed.tracks.iter().map(|s| (s.location.as_str(), s.bpm.unwrap())).collect::<Vec<_>>(), [("Kit/One.wav", 123.0), ("Kit/Two.wav", 125.0)]);
         let got = kits::first_kit(std::path::Path::new(""), &parsed);
         assert_eq!(got[0].as_ref().unwrap().url, "Kit/One.wav");
