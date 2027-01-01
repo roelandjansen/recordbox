@@ -3,7 +3,8 @@
 use crate::input::Seen as _;
 use crate::c_controls::{area, Area};
 use crate::c_panel::rect;
-use egui::{Context, Id, LayerId, Rect, UiBuilder};
+use crate::context::Context;
+use egui::{Id, LayerId, Rect, UiBuilder};
 use crate::ui::Ui;
 
 /// See enum main_screen.

@@ -196,7 +196,7 @@ mod tests {
     use egui::{pos2, vec2};
 
     /// The triangles of what `draw` paints. Without egui's ready pictures of small discs, which C does not have.
-    fn triangles(ctx: &egui::Context, scale: f32, draw: &dyn Fn(&crate::painter::Painter)) -> (Vec<epaint::Vertex>, Vec<u32>) {
+    fn triangles(ctx: &crate::context::Context, scale: f32, draw: &dyn Fn(&crate::painter::Painter)) -> (Vec<epaint::Vertex>, Vec<u32>) {
         let input = egui::RawInput {
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1000.0, 1000.0))),
             viewports: std::iter::once((egui::ViewportId::ROOT, egui::ViewportInfo { native_pixels_per_point: Some(scale), ..Default::default() })).collect(),
@@ -214,7 +214,7 @@ mod tests {
 
     #[test]
     fn same_triangles_as_egui() {
-        let ctx = egui::Context::default();
+        let ctx = crate::context::Context::default();
         ctx.tessellation_options_mut(|o| o.prerasterized_discs = false);
         let mut count = 0;
         let mut same = |what: &str, scale: f32, new: &dyn Fn(&crate::painter::Painter), before: &dyn Fn(&crate::painter::Painter)| {
@@ -267,7 +267,7 @@ mod tests {
     fn same_faces_as_egui() {
         use egui::{Color32, CornerRadius, Stroke, StrokeKind};
         use rand::{rngs::StdRng, Rng, SeedableRng};
-        let ctx = egui::Context::default();
+        let ctx = crate::context::Context::default();
         let rng = &mut StdRng::seed_from_u64(7);
         for n in 0..6000 {
             let scale = [1.0, 1.25, 1.5, 1.7, 2.0, 3.0][rng.gen_range(0..6)];

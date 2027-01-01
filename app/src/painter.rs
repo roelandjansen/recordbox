@@ -6,7 +6,8 @@
 use crate::c_controls::{area, Area};
 use crate::c_layers::RawLayer;
 use crate::keep::Keep as _;
-use egui::{Color32, Context, Id, LayerId, Mesh, Rect, TextureId, ViewportId};
+use egui::{Color32, Id, LayerId, Mesh, Rect, TextureId, ViewportId};
+use crate::context::Context;
 use egui::epaint::Vertex;
 use std::collections::HashMap;
 use std::ffi::c_void;
@@ -73,7 +74,7 @@ fn scene(ctx: &Context, window: ViewportId) -> Arc<Mutex<Scene>> {
         (scene.clone(), first)
     });
     if first {
-        ctx.on_begin_pass("painter", Arc::new(|ctx| unsafe { scene_clear(self::scene(ctx, ctx.viewport_id()).lock().unwrap().0) }));
+        ctx.at_begin(|ctx| unsafe { scene_clear(self::scene(ctx, ctx.viewport_id()).lock().unwrap().0) });
     }
     scene
 }
@@ -124,7 +125,7 @@ impl Painter {
         Painter {
             scene: scene(&ctx, ctx.viewport_id()),
             #[cfg(test)]
-            egui: egui::Painter::new(ctx.clone(), layer, clip),
+            egui: egui::Painter::new((*ctx).clone(), layer, clip),
             ctx,
             layer,
             clip,
@@ -246,7 +247,7 @@ impl std::ops::Deref for Painter {
 impl Painter {
     /// One that draws where one of egui does.
     pub fn of(p: &egui::Painter) -> Painter {
-        Painter { egui: p.clone(), ..Painter::new(p.ctx().clone(), p.layer_id(), p.clip_rect()) }
+        Painter { egui: p.clone(), ..Painter::new(Context::of(p.ctx()), p.layer_id(), p.clip_rect()) }
     }
 }
 

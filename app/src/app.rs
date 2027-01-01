@@ -1275,7 +1275,7 @@ pub struct App {
     pub toasts: Vec<Toast>,
     pub drag: Option<Vec<i64>>,
     pub textures: HashMap<String, Option<crate::pictures::Picture>>,
-    pub ctx: egui::Context,
+    pub ctx: crate::context::Context,
     pub screenshot: Option<(String, u32)>,
     pub scroll_to_selected: bool,
     /// The track list's vertical scroll position set by dragging its scroll bar (applied on the
@@ -1297,7 +1297,7 @@ pub struct App {
 }
 
 impl App {
-    pub fn new(egui_ctx: &egui::Context, screenshot: Option<String>) -> App {
+    pub fn new(egui_ctx: &crate::context::Context, screenshot: Option<String>) -> App {
         crate::theme::apply(egui_ctx);
         let db_path = crate::db::data_dir().join("library.db");
         let db = Db::open(&db_path).expect("open library database");

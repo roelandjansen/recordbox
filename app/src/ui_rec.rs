@@ -165,7 +165,7 @@ struct WavesState {
 
 impl Waves {
     /// That of a file, if it is there. If not, it is made, unless another one is being made: this is asked again then.
-    fn get(&self, f: &Path, size: u64, ctx: &egui::Context) -> Option<Arc<[u8]>> {
+    fn get(&self, f: &Path, size: u64, ctx: &crate::context::Context) -> Option<Arc<[u8]>> {
         let key = (f.to_string_lossy().to_string(), size);
         let mut st = self.0.lock();
         if let Some(w) = st.done.get(&key) {
@@ -620,7 +620,7 @@ fn hms_ms(ms: f64) -> String {
 
 /// The windows a finished recording brings up: "separate?", the progress of a file being
 /// rewritten, the tag information window, and "Remove Recording File".
-pub fn windows(app: &mut App, ctx: &egui::Context) {
+pub fn windows(app: &mut App, ctx: &crate::context::Context) {
     quit_guard(app, ctx);
     remove_window(app, ctx);
     let Some(mut post) = app.rec.posts.pop_front() else { return };
@@ -649,9 +649,9 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
 /// is finished, the steps after a recording are not run) and the app quits; No keeps both.
 pub const MSG_QUIT: &str = "Now recording. Quit recordbox?";
 
-fn quit_guard(app: &mut App, ctx: &egui::Context) {
+fn quit_guard(app: &mut App, ctx: &crate::context::Context) {
     if ctx.seen(|i| i.close) && app.rec.recording() && !app.rec.quit_ok {
-        ctx.window(egui::ViewportCommand::CancelClose);
+        ctx.window(crate::output::Command::CancelClose);
         app.rec.quit_ask = true;
     }
     if !app.rec.quit_ask {
@@ -679,7 +679,7 @@ fn quit_guard(app: &mut App, ctx: &egui::Context) {
             app.rec_stop();
             // (Only the file is finished; the questions and the tag window are not shown.)
             app.rec.posts.clear();
-            ctx.window(egui::ViewportCommand::Close);
+            ctx.window(crate::output::Command::Close);
         }
         Some(_) => app.rec.quit_ask = false,
         None => {}
@@ -687,7 +687,7 @@ fn quit_guard(app: &mut App, ctx: &egui::Context) {
 }
 
 /// "You can separate the recorded file ..." (`RecAutoTrackSplitComponent`, 580 x 400).
-fn split_window(app: &mut App, ctx: &egui::Context, post: &mut Post) {
+fn split_window(app: &mut App, ctx: &crate::context::Context, post: &mut Post) {
     let total = post.files.first().map(|f| f.1).unwrap_or(0.0);
     let lengths = rec::split_lengths(total, &post.splits);
     let mut answer: Option<bool> = None;
@@ -755,7 +755,7 @@ fn split_window(app: &mut App, ctx: &egui::Context, post: &mut Post) {
 /// The tag information window (`RecTrackInfoInputComponent`, 600 x 400): DJ, Album and Mix
 /// Title in PERFORMANCE mode, Artist, Album and Track Title in EXPORT mode; one page per
 /// file; OK or Delete.
-fn tag_window(app: &mut App, ctx: &egui::Context, post: &mut Post) {
+fn tag_window(app: &mut App, ctx: &crate::context::Context, post: &mut Post) {
     let n = post.files.len();
     if post.tags.len() != n {
         post.tags = (0..n).map(|i| TagInfo { track_no: i as u32 + 1, ..Default::default() }).collect();
@@ -1192,7 +1192,7 @@ fn play(app: &mut App, t: &crate::model::Track, frac: f64) {
 }
 
 /// "Remove Recording File": asked first; the file and its cue sheet go to the Trash.
-fn remove_window(app: &mut App, ctx: &egui::Context) {
+fn remove_window(app: &mut App, ctx: &crate::context::Context) {
     let Some(f) = app.rec.remove_ask.clone() else { return };
     let mut done = None;
     Dialog::new("Remove Recording File").id(egui::Id::new("rec_remove")).centered(0.0).show(ctx, |ui| {
@@ -1506,7 +1506,7 @@ impl App {
         if let Some(rest) = name.strip_prefix("QUIT:") {
             let what = rest.split('|').next().unwrap_or("");
             match (what, f) {
-                ("close", 3) => self.ctx.window(egui::ViewportCommand::Close),
+                ("close", 3) => self.ctx.window(crate::output::Command::Close),
                 ("No", 0) => {
                     if let Some((_, no)) = self.rec.quit_pts {
                         raw.events.push(egui::Event::PointerMoved(no));

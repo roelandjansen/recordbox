@@ -8,6 +8,8 @@ What works moves to the second list.
 | What | How | Since |
 |---|---|---|
 | Smooth drawing | PERFORMANCE with two tracks that play, and a long list that is scrolled: as smooth as before; also with Preferences open beside it | everything drawn through painter.rs |
+| Dragging | In the browser, drag a track over the list: only its own row is lit; drag a number, such as the BPM in a dialog, with Shift: it goes ten times slower | which control is dragged asked from C |
+| Everything larger | Ctrl with + and − makes the whole window larger and smaller, Ctrl with 0 as it was | pictures made by context.rs |
 | The form of the mouse's cursor | Over a field to type in, the edges of columns and of dialogs, a jog wheel; on Wayland too | windows asked through output.rs |
 | Typing with an input method or a compose key | In the search field: é, ß, or Japanese if that is set up; its window shows at the field | windows asked through output.rs |
 | The wheel and a touch pad | Lists, waveforms (with Ctrl: zoom) and knobs: as fast and as smooth as before | mouse in C |

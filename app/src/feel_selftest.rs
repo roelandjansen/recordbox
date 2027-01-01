@@ -83,19 +83,17 @@ fn at_env(name: &str) -> Option<Pos2> {
     Some(pos2(it.next()?, it.next()?))
 }
 
-pub fn frame_start(app: &mut App, ctx: &egui::Context) {
+pub fn frame_start(app: &mut App, ctx: &crate::context::Context) {
     let Some((_, frame)) = app.screenshot.clone() else { return };
     IDLE_COUNT.fetch_add(1, Relaxed);
     if frame == 150 {
         if let Some(secs) = env("PREPDECK_IDLE_PROBE").and_then(|v| v.parse::<f64>().ok()) {
             IDLE_ON.store(true, Relaxed);
             IDLE_COUNT.store(0, Relaxed);
-            let ctx2 = ctx.clone();
             std::thread::spawn(move || {
                 std::thread::sleep(std::time::Duration::from_secs_f64(secs));
                 let n = IDLE_COUNT.load(Relaxed);
-                let causes = ctx2.repaint_causes();
-                eprintln!("idle: {n} frames drawn in {secs:.1} s with nothing asking (last causes: {:?})", causes.iter().take(4).map(|c| c.to_string()).collect::<Vec<_>>());
+                eprintln!("idle: {n} frames drawn in {secs:.1} s with nothing asking");
                 std::process::exit(0);
             });
         }
@@ -131,7 +129,7 @@ pub fn frame_start(app: &mut App, ctx: &egui::Context) {
     }
 }
 
-pub fn frame_end(app: &mut App, ctx: &egui::Context) {
+pub fn frame_end(app: &mut App, ctx: &crate::context::Context) {
     let Some((path, frame)) = app.screenshot.clone() else { return };
     // Play steadiness: the drawn and the real position of the active deck.
     if bench() > 0 && app.playing() {
@@ -163,7 +161,7 @@ pub fn frame_end(app: &mut App, ctx: &egui::Context) {
     if let Some(s) = g.as_mut() {
         if !s.done && frame >= s.start && (frame - s.start) % s.every == 0 && s.asked < s.n {
             let t = ctx.seen(|i| i.time);
-            ctx.window(egui::ViewportCommand::Screenshot(egui::UserData::new(StripTag(s.asked, t, frame))));
+            ctx.window(crate::output::Command::Screenshot(egui::UserData::new(StripTag(s.asked, t, frame))));
             s.asked += 1;
         }
         if !s.done && s.pics.len() >= s.n {

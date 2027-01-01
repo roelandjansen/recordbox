@@ -359,7 +359,8 @@ impl Buttons for Ui {
 pub(crate) mod tests {
     use super::*;
     use crate::ui::Old;
-    use egui::{epaint, Context, Event, Key, Modifiers, PointerButton, Pos2, RichText};
+    use egui::{epaint, Event, Key, Modifiers, PointerButton, Pos2, RichText};
+    use crate::context::Context;
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 

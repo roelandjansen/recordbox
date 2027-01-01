@@ -122,7 +122,6 @@ const char *win_error(void);
 struct win *win_open(const struct win_options *options);
 void win_close(struct win *w);
 void win_get_info(struct win *w, struct win_info *info);
-void win_set_title(struct win *w, const char *title);
 void win_set_icon(struct win *w, const uint8_t *rgba, int32_t width, int32_t height);
 
 // In points.
@@ -131,7 +130,6 @@ void win_set_min_size(struct win *w, float width, float height);
 void win_set_max_size(struct win *w, float width, float height);
 
 void win_set_fullscreen(struct win *w, bool on);
-void win_set_maximized(struct win *w, bool on);
 void win_set_minimized(struct win *w, bool on);
 void win_raise(struct win *w);
 

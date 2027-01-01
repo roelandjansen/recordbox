@@ -79,7 +79,7 @@ pub fn hides_browser(app: &App) -> bool {
 
 /// The editor between the top bar and the browser (or the status bar, when the browser is
 /// hidden).
-pub fn top_panel(app: &mut App, ctx: &egui::Context, at: Option<Rect>) {
+pub fn top_panel(app: &mut App, ctx: &crate::context::Context, at: Option<Rect>) {
     if let Some(r) = at {
         crate::c_main_view::panel(ctx, "edit_panel", r, r, |ui| {
             crate::c_draw::ground(ui, Color32::BLACK);
@@ -744,7 +744,7 @@ fn drag_ghost(app: &mut App, ui: &mut Ui) {
 
 // ---------------------------------------------------------------------------- dialogs
 
-fn modals(app: &mut App, ctx: &egui::Context) {
+fn modals(app: &mut App, ctx: &crate::context::Context) {
     let Some(modal) = app.edit.modal.take() else { return };
     // Everything behind a dialog is out of reach while it is up.
     crate::c_layers::Layer::new(egui::Id::new("edit_modal_shade"), egui::Order::Middle, egui::UiKind::GenericArea).show(ctx, |ui| {
@@ -879,7 +879,7 @@ fn dialog_buttons(app: &mut App, ui: &mut Ui, labels: &[&str]) -> Option<usize> 
 
 /// "Render Audio": track and artist names, where the file goes, the format and its one
 /// setting, and whether to show the result in the collection. Rendering is free here.
-fn render_dialog(app: &mut App, ctx: &egui::Context, mut dlg: RenderDlg) -> Option<Modal> {
+fn render_dialog(app: &mut App, ctx: &crate::context::Context, mut dlg: RenderDlg) -> Option<Modal> {
     let mut go = false;
     let mut close = false;
     let dir = render_dir(app);

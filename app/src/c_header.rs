@@ -355,7 +355,8 @@ mod tests {
     use crate::c_text::Texts;
     use crate::theme::{bold, caps, gy, hex, BLUE, BTN, HEADER};
     use crate::ui_feel::{face, hl, hover_fill};
-    use egui::{self, Align2, Context, Event, Modifiers, PointerButton, Pos2, RawInput, Sense, Stroke, ViewportId, ViewportInfo};
+    use egui::{self, Align2, Event, Modifiers, PointerButton, Pos2, RawInput, Sense, Stroke, ViewportId, ViewportInfo};
+    use crate::context::Context;
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 

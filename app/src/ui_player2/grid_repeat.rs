@@ -68,7 +68,7 @@ mod tests {
 
     #[test]
     fn repeats_after_one_second_and_releases_only_over_the_original_button() {
-        let ctx = egui::Context::default();
+        let ctx = crate::context::Context::default();
         let frame = |time, x, click: Option<bool>| {
             let mut raw = egui::RawInput {
                 time: Some(time),

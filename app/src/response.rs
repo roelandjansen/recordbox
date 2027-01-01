@@ -5,7 +5,8 @@
 
 use crate::input::Seen as _;
 use crate::style::{Style, WidgetVisuals};
-use egui::{Context, Id, LayerId, PointerButton, Pos2, Rect, Sense, Vec2};
+use crate::context::Context;
+use egui::{Id, LayerId, PointerButton, Pos2, Rect, Sense, Vec2};
 
 /// What goes on with it.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -208,6 +209,6 @@ impl Now {
 #[cfg(test)]
 impl From<egui::Response> for Response {
     fn from(r: egui::Response) -> Response {
-        Response { ctx: r.ctx.clone(), layer_id: r.layer_id, id: r.id, rect: r.rect, interact_rect: r.interact_rect, sense: r.sense, now: Now::of(&r), at: r.interact_pointer_pos, egui: r }
+        Response { ctx: Context::of(&r.ctx), layer_id: r.layer_id, id: r.id, rect: r.rect, interact_rect: r.interact_rect, sense: r.sense, now: Now::of(&r), at: r.interact_pointer_pos, egui: r }
     }
 }

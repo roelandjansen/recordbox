@@ -136,7 +136,8 @@ mod tests {
     use crate::c_button::tests::{missing, shapes};
     use crate::c_text::Texts;
     use crate::theme::*;
-    use egui::{self, vec2, Align2, Context, Event, Key, Modifiers, PointerButton, Pos2, RawInput, Sense, Stroke, ViewportId, ViewportInfo};
+    use egui::{self, vec2, Align2, Event, Key, Modifiers, PointerButton, Pos2, RawInput, Sense, Stroke, ViewportId, ViewportInfo};
+    use crate::context::Context;
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 

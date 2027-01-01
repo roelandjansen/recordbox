@@ -354,7 +354,7 @@ pub struct LibExt {
 
 impl LibExt {
     /// The keys are for a field; also for that of a cell which opens just now.
-    pub fn typing(&self, ctx: &egui::Context) -> bool {
+    pub fn typing(&self, ctx: &crate::context::Context) -> bool {
         crate::focus::now(ctx).is_some() || self.edit.as_ref().is_some_and(|e| !e.focused)
     }
 }

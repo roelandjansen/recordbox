@@ -640,7 +640,7 @@ pub struct Job {
 }
 
 /// Start rendering `score` to `path`. Err at once when it cannot be rendered at all.
-pub fn start(audio: Arc<Decoded>, score: Arc<ScoreSet>, path: PathBuf, opt: Options, ctx: Option<egui::Context>) -> Result<Job, String> {
+pub fn start(audio: Arc<Decoded>, score: Arc<ScoreSet>, path: PathBuf, opt: Options, ctx: Option<crate::context::Context>) -> Result<Job, String> {
     if score.len_ms() >= RENDER_MAX_MS {
         return Err(MSG_TOO_LONG.into());
     }

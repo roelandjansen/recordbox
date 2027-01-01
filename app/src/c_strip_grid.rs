@@ -227,7 +227,8 @@ pub fn show(app: &mut App, ui: &mut Ui, r: Rect) {
 mod tests {
     use super::*;
     use crate::c_button::tests::{missing, shapes};
-    use egui::{self, Context, Event, Modifiers, PointerButton, Pos2, RawInput, ViewportId, ViewportInfo};
+    use egui::{self, Event, Modifiers, PointerButton, Pos2, RawInput, ViewportId, ViewportInfo};
+    use crate::context::Context;
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 

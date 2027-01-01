@@ -20,7 +20,7 @@ extern "C" {
     fn automix_settings_show(p: *mut RawPanel, r: Area, on: *const bool) -> u32;
 }
 
-pub fn window(app: &mut App, ctx: &egui::Context) {
+pub fn window(app: &mut App, ctx: &crate::context::Context) {
     let mut places = [None; 5];
     let clicked = Dialog::new("automix_settings").no_title().centered(0.0).flat(BG2.c()).show(ctx, |ui| {
         kit::apply_style(ui);

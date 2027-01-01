@@ -14,7 +14,7 @@ use crate::ui_kit::Just;
 use crate::ui::Ui;
 
 /// Each frame: follow the exports and show the explanation while it waits for an answer.
-pub fn frame(app: &mut App, ctx: &egui::Context) {
+pub fn frame(app: &mut App, ctx: &crate::context::Context) {
     sx::poll(app);
     explanation(app, ctx);
 }
@@ -39,7 +39,7 @@ fn buttons(app: &mut App, ui: &mut Ui, labels: &[&str]) -> Option<usize> {
 /// The first export's explanation: the tracks are added to the library (and where the files
 /// go), the playlist choice when the export was started in a playlist, "Don't show this
 /// again", OK / Cancel. Cancel starts nothing.
-fn explanation(app: &mut App, ctx: &egui::Context) {
+fn explanation(app: &mut App, ctx: &crate::context::Context) {
     let Some(mut ask) = app.stemx.ask.take() else { return };
     let dir = shown_dir(&sx::export_dir(&app.prefs.stemx));
     let mut answer = None;

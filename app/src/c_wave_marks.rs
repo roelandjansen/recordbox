@@ -169,7 +169,7 @@ pub enum Dragged {
     Drums,
 }
 
-pub fn dragged(ctx: &egui::Context, mouse: Pos2, what: Dragged) {
+pub fn dragged(ctx: &crate::context::Context, mouse: Pos2, what: Dragged) {
     let layer = egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("wave_drag"));
     let ui = Ui::new(ctx.clone(), egui::Id::new("wave_drag"), egui::UiBuilder::new().layer_id(layer).max_rect(ctx.screen()));
     show_dragged(&ui, mouse, what);

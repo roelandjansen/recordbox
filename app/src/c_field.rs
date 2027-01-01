@@ -9,7 +9,8 @@ use crate::c_button::Button;
 use crate::c_controls::{self, with_mesh, Area, Face, Faces, Paint, Point};
 use crate::c_react;
 use crate::c_text::{self, Line, RawField, Texts};
-use egui::{self, pos2, vec2, Align, Align2, Color32, Context, CursorIcon, Event, EventFilter, FontId, Id, ImeEvent, Key, Margin, Modifiers, Rect, Sense, Vec2, ViewportId};
+use egui::{self, pos2, vec2, Align, Align2, Color32, CursorIcon, Event, EventFilter, FontId, Id, ImeEvent, Key, Margin, Modifiers, Rect, Sense, Vec2, ViewportId};
+use crate::context::Context;
 use crate::response::Response;
 use crate::ui::Ui;
 use std::collections::HashMap;
@@ -457,8 +458,7 @@ impl<'a> TextField<'a> {
                 if ctx.seen(|i| i.focused) {
                     draw_cursor(ui, &painter, cursor, (time - touched) as f32);
                 }
-                let to_screen = ctx.layer_transform_to_global(ui.layer_id()).unwrap_or_default();
-                ctx.types_at(to_screen * rect);
+                ctx.types_at(rect);
             }
             if self.frame {
                 let v = ui.visuals();
@@ -543,7 +543,7 @@ impl<N: egui::emath::Numeric> crate::ui::Widget for NumberField<'_, N> {
         // The same one while it is typed in.
         let id = ui.next_auto_id();
         let still = n;
-        if ctx.is_being_dragged(id) && ctx.seen(|i| i.modifiers.shift_only()) {
+        if crate::c_react::dragged(&ctx) == Some(id.value()) && ctx.seen(|i| i.modifiers.shift_only()) {
             unsafe { number_slow(&mut n) };
         }
         let shown = |v: f64| {

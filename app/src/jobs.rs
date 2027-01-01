@@ -59,7 +59,7 @@ pub struct AnalysisPool {
 }
 
 impl AnalysisPool {
-    pub fn new(ctx: egui::Context) -> AnalysisPool {
+    pub fn new(ctx: crate::context::Context) -> AnalysisPool {
         let (tx, jrx) = unbounded::<AnalysisJob>();
         let (rtx, rx) = unbounded();
         let pending = Arc::new(AtomicUsize::new(0));
@@ -95,7 +95,7 @@ impl AnalysisPool {
     }
 }
 
-pub fn spawn_import(paths: Vec<std::path::PathBuf>, ctx: egui::Context) -> Receiver<Option<Track>> {
+pub fn spawn_import(paths: Vec<std::path::PathBuf>, ctx: crate::context::Context) -> Receiver<Option<Track>> {
     let (tx, rx) = unbounded();
     std::thread::spawn(move || {
         let files = crate::importer::collect_audio(&paths);
@@ -113,7 +113,7 @@ pub fn spawn_import(paths: Vec<std::path::PathBuf>, ctx: egui::Context) -> Recei
 }
 
 pub fn spawn_load(
-    track_id: i64, path: String, ctx: egui::Context,
+    track_id: i64, path: String, ctx: crate::context::Context,
     zoom: std::sync::Weak<std::sync::OnceLock<crate::analysis::rb_wave::zoom::Zoom>>,
 ) -> Receiver<(i64, Result<Arc<Decoded>, String>)> {
     let (tx, rx) = unbounded();
@@ -147,7 +147,7 @@ pub struct ExportJob {
     pub last: (usize, usize, String),
 }
 
-pub fn spawn_export(req: crate::export::usb::ExportRequest, ctx: egui::Context) -> ExportJob {
+pub fn spawn_export(req: crate::export::usb::ExportRequest, ctx: crate::context::Context) -> ExportJob {
     let (tx, rx) = unbounded();
     let cancel = Arc::new(AtomicBool::new(false));
     let c2 = cancel.clone();

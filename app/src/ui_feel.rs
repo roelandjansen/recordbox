@@ -198,7 +198,7 @@ thread_local! {
     static SWAPS: RefCell<Vec<(Rect, Color32)>> = const { RefCell::new(Vec::new()) };
 }
 
-fn paint_swaps(ctx: &egui::Context) {
+fn paint_swaps(ctx: &crate::context::Context) {
     SWAPS.with(|s| {
         let mut s = s.borrow_mut();
         if s.is_empty() {
@@ -465,7 +465,7 @@ pub fn row_bg(ui: &Ui, key: Id, rect: Rect, selected: bool, base: Color32, sel: 
 /// The pointer is over `rect` and nothing is being dragged or pressed elsewhere.
 fn hover_row(ui: &Ui, rect: Rect) -> bool {
     let Some(p) = ui.mouse() else { return false };
-    rect.contains(p) && ui.clip_rect().contains(p) && !ui.ctx().dragged_id().is_some() && crate::c_layers::under(ui.ctx(), p).map_or(true, |l| l == ui.layer_id())
+    rect.contains(p) && ui.clip_rect().contains(p) && crate::c_react::dragged(ui.ctx()).is_none() && crate::c_layers::under(ui.ctx(), p).map_or(true, |l| l == ui.layer_id())
 }
 
 #[derive(Clone, Copy)]
@@ -602,7 +602,7 @@ pub fn drag_label(ui: &Ui, pp: Pos2, label: &str) -> bool {
     true
 }
 
-fn paint_label(ctx: &egui::Context, pp: Pos2, label: &str, a: f32) {
+fn paint_label(ctx: &crate::context::Context, pp: Pos2, label: &str, a: f32) {
     let lp = crate::painter::Painter::on(ctx, egui::LayerId::new(egui::Order::Tooltip, Id::new("dragl")));
     let font = crate::theme::rb(11.0);
     let g = lp.measure(label.to_string(), font, motion::fade(crate::theme::ON_ACCENT.c(), a));
@@ -614,7 +614,7 @@ fn paint_label(ctx: &egui::Context, pp: Pos2, label: &str, a: f32) {
 
 /// Once per frame after everything is drawn: a drag that ended over nothing that takes drops
 /// sends its label back to where it started.
-fn drops_end_frame(app: &App, ctx: &egui::Context) {
+fn drops_end_frame(app: &App, ctx: &crate::context::Context) {
     let dragging = app.drag.is_some() || app.node_drag.is_some();
     DROP.with(|d| {
         let mut d = d.borrow_mut();
@@ -693,7 +693,7 @@ pub fn watch(key: &'static str, state: u64, rect: Rect, bg: Color32, strength: f
     }
 }
 
-fn paint_veils(ctx: &egui::Context) {
+fn paint_veils(ctx: &crate::context::Context) {
     VEILS.with(|vs| {
         let mut vs = vs.borrow_mut();
         if vs.is_empty() {
@@ -720,7 +720,7 @@ fn paint_veils(ctx: &egui::Context) {
 }
 
 /// The areas recordbox watches for changes: modes, layouts, panels, Preferences pages.
-fn watch_app(app: &App, ctx: &egui::Context) {
+fn watch_app(app: &App, ctx: &crate::context::Context) {
     let screen = ctx.screen();
     let bg = crate::theme::BG.c();
     let below_header = Rect::from_min_max(pos2(screen.min.x, screen.min.y + 28.0), screen.max);
@@ -800,7 +800,7 @@ pub fn focus_row(ui: &Ui, r: Rect, tree: bool) {
 
 /// End of a viewport's frame: the ring around the egui widget that has the keyboard focus in a
 /// dialog, menu or Preferences (the main window's own panels use `focus_row`).
-fn focus_end_frame(ctx: &egui::Context) {
+fn focus_end_frame(ctx: &crate::context::Context) {
     let vp = ctx.viewport_id();
     if !motion::extras() {
         RING.with(|r| r.borrow_mut().retain(|x| x.0 != vp));
@@ -882,7 +882,7 @@ pub fn key_button(ui: &mut Ui, label: &str) -> Response {
 
 /// Return or Escape pressed (no text field taking it): the frontmost dialog's matching button
 /// is pressed, and nothing else sees the key.
-fn dialog_keys_input(ctx: &egui::Context, raw: &mut egui::RawInput) {
+fn dialog_keys_input(ctx: &crate::context::Context, raw: &mut egui::RawInput) {
     let vp = ctx.viewport_id();
     let cands = KEYS_LAST.with(|k| k.borrow().iter().filter(|x| x.0 == vp && motion::extras()).copied().collect::<Vec<_>>());
     // The frontmost layer that has such buttons.
@@ -936,11 +936,11 @@ fn dialog_keys_input(ctx: &egui::Context, raw: &mut egui::RawInput) {
 
 /// A text field has the keyboard focus (egui's `wants_keyboard_input` is true for any focused
 /// widget, a button reached with Tab too).
-fn text_focused(ctx: &egui::Context) -> bool {
+fn text_focused(ctx: &crate::context::Context) -> bool {
     crate::focus::now(ctx).is_some_and(|id| crate::c_field::is_field(ctx, id))
 }
 
-fn keys_end_frame(ctx: &egui::Context) {
+fn keys_end_frame(ctx: &crate::context::Context) {
     let vp = ctx.viewport_id();
     KEYS.with(|k| {
         let mut k = k.borrow_mut();
@@ -1268,7 +1268,7 @@ pub fn art_tint(path: &str) -> Color32 {
 }
 
 /// End of the frame of a viewport of its own (Preferences, the split-screen browser).
-pub fn viewport_end(ctx: &egui::Context) {
+pub fn viewport_end(ctx: &crate::context::Context) {
     focus_end_frame(ctx);
     keys_end_frame(ctx);
 }
@@ -1304,7 +1304,7 @@ pub fn raw_input(app: &mut App, raw: &mut egui::RawInput) {
 }
 
 /// main.rs, at the start of `update`.
-pub fn begin_frame(app: &mut App, ctx: &egui::Context) {
+pub fn begin_frame(app: &mut App, ctx: &crate::context::Context) {
     let shot = app.screenshot.as_ref().map(|(_, f)| {
         let bench: u32 = bench_frames();
         let pic = 120 + bench;
@@ -1329,7 +1329,7 @@ pub fn begin_frame(app: &mut App, ctx: &egui::Context) {
 }
 
 /// main.rs, at the end of `update`.
-pub fn end_frame(app: &mut App, ctx: &egui::Context) {
+pub fn end_frame(app: &mut App, ctx: &crate::context::Context) {
     drops_end_frame(app, ctx);
     watch_app(app, ctx);
     paint_veils(ctx);
@@ -1385,7 +1385,7 @@ mod tests {
     /// With Shift a fader goes a tenth as far as the mouse, and it stays there when it is let go.
     #[test]
     fn small_steps_stay() {
-        let ctx = egui::Context::default();
+        let ctx = crate::context::Context::default();
         crate::theme::apply(&ctx);
         let mut value = 0.5;
         let mut show = |x: f32, pressed: Option<bool>| {

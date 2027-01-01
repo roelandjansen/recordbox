@@ -191,7 +191,8 @@ mod tests {
     use crate::c_text::Texts;
     use crate::theme::*;
     use crate::ui_player::{button, lighten, seg_button};
-    use egui::{Align2, Color32, Context, Event, Key, Modifiers, Painter, PointerButton, Pos2, RawInput, Sense, ViewportId, ViewportInfo};
+    use egui::{Align2, Color32, Event, Key, Modifiers, Painter, PointerButton, Pos2, RawInput, Sense, ViewportId, ViewportInfo};
+    use crate::context::Context;
     use crate::response::Response;
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};

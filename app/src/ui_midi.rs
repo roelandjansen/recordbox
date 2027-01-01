@@ -507,7 +507,7 @@ fn menu_style(ui: &mut Ui) {
 }
 
 /// The window, when it is open.
-pub fn window(app: &mut App, ctx: &egui::Context) {
+pub fn window(app: &mut App, ctx: &crate::context::Context) {
     if !app.midi.win.open {
         return;
     }
@@ -795,7 +795,7 @@ fn end_edit(app: &mut App, r: usize, c: usize, text: &str) {
 }
 
 /// The alerts and questions of the window.
-fn dialogs(app: &mut App, ctx: &egui::Context) {
+fn dialogs(app: &mut App, ctx: &crate::context::Context) {
     use crate::ui_kit as kit;
     if let Some((title, msg)) = app.midi.win.alert.clone() {
         let mut done = false;

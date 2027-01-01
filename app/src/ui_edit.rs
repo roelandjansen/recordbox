@@ -500,7 +500,7 @@ pub fn run_pending(app: &mut App, what: Pending) {
         }
         Pending::Quit => {
             app.edit.quit_ok = true;
-            app.ctx.window(egui::ViewportCommand::Close);
+            app.ctx.window(crate::output::Command::Close);
         }
     }
 }
@@ -567,7 +567,7 @@ pub fn shot_view(app: &mut App, name: &str) -> bool {
 /// Once per frame, before the screen is built (called from `main.rs`'s key handling):
 /// background results, the window's close button, queued commands and the keys. Returns
 /// true in EDIT mode, where the players' keys do not apply.
-pub fn frame(app: &mut App, ctx: &egui::Context) -> bool {
+pub fn frame(app: &mut App, ctx: &crate::context::Context) -> bool {
     app.edit.map.rects.clear();
     poll_loading(app);
     poll_render(app);
@@ -586,7 +586,7 @@ pub fn frame(app: &mut App, ctx: &egui::Context) -> bool {
     }
     // The window's close button: ask about unsaved changes first.
     if ctx.seen(|i| i.close) && !app.edit.quit_ok && app.edit.project.as_ref().map(|p| p.session.modified()).unwrap_or(false) {
-        ctx.window(egui::ViewportCommand::CancelClose);
+        ctx.window(crate::output::Command::CancelClose);
         app.edit.modal = Some(Modal::SavePrompt(Pending::Quit));
     }
     if app.edit.modal.is_none() && crate::focus::now(ctx).is_none() {
@@ -604,7 +604,7 @@ pub fn frame(app: &mut App, ctx: &egui::Context) -> bool {
 /// EDIT mode's keys: those of the mapping chosen in Preferences > Keyboard (rekordbox's
 /// "Edit Mode (Preset)" unless a mapping of one's own is chosen; keycmd.rs). Ctrl with C, X and
 /// V arrives as copy, cut and paste events.
-fn keys(app: &mut App, ctx: &egui::Context) {
+fn keys(app: &mut App, ctx: &crate::context::Context) {
     let mut out = crate::keycmd::edit_keys(app, ctx);
     ctx.seen(|i| {
         for e in &i.events {

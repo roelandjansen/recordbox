@@ -1,12 +1,11 @@
 //! What the windows and controls remember from one picture to the next: which folders are open, where a list is, a text that
 //! is still being typed. Everything has a name (an `Id`) and a type; one name can have values of more than one type.
 
-use egui::{Context, Id};
+use crate::context::Context;
+use egui::{Id};
 use crate::ui::Ui;
-use parking_lot::Mutex;
 use std::any::{Any, TypeId};
 use std::collections::HashMap;
-use std::sync::Arc;
 
 pub trait Value: Any + Send + Sync {}
 impl<T: Any + Send + Sync> Value for T {}
@@ -46,10 +45,7 @@ pub trait Keep {
 
 impl Keep for Context {
     fn kept<R>(&self, f: impl FnOnce(&mut Kept) -> R) -> R {
-        // (egui only keeps the store itself, so that each context has its own.)
-        let all = self.data_mut(|d| d.get_temp_mut_or_default::<Arc<Mutex<Kept>>>(Id::NULL).clone());
-        let mut all = all.lock();
-        f(&mut all)
+        self.with_kept(f)
     }
 }
 

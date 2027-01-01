@@ -109,7 +109,8 @@ mod tests {
     use super::*;
     use crate::ui::Old;
     use crate::c_button::tests::shapes;
-    use egui::{pos2, Context, Rect, RawInput, ViewportId, ViewportInfo};
+    use egui::{pos2, Rect, RawInput, ViewportId, ViewportInfo};
+    use crate::context::Context;
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 

@@ -2,7 +2,8 @@
 
 use crate::style::Styled as _;
 use crate::keep::Keep as _;
-use egui::{Context, Id, ViewportId};
+use crate::context::Context;
+use egui::{Id, ViewportId};
 use parking_lot::Mutex;
 use std::collections::HashMap;
 use std::sync::Arc;

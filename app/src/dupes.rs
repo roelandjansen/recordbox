@@ -313,7 +313,7 @@ fn mark_buttons(controls: &crate::c_panel::Controls, all: &[(Duplicates, &str)])
 }
 
 /// The manager's windows and message boxes. Called every frame.
-pub fn windows(app: &mut App, ctx: &egui::Context) {
+pub fn windows(app: &mut App, ctx: &crate::context::Context) {
     match app.dupes.prompt {
         1 => {
             let mut answer = None;

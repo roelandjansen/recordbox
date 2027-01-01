@@ -6,7 +6,7 @@
 
 /// Writes one line per text: layer, x0, y0, x1, y1 (points, clipped), colour #RRGGBBAA,
 /// text (tabs and line breaks replaced by spaces).
-pub fn dump(ctx: &egui::Context, path: &str) {
+pub fn dump(ctx: &crate::context::Context, path: &str) {
     let mut order: Vec<egui::LayerId> = vec![egui::LayerId::background()];
     order.extend(crate::c_layers::all(ctx).into_iter().filter(|l| *l != egui::LayerId::background()));
     let mut out = String::from("layer\tx0\ty0\tx1\ty1\tcolour\ttext\n");

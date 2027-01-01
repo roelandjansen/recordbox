@@ -6,7 +6,8 @@
 use crate::c_controls::{area, Area, Point};
 use crate::c_panel::rect;
 use crate::painter::Painter;
-use egui::{pos2, vec2, Align, Context, Direction, Id, LayerId, Layout, Pos2, Rect, Sense, TextWrapMode, UiBuilder, Vec2};
+use egui::{pos2, vec2, Align, Direction, Id, LayerId, Layout, Pos2, Rect, Sense, TextWrapMode, UiBuilder, Vec2};
+use crate::context::Context;
 use crate::response::Response;
 use crate::style::{Spacing, Style, Styled as _, Visuals};
 use std::hash::Hash;
@@ -103,7 +104,7 @@ impl Ui {
     /// The first one of a layer.
     pub fn new(ctx: Context, id: Id, of: UiBuilder) -> Ui {
         #[cfg(test)]
-        let egui = egui::Ui::new(ctx.clone(), id, of.clone());
+        let egui = egui::Ui::new((*ctx).clone(), id, of.clone());
         let room = of.max_rect.unwrap_or_else(|| crate::input::Seen::screen(&ctx));
         let layout = of.layout.unwrap_or_default();
         #[cfg(test)]
@@ -643,7 +644,7 @@ impl Ui {
     pub fn control_of_egui(&self, r: Rect, id: Id, sense: Sense) -> egui::Response {
         let clip = self.clip_rect();
         let of = UiBuilder::new().layer_id(self.layer_id()).max_rect(Rect::from_min_size(Pos2::ZERO, Vec2::ZERO));
-        let mut ui = egui::Ui::new(self.ctx().clone(), id.with("of egui"), if self.enabled { of } else { of.disabled() });
+        let mut ui = egui::Ui::new((**self.ctx()).clone(), id.with("of egui"), if self.enabled { of } else { of.disabled() });
         ui.set_clip_rect(clip);
         ui.interact(r, id, sense)
     }
