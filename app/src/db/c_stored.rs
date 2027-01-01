@@ -5,6 +5,7 @@ use crate::export::c_api::{buf_free, text, Buf, Text};
 use crate::model::{BeatGrid, GridAnchor};
 use crate::smart::{Condition, Op, SmartRule, FIELDS};
 use anyhow::{ensure, Result};
+use std::collections::HashMap;
 use std::mem::zeroed;
 
 #[repr(C)]
@@ -45,6 +46,27 @@ pub(crate) struct StoredRule {
     pub texts: Buf,
 }
 
+#[repr(C)]
+pub(crate) struct RuleTag {
+    pub id: Text,
+    pub category: Text,
+    pub name: Text,
+}
+
+#[repr(C)]
+pub(crate) struct RuleKey {
+    pub id: Text,
+    pub name: Text,
+}
+
+#[repr(C)]
+pub(crate) struct RuleNames {
+    pub tags: *const RuleTag,
+    pub tag_count: usize,
+    pub keys: *const RuleKey,
+    pub key_count: usize,
+}
+
 extern "C" {
     fn stored_write_grid(out: *mut Buf, g: *const StoredGrid, plain: bool);
     fn stored_read_grid(json: Text, g: *mut StoredGrid) -> bool;
@@ -52,6 +74,7 @@ extern "C" {
     fn stored_write_rule(out: *mut Buf, r: *const StoredRule);
     fn stored_read_rule(json: Text, r: *mut StoredRule) -> bool;
     fn stored_free_rule(r: *mut StoredRule);
+    fn rb_read_rule(xml: Text, names: *const RuleNames, r: *mut StoredRule) -> bool;
 }
 
 /// In the order of their numbers in C. (The fields have `FIELDS`.)
@@ -108,19 +131,38 @@ pub(crate) fn encode_rule(r: &SmartRule) -> Result<String> {
     written(|out| unsafe { stored_write_rule(out, &rule) })
 }
 
+/// SAFETY: the lists and texts of `r` have to be there during the call.
+unsafe fn rule_of(r: &StoredRule) -> SmartRule {
+    SmartRule {
+        match_all: r.all,
+        conditions: list(r.conditions, r.count)
+            .iter()
+            .map(|c| Condition { field: FIELDS[c.field as usize], op: TESTS[c.test as usize], value: string(c.value), value2: string(c.value2), months: c.months })
+            .collect(),
+        auto_update: r.auto_update,
+    }
+}
 
 pub(crate) fn decode_rule(json: Text) -> Option<SmartRule> {
     // SAFETY: as for a grid.
     unsafe {
         let mut r: StoredRule = zeroed();
-        let rule = stored_read_rule(json, &mut r).then(|| SmartRule {
-            match_all: r.all,
-            conditions: list(r.conditions, r.count)
-                .iter()
-                .map(|c| Condition { field: FIELDS[c.field as usize], op: TESTS[c.test as usize], value: string(c.value), value2: string(c.value2), months: c.months })
-                .collect(),
-            auto_update: r.auto_update,
-        });
+        let rule = stored_read_rule(json, &mut r).then(|| rule_of(&r));
+        stored_free_rule(&mut r);
+        rule
+    }
+}
+
+/// The rule of an intelligent playlist of rekordbox; see `c/src/rekordbox_rule.h`. Gives the category and name of a tag by
+/// its number, and the name of a key.
+pub(crate) fn read_rekordbox_rule(xml: &str, tags: &HashMap<String, (String, String)>, keys: &HashMap<String, String>) -> Option<SmartRule> {
+    let tags: Vec<_> = tags.iter().map(|(id, (category, name))| RuleTag { id: text(id), category: text(category), name: text(name) }).collect();
+    let keys: Vec<_> = keys.iter().map(|(id, name)| RuleKey { id: text(id), name: text(name) }).collect();
+    let names = RuleNames { tags: tags.as_ptr(), tag_count: tags.len(), keys: keys.as_ptr(), key_count: keys.len() };
+    // SAFETY: as for a grid; the lists are there during the call.
+    unsafe {
+        let mut r: StoredRule = zeroed();
+        let rule = rb_read_rule(text(xml), &names, &mut r).then(|| rule_of(&r));
         stored_free_rule(&mut r);
         rule
     }
