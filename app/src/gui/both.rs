@@ -133,7 +133,8 @@ impl From<Order> for egui::Order {
 
 impl From<egui::Order> for Order {
     fn from(o: egui::Order) -> Order {
-        [Order::Background, Order::Middle, Order::Foreground, Order::Tooltip][o as usize]
+        // (That of egui has one more, for what it draws in tests.)
+        [Order::Background, Order::Middle, Order::Foreground, Order::Tooltip, Order::Tooltip][o as usize]
     }
 }
 
@@ -222,13 +223,21 @@ impl From<egui::FontId> for FontId {
 
 impl From<TextWrapMode> for egui::TextWrapMode {
     fn from(w: TextWrapMode) -> egui::TextWrapMode {
-        [egui::TextWrapMode::Wrap, egui::TextWrapMode::Extend, egui::TextWrapMode::Truncate][w as usize]
+        match w {
+            TextWrapMode::Wrap => egui::TextWrapMode::Wrap,
+            TextWrapMode::Extend => egui::TextWrapMode::Extend,
+            TextWrapMode::Truncate => egui::TextWrapMode::Truncate,
+        }
     }
 }
 
 impl From<egui::TextWrapMode> for TextWrapMode {
     fn from(w: egui::TextWrapMode) -> TextWrapMode {
-        [TextWrapMode::Wrap, TextWrapMode::Extend, TextWrapMode::Truncate][w as usize]
+        match w {
+            egui::TextWrapMode::Wrap => TextWrapMode::Wrap,
+            egui::TextWrapMode::Extend => TextWrapMode::Extend,
+            egui::TextWrapMode::Truncate => TextWrapMode::Truncate,
+        }
     }
 }
 
