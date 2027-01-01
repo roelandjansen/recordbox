@@ -9,7 +9,8 @@ use crate::c_button::Button;
 use crate::c_controls::{self, with_mesh, Area, Face, Faces, Paint, Point};
 use crate::c_react;
 use crate::c_text::{self, Line, RawField, Texts};
-use egui::{self, pos2, response::Flags, vec2, Align, Align2, Color32, Context, CursorIcon, Event, EventFilter, FontId, FontSelection, Id, ImeEvent, Key, Margin, Modifiers, Rect, Response, Sense, Vec2, ViewportId};
+use egui::{self, pos2, vec2, Align, Align2, Color32, Context, CursorIcon, Event, EventFilter, FontId, FontSelection, Id, ImeEvent, Key, Margin, Modifiers, Rect, Sense, Vec2, ViewportId};
+use crate::response::Response;
 use crate::ui::Ui;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -329,9 +330,8 @@ impl<'a> TextField<'a> {
 
         let sense = if self.interactive { Sense::click_and_drag() } else { Sense::hover() };
         let mut resp = c_react::at(ui, outer, id, sense);
-        resp.intrinsic_size = Some(vec2(width, size.y));
         // (The space bar is for the text.)
-        resp.flags -= Flags::FAKE_PRIMARY_CLICKED;
+        resp.no_key_press();
         let time = ctx.seen(|i| i.time);
         let before = self.text.clone();
         let has_keys = || self.interactive && crate::focus::has(&ctx, id);
@@ -462,7 +462,7 @@ impl<'a> TextField<'a> {
             }
             if self.frame {
                 let v = ui.visuals();
-                let w = ui.style().interact(&resp);
+                let w = resp.look(ui.style());
                 let line = if open { v.selection.stroke } else { w.bg_stroke };
                 let f = Face { there: true, fill: v.extreme_bg_color, edge: line.color, edge_width: line.width, radius: w.corner_radius.nw as f32, grow: w.expansion };
                 ui.painter().mesh_at(background, c_controls::face_mesh(ctx.pixels_per_point(), outer, &Faces { rest: f, over: f, down: f, hovered: 0.0, pressed: 0.0 }));

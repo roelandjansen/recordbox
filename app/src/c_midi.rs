@@ -263,7 +263,8 @@ mod tests {
     use crate::c_tip::Tips;
     use crate::theme::*;
     use crate::ui_feel::{hover, hover_if, press_if};
-    use egui::{self, pos2, vec2, Align2, Color32, CornerRadius, FontId, Mesh, Pos2, Response, Sense, Shape, Stroke, StrokeKind, UiBuilder, Vec2};
+    use egui::{self, pos2, vec2, Align2, Color32, CornerRadius, FontId, Mesh, Pos2, Sense, Shape, Stroke, StrokeKind, UiBuilder, Vec2};
+    use crate::response::Response;
     use rand::{rngs::StdRng, Rng};
 
     fn jf(h: f32) -> FontId {

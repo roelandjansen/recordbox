@@ -2,7 +2,8 @@
 //! there are.
 
 use crate::c_controls::{area, Area};
-use egui::{Context, Event, Id, Key, LayerId, Rect, Response};
+use egui::{Context, Event, Id, Key, LayerId, Rect};
+use crate::response::Response;
 use std::collections::HashMap;
 
 const NEXT: u32 = 0;

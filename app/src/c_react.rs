@@ -6,8 +6,8 @@ use crate::keep::Keep as _;
 use crate::ui::Ui;
 use crate::c_controls::{area, Area, Point};
 use crate::focus::Focus;
-use egui::response::Flags;
-use egui::{self, pos2, Event, Key, PointerButton, Response, Sense, ViewportId};
+use egui::{self, pos2, Event, Key, PointerButton, Sense, ViewportId};
+use crate::response::{Now, Response};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
@@ -74,7 +74,6 @@ extern "C" {
     fn react_find(r: *const RawReact, id: u64, c: *mut Control) -> bool;
     fn react_to(r: *const RawReact, who: Who) -> Reaction;
     fn react_dragging(r: *const RawReact) -> bool;
-    #[cfg(test)]
     fn react_clicks(r: *const RawReact, button: u32, count: u32) -> bool;
 }
 
@@ -243,7 +242,7 @@ pub fn used(ctx: &egui::Context, id: egui::Id, sense: Sense) -> Used {
     Used { clicked: a.clicked, dragged: a.dragged, hovered: a.hovered }
 }
 
-fn reaction(resp: &Response) -> Option<Reaction> {
+fn reaction(resp: &Response) -> Option<(Reaction, [bool; 4])> {
     let ctx = &resp.ctx;
     let windows = windows(ctx);
     let focused = crate::focus::has(ctx, resp.id);
@@ -254,7 +253,11 @@ fn reaction(resp: &Response) -> Option<Reaction> {
     // SAFETY: made by react_new.
     let mut a = unsafe { react_to(w.react.0, who) };
     a.key_clicked |= w.pressed == Some(resp.id) && resp.enabled() && resp.sense.senses_click();
-    Some(a)
+    // The left and the right button; twice and three times with the left one.
+    let clicks = |button, count| a.clicked && unsafe { react_clicks(w.react.0, button, count) };
+    let any = |button| (1..=3).any(|n| clicks(button, n));
+    let all = [any(0), any(1), clicks(0, 2), clicks(0, 3)];
+    Some((a, all))
 }
 
 /// C gets to know where it is, for the next picture.
@@ -313,32 +316,40 @@ fn from_c(mut resp: Response) -> Response {
     } else {
         with_focus(&resp.ctx, |f| f.leave(resp.id));
     }
-    let Some(a) = reaction(&resp) else { return resp };
-    let from_egui = (resp.flags, resp.interact_pointer_pos);
-    resp.flags.set(Flags::CONTAINS_POINTER, a.inside);
-    resp.flags.set(Flags::HOVERED, a.hovered);
-    resp.flags.set(Flags::IS_POINTER_BUTTON_DOWN_ON, a.held);
-    resp.flags.set(Flags::CLICKED, a.clicked);
-    resp.flags.set(Flags::FAKE_PRIMARY_CLICKED, a.key_clicked);
-    resp.flags.set(Flags::DRAG_STARTED, a.drag_started);
-    resp.flags.set(Flags::DRAGGED, a.dragged);
-    resp.flags.set(Flags::DRAG_STOPPED, a.drag_stopped);
-    resp.interact_pointer_pos = a.has_at.then(|| pos2(a.at.x, a.at.y));
+    let Some((a, [left, right, twice, thrice])) = reaction(&resp) else { return resp };
+    resp.now = Now {
+        inside: a.inside,
+        hovered: a.hovered,
+        held: a.held,
+        left,
+        right,
+        twice,
+        thrice,
+        key: a.key_clicked,
+        drag_started: a.drag_started,
+        dragged: a.dragged,
+        drag_stopped: a.drag_stopped,
+        ..resp.now
+    };
+    resp.at = a.has_at.then(|| pos2(a.at.x, a.at.y));
     if a.loses_focus {
         crate::focus::leave(&resp.ctx, resp.id);
     }
     #[cfg(test)]
-    {
-        assert_eq!((resp.flags.bits(), resp.interact_pointer_pos), (from_egui.0.bits(), from_egui.1), "{:?} at {:?} {}", resp.id, resp.rect, lists(&resp.ctx));
-    }
+    assert_eq!((resp.now, resp.at), (Now::of(&resp.egui), resp.egui.interact_pointer_pos), "{:?} at {:?} {}", resp.id, resp.rect, lists(&resp.ctx));
     resp
 }
 
 /// The control as it is when nothing happens to it.
 fn still(ui: &Ui, r: egui::Rect, id: egui::Id, sense: Sense) -> Response {
-    let mut flags = Flags::empty();
-    flags.set(Flags::ENABLED, ui.is_enabled());
-    Response { ctx: ui.ctx().clone(), layer_id: ui.layer_id(), id, rect: r, interact_rect: ui.clip_rect().intersect(r), sense, flags, interact_pointer_pos: None, intrinsic_size: None }
+    #[cfg(test)]
+    {
+        use egui::response::Flags;
+        let flags = if ui.is_enabled() { Flags::ENABLED } else { Flags::empty() };
+        egui::Response { ctx: ui.ctx().clone(), layer_id: ui.layer_id(), id, rect: r, interact_rect: ui.clip_rect().intersect(r), sense, flags, interact_pointer_pos: None, intrinsic_size: None }.into()
+    }
+    #[cfg(not(test))]
+    Response { ctx: ui.ctx().clone(), layer_id: ui.layer_id(), id, rect: r, interact_rect: ui.clip_rect().intersect(r), sense, now: Now { enabled: ui.is_enabled(), ..Now::default() }, at: None }
 }
 
 /// The ground of `ui`, as large as it is known by now. The mouse goes through it.
@@ -374,7 +385,7 @@ pub fn clickable(resp: &Response) -> Response {
         return resp.clone();
     }
     #[cfg(test)]
-    return from_c(resp.interact(sense));
+    return from_c(resp.egui.interact(sense).into());
     #[cfg(not(test))]
     from_c(Response { sense, ..resp.clone() })
 }
@@ -386,7 +397,7 @@ pub fn at(ui: &Ui, r: egui::Rect, id: egui::Id, sense: Sense) -> Response {
     let resp = {
         let egui = ui.control_of_egui(r, id, sense);
         assert_eq!((resp.layer_id, resp.rect, resp.interact_rect, resp.enabled()), (egui.layer_id, egui.rect, egui.interact_rect, egui.enabled()));
-        egui
+        Response::from(egui)
     };
     from_c(resp)
 }
@@ -394,6 +405,7 @@ pub fn at(ui: &Ui, r: egui::Rect, id: egui::Id, sense: Sense) -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use egui::response::Flags;
     use egui::{vec2, Modifiers, Order, Pos2, Rect, Vec2};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
@@ -413,7 +425,7 @@ mod tests {
                     }
                     all = [0, 1].map(|n| {
                         let r = ui.control_of_egui(Rect::from_min_size(pos2(20.0 + 50.0 * n as f32, 20.0), vec2(40.0, 20.0)), egui::Id::new(n), Sense::click());
-                        reaction(&r).unwrap().key_clicked
+                        reaction(&r.into()).unwrap().0.key_clicked
                     });
                 });
             });
@@ -478,7 +490,7 @@ mod tests {
                     if !t.enabled {
                         ui.disable();
                     }
-                    all.push(if own { at(ui, t.rect, t.id, t.sense) } else { ui.control_of_egui(t.rect, t.id, t.sense) });
+                    all.push(if own { at(ui, t.rect, t.id, t.sense) } else { ui.control_of_egui(t.rect, t.id, t.sense).into() });
                 });
             }
         };
@@ -550,6 +562,7 @@ mod tests {
                 let _ = ctx.run(input, |ctx| {
                     let had = ctx.memory(|m| m.focused());
                     for resp in show(ctx, &things, &order, seed % 2 == 0) {
+                        let resp = resp.egui;
                         // egui took the focus away already, so C is asked as if it were still there.
                         let what = format!("seed {seed}, step {step}, {:?} at {:?}", resp.id, resp.rect);
                         let focused = had == Some(resp.id);

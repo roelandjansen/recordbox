@@ -14,7 +14,8 @@ use crate::c_tip::Tips;
 use crate::theme::WHITE;
 use crate::ui_browser::dropdown;
 use crate::ui_player2::grid_repeat;
-use egui::{pos2, vec2, Align, FontId, Key, Rect, Response};
+use egui::{pos2, vec2, Align, FontId, Key, Rect};
+use crate::response::Response;
 use crate::ui::Ui;
 
 #[cfg(test)]

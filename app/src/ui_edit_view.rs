@@ -26,7 +26,8 @@ use crate::model::*;
 use crate::theme::*;
 use crate::ui_edit::*;
 use crate::ui_kit as kit;
-use egui::{pos2, vec2, Color32, Pos2, Rect, Response, Sense};
+use egui::{pos2, vec2, Color32, Pos2, Rect, Sense};
+use crate::response::Response;
 use crate::ui::Ui;
 use std::collections::HashMap;
 

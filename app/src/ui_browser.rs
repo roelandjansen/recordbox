@@ -31,7 +31,7 @@ pub const ROW_H: f32 = 15.0;
 /// Text size of the track list's title bar and column headers.
 
 /// A click-to-open menu under a custom drawn button.
-pub fn dropdown(ui: &mut Ui, resp: &egui::Response, id: &str, add: impl FnOnce(&mut Ui)) {
+pub fn dropdown(ui: &mut Ui, resp: &crate::response::Response, id: &str, add: impl FnOnce(&mut Ui)) {
     let pid = ui.id().with(("dropdown", id));
     if resp.clicked() {
         crate::c_list::toggle(ui.ctx(), pid);

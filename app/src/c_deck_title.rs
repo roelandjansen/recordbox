@@ -100,7 +100,7 @@ mod tests {
     use rand::{Rng, SeedableRng};
 
     /// The button of the rows of a deck, as it was drawn before.
-    fn row_button(ui: &mut Ui, r: Rect, id: &str, label: &str, lit: bool) -> egui::Response {
+    fn row_button(ui: &mut Ui, r: Rect, id: &str, label: &str, lit: bool) -> crate::response::Response {
         let resp = crate::c_react::at(ui, r, ui.id().with(id), Sense::click());
         let fill = if lit { BLUE.c() } else { crate::ui_feel::face(&resp, BTN.c(), lighten(BTN.c()), BG2.c()) };
         ui.painter().rect_filled(r, 2.0, fill);

@@ -8,7 +8,8 @@ use crate::c_field::NumberField;
 use crate::c_label::Labels;
 use crate::c_list::face;
 use crate::c_react;
-use egui::{self, emath::Numeric, style::WidgetVisuals, vec2, Color32, Key, Response, Sense, TextStyle};
+use egui::{self, emath::Numeric, style::WidgetVisuals, vec2, Color32, Key, Sense, TextStyle};
+use crate::response::Response;
 use crate::ui::{Ui, Widget};
 use std::ops::RangeInclusive;
 
@@ -143,7 +144,7 @@ impl<'a, N: Numeric> Slider<'a, N> {
 impl<N: Numeric> Widget for Slider<'_, N> {
     fn ui(self, ui: &mut Ui) -> Response {
         let all = ui.horizontal(|ui| self.show(ui));
-        all.inner | all.response
+        all.inner.union(all.response)
     }
 }
 
@@ -257,7 +258,7 @@ mod tests {
                     }
                     // How it eases is not compared.
                     for y in &b.0 {
-                        if let Some(own) = both[1].read_response(y.id) {
+                        if let Some(own) = both[1].read_response(y.id).map(crate::response::Response::from) {
                             crate::motion::set(y.id.with("feel_h"), own.hovered() as u8 as f32);
                             crate::motion::set(y.id.with("feel_p"), (own.is_pointer_button_down_on() || crate::focus::both(&own, true).0) as u8 as f32);
                         }

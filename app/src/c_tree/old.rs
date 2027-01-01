@@ -8,7 +8,7 @@ use crate::ui::Ui;
 
 const TREE_FONT: f32 = 10.5;
 
-pub fn row(ui: &mut Ui, r: &Row) -> egui::Response {
+pub fn row(ui: &mut Ui, r: &Row) -> crate::response::Response {
     match r.look {
         Look::Branch => tree_row(ui, r.indent, r.name, r.count, r.selected, r.sign, r.height),
         Look::Collection => collection_row(ui, r.name, (r.sign != TreeIcon::None).then_some(r.sign == TreeIcon::Open), r.indent, r.count, r.selected, r.height),
@@ -16,7 +16,7 @@ pub fn row(ui: &mut Ui, r: &Row) -> egui::Response {
     }
 }
 
-fn tree_row(ui: &mut Ui, d: f32, text: &str, count: Option<usize>, selected: bool, icon: TreeIcon, pitch: f32) -> egui::Response {
+fn tree_row(ui: &mut Ui, d: f32, text: &str, count: Option<usize>, selected: bool, icon: TreeIcon, pitch: f32) -> crate::response::Response {
     let (rr, resp) = crate::c_react::space(ui, vec2(ui.available_width(), pitch), Sense::click_and_drag());
     let p = ui.painter();
     let bg = crate::ui_feel::sel_col(resp.id, selected, crate::ui_feel::hot_col(&resp, crate::ui_feel::outside(BG2), gy(0x262626)), ROW_SEL.c());
@@ -82,7 +82,7 @@ fn count_place(name_end: f32, count_width: f32, right: f32) -> (f32, f32) {
     (x - GAP, x)
 }
 
-fn collection_row(ui: &mut Ui, text: &str, arrow: Option<bool>, indent: f32, count: Option<usize>, selected: bool, pitch: f32) -> egui::Response {
+fn collection_row(ui: &mut Ui, text: &str, arrow: Option<bool>, indent: f32, count: Option<usize>, selected: bool, pitch: f32) -> crate::response::Response {
     let (rr, resp) = crate::c_react::space(ui, vec2(ui.available_width(), pitch), Sense::click());
     let p = ui.painter();
     let bar = Rect::from_min_max(pos2(rr.min.x + 1.0, rr.min.y), pos2(rr.max.x - 1.0, rr.max.y));
@@ -108,7 +108,7 @@ fn collection_row(ui: &mut Ui, text: &str, arrow: Option<bool>, indent: f32, cou
     resp
 }
 
-fn cv_row(ui: &mut Ui, text: &str, icon: TreeIcon, count: Option<usize>, folder: bool, selected: bool, height: f32) -> egui::Response {
+fn cv_row(ui: &mut Ui, text: &str, icon: TreeIcon, count: Option<usize>, folder: bool, selected: bool, height: f32) -> crate::response::Response {
     let (rr, resp) = crate::c_react::space(ui, vec2(ui.available_width(), height), Sense::click());
     let p = ui.painter();
     let bg = crate::ui_feel::sel_col(resp.id, selected, crate::ui_feel::hot_col(&resp, crate::ui_feel::outside(BG2), gy(0x262626)), ROW_SEL.c());

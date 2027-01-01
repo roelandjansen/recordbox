@@ -8,7 +8,8 @@ use crate::c_button::{Button, Buttons};
 use crate::c_controls::{Area, Point};
 use crate::c_react;
 use crate::c_text::Item;
-use egui::{self, pos2, Align, Color32, Context, Id, Key, LayerId, Layout, Order, Pos2, Rect, Response, Sense, Stroke};
+use egui::{self, pos2, Align, Color32, Context, Id, Key, LayerId, Layout, Order, Pos2, Rect, Sense, Stroke};
+use crate::response::Response;
 use crate::ui::Ui;
 use std::cell::RefCell;
 use std::sync::{Arc, Mutex};
@@ -350,12 +351,12 @@ pub(crate) mod tests {
                 }
                 Entry::On(label) => {
                     // (Chosen without closing the menu.)
-                    let resp = if old { ui.egui(|ui| ui.selectable_label(true, label)) } else { ui.item_on(true, label) };
+                    let resp = if old { ui.egui(|ui| ui.selectable_label(true, label)).into() } else { ui.item_on(true, label) };
                     seen.push((label.clone(), resp.rect, resp.clicked()));
                 }
                 Entry::More(label, more) => {
                     let mut inner = Vec::new();
-                    let resp = if old { ui.egui(|ui| ui.menu_button(label, |ui| Ui::within(ui, |ui| show(ui, more, old, &mut inner)))).response } else { ui.menu(label, |ui| show(ui, more, old, &mut inner)) };
+                    let resp = if old { ui.egui(|ui| ui.menu_button(label, |ui| Ui::within(ui, |ui| show(ui, more, old, &mut inner)))).response.into() } else { ui.menu(label, |ui| show(ui, more, old, &mut inner)) };
                     seen.push((label.clone(), resp.rect, resp.clicked()));
                     seen.append(&mut inner);
                 }

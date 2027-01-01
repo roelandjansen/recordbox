@@ -5,7 +5,8 @@ use crate::c_controls::{self, area, with_mesh, Area, Face, Faces, Paint, Point};
 use crate::c_list::face;
 use crate::c_react;
 use crate::c_text::{draw_with, measure_with, RawText};
-use egui::{self, pos2, style::WidgetVisuals, vec2, Color32, FontId, Rect, Response, Sense, Stroke, TextStyle, TextWrapMode, Vec2};
+use egui::{self, pos2, style::WidgetVisuals, vec2, Color32, FontId, Rect, Sense, Stroke, TextStyle, TextWrapMode, Vec2};
+use crate::response::Response;
 use crate::ui::{Ui, Widget};
 
 #[repr(C)]
@@ -230,7 +231,7 @@ impl Widget for Button {
             let faces = Faces { rest: self.look(ui, &w.inactive), over: self.look(ui, &w.hovered), down: self.look(ui, &w.active), hovered, pressed };
             c_controls::face(ui.painter(), r, &faces);
             if !self.caption.text.is_empty() {
-                let color = self.caption.own_color(ui).unwrap_or(ui.style().interact(&resp).text_color());
+                let color = self.caption.own_color(ui).unwrap_or(resp.look(ui.style()).text_color());
                 let at = draw_with(ui.painter(), &font.id.family, |t, p, family| unsafe { button_caption(t, p, &raw(family, color), area(r), room) });
                 self.caption.note(ui, at, color);
             }
@@ -315,7 +316,7 @@ impl Widget for Tick<'_> {
             let mesh = with_mesh(ui.ctx().pixels_per_point(), |p| unsafe { tick_face(&p, &raw(0, Color32::WHITE, state), area(r), &faces, &marks) }).0;
             ui.painter().mesh(mesh);
             if !caption.text.is_empty() {
-                let color = caption.own_color(ui).unwrap_or(ui.style().interact(&resp).text_color());
+                let color = caption.own_color(ui).unwrap_or(resp.look(ui.style()).text_color());
                 let at = draw_with(ui.painter(), &font.id.family, |t, p, family| unsafe { tick_caption(t, p, &raw(family, color, state), area(r), room) });
                 caption.note(ui, at, color);
             }
@@ -434,7 +435,7 @@ pub(crate) mod tests {
                 (b.caption.size, b.caption.color, b.caption.strong, b.fill) = (t.size, t.color, t.strong, t.fill);
                 ui.add_enabled(t.enabled, if t.wide { b.in_one_line() } else { b })
             }
-            (6, true) => ui.egui(|ui| ui.small_button(s)),
+            (6, true) => ui.egui(|ui| ui.small_button(s)).into(),
             (6, false) => ui.push_small(s),
             (7 | 8, true) => {
                 let text = rich();
@@ -445,7 +446,7 @@ pub(crate) mod tests {
                 (k.caption.size, k.caption.color) = (t.size, t.color);
                 ui.add_enabled(t.enabled, k)
             }
-            (_, true) => ui.egui(|ui| ui.radio(t.on, s)),
+            (_, true) => ui.egui(|ui| ui.radio(t.on, s)).into(),
             (_, false) => ui.choice(t.on, s),
         };
         if t.kind == 9 && resp.clicked() {

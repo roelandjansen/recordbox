@@ -4,7 +4,8 @@ use crate::c_controls::{area, with_mesh, Area, Paint, Point};
 use crate::c_panel::{rect, show_in, Controls, Pictures, RawPanel};
 use crate::prefs_rb as rb;
 use crate::theme::is_light;
-use egui::{vec2, Color32, Id, Pos2, Rect, Response, Vec2};
+use egui::{vec2, Color32, Id, Pos2, Rect, Vec2};
+use crate::response::Response;
 use crate::painter::Painter;
 use crate::ui::Ui;
 

@@ -5,7 +5,8 @@ use crate::input::Seen as _;
 use crate::c_controls::{area, with_mesh, Area, Paint, Point};
 use crate::c_react;
 use crate::c_text::{Line, Texts};
-use egui::{self, vec2, Color32, Response, Sense, TextStyle, Vec2};
+use egui::{self, vec2, Color32, Sense, TextStyle, Vec2};
+use crate::response::Response;
 use crate::ui::{Ui, Widget};
 
 extern "C" {
@@ -146,9 +147,9 @@ mod tests {
                             ui.set_max_width(width);
                             let all = |ui: &mut Ui| {
                                 if old {
-                                    let mut all = vec![ui.add(Old(if side { egui::ProgressBar::new(done).desired_width(width) } else { egui::ProgressBar::new(done) }.text("12 / 34  (22 remaining)"))), ui.egui(|ui| ui.separator())];
+                                    let mut all = vec![ui.add(Old(if side { egui::ProgressBar::new(done).desired_width(width) } else { egui::ProgressBar::new(done) }.text("12 / 34  (22 remaining)"))), ui.egui(|ui| ui.separator()).into()];
                                     all.push(ui.add(Old(egui::ProgressBar::new(done).desired_width(width / 2.0).show_percentage())));
-                                    all.extend([ui.egui(|ui| ui.separator()), ui.egui(|ui| ui.spinner()), ui.add(Old(egui::ProgressBar::new(done).desired_width(60.0)))]);
+                                    all.extend([ui.egui(|ui| ui.separator()).into(), ui.egui(|ui| ui.spinner()).into(), ui.add(Old(egui::ProgressBar::new(done).desired_width(60.0)))]);
                                     all
                                 } else {
                                     let mut all = vec![ui.add(if side { Bar::new(done).width(width) } else { Bar::new(done) }.text("12 / 34  (22 remaining)")), ui.line()];

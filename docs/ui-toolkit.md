@@ -156,6 +156,7 @@ scrolling are the ones we would miss.
    The sixteenth is when the next picture is due, so that nothing is drawn while nothing changes: `c/ui/wake.c`, used by `app/src/wake.rs` (`ctx.again()`, `ctx.again_after(…)`).
    The seventeenth is where each control goes: `c/ui/layout.c`, used by `app/src/ui.rs`. The `Ui` in there takes the place of the one of egui everywhere; the controls are told only to C now. In the tests each has one of egui with it, and both must agree after every step.
    The eighteenth is the list of all that a window shows, in the order of its layers: `c/ui/scene.c`, used by `app/src/painter.rs`. The `Painter` in there takes the place of the one of egui, and `app/src/windows.rs` draws what is on that list. So egui no longer knows what shows; only the tests still tell it.
+   The nineteenth is what a control tells about clicks, dragging and the keyboard: `app/src/response.rs`, filled in from `c/ui/react.c`. The `Response` in there takes the place of the one of egui. The edge of a field or a list that has the keyboard is a little larger again; since the focus is kept in C, egui did not know of it.
 
 As with the library, each step can be merged on its own, and we can stop after any of them.
 

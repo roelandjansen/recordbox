@@ -15,7 +15,8 @@ use crate::c_label::Label;
 use crate::c_tip::Tips;
 use crate::theme::*;
 use crate::c_text::Texts;
-use egui::{pos2, vec2, Align2, Color32, FontId, Rect, Response, Sense, Stroke, Vec2};
+use egui::{pos2, vec2, Align2, Color32, FontId, Rect, Sense, Stroke, Vec2};
+use crate::response::Response;
 use crate::ui::Ui;
 pub use crate::prefs_font::{pref, pref_bold, Just};
 pub use crate::theme::{CARD_W, ROW_H, SEP};
@@ -621,7 +622,7 @@ impl Bars {
 /// Covers the press, the drag, the frame the button is released in (a fast drag's last move
 /// arrives together with the release) and a press and release that both arrive in one frame,
 /// which egui reports as neither a click nor a drag when the pointer moved in between.
-pub(crate) fn slider_pos(ui: &Ui, resp: &egui::Response, hit: Rect) -> Option<egui::Pos2> {
+pub(crate) fn slider_pos(ui: &Ui, resp: &crate::response::Response, hit: Rect) -> Option<egui::Pos2> {
     if let Some(p) = resp.interact_pointer_pos().filter(|_| resp.dragged() || resp.is_pointer_button_down_on() || resp.clicked() || resp.drag_stopped()) {
         ui.kept(|d| d.set(resp.id.with("slider_down"), resp.is_pointer_button_down_on()));
         return Some(p);

@@ -191,7 +191,8 @@ pub(crate) mod tests {
     use crate::theme::*;
     use crate::ui_feel::{hl, hover_rect};
     use crate::ui_player::{button, icon_button, press_fired, seg_button, sx};
-    use egui::{self, pos2, vec2, Align2, Context, Event, FontId, Key, Modifiers, PointerButton, Pos2, RawInput, Response, Sense, Stroke, ViewportId, ViewportInfo};
+    use egui::{self, pos2, vec2, Align2, Context, Event, FontId, Key, Modifiers, PointerButton, Pos2, RawInput, Sense, Stroke, ViewportId, ViewportInfo};
+    use crate::response::Response;
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
     use std::cell::RefCell;

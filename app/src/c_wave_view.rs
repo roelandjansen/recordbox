@@ -14,7 +14,8 @@ use crate::c_wave_marks::Wave;
 use crate::model::{Cue, CueKind};
 use crate::ui_perf_layouts::{span, zoom_step};
 use crate::ui_wave::{Detail, Lane};
-use egui::{self, CursorIcon, Key, PointerButton, Pos2, Rect, Response};
+use egui::{self, CursorIcon, Key, PointerButton, Pos2, Rect};
+use crate::response::Response;
 use crate::ui::Ui;
 use std::sync::Arc;
 

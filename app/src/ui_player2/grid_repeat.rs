@@ -3,7 +3,7 @@
 use crate::wake::Again as _;
 use crate::input::Seen as _;
 use crate::keep::Keep as _;
-use egui::{Response};
+use crate::response::Response;
 use crate::ui::Ui;
 use std::time::Duration;
 
