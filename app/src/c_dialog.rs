@@ -1,6 +1,7 @@
 //! The windows of the dialogs, from the C library (c/ui/dialog.h): their sheet, title and cross, where they are and how
 //! large. egui still has the layer of each, moves it while it is dragged, and places what is in it.
 
+use crate::c_layers::Layer;
 use crate::keep::Keep as _;
 use crate::c_controls::{area, with_mesh, Area, Paint, Point};
 use crate::c_panel::{rect, show_in, Pictures, RawPanel};
@@ -169,7 +170,7 @@ impl<'a> Dialog<'a> {
         let raw = RawDialog { title: title.map_or(std::ptr::null(), |t| t.as_ptr()), title_length: title.map_or(0, str::len), ground: self.ground, margin: self.margin, closes: self.open.is_some(), sizes };
         let (id, kept) = (self.id, self.id.with("dialog"));
         let screen = area(ctx.screen_rect());
-        let last = ctx.memory(|m| m.area_rect(id));
+        let last = crate::c_layers::area_of(ctx, id);
         let mut state = ctx.kept(|d| d.get::<State>(kept)).unwrap_or(State { room: self.size, contents: Vec2::ZERO, size: Vec2::ZERO, placed: false });
         let around = |at: Pos2, size: Vec2| rect(unsafe { dialog_around(&raw, point(at.x, at.y), point(size.x, size.y)) });
 
@@ -188,21 +189,21 @@ impl<'a> Dialog<'a> {
             }
         }
 
-        let mut layer = egui::Area::new(id).kind(UiKind::Window).order(self.order);
+        let mut layer = Layer::new(id, self.order, UiKind::Window).moves().stays();
         match (self.place, last) {
-            (Place::Centered(above), _) => layer = layer.anchor(Align2::CENTER_CENTER, vec2(0.0, -above)),
+            (Place::Centered(above), _) => layer = layer.in_the_middle(vec2(0.0, -above)),
             (_, Some(last)) if state.placed => {
                 if let (true, Some(mouse)) = (pulls, ctx.input(|i| i.pointer.interact_pos())) {
                     let least = around(Pos2::ZERO, self.least).size();
                     let to = rect(unsafe { dialog_pulled(area(last), over, point(mouse.x, mouse.y), point(least.x, least.y), screen) });
                     state.room = to.size() - around(Pos2::ZERO, Vec2::ZERO).size();
-                    layer = layer.current_pos(to.min);
+                    layer = layer.at(to.min);
                 }
             }
-            (Place::At(at), _) => layer = layer.current_pos(at),
+            (Place::At(at), _) => layer = layer.at(at),
             (_, last) => {
                 let size = last.map_or(self.size, |r| r.size());
-                layer = layer.current_pos(pos(unsafe { dialog_middle(screen, point(size.x, size.y)) }));
+                layer = layer.at(pos(unsafe { dialog_middle(screen, point(size.x, size.y)) }));
             }
         }
         let size = last.map_or(Vec2::ZERO, |r| r.size());
@@ -405,7 +406,7 @@ mod tests {
                     Dialog::new("middle").size(vec2(340.0, 200.0)).sizes(vec2(50.0, 50.0)).show(ctx, |ui| contents(ui, size));
                 });
             }
-            let r = ctx.memory(|m| m.area_rect(Id::new("middle"))).unwrap();
+            let r = crate::c_layers::area_of(&ctx, Id::new("middle")).unwrap();
             assert!((r.center() - (SIZE / 2.0).to_pos2()).length() < 1.5, "{r:?}");
         }
     }

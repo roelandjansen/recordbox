@@ -128,7 +128,7 @@ fn event(e: &Event) -> Option<RawEvent> {
 
 /// The controls of the picture before from back to front, and what the mouse did since.
 fn begin(ctx: &egui::Context, windows: &Windows) {
-    let mut layers: Vec<egui::LayerId> = ctx.memory(|m| m.layer_ids().collect());
+    let mut layers = crate::c_layers::all(ctx);
     // (Keeps the order of those of the same kind.)
     layers.sort_by_key(|l| l.order);
     let (time, controls, events, keys) = ctx.viewport(|v| {
@@ -165,6 +165,8 @@ fn windows(ctx: &egui::Context) -> Windows {
     if let Some(w) = ctx.kept(|d| d.get::<Windows>(id)) {
         return w;
     }
+    // (Those have to know of a new picture first.)
+    crate::c_layers::install(ctx);
     let windows = Windows::default();
     ctx.kept(|d| d.set(id, windows.clone()));
     let all = windows.clone();
@@ -199,6 +201,16 @@ pub fn dragging(ctx: &egui::Context) -> bool {
     let windows = windows.lock().unwrap();
     // SAFETY: made by react_new.
     windows.get(&ctx.viewport_id()).is_some_and(|w| !w.react.0.is_null() && unsafe { react_dragging(w.react.0) })
+}
+
+/// Whether a control, that is only shown after this, is clicked and dragged.
+pub fn used(ctx: &egui::Context, id: egui::Id, sense: Sense) -> (bool, bool) {
+    let windows = windows(ctx);
+    let windows = windows.lock().unwrap();
+    let Some(w) = windows.get(&ctx.viewport_id()).filter(|w| !w.react.0.is_null()) else { return (false, false) };
+    // SAFETY: made by react_new.
+    let a = unsafe { react_to(w.react.0, Who { id: id.value(), senses: senses(sense), enabled: true, focused: false, enter: false }) };
+    (a.clicked, a.dragged)
 }
 
 fn reaction(resp: &Response) -> Option<Reaction> {
@@ -358,7 +370,7 @@ mod tests {
         egui::CentralPanel::default().show(ctx, |ui| layer(ui, 0));
         for &n in order {
             let kind = if n == 3 { Order::Foreground } else { Order::Middle };
-            egui::Area::new(egui::Id::new(("layer", n))).order(kind).fixed_pos(pos2(20.0 * n as f32, 10.0)).default_size(vec2(100.0, 100.0)).show(ctx, |ui| layer(ui, n));
+            crate::c_layers::Layer::new(egui::Id::new(("layer", n)), kind, egui::UiKind::GenericArea).at(pos2(20.0 * n as f32, 10.0)).width(100.0).show(ctx, |ui| layer(ui, n));
         }
         all
     }

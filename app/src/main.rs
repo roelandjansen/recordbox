@@ -32,6 +32,7 @@ mod c_info;
 mod c_label;
 mod c_loops;
 mod c_loudness;
+mod c_layers;
 mod c_list;
 mod c_marks;
 mod c_grid;

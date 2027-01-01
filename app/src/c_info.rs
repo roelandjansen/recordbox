@@ -101,7 +101,7 @@ pub fn show(app: &mut App, ui: &mut Ui, r: Rect) {
     }
     // The colours come and go softly. SAFETY: these only compute.
     let row = rect(unsafe { info_color_row(area(r)) });
-    crate::ui_feel::swap_veil(ui.id().with("feel_infocol"), ui.rect_contains_pointer(row), row, gy(0x0F0F0F));
+    crate::ui_feel::swap_veil(ui.id().with("feel_infocol"), crate::c_layers::mouse_in(ui, row), row, gy(0x0F0F0F));
     let mut text = comment;
     let field = rect(unsafe { info_field(area(r)) });
     let field = ui.put(field, TextField::new(&mut text).frame(false).font(FontId::proportional(11.0)).text_color(WHITE.c()));
@@ -162,7 +162,7 @@ mod tests {
             }
         }
         let crow = Rect::from_min_max(pos2(x0, y0 + 32.0), pos2(sheet.max.x, y0 + 62.0));
-        if ui.rect_contains_pointer(crow) {
+        if crate::c_layers::mouse_in(ui, crow) {
             for i in 0..9u8 {
                 let rr = Rect::from_min_size(pos2(x0 + 10.0 + i as f32 * 18.0, y0 + 40.0), vec2(14.0, 14.0));
                 let resp = crate::c_react::at(ui, rr, ui.id().with(("infocol", i)), Sense::click());

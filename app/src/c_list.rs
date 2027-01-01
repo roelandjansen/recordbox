@@ -105,19 +105,11 @@ pub fn show(ui: &Ui, id: Id, field: &Response, side: AboveOrBelow, closes: Close
     if !is_open(ctx, id) {
         return;
     }
-    // egui makes the layer for it, and takes it for a popup of its own.
     crate::c_tip::menu(ctx, ui.layer_id());
     let around = DRAWING.replace(Some(id));
-    ctx.memory_mut(|m| m.open_popup(id));
-    popup(ui, id, field, side, add);
-    ctx.memory_mut(|m| match around {
-        Some(id) => m.open_popup(id),
-        None => m.close_popup(),
-    });
+    let (layer, rect) = popup(ui, id, field, side, add);
     DRAWING.set(around);
     let part = |r: Option<&Response>, area| Part { area: c_controls::area(area), under_mouse: r.is_some_and(|r| r.contains_pointer() || r.hovered()) };
-    let layer = ctx.read_response(id.with("move"));
-    let rect = ctx.memory(|m| m.area_rect(id)).unwrap_or(egui::Rect::NOTHING);
     let (clicked, at, escape) = ctx.input(|i| (i.pointer.any_click(), i.pointer.interact_pos(), i.key_pressed(Key::Escape)));
     let p = at.unwrap_or_default();
     let input = Input {
@@ -133,11 +125,13 @@ pub fn show(ui: &Ui, id: Id, field: &Response, side: AboveOrBelow, closes: Close
 }
 
 /// Its sheet, at least as wide as the field.
-fn popup(ui: &Ui, id: Id, field: &Response, side: AboveOrBelow, add: impl FnOnce(&mut Ui)) {
+fn popup(ui: &Ui, id: Id, field: &Response, side: AboveOrBelow, add: impl FnOnce(&mut Ui)) -> (Option<Response>, egui::Rect) {
     #[cfg(test)]
     if crate::old_controls::POPUP.get() {
+        ui.memory_mut(|m| m.open_popup(id));
         egui::popup::popup_above_or_below_widget(ui, id, field, side, egui::PopupCloseBehavior::IgnoreClicks, add);
-        return;
+        ui.memory_mut(|m| m.close_popup());
+        return (ui.ctx().read_response(id.with("move")), ui.memory(|m| m.area_rect(id)).unwrap_or(egui::Rect::NOTHING));
     }
     let (at, corner) = match side {
         AboveOrBelow::Above => (field.rect.left_top(), Align2::LEFT_BOTTOM),
@@ -145,7 +139,7 @@ fn popup(ui: &Ui, id: Id, field: &Response, side: AboveOrBelow, add: impl FnOnce
     };
     let style = ui.style().clone();
     let width = (field.rect.width() - 2.0 * crate::c_dialog::sheet_margin(ui)).max(0.0);
-    egui::Area::new(id).kind(UiKind::Popup).order(Order::Foreground).fixed_pos(at).pivot(corner).default_width(width).show(ui.ctx(), |ui| {
+    let shown = crate::c_layers::Layer::new(id, Order::Foreground, UiKind::Popup).corner_at(corner, at).width(width).show(ui.ctx(), |ui| {
         crate::c_dialog::sheet(ui, &style, |ui| {
             ui.with_layout(Layout::top_down_justified(Align::LEFT), |ui| {
                 ui.set_min_width(width);
@@ -153,6 +147,7 @@ fn popup(ui: &Ui, id: Id, field: &Response, side: AboveOrBelow, add: impl FnOnce
             })
         })
     });
+    (Some(shown.resp), shown.area)
 }
 
 pub(crate) fn face(v: &WidgetVisuals, there: bool) -> Face {
@@ -242,7 +237,7 @@ impl Field {
         let list = id.with("popup");
         let ctx = ui.ctx().clone();
         let opened = is_open(&ctx, list);
-        let height = ctx.memory(|m| m.area_rect(list)).map_or(100.0, |r| r.height());
+        let height = crate::c_layers::area_of(&ctx, list).map_or(100.0, |r| r.height());
         let below = unsafe { list_fits_below(ui.next_widget_position().y, ui.spacing().interact_size.y, height, c_controls::area(ctx.screen_rect())) };
         let side = if below { AboveOrBelow::Below } else { AboveOrBelow::Above };
 
@@ -413,7 +408,9 @@ mod tests {
         if seen.is_empty() || rng.gen_range(0..5) == 0 {
             return pos2(rng.gen_range(0.0..SIZE.x), rng.gen_range(0.0..SIZE.y));
         }
-        let r = seen[rng.gen_range(0..seen.len())].1;
+        // (Mostly to an item, if a list is open.)
+        let items: Vec<Rect> = seen.iter().filter(|s| !["field", "thing", "after"].iter().any(|n| s.0.starts_with(n))).map(|s| s.1).collect();
+        let r = if !items.is_empty() && rng.gen_range(0..3) > 0 { items[rng.gen_range(0..items.len())] } else { seen[rng.gen_range(0..seen.len())].1 };
         pos2(rng.gen_range(r.min.x..=r.max.x), rng.gen_range(r.min.y..=r.max.y))
     }
 
@@ -423,16 +420,21 @@ mod tests {
         let (mut chosen, mut open) = (0, 0);
         for seed in 0..120 {
             let rng = &mut StdRng::seed_from_u64(seed);
-            let all: Vec<Choice> = (0..6).map(|_| choice(rng)).collect();
+            let mut all: Vec<Choice> = (0..6).map(|_| choice(rng)).collect();
+            // (These have to fit: egui looks for the mouse where a list was asked to be, see `moved_into_the_window`.)
+            all[4].entries.truncate(3);
+            all[5].entries.truncate(2);
             let both = [Context::default(), Context::default()];
             for ctx in &both {
                 crate::theme::apply(ctx);
             }
             let (mut at, mut time, mut down, mut shown) = (pos2(0.0, 0.0), 0.0, false, true);
             let mut seen = Seen::new();
+            let mut fresh = false;
             for step in 0..200 {
                 let mut events = Vec::new();
-                for _ in 0..rng.gen_range(0..3) {
+                // (In the picture in which a layer is only measured, egui takes a guess of its place for the mouse; here it has none yet.)
+                for _ in 0..if fresh { 0 } else { rng.gen_range(0..3) } {
                     match rng.gen_range(0..40) {
                         0 => events.push(Event::PointerGone),
                         1 => events.push(Event::Key { key: Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::NONE }),
@@ -456,11 +458,12 @@ mod tests {
                     let _ = both[i].run(input, |ctx| seen = picture(ctx, &all, i == 0, shown));
                     seen
                 });
-                let near = |a: &(String, Rect, bool), b: &(String, Rect, bool)| a.0 == b.0 && a.2 == b.2 && (a.1.min - b.1.min).length() < 0.01 && (a.1.max - b.1.max).length() < 0.01;
+                let near = |a: &(String, Rect, bool), b: &(String, Rect, bool)| a.0 == b.0 && (a.2 == b.2 || fresh && a.0.starts_with("thing")) && (a.1.min - b.1.min).length() < 0.01 && (a.1.max - b.1.max).length() < 0.01;
                 let other = (0..a.len().max(b.len())).find(|i| !matches!((a.get(*i), b.get(*i)), (Some(a), Some(b)) if near(a, b)));
                 assert!(other.is_none(), "seed {seed}, step {step}, {events:?}: {:?} {:?}", a.get(other.unwrap()), b.get(other.unwrap()));
                 chosen += a.iter().filter(|s| s.2 && !s.0.starts_with("field") && !s.0.starts_with("thing")).count();
                 open += (a.len() > 8) as usize;
+                fresh = a.len() != seen.len();
                 seen = a;
             }
         }
@@ -541,5 +544,45 @@ mod tests {
         let (seen, _) = click(gear, false);
         click(place(&seen, "field 1"), false);
         assert!(click(Some(pos2(500.0, 300.0)), false).0.is_empty());
+    }
+
+    /// A list that is too long for its place moves up, and all of it is still the list for the mouse.
+    #[test]
+    fn moved_into_the_window() {
+        let ctx = Context::default();
+        crate::theme::apply(&ctx);
+        let (mut time, mut chosen) = (0.0, vec![]);
+        let mut click = |at: Pos2| {
+            let button = |pressed| Event::PointerButton { pos: at, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+            let mut items = vec![];
+            for events in [vec![Event::PointerMoved(at)], vec![button(true)], vec![button(false)], vec![], vec![]] {
+                time += 0.05;
+                let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, SIZE)), time: Some(time), events, ..Default::default() };
+                let _ = ctx.run(input, |ctx| {
+                    items.clear();
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        let thing = crate::c_react::at(ui, Rect::from_min_size(pos2(40.0, 200.0), vec2(90.0, 24.0)), Id::new("thing"), Sense::click());
+                        if thing.clicked() {
+                            toggle(ui.ctx(), Id::new("list"));
+                        }
+                        show(ui, Id::new("list"), &thing, AboveOrBelow::Below, Closes::Elsewhere, |ui| {
+                            for i in 0..8 {
+                                let resp = ui.item_on(false, format!("item {i}"));
+                                items.push(resp.rect);
+                                if resp.clicked() {
+                                    chosen.push(i);
+                                }
+                            }
+                        });
+                    });
+                });
+            }
+            (items, chosen.clone())
+        };
+        let (items, _) = click(pos2(50.0, 210.0));
+        assert!(items.len() == 8 && items[0].max.y < 200.0 && items[7].max.y < SIZE.y, "{items:?}");
+        let (open, now) = click(items[0].center());
+        assert!(open.len() == 8 && now == [0], "{now:?}");
+        assert!(click(pos2(400.0, 30.0)).0.is_empty());
     }
 }

@@ -266,7 +266,7 @@ fn track_table(app: &mut App, ui: &mut egui::Ui, table: Rect, ids: &[i64], salt:
     if let Some((id, at)) = app.dupes.path_popup.clone() {
         let list = app.dupes.paths.get(&id).cloned().unwrap_or_default();
         let mut close = false;
-        let area = egui::Area::new(egui::Id::new((salt, "paths"))).order(egui::Order::Tooltip).fixed_pos(at).show(ui.ctx(), |ui| {
+        let area = crate::c_layers::Layer::new(egui::Id::new((salt, "paths")), egui::Order::Tooltip, egui::UiKind::GenericArea).at(at).show(ui.ctx(), |ui| {
             let mut style = (**ui.style()).clone();
             style.visuals.window_fill = gy(0x202020);
             crate::c_dialog::sheet(ui, &style, |ui| {
@@ -278,7 +278,7 @@ fn track_table(app: &mut App, ui: &mut egui::Ui, table: Rect, ids: &[i64], salt:
                 }
             });
         });
-        if close || (ui.input(|i| i.pointer.any_pressed()) && !area.response.rect.contains(ui.input(|i| i.pointer.interact_pos().unwrap_or_default())) && open_paths.is_none()) {
+        if close || (ui.input(|i| i.pointer.any_pressed()) && !area.area.contains(ui.input(|i| i.pointer.interact_pos().unwrap_or_default())) && open_paths.is_none()) {
             app.dupes.path_popup = None;
         }
     }

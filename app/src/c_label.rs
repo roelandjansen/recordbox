@@ -280,12 +280,12 @@ mod tests {
                     };
                     places.clear();
                     let _ = both[i].run(input, |ctx| {
-                        egui::Area::new(Id::new("a")).fixed_pos(pos2(20.0, 20.0)).fade_in(false).show(ctx, |ui| {
+                        let all = |ui: &mut Ui| {
                             ui.set_max_width(width);
                             let mut one = |ui: &mut Ui, s: &str| {
                                 let r = if i == 0 { ui.add(egui::Label::new(RichText::new(s).size(size)).truncate()) } else { cut(ui, s, FontId::proportional(size), Color32::WHITE) };
                                 let tip = LayerId::new(Order::Tooltip, r.id.with(0usize));
-                                places.push((r.rect, ctx.memory(|m| m.areas().is_visible(&tip))));
+                                places.push((r.rect, if i == 0 { ctx.memory(|m| m.areas().is_visible(&tip)) } else { crate::c_layers::shows(ctx, tip.id) }));
                             };
                             if grid {
                                 egui::Grid::new("g").num_columns(1).show(ui, |ui| {
@@ -297,7 +297,12 @@ mod tests {
                             } else {
                                 texts.iter().for_each(|s| one(ui, s));
                             }
-                        });
+                        };
+                        if i == 0 {
+                            egui::Area::new(Id::new("a")).fixed_pos(pos2(20.0, 20.0)).fade_in(false).show(ctx, all);
+                        } else {
+                            crate::c_layers::Layer::new(Id::new("a"), Order::Middle, egui::UiKind::GenericArea).at(pos2(20.0, 20.0)).show(ctx, all);
+                        }
                     });
                 }
                 places

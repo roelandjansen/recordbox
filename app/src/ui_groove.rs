@@ -60,7 +60,7 @@ fn dropped_on_slots(app: &mut App, ui: &Ui, panel: Rect, deck: usize) {
     let bank = app.gc.set.decks[deck].bank.min(1) as usize;
     for row in 0..ROWS {
         let r = crate::c_groove::slot_place(panel, row);
-        let (over, idx) = (ui.rect_contains_pointer(r), row + ROWS * bank);
+        let (over, idx) = (crate::c_layers::mouse_in(ui, r), row + ROWS * bank);
         if over && ui.input(|i| i.pointer.primary_released()) {
             if let Some(clip) = app.gc.drag_capture.take() {
                 app.capture_clip(deck, idx, clip);

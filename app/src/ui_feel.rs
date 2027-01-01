@@ -460,7 +460,7 @@ pub fn row_bg(ui: &Ui, key: Id, rect: Rect, selected: bool, base: Color32, sel: 
 /// The pointer is over `rect` and nothing is being dragged or pressed elsewhere.
 fn hover_row(ui: &Ui, rect: Rect) -> bool {
     let Some(p) = ui.ctx().pointer_hover_pos() else { return false };
-    rect.contains(p) && ui.clip_rect().contains(p) && !ui.ctx().dragged_id().is_some() && ui.ctx().layer_id_at(p).map_or(true, |l| l == ui.layer_id())
+    rect.contains(p) && ui.clip_rect().contains(p) && !ui.ctx().dragged_id().is_some() && crate::c_layers::under(ui.ctx(), p).map_or(true, |l| l == ui.layer_id())
 }
 
 #[derive(Clone, Copy)]
@@ -881,7 +881,7 @@ fn dialog_keys_input(ctx: &egui::Context, raw: &mut egui::RawInput) {
     let vp = ctx.viewport_id();
     let cands = KEYS_LAST.with(|k| k.borrow().iter().filter(|x| x.0 == vp && motion::extras()).copied().collect::<Vec<_>>());
     // The frontmost layer that has such buttons.
-    let order: Vec<egui::LayerId> = ctx.memory(|m| m.layer_ids().collect());
+    let order = crate::c_layers::all(ctx);
     let rank = |l: egui::LayerId| (l.order as usize, order.iter().position(|x| *x == l).unwrap_or(0));
     let top = cands.iter().map(|c| c.1).max_by_key(|l| rank(*l));
     // Tab goes around in the front dialog, and never to what is behind it.
