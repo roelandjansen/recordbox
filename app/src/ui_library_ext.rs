@@ -2,6 +2,7 @@
 //! Track Filter, the docked Information window, Missing File Manager, Histories, Tag List,
 //! Matching, Related Tracks lists, the Playlist Palette and the iTunes / rekordbox xml sources.
 
+use crate::focus::Keys as _;
 use crate::c_grid::{Cells, Grid};
 use crate::keep::Keep as _;
 use crate::c_dialog::Dialog;
@@ -142,14 +143,14 @@ pub fn inline_editor(app: &mut App, ui: &mut Ui, r: Rect) {
     ui.painter().edge(r, 0.0, 1.0, BLUE);
     app.ext.edit_drawn = true;
     if !ed.focused {
-        te.request_focus();
+        te.ask_keys();
         // (See c_field: with an arrow key it may be gone again.)
         ed.focused = !crate::c_field::arrow_pressed(ui.ctx());
         ui.ctx().request_repaint();
         app.ext.edit = Some(ed);
         return;
     }
-    if te.lost_focus() {
+    if te.lost_keys() {
         if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
             return;
         }
@@ -171,7 +172,7 @@ pub fn color_picker(app: &mut App, ctx: &egui::Context) {
             ui.spacing_mut().item_spacing = vec2(0.0, 1.0);
             let cur = app.track(id).map(|t| t.color).unwrap_or(0);
             for i in (1..=8u8).chain([0u8]) {
-                let (rr, resp) = ui.allocate_exact_size(vec2(118.0, 17.0), Sense::click());
+                let (rr, resp) = crate::c_react::space(ui, vec2(118.0, 17.0), Sense::click());
                 if let Some(c) = if cur == i { Some(crate::ui_feel::hl(&resp, BTN, ROW_SEL)) } else { crate::ui_feel::hover_fill(&resp, ROW_SEL) } {
                     ui.painter().fill(rr, 2.0, c);
                 }
@@ -822,11 +823,11 @@ pub fn tree_search_field(app: &mut App, ui: &mut Ui) {
     }
     let focus_key = egui::Id::new("tree_search_focus");
     if ui.ctx().kept(|d| d.get::<bool>(focus_key)).unwrap_or(false) {
-        te.request_focus();
+        te.ask_keys();
         ui.ctx().kept(|d| d.set(focus_key, false));
     }
     let xr = Rect::from_center_size(pos2(fr.max.x - 8.0, fr.center().y), vec2(12.0, 12.0));
-    let x = ui.interact(xr, ui.id().with("tree_search_clear"), Sense::click());
+    let x = crate::c_react::at(ui, xr, ui.id().with("tree_search_clear"), Sense::click());
     crate::c_draw::cross(ui.painter(), xr.shrink(3.0), 1.2, crate::ui_feel::hl(&x, DIM2.c(), WHITE.c()));
     if x.clicked() {
         app.ext.tree_search.clear();
@@ -1070,9 +1071,9 @@ pub fn related_panel(app: &mut App, ui: &mut Ui) {
                     ui.add(TextField::new(&mut s).desired_width(150.0))
                 }).inner;
                 // Whether the field just gave up focus must be read before focus is asked for again.
-                let gave_up = resp.lost_focus();
+                let gave_up = resp.lost_keys();
                 if !gave_up {
-                    resp.request_focus();
+                    resp.ask_keys();
                 }
                 app.ext.related_rename = Some((ri, s.clone()));
                 if gave_up {
@@ -1217,7 +1218,7 @@ pub fn source_tree(app: &mut App, ui: &mut Ui, kind: u8) {
     let head = tree_row(ui, 0, source_name(kind), None, false, TreeIcon::Open, 15.0);
     // Reload button at the right end of the heading.
     let rr = Rect::from_center_size(pos2(head.rect.max.x - 12.0, head.rect.center().y), vec2(16.0, 16.0));
-    let rb = ui.interact(rr, ui.id().with(("src_reload", kind)), Sense::click());
+    let rb = crate::c_react::at(ui, rr, ui.id().with(("src_reload", kind)), Sense::click());
     crate::c_draw::again(ui.painter(), rr.shrink(1.0), crate::ui_feel::hl(&rb, DIM2.c(), WHITE.c()));
     let rb = if app.prefs.tooltips { rb.tip(if kind == SRC_ITUNES { "Reload:\nReload iTunes library." } else { "Reload" }) } else { rb };
     if rb.clicked() {
@@ -1484,7 +1485,7 @@ fn info_field(app: &mut App, g: &mut Cells, label: &str, col: Col, ids: &[i64], 
         te = te.hint_text("").hint_look(DIM.c(), None);
     }
     let resp = g.add(te);
-    if resp.has_focus() || resp.changed() {
+    if resp.has_keys() || resp.changed() {
         // Focus moved here from another field that was still being edited: that one is applied
         // first.
         if let Some((c, text)) = app.ext.info_edit.take() {
@@ -1494,7 +1495,7 @@ fn info_field(app: &mut App, g: &mut Cells, label: &str, col: Col, ids: &[i64], 
         }
         app.ext.info_edit = Some((col, s.clone()));
     }
-    if resp.lost_focus() && editing {
+    if resp.lost_keys() && editing {
         let esc = g.ctx().input(|i| i.key_pressed(egui::Key::Escape));
         if let Some((c, text)) = app.ext.info_edit.take() {
             if c == col && !esc {
@@ -1533,8 +1534,8 @@ fn summary_typing(app: &mut App, ui: &mut Ui, r: Rect, col: Col, ids: &[i64]) {
     let Some((_, mut s)) = app.ext.info_edit.clone().filter(|e| e.0 == col) else { return };
     let resp = ui.put(r, TextField::new(&mut s).font(rb(13.5)).margin(egui::Margin::symmetric(2, 0)));
     // Whether the field just gave up focus must be read before focus is asked for again.
-    if !resp.lost_focus() {
-        resp.request_focus();
+    if !resp.lost_keys() {
+        resp.ask_keys();
         app.ext.info_edit = Some((col, s));
         return;
     }
@@ -1688,7 +1689,7 @@ pub fn info_panel(app: &mut App, ui: &mut Ui, r: Rect) {
                     g.line(|ui| {
                         ui.spacing_mut().item_spacing.x = 2.0;
                         for i in (1..=8u8).chain([0u8]) {
-                            let (cr, cresp) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::click());
+                            let (cr, cresp) = crate::c_react::space(ui, vec2(14.0, 14.0), Sense::click());
                             crate::c_draw::color(ui.painter(), cr.shrink(2.0), (i > 0).then(|| label_color(i)), DIM.c());
                             if color == Some(i) && i > 0 {
                                 ui.painter().edge(cr, 2.0, 1.2, WHITE);
@@ -1893,7 +1894,7 @@ fn missing_file_manager(app: &mut App, ctx: &egui::Context) {
         tui.spacing_mut().scroll.bar_width = 4.0;
         tui.spacing_mut().item_spacing = vec2(0.0, 0.0);
         let cmd = ui.input(|i| i.modifiers.command);
-        let bg = tui.interact(table, tui.id().with("mfm_bg"), Sense::click());
+        let bg = crate::c_react::at(&tui, table, tui.id().with("mfm_bg"), Sense::click());
         crate::c_area::ScrollArea::horizontal().id_salt("mfm_h").auto_shrink([false, false]).always_bar().show(&mut tui, |ui| {
             let (hr, _) = ui.allocate_exact_size(vec2(content_w, managers::HEAD_HEIGHT), Sense::hover());
             managers::missing_heads(ui, hr);

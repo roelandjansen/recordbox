@@ -301,7 +301,7 @@ mod tests {
                 }
                 write(tl, "TRIM", arial_b(10.0), WHITE.c());
             }
-            if ui.interact(Rect::from_center_size(tl, vec2(36.0, 10.0)), ui.id().with(("triml", n)), Sense::click()).tip(&d.amount).clicked() {
+            if crate::c_react::at(ui, Rect::from_center_size(tl, vec2(36.0, 10.0)), ui.id().with(("triml", n)), Sense::click()).tip(&d.amount).clicked() {
                 d.gain_shows = !d.gain_shows;
                 changed = true;
             }
@@ -315,7 +315,7 @@ mod tests {
                 }
                 let new = knob(ui, at(x.knobs, y.knobs[i]), ("eq", n, i), val, 0.5, if iso { PARTS[i] } else { WHITE.c() });
                 let lc = at(x.knobs, y.knobs[i] + y.label);
-                let lr = ui.interact(Rect::from_center_size(lc, vec2(40.0, 10.0)), ui.id().with(("eql", n, i)), Sense::click());
+                let lr = crate::c_react::at(ui, Rect::from_center_size(lc, vec2(40.0, 10.0)), ui.id().with(("eql", n, i)), Sense::click());
                 write(lc, name, arial_b(if iso && four { 8.5 } else { 10.0 }), if val < 0.01 { hex(0xE61E1E) } else { WHITE.c() });
                 let killed = lr.tip("Click to change the value to [0]").clicked();
                 if let Some(v) = if killed { Some(if val < 0.01 { 0.5 } else { 0.0 }) } else { new } {
@@ -328,7 +328,7 @@ mod tests {
                 }
             }
             let cr = Rect::from_center_size(at(x.fader, y.cue), vec2(32.0, 18.0));
-            let cresp = ui.interact(cr, ui.id().with(("cue", n)), Sense::click());
+            let cresp = crate::c_react::at(ui, cr, ui.id().with(("cue", n)), Sense::click());
             p.rect_filled(cr, 2.0, if m.cue { hex(0xFFA500) } else { hl(&cresp, BTN.c(), lighten(BTN.c())) });
             write(cr.center(), "CUE", arial_b(10.0), if m.cue { BG.c() } else { WHITE.c() });
             if cresp.tip(if s.headphones { "Headphones CUE" } else { "Headphones CUE.\nNo headphones output is set: choose one in Preferences > Audio > Input/Output (it needs a device with four or more outputs)." }).clicked() {
@@ -337,7 +337,7 @@ mod tests {
             }
             let (Pos2 { x: fx, y: ft }, fb) = (at(x.fader, y.fader_top), r.min.y + y.fader_bottom);
             let fr = Rect::from_min_max(pos2(fx - 12.0, ft - 4.0), pos2(fx + 12.0, fb + 4.0));
-            let fresp = ui.interact(fr, ui.id().with(("fader", n)), Sense::click_and_drag());
+            let fresp = crate::c_react::at(ui, fr, ui.id().with(("fader", n)), Sense::click_and_drag());
             if let Some(pp) = crate::ui_kit::slider_pos(ui, &fresp, fr) {
                 m.fader = feel::fader_fine(ui, &fresp, m.fader, fb - ft, -pp.y).unwrap_or(((fb - pp.y) / (fb - ft)).clamp(0.0, 1.0));
                 changed = true;
@@ -363,7 +363,7 @@ mod tests {
             }
             if s.stems {
                 let sr = Rect::from_center_size(at(x.fader, y.stem), vec2(32.0, 16.0));
-                let sresp = ui.interact(sr, ui.id().with(("stemiso", n)), Sense::click());
+                let sresp = crate::c_react::at(ui, sr, ui.id().with(("stemiso", n)), Sense::click());
                 p.rect_filled(sr, 2.0, if m.stem_iso_on { BLUE.c() } else { hl(&sresp, BTN.c(), lighten(BTN.c())) });
                 write(sr.center(), "STEM", caps(8.5), WHITE.c());
                 if sresp.tip("STEM ISO Mode:\nSet to STEM ISO mode when set to on, enabling volume adjustment of each Stem. Set to EQ mode when set to off, enabling frequency band adjustment for HIGH/MID/LOW.").clicked() {

@@ -418,7 +418,7 @@ mod tests {
                 ui.interact(r, ui.id().with(("prefs_absent", page)), Sense::hover()).tip(why);
                 continue;
             }
-            let resp = ui.interact(r, ui.id().with(("prefs_page", page)), Sense::click());
+            let resp = crate::c_react::at(ui, r, ui.id().with(("prefs_page", page)), Sense::click());
             let now = sel_amt(resp.id, s.0 == Some(n));
             let bg = crate::motion::mix(hl(&resp, BG2.c(), gy(0x2A2A2A)), PBLUE, now);
             if bg != BG2 {
@@ -437,7 +437,7 @@ mod tests {
                 break;
             }
             let r = Rect::from_min_size(at(x, 4.0), vec2(w, 30.0));
-            let resp = ui.interact(r, ui.id().with(("prefs_tab", s.0, i)), if why.is_none() { Sense::click() } else { Sense::hover() });
+            let resp = crate::c_react::at(ui, r, ui.id().with(("prefs_tab", s.0, i)), if why.is_none() { Sense::click() } else { Sense::hover() });
             let now = sel_amt(resp.id, s.1 == i);
             p.rect_filled(r, 0.0, crate::motion::mix(hl_if(&resp, why.is_none(), BG2.c(), gy(0x2A2A2A)), PBLUE, now));
             pf::draw(ui, r, t, 14.0, false, crate::motion::mix(if why.is_some() { OFF.c() } else { PREF_CAT.c() }, ON_ACCENT.c(), now), Just::Centre);
@@ -484,7 +484,7 @@ mod tests {
         let sense = |on: bool| if on { Sense::click() } else { Sense::hover() };
         for (n, (sign, y, tip)) in [(">", 221.0, "Make active"), ("<", 251.0, if can[1] { "Make inactive" } else { "Greyed items are always shown on the players." })].into_iter().enumerate() {
             let r = Rect::from_min_size(at(304.0, y), vec2(20.0, 20.0));
-            let resp = ui.interact(r, ui.id().with(n), sense(can[n]));
+            let resp = crate::c_react::at(ui, r, ui.id().with(n), sense(can[n]));
             // (It was half as dark as well when it could not be used.)
             paint_button_t(&p, r, hover_if(&resp, can[n]), press_if(&resp, can[n]));
             p.write(r.center(), Align2::CENTER_CENTER, sign, inter(12.0), if can[n] { WHITE.c() } else { OFF.c() });
@@ -494,7 +494,7 @@ mod tests {
         }
         for (n, x, up, tip) in [(2, 452.0, false, "Down"), (3, 478.0, true, "Up")] {
             let r = Rect::from_min_size(at(x, 446.0), vec2(20.0, 20.0));
-            let resp = ui.interact(r, ui.id().with(n), sense(can[n]));
+            let resp = crate::c_react::at(ui, r, ui.id().with(n), sense(can[n]));
             let over = hl_if(&resp, can[n], gy(0x555555), gy(0x666666));
             p.rect_filled(r, 2.0, if can[n] { over } else { gy(0x3A3A3A).into() });
             let (a, b) = if up { (12.0, 8.0) } else { (8.0, 12.0) };
@@ -521,7 +521,7 @@ mod tests {
         let mut done = None;
         for (n, name) in ["GENRE", "ARTIST", "BPM", "DATE ADDED"].iter().enumerate() {
             let r = Rect::from_min_size(r.min + vec2(0.0, 20.0 * n as f32), vec2(r.width(), 20.0));
-            let resp = ui.interact(r, ui.id().with(n), Sense::click());
+            let resp = crate::c_react::at(ui, r, ui.id().with(n), Sense::click());
             let on = s.0 == Some(n);
             if on {
                 ui.painter().rect_filled(r, 0.0, PBLUE);
@@ -548,7 +548,7 @@ mod tests {
         for n in 0..5 {
             let r = Rect::from_min_size(all.min + vec2(0.0, KEY_HEIGHT * n as f32), vec2(all.width(), KEY_HEIGHT));
             if n == 0 || n == 4 {
-                let resp = ui.interact(r, ui.id().with(n), Sense::click());
+                let resp = crate::c_react::at(ui, r, ui.id().with(n), Sense::click());
                 let c = r.left_center() + vec2(12.0, 0.0);
                 let tri = if n == 0 { vec![c + vec2(-4.0, -2.5), c + vec2(4.0, -2.5), c + vec2(0.0, 3.5)] } else { vec![c + vec2(-2.5, -4.0), c + vec2(3.5, 0.0), c + vec2(-2.5, 4.0)] };
                 ui.painter().add(Shape::convex_polygon(tri, hl(&resp, DIM2.c(), WHITE.c()), Stroke::NONE));
@@ -561,7 +561,7 @@ mod tests {
             let waits = s.0 == Some(n);
             pf::draw(ui, Rect::from_min_max(pos2(r.min.x + 40.0, r.min.y), pos2(r.max.x - 190.0, r.max.y)), "Play/Pause", 15.0, false, if s.2 == n { DIM2.c() } else { WHITE.c() }, Just::Left);
             let br = Rect::from_min_size(pos2(r.max.x - 186.0, r.min.y + 2.0), vec2(170.0, 20.0));
-            let resp = ui.interact(br, ui.id().with(n), if s.1 { Sense::hover() } else { Sense::click() });
+            let resp = crate::c_react::at(ui, br, ui.id().with(n), if s.1 { Sense::hover() } else { Sense::click() });
             ui.painter().rect_filled(br, 3.0, if waits { PBLUE } else { hl_if(&resp, !s.1, gy(0x323232), gy(0x3C3C3C)) });
             pf::draw(ui, br, "Ctrl + A", 14.0, false, if s.1 { DIM2.c() } else if waits { ON_ACCENT.c() } else { WHITE.c() }, Just::Centre);
             if resp.tip("A tip").clicked() {
@@ -682,7 +682,7 @@ mod tests {
         let vr = Rect::from_min_size(pos2(o.x + 84.0, o.y), vec2(100.0, 20.0));
         p.rect_filled(vr, 0.0, ON_ACCENT);
         let tr = Rect::from_min_size(pos2(o.x + 200.0, o.y), vec2(398.0, 20.0));
-        let resp = ui.interact(tr, ui.id().with("rec_silence"), Sense::click_and_drag());
+        let resp = crate::c_react::at(ui, tr, ui.id().with("rec_silence"), Sense::click_and_drag());
         let handle = 5.0;
         if resp.double_clicked() || (resp.clicked() && ui.input(|i| i.modifiers.alt)) {
             value = -38.0;

@@ -155,7 +155,7 @@ mod tests {
         }
         for s in 1..=5u8 {
             let c = pos2(x0 + 15.75 + (s - 1) as f32 * 16.0, y0 + 15.75);
-            let resp = ui.interact(Rect::from_center_size(c, vec2(16.0, 20.0)), ui.id().with(("infostar", s)), Sense::click());
+            let resp = crate::c_react::at(ui, Rect::from_center_size(c, vec2(16.0, 20.0)), ui.id().with(("infostar", s)), Sense::click());
             crate::icons_player::star(&p, c, if t.rating >= s { WHITE.c() } else { DIM.c() }, t.rating >= s);
             if resp.clicked() {
                 done = STAR + s as u32 - 1;
@@ -165,7 +165,7 @@ mod tests {
         if ui.rect_contains_pointer(crow) {
             for i in 0..9u8 {
                 let rr = Rect::from_min_size(pos2(x0 + 10.0 + i as f32 * 18.0, y0 + 40.0), vec2(14.0, 14.0));
-                let resp = ui.interact(rr, ui.id().with(("infocol", i)), Sense::click());
+                let resp = crate::c_react::at(ui, rr, ui.id().with(("infocol", i)), Sense::click());
                 p.rect_filled(rr, 2.0, if i == 0 { BG2.c() } else { label_color(i) });
                 if t.color == i {
                     p.rect_stroke(rr, 2.0, Stroke::new(1.5_f32, WHITE), egui::StrokeKind::Inside);

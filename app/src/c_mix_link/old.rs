@@ -74,7 +74,7 @@ pub fn link(s: &Link, ui: &mut Ui, r: Rect) -> (Used, f64) {
     for (i, (label, mode, x, w)) in [("MIX IN", MODE_IN, 20.0f32, 60.0f32), ("MIX OUT", MODE_OUT, 82.0, 62.0)].into_iter().enumerate() {
         let br = at(x, 6.0, w, 16.0);
         let on = s.sets_out == (mode == MODE_OUT);
-        let resp = ui.interact(br, ui.id().with(("mpl_mode", i)), Sense::click());
+        let resp = crate::c_react::at(ui, br, ui.id().with(("mpl_mode", i)), Sense::click());
         p.rect_filled(br, 1.0, if on { BLUE.c() } else { crate::ui_feel::hl(&resp, BTN.c(), gy(0x343434)) });
         p.write(br.center() + vec2(1.0, 0.5), Align2::CENTER_CENTER, label, rb(10.5), if on { Color32::BLACK } else { WHITE.c() });
         if resp.clicked() {
@@ -83,7 +83,7 @@ pub fn link(s: &Link, ui: &mut Ui, r: Rect) -> (Used, f64) {
     }
     for (i, (x, dir)) in [(164.0f32, -1i32), (199.0, 1)].into_iter().enumerate() {
         let br = at(x, 6.0, 25.0, 16.0);
-        let resp = ui.interact(br, ui.id().with(("mpl_sel", i)), Sense::click());
+        let resp = crate::c_react::at(ui, br, ui.id().with(("mpl_sel", i)), Sense::click());
         p.rect_filled(br, 2.0, crate::ui_feel::hl(&resp, BTN.c(), gy(0x343434)));
         let c = br.center();
         let s = dir as f32;
@@ -99,27 +99,27 @@ pub fn link(s: &Link, ui: &mut Ui, r: Rect) -> (Used, f64) {
     let sd = s.can_silence.then_some(());
     let (s_on, e_on) = (s.silent, s.edits);
     let sr = at(264.0, 5.0, 18.0, 18.0);
-    let resp = ui.interact(sr, ui.id().with("mpl_silent"), Sense::click());
+    let resp = crate::c_react::at(ui, sr, ui.id().with("mpl_silent"), Sense::click());
     silent_icon(&p, sr, if s_on { LIT } else if sd.is_some() { gy(0x969696) } else { gy(0x404040) });
     if resp.clicked() {
         used.clicked = SILENT;
     }
     p.rect_filled(at(287.0, 13.5, 5.0, 1.0), 0.0, gy(0x404040));
     let er = at(297.0, 7.0, 27.0, 12.0);
-    let resp = ui.interact(er.expand(2.0), ui.id().with("mpl_edit"), Sense::click());
+    let resp = crate::c_react::at(ui, er.expand(2.0), ui.id().with("mpl_edit"), Sense::click());
     p.write(pos2(er.min.x + 1.0, er.center().y + 1.5), Align2::LEFT_CENTER, "EDIT", rb(11.0), if e_on { LIT } else if sd.is_some() { gy(0x969696) } else { gy(0x626262) });
     if resp.clicked() {
         used.clicked = EDIT;
     }
     let mr = at(364.0, 2.0, 22.0, 22.0);
-    let resp = ui.interact(mr, ui.id().with("mpl_move"), Sense::click());
+    let resp = crate::c_react::at(ui, mr, ui.id().with("mpl_move"), Sense::click());
     move_icon(&p, mr, if s.moves { LIT } else { gy(0x969696) });
     if resp.clicked() {
         used.clicked = MOVE;
     }
     let lr = at(426.0, 5.0, 104.0, 18.0);
     let (ready, linked) = (s.ready, s.linked);
-    let resp = ui.interact(lr, ui.id().with("mpl_link"), Sense::click());
+    let resp = crate::c_react::at(ui, lr, ui.id().with("mpl_link"), Sense::click());
     if linked && !ready {
         p.rect_filled(lr, 2.0, BLUE);
     }
@@ -173,7 +173,7 @@ pub fn link(s: &Link, ui: &mut Ui, r: Rect) -> (Used, f64) {
         p.rect_stroke(Rect::from_min_size(pos2(x0, oy + 1.0), vec2(w, 16.0)), 0.0, Stroke::new(1.0_f32, WHITE), egui::StrokeKind::Inside);
         // Clicking or dragging on the overview moves the lanes there.
         let orr = Rect::from_min_size(pos2(ox, oy), vec2(lane_w, 18.0));
-        let resp = ui.interact(orr, ui.id().with("mpl_overview"), Sense::click_and_drag());
+        let resp = crate::c_react::at(ui, orr, ui.id().with("mpl_overview"), Sense::click_and_drag());
         if let Some(pp) = resp.interact_pointer_pos().filter(|_| resp.dragged() || resp.clicked()) {
             let t = ((pp.x - ox) / lane_w) as f64 * longest - span / 2.0;
             view = t.clamp(0.0, (longest - span * 0.5).max(0.0));
@@ -209,7 +209,7 @@ pub fn link(s: &Link, ui: &mut Ui, r: Rect) -> (Used, f64) {
 
         for (which, x, set) in [(MODE_IN, 25.5f32, s.decks[d].mix_in != -1.0), (MODE_OUT, 60.0, s.decks[d].mix_out != -1.0)] {
             let ir = Rect::from_min_size(pos2(o.x + x, br.center().y - 11.5), vec2(24.5, 24.5));
-            let resp = ui.interact(ir, ui.id().with(("mpl_mark", d, which)), Sense::click());
+            let resp = crate::c_react::at(ui, ir, ui.id().with(("mpl_mark", d, which)), Sense::click());
             marker_icon(&p, ir, which == MODE_OUT, set, d);
             if resp.clicked() && set {
                 used.clicked = if which == MODE_IN { MARK_IN } else { MARK_OUT } + d as u32;
@@ -229,7 +229,7 @@ pub fn link(s: &Link, ui: &mut Ui, r: Rect) -> (Used, f64) {
             let vx = o.x + x + if which == MODE_IN { 50.0 } else { 55.0 };
             p.write(pos2(vx, ry), Align2::LEFT_CENTER, format!("DECK{deck}  {:3}:{:02}", t as i64 / 60, t as i64 % 60), rb(11.6), WHITE.c());
             let cr = Rect::from_min_size(pos2(vx + 84.0, ry - 10.0), vec2(20.0, 20.0));
-            let resp = ui.interact(cr, ui.id().with(("mpl_del", which)), Sense::click());
+            let resp = crate::c_react::at(ui, cr, ui.id().with(("mpl_del", which)), Sense::click());
             close_icon(&p, cr, crate::ui_feel::hl(&resp, grey, WHITE.c()));
 
             if resp.clicked() {
@@ -317,7 +317,7 @@ pub fn lane(s: &Lane, ui: &mut Ui, lr: Rect) -> LaneUsed {
             lp.write(pos2(xp as f32 - 2.0, lr.min.y + 9.0), Align2::RIGHT_CENTER, &s.bars, crate::ui_perf_layouts::arial_b(if four { 11.0 } else { 13.0 }), crate::theme::BEAT_BLUE.c());
         }
         // Clicks and drags.
-        let resp = ui.interact(lr, ui.id().with("mpl_lane"), Sense::click_and_drag());
+        let resp = crate::c_react::at(ui, lr, ui.id().with("mpl_lane"), Sense::click_and_drag());
         if s.moves {
             if resp.dragged() {
                 used.moved = resp.drag_delta().x;

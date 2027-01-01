@@ -16,12 +16,12 @@ pub fn marks(s: &Marks, ui: &mut Ui, r: Rect) -> u32 {
     let part = |s: &Span| Rect::from_min_max(pos2(x_of(s.from), r.min.y), pos2(x_of(s.to), r.max.y)).intersect(r);
 
     if s.cuts && !there(&s.cut) {
-        if ui.interact(r, ui.id().with("capnone"), Sense::click()).clicked() {
+        if crate::c_react::at(ui, r, ui.id().with("capnone"), Sense::click()).clicked() {
             used = NO_CUT;
         }
     } else if s.cuts && part(&s.cut).width() > 0.0 {
         p.rect_filled(part(&s.cut), 0.0, Color32::from_rgba_unmultiplied(20, 115, 235, 50));
-        if ui.interact(part(&s.cut), ui.id().with("cappick"), Sense::drag()).drag_started() {
+        if crate::c_react::at(ui, part(&s.cut), ui.id().with("cappick"), Sense::drag()).drag_started() {
             used = CUT;
         }
     }
@@ -77,7 +77,7 @@ pub fn marks(s: &Marks, ui: &mut Ui, r: Rect) -> u32 {
 
     if there(&s.drums) && part(&s.drums).width() > 0.0 {
         p.rect_filled(part(&s.drums), 0.0, Color32::from_rgba_unmultiplied(0x82, 0x14, 0xEB, 102));
-        if ui.interact(part(&s.drums), ui.id().with("gc_capture_drag"), Sense::drag()).drag_started() {
+        if crate::c_react::at(ui, part(&s.drums), ui.id().with("gc_capture_drag"), Sense::drag()).drag_started() {
             used = DRUMS;
         }
     }

@@ -280,7 +280,7 @@ mod tests {
     }
 
     fn old_use(ui: &Ui, hit: Rect, x0: f32, width: f32) -> f32 {
-        let resp = ui.interact(hit, ui.id().with("old"), Sense::click_and_drag());
+        let resp = crate::c_react::at(ui, hit, ui.id().with("old"), Sense::click_and_drag());
         match resp.interact_pointer_pos() {
             Some(at) if resp.clicked() || resp.dragged() => ((at.x - x0) / width).clamp(0.0, 1.0),
             _ => -1.0,

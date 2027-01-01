@@ -336,7 +336,7 @@ mod tests {
         let p = ui.painter().clone();
         for (i, e) in pads.iter().enumerate() {
             let pr = place(r, form, i);
-            let resp = ui.interact(pr, ui.id().with(("padfx", i)), Sense::click_and_drag());
+            let resp = crate::c_react::at(ui, pr, ui.id().with(("padfx", i)), Sense::click_and_drag());
             p.rect_filled(pr, 0.0, if e.lit { gy(0x2C2C2C) } else { dark(&resp) });
             if e.lit {
                 p.rect_stroke(pr, 0.0, Stroke::new(1.0_f32, BLUE), egui::StrokeKind::Inside);
@@ -372,7 +372,7 @@ mod tests {
         };
         for (id, w, on, tip) in [(BANK, 30.0, s.bank == 0, "PAD FX1"), (BANK + 1, 30.0, s.bank == 1, "PAD FX2"), (EDIT, 20.0, s.editing, "Edit the PAD FX pads"), (PAGE, 40.0, false, "Page")] {
             let r = cell(w);
-            let resp = ui.interact(r, ui.id().with(id), Sense::click());
+            let resp = crate::c_react::at(ui, r, ui.id().with(id), Sense::click());
             p.rect_filled(r, 2.0, if on { BLUE.c() } else { hl(&resp, BG2.c(), lighten(BTN.c())) });
             let c = r.center();
             if id == EDIT {
@@ -399,7 +399,7 @@ mod tests {
         let p = ui.painter().clone();
         for (i, s) in pads.iter().enumerate() {
             let pr = place(r, form, i);
-            let resp = ui.interact(pr, ui.id().with(("smppad", i)), Sense::click_and_drag());
+            let resp = crate::c_react::at(ui, pr, ui.id().with(("smppad", i)), Sense::click_and_drag());
             let at = pos2(pr.min.x + 9.0, pr.center().y);
             if let Some(name) = &s.name {
                 p.rect_filled(pr, 0.0, hl(&resp, s.color, lighten(s.color)));
@@ -422,7 +422,7 @@ mod tests {
         let p = ui.painter().clone();
         for (i, s) in pads.iter().enumerate() {
             let pr = place(r, form, i);
-            let resp = ui.interact(pr, ui.id().with(("seqpad", i)), Sense::click());
+            let resp = crate::c_react::at(ui, pr, ui.id().with(("seqpad", i)), Sense::click());
             p.rect_filled(pr, 0.0, if s.lit { BLUE.c() } else { dark(&resp) });
             let col = if s.saved || s.lit { gy(0xF4F4F4) } else { gy(0x8C8C8C) };
             p.write(pos2(pr.min.x + 9.0, pr.center().y), Align2::LEFT_CENTER, format!("P{}", i + 1), bold(10.5), col);
@@ -430,7 +430,7 @@ mod tests {
             p.write(pos2(pr.max.x - 20.0, pr.center().y), Align2::RIGHT_CENTER, if s.bars == 1 { "1Bar".to_string() } else { format!("{}Bars", s.bars) }, FontId::proportional(9.5), col);
             if s.saved {
                 let c = pos2(pr.max.x - 9.0, pr.center().y);
-                let dresp = ui.interact(Rect::from_center_size(c, vec2(12.0, 12.0)), ui.id().with(("seqpad_del", i)), Sense::click());
+                let dresp = crate::c_react::at(ui, Rect::from_center_size(c, vec2(12.0, 12.0)), ui.id().with(("seqpad_del", i)), Sense::click());
                 let col = hl(&dresp, gy(0xA0A0A0), WHITE.c());
                 p.line_segment([c + vec2(-3.0, -3.0), c + vec2(3.0, 3.0)], Stroke::new(1.2_f32, col));
                 p.line_segment([c + vec2(-3.0, 3.0), c + vec2(3.0, -3.0)], Stroke::new(1.2_f32, col));

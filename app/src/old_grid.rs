@@ -208,7 +208,7 @@ pub fn grid_strip(ui: &mut Ui, s: Rect, g: &Grid, field: impl FnOnce(&mut Ui, Re
     p.write(pos2(x_of(880.0), s.min.y + 6.0), Align2::LEFT_CENTER, "PHRASE EDIT", caps(8.8), if has { WHITE.c() } else { gy(0x787878) });
     let pb = |x0: f32, x1: f32| Rect::from_min_max(pos2(x_of(x0), y - 8.5), pos2(x_of(x1), y + 8.5));
     let flat = |ui: &mut Ui, r: Rect, id: &str, label: &str, col: Color32| -> Response {
-        let resp = ui.interact(r, ui.id().with(id), Sense::click());
+        let resp = crate::c_react::at(ui, r, ui.id().with(id), Sense::click());
         ui.painter().rect_filled(r, 2.0, crate::ui_feel::hl_if(&resp, col == WHITE, gy(0x212121), lighten(gy(0x212121))));
         ui.painter().write(r.center(), Align2::CENTER_CENTER, label, caps(8.8), col);
         resp
@@ -217,7 +217,7 @@ pub fn grid_strip(ui: &mut Ui, s: Rect, g: &Grid, field: impl FnOnce(&mut Ui, Re
         done = CUT;
     }
     let lr = pb(940.0, 1020.0);
-    let lresp = ui.interact(lr, ui.id().with("phkind"), Sense::click());
+    let lresp = crate::c_react::at(ui, lr, ui.id().with("phkind"), Sense::click());
     p.rect_filled(lr, 2.0, gy(0x212121));
     if let Some(name) = g.phrase {
         p.with_clip_rect(lr).write(pos2(lr.min.x + 8.0, lr.center().y), Align2::LEFT_CENTER, name, FontId::proportional(11.0), WHITE.c());

@@ -19,7 +19,7 @@ use egui::{Align2, Pos2, Shape, Stroke};
 
 #[cfg(test)]
 pub fn button(ui: &mut Ui, rect: Rect, id: &str, label: &str, fill: Color32, text: Color32, size: f32) -> Response {
-    let r = ui.interact(rect, ui.id().with(id), Sense::click());
+    let r = crate::c_react::at(ui, rect, ui.id().with(id), Sense::click());
     let f = crate::ui_feel::face(&r, fill, lighten(fill), fill.gamma_multiply(0.7));
     ui.painter().rect_filled(rect, 3.0, f);
     ui.painter().write(rect.center(), Align2::CENTER_CENTER, label, egui::FontId::proportional(size), text);
@@ -35,7 +35,7 @@ pub(crate) fn lighten(c: Color32) -> Color32 {
 /// An icon button: a box (optional) with a vector icon drawn by `draw`.
 #[cfg(test)]
 pub fn icon_button(ui: &mut Ui, rect: Rect, id: &str, fill: Option<Color32>, draw: impl FnOnce(&egui::Painter, Rect, Color32)) -> Response {
-    let r = ui.interact(rect, ui.id().with(id), Sense::click());
+    let r = crate::c_react::at(ui, rect, ui.id().with(id), Sense::click());
     if let Some(f) = fill {
         let f = crate::ui_feel::face(&r, f, lighten(f), f.gamma_multiply(0.7));
         ui.painter().rect_filled(rect, 2.0, f);
@@ -226,7 +226,7 @@ fn control_strip(app: &mut App, ui: &mut Ui, s: Rect) {
 /// (c/ui/player_parts.h has it now; this is for the tests.)
 #[cfg(test)]
 pub(crate) fn seg_button(ui: &mut Ui, rect: Rect, id: &str, label: &str, on: bool) -> Response {
-    let r = ui.interact(rect, ui.id().with(id), Sense::click());
+    let r = crate::c_react::at(ui, rect, ui.id().with(id), Sense::click());
     let lit = crate::ui_feel::state_amt(r.id, on);
     let fill = crate::motion::mix(crate::ui_feel::hl(&r, BG2.c(), gy(0x2A2A2A)), BLUE.c(), lit);
     ui.painter().rect_filled(rect, 2.0, fill);
@@ -243,7 +243,7 @@ pub(crate) fn hot_cue_menu(app: &mut App, ui: &mut Ui, c: &Cue) {
     ui.horizontal_wrapped(|ui| {
         ui.set_max_width(180.0);
         for idx in HOTCUE_PICKER {
-            let (r, resp) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::click());
+            let (r, resp) = crate::c_react::space(ui, vec2(18.0, 18.0), Sense::click());
             ui.painter().fill(r, 2.0, hotcue_color(idx));
             if c.color == idx {
                 ui.painter().edge(r, 2.0, 2.0, WHITE);

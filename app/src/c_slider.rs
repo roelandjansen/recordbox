@@ -1,12 +1,13 @@
 //! Sliders with a round knob on a rail, from the C library (c/ui/slider.h). (Those of Preferences look as rekordbox's: see
 //! ui_kit::slider.)
 
+use crate::focus::Keys as _;
 use crate::c_controls::{area, with_mesh, Area, Face, Faces, Paint};
 use crate::c_field::NumberField;
 use crate::c_label::Labels;
 use crate::c_list::face;
 use crate::c_react;
-use egui::{self, emath::Numeric, style::WidgetVisuals, vec2, Color32, EventFilter, Key, Response, Sense, TextStyle, Ui, Widget};
+use egui::{self, emath::Numeric, style::WidgetVisuals, vec2, Color32, Key, Response, Sense, TextStyle, Ui, Widget};
 use std::ops::RangeInclusive;
 
 #[repr(C)]
@@ -92,9 +93,9 @@ impl<'a, N: Numeric> Slider<'a, N> {
             let near = ui.input(|i| i.aim_radius());
             value = self.set(&s, unsafe { slider_value(&s, at.x, near) });
         }
-        if resp.has_focus() {
+        if resp.has_keys() {
             // The arrow keys do not go to the next control.
-            ui.memory_mut(|m| m.set_focus_lock_filter(resp.id, EventFilter { horizontal_arrows: true, ..Default::default() }));
+            crate::focus::keep(ui.ctx(), resp.id, crate::focus::SIDEWAYS);
             let times = ui.input(|i| i.num_presses(Key::ArrowRight) as i32 - i.num_presses(Key::ArrowLeft) as i32);
             if times != 0 {
                 value = self.set(&s, unsafe { slider_keys(&s, value, times) });
@@ -128,7 +129,7 @@ impl<'a, N: Numeric> Slider<'a, N> {
                 self.set(&s, typed);
             }
             // While it is typed in, the number stands for all of it.
-            resp = if number.gained_focus() || number.has_focus() || number.lost_focus() { number.union(resp) } else { resp.union(number) };
+            resp = if number.got_keys() || number.has_keys() || number.lost_keys() { number.union(resp) } else { resp.union(number) };
         }
         if !self.text.is_empty() {
             ui.put_text(self.text);
@@ -212,7 +213,7 @@ mod tests {
                     // (Not with the Tab key, as in between are the fields, which egui leaves with an older text at times.)
                     7 if !own.is_empty() => {
                         let id = own[rng.gen_range(0..3)];
-                        both.iter().for_each(|ctx| ctx.memory_mut(|m| m.request_focus(id)));
+                        both.iter().for_each(|ctx| crate::focus::ask(ctx, id));
                     }
                     _ => {
                         for _ in 0..rng.gen_range(1..4) {
@@ -241,13 +242,13 @@ mod tests {
                                 seen = show(ui, &mut values[i], i == 0);
                             });
                         });
-                        (seen, shapes(&both[i], out.shapes, scale), both[i].memory(|m| m.focused()))
+                        (seen, shapes(&both[i], out.shapes, scale), crate::focus::either(&both[i], i == 1))
                     });
                     let what = || format!("seed {seed}, step {step}, scale {scale}, dialog {dialog}, {events:?}, {before:?} -> {values:?}");
                     assert!(values[0] == values[1] && a.2 == b.2, "{:?} {:?}, ids {:?}, {}", a.2, b.2, b.0.iter().map(|r| r.id).collect::<Vec<_>>(), what());
                     for (n, (x, y)) in a.0.iter().zip(&b.0).enumerate() {
                         assert!((x.rect.min - y.rect.min).length() < 0.04 && (x.rect.max - y.rect.max).length() < 0.04, "{n}: {:?} {:?} {}", x.rect, y.rect, what());
-                        assert!((x.id, x.hovered(), x.changed(), x.dragged(), x.has_focus()) == (y.id, y.hovered(), y.changed(), y.dragged(), y.has_focus()), "{n}: {}", what());
+                        assert!((x.id, x.hovered(), x.changed(), x.dragged(), crate::focus::both(x, false)) == (y.id, y.hovered(), y.changed(), y.dragged(), crate::focus::both(y, true)), "{n}: {}", what());
                         changes += x.changed() as usize;
                         keys += (x.changed() && events.iter().any(|e| matches!(e, Event::Key { .. }))) as usize;
                     }
@@ -255,7 +256,7 @@ mod tests {
                     for y in &b.0 {
                         if let Some(own) = both[1].read_response(y.id) {
                             crate::motion::set(y.id.with("feel_h"), own.hovered() as u8 as f32);
-                            crate::motion::set(y.id.with("feel_p"), (own.is_pointer_button_down_on() || own.has_focus()) as u8 as f32);
+                            crate::motion::set(y.id.with("feel_p"), (own.is_pointer_button_down_on() || crate::focus::both(&own, true).0) as u8 as f32);
                         }
                     }
                     if still && step > 1 {

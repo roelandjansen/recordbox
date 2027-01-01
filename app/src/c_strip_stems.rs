@@ -162,7 +162,7 @@ mod tests {
         p.write(pos2(sx(s, 438.0), y), Align2::RIGHT_CENTER, if st.solo { "SOLO" } else { "MUTE" }, FontId::proportional(10.0), gy(0x8C8C8C));
         for (i, (n, (label, col))) in shown.enumerate() {
             let r = at(474.0 + i as f32 * 50.0, 44.0).shrink2(vec2(0.0, 4.5));
-            let resp = ui.interact(r, ui.id().with(("stem", i)), Sense::click());
+            let resp = crate::c_react::at(ui, r, ui.id().with(("stem", i)), Sense::click());
             p.rect_filled(r, 1.0, crate::ui_feel::hl(&resp, gy(0x0F0F0F), gy(0x1E1E1E)));
             if st.lit[n] {
                 p.rect_stroke(r, 1.0, Stroke::new(1.0_f32, *col), egui::StrokeKind::Inside);

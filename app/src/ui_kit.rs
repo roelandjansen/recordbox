@@ -662,7 +662,7 @@ mod slider_tests {
         let _ = ctx.run(raw, |ctx| {
             egui::CentralPanel::default().show(ctx, |ui| {
                 let hit = Rect::from_min_max(pos2(94.0, 30.0), pos2(206.0, 54.0));
-                let resp = ui.interact(hit, ui.id().with("f"), Sense::click_and_drag());
+                let resp = crate::c_react::at(ui, hit, ui.id().with("f"), Sense::click_and_drag());
                 out = slider_pos(ui, &resp, hit).map(|p| ((p.x - 100.0) / 100.0).clamp(0.0, 1.0));
             });
         });

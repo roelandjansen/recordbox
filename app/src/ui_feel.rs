@@ -22,6 +22,7 @@
 //! - Waveforms: the drawn play position advances with the frame clock between audio
 //!   callbacks (`shown_pos`), so a playing deck scrolls by the same amount every frame.
 
+use crate::focus::Keys as _;
 use crate::keep::Keep as _;
 use crate::c_button::Buttons;
 use crate::c_draw::Draw;
@@ -57,13 +58,13 @@ pub fn press(resp: &Response) -> f32 {
 /// Both for an item of a menu, which looks pressed as well when it is chosen or the keyboard is for it.
 pub fn item(resp: &Response) -> (f32, f32) {
     let h = resp.hovered() as u8 as f32;
-    let d = (resp.is_pointer_button_down_on() || resp.clicked() || resp.has_focus()) as u8 as f32;
+    let d = (resp.is_pointer_button_down_on() || resp.clicked() || resp.has_keys()) as u8 as f32;
     (motion::toward(resp.id.with("feel_h"), h, motion::HOVER_IN, motion::HOVER_OUT, Kind::Fade), motion::toward(resp.id.with("feel_p"), d, 0.0, motion::RELEASE, Kind::Fade))
 }
 
 /// As `press`, but the control stays so while the keyboard is for it: what `item` gives, for a control that shows both.
 pub fn active(resp: &Response) -> f32 {
-    let d = (resp.is_pointer_button_down_on() || resp.clicked() || resp.has_focus()) as u8 as f32;
+    let d = (resp.is_pointer_button_down_on() || resp.clicked() || resp.has_keys()) as u8 as f32;
     motion::toward(resp.id.with("feel_a"), d, 0.0, motion::RELEASE, Kind::Fade)
 }
 
@@ -755,9 +756,6 @@ thread_local! {
     /// Dialog buttons seen this frame that answer Return / Escape: (viewport, layer, id, role).
     static KEYS: RefCell<Vec<(egui::ViewportId, egui::LayerId, Id, KeyRole)>> = const { RefCell::new(Vec::new()) };
     static KEYS_LAST: RefCell<Vec<(egui::ViewportId, egui::LayerId, Id, KeyRole)>> = const { RefCell::new(Vec::new()) };
-    /// The front dialog and its default button, as seen at the start of this frame.
-    static TAB_TOP: std::cell::Cell<Option<(egui::LayerId, Option<Id>)>> = const { std::cell::Cell::new(None) };
-    static TAB_LEFT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// True while the keyboard is being used to move around: a navigation key (Tab, the arrows,
@@ -803,9 +801,7 @@ fn focus_end_frame(ctx: &egui::Context) {
         RING.with(|r| r.borrow_mut().retain(|x| x.0 != vp));
         return;
     }
-    let target = ctx.memory(|m| m.focused()).and_then(|id| ctx.read_response(id)).filter(|r| keyboard() && (r.layer_id != egui::LayerId::background() || vp != egui::ViewportId::ROOT) && r.rect.is_positive());
-    // (Not a window's title bar, which egui's Tab order also visits.)
-    let target = target.filter(|r| !ctx.memory(|m| m.area_rect(r.layer_id.id)).is_some_and(|a| r.layer_id.order == egui::Order::Middle && r.rect.min.y <= a.min.y + 2.0 && r.rect.width() >= 0.8 * a.width()));
+    let target = crate::focus::now(ctx).and_then(|id| ctx.read_response(id)).filter(|r| keyboard() && (r.layer_id != egui::LayerId::background() || vp != egui::ViewportId::ROOT) && r.rect.is_positive());
     let a = motion::toward(Id::new(("feel_ring_a", vp)), target.is_some() as u8 as f32, motion::FEEDBACK, motion::HOVER_OUT, Kind::Fade);
     let shown = RING.with(|rg| {
         let mut rg = rg.borrow_mut();
@@ -882,42 +878,27 @@ pub fn key_button(ui: &mut Ui, label: &str) -> Response {
 /// Return or Escape pressed (no text field taking it): the frontmost dialog's matching button
 /// is pressed, and nothing else sees the key.
 fn dialog_keys_input(ctx: &egui::Context, raw: &mut egui::RawInput) {
-    if !motion::extras() || text_focused(ctx) {
-        return;
-    }
     let vp = ctx.viewport_id();
-    if std::env::var("PREPDECK_FEEL_DEBUG").is_ok() && raw.events.iter().any(|e| matches!(e, egui::Event::Key { key: egui::Key::Escape | egui::Key::Enter, pressed: true, .. })) {
-        eprintln!("feeldebug: keys seen, {} buttons known", KEYS_LAST.with(|k| k.borrow().len()));
-    }
-    let cands = KEYS_LAST.with(|k| k.borrow().iter().filter(|x| x.0 == vp).copied().collect::<Vec<_>>());
-    if cands.is_empty() {
-        return;
-    }
+    let cands = KEYS_LAST.with(|k| k.borrow().iter().filter(|x| x.0 == vp && motion::extras()).copied().collect::<Vec<_>>());
     // The frontmost layer that has such buttons.
     let order: Vec<egui::LayerId> = ctx.memory(|m| m.layer_ids().collect());
     let rank = |l: egui::LayerId| (l.order as usize, order.iter().position(|x| *x == l).unwrap_or(0));
-    let Some(top) = cands.iter().map(|c| c.1).max_by_key(|l| rank(*l)) else { return };
-    // A widget of that dialog reached with Tab takes Return itself (egui clicks it).
-    let focused = ctx.memory(|m| m.focused()).and_then(|id| ctx.read_response(id));
-    // (The window's title bar takes focus in egui's Tab order too: it counts as outside.)
-    let area = ctx.memory(|m| m.area_rect(top.id));
-    let title = |r: &Response| area.is_some_and(|a| r.rect.min.y <= a.min.y + 2.0 && r.rect.width() >= 0.8 * a.width());
-    let focus_in_top = focused.as_ref().is_some_and(|r| r.layer_id == top && !title(r));
-    // Tab stays in the front dialog: from outside it, the first Tab goes to its default button.
+    let top = cands.iter().map(|c| c.1).max_by_key(|l| rank(*l));
+    // Tab goes around in the front dialog, and never to what is behind it.
+    crate::focus::stay_in(ctx, top);
+    let Some(top) = top.filter(|_| !text_focused(ctx)) else { return };
+    if std::env::var("PREPDECK_FEEL_DEBUG").is_ok() && raw.events.iter().any(|e| matches!(e, egui::Event::Key { key: egui::Key::Escape | egui::Key::Enter, pressed: true, .. })) {
+        eprintln!("feeldebug: keys seen, {} buttons known", cands.len());
+    }
+    // A widget of that dialog reached with Tab takes Return itself.
+    let focus_in_top = crate::focus::now(ctx).and_then(|id| ctx.read_response(id)).is_some_and(|r| r.layer_id == top);
+    // From outside the dialog, the first Tab goes to its default button.
     let first = cands.iter().filter(|c| c.1 == top).find(|c| c.3 != KeyRole::Escape).or_else(|| cands.iter().find(|c| c.1 == top)).map(|c| c.2);
-    TAB_TOP.with(|t| t.set(Some((top, first))));
-    let wrapped = TAB_LEFT.with(|t| t.replace(false));
-    if !focus_in_top {
-        if let Some(f) = first {
-            if wrapped {
-                // Last frame's Tab took the focus out of the dialog (egui moves it at the end of
-                // the frame): round to its first button.
-                ctx.memory_mut(|m| m.request_focus(f));
-            } else if let Some(k) = raw.events.iter().position(|e| matches!(e, egui::Event::Key { key: egui::Key::Tab, pressed: true, modifiers, .. } if !modifiers.command && !modifiers.ctrl)) {
-                ctx.memory_mut(|m| m.request_focus(f));
-                raw.events.remove(k);
-                KB.with(|k| k.set(true));
-            }
+    if let Some(f) = first.filter(|_| !focus_in_top) {
+        if let Some(k) = raw.events.iter().position(|e| matches!(e, egui::Event::Key { key: egui::Key::Tab, pressed: true, modifiers, .. } if !modifiers.command && !modifiers.ctrl)) {
+            crate::focus::ask(ctx, f);
+            raw.events.remove(k);
+            KB.with(|k| k.set(true));
         }
     }
     let mut i = 0;
@@ -951,19 +932,11 @@ fn dialog_keys_input(ctx: &egui::Context, raw: &mut egui::RawInput) {
 /// A text field has the keyboard focus (egui's `wants_keyboard_input` is true for any focused
 /// widget, a button reached with Tab too).
 fn text_focused(ctx: &egui::Context) -> bool {
-    ctx.memory(|m| m.focused()).is_some_and(|id| crate::c_field::is_field(ctx, id))
+    crate::focus::now(ctx).is_some_and(|id| crate::c_field::is_field(ctx, id))
 }
 
 fn keys_end_frame(ctx: &egui::Context) {
     let vp = ctx.viewport_id();
-    // A Tab inside the front dialog: if egui moves the focus out of it, the next frame brings
-    // it back to the dialog's first button (the ring wraps).
-    if let Some((top, Some(_))) = TAB_TOP.with(|t| t.take()).filter(|_| vp == egui::ViewportId::ROOT) {
-        let tab = ctx.input(|i| i.key_pressed(egui::Key::Tab));
-        let inside = ctx.memory(|m| m.focused()).and_then(|id| ctx.read_response(id)).is_some_and(|r| r.layer_id == top);
-        TAB_LEFT.with(|t| t.set(tab && inside));
-        let _ = top;
-    }
     KEYS.with(|k| {
         let mut k = k.borrow_mut();
         KEYS_LAST.with(|l| {
@@ -1417,7 +1390,7 @@ mod tests {
             let _ = ctx.run(egui::RawInput { events, modifiers, ..Default::default() }, |ctx| {
                 egui::CentralPanel::default().show(ctx, |ui| {
                     let r = Rect::from_min_size(pos2(10.0, 10.0), vec2(100.0, 20.0));
-                    let fader = ui.interact(r, Id::new("fader"), egui::Sense::click_and_drag());
+                    let fader = crate::c_react::at(ui, r, Id::new("fader"), egui::Sense::click_and_drag());
                     if let Some(at) = crate::ui_kit::slider_pos(ui, &fader, r) {
                         value = small_steps(ui, &fader, value, 100.0, at.x).unwrap_or((at.x - 10.0) / 100.0);
                     }

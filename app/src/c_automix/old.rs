@@ -67,7 +67,7 @@ pub fn head(m: &Head, ui: &mut Ui, r: Rect) -> u32 {
         p.rect_filled(Rect::from_min_size(pos2(x0 + dx, bar.min.y), vec2(1.0, bar.height())), 0.0, BG);
     }
     let mut button = |r: Rect, id: u32| {
-        let resp = ui.interact(r, ui.id().with(id), Sense::click());
+        let resp = crate::c_react::at(ui, r, ui.id().with(id), Sense::click());
         if resp.clicked() {
             clicked = id;
         }

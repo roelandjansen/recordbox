@@ -205,7 +205,7 @@ pub(crate) mod tests {
     // As it was drawn before.
 
     fn tab_button(ui: &mut Ui, rect: Rect, id: &str, label: &str, active: bool) -> Response {
-        let r = ui.interact(rect, ui.id().with(id), Sense::click());
+        let r = crate::c_react::at(ui, rect, ui.id().with(id), Sense::click());
         ui.painter().rect_filled(rect, 0.0, if active { BG2 } else { BG });
         ui.painter().write(rect.center() + vec2(0.0, -0.25), Align2::CENTER_CENTER, label, caps(8.8), WHITE.c());
         r
@@ -213,7 +213,7 @@ pub(crate) mod tests {
 
     /// MEMORY-style raised button with a bold caps label.
     pub fn bold_button(ui: &mut Ui, rect: Rect, id: &str, label: &str) -> Response {
-        let r = ui.interact(rect, ui.id().with(id), Sense::click());
+        let r = crate::c_react::at(ui, rect, ui.id().with(id), Sense::click());
         ui.painter().rect_filled(rect, 2.0, crate::ui_feel::face(&r, BTN.c(), crate::ui_player::lighten(BTN.c()), BG2.c()));
         ui.painter().write(rect.center(), Align2::CENTER_CENTER, label, caps(8.8), WHITE.c());
         r
@@ -250,7 +250,7 @@ pub(crate) mod tests {
         for slot in 0..8 {
             let r = Rect::from_center_size(pos2(sx(s, 421.0 + slot as f32 * 33.0), y), vec2(28.0, 28.0));
             let cue = st.pads[slot];
-            let resp = ui.interact(r, ui.id().with(("pad", slot)), Sense::click_and_drag());
+            let resp = crate::c_react::at(ui, r, ui.id().with(("pad", slot)), Sense::click_and_drag());
             p.rect_filled(r, 1.0, hl(&resp, gy(0x0F0F0F), gy(0x1A1A1A)));
             let tc = if cue.set {
                 p.rect_filled(Rect::from_center_size(r.center() - vec2(0.5, 0.5), vec2(15.0, 15.0)), 0.0, cue.color);
@@ -267,7 +267,7 @@ pub(crate) mod tests {
                     done.borrow_mut().1 = slot as u32 + 1;
                 }
                 let xr = Rect::from_center_size(pos2(r.max.x - 4.5, r.min.y + 4.5), vec2(10.0, 10.0));
-                let xresp = ui.interact(xr, ui.id().with(("padclr", slot)), Sense::click());
+                let xresp = crate::c_react::at(ui, xr, ui.id().with(("padclr", slot)), Sense::click());
                 let xa = hover_rect(ui, xresp.id, r.expand(2.0), true);
                 if xa > 0.0 {
                     p.rect_filled(xr, 2.0, crate::motion::fade(hl(&xresp, gy(0x323232), gy(0x505050)), xa));
@@ -291,7 +291,7 @@ pub(crate) mod tests {
             let field = at(999.0, 70.0);
             click(button(ui, field, "lbeat", &st.loops.beats, if st.loops.looping { orange.gamma_multiply(0.7) } else { btn }, WHITE.c(), 11.0), LOOP_FIELD);
             let dr = Rect::from_min_max(pos2(field.max.x - 14.0, field.min.y), field.max);
-            let dresp = ui.interact(dr, ui.id().with("lsize"), Sense::click());
+            let dresp = crate::c_react::at(ui, dr, ui.id().with("lsize"), Sense::click());
             let fa = hover_rect(ui, dresp.id, field, true);
             if fa > 0.0 {
                 crate::c_marks::arrow_down(&p, dr.center(), 0.9, crate::motion::fade(hl(&dresp, DIM.c(), WHITE.c()), fa));

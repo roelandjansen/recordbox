@@ -51,7 +51,7 @@ pub fn show(t: &ListTitle, ui: &mut Ui, bar: Rect) -> u32 {
     p.rect_filled(bar, 0.0, BG2);
     let l = Places::of(bar, t.sub);
     let mut react = |r: Rect, id: u32| {
-        let resp = ui.interact(r.intersect(bar), ui.id().with(id), Sense::click());
+        let resp = crate::c_react::at(ui, r.intersect(bar), ui.id().with(id), Sense::click());
         if resp.clicked() {
             clicked = id;
         }

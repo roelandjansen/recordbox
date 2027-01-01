@@ -121,7 +121,7 @@ mod tests {
         for i in parts {
             let ((label, col), lit) = (NAMES[i], s.lit[i]);
             let br = Rect::from_min_size(pos2(bx, r.min.y + 1.0), vec2(45.0, 16.0));
-            let resp = ui.interact(br, ui.id().with(("part", i)), Sense::click());
+            let resp = crate::c_react::at(ui, br, ui.id().with(("part", i)), Sense::click());
             p.rect_filled(br, 1.0, hl(&resp, gy(0x0F0F0F), gy(0x1E1E1E)));
             if lit {
                 p.rect_stroke(br, 1.0, Stroke::new(1.0_f32, col), egui::StrokeKind::Inside);
@@ -155,7 +155,7 @@ mod tests {
             let enabled = !(s.no_bass && *label == "BASS");
             for c in 0..2 {
                 let pr = pad(c, row);
-                let resp = ui.interact(pr, ui.id().with(("stempad", c, row)), Sense::click());
+                let resp = crate::c_react::at(ui, pr, ui.id().with(("stempad", c, row)), Sense::click());
                 let active = if c == 0 { s.lit[row] } else { s.effects[row] };
                 p.rect_filled(pr, 0.0, hl_if(&resp, enabled, gy(0x0A0A0A), gy(0x1A1A1A)));
                 if active && enabled {
@@ -187,7 +187,7 @@ mod tests {
         p.rect_filled(bot, 0.0, if grid_on { BG2 } else { BG1 });
         let mut out = None;
         for (i, rr) in [top, bot].into_iter().enumerate() {
-            let resp = ui.interact(rr, ui.id().with(("decktab", i)), Sense::click());
+            let resp = crate::c_react::at(ui, rr, ui.id().with(("decktab", i)), Sense::click());
             let on = (i == 1) == grid_on;
             let col = if on { WHITE.c() } else { hl(&resp, gy(0x646464), gy(0x969696)) };
             if i == 0 {

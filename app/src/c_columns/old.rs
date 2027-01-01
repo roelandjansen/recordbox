@@ -32,7 +32,7 @@ pub fn show(t: &Columns, ui: &mut Ui, hr: Rect) -> (u32, bool, Option<(u32, f32)
     for (i, (c, cw)) in t.items.iter().enumerate() {
         let cr = Rect::from_min_size(pos2(x, hr.min.y), vec2(*cw, hr.height()));
         x += cw;
-        let resp = ui.interact(cr, ui.id().with(unsafe { columns_control(*c as u32) }), if *c == Col::Status { Sense::click() } else { Sense::click_and_drag() });
+        let resp = crate::c_react::at(ui, cr, ui.id().with(unsafe { columns_control(*c as u32) }), if *c == Col::Status { Sense::click() } else { Sense::click_and_drag() });
         p.rect_filled(Rect::from_min_max(pos2(cr.max.x - 1.0, cr.min.y), cr.max), 0.0, BG);
         if *c == Col::Status {
             p.rect_filled(Rect::from_min_max(pos2(cr.min.x + 29.0, cr.min.y), pos2(cr.min.x + 30.0, cr.max.y)), 0.0, BG);
@@ -55,7 +55,7 @@ pub fn show(t: &Columns, ui: &mut Ui, hr: Rect) -> (u32, bool, Option<(u32, f32)
     }
     for (i, c, cw, cr) in edges {
         let hr2 = Rect::from_min_max(pos2(cr.max.x - 3.0, cr.min.y), pos2(cr.max.x + 3.0, cr.max.y));
-        let h = ui.interact(hr2, ui.id().with(unsafe { columns_edge(c as u32) }), Sense::drag());
+        let h = crate::c_react::at(ui, hr2, ui.id().with(unsafe { columns_edge(c as u32) }), Sense::drag());
         used.4 |= h.hovered() || h.dragged();
         if h.dragged() {
             used.2 = Some((i, (cw + h.drag_delta().x).clamp(24.0, 800.0)));

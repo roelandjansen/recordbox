@@ -16,7 +16,7 @@ pub fn row(ui: &mut Ui, r: &Row) -> egui::Response {
 }
 
 fn tree_row(ui: &mut Ui, d: f32, text: &str, count: Option<usize>, selected: bool, icon: TreeIcon, pitch: f32) -> egui::Response {
-    let (rr, resp) = ui.allocate_exact_size(vec2(ui.available_width(), pitch), Sense::click_and_drag());
+    let (rr, resp) = crate::c_react::space(ui, vec2(ui.available_width(), pitch), Sense::click_and_drag());
     let p = ui.painter();
     let bg = crate::ui_feel::sel_col(resp.id, selected, crate::ui_feel::hot_col(&resp, crate::ui_feel::outside(BG2), gy(0x262626)), ROW_SEL.c());
     // (A selected row keeps rekordbox's fixed blue and white text in Light: `ListViewer::findTextColour`.)
@@ -82,7 +82,7 @@ fn count_place(name_end: f32, count_width: f32, right: f32) -> (f32, f32) {
 }
 
 fn collection_row(ui: &mut Ui, text: &str, arrow: Option<bool>, indent: f32, count: Option<usize>, selected: bool, pitch: f32) -> egui::Response {
-    let (rr, resp) = ui.allocate_exact_size(vec2(ui.available_width(), pitch), Sense::click());
+    let (rr, resp) = crate::c_react::space(ui, vec2(ui.available_width(), pitch), Sense::click());
     let p = ui.painter();
     let bar = Rect::from_min_max(pos2(rr.min.x + 1.0, rr.min.y), pos2(rr.max.x - 1.0, rr.max.y));
     // (A selected row keeps rekordbox's fixed blue and white text in Light: `ListViewer::findTextColour`.)
@@ -108,7 +108,7 @@ fn collection_row(ui: &mut Ui, text: &str, arrow: Option<bool>, indent: f32, cou
 }
 
 fn cv_row(ui: &mut Ui, text: &str, icon: TreeIcon, count: Option<usize>, folder: bool, selected: bool, height: f32) -> egui::Response {
-    let (rr, resp) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::click());
+    let (rr, resp) = crate::c_react::space(ui, vec2(ui.available_width(), height), Sense::click());
     let p = ui.painter();
     let bg = crate::ui_feel::sel_col(resp.id, selected, crate::ui_feel::hot_col(&resp, crate::ui_feel::outside(BG2), gy(0x262626)), ROW_SEL.c());
     // (A selected row keeps rekordbox's fixed blue and white text in Light: `ListViewer::findTextColour`.)

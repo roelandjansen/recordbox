@@ -162,12 +162,12 @@ pub(crate) mod tests {
         let (l, t) = (full.min.x, full.min.y);
         let mut cue_play = |ui: &mut Ui, cue_c: Pos2, play_c: Pos2, rad: f32| {
             let size = vec2(rad * 2.0 + 5.0, rad * 2.0 + 5.0);
-            let cr = ui.interact(Rect::from_center_size(cue_c, size), ui.id().with("cuebtn"), Sense::click_and_drag());
+            let cr = crate::c_react::at(ui, Rect::from_center_size(cue_c, size), ui.id().with("cuebtn"), Sense::click_and_drag());
             let dia = rad * 2.0 + 3.0;
             crate::ui_feel::round_face(&p, cue_c, dia, d.cue_lit, d.loaded, &cr, true);
             done.cue_pressed = press_fired(ui, &cr);
             done.cue_held = cr.is_pointer_button_down_on();
-            let pr = ui.interact(Rect::from_center_size(play_c, size), ui.id().with("playbtn"), Sense::click());
+            let pr = crate::c_react::at(ui, Rect::from_center_size(play_c, size), ui.id().with("playbtn"), Sense::click());
             crate::ui_feel::round_face(&p, play_c, dia, d.playing, true, &pr, false);
             if pr.clicked() {
                 done.clicked = PLAY;
@@ -188,7 +188,7 @@ pub(crate) mod tests {
             done.clicked = FORWARD;
         }
         let bj_rect = Rect::from_min_size(pos2(l + 8.0, t + jump_y + 26.0), vec2(54.0, 27.0));
-        let r = ui.interact(bj_rect, ui.id().with("bjsize"), Sense::click());
+        let r = crate::c_react::at(ui, bj_rect, ui.id().with("bjsize"), Sense::click());
         p.rect_filled(bj_rect, 0.0, crate::ui_feel::hl(&r, BTN.c(), lighten(BTN.c())));
         p.write(pos2(bj_rect.center().x, bj_rect.min.y + 8.7), Align2::CENTER_CENTER, &d.jump, bold(9.0), WHITE.c());
         crate::c_marks::arrow_down(&p, pos2(bj_rect.center().x + 0.75, bj_rect.min.y + 20.5), 1.0, WHITE.c());
@@ -202,11 +202,11 @@ pub(crate) mod tests {
         p.write(pos2(cx, t + db_y), Align2::CENTER_CENTER, format!("{db:.1}dB"), bold(9.0), dim);
         p.write(pos2(cx, t + name_y), Align2::CENTER_CENTER, "A-GAIN", bold(9.0), dim);
         let kc = pos2(cx, t + knob_y);
-        ui.interact(Rect::from_center_size(kc, vec2(26.0, 26.0)), ui.id().with("again"), Sense::click_and_drag());
+        crate::c_react::at(ui, Rect::from_center_size(kc, vec2(26.0, 26.0)), ui.id().with("again"), Sense::click_and_drag());
         crate::icons_player::gain_knob(&p, kc, gain_angle(db), d.loaded);
         for (i, name) in ["HIGH", "MID", "LOW"].iter().enumerate() {
             let r = Rect::from_min_size(pos2(l + 79.0, t + eq_y + i as f32 * 20.0), vec2(36.0, 16.0));
-            let resp = ui.interact(r, ui.id().with(("eqkill", i)), Sense::click());
+            let resp = crate::c_react::at(ui, r, ui.id().with(("eqkill", i)), Sense::click());
             p.rect_filled(r, 2.0, crate::ui_feel::hl(&resp, BTN.c(), lighten(BTN.c())));
             if d.off[i] {
                 p.rect_stroke(r, 2.0, Stroke::new(1.0_f32, BLUE), egui::StrokeKind::Inside);

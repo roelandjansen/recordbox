@@ -1,6 +1,7 @@
 //! What the tab GRID shows in the strip below the player's waveform, from the C library (c/ui/strip_grid.h). Here is only
 //! what it tells, what its buttons do, the field for the BPM, and the two lists.
 
+use crate::focus::Keys as _;
 use crate::app::App;
 use crate::c_button::Buttons;
 use crate::c_controls::Area;
@@ -117,10 +118,10 @@ pub(crate) fn bpm(app: &mut App, ui: &mut Ui, r: Rect, enabled: bool) {
         app.deck.bpm_text = if app.deck.track.is_some() && b > 0.0 { format!("{b:.2}") } else { String::new() };
     }
     let resp = bpm_field(ui, r, &mut app.deck.bpm_text, enabled);
-    if resp.gained_focus() || resp.has_focus() {
+    if resp.got_keys() || resp.has_keys() {
         app.deck.x.bpm_editing = true;
     }
-    if resp.lost_focus() {
+    if resp.lost_keys() {
         app.deck.x.bpm_editing = false;
         if ui.input(|i| i.key_pressed(Key::Enter)) {
             let t = app.deck.bpm_text.clone();
@@ -298,7 +299,7 @@ mod tests {
                         let text = &mut texts[i];
                         let out = both[i].run(input, |ctx| {
                             egui::CentralPanel::default().frame(egui::Frame::NONE).show(ctx, |ui| {
-                                let field = |ui: &mut Ui, r: Rect| typing = bpm_field(ui, r, text, now.loaded).has_focus();
+                                let field = |ui: &mut Ui, r: Rect| typing = bpm_field(ui, r, text, now.loaded).has_keys();
                                 clicked = if i == 0 { old_grid::grid_strip(ui, r, &now, field) } else { now.show(ui, r, field).0 };
                             });
                         });

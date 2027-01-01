@@ -208,7 +208,7 @@ fn track_table(app: &mut App, ui: &mut egui::Ui, table: Rect, ids: &[i64], salt:
         crate::c_area::ScrollArea::vertical().id_salt((salt, "v")).auto_shrink([false, false]).show_rows(ui, row_h, tracks.len(), |ui, range| {
             for i in range {
                 let t = &tracks[i];
-                let (rr, resp) = ui.allocate_exact_size(vec2(content_w, row_h), Sense::click());
+                let (rr, resp) = crate::c_react::space(ui, vec2(content_w, row_h), Sense::click());
                 let on = match &pick_one {
                     Some(one) => **one == Some(t.id),
                     None => app.dupes.sel.contains(&t.id),
@@ -369,7 +369,7 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
             None => {}
         }
         // Delete key: the same as the Delete button.
-        if !modal && n > 0 && ui.input(|i| i.key_pressed(egui::Key::Delete) || i.key_pressed(egui::Key::Backspace)) && ui.memory(|m| m.focused().is_none()) {
+        if !modal && n > 0 && ui.input(|i| i.key_pressed(egui::Key::Delete) || i.key_pressed(egui::Key::Backspace)) && crate::focus::now(ui.ctx()).is_none() {
             app.dupes.confirm_delete = true;
         }
     });

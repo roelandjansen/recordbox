@@ -9,6 +9,7 @@
 //! LookAndFeel_V4 draws them with those colours (buttons 6 pt corners, combo boxes 3 pt, tabs
 //! of LookAndFeel_V3). What that leaves unverified is listed in PARITY-GAPS.md.
 
+use crate::focus::Keys as _;
 use crate::keep::Keep as _;
 use crate::c_dialog::Dialog;
 use crate::c_midi::{self, Clicked};
@@ -722,14 +723,14 @@ fn table(app: &mut App, ui: &mut Ui, all: Rect, live: bool) {
             let mut t = app.midi.win.edit.as_ref().map(|e| e.2.clone()).unwrap_or_default();
             let te = TextField::new(&mut t).font(rb(18.0 * 0.895)).text_color(WHITE.c()).frame(false).margin(egui::Margin::symmetric(2, 0)).char_limit(if c == 5 { 120 } else { 4 });
             let er = ui.put(c_midi::cell(at, &ws, c).shrink2(vec2(1.0, 0.0)), te);
-            if !er.has_focus() && !er.lost_focus() {
-                er.request_focus();
+            if !er.has_keys() && !er.lost_keys() {
+                er.ask_keys();
             }
             let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
             let esc = ui.input(|i| i.key_pressed(egui::Key::Escape));
             if esc {
                 actions.push((r, RowAct::EndEdit(None)));
-            } else if er.lost_focus() || enter {
+            } else if er.lost_keys() || enter {
                 actions.push((r, RowAct::EndEdit(Some((c, t)))));
             } else if let Some(e) = app.midi.win.edit.as_mut() {
                 e.2 = t;

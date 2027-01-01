@@ -279,7 +279,7 @@ mod tests {
     }
 
     fn old_button(ui: &Ui, r: Rect, label: &str, on: bool, enabled: bool, join: (bool, bool)) -> Response {
-        let resp = ui.interact(r, ui.id().with(label), sense(enabled));
+        let resp = crate::c_react::at(ui, r, ui.id().with(label), sense(enabled));
         let mut bg = gy(if on { 0x808080 } else { 0x0A0A0A });
         let (hv, dn) = (hover_if(&resp, enabled), press_if(&resp, enabled));
         if hv > 0.0 || dn > 0.0 {
@@ -296,7 +296,7 @@ mod tests {
     }
 
     fn old_box(ui: &Ui, r: Rect, id: impl std::hash::Hash, text: &str, dim: bool, enabled: bool) -> Response {
-        let resp = ui.interact(r, ui.id().with(id), sense(enabled));
+        let resp = crate::c_react::at(ui, r, ui.id().with(id), sense(enabled));
         let p = ui.painter();
         p.rect_filled(r, 3.0, gy(0x202020));
         p.rect_stroke(r.shrink(0.5), 3.0, Stroke::new(1.0_f32, Color32::BLACK), StrokeKind::Middle);
@@ -327,7 +327,7 @@ mod tests {
         for (n, name) in TABS.into_iter().enumerate() {
             let wd = (p.measure(name, jf(18.0), WHITE.c()).size().x - 2.0).clamp(60.0, 240.0).round();
             let tr = Rect::from_min_size(pos2(tx, r.min.y + 72.0), vec2(wd, 30.0));
-            let resp = ui.interact(tr, ui.id().with(("tab", n)), Sense::click());
+            let resp = crate::c_react::at(ui, tr, ui.id().with(("tab", n)), Sense::click());
             if tab == n {
                 p.rect_filled(tr, 0.0, gy(0x555555));
             } else {
@@ -391,7 +391,7 @@ mod tests {
         for (i, name) in ["Function", "Deck", "MIDI IN", "Type", "MIDI OUT", "Comment"].into_iter().enumerate() {
             let w = WIDTHS[i];
             let hr = Rect::from_min_size(pos2(x, r.min.y), vec2(w, 28.0));
-            if ui.interact(hr, ui.id().with(i), sense(s.1)).clicked() {
+            if crate::c_react::at(ui, hr, ui.id().with(i), sense(s.1)).clicked() {
                 done = Some(Head::Sort(i));
             }
             p.rect_filled(Rect::from_min_size(pos2(x + w - 1.0, r.max.y - 18.0), vec2(1.0, 18.0)), 0.0, gy(0x404042));
@@ -408,7 +408,7 @@ mod tests {
         for (i, w) in WIDTHS.into_iter().enumerate() {
             x += w;
             let edge = Rect::from_center_size(pos2(x - 0.5, r.center().y), vec2(6.0, 28.0));
-            let e = ui.interact(edge, ui.id().with(("edge", i)), if s.1 { Sense::drag() } else { Sense::hover() });
+            let e = crate::c_react::at(ui, edge, ui.id().with(("edge", i)), if s.1 { Sense::drag() } else { Sense::hover() });
             if e.dragged() && e.drag_delta().x != 0.0 {
                 done = Some(Head::Width(i, (w + e.drag_delta().x).clamp(50.0, 400.0)));
             }
@@ -445,7 +445,7 @@ mod tests {
         for i in 0..COUNT {
             let n = s.0 + i;
             let row = Rect::from_min_size(r.min + vec2(0.0, 22.0 * i as f32), vec2(r.width(), 22.0));
-            let resp = ui.interact(row, ui.id().with(n), sense(s.3));
+            let resp = crate::c_react::at(ui, row, ui.id().with(n), sense(s.3));
             p.rect_filled(row, 0.0, if s.1 == n { hex(0x352A79) } else if n % 2 == 1 { gy(0x131314) } else { gy(0x0A0A0B) });
             if resp.clicked() {
                 done = Some(Cell { row: i, column: None, twice: false });
@@ -465,7 +465,7 @@ mod tests {
                     if c == 0 || !s.3 {
                         continue;
                     }
-                    ui.interact(cell, ui.id().with(("cell", n, c)), Sense::click())
+                    crate::c_react::at(ui, cell, ui.id().with(("cell", n, c)), Sense::click())
                 };
                 if cr.clicked() || cr.double_clicked() {
                     done = Some(Cell { row: i, column: Some(c), twice: cr.double_clicked() });
@@ -502,7 +502,7 @@ mod tests {
         let mut done = None;
         for (n, name) in ["Deck", "Loop", "Cue"].into_iter().enumerate() {
             let row = Rect::from_min_size(r.min + vec2(0.0, 22.0 * n as f32), vec2(r.width(), 22.0));
-            let resp = ui.interact(row, ui.id().with(n), Sense::click());
+            let resp = crate::c_react::at(ui, row, ui.id().with(n), Sense::click());
             if let Some(c) = crate::ui_feel::hover_fill(&resp, gy(0x555555)) {
                 ui.painter().rect_filled(row, 0.0, c);
             }

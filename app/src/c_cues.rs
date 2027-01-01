@@ -1,6 +1,7 @@
 //! The panel at the right of a player in EXPORT, from the C library (c/ui/cues.h): MEMORY and HOT CUE. Here is only what
 //! it tells, what its buttons do, the menus and the field for a comment. (For INFO see c_info.rs.)
 
+use crate::focus::Keys as _;
 use crate::app::App;
 use crate::c_button::Buttons;
 use crate::c_controls::Area;
@@ -178,9 +179,9 @@ pub(crate) fn write_comment(app: &mut App, ui: &mut Ui, r: Rect, c: &Cue) {
     let mut text = c.comment.clone();
     let field = ui.put(r, TextField::new(&mut text).font(FontId::proportional(10.5)));
     // Whether the field just gave up focus must be read before focus is asked for again.
-    let gave_up = field.lost_focus();
+    let gave_up = field.lost_keys();
     if !gave_up {
-        field.request_focus();
+        field.ask_keys();
     }
     if text != c.comment {
         app.update_cue(Cue { comment: text, ..c.clone() });
@@ -265,16 +266,16 @@ mod tests {
                     p.write(pos2(rr.min.x + 96.0, rr.center().y), Align2::LEFT_CENTER, &c.comment, FontId::proportional(10.5), DIM2.c());
                 }
                 crate::icons_player::cross(&p, pos2(rr.max.x - 10.0, rr.center().y - 0.5), 8.0, 0.9, WHITE.c());
-                if ui.interact(del, ui.id().with(("memdel", i)), Sense::click()).clicked() {
+                if crate::c_react::at(ui, del, ui.id().with(("memdel", i)), Sense::click()).clicked() {
                     done = DELETE + i as u32;
                 }
-                let resp = ui.interact(Rect::from_min_max(rr.min, pos2(del.min.x, rr.max.y)), ui.id().with(("mem", i)), Sense::click());
+                let resp = crate::c_react::at(ui, Rect::from_min_max(rr.min, pos2(del.min.x, rr.max.y)), ui.id().with(("mem", i)), Sense::click());
                 if resp.clicked() {
                     done = ROW + i as u32;
                 }
                 if c.is_loop() {
                     let lr = Rect::from_center_size(pos2(rr.min.x + 87.0, rr.center().y), vec2(14.0, mem_pitch - 2.0));
-                    if ui.interact(lr, ui.id().with(("memactive", i)), Sense::click()).clicked() {
+                    if crate::c_react::at(ui, lr, ui.id().with(("memactive", i)), Sense::click()).clicked() {
                         done = ACTIVE + i as u32;
                     }
                 }
@@ -294,10 +295,10 @@ mod tests {
                         p.write(pos2(rr.min.x + 67.0, rr.center().y - 0.5), Align2::LEFT_CENTER, &c.comment, FontId::proportional(10.7), WHITE.c());
                     }
                     crate::icons_player::cross(&p, pos2(rr.max.x - 17.0, rr.center().y), 8.0, 1.0, WHITE.c());
-                    if ui.interact(del, ui.id().with(("hcdel", slot)), Sense::click()).clicked() {
+                    if crate::c_react::at(ui, del, ui.id().with(("hcdel", slot)), Sense::click()).clicked() {
                         done = DELETE + slot as u32;
                     }
-                    if ui.interact(Rect::from_min_max(rr.min, pos2(del.min.x, rr.max.y)), ui.id().with(("hc", slot)), Sense::click()).clicked() {
+                    if crate::c_react::at(ui, Rect::from_min_max(rr.min, pos2(del.min.x, rr.max.y)), ui.id().with(("hc", slot)), Sense::click()).clicked() {
                         done = ROW + slot as u32;
                     }
                 } else {

@@ -100,7 +100,7 @@ mod tests {
 
     /// The button of the rows of a deck, as it was drawn before.
     fn row_button(ui: &mut Ui, r: Rect, id: &str, label: &str, lit: bool) -> egui::Response {
-        let resp = ui.interact(r, ui.id().with(id), Sense::click());
+        let resp = crate::c_react::at(ui, r, ui.id().with(id), Sense::click());
         let fill = if lit { BLUE.c() } else { crate::ui_feel::face(&resp, BTN.c(), lighten(BTN.c()), BG2.c()) };
         ui.painter().rect_filled(r, 2.0, fill);
         ui.painter().write(r.center(), Align2::CENTER_CENTER, label, caps(8.8), WHITE.c());
@@ -122,7 +122,7 @@ mod tests {
                 p.rect_filled(art, 0.0, gy(0x141414));
                 draw_note_icon(&p.with_clip_rect(art), art);
             }
-            if ui.interact(art, ui.id().with("artwork"), Sense::click()).clicked() {
+            if crate::c_react::at(ui, art, ui.id().with("artwork"), Sense::click()).clicked() {
                 done = ARTWORK;
             }
         } else {
@@ -151,7 +151,7 @@ mod tests {
             p.write(pos2(d1 + 22.0, ty), Align2::LEFT_CENTER, format!("-{big}.{small}"), FontId::proportional(12.0), c1);
             let (big2, small2) = split_time(if loaded { t.elapsed } else { 0.0 });
             p.write(pos2(d1 + 79.5, ty), Align2::LEFT_CENTER, format!("{big2}.{small2}"), FontId::proportional(12.0), c2);
-            let hit = ui.interact(Rect::from_min_max(pos2(d1 + 4.0, y0 + 19.0), pos2(d2 - 4.0, y0 + 38.0)), ui.id().with("timesw"), Sense::click());
+            let hit = crate::c_react::at(ui, Rect::from_min_max(pos2(d1 + 4.0, y0 + 19.0), pos2(d2 - 4.0, y0 + 38.0)), ui.id().with("timesw"), Sense::click());
             if hit.clicked() {
                 done = TIME;
             }
@@ -170,7 +170,7 @@ mod tests {
         {
             // MASTER: outlined; blue while this deck is the master.
             let r = top_btn(75.0, 20.0);
-            let resp = ui.interact(r, ui.id().with("master"), Sense::click());
+            let resp = crate::c_react::at(ui, r, ui.id().with("master"), Sense::click());
             p.rect_filled(r, 2.0, crate::ui_feel::hl(&resp, BG.c(), gy(0x1A1A1A)));
             p.rect_stroke(r, 2.0, Stroke::new(1.0_f32, if is_master { BLUE } else { OFF }), egui::StrokeKind::Inside);
             p.write(r.center(), Align2::CENTER_CENTER, "MASTER", caps(8.8), WHITE.c());
@@ -186,8 +186,8 @@ mod tests {
             let col = if loaded { WHITE.c() } else { gy(0x3C3C3C) };
             let lr = Rect::from_center_size(pos2(mx1 - 154.0, ty), vec2(14.0, 16.0));
             let rr = Rect::from_center_size(pos2(mx1 - 94.0, ty), vec2(14.0, 16.0));
-            let lresp = ui.interact(lr, ui.id().with("keydn"), Sense::click());
-            let rresp = ui.interact(rr, ui.id().with("keyup"), Sense::click());
+            let lresp = crate::c_react::at(ui, lr, ui.id().with("keydn"), Sense::click());
+            let rresp = crate::c_react::at(ui, rr, ui.id().with("keyup"), Sense::click());
             crate::icons_player::chevron_left(&p, lr.center(), 1.0, col);
             crate::icons_player::chevron_right(&p, rr.center(), 1.0, col);
             if lresp.clicked() {
@@ -199,7 +199,7 @@ mod tests {
             if loaded {
                 p.write(pos2(mx1 - 136.5, ty), Align2::CENTER_CENTER, &t.key, bold(10.5), WHITE.c());
                 p.write(pos2(mx1 - 109.0, ty), Align2::CENTER_CENTER, &d.shift, bold(10.5), WHITE.c());
-                let mid = ui.interact(Rect::from_min_max(pos2(mx1 - 146.0, ty - 8.0), pos2(mx1 - 101.0, ty + 8.0)), ui.id().with("keyreset"), Sense::click());
+                let mid = crate::c_react::at(ui, Rect::from_min_max(pos2(mx1 - 146.0, ty - 8.0), pos2(mx1 - 101.0, ty + 8.0)), ui.id().with("keyreset"), Sense::click());
                 if mid.double_clicked() {
                     done = KEY_RESET;
                 }

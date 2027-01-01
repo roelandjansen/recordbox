@@ -170,7 +170,7 @@ pub(crate) mod tests {
         let (big2, small2) = split_time(if t.loaded { t.elapsed } else { 0.0 });
         let er = p.write(pos2(x_time + 89.0, my + 9.9), Align2::LEFT_CENTER, &big2, FontId::proportional(15.0), c2);
         p.write(pos2(er.max.x, my + 9.9 + 1.4), Align2::LEFT_CENTER, format!(".{small2}"), FontId::proportional(11.5), c2);
-        if ui.interact(Rect::from_min_max(pos2(x_time, my), pos2(x_key, my + 21.0)), ui.id().with("timesw"), Sense::click()).clicked() {
+        if crate::c_react::at(ui, Rect::from_min_max(pos2(x_time, my), pos2(x_key, my + 21.0)), ui.id().with("timesw"), Sense::click()).clicked() {
             done = TIME;
         }
         if t.loaded {
@@ -186,7 +186,7 @@ pub(crate) mod tests {
                 p.rect_filled(art, 0.0, gy(0x141414));
                 draw_note_icon(&p, art);
             }
-            if ui.interact(art, ui.id().with("artwork"), Sense::click()).clicked() {
+            if crate::c_react::at(ui, art, ui.id().with("artwork"), Sense::click()).clicked() {
                 done = ARTWORK;
             }
         } else {

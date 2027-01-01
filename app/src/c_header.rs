@@ -365,7 +365,7 @@ mod tests {
         let (rx, ty) = (r.max.x, r.min.y);
         let mut done = Use { clicked: 0, volume: h.volume };
         let mut button = |rect: Rect, id: u32| {
-            let resp = ui.interact(rect, ui.id().with(("old", id)), Sense::click());
+            let resp = crate::c_react::at(ui, rect, ui.id().with(("old", id)), Sense::click());
             if resp.clicked() {
                 done.clicked = id;
             }
@@ -460,7 +460,7 @@ mod tests {
         c_marks::gear(p, b.center(), 1.0, WHITE.c(), HEADER.c());
         let at = pos2(rx - 223.25, ty + 13.75);
         let b = Rect::from_center_size(at, vec2(22.0, 22.0));
-        let knob = ui.interact(b, ui.id().with("perfvol"), Sense::click_and_drag());
+        let knob = crate::c_react::at(ui, b, ui.id().with("perfvol"), Sense::click_and_drag());
         if knob.double_clicked() {
             done.volume = 1.0;
         } else if knob.dragged() && knob.drag_delta().y != 0.0 {

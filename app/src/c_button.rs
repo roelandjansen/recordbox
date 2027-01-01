@@ -584,13 +584,13 @@ pub(crate) mod tests {
                     let what = |n: usize| format!("seed {seed}, step {step}, dialog {dialog}, plain {plain}, scale {scale}, {n}: {:?}, {} {}", things[0][n], a.0[n].rect, b.0[n].rect);
                     for (n, (x, y)) in a.0.iter().zip(&b.0).enumerate() {
                         assert!((x.rect.min - y.rect.min).length() < 0.04 && (x.rect.max - y.rect.max).length() < 0.04, "{}", what(n));
-                        assert!(x.id == y.id && (x.clicked(), x.hovered(), x.is_pointer_button_down_on(), x.has_focus(), x.changed()) == (y.clicked(), y.hovered(), y.is_pointer_button_down_on(), y.has_focus(), y.changed()), "{}", what(n));
+                        assert!(x.id == y.id && (x.clicked(), x.hovered(), x.is_pointer_button_down_on(), crate::focus::both(x, false), x.changed()) == (y.clicked(), y.hovered(), y.is_pointer_button_down_on(), crate::focus::both(y, true), y.changed()), "{}", what(n));
                         assert!(things[0][n].on == things[1][n].on);
                         clicked += x.clicked() as usize;
                         hovered += x.hovered() as usize;
                         // How it eases is not compared.
                         crate::motion::set(y.id.with("feel_h"), y.hovered() as u8 as f32);
-                        crate::motion::set(y.id.with("feel_p"), (y.is_pointer_button_down_on() || y.has_focus()) as u8 as f32);
+                        crate::motion::set(y.id.with("feel_p"), (y.is_pointer_button_down_on() || crate::focus::both(y, true).0) as u8 as f32);
                     }
                     if still && step > 1 {
                         assert_eq!(a.1.0.len(), b.1.0.len(), "{}", what(0));

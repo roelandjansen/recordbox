@@ -637,7 +637,7 @@ mod tests {
         let mut out = None;
         for (i, en) in [back, on].into_iter().enumerate() {
             let br = Rect::from_min_size(pos2(r.min.x + i as f32 * 26.0, r.min.y), vec2(24.0, 18.0));
-            let resp = ui.interact(br, ui.id().with(("page", i)), Sense::click());
+            let resp = crate::c_react::at(ui, br, ui.id().with(("page", i)), Sense::click());
             p.rect_filled(br, 0.0, hl_if(&resp, en, BG1.c(), blend(BG1.c(), Color32::WHITE, 0.1)));
             let col = if en { gy(0x646464) } else { off() };
             if i == 1 {
@@ -653,13 +653,13 @@ mod tests {
     }
 
     fn old_shift(ui: &mut Ui, r: Rect, id: u32, left: bool, what: &str) -> bool {
-        let resp = ui.interact(r, ui.id().with(id), Sense::click());
+        let resp = crate::c_react::at(ui, r, ui.id().with(id), Sense::click());
         triangle(ui.painter(), r.center(), 6.0, 8.0, left, hl(&resp, gy(0x969696), WHITE.c()));
         resp.tip(what).clicked()
     }
 
     fn old_chevron(ui: &mut Ui, r: Rect, id: u32, right: bool, enabled: bool, what: &str) -> bool {
-        let resp = ui.interact(r, ui.id().with(id), Sense::click());
+        let resp = crate::c_react::at(ui, r, ui.id().with(id), Sense::click());
         let col = if enabled { hl(&resp, gy(0x969696), WHITE.c()) } else { gy(0x424242) };
         if right {
             crate::icons_player::chevron_right(ui.painter(), r.center(), 0.9, col);
@@ -675,7 +675,7 @@ mod tests {
         let p = ui.painter().clone();
         let at = |x: f32, w: f32| Rect::from_min_size(pos2(s.min.x + x, s.min.y), vec2(w, 18.0));
         let lr = at(0.0, 24.0);
-        let resp = ui.interact(lr, ui.id().with(LOOP), Sense::click());
+        let resp = crate::c_react::at(ui, lr, ui.id().with(LOOP), Sense::click());
         let lc = if looping { hex(0x007DE1) } else { gy(0x969696) };
         let body = Rect::from_center_size(lr.center() + vec2(1.0, 0.0), vec2(11.0, 7.0));
         p.rect_stroke(body, 2.5, Stroke::new(1.8_f32, lc), egui::StrokeKind::Middle);
@@ -727,7 +727,7 @@ mod tests {
         let p = ui.painter().clone();
         let at = |off: f32, w: f32| Rect::from_min_size(pos2(if right { r.max.x - off - w } else { r.min.x + off }, r.min.y), vec2(w, 18.0));
         let er = at(0.0, 20.0);
-        let resp = ui.interact(er, ui.id().with("kbedit"), Sense::click());
+        let resp = crate::c_react::at(ui, er, ui.id().with("kbedit"), Sense::click());
         let col = if edit { hex(0x007DE1) } else { WHITE.c() };
         p.circle_stroke(er.center(), 4.2, Stroke::new(2.2_f32, col));
         for k in 0..8 {
@@ -739,7 +739,7 @@ mod tests {
             used = EDIT;
         }
         let kr = at(30.0, 35.0);
-        let resp = ui.interact(kr, ui.id().with("kbcue"), Sense::click());
+        let resp = crate::c_react::at(ui, kr, ui.id().with("kbcue"), Sense::click());
         p.rect_filled(kr, 2.0, hl(&resp, gy(0x282828), blend(gy(0x282828), Color32::WHITE, 0.1)));
         let text = cue.map(|s| ((b'A' + s as u8) as char).to_string()).unwrap_or_else(|| "---".into());
         p.write(pos2(kr.min.x + 5.0, kr.center().y), Align2::LEFT_CENTER, text, caps(10.0), WHITE.c());

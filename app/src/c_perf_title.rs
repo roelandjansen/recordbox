@@ -219,7 +219,7 @@ mod tests {
                 p.rect_filled(art, 0.0, gy(0x141414));
                 draw_note_icon(&p.with_clip_rect(art), art);
             }
-            if ui.interact(art, ui.id().with("artwork"), Sense::click()).clicked() {
+            if crate::c_react::at(ui, art, ui.id().with("artwork"), Sense::click()).clicked() {
                 done = ARTWORK;
             }
         } else {
@@ -236,11 +236,11 @@ mod tests {
         };
         let tx0 = g.text_x;
         let title_w = (w - 300.0 - tx0).max(60.0);
-        if ui.interact(art.union(at(tx0, 0.0, title_w, g.hdr_h)), ui.id().with("deckload"), Sense::click()).clicked() {
+        if crate::c_react::at(ui, art.union(at(tx0, 0.0, title_w, g.hdr_h)), ui.id().with("deckload"), Sense::click()).clicked() {
             done = LOAD;
         }
         if loaded {
-            let hresp = ui.interact(at(tx0, 4.0, title_w.min(240.0), g.title_y + 8.0), ui.id().with("deckdrag"), Sense::click_and_drag());
+            let hresp = crate::c_react::at(ui, at(tx0, 4.0, title_w.min(240.0), g.title_y + 8.0), ui.id().with("deckdrag"), Sense::click_and_drag());
             dragged = hresp.drag_started();
             if hresp.clicked() {
                 done = LOAD;
@@ -274,7 +274,7 @@ mod tests {
         {
             let r = Rect::from_min_size(pos2(rx - 162.0, by + 4.0), vec2(70.0, 13.0));
             let fill = if d.key_sync { hex(0x007DE1) } else { BTN.c() };
-            let resp = ui.interact(r, ui.id().with("keysync"), Sense::click());
+            let resp = crate::c_react::at(ui, r, ui.id().with("keysync"), Sense::click());
             p.rect_filled(r, 2.0, hl_if(&resp, fill != BLUE, fill, lighten(fill)));
             p.write(r.center(), Align2::CENTER_CENTER, "KEY SYNC", caps(8.5), WHITE.c());
             if resp.clicked() {
@@ -282,18 +282,18 @@ mod tests {
             }
         }
         let ky = by + 32.0;
-        let kl = ui.interact(Rect::from_center_size(pos2(rx - 157.0, ky), vec2(12.0, 14.0)), ui.id().with("keydn"), Sense::click());
+        let kl = crate::c_react::at(ui, Rect::from_center_size(pos2(rx - 157.0, ky), vec2(12.0, 14.0)), ui.id().with("keydn"), Sense::click());
         crate::icons_player::chevron_left(&p, pos2(rx - 157.0, ky), 0.9, if loaded { WHITE.c() } else { gy(0x646464) });
         if kl.clicked() {
             done = KEY_LOWER;
         }
-        let kr = ui.interact(Rect::from_center_size(pos2(rx - 97.0, ky), vec2(12.0, 14.0)), ui.id().with("keyup"), Sense::click());
+        let kr = crate::c_react::at(ui, Rect::from_center_size(pos2(rx - 97.0, ky), vec2(12.0, 14.0)), ui.id().with("keyup"), Sense::click());
         crate::icons_player::chevron_right(&p, pos2(rx - 97.0, ky), 0.9, if loaded { WHITE.c() } else { gy(0x646464) });
         if kr.clicked() {
             done = KEY_HIGHER;
         }
         if loaded {
-            let reset = ui.interact(Rect::from_min_max(pos2(rx - 150.0, ky - 7.0), pos2(rx - 104.0, ky + 7.0)), ui.id().with("keyreset"), Sense::click());
+            let reset = crate::c_react::at(ui, Rect::from_min_max(pos2(rx - 150.0, ky - 7.0), pos2(rx - 104.0, ky + 7.0)), ui.id().with("keyreset"), Sense::click());
             p.write(pos2(rx - 148.0, ky), Align2::LEFT_CENTER, &t.key, arial_b(12.5), WHITE.c());
             p.write(pos2(rx - 106.0, ky), Align2::RIGHT_CENTER, &d.shift, arial_b(12.5), WHITE.c());
             if reset.clicked() {
@@ -301,14 +301,14 @@ mod tests {
             }
         }
         let bsr = Rect::from_min_size(pos2(rx - 78.0, by - 0.5), vec2(44.0, 23.0));
-        let bresp = ui.interact(bsr, ui.id().with("beatsync"), Sense::click());
+        let bresp = crate::c_react::at(ui, bsr, ui.id().with("beatsync"), Sense::click());
         p.rect_filled(bsr, 2.0, if d.sync { BLUE.c() } else { hl(&bresp, BTN.c(), lighten(BTN.c())) });
         p.write(pos2(bsr.center().x, bsr.min.y + 6.75), Align2::CENTER_CENTER, if d.beats { "BEAT" } else { "BPM" }, caps(8.5), WHITE.c());
         // (The letters are compared in their order, so this comes before the rate here.)
         p.write(pos2(bsr.center().x, bsr.min.y + 16.5), Align2::CENTER_CENTER, "SYNC", caps(8.5), WHITE.c());
         if !d.rate.is_empty() {
             let r = Rect::from_min_size(pos2(bsr.min.x - 27.0, bsr.max.y - 10.0), vec2(25.0, 10.0));
-            let resp = ui.interact(r, ui.id().with("syncrate"), Sense::click());
+            let resp = crate::c_react::at(ui, r, ui.id().with("syncrate"), Sense::click());
             p.rect_filled(r, 1.0, hl(&resp, gy(0x282828), gy(0x323232)));
             p.write(r.center(), Align2::CENTER_CENTER, &d.rate, caps(7.5), if d.rate_far { gy(0x646464) } else { hex(0xFFFF64) });
             if resp.tip("Sync rate: follow the master at half, the same or double its tempo.").clicked() {
@@ -319,7 +319,7 @@ mod tests {
             done = SYNC;
         }
         let mrect = Rect::from_min_size(pos2(rx - 78.0, by + 26.0), vec2(70.0, 13.0));
-        let mresp = ui.interact(mrect, ui.id().with("master"), Sense::click());
+        let mresp = crate::c_react::at(ui, mrect, ui.id().with("master"), Sense::click());
         p.rect_filled(mrect, 1.0, hl(&mresp, panel.c(), lighten(panel.c())));
         p.rect_stroke(mrect, 1.0, Stroke::new(1.0_f32, if d.master { BLUE.c() } else { gy(0xC8C8C8) }), egui::StrokeKind::Inside);
         p.write(mrect.center(), Align2::CENTER_CENTER, "MASTER", caps(8.5), WHITE.c());

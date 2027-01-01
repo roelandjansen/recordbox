@@ -35,7 +35,7 @@ pub fn rows(ui: &mut Ui, r: Rect, first: u32, columns: &[Column], rows: &[Row], 
     for (n, row) in rows.iter().enumerate() {
         let number = first + n as u32;
         let rr = Rect::from_min_size(pos2(r.min.x, r.min.y + n as f32 * look.height), vec2(r.width(), look.height));
-        let resp = ui.interact(rr, ui.id().with(number), Sense::click());
+        let resp = crate::c_react::at(ui, rr, ui.id().with(number), Sense::click());
         if resp.clicked() {
             clicked.push(number);
         }

@@ -1,6 +1,7 @@
 //! The row of buttons of each deck when EXPORT has two of them, from the C library (c/ui/deck_row.h). Here is only what it
 //! tells, what its buttons do, and the field for the tempo.
 
+use crate::focus::Keys as _;
 use crate::keep::Keep as _;
 use crate::app::App;
 use crate::c_controls::Area;
@@ -147,13 +148,13 @@ fn type_tempo(app: &mut App, ui: &mut Ui, r: Rect) {
     let mut text = std::mem::take(&mut app.deck.x.tempo_text);
     let resp = ui.put(field, TextField::new(&mut text).horizontal_align(egui::Align::Center).select_all().frame(false).font(FontId::proportional(11.5)).text_color(WHITE.c()));
     // Whether the field just gave up focus must be read before focus is asked for again.
-    if resp.lost_focus() {
+    if resp.lost_keys() {
         app.deck.x.tempo_editing = false;
         if ui.input(|i| i.key_pressed(egui::Key::Enter)) {
             app.tempo_enter_bpm(&text);
         }
-    } else if !resp.has_focus() {
-        resp.request_focus();
+    } else if !resp.has_keys() {
+        resp.ask_keys();
     }
     app.deck.x.tempo_text = text;
 }
@@ -195,7 +196,7 @@ mod tests {
     // As it was drawn before; but the two ends of a loop and the way back were wider than their buttons.
 
     fn row_button(ui: &mut Ui, r: Rect, id: &str, label: &str, lit: bool, enabled: bool) -> egui::Response {
-        let resp = ui.interact(r, ui.id().with(id), Sense::click());
+        let resp = crate::c_react::at(ui, r, ui.id().with(id), Sense::click());
         let fill = if lit { BLUE.c() } else { crate::ui_feel::face(&resp, BTN.c(), lighten(BTN.c()), BG2.c()) };
         ui.painter().rect_filled(r, 2.0, fill);
         ui.painter().write(r.center(), Align2::CENTER_CENTER, label, caps(8.8), if enabled { WHITE.c() } else { OFF.c() });
@@ -207,7 +208,7 @@ mod tests {
     }
 
     fn row_icon_on(ui: &mut Ui, r: Rect, id: &str, enabled: bool, draw: impl FnOnce(&Painter, Pos2, Color32, bool)) -> egui::Response {
-        let resp = ui.interact(r, ui.id().with(id), Sense::click());
+        let resp = crate::c_react::at(ui, r, ui.id().with(id), Sense::click());
         let fill = if !enabled { gy(0x212121) } else { crate::ui_feel::face(&resp, BTN.c(), lighten(BTN.c()), BG2.c()) };
         ui.painter().rect_filled(r, 2.0, fill);
         draw(ui.painter(), r.center(), WHITE.c(), resp.is_pointer_button_down_on());
@@ -241,7 +242,7 @@ mod tests {
             p.write(field.center() - vec2(0.0, 1.0), Align2::CENTER_CENTER, &l.beats, FontId::proportional(11.0), WHITE.c());
             click(lresp, LOOPS + 1);
             let dr = Rect::from_min_max(pos2(field.max.x - 14.0, field.min.y), field.max);
-            let dresp = ui.interact(dr, ui.id().with("lsize"), Sense::click());
+            let dresp = crate::c_react::at(ui, dr, ui.id().with("lsize"), Sense::click());
             let fa = crate::ui_feel::hover_rect(ui, dresp.id, field, true);
             if fa > 0.0 {
                 crate::c_marks::arrow_down(&p, dr.center(), 0.9, crate::motion::fade(crate::ui_feel::hl(&dresp, DIM.c(), WHITE.c()), fa));
@@ -267,7 +268,7 @@ mod tests {
             if loaded && d.bpm > 0.0 {
                 p.write(field.center() - vec2(2.0, 1.0), Align2::CENTER_CENTER, format!("{:.2}", d.bpm), FontId::proportional(11.0), if d.follows { hex(0x6FA8F5) } else { WHITE.c() });
             }
-            click(ui.interact(field, ui.id().with("tempofield"), Sense::click()), TEMPO);
+            click(crate::c_react::at(ui, field, ui.id().with("tempofield"), Sense::click()), TEMPO);
         }
         click(row_icon_on(ui, b(576.0, 30.0), "tplus", loaded, |p, c, _, _| crate::icons_player::tempo_sign(p, c, true, ink)), FASTER);
         click(row_icon(ui, b(630.0, 40.0), "bendl", |p, c, col, _| crate::icons_player::bend(p, c, 1.5, -1.0, col)), BEND_DOWN);

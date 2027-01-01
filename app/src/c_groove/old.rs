@@ -96,7 +96,7 @@ fn fade(c: Color32, a: f32) -> Color32 {
 
 /// A, B, SINGLE, MULTI: a 1 pt outline (#969696, blue when on), white bold text.
 fn outline_button(ui: &mut Ui, r: Rect, id: impl std::hash::Hash, label: &str, on: bool, font: FontId) -> egui::Response {
-    let resp = ui.interact(r, ui.id().with(id), Sense::click());
+    let resp = crate::c_react::at(ui, r, ui.id().with(id), Sense::click());
     let (a, hot) = feedback(&resp, true);
     let p = ui.painter();
     p.rect_stroke(r, 2.0, Stroke::new(1.0_f32, fade(if on { BLUE.c() } else { OUTLINE.c() }, a)), egui::StrokeKind::Inside);
@@ -108,7 +108,7 @@ fn outline_button(ui: &mut Ui, r: Rect, id: impl std::hash::Hash, label: &str, o
 }
 
 fn icon_button(ui: &mut Ui, r: Rect, id: impl std::hash::Hash, name: &'static str, at: Rect, enabled: bool) -> egui::Response {
-    let resp = ui.interact(r, ui.id().with(id), if enabled { Sense::click() } else { Sense::hover() });
+    let resp = crate::c_react::at(ui, r, ui.id().with(id), if enabled { Sense::click() } else { Sense::hover() });
     let (a, hot) = feedback(&resp, enabled);
     let p = ui.painter().clone();
     p.rect_filled(r, 2.0, fade(BTN_FILL.c(), a));
@@ -121,7 +121,7 @@ fn icon_button(ui: &mut Ui, r: Rect, id: impl std::hash::Hash, name: &'static st
 
 /// An 18 pt rotary knob for a value 0..100 (step 1): drag up or down, double click for 50.
 fn small_knob(ui: &mut Ui, r: Rect, id: impl std::hash::Hash, value: f32, enabled: bool) -> (Option<f32>, egui::Response) {
-    let resp = ui.interact(r, ui.id().with(id), if enabled { Sense::click_and_drag() } else { Sense::hover() });
+    let resp = crate::c_react::at(ui, r, ui.id().with(id), if enabled { Sense::click_and_drag() } else { Sense::hover() });
     let mut out = None;
     let acc = resp.id.with("acc");
     if resp.double_clicked() {
@@ -199,7 +199,7 @@ pub fn groove<'a>(s: &Groove<'a>, ui: &mut Ui, place: Rect) -> (Used, Groove<'a>
     let fr = at(3 * v9 + 224, 30, 90, 18);
     let name_r = Rect::from_min_size(fr.min, vec2(73.0, 18.0));
     let arrow_r = Rect::from_min_size(pos2(fr.max.x - 16.0, fr.min.y), vec2(16.0, 18.0));
-    let nresp = ui.interact(name_r, ui.id().with("rfx"), Sense::click_and_drag());
+    let nresp = crate::c_react::at(ui, name_r, ui.id().with("rfx"), Sense::click_and_drag());
     used.held = nresp.is_pointer_button_down_on();
     let lit = used.held;
     let half = |r: Rect, inner: Rect, c: Color32| {
@@ -212,7 +212,7 @@ pub fn groove<'a>(s: &Groove<'a>, ui: &mut Ui, place: Rect) -> (Used, Groove<'a>
         p.rect_stroke(name_r, 2.0, Stroke::new(1.0_f32, BLUE), StrokeKind::Inside);
     }
     p.write(name_r.center(), Align2::CENTER_CENTER, s.effect, caps(9.0), WHITE.c());
-    let aresp = ui.interact(arrow_r, ui.id().with("rfxsel"), Sense::click());
+    let aresp = crate::c_react::at(ui, arrow_r, ui.id().with("rfxsel"), Sense::click());
     half(arrow_r, Rect::from_min_max(arrow_r.min, pos2(arrow_r.min.x + 3.0, arrow_r.max.y)), crate::motion::mix(BTN_FILL.c(), lighten(BTN_FILL.c()), crate::ui_feel::hover(&aresp)));
     crate::c_marks::arrow_down(&p, arrow_r.center(), 0.85, WHITE.c());
     if aresp.clicked() {
@@ -221,7 +221,7 @@ pub fn groove<'a>(s: &Groove<'a>, ui: &mut Ui, place: Rect) -> (Used, Groove<'a>
     let (dn, up) = (at(3 * v9 + 323, 30, 12, 18), at(3 * v9 + 355, 30, 12, 18));
     let chev = Rect::from_min_size(pos2(3.0, 4.0), vec2(6.0, 10.0));
     for (rr, name, id) in [(dn, "left", SHORTER), (up, "right", LONGER)] {
-        let resp = ui.interact(rr, ui.id().with(("rfxbeat", id)), Sense::click());
+        let resp = crate::c_react::at(ui, rr, ui.id().with(("rfxbeat", id)), Sense::click());
         let (a, hot) = feedback(&resp, true);
         icon(&p, name, chev.translate(rr.min.to_vec2()), fade(WHITE.c(), a));
         if hot > 0.0 {
@@ -244,7 +244,7 @@ fn slot(now: &mut Groove, used: &mut Used, ui: &mut Ui, r: Rect, n: usize) {
     let (w, h) = (r.width(), r.height());
     let body = Rect::from_min_max(r.min, pos2(r.max.x - 2.0, r.max.y));
     p.rect_filled(r, 0.0, BG);
-    let resp = ui.interact(r, ui.id().with(("slot", n)), Sense::click());
+    let resp = crate::c_react::at(ui, r, ui.id().with(("slot", n)), Sense::click());
     let near = crate::c_panel::mouse_near(ui, r);
     if s.playing && s.level > -60.0 {
         let k = ((s.level + 40.0) / 40.0).clamp(0.0, 1.0);
@@ -279,7 +279,7 @@ fn slot(now: &mut Groove, used: &mut Used, ui: &mut Ui, r: Rect, n: usize) {
     } else {
         used.open = id + 1;
         let pr = Rect::from_min_size(r.min + vec2(4.0, 2.0), vec2(24.0, 14.0));
-        let presp = ui.interact(pr, ui.id().with(("play", n)), if s.ready { Sense::click() } else { Sense::hover() });
+        let presp = crate::c_react::at(ui, pr, ui.id().with(("play", n)), if s.ready { Sense::click() } else { Sense::hover() });
         let (a, hot) = feedback(&presp, s.ready);
         p.rect_filled(pr, 2.0, fade(BTN_FILL.c(), a));
         p.rect_stroke(pr.shrink(0.5), 2.0, Stroke::new(1.0_f32, fade(GREEN, a)), StrokeKind::Middle);
@@ -333,7 +333,7 @@ pub fn capture(s: &Capture, ui: &mut Ui, area: Rect) -> u32 {
     let lane = h / s.decks.max(1) as i32;
     for n in 0..s.decks {
         let r = at(4, (lane - 14) / 2 + n as i32 * lane, 14, 14);
-        let resp = ui.interact(r, ui.id().with(("gccap", n)), Sense::click());
+        let resp = crate::c_react::at(ui, r, ui.id().with(("gccap", n)), Sense::click());
         let (a, hot) = feedback(&resp, true);
         icon(&p, "capture", Rect::from_min_size(r.min, vec2(14.0, 13.0)), fade(if s.on == n + 1 { BLUE.c() } else { WHITE.c() }, a));
         if hot > 0.0 {
@@ -344,7 +344,7 @@ pub fn capture(s: &Capture, ui: &mut Ui, area: Rect) -> u32 {
         }
     }
     let lr = at(4, (h - 14) / 2, 14, 14);
-    let resp = ui.interact(lr, ui.id().with("gccaplen"), Sense::click());
+    let resp = crate::c_react::at(ui, lr, ui.id().with("gccaplen"), Sense::click());
     let (a, hot) = feedback(&resp, true);
     p.rect_stroke(lr, 2.0, Stroke::new(1.0_f32, fade(gy(0x646464), a)), StrokeKind::Inside);
     p.write(lr.center() - vec2(0.5, 0.5), Align2::CENTER_CENTER, format!("{}", s.beats), FontId::proportional(8.0), fade(WHITE.c(), a));

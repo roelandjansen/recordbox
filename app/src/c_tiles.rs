@@ -204,7 +204,7 @@ mod tests {
         let hi = if s.strong { TILE_ON } else { ROW_SEL };
         for (i, n) in (0..13).filter(|n| s.shown >> n & 1 != 0).enumerate() {
             let rr = Rect::from_center_size(pos2(r.min.x + 16.0, r.min.y + 34.0 + i as f32 * 20.0), vec2(18.0, 18.0));
-            let resp = ui.interact(rr.expand(1.0), ui.id().with(("side", i)), Sense::click());
+            let resp = crate::c_react::at(ui, rr.expand(1.0), ui.id().with(("side", i)), Sense::click());
             let bg = if s.lit >> n & 1 != 0 {
                 p.rect_filled(Rect::from_min_max(pos2(r.min.x + 2.0, rr.min.y), pos2(r.min.x + 4.0, rr.max.y)), 0.0, hi);
                 p.rect_filled(Rect::from_min_max(pos2(r.min.x + 6.0, rr.min.y), pos2(r.min.x + 27.0, rr.max.y)), 0.0, hi);
@@ -219,7 +219,7 @@ mod tests {
             }
         }
         let sr = Rect::from_center_size(pos2(r.min.x + 20.0, r.max.y - 20.0), vec2(18.0, 12.0));
-        let resp = ui.interact(sr.expand(3.0), ui.id().with("strip_sync"), Sense::click());
+        let resp = crate::c_react::at(ui, sr.expand(3.0), ui.id().with("strip_sync"), Sense::click());
         old::sync_arrows(p, sr, if s.syncing { BLUE.c() } else { hl(&resp, gy(0xDCDCDC), WHITE.c()) });
         if resp.clicked() && !s.syncing { SYNC } else { clicked }
     }
@@ -228,7 +228,7 @@ mod tests {
         let (p, mut clicked) = (ui.painter(), 0);
         for (i, n) in (0..13).filter(|n| s.shown >> n & 1 != 0).enumerate() {
             let rr = Rect::from_center_size(pos2(r.min.x + 14.5, r.min.y + 12.0 + i as f32 * 20.0), vec2(18.0, 18.0));
-            let resp = ui.interact(rr, ui.id().with(("sub_side", i)), Sense::click());
+            let resp = crate::c_react::at(ui, rr, ui.id().with(("sub_side", i)), Sense::click());
             let bg = if s.lit >> n & 1 != 0 {
                 p.rect_filled(Rect::from_min_max(pos2(r.min.x, rr.min.y), pos2(r.min.x + 2.0, rr.max.y)), 0.0, ROW_SEL);
                 p.rect_filled(rr, 1.5, ROW_SEL);
@@ -251,7 +251,7 @@ mod tests {
         for i in 0..5 + s.automix as usize {
             let rr = Rect::from_center_size(pos2(r.min.x + 12.0, r.min.y + y0 + 34.0 * i as f32), vec2(18.0, 18.0));
             let on = if i == 5 { s.automix_shown } else { s.shown == i as u32 + 1 };
-            let resp = ui.interact(rr, ui.id().with(("ricon", i)), Sense::click());
+            let resp = crate::c_react::at(ui, rr, ui.id().with(("ricon", i)), Sense::click());
             let dim = i == 0 && !on && s.no_my_tag;
             let bg = if on {
                 p.rect_filled(rr.expand(1.0), 0.0, TILE_ON);

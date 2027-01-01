@@ -318,8 +318,8 @@ impl<'a> TextField<'a> {
         let rect = outer - self.margin;
         let id = self.id.unwrap_or(auto_id);
         // The arrow keys belong to the field only after a picture with the keyboard: until then egui gives it to a neighbour.
-        if with(&ctx, id, |s| std::mem::take(&mut s.back)) && ctx.memory(|m| m.focused().is_some_and(|f| f != id)) {
-            ctx.memory_mut(|m| m.request_focus(id));
+        if with(&ctx, id, |s| std::mem::take(&mut s.back)) && crate::focus::now(&ctx).is_some_and(|f| f != id) {
+            crate::focus::ask(&ctx, id);
             with(&ctx, id, |s| s.unsure = 2);
         }
 
@@ -330,7 +330,7 @@ impl<'a> TextField<'a> {
         resp.flags -= Flags::FAKE_PRIMARY_CLICKED;
         let time = ctx.input(|i| i.time);
         let before = self.text.clone();
-        let has_keys = || self.interactive && ctx.memory(|m| m.has_focus(id));
+        let has_keys = || self.interactive && crate::focus::has(&ctx, id);
 
         let (view, size, moved, touched) = with(&ctx, id, |s| {
             let f = s.raw;
@@ -358,7 +358,7 @@ impl<'a> TextField<'a> {
                     unsafe { field_point(f, at.x - rect.min.x, how) };
                 }
                 if how.is_some() || resp.clicked() {
-                    ctx.memory_mut(|m| m.request_focus(id));
+                    crate::focus::ask(&ctx, id);
                     s.touched = time;
                 }
             }
@@ -366,7 +366,7 @@ impl<'a> TextField<'a> {
             // The keyboard.
             if has_keys() {
                 let filter = EventFilter { horizontal_arrows: true, vertical_arrows: true, tab: false, escape: false };
-                ctx.memory_mut(|m| m.set_focus_lock_filter(id, filter));
+                crate::focus::keep(&ctx, id, crate::focus::SIDEWAYS | crate::focus::UPRIGHT);
                 unsafe { field_open(f, time) };
                 if self.all && !s.open {
                     unsafe { field_select(f, 0, self.text.chars().count()) };
@@ -380,7 +380,7 @@ impl<'a> TextField<'a> {
                     match event(&ctx, f, e) {
                         Some(c) => changed |= c,
                         None => {
-                            ctx.memory_mut(|m| m.surrender_focus(id));
+                            crate::focus::leave(&ctx, id);
                             break;
                         }
                     }
@@ -553,10 +553,8 @@ impl<N: egui::emath::Numeric> egui::Widget for NumberField<'_, N> {
             let mut v = 0.0;
             unsafe { number_read(&n, s.as_ptr(), s.len(), &mut v) }.then_some(v)
         };
-        let open = ctx.memory_mut(|m| {
-            m.interested_in_focus(id, ui.layer_id());
-            m.has_focus(id)
-        });
+        crate::focus::wants(&ctx, ui.layer_id(), id, ui.max_rect());
+        let open = crate::focus::has(&ctx, id);
         let old = self.value.to_f64();
         let mut value = unsafe { number_inside(&n, old) };
         let steps = if open { ctx.input_mut(|i| i.count_and_consume_key(Modifiers::NONE, Key::ArrowUp) as i32 - i.count_and_consume_key(Modifiers::NONE, Key::ArrowDown) as i32) } else { 0 };
@@ -603,7 +601,7 @@ impl<N: egui::emath::Numeric> egui::Widget for NumberField<'_, N> {
             if resp.clicked() {
                 // It opens anew, also if it was open until now.
                 states(&ctx).lock().unwrap().remove(&id);
-                ctx.memory_mut(|m| m.request_focus(id));
+                crate::focus::ask(&ctx, id);
             } else if resp.dragged() {
                 ctx.set_cursor_icon(icon);
                 let moved = resp.drag_delta();
@@ -688,13 +686,13 @@ mod tests {
             // (egui also says so when nothing was there to be deleted.)
             assert!(r.changed() || *text == before);
             assert!(old || r.changed() == (*text != before));
-            seen.push((round(r.rect), *text != before, r.has_focus(), r.lost_focus()));
+            seen.push((round(r.rect), *text != before, crate::focus::both(&r, !old).0, crate::focus::both(&r, !old).1));
         }
         let at = |x: f32| Rect::from_min_size(pos2(x, 20.0), vec2(60.0, 20.0));
         let mut number = |x: f32, n: usize, w: &mut dyn FnMut(&mut Ui) -> Response| {
             let r = ui.allocate_new_ui(egui::UiBuilder::new().max_rect(at(x)).id_salt(n), |ui| w(ui)).inner;
             ids.push(r.id);
-            seen.push((round(r.rect), false, r.has_focus(), r.lost_focus()));
+            seen.push((round(r.rect), false, crate::focus::both(&r, !old).0, crate::focus::both(&r, !old).1));
         };
         if old {
             number(530.0, 1, &mut |ui| ui.add(egui::DragValue::new(&mut v.whole).range(0..=999).suffix(" ★")));
@@ -705,7 +703,7 @@ mod tests {
             number(590.0, 2, &mut |ui| ui.add(NumberField::new(&mut v.two, 0.0..=499.0).speed(0.25).decimals(2)));
             number(645.0, 3, &mut |ui| ui.add(NumberField::new(&mut v.any, 1.0..=50.0).speed(0.5).suffix("%")));
         }
-        (seen, ids, ui.memory(|m| m.focused()))
+        (seen, ids, crate::focus::either(ui.ctx(), !old))
     }
 
     /// The corners of all triangles that show, in the order of their places; and those of all others too.
@@ -761,7 +759,7 @@ mod tests {
                 let mut out = both[i].run(input, |ctx| {
                     egui::CentralPanel::default().show(ctx, |ui| {
                         let r = if i == 0 { ui.add(egui::TextEdit::singleline(&mut texts[i])) } else { ui.add(TextField::new(&mut texts[i])) };
-                        r.request_focus();
+                        crate::focus::ask(&r.ctx, r.id);
                     });
                 });
                 (drawn(&both[i], &mut out)[0].len(), out.viewport_output[&ViewportId::ROOT].repaint_delay)
@@ -790,12 +788,13 @@ mod tests {
                         let r = Rect::from_min_size(pos2(5.0, 5.0), vec2(120.0, 20.0));
                         let r = if own { ui.put(r, TextField::new(&mut text)) } else { ui.put(r, egui::TextEdit::singleline(&mut text)) };
                         if step > 0 && !asked {
-                            r.request_focus();
+                            crate::focus::ask(&r.ctx, r.id);
                             asked = !own || !arrow_pressed(ctx);
                         }
-                        has = r.has_focus();
-                        assert!(!own || !r.lost_focus(), "{hit} {step}");
-                        let _ = ui.put(Rect::from_min_size(pos2(5.0, 40.0), vec2(120.0, 20.0)), egui::Button::new("below"));
+                        has = crate::focus::both(&r, own).0;
+                        assert!(!own || !crate::focus::both(&r, own).1, "{hit} {step}");
+                        let below = ui.put(Rect::from_min_size(pos2(5.0, 40.0), vec2(120.0, 20.0)), egui::Button::new("below"));
+                        crate::focus::wants(ctx, below.layer_id, below.id, below.rect);
                     });
                 });
             }
@@ -879,7 +878,7 @@ mod tests {
                     events.retain(|e| !matches!(e, Event::Key { key: Key::ArrowUp | Key::ArrowDown, .. }));
                 }
                 // (An arrow key just when a field opens: see keeps_the_keyboard.)
-                if both[1].memory(|m| m.focused()).is_some_and(|id| states(&both[1]).lock().unwrap().get(&id).is_none_or(|s| !s.open || s.unsure > 0)) {
+                if crate::focus::now(&both[1]).is_some_and(|id| states(&both[1]).lock().unwrap().get(&id).is_none_or(|s| !s.open || s.unsure > 0)) {
                     events.retain(|e| !matches!(e, Event::Key { key: Key::ArrowUp | Key::ArrowDown | Key::ArrowLeft | Key::ArrowRight, .. }));
                 }
                 time += [0.016, 0.05, 0.1, 0.6, 1.1][rng.gen_range(0..5)];
@@ -935,9 +934,9 @@ mod tests {
                 }
                 assert!(a.4.len().abs_diff(b.4.len()) <= 8 && other.is_none(), "{what}: {} {} corners, {other:?}, {values:?}, {:?}", a.4.len(), b.4.len(), spans());
                 assert!((a.2.as_secs_f32() - b.2.as_secs_f32()).abs() < 0.001, "{what}: {:?} {:?}", a.2, b.2);
-                let next = both[1].memory(|m| m.focused()).and_then(|id| b.5.iter().position(|i| *i == id));
+                let next = crate::focus::now(&both[1]).and_then(|id| b.5.iter().position(|i| *i == id));
                 // (One that was just reached is not open yet.)
-                let just = next.is_some() && both[1].memory(|m| m.focused()) != now;
+                let just = next.is_some() && crate::focus::now(&both[1]) != now;
                 rounded = just || next == Some(0) || (scale == 2.0 && next == Some(2));
                 reached = just;
                 edits += (before.texts != values[1].texts) as usize;
@@ -962,8 +961,8 @@ mod tests {
             let _ = ctx.run(input, |ctx| {
                 egui::CentralPanel::default().show(ctx, |ui| {
                     let r = ui.add(TextField::new(text).id(Id::new("tempo")).select_all());
-                    if !r.has_focus() && !r.lost_focus() {
-                        r.request_focus();
+                    if crate::focus::both(&r, true) == (false, false) {
+                        crate::focus::ask(&r.ctx, r.id);
                     }
                 });
             });

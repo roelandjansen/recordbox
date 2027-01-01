@@ -50,7 +50,7 @@ pub fn top(ui: &mut Ui, r: Rect, m: &Top) -> u32 {
     }
     p.rect_filled(Rect::from_min_max(pos2(l, t + 80.0), r.max), 0.0, BG);
     let mut react = |r: Rect, id: u32| {
-        let resp = ui.interact(r, ui.id().with((id, m.suggestion)), Sense::click());
+        let resp = crate::c_react::at(ui, r, ui.id().with((id, m.suggestion)), Sense::click());
         if resp.clicked() {
             clicked = id;
         }
@@ -100,7 +100,7 @@ pub fn rows(ui: &mut Ui, r: Rect, first: u32, rows: &[Row]) -> Vec<u32> {
     for (n, row) in rows.iter().enumerate() {
         let number = first + n as u32;
         let rr = Rect::from_min_size(pos2(r.min.x, r.min.y + n as f32 * 30.0), vec2(r.width(), 30.0));
-        let resp = ui.interact(rr, ui.id().with(number), Sense::click_and_drag());
+        let resp = crate::c_react::at(ui, rr, ui.id().with(number), Sense::click_and_drag());
         if resp.clicked() {
             clicked.push(number);
         }

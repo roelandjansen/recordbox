@@ -219,7 +219,7 @@ impl<'a> Dialog<'a> {
             if sizes {
                 let r = Rect::from_min_size(at, last.map_or(Vec2::ZERO, |r| if pulls { around(at, state.room).size() } else { r.size() }));
                 (0..GRIPS).for_each(|n| {
-                    ui.interact(grip(r, n).0, grip_id(n), Sense::drag());
+                    crate::c_react::at(ui, grip(r, n).0, grip_id(n), Sense::drag() - Sense::FOCUSABLE);
                 });
                 if let Some(cursor) = cursor(over) {
                     ctx.set_cursor_icon(cursor);

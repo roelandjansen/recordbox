@@ -14,7 +14,7 @@ pub fn show(s: &Scroll, ui: &mut Ui, r: Rect) {
         let len = (track.height() * s.shown / s.all).max(16.0).min(track.height());
         let y0 = track.min.y + (track.height() - len) * (s.at / (s.all - s.shown).max(1.0)).clamp(0.0, 1.0);
         let thumb = Rect::from_min_size(pos2(track.min.x + 2.0, y0), vec2(8.0, len));
-        let resp = ui.interact(track, ui.id().with("list_vbar"), Sense::drag());
+        let resp = crate::c_react::at(ui, track, ui.id().with("list_vbar"), Sense::drag());
         let hot = crate::motion::mix(gy(0x323232), gy(0x4A4A4A), crate::ui_feel::hot(&resp));
         ui.painter().rect_filled(thumb, 2.0, if resp.dragged() { gy(0x5A5A5A) } else { hot });
     }
