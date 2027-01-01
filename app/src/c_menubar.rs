@@ -31,7 +31,8 @@ mod tests {
     use super::*;
     use crate::c_button::tests::{missing, shapes};
     use crate::c_menu::{tests as old, Items};
-    use egui::{self, pos2, vec2, Event, Key, Modifiers, PointerButton, Pos2, RawInput, Rect, ViewportId, ViewportInfo};
+    use egui::{self, pos2, vec2, Pos2, Rect};
+    use crate::gui::{Event, Key, Modifiers, PointerButton, RawInput, ViewportInfo};
     use crate::context::Context;
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
@@ -85,7 +86,7 @@ mod tests {
                 let [a, b] = [0, 1].map(|i| {
                     let input = RawInput {
                         screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(700.0, 300.0))),
-                        viewports: std::iter::once((ViewportId::ROOT, ViewportInfo { native_pixels_per_point: Some(scale), ..Default::default() })).collect(),
+                        window: ViewportInfo { native_pixels_per_point: Some(scale), ..Default::default() },
                         time: Some(time),
                         events: events.clone(),
                         ..Default::default()

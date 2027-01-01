@@ -794,7 +794,7 @@ mod tests {
             let rng = &mut StdRng::seed_from_u64(seed);
             let ctx = Context::default();
             for _ in 0..2 {
-                let _ = ctx.run(egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(400.0, 300.0))), ..Default::default() }, |ctx| {
+                let _ = ctx.run(crate::gui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(400.0, 300.0))), ..Default::default() }, |ctx| {
                     let mut ui = Ui::new(ctx.clone(), Id::new("all"), UiBuilder::new());
                     fill(&mut ui, rng, 0, &mut done);
                 });

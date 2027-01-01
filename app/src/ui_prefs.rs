@@ -1456,7 +1456,7 @@ mod tests {
 
     #[test]
     fn manual_cue_controls_require_opt_in_and_follow_pointer_clicks() {
-        use egui::{Event, PointerButton};
+        use crate::gui::{Event, PointerButton};
         let old: Prefs = serde_json::from_str(r#"{"auto_first_downbeat_cue":true}"#).unwrap();
         assert!(old.auto_first_downbeat_cue && !old.manual_cues.enabled);
         let mut p = Prefs::default();
@@ -1464,7 +1464,7 @@ mod tests {
         let ctx = crate::context::Context::default();
         crate::theme::apply(&ctx);
         let frame = |p: &mut Prefs, events| {
-            let raw = egui::RawInput {
+            let raw = crate::gui::RawInput {
                 screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(628.0, 484.0))),
                 events, ..Default::default()
             };

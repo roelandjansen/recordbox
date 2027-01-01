@@ -1,7 +1,8 @@
 use super::*;
 use crate::c_button::tests::{missing, shapes_in};
 use crate::theme::hex;
-use egui::{self, vec2, Event, Modifiers, MouseWheelUnit, PointerButton, RawInput, ViewportId, ViewportInfo};
+use egui::{self, vec2};
+use crate::gui::{Event, Modifiers, MouseWheelUnit, PointerButton, RawInput, ViewportInfo};
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
 
@@ -185,7 +186,7 @@ fn as_before() {
                 let [a, b] = [0, 1].map(|i| {
                     let input = RawInput {
                         screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(200.0, 175.0))),
-                        viewports: std::iter::once((ViewportId::ROOT, ViewportInfo { native_pixels_per_point: Some(scale), ..Default::default() })).collect(),
+                        window: ViewportInfo { native_pixels_per_point: Some(scale), ..Default::default() },
                         time: Some(time),
                         events: events.clone(),
                         ..Default::default()

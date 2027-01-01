@@ -229,7 +229,7 @@ pub fn raw_input(app: &mut App, raw: &mut crate::gui::RawInput) {
     // Strip pictures arrive as input events: take them out before main.rs sees a screenshot.
     let mut g = STRIP.lock().unwrap();
     if let Some(s) = g.as_mut() {
-        let ppp = raw.viewports.get(&raw.viewport_id).and_then(|v| v.native_pixels_per_point).unwrap_or(2.0);
+        let ppp = raw.window.native_pixels_per_point.unwrap_or(2.0);
         raw.events.retain(|e| {
             if let crate::gui::Event::Screenshot { user_data, image, .. } = e {
                 if let Some(tag) = user_data.data.as_ref().and_then(|d| d.downcast_ref::<StripTag>()) {

@@ -13,7 +13,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use crate::gui::{Vertex, Event, ImeEvent, Key, Modifiers, PointerButton, ViewportId, ViewportIdMap, ViewportInfo};
+use crate::gui::{Vertex, CursorIcon, Event, ImeEvent, Key, Modifiers, PointerButton, ViewportId, ViewportInfo};
 
 use crate::Gui;
 
@@ -34,7 +34,6 @@ const COMPOSE: u32 = 6;
 const FOCUS: u32 = 7;
 const DROP_OVER: u32 = 8;
 const DROP_FILE: u32 = 9;
-const DROP_END: u32 = 10;
 const CLOSE: u32 = 11;
 
 #[repr(C)]
@@ -211,18 +210,16 @@ impl Shared {
     /// The input for window `i`: what came since its last picture, and how all windows are.
     fn input(&mut self, ctx: &Context, i: usize) -> crate::gui::RawInput {
         let zoom = ctx.zoom_factor();
-        let viewports: ViewportIdMap<ViewportInfo> = self.windows.iter().map(|w| (w.viewport, w.info(zoom))).collect();
         let w = &mut self.windows[i];
+        let window = w.info(zoom);
         let info = info(w.win);
         let scale = info.scale * zoom;
         let modifiers = w.raw.modifiers;
         let mut raw = std::mem::take(&mut w.raw);
         w.raw.modifiers = modifiers;
-        w.raw.hovered_files = raw.hovered_files.clone();
         raw.viewport_id = w.viewport;
-        raw.viewports = viewports;
+        raw.window = window;
         raw.screen_rect = (info.w > 0 && info.h > 0).then(|| crate::gui::Rect::from_min_size(crate::gui::Pos2::ZERO, crate::gui::vec2(info.w as f32, info.h as f32) / scale));
-        raw.max_texture_side = Some(info.max_texture as usize);
         raw.time = Some(self.start.elapsed().as_secs_f64());
         raw.focused = info.focused;
         // What it leads to, such as this window being gone, shows in the picture after this one.
@@ -296,7 +293,7 @@ impl Shared {
             for user_data in std::mem::take(&mut w.shots) {
                 let mut image = crate::gui::ColorImage::new([info.w as usize, info.h as usize], crate::gui::Color32::BLACK);
                 if win_draw_read(w.win, image.pixels.as_mut_ptr().cast(), info.w, info.h) {
-                    w.raw.events.push(Event::Screenshot { viewport_id: w.viewport, user_data, image: Arc::new(image) });
+                    w.raw.events.push(Event::Screenshot { user_data, image: Arc::new(image) });
                     ctx.again();
                 }
             }
@@ -324,7 +321,6 @@ impl Shared {
                     Command::Minimized(on) => win_set_minimized(w.win, on),
                     Command::Focus => win_raise(w.win),
                     Command::Screenshot(data) => w.shots.push(data),
-                    _ => {}
                 }
             }
         }
@@ -337,7 +333,7 @@ impl Shared {
         let scale = info(w.win).scale * ctx.zoom_factor();
         let pos = crate::gui::pos2(e.x, e.y) / scale;
         let ctrl = e.modifiers & 1 != 0;
-        let modifiers = Modifiers { ctrl, command: ctrl, shift: e.modifiers & 2 != 0, alt: e.modifiers & 4 != 0, mac_cmd: false };
+        let modifiers = Modifiers { ctrl, command: ctrl, shift: e.modifiers & 2 != 0, alt: e.modifiers & 4 != 0 };
         // SAFETY: both are texts that end with a zero, until the next event.
         let (text, physical) = unsafe { (CStr::from_ptr(e.text).to_string_lossy(), CStr::from_ptr(e.physical).to_string_lossy()) };
         w.raw.modifiers = modifiers;
@@ -375,16 +371,12 @@ impl Shared {
             FOCUS => events.push(Event::WindowFocused(e.pressed)),
             DROP_OVER => {
                 events.push(Event::PointerMoved(pos));
-                if w.raw.hovered_files.is_empty() {
-                    w.raw.hovered_files.push(Default::default());
-                }
             }
             DROP_FILE => {
                 // The sampler and Groove Circuit look which slot it is for.
                 events.push(Event::PointerMoved(pos));
-                w.raw.dropped_files.push(crate::gui::DroppedFile { path: Some(PathBuf::from(&*text)), ..Default::default() });
+                w.raw.dropped_files.push(PathBuf::from(&*text));
             }
-            DROP_END => w.raw.hovered_files.clear(),
             CLOSE => w.close = true,
             _ => {}
         }
@@ -396,18 +388,7 @@ impl Window {
         let i = info(self.win);
         let scale = i.scale * zoom;
         let rect = crate::gui::Rect::from_min_size(crate::gui::pos2(i.x as f32, i.y as f32) / scale, crate::gui::vec2(i.w as f32, i.h as f32) / scale);
-        ViewportInfo {
-            parent: (self.viewport != ViewportId::ROOT).then_some(ViewportId::ROOT),
-            events: if self.close { vec![crate::gui::ViewportEvent::Close] } else { vec![] },
-            native_pixels_per_point: Some(i.scale),
-            monitor_size: (i.screen_w > 0).then(|| crate::gui::vec2(i.screen_w as f32, i.screen_h as f32) / scale),
-            inner_rect: Some(rect),
-            minimized: Some(i.minimized),
-            maximized: Some(i.maximized),
-            fullscreen: Some(i.fullscreen),
-            focused: Some(i.focused),
-            ..Default::default()
-        }
+        ViewportInfo { native_pixels_per_point: Some(i.scale), inner_rect: Some(rect), fullscreen: i.fullscreen, close: self.close }
     }
 }
 
@@ -430,23 +411,16 @@ fn pixels(r: crate::gui::Rect, scale: f32) -> Area {
     Area { x, y, w: at(r.max.x) - x, h: at(r.max.y) - y }
 }
 
-fn cursor(icon: crate::gui::CursorIcon) -> u32 {
-    use crate::gui::CursorIcon::*;
+fn cursor(icon: CursorIcon) -> u32 {
     match icon {
-        None => 1,
-        PointingHand => 2,
-        Text | VerticalText => 3,
-        Crosshair | Cell => 4,
+        CursorIcon::Default | CursorIcon::Copy => 0,
+        CursorIcon::Text => 3,
         // (SDL has no hands that take hold of something.)
-        Move | AllScroll | Grab | Grabbing => 5,
-        Wait => 6,
-        Progress => 7,
-        NoDrop | NotAllowed => 8,
-        ResizeHorizontal | ResizeEast | ResizeWest | ResizeColumn => 9,
-        ResizeVertical | ResizeNorth | ResizeSouth | ResizeRow => 10,
-        ResizeNeSw | ResizeNorthEast | ResizeSouthWest => 11,
-        ResizeNwSe | ResizeNorthWest | ResizeSouthEast => 12,
-        _ => 0,
+        CursorIcon::Grab | CursorIcon::Grabbing => 5,
+        CursorIcon::ResizeHorizontal | CursorIcon::ResizeEast | CursorIcon::ResizeWest => 9,
+        CursorIcon::ResizeVertical => 10,
+        CursorIcon::ResizeNeSw => 11,
+        CursorIcon::ResizeNwSe => 12,
     }
 }
 
@@ -575,7 +549,7 @@ pub fn run(plain: bool, app: impl FnOnce(&Context) -> Gui) -> Result<(), String>
         crate::wake::start(&ctx);
         let t = Instant::now();
         let mut raw = shared.borrow_mut().input(&ctx, 0);
-        let closing = raw.viewports[&ViewportId::ROOT].close_requested();
+        let closing = raw.window.close;
         gui.raw_input(&ctx, &mut raw);
         shared.borrow_mut().shown.clear();
         picture(&shared, &ctx, 0, raw, |c| gui.update(c, cpu));

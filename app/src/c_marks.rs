@@ -99,7 +99,8 @@ mod tests {
     use super::*;
     use egui::Shape;
     use crate::c_button::tests::shapes;
-    use egui::{self, pos2, vec2, Stroke, ViewportId, ViewportInfo};
+    use egui::{self, pos2, vec2, Stroke};
+    use crate::gui::{ViewportInfo};
     use crate::context::Context;
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
@@ -200,9 +201,9 @@ mod tests {
             let [a, b] = [true, false].map(|old| {
                 let ctx = Context::default();
                 ctx.tessellation_options_mut(|o| o.prerasterized_discs = false);
-                let input = egui::RawInput {
+                let input = crate::gui::RawInput {
                     screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(100.0, 100.0))),
-                    viewports: std::iter::once((ViewportId::ROOT, ViewportInfo { native_pixels_per_point: Some(scale), ..Default::default() })).collect(),
+                    window: ViewportInfo { native_pixels_per_point: Some(scale), ..Default::default() },
                     ..Default::default()
                 };
                 let out = ctx.run(input, |ctx| {

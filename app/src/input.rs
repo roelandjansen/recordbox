@@ -371,11 +371,11 @@ fn begin(ctx: &Context, w: &mut Window, picture: u64) {
         now.modifiers = raw.modifiers;
         now.focused = raw.focused;
         now.events.clone_from(&raw.events);
-        now.dropped = raw.dropped_files.iter().filter_map(|f| f.path.clone()).collect();
-        let window = raw.viewport();
+        now.dropped.clone_from(&raw.dropped_files);
+        let window = &raw.window;
         now.inner = window.inner_rect;
-        now.fullscreen = window.fullscreen.unwrap_or(false);
-        now.close = window.close_requested();
+        now.fullscreen = window.fullscreen;
+        now.close = window.close;
         Picture { time: raw.time.unwrap_or(now.time + raw.predicted_dt as f64), expected: raw.predicted_dt, at_once, page: now.screen.height() }
     });
 
@@ -497,9 +497,14 @@ impl Seen for Ui {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use egui::{RawInput, Rect};
+    use egui::{Rect};
+    use crate::gui::{RawInput};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
+
+    fn in_egui(events: &[Event]) -> Vec<egui::Event> {
+        events.iter().cloned().map(Into::into).collect()
+    }
 
     /// In all tests: egui makes the same of it. `known`: C knows what was before.
     pub(super) fn compare(ctx: &Context, own: &Input, known: bool) {
@@ -509,17 +514,18 @@ mod tests {
         let near = |a: f32, b: f32| a == b || (a - b).abs() <= 1e-3 * (1.0 + a.abs());
         let close = |a: Vec2, b: Vec2| near(a.x, b.x) && near(a.y, b.y);
         ctx.input(|i| {
-            assert_eq!((&i.events, i.screen_rect, i.focused), (&own.events, own.screen, own.focused));
-            assert!(Key::ALL.iter().all(|k| i.key_down(*k) == own.key_down(*k)));
+            assert_eq!((&i.events, i.screen_rect, i.focused), (&in_egui(&own.events), own.screen, own.focused));
+            assert!(Key::ALL.iter().all(|k| i.key_down((*k).into()) == own.key_down(*k)));
             let window = i.viewport();
-            assert_eq!((window.inner_rect, window.fullscreen.unwrap_or(false), window.close_requested()), (own.inner, own.fullscreen, own.close));
+            assert_eq!((window.inner_rect, window.fullscreen, window.close_requested()), (own.inner, Some(own.fullscreen), own.close));
             let (a, b) = (&i.pointer, &own.pointer);
-            assert_eq!((i.time, i.unstable_dt, i.stable_dt, i.predicted_dt, i.modifiers), (own.time, own.unstable_dt, own.stable_dt, own.predicted_dt, own.modifiers));
+            assert_eq!((i.time, i.unstable_dt, i.stable_dt, i.predicted_dt, i.modifiers.into()), (own.time, own.unstable_dt, own.stable_dt, own.predicted_dt, own.modifiers));
             assert_eq!((a.latest_pos(), a.interact_pos(), a.delta()), (b.latest_pos(), b.interact_pos(), b.delta()));
             assert_eq!((a.press_origin(), a.press_start_time(), a.is_still()), (b.press_origin(), b.press_start_time(), b.is_still()));
             assert_eq!((a.any_pressed(), a.any_released(), a.any_click(), a.any_down()), (b.any_pressed(), b.any_released(), b.any_click(), b.any_down()));
             for n in [PointerButton::Primary, PointerButton::Secondary, PointerButton::Middle, PointerButton::Extra1, PointerButton::Extra2] {
-                assert_eq!((a.button_down(n), a.button_pressed(n), a.button_released(n)), (b.button_down(n), b.button_pressed(n), b.released & 1 << number(n) != 0), "{n:?}");
+                let e = n.into();
+                assert_eq!((a.button_down(e), a.button_pressed(e), a.button_released(e)), (b.button_down(n), b.button_pressed(n), b.released & 1 << number(n) != 0), "{n:?}");
             }
             assert!(close(a.velocity(), b.velocity()) && close(a.direction(), b.direction()), "{:?} {:?} {:?} {:?}", a.velocity(), b.velocity(), a.direction(), b.direction());
             let since = |x: [f32; 3], y: [f32; 3]| x.iter().zip(&y).all(|(a, b)| near(*a, *b));
@@ -564,13 +570,14 @@ mod tests {
         let asked = [Modifiers::NONE, Modifiers::SHIFT, Modifiers::ALT, Modifiers::COMMAND, Modifiers::CTRL, Modifiers::COMMAND | Modifiers::SHIFT, Modifiers::CTRL | Modifiers::ALT];
         for (n, wanted) in (0..8).flat_map(|n| asked.map(|w| (n, w))) {
             let m = some(n);
-            assert_eq!(matches(m, wanted), m.matches_logically(wanted), "{m:?} {wanted:?}");
+            assert_eq!(matches(m, wanted), egui::Modifiers::from(m).matches_logically(wanted.into()), "{m:?} {wanted:?}");
             let key = |key, pressed| Event::Key { key, physical_key: None, pressed, repeat: false, modifiers: m };
             let events = vec![key(Key::A, true), Event::Text("a".into()), key(Key::B, true), key(Key::A, true), key(Key::A, false), key(Key::Tab, true)];
             let _ = Context::default().run(RawInput { events, ..Default::default() }, |ctx| {
                 let filter = EventFilter { horizontal_arrows: true, ..Default::default() };
-                let own = ctx.seen_mut(|i| (i.num_presses(Key::A), i.count_and_consume_key(wanted, Key::A), i.consume_key(wanted, Key::C), i.key_pressed(Key::A), i.key_released(Key::A), i.events.clone(), i.filtered_events(&filter)));
-                let egui = ctx.input_mut(|i| (i.num_presses(Key::A), i.count_and_consume_key(wanted, Key::A), i.consume_key(wanted, Key::C), i.key_pressed(Key::A), i.key_released(Key::A), i.events.clone(), i.filtered_events(&filter)));
+                let own = ctx.seen_mut(|i| (i.num_presses(Key::A), i.count_and_consume_key(wanted, Key::A), i.consume_key(wanted, Key::C), i.key_pressed(Key::A), i.key_released(Key::A), in_egui(&i.events), in_egui(&i.filtered_events(&filter))));
+                let (wanted, filter) = (egui::Modifiers::from(wanted), egui::EventFilter::from(filter));
+                let egui = ctx.input_mut(|i| (i.num_presses(egui::Key::A), i.count_and_consume_key(wanted, egui::Key::A), i.consume_key(wanted, egui::Key::C), i.key_pressed(egui::Key::A), i.key_released(egui::Key::A), i.events.clone(), i.filtered_events(&filter)));
                 assert_eq!(own, egui);
             });
         }

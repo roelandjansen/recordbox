@@ -408,7 +408,7 @@ fn shot_events(app: &mut App, frame: u32, raw: &mut crate::gui::RawInput) {
                 let f = groove::factory_dir().join("4-Floor Breaks Kit").join("Techno1.wav");
                 let own = || app.deck_of(0).track.and_then(|id| app.track(id)).map(|t| t.path.clone().into());
                 let f = if f.is_file() { f } else { own().unwrap_or(f) };
-                raw.dropped_files.push(crate::gui::DroppedFile { path: Some(f), ..Default::default() });
+                raw.dropped_files.push(f);
             }
             5 => raw.events.push(crate::gui::Event::PointerMoved(a)),
             _ => {}

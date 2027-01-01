@@ -102,7 +102,7 @@ impl Context {
         let begins = {
             let mut now = self.0.now.lock();
             now.open.push(input.viewport_id);
-            let scale = now.zoom * input.viewport().native_pixels_per_point.unwrap_or(1.0);
+            let scale = now.zoom * input.window.native_pixels_per_point.unwrap_or(1.0);
             let w = now.this();
             (w.begun, w.second, w.again, w.scale, w.input) = (true, second, false, scale, input);
             now.begins.clone()
@@ -237,10 +237,10 @@ impl Context {
     /// A picture in both.
     pub fn run(&self, input: RawInput, mut draw: impl FnMut(&Context)) -> egui::FullOutput {
         let mut second = false;
-        self.0.egui.run(input, |egui| {
+        let mut given = input.clone();
+        self.0.egui.run(input.into(), |_| {
             self.0.both.store(true, std::sync::atomic::Ordering::Relaxed);
-            let input = egui.input(|i| i.raw.clone());
-            self.pass(input, second, &mut draw);
+            self.pass(given.take(), second, &mut draw);
             second = true;
             self.0.both.store(false, std::sync::atomic::Ordering::Relaxed);
         })
@@ -252,7 +252,8 @@ mod tests {
     use super::*;
     use crate::input::Seen as _;
     use crate::keep::Keep as _;
-    use egui::{Event, Id, ViewportInfo};
+    use egui::{Id};
+    use crate::gui::{Event, ViewportInfo};
 
     fn key(key: Key) -> RawInput {
         let modifiers = Modifiers { ctrl: true, command: true, ..Default::default() };
@@ -262,7 +263,7 @@ mod tests {
     #[test]
     fn pictures_of_two_windows() {
         let (main, other) = (ViewportId::ROOT, ViewportId::from_hash_of("other"));
-        let of = |window: ViewportId, scale: f32| RawInput { viewport_id: window, viewports: std::iter::once((window, ViewportInfo { native_pixels_per_point: Some(scale), ..Default::default() })).collect(), ..Default::default() };
+        let of = |window: ViewportId, scale: f32| RawInput { viewport_id: window, window: ViewportInfo { native_pixels_per_point: Some(scale), ..Default::default() }, ..Default::default() };
         let ctx = Context::default();
         let said = Arc::new(Mutex::new(Vec::new()));
         let (a, b) = (said.clone(), said.clone());

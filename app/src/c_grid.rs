@@ -171,7 +171,7 @@ mod tests {
         let ctx = Context::default();
         (0..5).map(|n| {
             let mut seen = Vec::new();
-            let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(900.0, 900.0))), ..Default::default() };
+            let input = crate::gui::RawInput { screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(900.0, 900.0))), ..Default::default() };
             let size = |s: Vec2| if n >= 3 && s.x > 60.0 { s + vec2(7.0, 5.0) } else { s };
             drop(ctx.run(input, |ctx| crate::c_main_view::whole(ctx, |ui| {
                 seen.clear();

@@ -1285,7 +1285,7 @@ pub fn raw_input(app: &mut App, raw: &mut crate::gui::RawInput) {
         while i < raw.events.len() {
             if let crate::gui::Event::MouseWheel { unit: crate::gui::MouseWheelUnit::Point, delta, modifiers } = raw.events[i] {
                 let len = delta.length();
-                if len >= 8.0 && !(modifiers.ctrl || modifiers.mac_cmd || modifiers.command) {
+                if len >= 8.0 && !(modifiers.ctrl || modifiers.command) {
                     let n = (len / 7.5).ceil() as usize;
                     let part = delta / n as f32;
                     raw.events[i] = crate::gui::Event::MouseWheel { unit: crate::gui::MouseWheelUnit::Point, delta: part, modifiers };
@@ -1389,10 +1389,10 @@ mod tests {
         crate::theme::apply(&ctx);
         let mut value = 0.5;
         let mut show = |x: f32, pressed: Option<bool>| {
-            let modifiers = egui::Modifiers::SHIFT;
-            let mut events = vec![egui::Event::PointerMoved(pos2(x, 20.0))];
-            events.extend(pressed.map(|pressed| egui::Event::PointerButton { pos: pos2(x, 20.0), button: egui::PointerButton::Primary, pressed, modifiers }));
-            let _ = ctx.run(egui::RawInput { events, modifiers, ..Default::default() }, |ctx| {
+            let modifiers = crate::gui::Modifiers::SHIFT;
+            let mut events = vec![crate::gui::Event::PointerMoved(pos2(x, 20.0))];
+            events.extend(pressed.map(|pressed| crate::gui::Event::PointerButton { pos: pos2(x, 20.0), button: crate::gui::PointerButton::Primary, pressed, modifiers }));
+            let _ = ctx.run(crate::gui::RawInput { events, modifiers, ..Default::default() }, |ctx| {
                 crate::ui::panel(ctx, |ui| {
                     let r = Rect::from_min_size(pos2(10.0, 10.0), vec2(100.0, 20.0));
                     let fader = crate::c_react::at(ui, r, Id::new("fader"), egui::Sense::click_and_drag());

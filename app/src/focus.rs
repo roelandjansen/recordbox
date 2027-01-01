@@ -203,7 +203,8 @@ pub fn both(r: &Response, own: bool) -> (bool, bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use egui::{pos2, vec2, Modifiers, Sense};
+    use egui::{pos2, vec2, Sense};
+    use crate::gui::{Modifiers};
     use rand::{rngs::StdRng, Rng, SeedableRng};
 
     /// Any controls and keys: in each picture the same one has the keyboard as with egui.
@@ -248,7 +249,7 @@ mod tests {
                 let keeps = (rng.gen_range(0..4) == 0).then(|| (rng.gen_range(0..n), rng.gen_range(0..16u32)));
                 let when = rng.gen_range(0..n);
                 let list: Vec<Event> = events.iter().map(|e| e.1.clone()).collect();
-                let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(700.0, 500.0))), events: list.clone(), ..Default::default() };
+                let input = crate::gui::RawInput { screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(700.0, 500.0))), events: list.clone(), ..Default::default() };
                 let was = own.now();
                 own.begin(&list);
                 let _ = ctx.run(input, |ctx| {

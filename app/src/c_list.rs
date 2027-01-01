@@ -295,7 +295,8 @@ mod tests {
     use super::*;
     use crate::ui::Old;
     use crate::c_menu::Items;
-    use egui::{pos2, Event, Modifiers, PointerButton, Pos2, Rect, RichText};
+    use egui::{pos2, Pos2, Rect, RichText};
+    use crate::gui::{Event, Modifiers, PointerButton};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 
@@ -444,7 +445,7 @@ mod tests {
                     match rng.gen_range(0..40) {
                         0 => events.push(Event::PointerGone),
                         1 => events.push(Event::Key { key: Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::NONE }),
-                        2 => events.push(Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: vec2(0.0, rng.gen_range(-60.0..60.0)), modifiers: Modifiers::NONE }),
+                        2 => events.push(Event::MouseWheel { unit: crate::gui::MouseWheelUnit::Point, delta: vec2(0.0, rng.gen_range(-60.0..60.0)), modifiers: Modifiers::NONE }),
                         3 => shown = !shown,
                         4..=16 => {
                             at = next_place(rng, &seen);
@@ -458,7 +459,7 @@ mod tests {
                 }
                 time += [0.016, 0.05, 0.3][rng.gen_range(0..3)];
                 let [a, b] = [0, 1].map(|i| {
-                    let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, SIZE)), time: Some(time), events: events.clone(), ..Default::default() };
+                    let input = crate::gui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, SIZE)), time: Some(time), events: events.clone(), ..Default::default() };
                     let mut seen = Seen::new();
                     // (The last pass counts, if there are more.)
                     let _ = both[i].run(input, |ctx| seen = picture(ctx, &all, i == 0, shown));
@@ -493,7 +494,7 @@ mod tests {
             let mut seen = Seen::new();
             for events in steps {
                 time += 0.05;
-                let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, SIZE)), time: Some(time), events, ..Default::default() };
+                let input = crate::gui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, SIZE)), time: Some(time), events, ..Default::default() };
                 let _ = ctx.run(input, |ctx| {
                     seen.clear();
                     crate::ui::panel(ctx, |ui| {
@@ -563,7 +564,7 @@ mod tests {
             let mut items = vec![];
             for events in [vec![Event::PointerMoved(at)], vec![button(true)], vec![button(false)], vec![], vec![]] {
                 time += 0.05;
-                let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, SIZE)), time: Some(time), events, ..Default::default() };
+                let input = crate::gui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, SIZE)), time: Some(time), events, ..Default::default() };
                 let _ = ctx.run(input, |ctx| {
                     items.clear();
                     crate::ui::panel(ctx, |ui| {

@@ -347,7 +347,8 @@ impl Layer {
 mod tests {
     use super::*;
     use crate::c_button::tests::shapes;
-    use egui::{pos2, Color32, Event, Modifiers, PointerButton, RawInput, ViewportInfo};
+    use egui::{pos2, Color32};
+    use crate::gui::{Event, Modifiers, PointerButton, RawInput, ViewportInfo};
     use rand::{rngs::StdRng, Rng, SeedableRng};
 
     const SIZE: Vec2 = vec2(500.0, 400.0);
@@ -468,7 +469,7 @@ mod tests {
                 let [a, b] = [0, 1].map(|i| {
                     let input = RawInput {
                         screen_rect: Some(Rect::from_min_size(Pos2::ZERO, SIZE)),
-                        viewports: std::iter::once((ViewportId::ROOT, ViewportInfo { native_pixels_per_point: Some(scale), ..Default::default() })).collect(),
+                        window: ViewportInfo { native_pixels_per_point: Some(scale), ..Default::default() },
                         time: Some(time),
                         events: events.clone(),
                         ..Default::default()

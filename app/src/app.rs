@@ -699,26 +699,26 @@ mod keymap_tests {
         for (id, _, def, _) in super::ACTIONS {
             assert!(def.is_empty() || p.key_for(id).is_some(), "{id}: default key {def} is not a key name");
         }
-        assert_eq!(p.key_for("play"), Some(egui::Key::Space));
+        assert_eq!(p.key_for("play"), Some(crate::gui::Key::Space));
         p.keymap.insert("play".into(), "P".into());
-        assert_eq!(p.key_for("play"), Some(egui::Key::P));
+        assert_eq!(p.key_for("play"), Some(crate::gui::Key::P));
         p.keymap.insert("cue".into(), String::new());
         assert_eq!(p.key_for("cue"), None);
         // Modifiers.
         p.keymap.insert("memory".into(), "Alt+Shift+M".into());
         let sc = p.shortcut_for("memory").unwrap();
-        assert_eq!((sc.key, sc.alt, sc.shift, sc.ctrl), (egui::Key::M, true, true, false));
+        assert_eq!((sc.key, sc.alt, sc.shift, sc.ctrl), (crate::gui::Key::M, true, true, false));
         assert_eq!(sc.name(), "Alt+Shift+M");
         assert_eq!(sc.label(), "Alt+Shift+M");
         // rekordbox's command key and Ctrl are one key here.
-        let ctrl = egui::Modifiers { ctrl: true, command: true, ..Default::default() };
+        let ctrl = crate::gui::Modifiers { ctrl: true, command: true, ..Default::default() };
         assert!(super::Shortcut::parse("Cmd+M").unwrap().mods_match(&ctrl, false) && super::Shortcut::parse("Ctrl+M").unwrap().mods_match(&ctrl, false));
-        let m = egui::Modifiers { alt: true, shift: true, ..Default::default() };
+        let m = crate::gui::Modifiers { alt: true, shift: true, ..Default::default() };
         assert!(sc.mods_match(&m, false));
-        assert!(!sc.mods_match(&egui::Modifiers::NONE, false));
+        assert!(!sc.mods_match(&crate::gui::Modifiers::NONE, false));
         let left = p.shortcut_for("jump_back").unwrap();
-        assert!(left.mods_match(&egui::Modifiers::SHIFT, true));
-        assert!(!left.mods_match(&egui::Modifiers::SHIFT, false));
+        assert!(left.mods_match(&crate::gui::Modifiers::SHIFT, true));
+        assert!(!left.mods_match(&crate::gui::Modifiers::SHIFT, false));
         assert!(super::Shortcut::parse("Hyper+K").is_none());
     }
 }

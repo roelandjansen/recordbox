@@ -71,7 +71,7 @@ impl Output for Context {
         with(self, self.viewport_id(), |a| a.cursor = icon);
         // (The tests compare with controls of egui.)
         #[cfg(test)]
-        self.set_cursor_icon(icon);
+        self.set_cursor_icon(icon.into());
     }
 
     fn copy(&self, text: String) {
@@ -96,7 +96,8 @@ impl Output for Context {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use egui::{pos2, RawInput};
+    use egui::{pos2};
+    use crate::gui::{RawInput};
 
     #[test]
     fn asks_once() {

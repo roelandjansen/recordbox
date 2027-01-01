@@ -148,7 +148,8 @@ mod tests {
     use crate::c_text::Texts;
     use crate::theme::*;
     use crate::ui_player::{seg_button, sx};
-    use egui::{self, pos2, vec2, Align2, Color32, Event, FontId, Key, Modifiers, PointerButton, Pos2, RawInput, Sense, Stroke, ViewportId, ViewportInfo};
+    use egui::{self, pos2, vec2, Align2, Color32, FontId, Pos2, Sense, Stroke};
+    use crate::gui::{Event, Key, Modifiers, PointerButton, RawInput, ViewportInfo};
     use crate::context::Context;
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
@@ -237,7 +238,7 @@ mod tests {
                     let [a, b] = [0, 1].map(|i| {
                         let input = RawInput {
                             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(width + 120.0, 70.0))),
-                            viewports: std::iter::once((ViewportId::ROOT, ViewportInfo { native_pixels_per_point: Some(scale), ..Default::default() })).collect(),
+                            window: ViewportInfo { native_pixels_per_point: Some(scale), ..Default::default() },
                             time: Some(step as f64 * 2.0 + n as f64 * 0.05),
                             events: vec![event.clone()],
                             ..Default::default()

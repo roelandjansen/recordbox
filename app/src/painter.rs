@@ -254,7 +254,8 @@ impl Painter {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use egui::{pos2, vec2, Order, RawInput};
+    use egui::{pos2, vec2, Order};
+    use crate::gui::{RawInput};
     use rand::rngs::StdRng;
     use rand::{Rng, SeedableRng};
 

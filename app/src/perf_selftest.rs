@@ -258,7 +258,7 @@ impl App {
         if let Some(rest) = name.strip_prefix("KEY:") {
             let combo = rest.split('|').next().unwrap_or("");
             if let Some(sc) = Shortcut::parse(combo) {
-                let modifiers = crate::gui::Modifiers { alt: sc.alt, ctrl: sc.ctrl, shift: sc.shift, mac_cmd: false, command: sc.ctrl };
+                let modifiers = crate::gui::Modifiers { alt: sc.alt, ctrl: sc.ctrl, shift: sc.shift, command: sc.ctrl };
                 let key = |pressed: bool| crate::gui::Event::Key { key: sc.key, physical_key: None, pressed, repeat: false, modifiers };
                 match f {
                     3 => {
@@ -283,7 +283,7 @@ impl App {
             let key = |key: crate::gui::Key, modifiers: crate::gui::Modifiers, pressed: bool| crate::gui::Event::Key { key, physical_key: None, pressed, repeat: false, modifiers };
             match f {
                 3 => {
-                    raw.modifiers = crate::gui::Modifiers::COMMAND | crate::gui::Modifiers::MAC_CMD;
+                    raw.modifiers = crate::gui::Modifiers::COMMAND;
                     raw.events.push(key(crate::gui::Key::A, raw.modifiers, true));
                 }
                 6 => raw.events.push(crate::gui::Event::Text(text.to_string())),
@@ -300,7 +300,7 @@ impl App {
             match f {
                 3 => {
                     if let Some(t) = self.tracks.iter().find(|t| !t.missing) {
-                        raw.dropped_files.push(crate::gui::DroppedFile { path: Some(std::path::PathBuf::from(&t.path)), ..Default::default() });
+                        raw.dropped_files.push(std::path::PathBuf::from(&t.path));
                     }
                 }
                 5 => raw.events.push(crate::gui::Event::PointerMoved(a)),
