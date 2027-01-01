@@ -43,10 +43,7 @@ pub fn text(s: impl Into<String>, size: f32) -> Label {
 /// Fonts, dropdown, text field and scroll bar looks for everything inside `ui`.
 pub fn apply_style(ui: &mut Ui) {
     let s = ui.style_mut();
-    use egui::TextStyle::*;
-    for (ts, size) in [(Small, DIALOG_TEXT_SMALL), (Body, DIALOG_TEXT_BODY), (Button, DIALOG_TEXT_BODY), (Heading, DIALOG_TEXT_HEADING)] {
-        s.text_styles.insert(ts, inter(size));
-    }
+    s.fonts = crate::style::Fonts { small: inter(DIALOG_TEXT_SMALL), body: inter(DIALOG_TEXT_BODY), button: inter(DIALOG_TEXT_BODY), heading: inter(DIALOG_TEXT_HEADING) };
     s.visuals.selection.bg_fill = PBLUE;
     s.visuals.selection.stroke = Stroke::new(1.0_f32, WHITE);
     crate::ui_feel::text_look(&mut s.visuals);

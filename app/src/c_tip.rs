@@ -1,12 +1,13 @@
 //! Tips, the short texts that show while the mouse rests on something: when and where, and their text, from the C library
 //! (c/ui/tip.h). egui still has the layer and the frame of a tip.
 
+use crate::style::Styled as _;
 use crate::wake::Again as _;
 use crate::input::Seen as _;
 use crate::keep::Keep as _;
 use crate::c_controls::{self, Area, Point};
 use crate::c_text::{Line, Texts};
-use egui::{self, pos2, vec2, Align2, Context, Id, LayerId, Order, Sense, TextStyle, UiKind, Vec2, ViewportId};
+use egui::{self, pos2, vec2, Align2, Context, Id, LayerId, Order, Sense, UiKind, Vec2, ViewportId};
 use crate::response::Response;
 use crate::ui::Ui;
 use std::collections::HashMap;
@@ -104,7 +105,7 @@ pub fn menu(ctx: &Context, layer: LayerId) {
 
 fn wanted(r: &Response) -> bool {
     let ctx = &r.ctx;
-    let set = ctx.style().interaction.clone();
+    let set = ctx.own_style();
     let hovered = if r.enabled() { r.hovered() && ctx.seen(|i| i.pointer.latest_pos().is_some()) } else { crate::c_layers::mouse_on(ctx, r.layer_id, r.rect) };
     let dragging = crate::c_react::dragging(ctx);
     let mouse = ctx.seen(|i| Mouse {
@@ -142,15 +143,15 @@ fn draw(r: &Response, text: String) {
         (false, true) => Align2::LEFT_BOTTOM,
         (true, _) => Align2::RIGHT_TOP,
     };
-    let width = ctx.style().spacing.tooltip_width;
+    let width = ctx.own_style().spacing.tooltip_width;
     let layer = crate::c_layers::Layer::new(id, Order::Tooltip, UiKind::Popup).corner_at(corner, pos2(p.at.x, p.at.y)).width(width).no_clicks();
-    let area = layer.show(ctx, |ui| crate::c_dialog::sheet(ui, &ctx.style(), |ui| words(ui, text, width))).area;
+    let area = layer.show(ctx, |ui| crate::c_dialog::sheet(ui, &ctx.own_style(), |ui| words(ui, text, width))).area;
     with(ctx, |t, window| unsafe { tips_drawn(t, window, r.id.value(), c_controls::area(area)) });
 }
 
 fn words(ui: &mut Ui, text: String, width: f32) {
     ui.set_max_width(width);
-    let line = Line::new(ui.ctx(), text.as_str(), TextStyle::Body.resolve(ui.style()), ui.visuals().text_color(), 0.0, ui.available_width());
+    let line = Line::new(ui.ctx(), text.as_str(), ui.style().fonts.body.clone(), ui.visuals().text_color(), 0.0, ui.available_width());
     let (r, _) = ui.allocate_exact_size(line.size(), Sense::hover());
     ui.painter().put(r.min, &line);
 }

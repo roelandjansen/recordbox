@@ -5,7 +5,8 @@ use crate::c_controls::{self, area, with_mesh, Area, Face, Faces, Paint, Point};
 use crate::c_list::face;
 use crate::c_react;
 use crate::c_text::{draw_with, measure_with, RawText};
-use egui::{self, pos2, style::WidgetVisuals, vec2, Color32, FontId, Rect, Sense, Stroke, TextStyle, TextWrapMode, Vec2};
+use crate::style::WidgetVisuals;
+use egui::{self, pos2, vec2, Color32, FontId, Rect, Sense, Stroke, TextWrapMode, Vec2};
 use crate::response::Response;
 use crate::ui::{Ui, Widget};
 
@@ -90,7 +91,7 @@ impl Caption {
     }
 
     fn font(&self, ui: &Ui) -> Font {
-        let font = TextStyle::Button.resolve(ui.style());
+        let font = ui.style().fonts.button.clone();
         let id = FontId::new(self.size.unwrap_or(font.size), font.family);
         Font { id, raised: 1.0 - ui.text_valign().to_factor() }
     }

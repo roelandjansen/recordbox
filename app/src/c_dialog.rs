@@ -278,7 +278,7 @@ pub fn cross(inside: Rect, margin: f32) -> Pos2 {
 }
 
 /// The sheet of a list or a tip, as large as what is on it, in the colours of `style`.
-pub(crate) fn sheet<R>(ui: &mut Ui, style: &egui::Style, add: impl FnOnce(&mut Ui) -> R) -> R {
+pub(crate) fn sheet<R>(ui: &mut Ui, style: &crate::style::Style, add: impl FnOnce(&mut Ui) -> R) -> R {
     let v = &style.visuals;
     let (fill, light, radius) = (v.window_fill, !v.dark_mode, v.menu_corner_radius.nw as f32);
     let margin = sheet_margin(ui);

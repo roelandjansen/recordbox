@@ -5,7 +5,7 @@ use crate::input::Seen as _;
 use crate::c_controls::{area, with_mesh, Area, Paint, Point};
 use crate::c_react;
 use crate::c_text::{Line, Texts};
-use egui::{self, vec2, Color32, Sense, TextStyle, Vec2};
+use egui::{self, vec2, Color32, Sense, Vec2};
 use crate::response::Response;
 use crate::ui::{Ui, Widget};
 
@@ -64,7 +64,7 @@ impl Widget for Bar {
         if !self.text.is_empty() {
             let color = v.override_text_color.unwrap_or(v.selection.stroke.color);
             let raised = 1.0 - ui.text_valign().to_factor();
-            let line = Line::new(ui.ctx(), self.text, TextStyle::Button.resolve(ui.style()), color, 0.0, 0.0).placed(ui.ctx(), 0.0, raised);
+            let line = Line::new(ui.ctx(), self.text, ui.style().fonts.button.clone(), color, 0.0, 0.0).placed(ui.ctx(), 0.0, raised);
             ui.painter().with_clip_rect(r.intersect(ui.clip_rect())).put(r.left_center() + vec2(ui.spacing().item_spacing.x, -line.size().y / 2.0), &line);
         }
         resp

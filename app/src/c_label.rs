@@ -6,7 +6,7 @@ use crate::c_list::in_list;
 use crate::c_menu::{in_menu, Items, RightMenu};
 use crate::c_text::{Keep, Line, Texts};
 use crate::c_tip::Tips;
-use egui::{Color32, FontId, FontSelection, Sense, TextWrapMode};
+use egui::{Color32, FontId, Sense, TextWrapMode};
 use crate::response::Response;
 use crate::ui::{Ui, Widget};
 
@@ -94,7 +94,7 @@ impl<T: Into<String>> From<T> for Label {
 
 impl Widget for Label {
     fn ui(self, ui: &mut Ui) -> Response {
-        let mut font = self.font.unwrap_or_else(|| FontSelection::default().resolve(ui.style()));
+        let mut font = self.font.unwrap_or_else(|| ui.style().fonts.body.clone());
         font.size = self.size.unwrap_or(font.size);
         let v = ui.visuals();
         let color = self.color.or(self.strong.then(|| v.strong_text_color())).unwrap_or(v.text_color());

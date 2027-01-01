@@ -6,8 +6,9 @@
 use crate::c_controls::{area, Area, Point};
 use crate::c_panel::rect;
 use crate::painter::Painter;
-use egui::{pos2, vec2, Align, Context, Direction, Id, LayerId, Layout, Pos2, Rect, Sense, Style, TextWrapMode, UiBuilder, Vec2};
+use egui::{pos2, vec2, Align, Context, Direction, Id, LayerId, Layout, Pos2, Rect, Sense, TextWrapMode, UiBuilder, Vec2};
 use crate::response::Response;
+use crate::style::{Spacing, Style, Styled as _, Visuals};
 use std::hash::Hash;
 use std::sync::Arc;
 
@@ -93,6 +94,9 @@ pub struct Ui {
     measures: bool,
     #[cfg(test)]
     egui: egui::Ui,
+    /// The style that it has now.
+    #[cfg(test)]
+    told: Option<Arc<Style>>,
 }
 
 impl Ui {
@@ -102,7 +106,10 @@ impl Ui {
         let egui = egui::Ui::new(ctx.clone(), id, of.clone());
         let room = of.max_rect.unwrap_or_else(|| crate::input::Seen::screen(&ctx));
         let layout = of.layout.unwrap_or_default();
-        let style = of.style.unwrap_or_else(|| ctx.style());
+        #[cfg(test)]
+        let style = of.style.map_or_else(|| ctx.own_style(), |s| Style::of_egui(&s).into());
+        #[cfg(not(test))]
+        let style = ctx.own_style();
         let mut ui = Ui {
             id,
             unique_id: id,
@@ -115,6 +122,8 @@ impl Ui {
             measures: of.sizing_pass,
             #[cfg(test)]
             egui,
+            #[cfg(test)]
+            told: None,
         };
         crate::c_react::ground(&ui, Rect::NOTHING);
         if of.disabled || of.invisible {
@@ -156,13 +165,15 @@ impl Ui {
             unique_id,
             next_id: unique_id.value().wrapping_add(1),
             painter,
-            style: of.style.unwrap_or_else(|| self.style.clone()),
+            style: self.style.clone(),
             layout,
             places: unsafe { layout_new(area(room), way(&layout)) },
             enabled: self.enabled && !of.disabled && !of.invisible,
             measures,
             #[cfg(test)]
             egui,
+            #[cfg(test)]
+            told: None,
         };
         if of.disabled {
             ui.disable();
@@ -251,19 +262,19 @@ impl Ui {
         Arc::make_mut(&mut self.style)
     }
 
-    pub fn visuals(&self) -> &egui::Visuals {
+    pub fn visuals(&self) -> &Visuals {
         &self.style.visuals
     }
 
-    pub fn visuals_mut(&mut self) -> &mut egui::Visuals {
+    pub fn visuals_mut(&mut self) -> &mut Visuals {
         &mut self.style_mut().visuals
     }
 
-    pub fn spacing(&self) -> &egui::style::Spacing {
+    pub fn spacing(&self) -> &Spacing {
         &self.style.spacing
     }
 
-    pub fn spacing_mut(&mut self) -> &mut egui::style::Spacing {
+    pub fn spacing_mut(&mut self) -> &mut Spacing {
         &mut self.style_mut().spacing
     }
 
@@ -274,7 +285,7 @@ impl Ui {
     }
 
     pub fn text_valign(&self) -> Align {
-        self.style.override_text_valign.unwrap_or_else(|| self.layout.vertical_align())
+        Align::Center
     }
 
     //
@@ -614,7 +625,11 @@ impl Ui {
 
     /// It, with the style that this one has now.
     fn same(&mut self) -> &mut egui::Ui {
-        self.egui.set_style(self.style.clone());
+        if !self.told.as_ref().is_some_and(|t| Arc::ptr_eq(t, &self.style)) {
+            // (While this is kept too, the style is copied before it is changed.)
+            self.told = Some(self.style.clone());
+            self.style.to_egui(self.egui.style_mut());
+        }
         &mut self.egui
     }
 
@@ -652,12 +667,13 @@ impl Ui {
             unique_id: egui.unique_id(),
             next_id: egui.unique_id().value().wrapping_add(1),
             painter: Painter::of(egui.painter()),
-            style: egui.style().clone(),
+            style: Style::of_egui(egui.style()).into(),
             layout,
             places: Places { way: way(&layout), used: area(used), room: area(room), next: area(next) },
             enabled: egui.is_enabled(),
             measures: egui.is_sizing_pass(),
             egui,
+            told: None,
         };
         ui.check();
         let out = add(&mut ui);

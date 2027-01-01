@@ -4,7 +4,8 @@
 //! In the tests it has the one of egui with it, so that the drawings of before can use that.
 
 use crate::input::Seen as _;
-use egui::{style::WidgetVisuals, Context, Id, LayerId, PointerButton, Pos2, Rect, Sense, Style, Vec2};
+use crate::style::{Style, WidgetVisuals};
+use egui::{Context, Id, LayerId, PointerButton, Pos2, Rect, Sense, Vec2};
 
 /// What goes on with it.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

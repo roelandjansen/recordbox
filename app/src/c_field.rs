@@ -9,7 +9,7 @@ use crate::c_button::Button;
 use crate::c_controls::{self, with_mesh, Area, Face, Faces, Paint, Point};
 use crate::c_react;
 use crate::c_text::{self, Line, RawField, Texts};
-use egui::{self, pos2, vec2, Align, Align2, Color32, Context, CursorIcon, Event, EventFilter, FontId, FontSelection, Id, ImeEvent, Key, Margin, Modifiers, Rect, Sense, Vec2, ViewportId};
+use egui::{self, pos2, vec2, Align, Align2, Color32, Context, CursorIcon, Event, EventFilter, FontId, Id, ImeEvent, Key, Margin, Modifiers, Rect, Sense, Vec2, ViewportId};
 use crate::response::Response;
 use crate::ui::Ui;
 use std::collections::HashMap;
@@ -309,7 +309,7 @@ impl<'a> TextField<'a> {
     fn show(self, ui: &mut Ui) -> Response {
         let ctx = ui.ctx().clone();
         let background = ui.painter().place();
-        let font = self.font.unwrap_or_else(|| FontSelection::default().resolve(ui.style()));
+        let font = self.font.unwrap_or_else(|| ui.style().fonts.body.clone());
         let v = ui.visuals();
         let color = self.color.or(v.override_text_color).unwrap_or_else(|| v.widgets.inactive.text_color());
         let shown = if self.grows { self.text.as_str() } else { "" };
@@ -566,7 +566,7 @@ impl<N: egui::emath::Numeric> crate::ui::Widget for NumberField<'_, N> {
             ctx.kept(|d| d.take::<String>(id));
         }
 
-        let style = ui.style().drag_value_text_style.clone();
+        let font = ui.style().fonts.button.clone();
         let mut resp = if open {
             let mut text = ctx.kept(|d| d.take::<String>(id)).unwrap_or_else(|| shown(value));
             if !is_field(&ctx, id) {
@@ -577,7 +577,7 @@ impl<N: egui::emath::Numeric> crate::ui::Widget for NumberField<'_, N> {
                 });
             }
             let layout = *ui.layout();
-            let mut field = TextField::new(&mut text).horizontal_align(layout.horizontal_align()).vertical_align(layout.vertical_align()).margin(ui.spacing().button_padding).id(id).desired_width(ui.spacing().interact_size.x).font(style.resolve(ui.style()));
+            let mut field = TextField::new(&mut text).horizontal_align(layout.horizontal_align()).vertical_align(layout.vertical_align()).margin(ui.spacing().button_padding).id(id).desired_width(ui.spacing().interact_size.x).font(font.clone());
             (field.grows, field.min_size) = (true, ui.spacing().interact_size);
             let resp = field.show(ui);
             if let Some(v) = resp.changed().then(|| read(&text)).flatten() {

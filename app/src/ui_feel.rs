@@ -954,7 +954,7 @@ fn keys_end_frame(ctx: &egui::Context) {
 }
 
 /// The caret and text selection of every text field: one look in every window and dialog.
-pub fn text_look(v: &mut egui::Visuals) {
+pub fn text_look(v: &mut crate::style::Visuals) {
     v.text_cursor.stroke.color = CARET.c();
     v.selection.bg_fill = crate::theme::BLUE.c();
     v.selection.stroke = Stroke::new(1.0_f32, crate::theme::ON_ACCENT.c());

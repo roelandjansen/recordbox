@@ -1,5 +1,6 @@
 //! When the next picture is due (c/ui/wake.h). Whatever changes something asks for one; else nothing is drawn.
 
+use crate::style::Styled as _;
 use crate::keep::Keep as _;
 use egui::{Context, Id, ViewportId};
 use parking_lot::Mutex;
@@ -139,7 +140,7 @@ impl Again for Context {
 pub fn on_its_way(ctx: &Context, id: Id, there: bool) -> f32 {
     use crate::input::Seen as _;
     let (time, steady) = ctx.seen(|i| (i.time, i.stable_dt));
-    let takes = ctx.style().animation_time;
+    let takes = ctx.own_style().animation_time;
     let (at, going) = ctx.kept(|k| {
         let way = k.get_or(id.with("way"), Way::default);
         // SAFETY: it lives until both return.
