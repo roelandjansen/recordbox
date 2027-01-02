@@ -10,6 +10,8 @@ pub mod device_import;
 pub mod device_library;
 pub mod hotcue_bank;
 pub mod files;
+#[cfg(test)]
+mod hash_test;
 pub mod names;
 pub mod settings;
 pub mod settings_fields;
