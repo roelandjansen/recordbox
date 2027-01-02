@@ -84,7 +84,7 @@ pub fn import_track(root: &Path, lib: &DeviceLibrary, id: u32, music_dir: &Path,
     let mut cues = vec![];
     let mut grid = None;
     let mut anlz_base = None;
-    if let Some(base) = usb::anlz_base(&dt.analyze_path) {
+    if let Some(base) = analysis_base(&dt.analyze_path) {
         let b = root.join(base.trim_start_matches('/'));
         // A damaged file does not count.
         let [ext, dat] = ["EXT", "DAT"].map(|e| std::fs::read(b.with_extension(e)).ok().filter(|f| anlz::validate(f).is_ok()).unwrap_or_default());
@@ -134,4 +134,9 @@ pub fn read_my_settings(root: &Path, current: &UsbSettings) -> (UsbSettings, Vec
     let (settings, found) = usb::drive_settings(root, current);
     let names = settings.files().into_iter().zip(found).filter(|f| f.1).map(|((name, _), _)| name).collect();
     (settings, names)
+}
+
+/// The path of analysis files without the extension, when they are where they belong.
+fn analysis_base(path: &str) -> Option<&str> {
+    path.strip_suffix(".DAT").or_else(|| path.strip_suffix(".dat")).filter(|p| p.starts_with("/PIONEER/USBANLZ/") || p.starts_with("/.PIONEER/USBANLZ/"))
 }

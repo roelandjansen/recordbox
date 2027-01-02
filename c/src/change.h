@@ -14,15 +14,6 @@
 // settings. All of a request happens, or nothing.
 //
 
-// Whether two paths are the same file. Without functions they are when their letters are, but
-// for upper and lower case.
-struct path_rule {
-	bool (*same)(void *context, struct text a, struct text b);
-	// Appends a form of a path that is equal for two paths of the same file.
-	void (*fold)(void *context, struct text path, struct buf *out);
-	void *context;
-};
-
 struct change_request {
 	const char *root;		// where the drive is mounted
 
@@ -46,7 +37,6 @@ struct change_request {
 	const struct text *device_name;
 	const struct text *color_names;	// TRACK_COLORS names
 
-	struct path_rule paths;
 };
 
 enum change_problem {
@@ -85,14 +75,12 @@ struct text change_large_picture(struct library *lib, struct text path);
 // Whether a track has this picture, other than the one at `except` in the list (SIZE_MAX: none).
 bool change_picture_used(const struct library *lib, struct text picture, size_t except);
 
-bool change_same_path(const struct path_rule *rule, struct text a, struct text b);
-
 // Removes tracks, and their files when no other track uses these. Sorts the ids.
 // `count` receives how many tracks there were.
-bool change_remove_tracks(struct drive *d, struct library *lib, const struct path_rule *rule, uint32_t *ids, size_t *count);
+bool change_remove_tracks(struct drive *d, struct library *lib, uint32_t *ids, size_t *count);
 
 // Removes playlists and folders, and with `unused` also the tracks that were only in these.
-bool change_remove_nodes(struct drive *d, struct library *lib, const struct path_rule *rule, const uint32_t *ids, size_t count, bool unused, size_t *lists, size_t *tracks);
+bool change_remove_nodes(struct drive *d, struct library *lib, const uint32_t *ids, size_t count, bool unused, size_t *lists, size_t *tracks);
 
 // Whether rekordbox 7's newer database is there as well.
 bool change_has_onelibrary(const struct drive *d);

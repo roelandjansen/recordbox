@@ -18,13 +18,13 @@ struct text {
 // The text of a string literal.
 #define TEXT(literal) ((struct text){ (literal), sizeof(literal) - 1 })
 
+// What a buffer holds, until it changes.
+struct text buf_text(const struct buf *b);
+
 bool text_equal(struct text a, struct text b);
 
 // The same but for upper and lower case, in the Latin, Greek and Cyrillic alphabets.
 bool text_same_letters(struct text a, struct text b);
-
-// Appends a text with small letters for the capitals of these alphabets.
-void text_fold(struct buf *out, struct text t);
 
 // Empty, or nothing but white space.
 bool text_blank(struct text t);

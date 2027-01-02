@@ -29,11 +29,9 @@ struct drive {
 	char error[DRIVE_PATH + 256];	// what went wrong first
 
 	//
-	// Changes how the path of a new file is spelled, on drives where names have another form than
-	// NFC, as HFS+. Optional; to be set after drive_begin().
+	// Whether new names get letters and accents apart, as HFS+ has them; to be set after drive_begin().
 	//
-	void (*spell)(void *context, struct buf *path);
-	void *spell_context;
+	bool apart;
 };
 
 enum drive_recovery {

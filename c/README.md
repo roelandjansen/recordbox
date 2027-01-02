@@ -48,6 +48,7 @@ computer, and recovering a change that was cut short. `c_tags.rs` reads the tags
 | `src/dates.[ch]` | dates and times where the computer is |
 | `src/folders.[ch]` | the folders of the user, as the desktop has them: Music, Documents, and where programs keep their data |
 | `src/hash.[ch]` | the code of a file that tells it apart (SHA-256) |
+| `src/spell.[ch]`, `src/spell_table.h` | the two spellings of letters with accents, and whether two paths on a drive are the same file |
 | `src/related.[ch]` | how well tracks go together, for Track Suggestion |
 | `src/found.[ch]` | finding music, and files that were moved, in folders |
 | `src/mounts.[ch]` | the USB drives and cards that are mounted, and taking them out |
