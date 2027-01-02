@@ -329,8 +329,8 @@ pub fn plan(setting: u8, s: &SourceInfo) -> Plan {
 
 /// Read what the original is from its container and codec (no decoding).
 pub fn probe_source(path: &str, kbps: u32) -> Option<SourceInfo> {
-    use crate::c_sound_read::{AAC, AIFF, ALAC, FLAC, MP3, WAV};
-    if let Some(i) = crate::c_sound_read::probe(Path::new(path)).ok()?.filter(|i| i.kind != MP3 && i.kind != AAC) {
+    use crate::c_sound_read::{AAC, AIFF, ALAC, FLAC, MP3, VORBIS, WAV};
+    if let Some(i) = crate::c_sound_read::probe(Path::new(path)).ok()?.filter(|i| ![MP3, AAC, VORBIS].contains(&i.kind)) {
         let kind = match i.kind {
             WAV => Kind::Wav,
             AIFF => Kind::Aiff,

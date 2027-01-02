@@ -11,9 +11,9 @@
 
 #include "aac_tables.h"
 #include "sound_read_bits.h"
+#include "unmix.h"
 
 #define PI 3.14159265358979323846
-#define ROOT_HALF 0.707106781186547524400844362104849039f
 #define TREE_MAX 2048
 #define BOOK_SCALE 0
 #define FAST 9
@@ -38,18 +38,6 @@ struct fast {
 	int16_t node;
 };
 
-struct complex {
-	float re;
-	float im;
-};
-
-// The change from a spectrum to sound
-struct change {
-	unsigned size;				// of the Fourier transform
-	struct complex turns[AAC_BLOCK / 2];
-	uint16_t places[AAC_BLOCK / 2];
-};
-
 static struct fast fast[12][1 << FAST];
 static int16_t tree[TREE_MAX][2];		// the next node, -1 - value at the end, or 0 for a code that does not exist
 static int tree_len = 1;
@@ -58,9 +46,8 @@ static float loudness[256];
 static float shared[256];
 static float windows_long[2][AAC_BLOCK];	// sine and Kaiser-Bessel
 static float windows_short[2][SHORT];
-static struct complex circle[10][AAC_BLOCK / 4];	// for each size of the Fourier transform
-static struct change change_long;
-static struct change change_short;
+static struct unmix unmix_long;
+static struct unmix unmix_short;
 
 static const struct {
 	uint32_t least;
@@ -152,23 +139,6 @@ static void make_windows(float *sine, float *kaiser, unsigned size, float alpha)
 		kaiser[i] = (float)sqrt(sums[i] / sum);
 }
 
-static void make_change(struct change *c, unsigned samples)
-{
-	const double scale = sqrt(1.0 / (2.0 * samples));
-	const unsigned bits = (unsigned)__builtin_ctz(samples / 2);
-
-	c->size = samples / 2;
-	for (unsigned i = 0; i < c->size; i++) {
-		const double angle = PI / samples * (0.125 + i);
-		unsigned place = 0;
-
-		for (unsigned k = 0; k < bits; k++)
-			place |= (i >> k & 1) << (bits - 1 - k);
-		c->turns[i] = (struct complex){ (float)(scale * cos(angle)), (float)(scale * sin(angle)) };
-		c->places[i] = (uint16_t)place;
-	}
-}
-
 static void make_tables(void)
 {
 	make_book(BOOK_SCALE, AAC_BOOK_SCALE_CODES, AAC_BOOK_SCALE_LENS, 121);
@@ -191,14 +161,8 @@ static void make_tables(void)
 	}
 	make_windows(windows_long[0], windows_long[1], AAC_BLOCK, 4.0f);
 	make_windows(windows_short[0], windows_short[1], SHORT, 6.0f);
-	for (unsigned bits = 1; bits < 10; bits++) {
-		const unsigned half = 1u << (bits - 1);
-
-		for (unsigned k = 0; k < half; k++)
-			circle[bits][k] = (struct complex){ (float)cos(PI / half * k), -(float)sin(PI / half * k) };
-	}
-	make_change(&change_long, AAC_BLOCK);
-	make_change(&change_short, SHORT);
+	unmix_begin(&unmix_long, AAC_BLOCK, 1.0 / (2 * AAC_BLOCK));
+	unmix_begin(&unmix_short, SHORT, 1.0 / (2 * SHORT));
 }
 
 void aac_begin(struct aac *a, uint32_t rate, unsigned channels)
@@ -647,92 +611,6 @@ static void filter(const struct aac *a, struct aac_channel *c)
 	}
 }
 
-// One pair of numbers in a step of the Fourier transform: `q` has been turned already.
-static void cross(struct complex *p, struct complex *q, struct complex turned)
-{
-	*q = (struct complex){ p->re - turned.re, p->im - turned.im };
-	*p = (struct complex){ p->re + turned.re, p->im + turned.im };
-}
-
-static struct complex turn(struct complex v, struct complex by)
-{
-	return (struct complex){ v.re * by.re - v.im * by.im, v.re * by.im + v.im * by.re };
-}
-
-static void fourier(struct complex *x, unsigned count)
-{
-	for (unsigned size = 2, bits = 1; size <= count; size *= 2, bits++) {
-		const unsigned half = size / 2;
-		const struct complex *const turns = circle[bits];
-
-		if (size > 32) {
-			for (unsigned at = 0; at < count; at += size) {
-				for (unsigned k = 0; k < half; k++)
-					cross(&x[at + k], &x[at + half + k], turn(x[at + half + k], turns[k]));
-			}
-			continue;
-		}
-		// (For these the turns by an eighth are written out, as in symphonia: that gives the same last bits.)
-		for (unsigned k = 0; k < half; k++) {
-			for (unsigned at = k; at < count; at += size) {
-				struct complex v = x[at + half];
-				const float a = ROOT_HALF * v.re;
-				const float b = ROOT_HALF * v.im;
-
-				if (8 * k == size)
-					v = (struct complex){ a + b, b - a };
-				else if (4 * k == size)
-					v = (struct complex){ v.im, -v.re };
-				else if (8 * k == 3 * size)
-					v = (struct complex){ b - a, -a - b };
-				else if (k)
-					v = turn(v, turns[k]);
-				cross(&x[at], &x[at + half], v);
-			}
-		}
-	}
-}
-
-// 2 * size numbers in, 4 * size out
-static void change(const struct change *c, const float *in, float *out)
-{
-	const unsigned n = c->size;
-	struct complex x[AAC_BLOCK / 2];
-	float *const parts[4] = { out, out + n, out + 2 * n, out + 3 * n };
-
-	for (unsigned i = 0; i < n; i++) {
-		const float even = in[2 * i];
-		const float odd = -in[2 * n - 1 - 2 * i];
-		const struct complex w = c->turns[i];
-
-		x[c->places[i]] = (struct complex){ odd * w.im - even * w.re, odd * w.re + even * w.im };
-	}
-	fourier(x, n);
-	for (unsigned i = 0; i < n; i++) {
-		const struct complex w = c->turns[i];
-		const float re = w.re * x[i].re + w.im * x[i].im;
-		const float im = w.im * x[i].re - w.re * x[i].im;
-
-		if (i < n / 2) {
-			const unsigned up = 2 * i;
-			const unsigned down = n - 1 - up;
-
-			parts[0][down] = -im;
-			parts[1][up] = im;
-			parts[2][down] = re;
-			parts[3][up] = re;
-		} else {
-			const unsigned up = 2 * i - n;
-			const unsigned down = n - 1 - up;
-
-			parts[0][up] = -re;
-			parts[1][down] = re;
-			parts[2][up] = im;
-			parts[3][down] = im;
-		}
-	}
-}
-
 static void sound_of(const struct aac *a, struct aac_channel *c, float *out)
 {
 	const float *const before_long = windows_long[c->kaiser_before];
@@ -752,7 +630,7 @@ static void sound_of(const struct aac *a, struct aac_channel *c, float *out)
 			const float *const rise = w ? after_short : before_short;
 			float *const to = eight + w * SHORT;
 
-			change(&change_short, c->spectrum + w * SHORT, sound);
+			unmix_do(&unmix_short, c->spectrum + w * SHORT, sound);
 			for (unsigned i = 0; i < SHORT; i++) {
 				to[i] += sound[i] * rise[i];
 				to[i + SHORT] += sound[i + SHORT] * after_short[SHORT - 1 - i];
@@ -763,7 +641,7 @@ static void sound_of(const struct aac *a, struct aac_channel *c, float *out)
 		memcpy(rest, eight + POINT_1, POINT_1 * sizeof(*rest));
 		return;
 	}
-	change(&change_long, c->spectrum, sound);
+	unmix_do(&unmix_long, c->spectrum, sound);
 	if (c->shape == AAC_STOP) {
 		for (unsigned i = POINT_0; i < AAC_BLOCK; i++)
 			out[i] += i < POINT_1 ? sound[i] * before_short[i - POINT_0] : sound[i];

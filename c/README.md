@@ -42,9 +42,11 @@ computer, and recovering a change that was cut short. `c_tags.rs` reads the tags
 | `src/edit_file.[ch]` | the project files of EDIT mode, which rekordbox has too |
 | `src/order.[ch]` | searching lists and putting them in order |
 | `src/sound_file.[ch]` | writing WAV, AIFF and FLAC files |
-| `src/sound_read.[ch]`, `src/sound_read_flac.[ch]`, `src/sound_read_alac.[ch]`, `src/sound_read_mp3.[ch]`, `src/sound_read_aac.[ch]`, `src/sound_read_mp4.[ch]` | reading the sound of WAV, AIFF, FLAC, Apple Lossless, MP3 and AAC files |
+| `src/sound_read.[ch]`, `src/sound_read_flac.[ch]`, `src/sound_read_alac.[ch]`, `src/sound_read_mp3.[ch]`, `src/sound_read_aac.[ch]`, `src/sound_read_mp4.[ch]`, `src/sound_read_ogg.[ch]` | reading the sound of WAV, AIFF, FLAC, Apple Lossless, MP3, AAC and Ogg Vorbis files |
 | `src/mp3.[ch]`, `src/mp3_tables.h` | the sound of one MP3 frame, after symphonia (MPL 2.0) |
 | `src/aac.[ch]`, `src/aac_tables.h` | the sound of one AAC block, after symphonia (MPL 2.0) |
+| `src/vorbis.[ch]` | the sound of one Vorbis block, after symphonia (MPL 2.0) |
+| `src/unmix.[ch]` | from a spectrum to sound, for AAC and Vorbis, after symphonia (MPL 2.0) |
 | `src/sound_out.[ch]` | playing sound, through ALSA; needs its library |
 | `src/download.[ch]` | files from the internet, over HTTPS; needs OpenSSL 3 |
 | `src/preview.[ch]` | listening to a track from the list of tracks |

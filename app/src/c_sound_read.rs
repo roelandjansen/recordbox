@@ -1,4 +1,4 @@
-//! Reading WAV, AIFF, FLAC, Apple Lossless, MP3 and AAC files: connecting code for `c/src/sound_read.h`.
+//! Reading WAV, AIFF, FLAC, Apple Lossless, MP3, AAC and Ogg Vorbis files: connecting code for `c/src/sound_read.h`.
 
 use anyhow::{anyhow, Result};
 use std::ffi::{c_char, c_int, CStr, CString};
@@ -13,6 +13,7 @@ pub const FLAC: c_int = 3;
 pub const ALAC: c_int = 4;
 pub const MP3: c_int = 5;
 pub const AAC: c_int = 6;
+pub const VORBIS: c_int = 7;
 
 /// What a file says of itself. `frames` is 0 when it does not say that.
 #[repr(C)]

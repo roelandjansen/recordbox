@@ -17,6 +17,7 @@
 #include "sound_read_flac.h"
 #include "sound_read_mp3.h"
 #include "sound_read_mp4.h"
+#include "sound_read_ogg.h"
 
 #define CHANNELS_MAX 26
 #define PART 65536
@@ -43,11 +44,12 @@ struct sound_reader {
 	struct form form;
 	float shares[CHANNELS_MAX][2];		// of each channel in left and right
 	uint8_t part[PART];
-	uint8_t *file;				// FLAC, MP3 and AAC on its own
+	uint8_t *file;				// FLAC, MP3, Vorbis and AAC on its own
 	struct flac flac;
 	struct alac alac;
 	struct mp4 mp4;				// where Apple Lossless and AAC are
 	struct aac_file aac;
+	struct ogg_file ogg;
 	struct mp3_file mp3;
 	uint64_t gap;				// silent frames that come first
 	size_t block;				// frames that came out of the last block
@@ -314,6 +316,22 @@ static const char *load_flac(struct sound_reader *r, uint64_t start, uint64_t si
 }
 
 //
+// Vorbis
+//
+
+static const char *look_ogg(struct sound_reader *r, uint64_t size)
+{
+	r->file = malloc((size_t)size);
+	if (!r->file)
+		return "out of memory";
+	r->ogg.data = r->file;
+	r->ogg.len = sound_read_at(r->fd, 0, r->file, (size_t)size);
+	if (ogg_open(&r->ogg))
+		r->info = (struct sound_info){ SOUND_VORBIS, r->ogg.decoder->rate, (uint16_t)r->ogg.decoder->channels, 0, r->ogg.frames };
+	return NULL;
+}
+
+//
 // MP3, and AAC on its own
 //
 
@@ -333,7 +351,7 @@ static void look_packed(int fd, uint64_t at, struct sound_info *info)
 	if (aac_look(&aac, aac.len == LOOK))
 		*info = (struct sound_info){ SOUND_AAC, aac.rate, (uint16_t)aac.channels, 0, 0 };
 	// (Other kinds of files have things in them that look like MP3.)
-	else if (mp3.len >= 4 && memcmp(s, "OggS", 4) != 0 && memcmp(s, "\x1a\x45\xdf\xa3", 4) != 0 && memcmp(s, "caff", 4) != 0 && !(s[0] == 0xff && (s[1] & 0xf6) == 0xf0) && mp3_find(&mp3, mp3.len == LOOK))
+	else if (mp3.len >= 4 && memcmp(s, "\x1a\x45\xdf\xa3", 4) != 0 && memcmp(s, "caff", 4) != 0 && !(s[0] == 0xff && (s[1] & 0xf6) == 0xf0) && mp3_find(&mp3, mp3.len == LOOK))
 		*info = (struct sound_info){ SOUND_MP3, mp3.first.rate, (uint16_t)mp3.first.channels, 0, mp3.frames };
 	free(data);
 }
@@ -394,6 +412,8 @@ static const char *look(struct sound_reader *r, uint64_t *start, uint64_t *size)
 		*info = (struct sound_info){ SOUND_ALAC, r->alac.rate, r->alac.channels, r->alac.bits, r->alac.frames };
 		return damaged ? NONSENSE : NULL;
 	}
+	if (memcmp(s, "OggS", 4) == 0)
+		return look_ogg(r, *size);
 	*start = flac_start(fd);
 	if (sound_read_at(fd, *start, s, 4) != 4 || memcmp(s, "fLaC", 4) != 0) {
 		look_packed(fd, *start, info);
@@ -429,7 +449,7 @@ static void share_out(struct sound_reader *r)
 	static const uint32_t low = 0x8 | 0x2000000;
 	static const uint32_t flac[FLAC_CHANNELS] = { 0x1, 0x3, 0x7, 0x33, 0x37, 0x3f, 0x70f, 0x63f };
 	const float g = 0.707106781186547524400844362104849039f;
-	uint32_t places = r->info.kind == SOUND_FLAC || r->info.kind == SOUND_ALAC ? flac[r->info.channels - 1] : r->form.places;
+	uint32_t places = r->form.places ? r->form.places : flac[r->info.channels - 1];
 
 	for (unsigned c = 0; c < r->info.channels; c++) {
 		const uint32_t place = places & (0 - places);
@@ -519,6 +539,15 @@ static size_t take_plain(struct sound_reader *r, float *out, size_t room)
 	return n;
 }
 
+static size_t take_gap(struct sound_reader *r, float *out, size_t room)
+{
+	const size_t n = r->gap < room ? (size_t)r->gap : room;
+
+	memset(out, 0, n * 2 * sizeof(*out));
+	r->gap -= n;
+	return n;
+}
+
 static size_t take_blocks(struct sound_reader *r, float *out, size_t room)
 {
 	const unsigned channels = r->info.channels;
@@ -537,12 +566,8 @@ static size_t take_blocks(struct sound_reader *r, float *out, size_t room)
 			r->block = flac_next(&r->flac, &r->gap, &r->bits);
 		}
 	}
-	if (r->gap) {
-		n = r->gap < room ? (size_t)r->gap : room;
-		memset(out, 0, n * 2 * sizeof(*out));
-		r->gap -= n;
-		return n;
-	}
+	if (r->gap)
+		return take_gap(r, out, room);
 	n = r->block - r->used < room ? r->block - r->used : room;
 	if (n == 0)
 		return 0;
@@ -590,10 +615,44 @@ static size_t take_packed(struct sound_reader *r, float *out, size_t room)
 	return n;
 }
 
+static size_t take_ogg(struct sound_reader *r, float *out, size_t room)
+{
+	// The channels in the order that they have elsewhere
+	static const uint8_t order[VORBIS_CHANNELS][VORBIS_CHANNELS] = {
+		{ 0 }, { 0, 1 }, { 0, 2, 1 }, { 0, 1, 2, 3 }, { 0, 2, 1, 3, 4 }, { 0, 2, 1, 4, 5, 3 }, { 0, 2, 1, 5, 6, 4, 3 }, { 0, 2, 1, 6, 7, 4, 5, 3 },
+	};
+	const unsigned channels = r->info.channels;
+	size_t n;
+
+	if (r->gap == 0 && r->used == r->block) {
+		r->used = 0;
+		r->block = ogg_next(&r->ogg, &r->gap);
+	}
+	if (r->gap)
+		return take_gap(r, out, room);
+	n = r->block - r->used < room ? r->block - r->used : room;
+	for (size_t i = 0; i < n; i++) {
+		float one[VORBIS_CHANNELS];
+
+		for (unsigned c = 0; c < channels; c++)
+			one[order[channels - 1][c]] = r->ogg.decoder->out[c][r->used + i];
+		if (channels > 2) {
+			mix(r, one, out + 2 * i);
+		} else {
+			out[2 * i] = one[0];
+			out[2 * i + 1] = one[channels - 1];
+		}
+	}
+	r->used += n;
+	return n;
+}
+
 size_t sound_take(struct sound_reader *r, float *out, size_t room)
 {
 	if (room == 0)
 		return 0;
+	if (r->info.kind == SOUND_VORBIS)
+		return take_ogg(r, out, room);
 	if (r->info.kind == SOUND_MP3 || r->info.kind == SOUND_AAC)
 		return take_packed(r, out, room);
 	return r->info.kind == SOUND_FLAC || r->info.kind == SOUND_ALAC ? take_blocks(r, out, room) : take_plain(r, out, room);
@@ -601,7 +660,7 @@ size_t sound_take(struct sound_reader *r, float *out, size_t room)
 
 size_t sound_damaged(const struct sound_reader *r)
 {
-	return r->flac.damaged + r->alac.damaged + r->mp3.damaged + r->aac.damaged;
+	return r->flac.damaged + r->alac.damaged + r->mp3.damaged + r->aac.damaged + r->ogg.damaged;
 }
 
 void sound_close(struct sound_reader *r)
@@ -613,6 +672,7 @@ void sound_close(struct sound_reader *r)
 	free(r->file);
 	free(r->mp3.decoder);
 	free(r->aac.decoder);
+	ogg_close(&r->ogg);
 	free(r->flac.samples);
 	alac_free(&r->alac);
 	mp4_free(&r->mp4);

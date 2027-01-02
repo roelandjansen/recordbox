@@ -11,6 +11,7 @@
 #include "aac_files.h"
 #include "alac_files.h"
 #include "mp3_files.h"
+#include "vorbis_files.h"
 #include "../src/bytes.h"
 #include "../src/sound_file.h"
 #include "../src/sound_read.h"
@@ -281,7 +282,8 @@ static uint64_t sum_of(const struct got *g)
 
 static void check_files(void)
 {
-	// (For Apple Lossless the sums are those of what ffmpeg reads, for the others those of symphonia 0.5.5.)
+	// (For Apple Lossless the sums are those of what ffmpeg reads, for the others those of symphonia 0.5.5; but that is
+	// wrong for the last one, which was compared with ffmpeg.)
 	static const struct {
 		const uint8_t *data;
 		size_t len;
@@ -296,15 +298,69 @@ static void check_files(void)
 		{ mp3_2, sizeof(mp3_2), { SOUND_MP3, 22050, 1, 0, 5760 }, 5760, 0x4a3addeef410fb95u },
 		{ aac_1, sizeof(aac_1), { SOUND_AAC, 44100, 2, 0, 6316 }, 7168, 0xdccd7dd05f1cfe62u },
 		{ aac_2, sizeof(aac_2), { SOUND_AAC, 22050, 1, 0, 0 }, 6144, 0x07667d47f84b8139u },
+		{ vorbis_1, sizeof(vorbis_1), { SOUND_VORBIS, 44100, 2, 0, 5376 }, 5376, 0x840b382b5d125acau },
+		{ vorbis_2, sizeof(vorbis_2), { SOUND_VORBIS, 22050, 1, 0, 11025 }, 11264, 0x88c6d53d6e41c66du },
+		{ vorbis_3, sizeof(vorbis_3), { SOUND_VORBIS, 44100, 3, 0, 4480 }, 4480, 0x6a89b06f2bb44b53u },
 	};
 
-	for (size_t i = 0; i < 7; i++) {
+	for (size_t i = 0; i < sizeof(files) / sizeof(files[0]); i++) {
 		struct got g = read_data(files[i].data, files[i].len, 100 + 900 * i);
 
 		CHECK(!g.why && g.info.kind == files[i].info.kind && g.info.rate == files[i].info.rate && g.info.channels == files[i].info.channels);
 		CHECK(g.info.bits == files[i].info.bits && g.info.frames == files[i].info.frames && g.count == files[i].count);
 		CHECK(g.damaged == 0 && sum_of(&g) == files[i].sum);
 		free(g.s);
+	}
+}
+
+// A page that is missing: what comes after it stays in its place.
+static void check_page(void)
+{
+	const size_t from = 4055;
+	const size_t to = 4370;
+	struct got whole = read_data(vorbis_2, sizeof(vorbis_2), 1000);
+	struct buf b = { 0 };
+	struct got g;
+	size_t first = 0;
+	size_t last;
+
+	buf_add(&b, vorbis_2, from);
+	buf_add(&b, vorbis_2 + to, sizeof(vorbis_2) - to);
+	g = read_data(b.data, b.len, 1000);
+	CHECK(!g.why && g.damaged == 1 && g.count == whole.count);
+	last = g.count;
+	while (first < g.count && g.s[2 * first] == whole.s[2 * first])
+		first++;
+	while (last > first && g.s[2 * last - 1] == whole.s[2 * last - 1])
+		last--;
+	CHECK(first > 1000 && last > first && last - first < 3500);
+	free(g.s);
+	free(whole.s);
+	buf_free(&b);
+}
+
+// Sets the sums of the pages right, so that what is wrong inside them is read.
+static void sum_pages(uint8_t *s, size_t len)
+{
+	for (size_t at = 0; at + 27 <= len;) {
+		uint8_t *const p = s + at;
+		size_t size = 27u + p[26];
+		uint32_t sum = 0;
+
+		if (memcmp(p, "OggS", 4) != 0 || size > len - at)
+			return;
+		for (unsigned i = 0; i < p[26]; i++)
+			size += p[27 + i];
+		if (size > len - at)
+			return;
+		memset(p + 22, 0, 4);
+		for (size_t i = 0; i < size; i++) {
+			sum ^= (uint32_t)p[i] << 24;
+			for (int k = 0; k < 8; k++)
+				sum = sum << 1 ^ (sum >> 31 ? 0x04c11db7 : 0);
+		}
+		put_le32(p + 22, sum);
+		at += size;
 	}
 }
 
@@ -315,7 +371,7 @@ static void check_random(void)
 	const struct sound sound = { .samples = s, .count = 6000, .channels = 2, .bits = 16, .rate = 44100 };
 	uint32_t seed = 7;
 
-	for (int kind = 0; kind < 10; kind++) {
+	for (int kind = 0; kind < 13; kind++) {
 		struct buf b = { 0 };
 
 		if (kind == 0)
@@ -336,8 +392,14 @@ static void check_random(void)
 			buf_add(&b, mp3_2, sizeof(mp3_2));
 		else if (kind == 8)
 			buf_add(&b, aac_1, sizeof(aac_1));
-		else
+		else if (kind == 9)
 			buf_add(&b, aac_2, sizeof(aac_2));
+		else if (kind == 10)
+			buf_add(&b, vorbis_1, sizeof(vorbis_1));
+		else if (kind == 11)
+			buf_add(&b, vorbis_2, sizeof(vorbis_2));
+		else
+			buf_add(&b, vorbis_3, sizeof(vorbis_3));
 		for (int i = 0; i < 1500; i++) {
 			uint8_t *const copy = malloc(b.len);
 			struct got g;
@@ -348,6 +410,8 @@ static void check_random(void)
 				// (Mostly at the start, where the lengths are)
 				copy[(seed >> 8) % (kind < 3 && k < 3 ? 80 : b.len)] = (uint8_t)(seed >> 3);
 			}
+			if (kind > 9)
+				sum_pages(copy, b.len);
 			g = read_data(copy, b.len, 5000);
 			free(g.s);
 			free(copy);
@@ -364,6 +428,7 @@ int main(void)
 	check_damage();
 	check_forms();
 	check_files();
+	check_page();
 	check_random();
 	remove(path);
 	printf("%s (reading sound)\n", failures ? "failed" : "ok");
