@@ -38,3 +38,6 @@ int files_open_partial(const char *path, struct buf *partial);
 
 // Writes a file, or puts it in the place of the one that is there, which stays as it is when that fails.
 bool files_save(const char *path, const void *data, size_t len);
+
+// Writes a new file with the first free name of `base``end`, `base`(1)`end`, `base`(2)`end` ... `path` gets its path.
+bool files_save_new(struct buf *path, struct text base, struct text end, const void *data, size_t len);
