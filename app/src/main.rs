@@ -209,6 +209,8 @@ mod sequencer;
 mod ui_sampler;
 mod model;
 mod motion;
+#[cfg(test)]
+mod old_motion;
 mod manual;
 mod pictures;
 mod phrase;

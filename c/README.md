@@ -68,6 +68,7 @@ computer, and recovering a change that was cut short. `c_tags.rs` reads the tags
 | `ui/mesh.[ch]`, `ui/color.[ch]`, `ui/paint.[ch]` | shapes as triangles with soft edges: rectangles with round corners, circles, polygons, lines, gradients. No SDL needed |
 | `ui/theme.[ch]`, `ui/theme_list.h` | the colours, dark and light, and the sizes that several parts of the app use, see [docs/theme.md](../docs/theme.md) |
 | `ui/controls.[ch]` | how the switches, radio buttons, check boxes, sliders, buttons and arrows of Preferences and the dialogs look, without their texts |
+| `ui/motion.[ch]` | values that go to their targets instead of jumping: light under the mouse, scrolling, panels |
 | `ui/react.[ch]` | what controls do with the mouse and the keyboard: which one is meant, what is a click and what is dragging |
 | `ui/menu.[ch]` | menus: which one is open and where, the menus beside their items, and how the items look |
 | `ui/list.[ch]` | lists to choose from: which one is open, above or below its field, and when it closes |
