@@ -15,7 +15,7 @@ fn full_export_to_folder() {
     let src_dir = base.join("src");
     std::fs::create_dir_all(&src_dir).unwrap();
     let mut tracks = HashMap::new();
-    for (i, d) in crate::demo::DEMOS.iter().take(2).enumerate() {
+    for (i, d) in crate::demo::demos().iter().take(2).enumerate() {
         let p = src_dir.join(format!("{}.wav", d.name));
         if !p.exists() {
             write_demo(&p, d);
@@ -96,7 +96,7 @@ fn write_demo(p: &std::path::Path, d: &crate::demo::DemoSpec) {
 pub(super) fn demo_tracks(src_dir: &std::path::Path, n: usize) -> HashMap<i64, ExportTrack> {
     std::fs::create_dir_all(src_dir).unwrap();
     let mut tracks = HashMap::new();
-    for (i, d) in crate::demo::DEMOS.iter().take(n).enumerate() {
+    for (i, d) in crate::demo::demos().iter().take(n).enumerate() {
         let p = src_dir.join(format!("{}.wav", d.name));
         if !p.exists() {
             write_demo(&p, d);
@@ -285,7 +285,7 @@ fn first_export_includes_the_key_measured_by_the_worker() {
     let root = tmp.path().join("device");
     std::fs::create_dir(&root).unwrap();
     let path = tmp.path().join("first.wav");
-    let spec = crate::demo::DemoSpec { name: "first", bpm: 120., root: 9, minor: true, bars: 6 };
+    let spec = crate::demo::DemoSpec { name: "first".into(), bpm: 120., root: 9, minor: true, breaks: false, bars: 6 };
     crate::demo::write_wav(&path, 44100, &crate::demo::synth(&spec, 44100)).unwrap();
     let mut track = crate::importer::read_track(&path);
     track.id = 1;

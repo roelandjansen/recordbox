@@ -16,12 +16,14 @@
 #include "key.h"
 #include "notes.h"
 #include "pack.h"
+#include "demo.h"
 #include "edit_file.h"
 #include "found.h"
 #include "itunes.h"
 #include "mounts.h"
 #include "order.h"
 #include "playlist_file.h"
+#include "preview.h"
 #include "rekordbox_rule.h"
 #include "related.h"
 #include "sound_file.h"
@@ -105,6 +107,8 @@ const size_t recordbox_layout[] = {
 	SIZE(itunes_track), AT(itunes_track, title), AT(itunes_track, artist), AT(itunes_track, album), AT(itunes_track, genre), AT(itunes_track, composer), AT(itunes_track, grouping), AT(itunes_track, comments), AT(itunes_track, bpm), AT(itunes_track, ms), AT(itunes_track, year), AT(itunes_track, rating),
 	SIZE(itunes_list), AT(itunes_list, folder), AT(itunes_list, parent), AT(itunes_list, tracks), AT(itunes_list, count),
 	SIZE(itunes), AT(itunes, track_count), AT(itunes, lists), AT(itunes, list_count), AT(itunes, xml), AT(itunes, memory),
+	SIZE(demo_loop), AT(demo_loop, tempo), AT(demo_loop, root), AT(demo_loop, minor), AT(demo_loop, breaks), AT(demo_loop, bars),
+	SIZE(preview), AT(preview, frames), AT(preview, rate), AT(preview, at), AT(preview, gain), AT(preview, playing),
 	SIZE(edit_part), AT(edit_part, count),
 	SIZE(edit_section), AT(edit_section, end), AT(edit_section, value), AT(edit_section, value_end),
 	SIZE(edit_cue), AT(edit_cue, start), AT(edit_cue, end), AT(edit_cue, library_id), AT(edit_cue, status), AT(edit_cue, color), AT(edit_cue, color_table), AT(edit_cue, loop_numerator), AT(edit_cue, loop_denominator), AT(edit_cue, comment),

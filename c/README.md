@@ -42,6 +42,8 @@ computer, and recovering a change that was cut short. `c_tags.rs` reads the tags
 | `src/edit_file.[ch]` | the project files of EDIT mode, which rekordbox has too |
 | `src/order.[ch]` | searching lists and putting them in order |
 | `src/sound_file.[ch]` | writing WAV, AIFF and FLAC files |
+| `src/preview.[ch]` | listening to a track from the list of tracks |
+| `src/demo.[ch]` | the demo loops |
 | `src/related.[ch]` | how well tracks go together, for Track Suggestion |
 | `src/found.[ch]` | finding music, and files that were moved, in folders |
 | `src/mounts.[ch]` | the USB drives and cards that are mounted, and taking them out |

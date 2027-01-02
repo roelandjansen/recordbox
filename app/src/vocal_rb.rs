@@ -1295,7 +1295,7 @@ mod tests {
         let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/vocal_test");
         std::fs::create_dir_all(&dir).unwrap();
         let p = dir.join("demo.wav");
-        crate::demo::write_wav(&p, 44100, &crate::demo::synth(&crate::demo::DEMOS[0], 44100)).unwrap();
+        crate::demo::write_wav(&p, 44100, &crate::demo::synth(&crate::demo::demos()[0], 44100)).unwrap();
         let r = crate::analysis::analyze_file(p.to_str().unwrap(), &Default::default()).unwrap();
         // Preferences > Analysis > Vocal off: none.
         let off = crate::analysis::analyze_file(p.to_str().unwrap(), &crate::analysis::AnalysisSettings { vocal: false, ..Default::default() }).unwrap();
