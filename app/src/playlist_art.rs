@@ -60,15 +60,12 @@ impl App {
 
     /// "Add Artwork" / "Change Artwork": the file panel, then the picture is stored.
     pub fn playlist_art_choose(&mut self, id: i64) {
-        let mut d = rfd::FileDialog::new().set_title("Select Artwork").add_filter("*.jpg;*.jpeg;*.png", &["jpg", "jpeg", "png"]);
-        if let Some(pics) = dirs_pictures() {
-            d = d.set_directory(pics);
-        }
-        if let Some(f) = d.pick_file() {
-            if let Err(e) = self.playlist_art_set(id, &f) {
-                self.toast_err(e);
+        let pics = dirs_pictures().unwrap_or_default();
+        crate::choose::Choose::new("Select Artwork").only("*.jpg;*.jpeg;*.png", &["jpg", "jpeg", "png"]).at(pics).file(self, move |app, f| {
+            if let Err(e) = app.playlist_art_set(id, &f) {
+                app.toast_err(e);
             }
-        }
+        });
     }
 }
 

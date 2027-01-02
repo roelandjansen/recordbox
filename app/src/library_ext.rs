@@ -1261,6 +1261,7 @@ impl App {
         }
         self.finish_pending_playlists();
         self.finish_ejecting();
+        crate::choose::poll(self);
     }
 
     /// "Import To Collection": tracks of an outside library by index. rekordbox xml tracks come

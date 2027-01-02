@@ -148,9 +148,10 @@ pub fn prefs_group(app: &mut App, ui: &mut Ui) {
         let _ = Just::Left;
     });
     if browse {
-        if let Some(d) = rfd::FileDialog::new().set_title("Location of Files").set_directory(&dir).pick_folder() {
+        crate::choose::Choose::new("Location of Files").at(&dir).folder(app, move |app, d| {
             app.prefs.stemx.dir = d.to_string_lossy().to_string();
-        }
+            app.save_prefs();
+        });
     }
     if reset {
         app.prefs.stemx.dir.clear();

@@ -1363,27 +1363,42 @@ impl App {
         }
         let t = self.deck.track.and_then(|id| self.track(id)).cloned();
         let title: String = t.as_ref().map(|t| t.display_title()).unwrap_or_else(|| "Loop".into()).chars().map(|c| if "/\\:*?\"<>|".contains(c) { '_' } else { c }).collect();
-        let Some(path) = rfd::FileDialog::new().set_title("Export Loop As Wav").add_filter("WAV File", &["wav"]).set_file_name(format!("{title} (Loop).wav")).save_file() else { return };
-        // Never write over the track itself.
-        if t.map(|t| std::path::Path::new(&t.path) == path).unwrap_or(false) {
-            self.toast_err("Choose another name: that is the track's own file.");
-            return;
+        // (What is written is the loop as it is now; the player can be used meanwhile.)
+        let (own, samples, rate) = (t.map(|t| std::path::PathBuf::from(t.path)), self.loop_to_export(), self.loop_rate());
+        let Ok(samples) = samples else { return };
+        crate::choose::Choose::new("Export Loop As Wav").only("WAV File", &["wav"]).name(format!("{title} (Loop).wav")).save(self, move |app, path| {
+            // Never write over the track itself.
+            if own.is_some_and(|t| t == path) {
+                app.toast_err("Choose another name: that is the track's own file.");
+                return;
+            }
+            match write_wav16(&path, rate, 2, &samples) {
+                Ok(()) => app.toast(format!("Loop exported: {}", path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default())),
+                Err(e) => app.toast_err(format!("The loop could not be exported: {e}")),
+            }
+        });
+    }
+
+    /// The sample rate for a loop that is exported. (Advanced > Others > Export Loop As WAV >
+    /// Sample Rate: 48 kHz or 44.1 kHz.)
+    fn loop_rate(&self) -> u32 {
+        match self.prefs.rb.loop_wav_rate {
+            rate @ (44100 | 48000) => rate,
+            _ => self.deck.audio.as_ref().map_or(44100, |a| a.sr),
         }
-        match self.export_loop_to(&path) {
-            Ok(()) => self.toast(format!("Loop exported: {}", path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default())),
-            Err(e) => self.toast_err(format!("The loop could not be exported: {e}")),
-        }
+    }
+
+    /// The defined loop's audio at `loop_rate`.
+    fn loop_to_export(&self) -> std::io::Result<Vec<f32>> {
+        let (Some((a, b)), Some(audio)) = (self.defined_loop(), self.deck.audio.clone()) else {
+            return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "no loop is set"));
+        };
+        Ok(crate::prefs_bridge::resample_stereo(loop_samples(&audio.samples, audio.sr, a, b), audio.sr, self.loop_rate()))
     }
 
     /// Write the defined loop's audio to `path` as a 16-bit WAV file.
     pub fn export_loop_to(&self, path: &std::path::Path) -> std::io::Result<()> {
-        let (Some((a, b)), Some(audio)) = (self.defined_loop(), self.deck.audio.clone()) else {
-            return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "no loop is set"));
-        };
-        // (Advanced > Others > Export Loop As WAV > Sample Rate: 48 kHz or 44.1 kHz.)
-        let rate = if matches!(self.prefs.rb.loop_wav_rate, 44100 | 48000) { self.prefs.rb.loop_wav_rate } else { audio.sr };
-        let s = crate::prefs_bridge::resample_stereo(loop_samples(&audio.samples, audio.sr, a, b), audio.sr, rate);
-        write_wav16(path, rate, 2, &s)
+        write_wav16(path, self.loop_rate(), 2, &self.loop_to_export()?)
     }
 
     // ------------------------------------------------------------------ loop buttons

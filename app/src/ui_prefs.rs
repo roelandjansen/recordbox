@@ -1355,11 +1355,11 @@ fn backup_windows(app: &mut App, ctx: &Context) {
             app.dialogs.ext.backup_ask = false;
             if let Some(music) = c {
                 let name = format!("recordbox-backup-{}.zip", chrono::Local::now().format("%Y%m%d"));
-                if let Some(f) = rfd::FileDialog::new().set_title("Backup file").set_file_name(name).add_filter("recordbox library backup", &["zip"]).save_file() {
+                crate::choose::Choose::new("Backup file").name(name).only("recordbox library backup", &["zip"]).save(app, move |app, f| {
                     app.save_prefs();
                     app.db.flush(false);
-                    app.dialogs.ext.backup_job = Some(crate::backup::start_backup(ctx.clone(), f, music));
-                }
+                    app.dialogs.ext.backup_job = Some(crate::backup::start_backup(app.ctx.clone(), f, music));
+                });
             }
         }
     }

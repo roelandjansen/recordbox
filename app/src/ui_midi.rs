@@ -385,60 +385,67 @@ pub fn delete_row(app: &mut App) {
     save(app);
 }
 
-fn pick_file(save_name: Option<&str>) -> Option<std::path::PathBuf> {
+/// Asks for a file, to save with this name or to open.
+fn pick_file(app: &mut App, save_name: Option<&str>, then: impl FnOnce(&mut App, std::path::PathBuf) + 'static) {
     // (The scripted check names the file instead of using the panel.)
     if let Ok(p) = std::env::var("PREPDECK_MIDI_FILE") {
-        return Some(p.into());
+        return then(app, p.into());
     }
     let docs = dirs::document_dir().unwrap_or_else(|| ".".into());
     match save_name {
-        Some(n) => rfd::FileDialog::new().set_title("Select a location").set_directory(docs).set_file_name(n).add_filter("csv", &["csv"]).save_file(),
-        None => rfd::FileDialog::new().set_title("Select MIDI setting file").set_directory(docs).add_filter("csv", &["csv"]).pick_file(),
+        Some(n) => crate::choose::Choose::new("Select a location").at(docs).name(n).only("csv", &["csv"]).save(app, then),
+        None => crate::choose::Choose::new("Select MIDI setting file").at(docs).only("csv", &["csv"]).file(app, then),
     }
 }
 
-/// EXPORT: the user's part of the mapping, in rekordbox's file format. False when the file
-/// could not be written; None when no place was chosen.
-pub fn export(app: &mut App) -> Option<bool> {
-    let dev = device(app)?;
-    let path = pick_file(Some(&crate::midi_csv::export_name(&dev.name)))?;
-    let text = dev.map.lock().save_text();
-    let ok = std::fs::write(&path, text).is_ok();
-    if !ok {
-        app.midi.win.alert = Some((String::new(), "Export failed.".into()));
-    }
-    Some(ok)
+/// EXPORT: the user's part of the mapping, in rekordbox's file format. `then` follows when it
+/// has been written.
+pub fn export(app: &mut App, then: impl FnOnce(&mut App) + 'static) {
+    let Some(dev) = device(app) else { return };
+    let name = crate::midi_csv::export_name(&dev.name);
+    pick_file(app, Some(&name), move |app, path| {
+        let text = dev.map.lock().save_text();
+        if crate::c_xml::save_file(&path, text.as_bytes()).is_ok() {
+            // (What follows is for this device, not for one that was selected meanwhile.)
+            if device(app).is_some_and(|d| std::sync::Arc::ptr_eq(&d, &dev)) {
+                then(app);
+            }
+        } else {
+            app.midi.win.alert = Some((String::new(), "Export failed.".into()));
+        }
+    });
 }
 
 /// IMPORT: the chosen file becomes the user's mapping of the selected device.
 pub fn import(app: &mut App) {
     let (Some(hub), Some(dev)) = (app.midi.hub.clone(), device(app)) else { return };
-    let Some(path) = pick_file(None) else { return };
-    let Ok(bytes) = std::fs::read(&path) else {
-        app.midi.win.alert = Some((String::new(), "Import failed.".into()));
-        return;
-    };
-    match CsvFile::parse(&bytes) {
-        Ok(f) if f.device.eq_ignore_ascii_case(&dev.name) => {
-            let _ = std::fs::create_dir_all(&hub.user_dir);
-            if std::fs::write(hub.user_file(&dev.name), &bytes).is_err() {
-                app.midi.win.alert = Some((String::new(), "Import failed.".into()));
+    pick_file(app, None, move |app, path| {
+        let Ok(bytes) = std::fs::read(&path) else {
+            app.midi.win.alert = Some((String::new(), "Import failed.".into()));
+            return;
+        };
+        match CsvFile::parse(&bytes) {
+            Ok(f) if f.device.eq_ignore_ascii_case(&dev.name) => {
+                let _ = std::fs::create_dir_all(&hub.user_dir);
+                if std::fs::write(hub.user_file(&dev.name), &bytes).is_err() {
+                    app.midi.win.alert = Some((String::new(), "Import failed.".into()));
+                    return;
+                }
+            }
+            Ok(_) => {
+                app.midi.win.alert = Some(("Cannot import the MIDI setting file".into(), "You can import a MIDI setting file only for the selected equipment.".into()));
                 return;
             }
+            Err(_) => {
+                // Not a mapping file: the setting goes back to the default.
+                let _ = std::fs::write(hub.user_file(&dev.name), crate::midi_csv::empty_user_file(&dev.name));
+                app.midi.win.alert = Some((String::new(), "Import failed.\nThe file is not in a supported format.\nThe MIDI setting will be reset back to default.".into()));
+            }
         }
-        Ok(_) => {
-            app.midi.win.alert = Some(("Cannot import the MIDI setting file".into(), "You can import a MIDI setting file only for the selected equipment.".into()));
-            return;
-        }
-        Err(_) => {
-            // Not a mapping file: the setting goes back to the default.
-            let _ = std::fs::write(hub.user_file(&dev.name), crate::midi_csv::empty_user_file(&dev.name));
-            app.midi.win.alert = Some((String::new(), "Import failed.\nThe file is not in a supported format.\nThe MIDI setting will be reset back to default.".into()));
-        }
-    }
-    *dev.map.lock() = hub.load_map(&dev.name).0;
-    dev.reindex();
-    rebuild_rows(app);
+        *dev.map.lock() = hub.load_map(&dev.name).0;
+        dev.reindex();
+        rebuild_rows(app);
+    });
 }
 
 /// DEFAULT: the user's mapping is emptied (a supported controller is back on its factory
@@ -584,7 +591,7 @@ fn content(app: &mut App, ui: &mut Ui, all: Rect, live: bool) {
         Some(Clicked::Duplicate) => duplicate_row(app),
         Some(Clicked::Delete) => app.midi.win.ask = Some(Ask::Delete),
         Some(Clicked::Import) => app.midi.win.ask = Some(Ask::Import),
-        Some(Clicked::Export) => drop(export(app)),
+        Some(Clicked::Export) => export(app, |_| ()),
         Some(Clicked::Device | Clicked::Add) | None => {}
     }
     table(app, ui, all, live && dev.is_some());
@@ -831,29 +838,16 @@ fn dialogs(app: &mut App, ctx: &crate::context::Context) {
     app.midi.win.ask = None;
     match (ask, a) {
         (Ask::Delete, 0) => delete_row(app),
-        (Ask::Default, 0) | (Ask::Default, 1) => {
-            // Yes: export first (and stop if that was given up or failed); No: go on.
-            if a == 1 || export(app) == Some(true) {
-                reset_default(app);
-            }
-        }
-        (Ask::Import, 0) | (Ask::Import, 1) => {
-            if a == 1 || export_for_import(app) {
-                import(app);
-            }
-        }
+        // Yes: export first (and stop if that was given up or failed); No: go on.
+        (Ask::Default, 0) => export(app, reset_default),
+        (Ask::Default, 1) => reset_default(app),
+        // (The scripted check names one file for both panels, so the save is passed over there.)
+        (Ask::Import, 0) if std::env::var("PREPDECK_MIDI_FILE").is_err() => export(app, import),
+        (Ask::Import, 0) | (Ask::Import, 1) => import(app),
         _ => {}
     }
 }
 
-/// "Save the file you are currently editing" before an import. (The scripted check names
-/// one file for both panels, so the save is passed over there.)
-fn export_for_import(app: &mut App) -> bool {
-    if std::env::var("PREPDECK_MIDI_FILE").is_ok() {
-        return true;
-    }
-    export(app) == Some(true)
-}
 
 // ---------------------------------------------------------------------- preferences
 

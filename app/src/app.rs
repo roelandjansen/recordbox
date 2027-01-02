@@ -1261,6 +1261,10 @@ pub struct App {
     pub drag: Option<Vec<i64>>,
     pub textures: HashMap<String, Option<crate::pictures::Picture>>,
     pub ctx: crate::context::Context,
+    /// A file is being chosen (choose.rs).
+    pub choosing: Option<crate::choose::Waiting>,
+    /// Where a file was saved last (choose.rs).
+    pub saved_in: Option<std::path::PathBuf>,
     pub screenshot: Option<(String, u32)>,
     pub scroll_to_selected: bool,
     /// The track list's vertical scroll position set by dragging its scroll bar (applied on the
@@ -1389,6 +1393,8 @@ impl App {
             drag: None,
             textures: HashMap::new(),
             ctx: egui_ctx.clone(),
+            choosing: None,
+            saved_in: None,
             screenshot: screenshot.map(|s| (s, 0)),
             scroll_to_selected: false,
             list_scroll_to: None,

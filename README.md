@@ -74,7 +74,7 @@ folder. With `PREPDECK_WAYLAND=1` in the environment it uses Wayland itself; siz
 | `xdg-open` (xdg-utils) | opening folders, links and the manual |
 | `fc-match` (fontconfig) | finding the system fonts |
 | `ffmpeg` | AAC (`.m4a`) export |
-| an XDG desktop portal | the file dialogs |
+| an XDG desktop portal with a file window, such as `xdg-desktop-portal-gtk`; else `zenity` | choosing files and folders |
 
 Build output is removed with:
 

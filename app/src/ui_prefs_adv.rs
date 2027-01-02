@@ -69,10 +69,10 @@ fn database(app: &mut App, ui: &mut Ui, mode: Mode) {
         }
     });
     if pick_itunes {
-        if let Some(f) = rfd::FileDialog::new().add_filter("iTunes Library", &["xml"]).pick_file() {
+        crate::choose::Choose::new("iTunes Library").only("iTunes Library", &["xml"]).file(app, move |app, f| {
             app.prefs.itunes_xml = Some(f.to_string_lossy().to_string());
-            dirty = true;
-        }
+            app.save_prefs();
+        });
     }
     let mut pick_xml = false;
     item(ui, "DetailrbXml1", 240.0, |it| {
@@ -108,10 +108,10 @@ fn database(app: &mut App, ui: &mut Ui, mode: Mode) {
         });
     });
     if pick_xml {
-        if let Some(f) = rfd::FileDialog::new().add_filter("XML", &["xml"]).pick_file() {
+        crate::choose::Choose::new("rekordbox xml").only("XML", &["xml"]).file(app, move |app, f| {
             app.prefs.rekordbox_xml_path = Some(f.to_string_lossy().to_string());
-            dirty = true;
-        }
+            app.save_prefs();
+        });
     }
     let (mut add, mut del) = (false, false);
     let sel_id = crate::gui::Id::new("prefs_relocate_sel");
@@ -143,15 +143,16 @@ fn database(app: &mut App, ui: &mut Ui, mode: Mode) {
         del = it.button(508.0, 160.0, 100.0, 22.0, "Del").clicked();
     });
     if add {
-        if let Some(d) = rfd::FileDialog::new().pick_folder() {
+        crate::choose::Choose::new("Auto Relocate Search Folders").folder(app, move |app, d| {
             let s = d.to_string_lossy().to_string();
             if !app.prefs.relocate_folders.contains(&s) {
                 app.prefs.relocate_folders.push(s);
                 app.prefs.rb.relocate_user = true;
-                sel = app.prefs.relocate_folders.len() - 1;
-                dirty = true;
+                let last = app.prefs.relocate_folders.len() - 1;
+                app.ctx.kept(|d| d.set(sel_id, last));
+                app.save_prefs();
             }
-        }
+        });
     }
     if del && sel < app.prefs.relocate_folders.len() {
         app.prefs.relocate_folders.remove(sel);
@@ -658,10 +659,12 @@ pub fn page_stems(app: &mut App, ui: &mut Ui) {
         pick_dir = it.button(508.0, 172.0, 100.0, 22.0, "Browse").clicked();
     });
     if pick_dir {
-        if let Some(d) = rfd::FileDialog::new().set_title("Location of Files").pick_folder() {
-            p.drum_capture_dir = d.to_string_lossy().to_string();
-        }
+        crate::choose::Choose::new("Location of Files").folder(app, move |app, d| {
+            app.prefs.rb.drum_capture_dir = d.to_string_lossy().to_string();
+            app.save_prefs();
+        });
     }
+    let p = &mut app.prefs.rb;
     item(ui, "ExtensionDrumLoopAudio", 92.0, |it| {
         it.title("Drum Loop Audio");
         stored(it, "");

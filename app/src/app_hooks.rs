@@ -54,9 +54,9 @@ pub fn pack_import_available(id: &str) -> bool {
 
 pub fn pack_import(app: &mut App, id: &str) {
     if id == "pack_sample_import" {
-        if let Some(f) = rfd::FileDialog::new().add_filter("Sampler pack", &["zip"]).set_title("Import Sampler Plus Pack").pick_file() {
+        crate::choose::Choose::new("Import Sampler Plus Pack").only("Sampler pack", &["zip"]).file(app, move |app, f| {
             app.smplib_import_pack(&f);
-        }
+        });
     } else if id == "pack_gc_import" {
         // (Asks for the pack file itself, starting in rekordbox's own pack folder.)
         app.groove_import_pack(None);

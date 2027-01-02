@@ -542,7 +542,7 @@ pub fn run(plain: bool, app: impl FnOnce(&Context) -> Gui) -> Result<(), String>
             changed = true;
             wait = Duration::ZERO;
         }
-        if !changed && crate::wake::wait(&ctx).is_none_or(|w| !w.is_zero()) {
+        if !changed && !crate::choose::ready() && crate::wake::wait(&ctx).is_none_or(|w| !w.is_zero()) {
             continue;
         }
 

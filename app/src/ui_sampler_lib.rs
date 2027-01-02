@@ -52,9 +52,9 @@ fn sorted_children(app: &App, parent: i64) -> Vec<SamplerList> {
 }
 
 fn import_pack_dialog(app: &mut App) {
-    if let Some(f) = rfd::FileDialog::new().add_filter("Sampler pack", &["zip"]).set_title("Import Sampler Plus Pack").pick_file() {
+    crate::choose::Choose::new("Import Sampler Plus Pack").only("Sampler pack", &["zip"]).file(app, move |app, f| {
         app.smplib_import_pack(&f);
-    }
+    });
 }
 
 /// The tree pane while the Sampler tile is chosen.
