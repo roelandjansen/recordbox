@@ -56,7 +56,7 @@ computer, and recovering a change that was cut short. `c_tags.rs` reads the tags
 | `src/run.[ch]` | running other programs |
 | `src/text_number.[ch]` | numbers that people or other programs wrote |
 | `src/backup.[ch]` | backups of that library in one zip file, and putting one back. In the same library |
-| `src/zip.[ch]`, `src/files.[ch]` | making and reading zip files of any size; writing to files, making folders and giving files their name, which several parts do |
+| `src/zip.[ch]`, `src/files.[ch]` | making and reading zip files of any size; writing to files, making folders and giving files their name or the first free one, which several parts do |
 | `src/xml.[ch]` | reading XML element by element, and writing texts for it |
 | `src/collection.[ch]` | the XML file with a whole collection that DJ programs exchange (rekordbox.xml): reading and writing it |
 | `src/pack.[ch]` | packs of samples for the sampler: reading their list, and unpacking the samples |

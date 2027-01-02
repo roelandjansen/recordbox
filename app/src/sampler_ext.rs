@@ -142,26 +142,11 @@ pub fn capture_dir(chosen: &str) -> std::path::PathBuf {
 pub(crate) fn write_capture(
     dir: &std::path::Path, title: &str, suffix: &str, sr: u32, samples: &[f32],
 ) -> std::io::Result<std::path::PathBuf> {
-    use std::io::Write;
     std::fs::create_dir_all(dir)?;
-    let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
-    tmp.write_all(&crate::player_ext::wav16_bytes(sr, 2, samples))?;
     // rekordbox uses up to 48 characters of the title, then a suffix and an optional "(n)".
     let clean: String = title.chars().take(48).map(|c| if matches!(c, '/' | ':' | '\\' | '\0') { '_' } else { c }).collect();
     let base = format!("{}{}", if clean.trim().is_empty() { "sample" } else { clean.trim() }, suffix);
-    let mut n = 0_u64;
-    loop {
-        let file = if n == 0 { format!("{base}.wav") } else { format!("{base}({n}).wav") };
-        let path = dir.join(file);
-        match tmp.persist_noclobber(&path) {
-            Ok(_) => return Ok(path),
-            Err(e) if e.error.kind() == std::io::ErrorKind::AlreadyExists => {
-                tmp = e.file;
-                n += 1;
-            }
-            Err(e) => return Err(e.error),
-        }
-    }
+    crate::c_files::save_new(&dir.join(base), ".wav", &crate::player_ext::wav16_bytes(sr, 2, samples))
 }
 
 impl App {
