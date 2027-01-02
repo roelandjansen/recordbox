@@ -31,6 +31,7 @@
 #include "sound_file.h"
 #include "rule.h"
 #include "sound_out.h"
+#include "sound_read.h"
 #include "stored.h"
 #include "tags.h"
 #include "unused.h"
@@ -112,6 +113,7 @@ const size_t recordbox_layout[] = {
 	SIZE(demo_loop), AT(demo_loop, tempo), AT(demo_loop, root), AT(demo_loop, minor), AT(demo_loop, breaks), AT(demo_loop, bars),
 	SIZE(preview), AT(preview, frames), AT(preview, rate), AT(preview, at), AT(preview, gain), AT(preview, playing),
 	SIZE(sound_out_offer), AT(sound_out_offer, rate), AT(sound_out_offer, rates), AT(sound_out_offer, rate_count), AT(sound_out_offer, channels), AT(sound_out_offer, buffer_least), AT(sound_out_offer, buffer_most),
+	SIZE(sound_info), AT(sound_info, kind), AT(sound_info, rate), AT(sound_info, channels), AT(sound_info, bits), AT(sound_info, frames),
 	SIZE(sound_out_form), AT(sound_out_form, rate), AT(sound_out_form, channels), AT(sound_out_form, buffer), AT(sound_out_form, bits),
 	SIZE(picture), AT(picture, width), AT(picture, height), AT(picture, pixels),
 	SIZE(hash), AT(hash, state), AT(hash, len), AT(hash, rest),

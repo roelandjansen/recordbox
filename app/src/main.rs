@@ -103,6 +103,9 @@ mod c_related;
 mod c_picture;
 mod c_sound_file;
 mod c_sound_out;
+mod c_sound_read;
+#[cfg(test)]
+mod sound_read_test;
 #[cfg(test)]
 mod old_sound_file;
 #[cfg(test)]

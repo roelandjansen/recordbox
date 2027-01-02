@@ -329,6 +329,16 @@ pub fn plan(setting: u8, s: &SourceInfo) -> Plan {
 
 /// Read what the original is from its container and codec (no decoding).
 pub fn probe_source(path: &str, kbps: u32) -> Option<SourceInfo> {
+    use crate::c_sound_read::{AIFF, FLAC, WAV};
+    if let Some(i) = crate::c_sound_read::probe(Path::new(path)).ok()? {
+        let kind = match i.kind {
+            WAV => Kind::Wav,
+            AIFF => Kind::Aiff,
+            FLAC => Kind::Flac,
+            _ => Kind::OtherLossless,
+        };
+        return Some(SourceInfo { kind, rate: i.rate, ch: i.channels, bits: i.bits, kbps, vbr: false });
+    }
     use symphonia::core::codecs::*;
     use symphonia::core::formats::FormatOptions;
     use symphonia::core::io::MediaSourceStream;

@@ -1,4 +1,4 @@
-//! Audio decoding (symphonia), and the player.
+//! Audio decoding (in C, or symphonia), and the player.
 
 use crate::c_sound_out::{SoundOut, SoundOutForm};
 use anyhow::{anyhow, Result};
@@ -190,9 +190,19 @@ fn aiff_tag_after_audio_never_turns_into_samples() -> Result<()> {
 }
 
 fn decode_pcm(path: &str, analysis: bool) -> Result<(Decoded, bool)> {
+    let Some(s) = crate::c_sound_read::read(std::path::Path::new(path))? else { return decode_other(path, analysis) };
+    let frames = s.samples.len() / 2;
+    if frames == 0 {
+        return Err(anyhow!("no audio decoded"));
+    }
+    let truncated = (frames as u64 + s.info.rate as u64) < s.info.frames;
+    Ok((Decoded { sr: s.info.rate, samples: s.samples, raw_frames: frames, damaged: s.damaged, truncated }, false))
+}
+
+/// The files that C does not read: MP3, AAC and others.
+pub(crate) fn decode_other(path: &str, analysis: bool) -> Result<(Decoded, bool)> {
     let file = std::fs::File::open(path)?;
-    let mut mss = MediaSourceStream::new(Box::new(file), Default::default());
-    let aiff_frames = crate::analysis::rb_reader::aiff_frames(&mut mss)?;
+    let mss = MediaSourceStream::new(Box::new(file), Default::default());
     let mut hint = Hint::new();
     if let Some(ext) = std::path::Path::new(path).extension().and_then(|e| e.to_str()) {
         hint.with_extension(ext);
@@ -218,7 +228,7 @@ fn decode_pcm(path: &str, analysis: bool) -> Result<(Decoded, bool)> {
     let track_id = track.id;
     let mut sr = track.codec_params.sample_rate.unwrap_or(44100);
     let mut out: Vec<f32> = Vec::new();
-    let declared_frames = aiff_frames.or(track.codec_params.n_frames);
+    let declared_frames = track.codec_params.n_frames;
     let time_base = track.codec_params.time_base;
     if let Some(n) = track.codec_params.n_frames {
         out.reserve((n as usize).min(60 * 60 * 48000) * 2);
@@ -327,24 +337,6 @@ fn decode_pcm(path: &str, analysis: bool) -> Result<(Decoded, bool)> {
                 out.push(r);
             }
         }
-    }
-    // FLAC: rekordbox (libFLAC) decodes every frame up to STREAMINFO's total; symphonia's
-    // demuxer can drop a short last frame (analysis/rb_reader.rs).
-    if track.codec_params.codec == symphonia::core::codecs::CODEC_TYPE_FLAC {
-        if let Some(total) = declared_frames {
-            // STREAMINFO (the codec's extra data): u16 minimum and maximum block size first.
-            let fixed = track.codec_params.extra_data.as_ref().filter(|e| e.len() >= 4).map(|e| u16::from_be_bytes([e[2], e[3]]) as u32);
-            if let Some((tail, ch)) = crate::analysis::rb_reader::flac_tail(path, decoder.as_mut(), track_id, (out.len() / 2) as u64, total, fixed) {
-                match ch {
-                    1 => tail.iter().for_each(|v| out.extend_from_slice(&[*v, *v])),
-                    2 => out.extend_from_slice(&tail),
-                    _ => {}
-                }
-            }
-        }
-    }
-    if let Some(frames) = aiff_frames {
-        out.truncate((frames as usize).saturating_mul(2));
     }
     let decoded_frames = out.len() / 2;
     // Compared in seconds: some containers (MP4) count the declared length in their own time

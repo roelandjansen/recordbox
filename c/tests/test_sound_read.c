@@ -1,0 +1,308 @@
+// Reading the sound in files: what the library wrote itself, and files with errors in them
+
+#define _DEFAULT_SOURCE
+
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+#include "../src/bytes.h"
+#include "../src/sound_file.h"
+#include "../src/sound_read.h"
+
+#define FRAMES 30000
+
+static int failures;
+static char path[] = "/tmp/test_sound_read_XXXXXX";
+
+#define CHECK(x) do { if (!(x)) { printf("line %d: %s\n", __LINE__, #x); failures++; } } while (0)
+
+struct got {
+	const char *why;
+	struct sound_info info;
+	float *s;
+	size_t count;
+	size_t damaged;
+};
+
+static struct got read_data(const void *data, size_t len, size_t room)
+{
+	struct got g = { .s = malloc(sizeof(float) * 2 * 400000) };
+	struct sound_reader *r;
+	FILE *f;
+	size_t n;
+
+	// (Writing over the old one is slow.)
+	remove(path);
+	f = fopen(path, "wb");
+	fwrite(data, 1, len, f);
+	fclose(f);
+	g.why = sound_open(path, &g.info, &r);
+	if (r) {
+		while (g.count + room <= 400000 && (n = sound_take(r, g.s + 2 * g.count, room)) > 0)
+			g.count += n;
+		g.damaged = sound_damaged(r);
+	}
+	sound_close(r);
+	return g;
+}
+
+// Waves with some noise, in `bits`
+static int32_t *make(size_t frames, unsigned channels, unsigned bits)
+{
+	int32_t *const s = malloc(sizeof(*s) * frames * channels);
+	uint32_t seed = 1;
+
+	for (size_t i = 0; i < frames * channels; i++) {
+		seed = seed * 1103515245 + 12345;
+		s[i] = (int32_t)((sin((double)(i / channels) * 0.03 * (double)(i % channels + 1)) * 0.7 + (double)(seed >> 16 & 255) * 0.001) * (double)((1 << (bits - 1)) - 1));
+	}
+	return s;
+}
+
+static bool same(const struct got *g, size_t at, const int32_t *s, size_t from, size_t frames, unsigned channels, unsigned bits)
+{
+	for (size_t i = 0; i < frames; i++) {
+		const float l = (float)s[(from + i) * channels] / (float)(1 << (bits - 1));
+		const float r = (float)s[(from + i) * channels + channels - 1] / (float)(1 << (bits - 1));
+
+		if (g->s[2 * (at + i)] != l || g->s[2 * (at + i) + 1] != r) {
+			printf("frame %zu\n", at + i);
+			return false;
+		}
+	}
+	return true;
+}
+
+static void check_own(void)
+{
+	for (uint16_t channels = 1; channels <= 2; channels++) {
+		for (uint16_t bits = 16; bits <= 24; bits += 8) {
+			int32_t *const s = make(FRAMES, channels, bits);
+			const struct sound sound = { .samples = s, .count = (size_t)FRAMES * channels, .channels = channels, .bits = bits, .rate = 48000 };
+
+			for (int kind = SOUND_WAV; kind <= SOUND_FLAC; kind++) {
+				struct buf b = { 0 };
+				struct got g;
+
+				if (kind == SOUND_WAV)
+					sound_wav(&b, &sound);
+				else if (kind == SOUND_AIFF)
+					sound_aiff(&b, &sound);
+				else
+					sound_flac(&b, &sound, channels == 1 ? 0 : 8);
+				g = read_data(b.data, b.len, kind == SOUND_WAV ? 777 : 65536);
+				CHECK(!g.why && (int)g.info.kind == kind && g.info.rate == 48000 && g.info.channels == channels && g.info.bits == bits && g.info.frames == FRAMES);
+				CHECK(g.count == FRAMES && g.damaged == 0 && same(&g, 0, s, 0, FRAMES, channels, bits));
+				free(g.s);
+				buf_free(&b);
+			}
+			free(s);
+		}
+	}
+}
+
+static void check_damage(void)
+{
+	int32_t *const s = make(FRAMES, 2, 16);
+	const struct sound sound = { .samples = s, .count = FRAMES * 2, .channels = 2, .bits = 16, .rate = 44100 };
+	static const uint8_t tag[20] = { 'I', 'D', '3', 4, 0, 0, 0, 0, 0, 10 };
+	struct buf b = { 0 };
+	struct buf tagged = { 0 };
+	struct got g;
+	size_t lost = 0;
+	uint8_t old;
+
+	sound_flac(&b, &sound, 5);
+	// One wrong byte in the middle: one block is silent.
+	old = b.data[b.len / 2];
+	b.data[b.len / 2] ^= 0x10;
+	g = read_data(b.data, b.len, 1000);
+	CHECK(!g.why && g.count == FRAMES && g.damaged == 1);
+	while (lost < g.count && (g.s[2 * lost] != 0 || g.s[2 * lost + 1] != 0 || g.s[2 * lost + 2] != 0))
+		lost++;
+	CHECK(lost > 8000 && lost < 22000 && same(&g, 0, s, 0, lost, 2, 16) && same(&g, lost + 4096, s, lost + 4096, FRAMES - lost - 4096, 2, 16));
+	free(g.s);
+	b.data[b.len / 2] = old;
+	// The last block
+	b.data[b.len - 2] ^= 1;
+	g = read_data(b.data, b.len, 1000);
+	CHECK(g.damaged == 1 && g.count < FRAMES && FRAMES - g.count <= 4096);
+	free(g.s);
+	b.data[b.len - 2] ^= 1;
+	// Cut off is not damaged.
+	g = read_data(b.data, b.len / 2, 1000);
+	CHECK(g.damaged == 0 && g.count > 8000 && g.count < 22000 && g.info.frames == FRAMES && same(&g, 0, s, 0, g.count, 2, 16));
+	free(g.s);
+	// Tags at both ends
+	buf_add(&tagged, tag, 20);
+	buf_add(&tagged, b.data, b.len);
+	buf_add(&tagged, "TAG", 3);
+	buf_add_zeros(&tagged, 125);
+	g = read_data(tagged.data, tagged.len, 1000);
+	CHECK(!g.why && g.count == FRAMES && g.damaged == 0 && same(&g, 0, s, 0, FRAMES, 2, 16));
+	free(g.s);
+	// A file that does not say how long it is
+	tagged.data[20 + 21] &= 0xf0;
+	memset(tagged.data + 20 + 22, 0, 4);
+	g = read_data(tagged.data, tagged.len, 1000);
+	CHECK(!g.why && g.info.frames == 0 && g.count == FRAMES && g.damaged == 0);
+	free(g.s);
+	buf_free(&b);
+	buf_free(&tagged);
+	free(s);
+}
+
+// A WAV file with a form of `form_len` bytes
+static void wav(struct buf *b, const uint8_t *form, uint32_t form_len, uint32_t data_len, const void *data, size_t len)
+{
+	uint8_t n[4];
+
+	b->len = 0;
+	buf_add(b, "RIFF\0\0\0\0WAVELIST\x03\0\0\0abc\0fmt ", 28);
+	put_le32(n, form_len);
+	buf_add(b, n, 4);
+	buf_add(b, form, form_len);
+	buf_add(b, "data", 4);
+	put_le32(n, data_len);
+	buf_add(b, n, 4);
+	buf_add(b, data, len);
+}
+
+static bool gives(const struct buf *b, size_t count, const float *want)
+{
+	const struct got g = read_data(b->data, b->len, 100);
+	const bool right = !g.why && g.count == count && memcmp(g.s, want, sizeof(float) * 2 * count) == 0;
+
+	if (!right)
+		printf("%s, %zu frames: %g %g %g %g\n", g.why ? g.why : "ok", g.count, (double)g.s[0], (double)g.s[1], (double)g.s[2], (double)g.s[3]);
+	free(g.s);
+	return right;
+}
+
+static void check_forms(void)
+{
+	uint8_t form[40] = { 1, 0, 2, 0, 0x44, 0xac, 0, 0, 0, 0, 0, 0, 4, 0, 16, 0 };
+	static const uint8_t guid[14] = { 0, 0, 0, 0, 0x10, 0, 0x80, 0, 0, 0xaa, 0, 0x38, 0x9b, 0x71 };
+	static const uint8_t two[] = { 0, 0x40, 0, 0xc0, 0, 0x20, 0, 0xe0, 9, 9 };
+	static const float want[] = { 0.5f, -0.5f, 0.25f, -0.25f };
+	const float floats[] = { 0.5f, -0.5f, 0.25f, NAN };
+	const float g = 0.70710678f;
+	struct buf b = { 0 };
+	struct got got;
+
+	// The length of the sound is right, unknown, and more than there is. What follows is not sound.
+	wav(&b, form, 16, 8, two, 10);
+	CHECK(gives(&b, 2, want));
+	wav(&b, form, 16, UINT32_MAX, two, 8);
+	CHECK(gives(&b, 2, want));
+	got = read_data(b.data, b.len, 10);
+	CHECK(got.info.frames == 0);
+	free(got.s);
+	wav(&b, form, 16, 800, two, 9);
+	CHECK(gives(&b, 2, want));
+	got = read_data(b.data, b.len, 10);
+	CHECK(got.info.frames == 200);
+	free(got.s);
+	// 24 bits in 4 bytes, with the unused byte below
+	form[12] = 8;
+	form[14] = 24;
+	wav(&b, form, 16, 8, "\0\0\0\x40\0\0\0\xc0", 8);
+	CHECK(gives(&b, 1, want));
+	// 8 bits, without a sign
+	form[12] = 2;
+	form[14] = 8;
+	wav(&b, form, 16, 4, "\xc0\x40\xa0\x60", 4);
+	CHECK(gives(&b, 2, want));
+	// Floating point; what is no number is silent.
+	form[0] = 3;
+	form[12] = 8;
+	form[14] = 32;
+	wav(&b, form, 16, 16, floats, 16);
+	CHECK(gives(&b, 2, (const float[]){ 0.5f, -0.5f, 0.25f, 0 }));
+	// Another way to store sound is not for here.
+	form[0] = 2;
+	wav(&b, form, 16, 16, floats, 16);
+	got = read_data(b.data, b.len, 10);
+	CHECK(!got.why && got.info.kind == SOUND_OTHER && got.count == 0);
+	free(got.s);
+	// Four channels: left, right, and two at the back
+	put_le16(form, 0xfffe);
+	form[2] = 4;
+	form[12] = 8;
+	form[14] = 16;
+	form[16] = 22;
+	form[18] = 16;
+	form[20] = 0x33;
+	form[24] = 1;
+	memcpy(form + 26, guid, 14);
+	wav(&b, form, 40, 8, two, 8);
+	CHECK(gives(&b, 1, (const float[]){ 0.5f + 0.25f * g, -0.5f - 0.25f * g }));
+	form[2] = 0;
+	wav(&b, form, 40, 8, two, 8);
+	got = read_data(b.data, b.len, 10);
+	CHECK(got.why && got.count == 0);
+	free(got.s);
+	wav(&b, form, 40, 8, two, 8);
+	got = read_data(b.data, 50, 10);
+	CHECK(got.why);
+	free(got.s);
+	buf_free(&b);
+	got = read_data("something else", 14, 10);
+	CHECK(!got.why && got.info.kind == SOUND_OTHER);
+	free(got.s);
+	got = read_data("", 0, 10);
+	CHECK(!got.why && got.info.kind == SOUND_OTHER);
+	free(got.s);
+	remove(path);
+	CHECK(sound_probe(path, &got.info));
+}
+
+// Files with a few wrong bytes must not do any harm.
+static void check_random(void)
+{
+	int32_t *const s = make(3000, 2, 16);
+	const struct sound sound = { .samples = s, .count = 6000, .channels = 2, .bits = 16, .rate = 44100 };
+	uint32_t seed = 7;
+
+	for (int kind = 0; kind < 3; kind++) {
+		struct buf b = { 0 };
+
+		if (kind == 0)
+			sound_wav(&b, &sound);
+		else if (kind == 1)
+			sound_aiff(&b, &sound);
+		else
+			sound_flac(&b, &sound, 8);
+		for (int i = 0; i < 1500; i++) {
+			uint8_t *const copy = malloc(b.len);
+			struct got g;
+
+			memcpy(copy, b.data, b.len);
+			for (int k = 0; k < 4; k++) {
+				seed = seed * 1103515245 + 12345;
+				// (Mostly at the start, where the lengths are)
+				copy[(seed >> 8) % (k < 3 ? 80 : b.len)] = (uint8_t)(seed >> 3);
+			}
+			g = read_data(copy, b.len, 5000);
+			free(g.s);
+			free(copy);
+		}
+		buf_free(&b);
+	}
+	free(s);
+}
+
+int main(void)
+{
+	close(mkstemp(path));
+	check_own();
+	check_damage();
+	check_forms();
+	check_random();
+	remove(path);
+	printf("%s (reading sound)\n", failures ? "failed" : "ok");
+	return failures != 0;
+}

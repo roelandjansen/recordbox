@@ -558,6 +558,7 @@ mod tests {
     use crate::demo::DemoLoop;
     use crate::preview::Playing;
     use crate::c_sound_out::{SoundOutForm, SoundOutOffer};
+    use crate::c_sound_read::SoundInfo;
     use crate::c_picture::RawPicture;
     use crate::export::files::Hash;
     use crate::c_edit_file::{EditBeat, EditCensor, EditCue, EditFile, EditPalette, EditPart, EditReading, EditScore, EditSection};
@@ -640,6 +641,7 @@ mod tests {
             DemoLoop: tempo root minor breaks bars;
             Playing: frames rate at gain playing;
             SoundOutOffer: rate rates rate_count channels buffer_least buffer_most;
+            SoundInfo: kind rate channels bits frames;
             SoundOutForm: rate channels buffer bits;
             RawPicture: width height pixels;
             Hash: state len rest;
