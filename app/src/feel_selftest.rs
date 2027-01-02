@@ -14,6 +14,7 @@
 //! - `PREPDECK_IDLE_PROBE=<seconds>`: from frame 150 the run stops asking for frames and counts
 //!   the frames drawn anyway for that long ("idle: ..."), then quits.
 
+use crate::c_picture::Pixels;
 use crate::output::Output as _;
 use crate::input::Seen as _;
 use crate::app::App;
@@ -31,7 +32,7 @@ struct Strip {
     start: u32,
     rect: Option<crate::gui::Rect>,
     asked: usize,
-    pics: Vec<(usize, f64, u32, image::RgbaImage)>,
+    pics: Vec<(usize, f64, u32, Pixels)>,
     done: bool,
 }
 
@@ -233,7 +234,7 @@ pub fn raw_input(app: &mut App, raw: &mut crate::gui::RawInput) {
         raw.events.retain(|e| {
             if let crate::gui::Event::Screenshot { user_data, image, .. } = e {
                 if let Some(tag) = user_data.data.as_ref().and_then(|d| d.downcast_ref::<StripTag>()) {
-                    s.pics.push((tag.0, tag.1, tag.2, crop(image, s.rect, ppp)));
+                    s.pics.extend(crop(image, s.rect, ppp).map(|p| (tag.0, tag.1, tag.2, p)));
                     return false;
                 }
             }
@@ -247,47 +248,35 @@ pub fn raw_input(app: &mut App, raw: &mut crate::gui::RawInput) {
     }
 }
 
-fn crop(img: &crate::gui::ColorImage, rect: Option<crate::gui::Rect>, ppp: f32) -> image::RgbaImage {
+fn crop(img: &crate::gui::ColorImage, rect: Option<crate::gui::Rect>, ppp: f32) -> Option<Pixels> {
     let [w, h] = img.size;
     let (x0, y0, x1, y1) = match rect {
         Some(r) => (((r.min.x * ppp) as usize).min(w), ((r.min.y * ppp) as usize).min(h), ((r.max.x * ppp) as usize).min(w), ((r.max.y * ppp) as usize).min(h)),
         None => (0, 0, w, h),
     };
-    let (cw, ch) = ((x1 - x0).max(1), (y1 - y0).max(1));
-    let mut out = image::RgbaImage::new(cw as u32, ch as u32);
-    for y in 0..ch {
-        for x in 0..cw {
-            let px = img.pixels[(y0 + y) * w + x0 + x];
-            let [r, g, b, a] = px.to_srgba_unmultiplied();
-            out.put_pixel(x as u32, y as u32, image::Rgba([r, g, b, a]));
-        }
-    }
+    let rgba: Vec<u8> = (y0..y1).flat_map(|y| &img.pixels[y * w + x0..y * w + x1]).flat_map(|p| p.to_srgba_unmultiplied()).collect();
     // Half size: one picture pixel per point.
-    image::imageops::resize(&out, (cw as u32 / 2).max(1), (ch as u32 / 2).max(1), image::imageops::FilterType::Triangle)
+    Pixels::new(x1 - x0, y1 - y0, &rgba)?.fill(((x1 - x0) as u32 / 2).max(1), ((y1 - y0) as u32 / 2).max(1))
 }
 
 fn save_strip(s: &mut Strip, shot: &str) {
     s.pics.sort_by_key(|p| p.0);
-    let (w, h) = (s.pics[0].3.width(), s.pics[0].3.height());
-    let cols = if w < 400 { 8 } else { 4 }.min(s.pics.len() as u32);
-    let rows = (s.pics.len() as u32).div_ceil(cols);
+    let [w, h] = s.pics[0].3.size();
+    let cols = if w < 400 { 8 } else { 4 }.min(s.pics.len());
+    let rows = s.pics.len().div_ceil(cols);
     let gap = 4;
-    let mut sheet = image::RgbImage::from_pixel(cols * (w + gap) + gap, rows * (h + gap) + gap, image::Rgb([60, 60, 60]));
-    for (k, p) in s.pics.iter().enumerate() {
-        let (cx, cy) = (gap + (k as u32 % cols) * (w + gap), gap + (k as u32 / cols) * (h + gap));
-        for (x, y, px) in p.3.enumerate_pixels() {
-            if x < w && y < h {
-                sheet.put_pixel(cx + x, cy + y, image::Rgb([px[0], px[1], px[2]]));
-            }
+    let (wide, high) = (cols * (w + gap) + gap, rows * (h + gap) + gap);
+    let mut sheet = [60, 60, 60, 255].repeat(wide * high);
+    for (k, p) in s.pics.iter().enumerate().filter(|(_, p)| p.3.size() == [w, h]) {
+        let (left, top) = (gap + (k % cols) * (w + gap), gap + (k / cols) * (h + gap));
+        for (y, line) in p.3.rgba().chunks_exact(w * 4).enumerate() {
+            let at = ((top + y) * wide + left) * 4;
+            sheet[at..at + line.len()].copy_from_slice(line);
         }
     }
     let base = shot.trim_end_matches(".png");
     let jpg = format!("{base}-strip.jpg");
-    let mut f = std::fs::File::create(&jpg).ok();
-    if let Some(f) = f.as_mut() {
-        let mut enc = image::codecs::jpeg::JpegEncoder::new_with_quality(f, 82);
-        let _ = enc.encode_image(&sheet);
-    }
+    let _ = std::fs::write(&jpg, Pixels::new(wide, high, &sheet).and_then(|p| p.jpeg(82)).unwrap_or_default());
     let t0 = s.pics[0].1;
     let txt: String = s.pics.iter().map(|p| format!("{}\tframe {}\t{:+.1} ms\n", p.0, p.2, (p.1 - t0) * 1000.0)).collect();
     let _ = std::fs::write(format!("{base}-strip.txt"), txt);

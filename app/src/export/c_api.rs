@@ -577,6 +577,7 @@ mod tests {
     use crate::drives::{CDrive, Drives, Mount, Mounts};
     use crate::demo::DemoLoop;
     use crate::preview::Playing;
+    use crate::c_picture::RawPicture;
     use crate::c_edit_file::{EditBeat, EditCensor, EditCue, EditFile, EditPalette, EditPart, EditReading, EditScore, EditSection};
     use crate::itunes::{Itunes, ItunesList, ItunesTrack};
     use crate::playlist_files::{PlaylistEntry, PlaylistFile};
@@ -657,6 +658,7 @@ mod tests {
             Itunes: track_count lists list_count xml memory;
             DemoLoop: tempo root minor breaks bars;
             Playing: frames rate at gain playing;
+            RawPicture: width height pixels;
             EditPart: count;
             EditSection: end value value_end;
             EditCue: start end library_id status color color_table loop_numerator loop_denominator comment;

@@ -98,6 +98,7 @@ What works moves to the second list.
 | Foot of the window while something runs | Analyse or export: the text, and "Stop Analyzing" or "Stop Exporting" | footer in C |
 | Input methods | Type accents, and Chinese or Japanese if installed, in a search field, on Wayland | fields in C |
 | Files from the file manager | Drop music files on the browser | SDL windows |
+| Artwork | Tracks with JPEG and with PNG artwork, in the list and in the Information window; Add Artwork; a drive in a player shows the pictures (with the test of the drive) | pictures in C |
 | USB stick in a player | CDJ-3000X: playlists, cues, waveforms, keys, history. Later | export in C |
 
 ## Works

@@ -58,9 +58,9 @@ pub fn logo(ui: &mut Ui, c: Color32, height: f32) {
 /// The app icon as RGBA pixels, for the window icon. `dark`: the variant for the
 /// system's dark appearance.
 pub fn app_icon(dark: bool) -> Option<crate::gui::IconData> {
-    let img = image::load_from_memory(if dark { ICON_DARK_PNG } else { ICON_PNG }).ok()?.to_rgba8();
-    let (width, height) = (img.width(), img.height());
-    Some(crate::gui::IconData { rgba: img.into_raw(), width, height })
+    let img = crate::c_picture::Pixels::read(if dark { ICON_DARK_PNG } else { ICON_PNG })?;
+    let [width, height] = img.size().map(|v| v as u32);
+    Some(crate::gui::IconData { rgba: img.rgba().to_vec(), width, height })
 }
 
 #[cfg(test)]

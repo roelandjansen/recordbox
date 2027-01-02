@@ -44,6 +44,7 @@ computer, and recovering a change that was cut short. `c_tags.rs` reads the tags
 | `src/sound_file.[ch]` | writing WAV, AIFF and FLAC files |
 | `src/preview.[ch]` | listening to a track from the list of tracks |
 | `src/demo.[ch]` | the demo loops |
+| `src/picture.[ch]` | pictures: reading JPEG and PNG files with `third_party/stb_image.h`, other sizes, writing |
 | `src/related.[ch]` | how well tracks go together, for Track Suggestion |
 | `src/found.[ch]` | finding music, and files that were moved, in folders |
 | `src/mounts.[ch]` | the USB drives and cards that are mounted, and taking them out |

@@ -49,11 +49,7 @@ pub fn artwork_texture(app: &mut App, path: &str) -> Option<crate::pictures::Pic
     if let Some(t) = app.textures.get(path) {
         return t.clone();
     }
-    let tex = image::open(path).ok().map(|img| {
-        let small = img.thumbnail(96, 96).to_rgba8();
-        let ci = crate::gui::ColorImage::from_rgba_unmultiplied([small.width() as usize, small.height() as usize], &small);
-        crate::pictures::Picture::new(&app.ctx, ci, true)
-    });
+    let tex = crate::c_picture::Pixels::read_file(path).and_then(|p| p.fit(96, 96)).map(|p| crate::pictures::Picture::new(&app.ctx, p.image(), true));
     app.textures.insert(path.to_string(), tex.clone());
     tex
 }
