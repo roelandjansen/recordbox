@@ -91,6 +91,9 @@ mod c_found;
 #[cfg(test)]
 mod old_found;
 mod c_order;
+mod c_related;
+#[cfg(test)]
+mod old_related;
 #[cfg(test)]
 mod old_order;
 mod c_xml;
