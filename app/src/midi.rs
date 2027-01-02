@@ -1,5 +1,5 @@
 //! MIDI controllers in PERFORMANCE mode: the functions recordbox can be told to do by a
-//! controller (the registry), the MIDI ports (ALSA through `midir`), the worker of each
+//! controller (the registry), the MIDI ports (c_midi_ports.rs), the worker of each
 //! port, LED feedback, and what a mapped message does to the decks, the mixer, the FX units,
 //! the sampler and the browser. After rekordbox 7.2.19 (`checks/re-7.2.19/controllers-midi.md`).
 //!
@@ -23,6 +23,7 @@ use crate::wake::Again as _;
 use crate::input::Seen as _;
 use crate::app::*;
 use crate::audio::PlayState;
+use crate::c_midi_ports;
 use crate::midi_csv::{Entry, Kind};
 use crate::midi_map::*;
 use crate::model::*;
@@ -1088,7 +1089,7 @@ pub enum UiEvent {
 // queueing and blinking. A monitor never opens a ALSA destination.
 type LedMonitor = Arc<dyn Fn([u8; 3]) + Send + Sync>;
 enum LedOutput {
-    Port(midir::MidiOutputConnection),
+    Port(crate::c_midi_ports::Output),
     Monitor(LedMonitor),
 }
 
@@ -1126,7 +1127,7 @@ pub struct Device {
     scan: Mutex<[Scan; 4]>,
     /// Last Load press per deck (the DDJ-400 family's double press = Instant Doubles).
     load_at: Mutex<[Option<Instant>; 4]>,
-    in_conn: Mutex<Option<midir::MidiInputConnection<()>>>,
+    in_conn: Mutex<Option<crate::c_midi_ports::Input>>,
     pub received: AtomicU64,
     pub sent: AtomicU64,
     /// the system's unique id of the input port (empty for devices made without a port): a
@@ -1301,20 +1302,19 @@ pub fn hot_cue_led(color: u8, slot: i32, is_loop: bool, set: u8) -> u8 {
 /// to name the function rekordbox would run.
 pub fn probe(port: &str, secs: f64) {
     let say = |s: String| eprintln!("midiprobe: {s}");
-    let Ok(mut input) = midir::MidiInput::new("recordbox-probe") else { return say("ALSA client could not be made".into()) };
-    input.ignore(midir::Ignore::None);
-    let names: Vec<String> = input.ports().iter().filter_map(|p| input.port_name(p).ok()).collect();
+    let Some(ports) = c_midi_ports::sources() else { return say("this system has no MIDI".into()) };
+    let names: Vec<&String> = ports.iter().map(|p| &p.name).collect();
     say(format!("input ports: {names:?}"));
-    if let Ok(o) = midir::MidiOutput::new("recordbox-probe-list") {
-        let outs: Vec<String> = o.ports().iter().filter_map(|p| o.port_name(p).ok()).collect();
+    if let Some(o) = c_midi_ports::targets() {
+        let outs: Vec<&String> = o.iter().map(|p| &p.name).collect();
         say(format!("output ports (listed only, none is opened): {outs:?}"));
     }
-    let Some(p) = input.ports().into_iter().find(|p| input.port_name(p).map(|n| n == port).unwrap_or(false)) else { return say(format!("{port}: no such input port")) };
+    let Some(p) = ports.iter().find(|p| p.name == port) else { return say(format!("{port}: no such input port")) };
     let log: Arc<Mutex<Vec<(u64, Vec<u8>)>>> = Arc::new(Mutex::new(vec![]));
     let l2 = log.clone();
     let t0 = Instant::now();
-    let conn = input.connect(&p, "recordbox-probe-in", move |_, m, _| l2.lock().push((t0.elapsed().as_millis() as u64, m.to_vec())), ());
-    let Ok(conn) = conn else { return say(format!("{port}: could not be opened")) };
+    let conn = c_midi_ports::Input::open("recordbox-probe-in", Some(p.place), move |_, m| l2.lock().push((t0.elapsed().as_millis() as u64, m.to_vec())));
+    let Some(conn) = conn else { return say(format!("{port}: could not be opened")) };
     say(format!("{port}: listening for {secs:.1} s (input only; nothing is sent to the device)"));
     std::thread::sleep(Duration::from_secs_f64(secs));
     drop(conn);
@@ -1365,13 +1365,14 @@ pub fn cli(args: &[String]) -> bool {
     // every second; what the destination receives is counted. For checking that another
     // process's port coming and going is seen.
     if let Some(i) = at("--midi-virtual") {
-        use midir::os::unix::{VirtualInput, VirtualOutput};
         let name = args.get(i + 1).cloned().unwrap_or_else(|| "recordbox stand-in".into());
         let secs: f64 = args.get(i + 2).and_then(|s| s.parse().ok()).unwrap_or(5.0);
         let got = Arc::new(AtomicU64::new(0));
         let g2 = got.clone();
-        let out = midir::MidiOutput::new("recordbox-virtual").ok().and_then(|o| o.create_virtual(&name).ok());
-        let inp = midir::MidiInput::new("recordbox-virtual").ok().and_then(|i| i.create_virtual(&name, move |_, _, _| { g2.fetch_add(1, Relaxed); }, ()).ok());
+        let out = c_midi_ports::Output::open(&name, None);
+        let inp = c_midi_ports::Input::open(&name, None, move |_, _| {
+            g2.fetch_add(1, Relaxed);
+        });
         let (Some(mut out), Some(_inp)) = (out, inp) else {
             eprintln!("midivirtual: {name}: could not be made");
             return true;
@@ -1667,31 +1668,25 @@ impl Hub {
 
     /// Look at the MIDI ports: connect controllers that appeared, drop those that left.
     pub fn scan(self: &Arc<Self>) {
-        let Ok(mut input) = midir::MidiInput::new("recordbox") else { return };
-        input.ignore(midir::Ignore::None);
+        let Some(found) = c_midi_ports::sources() else { return };
         let ignore = self.ignore.lock().clone();
         let only = self.only.lock().clone();
         let only_ids = self.only_ids.lock().clone();
-        // One list of (port, name, id), made in one pass: a port whose name cannot be read
-        // (ALSA can list a port that is half removed while a device goes) is left out
-        // without shifting the others.
-        let ports: Vec<(midir::MidiInputPort, String, String)> = input
-            .ports()
+        let ports: Vec<(c_midi_ports::Port, String)> = found
             .into_iter()
-            .filter_map(|p| {
-                let name = input.port_name(&p).ok()?;
+            .map(|p| {
                 let id = p.id();
-                Some((p, name, id))
+                (p, id)
             })
             // (With both lists set, a port in either is taken: the rehearsal's own ports by
             // id, a stand-in of another process by name.)
-            .filter(|(_, n, id)| match (&only_ids, &only) {
-                (Some(ids), Some(names)) => ids.contains(id) || names.contains(n),
+            .filter(|(p, id)| match (&only_ids, &only) {
+                (Some(ids), Some(names)) => ids.contains(id) || names.contains(&p.name),
                 (Some(ids), None) => ids.contains(id),
                 // (A test run's stand-in ports, named "rbxtest-...", are that run's alone: a
                 // copy of the app that did not ask for them leaves them closed.)
                 (None, Some(_)) => true,
-                (None, None) => !n.starts_with("rbxtest-"),
+                (None, None) => !p.name.starts_with("rbxtest-"),
             })
             .collect();
         // Gone: their threads end and their ports close. A device is its port (the unique
@@ -1702,7 +1697,9 @@ impl Hub {
         {
             let mut devs = self.devices.lock();
             devs.retain(|d| {
-                let there = if d.port_id.is_empty() { ports.iter().any(|p| p.1 == d.name) } else { ports.iter().any(|p| p.2 == d.port_id) };
+                // (Another can have its number already when it was pulled out and put back at once.)
+                let lost = d.in_conn.lock().as_ref().is_some_and(|c| c.lost());
+                let there = !lost && if d.port_id.is_empty() { ports.iter().any(|p| p.0.name == d.name) } else { ports.iter().any(|p| p.1 == d.port_id) };
                 if !there {
                     d.alive.store(false, Relaxed);
                     d.in_conn.lock().take();
@@ -1722,8 +1719,12 @@ impl Hub {
             let _ = self.tx.send(UiEvent::Gone { device: name });
         }
         let alias = self.alias.lock().clone();
-        for (port, port_name, _) in ports.iter() {
-            let name = alias.get(port_name).cloned().unwrap_or_else(|| port_name.clone());
+        for (port, id) in ports.iter() {
+            let name = alias.get(&port.name).unwrap_or(&port.name).clone();
+            // (The second of two of the same kind is the first one when that is gone. It keeps its name.)
+            if self.devices.lock().iter().any(|d| d.port_id == *id) {
+                continue;
+            }
             // rekordbox passes over its own port, "<error>" and "Arduino Leonardo".
             if only_ids.is_none() && only.as_ref().is_some_and(|o| !o.contains(&name)) {
                 continue;
@@ -1731,7 +1732,7 @@ impl Hub {
             if ignore.contains(&name) || name == "<error>" || name == "Arduino Leonardo" || name.is_empty() || self.device(&name).is_some() {
                 continue;
             }
-            if self.connect(&name, port, port_name).is_some() {
+            if self.connect(&name, port).is_some() {
                 changed = true;
             }
         }
@@ -1746,9 +1747,30 @@ impl Hub {
         self.test_monitors.lock().insert(port.to_owned(), Arc::new(observe));
     }
 
-    fn connect(self: &Arc<Self>, name: &str, port: &midir::MidiInputPort, port_name: &str) -> Option<Arc<Device>> {
+    /// The app named ports with numbers that change before. The newest mapping with rows that the user made under such a
+    /// name goes on under the name of the device; the old file stays.
+    fn adopt_old_map(&self, to: &std::path::Path, name: &str, old_name: &str) {
+        let Some((old, _)) = old_name.rsplit_once(' ').filter(|_| !to.exists()) else { return };
+        let made = |f: &std::path::Path| -> Option<(std::time::SystemTime, crate::midi_csv::CsvFile)> {
+            let (front, numbers) = f.file_name()?.to_str()?.strip_suffix(".midi.csv")?.rsplit_once(' ')?;
+            if front != old || !numbers.chars().all(|c| c.is_ascii_digit() || c == ':') {
+                return None;
+            }
+            let file = crate::midi_csv::CsvFile::parse(&std::fs::read(f).ok()?).ok().filter(|c| c.rows().next().is_some())?;
+            Some((f.metadata().ok()?.modified().ok()?, file))
+        };
+        let files = std::fs::read_dir(&self.user_dir).into_iter().flatten().flatten();
+        let Some((_, mut file)) = files.filter_map(|e| made(&e.path())).max_by_key(|m| m.0) else { return };
+        if let Some(l) = file.lines.iter_mut().find(|l| l.raw.len() >= 5 && l.raw.is_char_boundary(5) && l.raw[..5].eq_ignore_ascii_case("@file")) {
+            l.raw = format!("@file,1,{name}");
+        }
+        let _ = std::fs::write(to, file.to_bytes());
+    }
+
+    fn connect(self: &Arc<Self>, name: &str, port: &c_midi_ports::Port) -> Option<Arc<Device>> {
         // The user's file is made with its header the first time a device is seen.
         let uf = self.user_file(name);
+        self.adopt_old_map(&uf, name, &port.old_name);
         if !uf.exists() {
             let _ = std::fs::create_dir_all(&self.user_dir);
             let _ = std::fs::write(&uf, crate::midi_csv::empty_user_file(name));
@@ -1760,14 +1782,13 @@ impl Hub {
         let only_ids = self.only_ids.lock().clone();
         let only = self.only.lock().clone();
         let conn = if no_out {
-            self.test_monitors.lock().get(port_name).cloned().map(LedOutput::Monitor)
+            self.test_monitors.lock().get(&port.name).cloned().map(LedOutput::Monitor)
         } else {
-            midir::MidiOutput::new("recordbox").ok().and_then(|out| {
-                let p = out.ports().into_iter().find(|p| {
-                    out.port_name(p).is_ok_and(|n| n == port_name)
-                        && only_ids.as_ref().is_none_or(|o| o.contains(&p.id()) || only.as_ref().is_some_and(|n| n.iter().any(|x| x == port_name)))
-                })?;
-                out.connect(&p, "recordbox-out").ok().map(LedOutput::Port)
+            // (That of the controller itself before another with its name.)
+            c_midi_ports::targets().and_then(|ports| {
+                let usable = |p: &&c_midi_ports::Port| p.name == port.name && only_ids.as_ref().is_none_or(|o| o.contains(&p.id()) || only.as_ref().is_some_and(|n| n.contains(&port.name)));
+                let p = ports.iter().find(|p| p.place == port.place).filter(usable).or_else(|| ports.iter().find(usable))?;
+                c_midi_ports::Output::open("recordbox-out", Some(p.place)).map(LedOutput::Port)
             })
         };
         let cpr = jog_counts(name);
@@ -1806,11 +1827,9 @@ impl Hub {
         }
         // The callback only queues; the worker does the rest.
         let (tx, rx) = crossbeam_channel::unbounded::<(u64, Vec<u8>)>();
-        let mut input = midir::MidiInput::new("recordbox").ok()?;
-        input.ignore(midir::Ignore::None);
-        let conn = input.connect(port, "recordbox-in", move |t, msg, _| {
+        let conn = c_midi_ports::Input::open("recordbox-in", Some(port.place), move |t, msg| {
             let _ = tx.send((t, msg.to_vec()));
-        }, ()).ok()?;
+        })?;
         *dev.in_conn.lock() = Some(conn);
         let (h, d) = (self.clone(), dev.clone());
         let _ = std::thread::Builder::new().name(format!("midi-in {name}")).spawn(move || h.run_input(d, rx));
@@ -2538,8 +2557,6 @@ pub fn jog_scratch(hub: &Hub, n: usize, out: JogOut) {
 pub struct MidiState {
     pub hub: Option<Arc<Hub>>,
     rx: Option<crossbeam_channel::Receiver<UiEvent>>,
-    /// The ALSA client made on the main thread, kept so that port changes are noticed.
-    _keeper: Option<midir::MidiInput>,
     pub win: crate::ui_midi::Win,
     /// Device names, as the MIDI setting window lists them.
     pub devices: Vec<String>,
@@ -2569,7 +2586,7 @@ pub struct MidiState {
 
 impl Default for MidiState {
     fn default() -> MidiState {
-        MidiState { hub: None, rx: None, _keeper: None, win: Default::default(), devices: vec![], jump_page: [5; 4], pending_double: None, stub_log: vec![], last_tempo: [0.0; 4], last_iso: [false; 4], last_follow: [false; 4], started: false, handled: 0, tap_held: [None; 2], search_held: [false; 4], more: Default::default(), editor_slot: [0; 4] }
+        MidiState { hub: None, rx: None, win: Default::default(), devices: vec![], jump_page: [5; 4], pending_double: None, stub_log: vec![], last_tempo: [0.0; 4], last_iso: [false; 4], last_follow: [false; 4], started: false, handled: 0, tap_held: [None; 2], search_held: [false; 4], more: Default::default(), editor_slot: [0; 4] }
     }
 }
 
@@ -2599,9 +2616,6 @@ fn start(app: &mut App) {
     if crate::midi_rig::on() {
         crate::midi_rig::bind(&hub);
     }
-    // The first client is made here, on the main thread, whose run loop delivers ALSA's
-    // notices of devices coming and going.
-    app.midi._keeper = midir::MidiInput::new("recordbox").ok();
     let h = hub.clone();
     let _ = std::thread::Builder::new().name("midi-ports".into()).spawn(move || loop {
         h.scan();
@@ -2671,34 +2685,9 @@ fn snapshot(app: &App) -> Snapshot {
 
 /// Once per frame, before the decks are handed to the audio thread: what the controllers
 /// sent, and the lights.
-/// The first connection to the system's MIDI server takes about half a second. It is made
-/// on a helper thread first, so the main thread's own client (needed there for port-change
-/// notices) is created quickly once the server is up, without holding up the first frames.
-fn midi_server_ready() -> bool {
-    use std::sync::atomic::AtomicU8;
-    static STATE: AtomicU8 = AtomicU8::new(0);
-    match STATE.load(Relaxed) {
-        0 => {
-            STATE.store(1, Relaxed);
-            let spawned = std::thread::Builder::new().name("midi-warmup".into()).spawn(|| {
-                let _ = midir::MidiInput::new("recordbox warm-up").map(|c| c.port_count());
-                STATE.store(2, Relaxed);
-            });
-            if spawned.is_err() {
-                STATE.store(2, Relaxed);
-            }
-            false
-        }
-        1 => false,
-        _ => true,
-    }
-}
 
 pub fn poll(app: &mut App) {
     if !app.midi.started {
-        if !midi_server_ready() {
-            return;
-        }
         start(app);
     }
     let Some(hub) = app.midi.hub.clone() else { return };
@@ -4264,7 +4253,6 @@ fn leds(app: &mut App, hub: &Arc<Hub>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use midir::os::unix::{VirtualInput, VirtualOutput};
 
     /// Opt-in (reads this computer's rekordbox folder, read only): the mappings the user made
     /// in rekordbox for the named ports, and which of their rows recordbox can act on.
@@ -5098,13 +5086,13 @@ mod tests {
         std::fs::write(dir.join(format!("{name}.midi.csv")), csv).unwrap();
 
         // The virtual controller: its source (what it sends) and its destination (its LEDs).
-        let Some(mut ctl_out) = midir::MidiOutput::new("test-controller").ok().and_then(|o| o.create_virtual(&name).ok()) else {
+        let Some(mut ctl_out) = c_midi_ports::Output::open(&name, None) else {
             eprintln!("a_virtual_controller...: skipped, ALSA virtual ports are not available here");
             return;
         };
         let leds: Arc<Mutex<Vec<Vec<u8>>>> = Arc::new(Mutex::new(vec![]));
         let l2 = leds.clone();
-        let _ctl_in = midir::MidiInput::new("test-controller").unwrap().create_virtual(&name, move |_, m, _| l2.lock().push(m.to_vec()), ()).unwrap();
+        let _ctl_in = c_midi_ports::Input::open(&name, None, move |_, m| l2.lock().push(m.to_vec())).unwrap();
 
         let decks: [Arc<Mutex<PlayState>>; 4] = std::array::from_fn(|_| Arc::new(Mutex::new(PlayState::default())));
         for d in &decks[..2] {
@@ -5156,9 +5144,9 @@ mod tests {
             d.peak = [0.0, 0.0];
         }
         // PLAY on deck 1: the engine plays, and the PLAY LED goes on (it was not lit).
-        ctl_out.send(&[0x90, 0x0B, 0x7F]).unwrap();
+        assert!(ctl_out.send(&[0x90, 0x0B, 0x7F]));
         wait("deck 1 playing", || decks[0].lock().playing);
-        ctl_out.send(&[0x90, 0x0B, 0x00]).unwrap();
+        assert!(ctl_out.send(&[0x90, 0x0B, 0x00]));
         wait("the PLAY LED", || leds.lock().iter().any(|m| m == &[0x90, 0x0B, 0x7F]));
         // The interface is told, and that the engine side is done.
         let ev = rx.recv_timeout(Duration::from_secs(2)).unwrap();
@@ -5169,7 +5157,7 @@ mod tests {
             _ => panic!("not a control event"),
         }
         // CUE while playing: back to the cue point, stopped; its LED lights (on the cue point).
-        ctl_out.send(&[0x90, 0x0C, 0x7F]).unwrap();
+        assert!(ctl_out.send(&[0x90, 0x0C, 0x7F]));
         wait("deck 1 back on its cue point", || {
             let s = decks[0].lock();
             !s.playing && (s.pos - 44100.0).abs() < 1.0
@@ -5181,55 +5169,55 @@ mod tests {
             let l = leds.lock();
             l.iter().any(|m| m == &[0x90, 0x0B, 0x00]) && l.iter().any(|m| m == &[0x90, 0x0B, 0x7F])
         });
-        ctl_out.send(&[0x90, 0x0C, 0x00]).unwrap();
+        assert!(ctl_out.send(&[0x90, 0x0C, 0x00]));
         // Hot cue A held on the stopped deck with Gate Cue on (Preferences > Controller > Deck
         // > HOT CUE): plays from 12 s; released: back there, stopped.
         crate::prefs_bridge::GATE_CUE.store(true, std::sync::atomic::Ordering::Relaxed);
-        ctl_out.send(&[0x97, 0x00, 0x7F]).unwrap();
+        assert!(ctl_out.send(&[0x97, 0x00, 0x7F]));
         wait("hot cue A playing", || {
             let s = decks[0].lock();
             s.playing && s.pos >= 12.0 * 44100.0
         });
         assert!(hub.pad_held(0));
-        ctl_out.send(&[0x97, 0x00, 0x00]).unwrap();
+        assert!(ctl_out.send(&[0x97, 0x00, 0x00]));
         wait("hot cue A released", || {
             let s = decks[0].lock();
             !s.playing && (s.pos - 12.0 * 44100.0).abs() < 1.0
         });
         assert!(!hub.pad_held(0));
         // Deck 2's channel fader, 14-bit: half way.
-        ctl_out.send(&[0xB1, 0x13, 0x40]).unwrap();
-        ctl_out.send(&[0xB1, 0x33, 0x00]).unwrap();
+        assert!(ctl_out.send(&[0xB1, 0x13, 0x40]));
+        assert!(ctl_out.send(&[0xB1, 0x33, 0x00]));
         let half = crate::mixer::channel_fader_gain(0.5, 1);
         wait("deck 2's fader", || (decks[1].lock().ch_fader - half).abs() < 1e-6);
         // The crossfader hard to B: deck 1 (side A) is silent, deck 2 at full level.
-        ctl_out.send(&[0xB6, 0x1F, 0x7F]).unwrap();
+        assert!(ctl_out.send(&[0xB6, 0x1F, 0x7F]));
         wait("the crossfader", || decks[0].lock().fader.abs() < 1e-6 && (decks[1].lock().fader - 1.0).abs() < 1e-6);
         // EQ LOW of deck 1 fully down.
-        ctl_out.send(&[0xB0, 0x0F, 0x00]).unwrap();
+        assert!(ctl_out.send(&[0xB0, 0x0F, 0x00]));
         wait("EQ LOW", || decks[0].lock().eq_pos[0] == 0.0);
         // The tempo slider: armed and 6 % off the deck's tempo, it waits; once brought to
         // the deck's tempo it has the deck.
-        ctl_out.send(&[0xB0, 0x00, 0x66]).unwrap();
-        ctl_out.send(&[0xB0, 0x20, 0x00]).unwrap();
+        assert!(ctl_out.send(&[0xB0, 0x00, 0x66]));
+        assert!(ctl_out.send(&[0xB0, 0x20, 0x00]));
         wait("the takeover to notice", || hub.takeover_state(0).state == 3);
         assert_eq!(decks[0].lock().tempo, 1.0);
-        ctl_out.send(&[0xB0, 0x00, 0x40]).unwrap();
-        ctl_out.send(&[0xB0, 0x20, 0x00]).unwrap();
+        assert!(ctl_out.send(&[0xB0, 0x00, 0x40]));
+        assert!(ctl_out.send(&[0xB0, 0x20, 0x00]));
         wait("the takeover to match", || hub.takeover_state(0).state == 5);
-        ctl_out.send(&[0xB0, 0x00, 0x60]).unwrap();
-        ctl_out.send(&[0xB0, 0x20, 0x00]).unwrap();
+        assert!(ctl_out.send(&[0xB0, 0x00, 0x60]));
+        assert!(ctl_out.send(&[0xB0, 0x20, 0x00]));
         wait("the tempo", || (decks[0].lock().tempo - (1.0 + 0.10 * 4096.0 / 8191.0)).abs() < 1e-6);
         // The outer jog ring: a bend while it turns, gone 60 ms after it stops.
         for _ in 0..8 {
-            ctl_out.send(&[0xB0, 0x23, 0x50]).unwrap();
+            assert!(ctl_out.send(&[0xB0, 0x23, 0x50]));
             std::thread::sleep(Duration::from_millis(8));
         }
         wait("the bend", || hub.take_turn_bend(0) > 0.0);
         wait("the bend to end", || decks[0].lock().bend == 0.0);
         // A row without Fast (SYNC) is left to the interface.
         while rx.try_recv().is_ok() {}
-        ctl_out.send(&[0x90, 0x58, 0x7F]).unwrap();
+        assert!(ctl_out.send(&[0x90, 0x58, 0x7F]));
         loop {
             match rx.recv_timeout(Duration::from_secs(2)).unwrap() {
                 UiEvent::Control { tag, fast_done, .. } if registry().get(tag).map(|f| f.name == "Sync").unwrap_or(false) => {
@@ -5254,7 +5242,7 @@ mod tests {
         // LEARN: the worker shows the message to the window and still acts on it.
         dev.learning.store(true, Relaxed);
         while rx.try_recv().is_ok() {}
-        ctl_out.send(&[0x90, 0x0B, 0x7F]).unwrap();
+        assert!(ctl_out.send(&[0x90, 0x0B, 0x7F]));
         let mut learned = false;
         for _ in 0..4 {
             if let Ok(UiEvent::Learn { msg, .. }) = rx.recv_timeout(Duration::from_secs(2)) {

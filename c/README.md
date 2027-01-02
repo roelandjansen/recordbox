@@ -43,6 +43,7 @@ computer, and recovering a change that was cut short. `c_tags.rs` reads the tags
 | `src/order.[ch]` | searching lists and putting them in order |
 | `src/sound_file.[ch]` | writing WAV, AIFF and FLAC files |
 | `src/sound_out.[ch]` | playing sound, through ALSA; needs its library |
+| `src/midi_ports.[ch]` | the MIDI ports of controllers and other programs, through ALSA; needs its library. `tests/fake_seq.[ch]` stands in for the system in tests |
 | `src/preview.[ch]` | listening to a track from the list of tracks |
 | `src/demo.[ch]` | the demo loops |
 | `src/picture.[ch]` | pictures: reading JPEG and PNG files with `third_party/stb_image.h`, other sizes, writing |

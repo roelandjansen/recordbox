@@ -557,6 +557,7 @@ mod tests {
     use crate::drives::{CDrive, Drives, Mount, Mounts};
     use crate::demo::DemoLoop;
     use crate::preview::Playing;
+    use crate::c_midi_ports::{MidiList, MidiPlace, MidiPort};
     use crate::c_sound_out::{SoundOutForm, SoundOutOffer};
     use crate::c_picture::RawPicture;
     use crate::export::files::Hash;
@@ -641,6 +642,9 @@ mod tests {
             Playing: frames rate at gain playing;
             SoundOutOffer: rate rates rate_count channels buffer_least buffer_most;
             SoundOutForm: rate channels buffer bits;
+            MidiPlace: client port;
+            MidiPort: place name old_name;
+            MidiList: list count texts;
             RawPicture: width height pixels;
             Hash: state len rest;
             EditPart: count;

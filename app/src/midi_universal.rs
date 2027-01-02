@@ -10,7 +10,6 @@ mod tests {
     use crate::midi::*;
     use crate::midi_csv::{CsvFile, Kind};
     use crate::midi_map::*;
-    use midir::os::unix::{VirtualInput, VirtualOutput};
     use parking_lot::Mutex;
     use std::sync::Arc;
     use std::time::{Duration, Instant};
@@ -278,9 +277,9 @@ mod tests {
         let (a, b) = ("rbxtest-midi4 two A", "rbxtest-midi4 two B");
         std::fs::write(tmp.join(format!("{a}.midi.csv")), format!("@file,1,{a}\r\nPlayPause,PlayPause,Button,,900B,,,,,,,,,Fast;,\r\n")).unwrap();
         std::fs::write(tmp.join(format!("{b}.midi.csv")), format!("@file,1,{b}\r\nPlayPause,PlayPause,Button,,,900B,,,,,,,,Fast;,\r\n")).unwrap();
-        let mk = |n: &str| -> Option<(midir::MidiOutputConnection, midir::MidiInputConnection<()>)> {
-            let o = midir::MidiOutput::new("rbxtest").ok()?.create_virtual(n).ok()?;
-            let i = midir::MidiInput::new("rbxtest").ok()?.create_virtual(n, |_, _, _| {}, ()).ok()?;
+        let mk = |n: &str| -> Option<(crate::c_midi_ports::Output, crate::c_midi_ports::Input)> {
+            let o = crate::c_midi_ports::Output::open(n, None)?;
+            let i = crate::c_midi_ports::Input::open(n, None, |_, _| {})?;
             Some((o, i))
         };
         let (Some(mut pa), Some(mut pb)) = (mk(a), mk(b)) else {
@@ -300,7 +299,7 @@ mod tests {
         }
         assert_eq!(hub.devices.lock().len(), 2, "both opened");
         // The same message from each: A plays deck 1, B plays deck 2.
-        pa.0.send(&[0x90, 0x0B, 0x7F]).unwrap();
+        assert!(pa.0.send(&[0x90, 0x0B, 0x7F]));
         let wait = |f: &dyn Fn() -> bool| {
             let t = Instant::now();
             while !f() && t.elapsed() < Duration::from_secs(2) {
@@ -309,7 +308,7 @@ mod tests {
             f()
         };
         assert!(wait(&|| decks[0].lock().playing) && !decks[1].lock().playing, "A plays deck 1 only");
-        pb.0.send(&[0x90, 0x0B, 0x7F]).unwrap();
+        assert!(pb.0.send(&[0x90, 0x0B, 0x7F]));
         assert!(wait(&|| decks[1].lock().playing), "B plays deck 2");
         for d in hub.devices.lock().iter() {
             d.alive.store(false, std::sync::atomic::Ordering::Relaxed);

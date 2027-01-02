@@ -18,12 +18,12 @@
 //!
 //! Nothing here runs unless the switch is given.
 
+use crate::c_midi_ports;
 use crate::wake::Again as _;
 use crate::output::Output as _;
 use crate::app::*;
 use crate::midi_csv::Kind;
 use crate::model::*;
-use midir::os::unix::{VirtualInput, VirtualOutput};
 use parking_lot::Mutex;
 use std::fmt::Write as _;
 use std::sync::atomic::Ordering::Relaxed;
@@ -54,8 +54,8 @@ pub fn on() -> bool {
 /// One port of the rig: a source recordbox reads and a destination it writes its lights to.
 pub struct VPort {
     pub name: String,
-    src: Arc<Mutex<Option<midir::MidiOutputConnection>>>,
-    dst: Option<midir::MidiInputConnection<()>>,
+    src: Arc<Mutex<Option<crate::c_midi_ports::Output>>>,
+    dst: Option<crate::c_midi_ports::Input>,
     pub src_id: String,
     pub dst_id: String,
 }
@@ -64,27 +64,21 @@ pub struct VPort {
 type Got = Arc<Mutex<Vec<(usize, f64, [u8; 3])>>>;
 
 fn source_ids(name: &str) -> Vec<String> {
-    let Ok(i) = midir::MidiInput::new("recordbox-rig-list") else { return vec![] };
-    i.ports().iter().filter(|p| i.port_name(p).map(|n| n == name).unwrap_or(false)).map(|p| p.id()).collect()
+    c_midi_ports::sources().unwrap_or_default().iter().filter(|p| p.name == name).map(|p| p.id()).collect()
 }
 
 fn dest_ids(name: &str) -> Vec<String> {
-    let Ok(o) = midir::MidiOutput::new("recordbox-rig-list") else { return vec![] };
-    o.ports().iter().filter(|p| o.port_name(p).map(|n| n == name).unwrap_or(false)).map(|p| p.id()).collect()
+    c_midi_ports::targets().unwrap_or_default().iter().filter(|p| p.name == name).map(|p| p.id()).collect()
 }
 
 fn make_port(idx: usize, name: &str, got: Got, t0: Instant) -> Option<VPort> {
     let (bs, bd) = (source_ids(name), dest_ids(name));
-    let src = midir::MidiOutput::new("recordbox-rig").ok()?.create_virtual(name).ok()?;
-    let dst = midir::MidiInput::new("recordbox-rig").ok()?.create_virtual(
-        name,
-        move |_, m, _| {
-            if m.len() == 3 {
-                got.lock().push((idx, t0.elapsed().as_secs_f64() * 1000.0, [m[0], m[1], m[2]]));
-            }
-        },
-        (),
-    ).ok()?;
+    let src = c_midi_ports::Output::open(name, None)?;
+    let dst = c_midi_ports::Input::open(name, None, move |_, m| {
+        if m.len() == 3 {
+            got.lock().push((idx, t0.elapsed().as_secs_f64() * 1000.0, [m[0], m[1], m[2]]));
+        }
+    })?;
     let mut src_id = None;
     let mut dst_id = None;
     for _ in 0..50 {

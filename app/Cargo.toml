@@ -14,8 +14,6 @@ rusqlite = { version = "0.40", features = ["bundled-sqlcipher"] }
 # For its sqlite3.h, which the C library needs (see build.rs).
 libsqlite3-sys = "0.38"
 symphonia = { version = "0.5.5", features = ["all"] }
-# MIDI controllers (ALSA).
-midir = "0.10"
 rustfft = "6.4"
 serde = { version = "1", features = ["derive"] }
 # Preserve the exact anchor fingerprint of a shifted grid on reload.

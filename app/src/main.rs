@@ -101,6 +101,7 @@ mod c_order;
 mod c_related;
 mod c_picture;
 mod c_sound_file;
+mod c_midi_ports;
 mod c_sound_out;
 #[cfg(test)]
 mod old_sound_file;
@@ -195,6 +196,8 @@ mod midi_map;
 mod midi_cover;
 mod midi_acts;
 mod midi_log;
+#[cfg(test)]
+mod midi_ports_test;
 mod midi_rig;
 mod midi_universal;
 mod mix_selftest;

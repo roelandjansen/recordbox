@@ -901,8 +901,8 @@ pub fn prefs_rows(app: &mut App, ui: &mut Ui) {
 /// A controller made inside the app for the scripted check and the screenshots: a ALSA
 /// source that sends what the script asks and a destination that collects its LEDs.
 struct TestCtl {
-    out: midir::MidiOutputConnection,
-    _inp: midir::MidiInputConnection<()>,
+    out: crate::c_midi_ports::Output,
+    _inp: crate::c_midi_ports::Input,
     leds: std::sync::Arc<parking_lot::Mutex<Vec<[u8; 3]>>>,
 }
 
@@ -911,20 +911,17 @@ pub const TEST_NAME: &str = "rbxtest-midi4 controller";
 static TEST: parking_lot::Mutex<Option<TestCtl>> = parking_lot::Mutex::new(None);
 
 fn test_ctl_start() -> bool {
-    use midir::os::unix::{VirtualInput, VirtualOutput};
     let mut g = TEST.lock();
     if g.is_some() {
         return true;
     }
-    let Some(out) = midir::MidiOutput::new("recordbox-test").ok().and_then(|o| o.create_virtual(TEST_NAME).ok()) else { return false };
+    let Some(out) = crate::c_midi_ports::Output::open(TEST_NAME, None) else { return false };
     let leds = std::sync::Arc::new(parking_lot::Mutex::new(vec![]));
     let l2 = leds.clone();
-    let Some(inp) = midir::MidiInput::new("recordbox-test").ok().and_then(|i| {
-        i.create_virtual(TEST_NAME, move |_, m, _| {
-            if m.len() == 3 {
-                l2.lock().push([m[0], m[1], m[2]]);
-            }
-        }, ()).ok()
+    let Some(inp) = crate::c_midi_ports::Input::open(TEST_NAME, None, move |_, m| {
+        if m.len() == 3 {
+            l2.lock().push([m[0], m[1], m[2]]);
+        }
     }) else { return false };
     *g = Some(TestCtl { out, _inp: inp, leds });
     true
