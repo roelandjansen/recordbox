@@ -1325,7 +1325,7 @@ impl App {
         if self.gc.set.presets.len() >= MAX_USER_PRESETS {
             return None;
         }
-        let mut id = chrono::Local::now().timestamp_millis();
+        let mut id = crate::c_dates::now();
         while self.gc.set.presets.iter().any(|p| p.id == id) {
             id += 1;
         }

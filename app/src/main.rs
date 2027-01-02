@@ -22,6 +22,7 @@ mod c_button;
 mod c_controls;
 mod c_draw;
 mod c_cues;
+mod c_dates;
 mod c_deck_row;
 mod c_deck_side;
 mod c_deck_title;

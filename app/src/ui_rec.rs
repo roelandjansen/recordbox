@@ -311,7 +311,7 @@ impl App {
             self.toast_err(MSG_NO_FOLDER);
             return false;
         }
-        let wav = rec::next_rec_path(&dir, &chrono::Local::now().format("%Y-%m-%d").to_string());
+        let wav = rec::next_rec_path(&dir, &crate::c_dates::today());
         let p = &self.prefs.rec;
         let settings = rec::RecSettings { silence_db: p.silence_db as f64, silence_ms: p.silence_secs.clamp(1, 10) as f64 * 1000.0, auto_split: self.rec_auto_split(), auto_stop: p.stop_on_silence };
         let e = rec::engine();
@@ -598,7 +598,7 @@ impl App {
         let mut start = 0.0;
         for (i, (f, ms)) in post.files.iter().enumerate() {
             let tag = post.tags.get(i).cloned().unwrap_or_default();
-            let date = std::fs::metadata(f).and_then(|m| m.created()).ok().map(|t| chrono::DateTime::<chrono::Local>::from(t).format("%Y-%m-%d %I:%M %p").to_string()).unwrap_or_default();
+            let date = std::fs::metadata(f).and_then(|m| m.created()).ok().map(|t| crate::c_dates::local(c"%Y-%m-%d %I:%M %p", crate::c_dates::of(t))).unwrap_or_default();
             let head = CueHead { date, recorded_by: "recordbox".into(), title: tag.title, performer: tag.artist, file: f.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default(), ..Default::default() };
             let _ = rec::write_cue(f, &rec::cue_text(&head, &post.tracks, start as i64, *ms as i64));
             start += ms;
@@ -1015,8 +1015,7 @@ fn row_track(f: &Path, size: u64, secs: f64) -> crate::model::Track {
     t.bitrate = 1411;
     t.track_no = tag.track_no as i32;
     if let Ok(m) = std::fs::metadata(f).and_then(|m| m.modified()) {
-        let d: chrono::DateTime<chrono::Local> = m.into();
-        t.date_created = d.format("%Y-%m-%d").to_string();
+        t.date_created = crate::c_dates::day_of(crate::c_dates::of(m));
     }
     t
 }

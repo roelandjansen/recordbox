@@ -854,8 +854,9 @@ impl App {
         if self.track(track).is_none() {
             return;
         }
-        let date = chrono::Local::now().format("%Y-%m-%d").to_string();
-        let now = chrono::Local::now().timestamp();
+        let time = crate::c_dates::now();
+        let date = crate::c_dates::day_of(time);
+        let now = time.div_euclid(1000);
         if let Ok(h) = self.db.history_for_date(&date) {
             let _ = self.db.history_add(h, track, now);
             if self.view == View::History(h) {
