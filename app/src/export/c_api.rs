@@ -575,6 +575,7 @@ mod tests {
     use crate::c_related::{CRelated, RelatedNames, RelatedScores, RelatedTrack};
     use crate::c_sound_file::Sound;
     use crate::drives::{CDrive, Drives, Mount, Mounts};
+    use crate::c_edit_file::{EditBeat, EditCensor, EditCue, EditFile, EditPalette, EditPart, EditReading, EditScore, EditSection};
     use crate::itunes::{Itunes, ItunesList, ItunesTrack};
     use crate::playlist_files::{PlaylistEntry, PlaylistFile};
     use crate::c_xml::{CCollection, CollectionItem, CollectionMark, Xml, XmlAttribute};
@@ -652,6 +653,15 @@ mod tests {
             ItunesTrack: title artist album genre composer grouping comments bpm ms year rating;
             ItunesList: folder parent tracks count;
             Itunes: track_count lists list_count xml memory;
+            EditPart: count;
+            EditSection: end value value_end;
+            EditCue: start end library_id status color color_table loop_numerator loop_denominator comment;
+            EditCensor: end id effect on parameters;
+            EditScore: beats position volume tempo hot_cues memory_cues censors;
+            EditPalette: name score;
+            EditBeat: ms;
+            EditFile: quantize track uuid title artist album path length_ms tempo bar_offset first_bar beats beat_count score palettes palette_count sections cues censors parameters;
+            EditReading: xml memory;
             PlaylistEntry: title artist album genre key date_added bpm duration rating;
             PlaylistFile: count memory text paths;
             RuleTrack: path artist album album_artist genre label remixer original_artist composer comments mix_name grouping file_type date_added release_date bpm duration year key bitrate sample_rate play_count rating color tags tag_count;

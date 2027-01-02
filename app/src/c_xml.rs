@@ -89,12 +89,12 @@ extern "C" {
 }
 
 /// SAFETY: `count` of them have to be there as long as the list is used.
-unsafe fn list<'a, T>(first: *const T, count: usize) -> &'a [T] {
+pub(crate) unsafe fn list<'a, T>(first: *const T, count: usize) -> &'a [T] {
     if count == 0 { &[] } else { std::slice::from_raw_parts(first, count) }
 }
 
 /// The text that `write` adds to a buffer.
-fn written(write: impl FnOnce(*mut Buf)) -> String {
+pub(crate) fn written(write: impl FnOnce(*mut Buf)) -> String {
     // SAFETY: a buffer of zeros is an empty one; its bytes are copied before it is freed.
     unsafe {
         let mut b: Buf = zeroed();

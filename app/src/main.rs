@@ -86,6 +86,9 @@ mod c_prefs;
 mod c_track_info;
 mod c_filter;
 mod c_edit;
+mod c_edit_file;
+#[cfg(test)]
+mod old_edit_file;
 mod c_wave_view;
 mod c_rule;
 mod c_found;
