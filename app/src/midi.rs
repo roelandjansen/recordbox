@@ -2685,7 +2685,6 @@ fn snapshot(app: &App) -> Snapshot {
 
 /// Once per frame, before the decks are handed to the audio thread: what the controllers
 /// sent, and the lights.
-
 pub fn poll(app: &mut App) {
     if !app.midi.started {
         start(app);

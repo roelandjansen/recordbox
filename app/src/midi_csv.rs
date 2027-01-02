@@ -269,7 +269,6 @@ impl Row {
         Row { cells, name: name.to_string(), function: function.to_string(), kind, input, output, opts, comment: comment.to_string() }
     }
 
-    #[cfg(test)]
     pub fn line(&self) -> String {
         self.cells.join(",")
     }
@@ -340,7 +339,6 @@ impl CsvFile {
     }
 
     /// The file as it was read (changed rows as they are now).
-    #[cfg(test)]
     pub fn to_bytes(&self) -> Vec<u8> {
         let mut out = if self.bom { vec![0xEF, 0xBB, 0xBF] } else { vec![] };
         for l in &self.lines {
