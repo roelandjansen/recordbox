@@ -16,6 +16,7 @@
 #include "key.h"
 #include "notes.h"
 #include "pack.h"
+#include "found.h"
 #include "itunes.h"
 #include "mounts.h"
 #include "order.h"
@@ -87,6 +88,8 @@ const size_t recordbox_layout[] = {
 	SIZE(search), AT(search, memory),
 	SIZE(order_row), AT(order_row, number), AT(order_row, second), AT(order_row, place),
 	SIZE(order_value), AT(order_value, count),
+	SIZE(found_file), AT(found_file, name),
+	SIZE(found), AT(found, count), AT(found, memory), AT(found, paths), AT(found, names),
 	SIZE(mount), AT(mount, point), AT(mount, fs), AT(mount, source), AT(mount, read_only),
 	SIZE(usb_drive), AT(usb_drive, name), AT(usb_drive, fs),
 	SIZE(mounts), AT(mounts, count), AT(mounts, memory), AT(mounts, text),

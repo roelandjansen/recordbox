@@ -98,7 +98,7 @@ impl AnalysisPool {
 pub fn spawn_import(paths: Vec<std::path::PathBuf>, ctx: crate::context::Context) -> Receiver<Option<Track>> {
     let (tx, rx) = unbounded();
     std::thread::spawn(move || {
-        let files = crate::importer::collect_audio(&paths);
+        let files = crate::c_found::music(&paths);
         for f in files {
             let t = crate::importer::read_track(&f);
             if tx.send(Some(t)).is_err() {

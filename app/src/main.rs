@@ -87,6 +87,9 @@ mod c_filter;
 mod c_edit;
 mod c_wave_view;
 mod c_rule;
+mod c_found;
+#[cfg(test)]
+mod old_found;
 mod c_order;
 #[cfg(test)]
 mod old_order;

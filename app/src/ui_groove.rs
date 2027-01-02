@@ -157,7 +157,7 @@ fn dropped_files(app: &mut App, ui: &mut Ui) {
     let hit = (0..DECKS).flat_map(|d| (0..ROWS).map(move |r| (d, r))).find(|(d, r)| app.gc.panel_rects[*d].contains(pp) && app.gc.slot_rects[*d][*r].contains(pp));
     if let Some((d, r)) = hit {
         let bank = app.gc.set.decks[d].bank.min(1) as usize;
-        match crate::importer::collect_audio(&files).into_iter().find(|f| f.is_file()) {
+        match crate::c_found::music(&files).into_iter().find(|f| f.is_file()) {
             Some(f) => {
                 let name = f.file_stem().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
                 app.groove_load_file(d, r + ROWS * bank, f.to_string_lossy().to_string(), name, 0.0, 0.0);

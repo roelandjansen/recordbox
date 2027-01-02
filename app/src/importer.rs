@@ -79,27 +79,6 @@ pub fn read_track(path: &Path) -> Track {
     t
 }
 
-/// Collect audio files from files and folders.
-pub fn collect_audio(paths: &[std::path::PathBuf]) -> Vec<std::path::PathBuf> {
-    let mut out = vec![];
-    for p in paths {
-        if p.is_dir() {
-            for e in walkdir::WalkDir::new(p).follow_links(true).into_iter().flatten() {
-                let ep = e.path();
-                let hidden = ep.file_name().and_then(|n| n.to_str()).map(|n| n.starts_with('.')).unwrap_or(false);
-                if e.file_type().is_file() && !hidden && crate::audio::has_audio_extension(ep) {
-                    out.push(ep.to_path_buf());
-                }
-            }
-        } else if crate::audio::has_audio_extension(p) {
-            out.push(p.clone());
-        }
-    }
-    out.sort();
-    out.dedup();
-    out
-}
-
 // ------------------------------------------------------------------------------------------
 // rekordbox XML (File > Export Collection in xml format) import
 // ------------------------------------------------------------------------------------------
