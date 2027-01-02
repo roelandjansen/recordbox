@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 
 /// Where rekordbox keeps its library on this machine, if it is installed.
 pub fn library_dir() -> Option<PathBuf> {
-    let d = dirs::data_dir()?.join("Pioneer/rekordbox");
+    let d = crate::c_folders::data()?.join("Pioneer/rekordbox");
     d.join("master.db").is_file().then_some(d)
 }
 

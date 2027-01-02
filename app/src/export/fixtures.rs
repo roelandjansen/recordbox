@@ -40,7 +40,7 @@ pub(super) fn root() -> Option<PathBuf> {
     if local.is_dir() {
         return Some(local);
     }
-    let old = dirs::home_dir()?.join("Developer/rekordbox-rea/analysis/format-oracles");
+    let old = crate::c_folders::home()?.join("Developer/rekordbox-rea/analysis/format-oracles");
     if old.is_dir() {
         return Some(old);
     }

@@ -704,10 +704,10 @@ fn is_audio(p: &std::path::Path) -> bool {
 fn explorer_tree(app: &mut App, ui: &mut Ui) {
     tree_row(ui, 0, "Explorer", None, false, TreeIcon::Open, 15.0);
     let mut roots: Vec<(String, std::path::PathBuf)> = vec![];
-    if let Some(m) = dirs::audio_dir() {
+    if let Some(m) = crate::c_folders::music() {
         roots.push(("Music".into(), m));
     }
-    if let Some(h) = dirs::home_dir() {
+    if let Some(h) = crate::c_folders::home() {
         roots.push((h.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "Home".into()), h));
     }
     for path in crate::drives::mounted_folders() {

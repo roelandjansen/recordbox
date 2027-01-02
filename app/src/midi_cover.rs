@@ -136,7 +136,7 @@ mod tests {
         let mut v: Vec<std::path::PathBuf> = std::fs::read_dir(&dir).map(|r| r.flatten().map(|e| e.path()).filter(|p| p.to_string_lossy().ends_with(".midi.csv")).collect()).unwrap_or_default();
         v.sort();
         // The user's two mappings in rekordbox's folder (read only), when they are there.
-        if let Some(data) = dirs::data_dir() {
+        if let Some(data) = crate::c_folders::data() {
             let u = data.join("Pioneer/rekordbox6/MidiMappings");
             for p in ["PIONEER DDJ-S1.midi.csv", "DDJ-S1 Jog Helper.midi.csv"] {
                 if u.join(p).is_file() {

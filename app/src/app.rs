@@ -1508,7 +1508,7 @@ impl App {
                     "devicelist" | "deviceprop" | "devicesync" | "devicereport" | "hotcuebank" => crate::device_ext::shot_setup(&mut app, v.as_str()),
                     "explorer" => {
                         app.side = SideMode::Explorer;
-                        let d = dirs::audio_dir().unwrap_or_default().to_string_lossy().to_string();
+                        let d = crate::c_folders::music().unwrap_or_default().to_string_lossy().to_string();
                         app.view = View::Explorer(d);
                     }
                     "related" => {

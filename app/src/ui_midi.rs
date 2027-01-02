@@ -391,7 +391,7 @@ fn pick_file(app: &mut App, save_name: Option<&str>, then: impl FnOnce(&mut App,
     if let Ok(p) = std::env::var("PREPDECK_MIDI_FILE") {
         return then(app, p.into());
     }
-    let docs = dirs::document_dir().unwrap_or_else(|| ".".into());
+    let docs = crate::c_folders::documents().unwrap_or_else(|| ".".into());
     match save_name {
         Some(n) => crate::choose::Choose::new("Select a location").at(docs).name(n).only("csv", &["csv"]).save(app, then),
         None => crate::choose::Choose::new("Select MIDI setting file").at(docs).only("csv", &["csv"]).file(app, then),
