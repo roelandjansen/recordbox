@@ -216,13 +216,8 @@ impl Job<'_> {
 }
 
 fn picture_sizes(path: &str) -> Option<[Vec<u8>; 2]> {
-    let img = image::open(path).ok()?;
-    let mut out = [vec![], vec![]];
-    for (b, size) in out.iter_mut().zip([80, 240]) {
-        let small = img.resize_to_fill(size, size, image::imageops::FilterType::Triangle).to_rgb8();
-        small.write_to(&mut std::io::Cursor::new(b), image::ImageFormat::Jpeg).ok()?;
-    }
-    Some(out)
+    let img = crate::c_picture::Pixels::read_file(path)?;
+    Some([img.fill(80, 80)?.jpeg(75)?, img.fill(240, 240)?.jpeg(75)?])
 }
 
 /// Runs a callback. A panic must not go through the library: it stops the export, and goes on

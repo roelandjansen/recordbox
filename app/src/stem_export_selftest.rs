@@ -112,16 +112,10 @@ fn take_pictures(raw: &mut crate::gui::RawInput) {
     raw.events.retain(|e| {
         if let crate::gui::Event::Screenshot { image, user_data, .. } = e {
             if let Some(path) = user_data.data.as_ref().and_then(|d| d.downcast_ref::<String>()) {
-                let [w, h] = image.size;
-                let mut buf = image::RgbaImage::new(w as u32, h as u32);
-                for (i, px) in image.pixels.iter().enumerate() {
-                    let [r, g, b, a] = px.to_srgba_unmultiplied();
-                    buf.put_pixel((i % w) as u32, (i / w) as u32, image::Rgba([r, g, b, a]));
-                }
                 if let Some(p) = std::path::Path::new(path).parent() {
                     let _ = std::fs::create_dir_all(p);
                 }
-                let _ = buf.save(path);
+                let _ = crate::c_picture::save_png(image, path);
                 eprintln!("stemexporttest: picture {path}");
                 return false;
             }

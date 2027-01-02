@@ -169,9 +169,9 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-## stb_truetype
+## stb_truetype and stb_image
 
-`c/third_party/stb_truetype.h` 1.28 is from [stb](https://github.com/nothings/stb), unchanged; it reads font files. MIT or public domain; used here under MIT.
+`c/third_party/stb_truetype.h` 1.28, which reads font files, and `c/third_party/stb_image.h`, which reads pictures, are from [stb](https://github.com/nothings/stb), unchanged. MIT or public domain; used here under MIT. stb_image is that of commit 9fb4c3e (2026-11-01): 2.31 to 2.34 read some progressive JPEG files wrongly, see `c/tests/test_picture.c`.
 
 ```text
 Copyright (c) 2017 Sean Barrett

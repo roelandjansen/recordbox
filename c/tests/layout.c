@@ -22,6 +22,7 @@
 #include "itunes.h"
 #include "mounts.h"
 #include "order.h"
+#include "picture.h"
 #include "playlist_file.h"
 #include "preview.h"
 #include "rekordbox_rule.h"
@@ -109,6 +110,7 @@ const size_t recordbox_layout[] = {
 	SIZE(itunes), AT(itunes, track_count), AT(itunes, lists), AT(itunes, list_count), AT(itunes, xml), AT(itunes, memory),
 	SIZE(demo_loop), AT(demo_loop, tempo), AT(demo_loop, root), AT(demo_loop, minor), AT(demo_loop, breaks), AT(demo_loop, bars),
 	SIZE(preview), AT(preview, frames), AT(preview, rate), AT(preview, at), AT(preview, gain), AT(preview, playing),
+	SIZE(picture), AT(picture, width), AT(picture, height), AT(picture, pixels),
 	SIZE(edit_part), AT(edit_part, count),
 	SIZE(edit_section), AT(edit_section, end), AT(edit_section, value), AT(edit_section, value_end),
 	SIZE(edit_cue), AT(edit_cue, start), AT(edit_cue, end), AT(edit_cue, library_id), AT(edit_cue, status), AT(edit_cue, color), AT(edit_cue, color_table), AT(edit_cue, loop_numerator), AT(edit_cue, loop_denominator), AT(edit_cue, comment),
