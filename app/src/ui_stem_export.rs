@@ -22,7 +22,7 @@ pub fn frame(app: &mut App, ctx: &crate::context::Context) {
 /// A folder as the user knows it ("~/Music/recordbox/Stems").
 pub fn shown_dir(p: &std::path::Path) -> String {
     let s = p.to_string_lossy().to_string();
-    match dirs::home_dir().map(|h| h.to_string_lossy().to_string()) {
+    match crate::c_folders::home().map(|h| h.to_string_lossy().to_string()) {
         Some(h) if s.starts_with(&h) => format!("~{}", &s[h.len()..]),
         _ => s,
     }

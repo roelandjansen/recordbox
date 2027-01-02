@@ -17,23 +17,18 @@ symphonia = { version = "0.5.5", features = ["all"] }
 # MIDI controllers (ALSA).
 midir = "0.10"
 rustfft = "6.4"
-image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 serde = { version = "1", features = ["derive"] }
 # Preserve the exact anchor fingerprint of a shifted grid on reload.
 serde_json = { version = "1", features = ["float_roundtrip"] }
 crossbeam-channel = "0.5"
 parking_lot = "0.12"
 anyhow = "1"
-chrono = "0.4"
-dirs = "5"
-unicode-normalization = "0.1"
+
 rand = "0.8"
 # Stem separation (open HTDemucs models, pure-Rust inference).
 candle-core = "0.9"
 candle-nn = "0.9"
-sha2 = "0.10"
 ureq = "2"
-tempfile = "3"
 # Backups use stored entries. Sampler and Groove Circuit packs also use DEFLATE.
 zip = { version = "7", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 # MP3 encoding for stem exports (LAME, built from source by mp3lame-sys; LGPL, linked
@@ -55,6 +50,18 @@ egui = { version = "0.31.1", default-features = false }
 lofty = "0.22"
 # The old way to play sound: a test compares what it finds.
 cpal = "0.15"
+# The old way to read and write pictures: tests compare with it.
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+# The old way to write dates: a test compares with it, and others name folders with it.
+chrono = "0.4"
+# The old way to find the folders of the user: a test compares with it.
+dirs = "5"
+# The old code of files: a test compares with it.
+sha2 = "0.10"
+# The old spelling of letters with accents: tests compare with it.
+unicode-normalization = "0.1"
+# Folders for tests.
+tempfile = "3"
 # Process CPU and peak memory in the offline analysis benchmarks.
 libc = "0.2"
 

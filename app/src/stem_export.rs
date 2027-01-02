@@ -59,13 +59,13 @@ pub fn default_dir() -> PathBuf {
     if std::env::var("PREPDECK_DATA").is_ok() {
         return crate::db::data_dir().join("Stem Exports");
     }
-    dirs::audio_dir().or_else(dirs::home_dir).unwrap_or_else(|| PathBuf::from(".")).join("recordbox").join("Stems")
+    crate::c_folders::music().or_else(crate::c_folders::home).unwrap_or_else(|| PathBuf::from(".")).join("recordbox").join("Stems")
 }
 
 /// rekordbox's folders are never written to.
 fn forbidden(p: &Path) -> bool {
-    let Some(home) = dirs::home_dir() else { return false };
-    p.starts_with(home.join("Music").join("rekordbox")) || dirs::data_dir().is_some_and(|d| p.starts_with(d.join("Pioneer"))) || p.starts_with(crate::stems::stems_dir())
+    let Some(home) = crate::c_folders::home() else { return false };
+    p.starts_with(home.join("Music").join("rekordbox")) || crate::c_folders::data().is_some_and(|d| p.starts_with(d.join("Pioneer"))) || p.starts_with(crate::stems::stems_dir())
 }
 
 pub fn export_dir(p: &StemExportPrefs) -> PathBuf {
@@ -1419,7 +1419,7 @@ mod tests {
         let prefs: crate::app::Prefs = serde_json::from_str("{}").unwrap();
         assert_eq!(prefs.stemx, StemExportPrefs::default());
         // A folder inside rekordbox's is never used.
-        if let Some(h) = dirs::home_dir() {
+        if let Some(h) = crate::c_folders::home() {
             let p = StemExportPrefs { dir: h.join("Music/rekordbox/x").to_string_lossy().to_string(), ..Default::default() };
             assert_eq!(export_dir(&p), default_dir());
         }

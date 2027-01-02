@@ -162,7 +162,7 @@ fn dropouts(ui: &Ui) -> f32 {
 /// PREPDECK_SHOT_CLOCK=H:MM stops it, so that screenshots can be compared.
 fn clock() -> String {
     static FIXED: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
-    FIXED.get_or_init(|| std::env::var("PREPDECK_SHOT_CLOCK").ok()).clone().unwrap_or_else(|| chrono::Local::now().format("%-H:%M").to_string())
+    FIXED.get_or_init(|| std::env::var("PREPDECK_SHOT_CLOCK").ok()).clone().unwrap_or_else(|| crate::c_dates::local(c"%-H:%M", crate::c_dates::now()))
 }
 
 /// The tiles in the order of rekordbox; GROOVE CIRCUIT only while it is enabled.

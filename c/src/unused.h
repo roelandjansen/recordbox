@@ -30,10 +30,10 @@ struct unused_files {
 // false when it cannot be known what is in use, and `error` says why: the drive has no library, a
 // damaged one, a change that is not finished, or rekordbox 7's newer database as well. The
 // files must be freed in any case.
-bool unused_find(struct unused_files *u, const char *root, const struct path_rule *rule);
+bool unused_find(struct unused_files *u, const char *root);
 
 // Deletes the files in `paths` that are still not in use. The list receives those that were
 // deleted.
-bool unused_delete(struct unused_files *u, const char *root, const struct path_rule *rule, const struct text *paths, size_t count);
+bool unused_delete(struct unused_files *u, const char *root, const struct text *paths, size_t count);
 
 void unused_free(struct unused_files *u);

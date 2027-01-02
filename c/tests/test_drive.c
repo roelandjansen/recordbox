@@ -981,28 +981,28 @@ static void test_unused(void)
 	copy_tree(full, work);
 
 	// What tracks use is not listed, also when it is spelled in capitals.
-	CHECK(unused_find(&u, work, NULL));
+	CHECK(unused_find(&u, work));
 	const size_t before_count = u.count;
 	unused_free(&u);
 	snprintf(link, sizeof(link), "%s/Contents/New", work);
 	char upper[500];
 	snprintf(upper, sizeof(upper), "%s/Contents/NEW", work);
 	CHECK(rename(link, upper) == 0);
-	CHECK(unused_find(&u, work, NULL) && u.count == before_count);
+	CHECK(unused_find(&u, work) && u.count == before_count);
 	unused_free(&u);
 	CHECK(rename(upper, link) == 0);
 
 	// The other files of the made-up drive have no track.
-	CHECK(unused_find(&u, work, NULL));
+	CHECK(unused_find(&u, work));
 	struct text *old = calloc(u.count + 1, sizeof(*old));
 	for (size_t i = 0; old && i < u.count; i++)
 		old[i] = u.list[i].path;
 	struct unused_files gone;
-	CHECK(unused_delete(&gone, work, NULL, old, u.count) && gone.count == u.count);
+	CHECK(unused_delete(&gone, work, old, u.count) && gone.count == u.count);
 	unused_free(&gone);
 	unused_free(&u);
 	free(old);
-	CHECK(unused_find(&u, work, NULL) && u.count == 0);
+	CHECK(unused_find(&u, work) && u.count == 0);
 	unused_free(&u);
 
 	for (size_t i = 0; i < count; i++)
@@ -1011,34 +1011,34 @@ static void test_unused(void)
 	put(work, "Contents/A/._z.mp3", "x");
 	snprintf(link, sizeof(link), "%s/Contents/link", work);
 	CHECK(symlink(host, link) == 0);
-	CHECK(unused_find(&u, work, NULL) && find_names(&u, names, count) && u.list[0].size == 5);
+	CHECK(unused_find(&u, work) && find_names(&u, names, count) && u.list[0].size == 5);
 	unused_free(&u);
 
 	// Only what was asked for goes, and never what is in use or elsewhere.
 	const struct text ask[] = { TEXT("/Contents/A-b/old.mp3"), TEXT("/Contents/New/UnknownAlbum/a.mp3"), TEXT("/../host/a.mp3"), TEXT("/Contents/link/a.mp3"), TEXT("/PIONEER/USBANLZ/P0/ANLZ0000.EXT") };
-	CHECK(unused_delete(&u, work, NULL, ask, 5) && u.count == 2);
+	CHECK(unused_delete(&u, work, ask, 5) && u.count == 2);
 	unused_free(&u);
 	CHECK(has(work, "Contents/A-b", NULL) && has(work, "PIONEER/USBANLZ/P0", NULL) && has(work, "Contents/New/UnknownAlbum/a.mp3", "music a") && has(host, "a.mp3", "music a"));
 	CHECK(unlink(link) == 0);
 
 	// When it cannot be known what is in use, nothing is unused.
 	put(work, ".Recordbox/journal/journal.log", "B\n");
-	CHECK(!unused_find(&u, work, NULL) && u.count == 0 && strstr(u.error, "not finished"));
+	CHECK(!unused_find(&u, work) && u.count == 0 && strstr(u.error, "not finished"));
 	unused_free(&u);
-	CHECK(!unused_delete(&u, work, NULL, ask, 5) && u.count == 0);
+	CHECK(!unused_delete(&u, work, ask, 5) && u.count == 0);
 	unused_free(&u);
 	CHECK(drive_recover(work) == DRIVE_UNDONE);
 	put(work, "PIONEER/rekordbox/exportLibrary.db", "other");
-	CHECK(!unused_find(&u, work, NULL) && strstr(u.error, "newer database"));
+	CHECK(!unused_find(&u, work) && strstr(u.error, "newer database"));
 	unused_free(&u);
 	snprintf(link, sizeof(link), "%s/PIONEER/rekordbox/exportLibrary.db", work);
 	CHECK(unlink(link) == 0);
 	put(work, "PIONEER/rekordbox/export.pdb", "damaged");
-	CHECK(!unused_find(&u, work, NULL) && strstr(u.error, "export.pdb"));
+	CHECK(!unused_find(&u, work) && strstr(u.error, "export.pdb"));
 	unused_free(&u);
 	snprintf(link, sizeof(link), "%s/PIONEER/rekordbox/export.pdb", work);
 	CHECK(unlink(link) == 0);
-	CHECK(!unused_delete(&u, work, NULL, ask, 5) && strstr(u.error, "no library") && has(work, "Contents/A/z.mp3", "12345"));
+	CHECK(!unused_delete(&u, work, ask, 5) && strstr(u.error, "no library") && has(work, "Contents/A/z.mp3", "12345"));
 	unused_free(&u);
 	remove_tree(work);
 	remove_tree(full);

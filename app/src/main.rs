@@ -22,6 +22,9 @@ mod c_button;
 mod c_controls;
 mod c_draw;
 mod c_cues;
+mod c_dates;
+mod c_files;
+mod c_folders;
 mod c_deck_row;
 mod c_deck_side;
 mod c_deck_title;
@@ -96,6 +99,7 @@ mod c_found;
 mod old_found;
 mod c_order;
 mod c_related;
+mod c_picture;
 mod c_sound_file;
 mod c_sound_out;
 #[cfg(test)]
@@ -684,16 +688,10 @@ impl Gui {
                 i.events.iter().find_map(|e| if let crate::gui::Event::Screenshot { image, .. } = e { Some(image.clone()) } else { None })
             });
             if let Some(img) = shot {
-                let [w, h] = img.size;
-                let mut buf = image::RgbaImage::new(w as u32, h as u32);
-                for (i, px) in img.pixels.iter().enumerate() {
-                    let [r, g, b, a] = px.to_srgba_unmultiplied();
-                    buf.put_pixel((i % w) as u32, (i / w) as u32, image::Rgba([r, g, b, a]));
-                }
                 if let Some(parent) = std::path::Path::new(&path).parent() {
                     let _ = std::fs::create_dir_all(parent);
                 }
-                let _ = buf.save(&path);
+                let _ = crate::c_picture::save_png(&img, &path);
                 std::process::exit(0);
             }
             // Taken once the launch-time rekordbox sync has finished, so the picture shows the

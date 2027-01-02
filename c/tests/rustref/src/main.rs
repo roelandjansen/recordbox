@@ -38,6 +38,7 @@ mod names;
 mod export {
     pub mod settings;
     pub mod settings_fields;
+    pub(crate) use crate::c_api;
 }
 
 #[path = "../../../../app/src/phrase_mask.rs"]
@@ -54,6 +55,43 @@ mod c_api;
 #[allow(dead_code)]
 #[path = "../../../../app/src/export/c_drive.rs"]
 mod c_drive;
+
+#[allow(dead_code)]
+#[path = "../../../../app/src/c_picture.rs"]
+mod c_picture;
+
+// What these need of the rest of the app.
+mod gui {
+    pub struct Color([u8; 4]);
+
+    impl Color {
+        pub fn to_srgba_unmultiplied(&self) -> [u8; 4] {
+            self.0
+        }
+    }
+
+    pub struct ColorImage {
+        pub size: [usize; 2],
+        pub pixels: Vec<Color>,
+    }
+
+    impl ColorImage {
+        pub fn from_rgba_unmultiplied(size: [usize; 2], rgba: &[u8]) -> ColorImage {
+            ColorImage { size, pixels: rgba.chunks_exact(4).map(|p| Color([p[0], p[1], p[2], p[3]])).collect() }
+        }
+    }
+}
+
+mod c_rule {
+    extern "C" {
+        fn key_from_name(name: crate::c_api::Text) -> i32;
+    }
+
+    pub fn key_number(name: &str) -> i32 {
+        // SAFETY: the text is there during the call.
+        unsafe { key_from_name(crate::c_api::text(name)) }
+    }
+}
 
 #[path = "../../../../app/src/export/c_notes.rs"]
 mod c_notes;

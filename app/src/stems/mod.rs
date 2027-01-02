@@ -13,7 +13,7 @@ mod bench;
 use anyhow::{anyhow, Context, Result};
 use candle_core::Device;
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
+use crate::export::files::{hex, Hash};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
@@ -241,17 +241,7 @@ fn sha_prefix_ok(path: &Path, file_name: &str) -> Result<bool> {
 }
 
 fn sha_hex(path: &Path) -> Result<String> {
-    let mut f = std::fs::File::open(path)?;
-    let mut h = Sha256::new();
-    let mut buf = vec![0u8; 1 << 20];
-    loop {
-        let n = f.read(&mut buf)?;
-        if n == 0 {
-            break;
-        }
-        h.update(&buf[..n]);
-    }
-    Ok(format!("{:x}", h.finalize()))
+    Ok(crate::export::files::hex(crate::export::files::sha256_file(path)?))
 }
 
 /// Download any missing checkpoint of `m` into the models folder. Each file is written to a
@@ -779,17 +769,17 @@ mod vocal_bench {
 /// and the model, so a replaced file or another model is separated again.
 pub fn cache_path(track_path: &str, model: &str) -> PathBuf {
     let meta = std::fs::metadata(track_path).ok();
-    let mut h = Sha256::new();
-    h.update(track_path.as_bytes());
+    let mut h = Hash::new();
+    h.add(track_path.as_bytes());
     // MP3s decoded before the timebase fix start 1105-1152 samples earlier: don't reuse those stems.
     if track_path.to_ascii_lowercase().ends_with(".mp3") {
-        h.update(b"timebase-2");
+        h.add(b"timebase-2");
     }
-    h.update(meta.as_ref().map(|m| m.len()).unwrap_or(0).to_le_bytes());
+    h.add(&meta.as_ref().map(|m| m.len()).unwrap_or(0).to_le_bytes());
     if let Some(t) = meta.and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()) {
-        h.update(t.as_secs().to_le_bytes());
+        h.add(&t.as_secs().to_le_bytes());
     }
-    let key = format!("{:x}", h.finalize());
+    let key = hex(h.end());
     stems_dir().join(format!("{}-{model}.stems", &key[..24]))
 }
 

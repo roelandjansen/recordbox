@@ -10,7 +10,12 @@ pub mod device_import;
 pub mod device_library;
 pub mod hotcue_bank;
 pub mod files;
-pub mod names;
+#[cfg(test)]
+mod hash_test;
+#[cfg(test)]
+mod spell_test;
+#[cfg(test)]
+pub mod names; // as it was before the C library
 pub mod settings;
 pub mod settings_fields;
 pub mod usb;

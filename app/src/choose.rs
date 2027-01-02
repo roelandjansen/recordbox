@@ -97,7 +97,7 @@ impl Choose {
     pub fn save(mut self, app: &mut App, then: impl FnOnce(&mut App, PathBuf) + 'static) {
         // (Zenity would begin in "/".)
         if self.folder.is_empty() {
-            self = self.at(app.saved_in.clone().or_else(dirs::home_dir).unwrap_or_default());
+            self = self.at(app.saved_in.clone().or_else(crate::c_folders::home).unwrap_or_default());
         }
         self.start(app, Kind::Save, one(then));
     }

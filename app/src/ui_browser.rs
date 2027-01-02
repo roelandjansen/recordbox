@@ -49,11 +49,7 @@ pub fn artwork_texture(app: &mut App, path: &str) -> Option<crate::pictures::Pic
     if let Some(t) = app.textures.get(path) {
         return t.clone();
     }
-    let tex = image::open(path).ok().map(|img| {
-        let small = img.thumbnail(96, 96).to_rgba8();
-        let ci = crate::gui::ColorImage::from_rgba_unmultiplied([small.width() as usize, small.height() as usize], &small);
-        crate::pictures::Picture::new(&app.ctx, ci, true)
-    });
+    let tex = crate::c_picture::Pixels::read_file(path).and_then(|p| p.fit(96, 96)).map(|p| crate::pictures::Picture::new(&app.ctx, p.image(), true));
     app.textures.insert(path.to_string(), tex.clone());
     tex
 }
@@ -708,10 +704,10 @@ fn is_audio(p: &std::path::Path) -> bool {
 fn explorer_tree(app: &mut App, ui: &mut Ui) {
     tree_row(ui, 0, "Explorer", None, false, TreeIcon::Open, 15.0);
     let mut roots: Vec<(String, std::path::PathBuf)> = vec![];
-    if let Some(m) = dirs::audio_dir() {
+    if let Some(m) = crate::c_folders::music() {
         roots.push(("Music".into(), m));
     }
-    if let Some(h) = dirs::home_dir() {
+    if let Some(h) = crate::c_folders::home() {
         roots.push((h.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "Home".into()), h));
     }
     for path in crate::drives::mounted_folders() {

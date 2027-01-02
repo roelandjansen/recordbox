@@ -12,6 +12,7 @@
 #include "edits.h"
 #include "export.h"
 #include "grid.h"
+#include "hash.h"
 #include "import.h"
 #include "key.h"
 #include "notes.h"
@@ -22,6 +23,7 @@
 #include "itunes.h"
 #include "mounts.h"
 #include "order.h"
+#include "picture.h"
 #include "playlist_file.h"
 #include "preview.h"
 #include "rekordbox_rule.h"
@@ -54,10 +56,9 @@ const size_t recordbox_layout[] = {
 	AT(library, device_name), AT(library, has_color_names), AT(library, color_names), AT(library, has_browse), AT(library, browse), AT(library, pages),
 	AT(library, tag_pages), AT(library, blocks), AT(library, failed),
 	SIZE(drive_contents), AT(drive_contents, sources), AT(drive_contents, error),
-	SIZE(path_rule), AT(path_rule, fold), AT(path_rule, context),
 	SIZE(change_request), AT(change_request, nodes), AT(change_request, node_count), AT(change_request, remove_unused), AT(change_request, tracks), AT(change_request, track_count),
 	AT(change_request, histories), AT(change_request, history_count), AT(change_request, settings), AT(change_request, browse), AT(change_request, device_name),
-	AT(change_request, color_names), AT(change_request, paths),
+	AT(change_request, color_names),
 	SIZE(change_report), AT(change_report, removed_tracks), AT(change_report, problem), AT(change_report, error),
 	SIZE(unused_file), AT(unused_file, size),
 	SIZE(unused_files), AT(unused_files, count), AT(unused_files, lib), AT(unused_files, error),
@@ -112,6 +113,8 @@ const size_t recordbox_layout[] = {
 	SIZE(preview), AT(preview, frames), AT(preview, rate), AT(preview, at), AT(preview, gain), AT(preview, playing),
 	SIZE(sound_out_offer), AT(sound_out_offer, rate), AT(sound_out_offer, rates), AT(sound_out_offer, rate_count), AT(sound_out_offer, channels), AT(sound_out_offer, buffer_least), AT(sound_out_offer, buffer_most),
 	SIZE(sound_out_form), AT(sound_out_form, rate), AT(sound_out_form, channels), AT(sound_out_form, buffer), AT(sound_out_form, bits),
+	SIZE(picture), AT(picture, width), AT(picture, height), AT(picture, pixels),
+	SIZE(hash), AT(hash, state), AT(hash, len), AT(hash, rest),
 	SIZE(edit_part), AT(edit_part, count),
 	SIZE(edit_section), AT(edit_section, end), AT(edit_section, value), AT(edit_section, value_end),
 	SIZE(edit_cue), AT(edit_cue, start), AT(edit_cue, end), AT(edit_cue, library_id), AT(edit_cue, status), AT(edit_cue, color), AT(edit_cue, color_table), AT(edit_cue, loop_numerator), AT(edit_cue, loop_denominator), AT(edit_cue, comment),
@@ -152,7 +155,7 @@ const size_t recordbox_layout[] = {
 	AT(export_request, settings), AT(export_request, browse), AT(export_request, device_name), AT(export_request, color_names), AT(export_request, categories),
 	AT(export_request, category_count), AT(export_request, copy_changed), AT(export_request, keep_cues), AT(export_request, remove_nodes),
 	AT(export_request, remove_node_count), AT(export_request, remove_unused), AT(export_request, load), AT(export_request, load_picture),
-	AT(export_request, spell), AT(export_request, same_path), AT(export_request, progress), AT(export_request, context),
+	AT(export_request, apart), AT(export_request, progress), AT(export_request, context),
 	SIZE(export_skipped), AT(export_skipped, reason),
 	SIZE(export_report), AT(export_report, updated), AT(export_report, removed_lists), AT(export_report, removed_tracks), AT(export_report, tracks),
 	AT(export_report, playlists), AT(export_report, onelibrary), AT(export_report, skipped), AT(export_report, skipped_count), AT(export_report, error),

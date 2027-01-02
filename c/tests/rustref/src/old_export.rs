@@ -1,8 +1,9 @@
 //! The export as the app did it in Rust before it used the C library: the reference for
 //! tests/parity_export.sh. Nothing else uses it, so it stays as it is.
 
-use crate::old_drive::{sync_dir, write_atomic, backup_device_db, copy_durable, drop_nodes, read_device, recover_device, remove_tracks, write_device_journaled, Created, read_cue_record, write_cue_record};
+use crate::old_drive::{write_atomic, backup_device_db, copy_durable, drop_nodes, read_device, recover_device, remove_tracks, write_device_journaled, Created, read_cue_record, write_cue_record};
 use crate::old_notes::read_node_record;
+use crate::names::*;
 use crate::usb::*;
 use crate::model::*;
 use crate::old_anlz as anlz;
@@ -619,17 +620,16 @@ pub fn artwork_rel(n: u32) -> String {
 
 /// Write a track's artwork (80 px and the 240 px "_m" variant) at `rel`.
 fn write_artwork(root: &Path, rel: &str, src: &str, created: &mut Created) -> Result<String> {
-    let img = image::open(src)?;
+    // (Written as the app does it now: another writer gives other bytes for the same picture.)
+    let [small, big] = crate::c_export::picture_sizes(src).ok_or_else(|| anyhow!("no picture: {src}"))?;
     let small_p = root.join(rel.trim_start_matches('/'));
     let stem = small_p.file_stem().map(|x| x.to_string_lossy().to_string()).unwrap_or_default();
     let big_p = small_p.with_file_name(format!("{stem}_m.jpg"));
     std::fs::create_dir_all(small_p.parent().unwrap())?;
     created.will_replace(&small_p)?;
     created.will_replace(&big_p)?;
-    let small = img.resize_to_fill(80, 80, image::imageops::FilterType::Triangle).to_rgb8();
-    small.save(&small_p)?;
-    let big = img.resize_to_fill(240, 240, image::imageops::FilterType::Triangle).to_rgb8();
-    big.save(&big_p)?;
+    std::fs::write(&small_p, small)?;
+    std::fs::write(&big_p, big)?;
     Ok(rel.to_string())
 }
 

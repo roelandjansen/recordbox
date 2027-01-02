@@ -11,14 +11,13 @@ pub fn read_track(path: &Path) -> Track {
         key: -1,
         autoload_hotcue: true,
         file_type: path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase(),
-        date_added: chrono::Local::now().format("%Y-%m-%d").to_string(),
+        date_added: crate::c_dates::today(),
         ..Default::default()
     };
     if let Ok(md) = std::fs::metadata(path) {
         t.file_size = md.len();
-        if let Ok(c) = md.created() {
-            let dt: chrono::DateTime<chrono::Local> = c.into();
-            t.date_created = dt.format("%Y-%m-%d").to_string();
+        if let Ok(time) = md.created() {
+            t.date_created = crate::c_dates::day_of(crate::c_dates::of(time));
         }
     }
     let tags = read_tags(path).unwrap_or_default();

@@ -196,8 +196,7 @@ impl Default for SmartRule {
 pub use crate::c_rule::{fold, Matcher};
 
 pub fn today_days() -> i64 {
-    use chrono::Datelike;
-    chrono::Local::now().date_naive().num_days_from_ce() as i64
+    crate::c_dates::day_number(crate::c_dates::now())
 }
 
 #[cfg(test)]

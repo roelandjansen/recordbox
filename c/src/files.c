@@ -163,3 +163,50 @@ bool files_save(const char *path, const void *data, size_t len)
 	errno = why;
 	return done;
 }
+
+// Gives it the first name that is free.
+static bool publish_new(const char *partial, struct buf *path, struct text base, struct text end)
+{
+	for (unsigned long n = 0;; n++) {
+		char number[32] = "";
+
+		if (n)
+			snprintf(number, sizeof(number), "(%lu)", n);
+		if (!files_path(path, base, (struct text){ number, strlen(number) }, end))
+			return false;
+		if (files_publish(partial, (const char *)path->data))
+			return true;
+		if (errno != EEXIST)
+			return false;
+	}
+}
+
+bool files_save_new(struct buf *path, struct text base, struct text end, const void *data, size_t len)
+{
+	struct buf partial = { 0 };
+	bool done = false;
+	int why = ENOMEM;
+	int fd;
+
+	if (files_path(path, base, end, TEXT(""))) {
+		fd = files_open_partial((const char *)path->data, &partial);
+		why = errno;
+		if (fd >= 0) {
+			done = files_write(fd, data, len);
+			why = errno;
+			if (close(fd) != 0 && done) {
+				done = false;
+				why = errno;
+			}
+			if (done) {
+				done = publish_new((const char *)partial.data, path, base, end);
+				why = errno;
+			}
+			if (!done)
+				unlink((const char *)partial.data);
+		}
+	}
+	buf_free(&partial);
+	errno = why;
+	return done;
+}

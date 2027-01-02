@@ -846,7 +846,7 @@ pub fn render_dir(app: &App) -> PathBuf {
     if std::env::var("PREPDECK_DATA").is_ok() {
         return crate::db::data_dir().join("Edit Rendered");
     }
-    dirs::audio_dir().or_else(dirs::home_dir).unwrap_or_else(|| PathBuf::from(".")).join("recordbox").join("Edit Rendered")
+    crate::c_folders::music().or_else(crate::c_folders::home).unwrap_or_else(|| PathBuf::from(".")).join("recordbox").join("Edit Rendered")
 }
 
 pub fn open_render(app: &mut App) {

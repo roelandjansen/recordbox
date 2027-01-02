@@ -70,18 +70,7 @@ fn verified(path: &Path) -> bool {
 }
 
 fn sha_hex(path: &Path) -> Result<String> {
-    use sha2::{Digest, Sha256};
-    let mut f = std::fs::File::open(path)?;
-    let mut h = Sha256::new();
-    let mut buf = vec![0u8; 1 << 16];
-    loop {
-        let n = f.read(&mut buf)?;
-        if n == 0 {
-            break;
-        }
-        h.update(&buf[..n]);
-    }
-    Ok(format!("{:x}", h.finalize()))
+    Ok(crate::export::files::hex(crate::export::files::sha256_file(path)?))
 }
 
 /// Download the model into the models folder (to a temporary name, checked against its
@@ -99,7 +88,7 @@ pub fn download(progress: &mut dyn FnMut(u64, u64), cancel: &std::sync::atomic::
 }
 
 fn install_checkpoint(dest: &Path, mut reader: impl Read, progress: &mut dyn FnMut(u64, u64), cancel: &std::sync::atomic::AtomicBool) -> Result<()> {
-    let mut tmp = tempfile::NamedTempFile::new_in(dest.parent().context("missing models folder")?)?;
+    let mut tmp = crate::c_files::Partial::new(dest)?;
     let mut buf = vec![0u8; 1 << 16];
     let mut done = 0u64;
     loop {
@@ -114,17 +103,17 @@ fn install_checkpoint(dest: &Path, mut reader: impl Read, progress: &mut dyn FnM
         if done > MODEL.size {
             bail!("{} is larger than expected", MODEL.file);
         }
-        tmp.write_all(&buf[..n])?;
+        tmp.file.write_all(&buf[..n])?;
         progress(done, MODEL.size);
     }
-    tmp.as_file().sync_all()?;
+    tmp.file.sync_all()?;
     if done != MODEL.size || !verified(tmp.path()) {
         bail!("{} did not match its published checksum", MODEL.file);
     }
     if cancel.load(std::sync::atomic::Ordering::Relaxed) {
         bail!("download stopped");
     }
-    tmp.persist(dest)?;
+    tmp.keep(dest)?;
     Ok(())
 }
 

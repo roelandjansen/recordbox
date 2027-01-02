@@ -10,6 +10,7 @@
 #include <unistd.h>
 
 #include "analysis.h"
+#include "spell.h"
 
 static bool stop(struct unused_files *u, const char *why)
 {
@@ -47,21 +48,17 @@ static int by_path(const void *a, const void *b)
 // ---------------------------------------------------------------------------------------
 
 struct used {
-	const struct path_rule *rule;
 	struct library *lib;
 	struct text *list;
 	size_t count;
 };
 
 // A path in the form in which it is compared.
-static struct text fold(const struct path_rule *rule, struct library *lib, struct text path)
+static struct text fold(struct library *lib, struct text path)
 {
 	struct buf b = { 0 };
 
-	if (rule && rule->fold)
-		rule->fold(rule->context, path, &b);
-	else
-		text_fold(&b, path);
+	spell_path_key(&b, path);
 	if (b.failed)
 		lib->failed = true;
 
@@ -76,7 +73,7 @@ static void add_used(struct used *used, struct text path)
 		return;
 	if (path.s[0] != '/')
 		path = library_join(used->lib, TEXT("/"), path);
-	used->list[used->count++] = fold(used->rule, used->lib, path);
+	used->list[used->count++] = fold(used->lib, path);
 }
 
 #define FILES_OF_TRACK 8
@@ -155,7 +152,7 @@ static bool walk(struct unused_files *u, size_t *room, const struct used *used, 
 			}
 		} else if (ok && S_ISREG(st.st_mode) && strcmp(e->d_name, ".DS_Store") != 0 && strncmp(e->d_name, "._", 2) != 0) {
 			const struct text name = library_text(&u->lib, path->data, path->len);
-			const struct text folded = fold(used->rule, &u->lib, name);
+			const struct text folded = fold(&u->lib, name);
 
 			ok = !u->lib.failed;
 			if (ok && !bsearch(&folded, used->list, used->count, sizeof(folded), by_text))
@@ -192,9 +189,9 @@ static bool find_unused(struct unused_files *u, const struct used *used, const s
 	return ok;
 }
 
-static bool find(struct unused_files *u, struct drive *d, const char *root, const struct path_rule *rule)
+static bool find(struct unused_files *u, struct drive *d, const char *root)
 {
-	struct used used = { .rule = rule, .lib = &u->lib };
+	struct used used = { .lib = &u->lib };
 
 	*u = (struct unused_files){ 0 };
 	if (!drive_open(d, root))
@@ -213,19 +210,19 @@ static bool find(struct unused_files *u, struct drive *d, const char *root, cons
 	return ok || stop(u, "out of memory");
 }
 
-bool unused_find(struct unused_files *u, const char *root, const struct path_rule *rule)
+bool unused_find(struct unused_files *u, const char *root)
 {
 	struct drive d;
 
-	return find(u, &d, root, rule);
+	return find(u, &d, root);
 }
 
-bool unused_delete(struct unused_files *u, const char *root, const struct path_rule *rule, const struct text *paths, size_t count)
+bool unused_delete(struct unused_files *u, const char *root, const struct text *paths, size_t count)
 {
 	struct drive d;
 	struct text *wanted = NULL;
 	size_t deleted = 0;
-	bool ok = find(u, &d, root, rule);
+	bool ok = find(u, &d, root);
 
 	if (ok) {
 		wanted = calloc(count + 1, sizeof(*wanted));

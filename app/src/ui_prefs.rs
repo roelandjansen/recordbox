@@ -1355,7 +1355,7 @@ fn backup_windows(app: &mut App, ctx: &Context) {
         if let Some(c) = choice {
             app.dialogs.ext.backup_ask = false;
             if let Some(music) = c {
-                let name = format!("recordbox-backup-{}.zip", chrono::Local::now().format("%Y%m%d"));
+                let name = format!("recordbox-backup-{}.zip", crate::c_dates::local(c"%Y%m%d", crate::c_dates::now()));
                 crate::choose::Choose::new("Backup file").name(name).only("recordbox library backup", &["zip"]).save(app, move |app, f| {
                     app.save_prefs();
                     app.db.flush(false);

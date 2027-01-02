@@ -169,7 +169,7 @@ pub fn parse_itunes_xml(xml: &str) -> anyhow::Result<SourceLib> {
 /// Where an iTunes Library XML may be: the chosen file first, then the usual places.
 pub fn itunes_xml_candidates(chosen: Option<&str>) -> Vec<std::path::PathBuf> {
     let mut v: Vec<std::path::PathBuf> = chosen.filter(|c| !c.trim().is_empty()).map(std::path::PathBuf::from).into_iter().collect();
-    if let Some(music) = dirs::audio_dir() {
+    if let Some(music) = crate::c_folders::music() {
         v.push(music.join("Music").join("Library.xml"));
         v.push(music.join("iTunes").join("iTunes Music Library.xml"));
         v.push(music.join("iTunes").join("iTunes Library.xml"));

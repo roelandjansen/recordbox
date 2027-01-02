@@ -1224,10 +1224,7 @@ pub fn list_artwork(app: &mut App, path: &str) -> Option<crate::pictures::Pictur
                 .name("artwork".into())
                 .spawn(move || {
                     for p in jobs {
-                        let img = image::open(&p).ok().map(|img| {
-                            let small = img.thumbnail(96, 96).to_rgba8();
-                            crate::gui::ColorImage::from_rgba_unmultiplied([small.width() as usize, small.height() as usize], &small)
-                        });
+                        let img = crate::c_picture::Pixels::read_file(&p).and_then(|a| a.fit(96, 96)).map(|a| a.image());
                         if done.send((p, img)).is_err() {
                             break;
                         }

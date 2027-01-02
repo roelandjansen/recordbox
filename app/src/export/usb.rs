@@ -6,6 +6,7 @@ pub use super::device_library::*;
 pub use super::c_drive::*;
 pub use super::c_notes::read_node_record;
 pub(crate) use super::files::*;
+#[cfg(test)]
 pub use super::names::*;
 use crate::model::*;
 use anyhow::{anyhow, Result};
@@ -191,7 +192,7 @@ pub fn row_tempo(grid: Option<&BeatGrid>, duration: f64, fallback: f64) -> u32 {
 pub fn row_key_name(t: &Track) -> String {
     let text = t.key_text.trim();
     if !text.is_empty() {
-        return clip_chars(text, 31).to_string();
+        return text.chars().take(31).collect();
     }
     if t.key >= 0 {
         key_name(t.key, false)

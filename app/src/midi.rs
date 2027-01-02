@@ -1324,7 +1324,7 @@ pub fn probe(port: &str, secs: f64) {
     }
     say(format!("{} messages in {secs:.1} s", msgs.len()));
     // rekordbox's own mapping for the port (read only).
-    let rb_user = dirs::data_dir().map(|d| d.join("Pioneer/rekordbox6/MidiMappings").join(format!("{port}.midi.csv")));
+    let rb_user = crate::c_folders::data().map(|d| d.join("Pioneer/rekordbox6/MidiMappings").join(format!("{port}.midi.csv")));
     let rb_map = rb_user.as_ref().and_then(|f| std::fs::read(f).ok()).and_then(|b| MidiMap::load(port, None, Some(&b)).ok());
     say(format!("rekordbox's user mapping for the port: {}", match (&rb_user, &rb_map) { (Some(f), Some(m)) => format!("{} ({} output rows)", f.display(), m.outputs.len()), _ => "none".into() }));
     let factory = crate::midi_csv::factory_file(&crate::midi_csv::factory_dir(), port);
@@ -1442,7 +1442,7 @@ pub fn rekordbox_user_file(port: &str) -> Option<PathBuf> {
     let dir = match std::env::var_os("PREPDECK_MIDI_RB_DIR") {
         // (A stand-in folder for tests and scripted runs.)
         Some(d) => PathBuf::from(d),
-        None => dirs::data_dir()?.join("Pioneer/rekordbox6/MidiMappings"),
+        None => crate::c_folders::data()?.join("Pioneer/rekordbox6/MidiMappings"),
     };
     let f = dir.join(format!("{port}.midi.csv"));
     f.is_file().then_some(f)

@@ -1,7 +1,6 @@
 //! The C library's structs and functions, field by field as in its header files.
 //! `layout_is_that_of_the_c_library` checks them. build.rs builds the library.
 
-use super::names::path_key;
 use super::settings::UsbSettings;
 use std::ffi::{c_char, c_int, c_void};
 use std::ptr::null;
@@ -195,8 +194,7 @@ pub struct Request {
     pub remove_unused: bool,
     pub load: Option<unsafe extern "C" fn(*mut c_void, usize, *mut Track) -> bool>,
     pub load_picture: Option<unsafe extern "C" fn(*mut c_void, usize, *mut Picture) -> bool>,
-    pub spell: Option<unsafe extern "C" fn(*mut c_void, *mut Buf)>,
-    pub same_path: Option<unsafe extern "C" fn(*mut c_void, Text, Text) -> bool>,
+    pub apart: bool,
     pub progress: Option<unsafe extern "C" fn(*mut c_void, usize, usize) -> bool>,
     pub context: *mut c_void,
 }
@@ -283,13 +281,6 @@ pub struct Contents {
 }
 
 #[repr(C)]
-pub struct PathRule {
-    pub same: Option<unsafe extern "C" fn(*mut c_void, Text, Text) -> bool>,
-    pub fold: Option<unsafe extern "C" fn(*mut c_void, Text, *mut Buf)>,
-    pub context: *mut c_void,
-}
-
-#[repr(C)]
 pub struct ChangeRequest {
     pub root: *const c_char,
     pub nodes: *const u32,
@@ -303,7 +294,6 @@ pub struct ChangeRequest {
     pub browse: *const LibBrowse,
     pub device_name: *const Text,
     pub color_names: *const Text,
-    pub paths: PathRule,
 }
 
 pub const CHANGE_UNREADABLE: c_int = 2;
@@ -456,8 +446,13 @@ extern "C" {
     pub fn notes_links(root: *const c_char, count: *mut usize) -> *mut NodeLink;
     // Of the C runtime, for the list above.
     pub fn free(list: *mut c_void);
-    pub fn unused_find(files: *mut UnusedFiles, root: *const c_char, rule: *const PathRule) -> bool;
-    pub fn unused_delete(files: *mut UnusedFiles, root: *const c_char, rule: *const PathRule, paths: *const Text, count: usize) -> bool;
+    pub fn spell_composed(out: *mut Buf, t: Text);
+    #[cfg(test)]
+    pub fn spell_apart(out: *mut Buf, t: Text);
+    #[cfg(test)]
+    pub fn spell_path_key(out: *mut Buf, path: Text);
+    pub fn unused_find(files: *mut UnusedFiles, root: *const c_char) -> bool;
+    pub fn unused_delete(files: *mut UnusedFiles, root: *const c_char, paths: *const Text, count: usize) -> bool;
     pub fn unused_free(files: *mut UnusedFiles);
     pub fn edits_find(edits: *mut CueEdits, root: *const c_char) -> bool;
     pub fn edits_free(edits: *mut CueEdits);
@@ -524,8 +519,15 @@ pub struct Texts(Vec<String>);
 
 impl Texts {
     pub fn add(&mut self, s: &str) -> Text {
-        use unicode_normalization::UnicodeNormalization;
-        self.0.push(s.nfc().collect());
+        let mut b = std::mem::MaybeUninit::<Buf>::zeroed();
+        // SAFETY: zeros are an empty buffer, and its bytes are copied before it is freed.
+        self.0.push(unsafe {
+            let b = b.assume_init_mut();
+            spell_composed(b, text(s));
+            let composed = given(Text { s: b.data.cast(), len: b.len }).into_owned();
+            buf_free(b);
+            composed
+        });
         text(&self.0[self.0.len() - 1])
     }
 }
@@ -537,28 +539,6 @@ pub fn settings(s: &UsbSettings) -> Settings {
         to[..from.len()].copy_from_slice(from);
         to
     })
-}
-
-/// Whether two paths are the same file on a drive.
-///
-/// SAFETY: the texts must be ones the library gives.
-pub unsafe extern "C" fn same_path(_context: *mut c_void, a: Text, b: Text) -> bool {
-    let (a, b) = (given(a), given(b));
-    if a.is_ascii() && b.is_ascii() {
-        a.eq_ignore_ascii_case(&b)
-    } else {
-        path_key(&a) == path_key(&b)
-    }
-}
-
-/// SAFETY: the text and the buffer must be ones the library gives.
-unsafe extern "C" fn fold_path(_context: *mut c_void, path: Text, out: *mut Buf) {
-    let key = path_key(&given(path));
-    buf_add(out, key.as_ptr().cast(), key.len());
-}
-
-pub fn path_rule() -> PathRule {
-    PathRule { same: Some(same_path), fold: Some(fold_path), context: std::ptr::null_mut() }
 }
 
 #[cfg(test)]
@@ -578,6 +558,8 @@ mod tests {
     use crate::demo::DemoLoop;
     use crate::preview::Playing;
     use crate::c_sound_out::{SoundOutForm, SoundOutOffer};
+    use crate::c_picture::RawPicture;
+    use crate::export::files::Hash;
     use crate::c_edit_file::{EditBeat, EditCensor, EditCue, EditFile, EditPalette, EditPart, EditReading, EditScore, EditSection};
     use crate::itunes::{Itunes, ItunesList, ItunesTrack};
     use crate::playlist_files::{PlaylistEntry, PlaylistFile};
@@ -606,8 +588,7 @@ mod tests {
             LibTag: parent pos category name;
             Library: track_count nodes node_count histories history_count tags tag_count device_name has_color_names color_names has_browse browse pages tag_pages blocks failed;
             Contents: sources error;
-            PathRule: fold context;
-            ChangeRequest: nodes node_count remove_unused tracks track_count histories history_count settings browse device_name color_names paths;
+            ChangeRequest: nodes node_count remove_unused tracks track_count histories history_count settings browse device_name color_names;
             ChangeReport: removed_tracks problem error;
             UnusedFile: size;
             UnusedFiles: count lib error;
@@ -660,6 +641,8 @@ mod tests {
             Playing: frames rate at gain playing;
             SoundOutOffer: rate rates rate_count channels buffer_least buffer_most;
             SoundOutForm: rate channels buffer bits;
+            RawPicture: width height pixels;
+            Hash: state len rest;
             EditPart: count;
             EditSection: end value value_end;
             EditCue: start end library_id status color color_table loop_numerator loop_denominator comment;
@@ -693,7 +676,7 @@ mod tests {
             Picture: small large;
             Track: file name info tags tag_count analysis picture embedding;
             Node: parent folder name tracks track_count;
-            Request: fat32 tracks track_count nodes node_count settings browse device_name color_names categories category_count copy_changed keep_cues remove_nodes remove_node_count remove_unused load load_picture spell same_path progress context;
+            Request: fat32 tracks track_count nodes node_count settings browse device_name color_names categories category_count copy_changed keep_cues remove_nodes remove_node_count remove_unused load load_picture apart progress context;
             Skipped: reason;
             Report: updated removed_lists removed_tracks tracks playlists onelibrary skipped skipped_count error;
         };

@@ -13,6 +13,7 @@
 #include "change.h"
 #include "notes.h"
 #include "records.h"
+#include "spell.h"
 
 #define PICTURES "/.Recordbox/artwork.json"
 
@@ -39,7 +40,6 @@ struct job {
 	struct export_report *report;
 	struct drive drive;
 	struct library lib;
-	struct path_rule paths;
 	char date[16];
 
 	//
@@ -96,11 +96,6 @@ void export_free(struct export_report *report)
 static struct text text_of(const char *s)
 {
 	return (struct text){ s, strlen(s) };
-}
-
-static struct text buf_text(const struct buf *b)
-{
-	return (struct text){ (const char *)b->data, b->len };
 }
 
 static bool fail(struct job *j, const char *why)
@@ -379,7 +374,7 @@ static bool same_name(struct job *j, const struct export_track *t, struct text p
 	for (unsigned n = 0; n < 100 && !same && !b.failed; n++) {
 		b.len = 0;
 		drive_media_path(&j->drive, &b, t->info.artist, t->info.album, name_of(t), n);
-		same = !b.failed && change_same_path(&j->paths, path, buf_text(&b));
+		same = !b.failed && spell_same_path(path, buf_text(&b), &j->lib.failed);
 	}
 	if (b.failed)
 		j->lib.failed = true;
@@ -1033,8 +1028,7 @@ static bool run(struct job *j)
 		return false;
 	if (!drive_begin(&j->drive, r->root))
 		return good(j) && false;
-	j->drive.spell = r->spell;
-	j->drive.spell_context = r->context;
+	j->drive.apart = r->apart;
 	if (!read_drive(j) || !enough_space(j))
 		return good(j) && false;
 	j->report->onelibrary = change_has_onelibrary(&j->drive);
@@ -1045,7 +1039,7 @@ static bool run(struct job *j)
 	}
 	if (!set_nodes(j) || !write_sources(j))
 		return false;
-	if (!change_remove_nodes(&j->drive, &j->lib, &j->paths, r->remove_nodes, r->remove_node_count, r->remove_unused, &j->report->removed_lists, &j->report->removed_tracks))
+	if (!change_remove_nodes(&j->drive, &j->lib, r->remove_nodes, r->remove_node_count, r->remove_unused, &j->report->removed_lists, &j->report->removed_tracks))
 		return false;
 	if (j->lib.node_count > MAX_NODES)
 		return fail(j, "a drive cannot have more than 1000 playlists and folders");
@@ -1066,7 +1060,6 @@ bool export_run(struct export_report *report, const struct export_request *reque
 	}
 	j->req = request;
 	j->report = report;
-	j->paths = (struct path_rule){ .same = request->same_path, .context = request->context };
 	j->drive.log = -1;
 
 	bool ok = change_date(j->date);

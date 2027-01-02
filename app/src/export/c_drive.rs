@@ -194,7 +194,6 @@ pub fn change_drive(root: &Path, change: &DriveChange) -> Result<usize> {
         browse: browse.as_ref().map_or(null(), |b| b as *const _),
         device_name: device_name.as_ref().map_or(null(), |t| t as *const _),
         color_names: color_names.as_ref().map_or(null(), |n| n.as_ptr()),
-        paths: c::path_rule(),
     };
     let mut report = Box::new(MaybeUninit::<c::ChangeReport>::zeroed());
     // SAFETY: a report of zeros is a valid one. All the request points to lives until the end of
@@ -246,7 +245,6 @@ fn unused(root: &Path, delete: Option<&[PathBuf]>) -> Result<Vec<(PathBuf, u64)>
     use std::ffi::OsStr;
     use std::os::unix::ffi::OsStrExt;
     let path = c_path(root)?;
-    let rule = c::path_rule();
     // As the library has them: from the top of the drive, with a "/" at the start.
     let wanted: Option<Vec<Vec<u8>>> = delete.map(|files| files.iter().filter_map(|f| f.strip_prefix(root).ok()).map(|f| [b"/", f.as_os_str().as_bytes()].concat()).collect());
     let texts: Vec<c::Text> = wanted.iter().flatten().map(|f| c::Text { s: f.as_ptr().cast(), len: f.len() }).collect();
@@ -254,8 +252,8 @@ fn unused(root: &Path, delete: Option<&[PathBuf]>) -> Result<Vec<(PathBuf, u64)>
     // SAFETY: a struct of zeros is a valid one, and is used only until it is freed.
     unsafe {
         let ok = match wanted {
-            Some(_) => c::unused_delete(files.as_mut_ptr(), path.as_ptr(), &rule, texts.as_ptr(), texts.len()),
-            None => c::unused_find(files.as_mut_ptr(), path.as_ptr(), &rule),
+            Some(_) => c::unused_delete(files.as_mut_ptr(), path.as_ptr(), texts.as_ptr(), texts.len()),
+            None => c::unused_find(files.as_mut_ptr(), path.as_ptr()),
         };
         let files = files.assume_init_mut();
         let list = items(files.list, files.count).iter().map(|f| (root.join(OsStr::from_bytes(&items(f.path.s.cast::<u8>(), f.path.len)[1..])), f.size)).collect();

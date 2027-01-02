@@ -105,8 +105,8 @@ pub fn default_dir() -> PathBuf {
 
 /// rekordbox's folders are never written to.
 fn forbidden(p: &Path) -> bool {
-    let Some(home) = dirs::home_dir() else { return false };
-    p.starts_with(home.join("Music").join("rekordbox")) || dirs::data_dir().is_some_and(|d| p.starts_with(d.join("Pioneer")))
+    let Some(home) = crate::c_folders::home() else { return false };
+    p.starts_with(home.join("Music").join("rekordbox")) || crate::c_folders::data().is_some_and(|d| p.starts_with(d.join("Pioneer")))
 }
 
 /// The folder recordings are saved in.
@@ -311,7 +311,7 @@ impl App {
             self.toast_err(MSG_NO_FOLDER);
             return false;
         }
-        let wav = rec::next_rec_path(&dir, &chrono::Local::now().format("%Y-%m-%d").to_string());
+        let wav = rec::next_rec_path(&dir, &crate::c_dates::today());
         let p = &self.prefs.rec;
         let settings = rec::RecSettings { silence_db: p.silence_db as f64, silence_ms: p.silence_secs.clamp(1, 10) as f64 * 1000.0, auto_split: self.rec_auto_split(), auto_stop: p.stop_on_silence };
         let e = rec::engine();
@@ -598,7 +598,7 @@ impl App {
         let mut start = 0.0;
         for (i, (f, ms)) in post.files.iter().enumerate() {
             let tag = post.tags.get(i).cloned().unwrap_or_default();
-            let date = std::fs::metadata(f).and_then(|m| m.created()).ok().map(|t| chrono::DateTime::<chrono::Local>::from(t).format("%Y-%m-%d %I:%M %p").to_string()).unwrap_or_default();
+            let date = std::fs::metadata(f).and_then(|m| m.created()).ok().map(|t| crate::c_dates::local(c"%Y-%m-%d %I:%M %p", crate::c_dates::of(t))).unwrap_or_default();
             let head = CueHead { date, recorded_by: "recordbox".into(), title: tag.title, performer: tag.artist, file: f.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default(), ..Default::default() };
             let _ = rec::write_cue(f, &rec::cue_text(&head, &post.tracks, start as i64, *ms as i64));
             start += ms;
@@ -1015,8 +1015,7 @@ fn row_track(f: &Path, size: u64, secs: f64) -> crate::model::Track {
     t.bitrate = 1411;
     t.track_no = tag.track_no as i32;
     if let Ok(m) = std::fs::metadata(f).and_then(|m| m.modified()) {
-        let d: chrono::DateTime<chrono::Local> = m.into();
-        t.date_created = d.format("%Y-%m-%d").to_string();
+        t.date_created = crate::c_dates::day_of(crate::c_dates::of(m));
     }
     t
 }
@@ -1206,7 +1205,7 @@ fn remove_window(app: &mut App, ctx: &crate::context::Context) {
         Some(0) => {
             app.preview_stop();
             // (Moved to the Trash rather than erased, so a slip can be undone.)
-            let trash = dirs::home_dir().map(|h| h.join(".Trash"));
+            let trash = crate::c_folders::home().map(|h| h.join(".Trash"));
             for p in [f.clone(), f.with_extension("cue")] {
                 if !p.exists() {
                     continue;
@@ -1751,13 +1750,13 @@ mod tests {
 
     #[test]
     fn recordings_never_go_into_rekordboxs_folders() {
-        let home = dirs::home_dir().unwrap();
+        let home = crate::c_folders::home().unwrap();
         let mut p = RecPrefs::default();
         assert_eq!(rec_dir(&p), default_dir());
         assert!(default_dir().ends_with("Recordings"));
         p.dir = home.join("Music/rekordbox/Recording").to_string_lossy().to_string();
         assert_eq!(rec_dir(&p), default_dir(), "rekordbox's own recording folder is refused");
-        p.dir = dirs::data_dir().unwrap().join("Pioneer/rekordbox").to_string_lossy().to_string();
+        p.dir = crate::c_folders::data().unwrap().join("Pioneer/rekordbox").to_string_lossy().to_string();
         assert_eq!(rec_dir(&p), default_dir());
         p.dir = "/tmp/my recordings".into();
         assert_eq!(rec_dir(&p), PathBuf::from("/tmp/my recordings"));

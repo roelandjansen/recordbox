@@ -17,6 +17,7 @@
 
 #include "analysis.h"
 #include "files.h"
+#include "spell.h"
 
 #define JOURNAL ".Recordbox/journal"
 #define JOURNAL_LOG JOURNAL "/journal.log"
@@ -1111,9 +1112,10 @@ void drive_media_path(const struct drive *d, struct buf *out, struct text artist
 	drive_media_folder(&path, artist, album);
 	buf_add_u8(&path, '/');
 	drive_media_name(&path, name, n);
-	if (d->spell && !path.failed)
-		d->spell(d->spell_context, &path);
-	buf_add(out, path.data, path.len);
+	if (d->apart)
+		spell_apart(out, buf_text(&path));
+	else
+		buf_add(out, path.data, path.len);
 	if (path.failed)
 		out->failed = true;
 	buf_free(&path);
