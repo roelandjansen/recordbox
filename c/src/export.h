@@ -19,7 +19,7 @@
 //
 // All texts are UTF-8 in the composed form (NFC), except for `file`, and stay in use until
 // export_run() returns.
-// Drives with FAT32 and exFAT are supported, and with HFS+ when `spell` gives its form of names.
+// Drives with FAT32 and exFAT are supported, and with HFS+ when `apart` is set.
 //
 
 struct export_tag {
@@ -117,11 +117,9 @@ struct export_request {
 	bool (*load_picture)(void *context, size_t index, struct export_picture *picture);
 
 	//
-	// Optional, for drives with other forms of names than NFC: see struct drive, and whether two paths
-	// are the same file (default: when their letters are, but for upper and lower case).
+	// Whether the drive has HFS+: see struct drive.
 	//
-	void (*spell)(void *context, struct buf *path);
-	bool (*same_path)(void *context, struct text a, struct text b);
+	bool apart;
 
 	//
 	// Optional. Called before every track, by id, with `total` at the end. false stops the export.

@@ -7,6 +7,7 @@
 #include <time.h>
 
 #include "analysis.h"
+#include "spell.h"
 
 #define ONELIBRARY "/PIONEER/rekordbox/exportLibrary.db"
 
@@ -51,48 +52,43 @@ bool change_picture_used(const struct library *lib, struct text picture, size_t 
 	return false;
 }
 
-bool change_same_path(const struct path_rule *rule, struct text a, struct text b)
-{
-	return rule->same ? rule->same(rule->context, a, b) : text_same_letters(a, b);
-}
-
 // ---------------------------------------------------------------------------------------
 // Removing
 // ---------------------------------------------------------------------------------------
 
-static bool file_in_use(const struct library *lib, const struct path_rule *rule, struct text path)
+static bool file_in_use(struct library *lib, struct text path)
 {
 	for (size_t i = 0; i < lib->track_count; i++) {
-		if (change_same_path(rule, lib->tracks[i].file_path, path))
+		if (spell_same_path(lib->tracks[i].file_path, path, &lib->failed))
 			return true;
 	}
 	return false;
 }
 
 // A path that is not on the drive is left alone: the database can come from anyone.
-static bool delete_file(struct drive *d, struct library *lib, const struct path_rule *rule, struct text path)
+static bool delete_file(struct drive *d, struct library *lib, struct text path)
 {
 	if (!good(d, lib))
 		return false;
-	if (drive_look(d, path) != DRIVE_PRESENT || file_in_use(lib, rule, path))
+	if (drive_look(d, path) != DRIVE_PRESENT || file_in_use(lib, path))
 		return true;
 
 	const struct text full = library_join(lib, path, TEXT(""));
 	return good(d, lib) && drive_delete(d, full.s);
 }
 
-static bool delete_files(struct drive *d, struct library *lib, const struct path_rule *rule, const struct lib_track *gone)
+static bool delete_files(struct drive *d, struct library *lib, const struct lib_track *gone)
 {
 	const struct text base = change_analysis_base(d, gone->analyze_path);
 	const struct text picture = gone->artwork_path;
-	bool ok = delete_file(d, lib, rule, gone->file_path);
+	bool ok = delete_file(d, lib, gone->file_path);
 
 	for (size_t i = 0; ok && base.len && i < ANALYSIS_FILES; i++)
-		ok = delete_file(d, lib, rule, library_join(lib, base, analysis_extensions[i]));
+		ok = delete_file(d, lib, library_join(lib, base, analysis_extensions[i]));
 	if (ok && base.len)
-		ok = delete_file(d, lib, rule, library_join(lib, base, TEXT(".3EX")));
+		ok = delete_file(d, lib, library_join(lib, base, TEXT(".3EX")));
 	if (ok && (text_starts_with(picture, TEXT(PICTURE_FOLDER)) || text_starts_with(picture, TEXT("/.PIONEER/Artwork/"))) && !change_picture_used(lib, picture, SIZE_MAX))
-		ok = delete_file(d, lib, rule, change_large_picture(lib, picture)) && delete_file(d, lib, rule, picture);
+		ok = delete_file(d, lib, change_large_picture(lib, picture)) && delete_file(d, lib, picture);
 	return ok;
 }
 
@@ -101,7 +97,7 @@ bool change_has_onelibrary(const struct drive *d)
 	return drive_look(d, TEXT(ONELIBRARY)) == DRIVE_PRESENT;
 }
 
-bool change_remove_tracks(struct drive *d, struct library *lib, const struct path_rule *rule, uint32_t *ids, size_t *count)
+bool change_remove_tracks(struct drive *d, struct library *lib, uint32_t *ids, size_t *count)
 {
 	const size_t wanted = library_sort_ids(ids, *count);
 	struct lib_track *gone = calloc(wanted + 1, sizeof(*gone));
@@ -126,13 +122,13 @@ bool change_remove_tracks(struct drive *d, struct library *lib, const struct pat
 	bool ok = true;
 	if (!change_has_onelibrary(d)) {
 		for (size_t i = 0; i < n && ok; i++)
-			ok = delete_files(d, lib, rule, &gone[i]);
+			ok = delete_files(d, lib, &gone[i]);
 	}
 	free(gone);
 	return ok;
 }
 
-bool change_remove_nodes(struct drive *d, struct library *lib, const struct path_rule *rule, const uint32_t *ids, size_t count, bool unused, size_t *lists, size_t *tracks)
+bool change_remove_nodes(struct drive *d, struct library *lib, const uint32_t *ids, size_t count, bool unused, size_t *lists, size_t *tracks)
 {
 	const size_t before = lib->node_count;
 	size_t found = 0;
@@ -149,7 +145,7 @@ bool change_remove_nodes(struct drive *d, struct library *lib, const struct path
 	if (!unused)
 		return true;
 	*tracks = library_unused_tracks(lib, in_them, found);
-	return change_remove_tracks(d, lib, rule, in_them, tracks);
+	return change_remove_tracks(d, lib, in_them, tracks);
 }
 
 // ---------------------------------------------------------------------------------------
@@ -227,7 +223,7 @@ static bool run(struct drive *d, struct library *lib, struct change_report *repo
 		if (!library_remove_histories(lib, &r->histories[i], 1))
 			return stop(report, CHANGE_NO_HISTORY, "the history is not on the drive");
 	}
-	if (!change_remove_nodes(d, lib, &r->paths, r->nodes, r->node_count, r->remove_unused, &report->removed_lists, &report->removed_tracks))
+	if (!change_remove_nodes(d, lib, r->nodes, r->node_count, r->remove_unused, &report->removed_lists, &report->removed_tracks))
 		return false;
 	if (count) {
 		uint32_t *ids = library_ids(lib, count);
@@ -235,7 +231,7 @@ static bool run(struct drive *d, struct library *lib, struct change_report *repo
 		if (!ids)
 			return false;
 		memcpy(ids, r->tracks, count * sizeof(*ids));
-		if (!change_remove_tracks(d, lib, &r->paths, ids, &count))
+		if (!change_remove_tracks(d, lib, ids, &count))
 			return false;
 		report->removed_tracks += count;
 	}

@@ -6,8 +6,7 @@
 
 use super::anlz;
 use super::c_anlz::{cues_for_drive, us};
-use super::c_api::{self as c, bytes, given, same_path, settings, Texts, NO_BYTES, NO_TEXT};
-use super::names::decompose;
+use super::c_api::{self as c, bytes, settings, Texts, NO_BYTES, NO_TEXT};
 use super::usb::{is_3ex, row_key_name, row_tempo, ExportNode, ExportReport, ExportRequest, ExportTrack, Progress};
 use crate::model::*;
 use anyhow::{anyhow, Result};
@@ -215,7 +214,7 @@ impl Job<'_> {
     }
 }
 
-fn picture_sizes(path: &str) -> Option<[Vec<u8>; 2]> {
+pub(crate) fn picture_sizes(path: &str) -> Option<[Vec<u8>; 2]> {
     let img = crate::c_picture::Pixels::read_file(path)?;
     Some([img.fill(80, 80)?.jpeg(75)?, img.fill(240, 240)?.jpeg(75)?])
 }
@@ -254,16 +253,6 @@ unsafe extern "C" fn load_picture(context: *mut c_void, index: usize, picture: *
 
 unsafe extern "C" fn progress(context: *mut c_void, done: usize, total: usize) -> bool {
     call(context, false, |job| job.step(done, total))
-}
-
-/// Names on HFS+ are decomposed.
-unsafe extern "C" fn spell(context: *mut c_void, path: *mut c::Buf) {
-    call(context, (), |_| {
-        let given = given(c::Text { s: (*path).data.cast(), len: (*path).len });
-        let spelled = decompose(&given);
-        (*path).len = 0;
-        c::buf_add(path, spelled.as_ptr().cast(), spelled.len());
-    })
 }
 
 /// The app's words for what went wrong.
@@ -350,8 +339,7 @@ pub fn run(req: &ExportRequest, phrases: &HashMap<i64, crate::phrase::Structure>
         remove_unused: req.delete_unreferenced,
         load: Some(load),
         load_picture: Some(load_picture),
-        spell: super::names::fs_decomposes(&req.fs).then_some(spell as _),
-        same_path: Some(same_path),
+        apart: req.fs == "hfs",
         progress: Some(progress),
         context: (&mut job as *mut Job).cast(),
     };

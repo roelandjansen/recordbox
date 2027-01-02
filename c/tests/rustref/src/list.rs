@@ -132,13 +132,12 @@ pub fn export(root: &Path, text: &str, app: bool) -> bool {
 
 /// Pictures for the lists, in the two sizes the app makes of them, and the names it knows them by.
 pub fn pictures(dir: &Path) {
-    use image::imageops::FilterType::Triangle;
     for n in 0..4u8 {
         let path = dir.join(format!("p{n}.png"));
         image::RgbImage::from_fn(300, 260, |x, y| image::Rgb([x as u8, y as u8, n * 60])).save(&path).unwrap();
-        let img = image::open(&path).unwrap();
-        for (name, size) in [("small", 80), ("large", 240)] {
-            img.resize_to_fill(size, size, Triangle).to_rgb8().save(dir.join(format!("p{n}_{name}.jpg"))).unwrap();
+        let sizes = crate::c_export::picture_sizes(&path.to_string_lossy()).unwrap();
+        for (name, jpeg) in ["small", "large"].into_iter().zip(sizes) {
+            std::fs::write(dir.join(format!("p{n}_{name}.jpg")), jpeg).unwrap();
         }
         std::fs::write(dir.join(format!("p{n}.key")), crate::files::hex(crate::files::sha256_file(&path).unwrap())).unwrap();
     }
