@@ -903,14 +903,10 @@ fn render_dialog(app: &mut App, ctx: &crate::context::Context, mut dlg: RenderDl
                 let mut shown = dir.to_string_lossy().to_string();
                 ui.add_enabled(false, TextField::new(&mut shown).desired_width(262.0));
                 if ui.add(kit::btn("Browse").min_size(vec2(70.0, 22.0))).clicked() {
-                    let mut d = rfd::FileDialog::new();
-                    if dir.is_dir() {
-                        d = d.set_directory(&dir);
-                    }
-                    if let Some(f) = d.pick_folder() {
+                    crate::choose::Choose::new("Location of Files").at(&dir).folder(app, |app, f| {
                         app.prefs.edit.render_dir = f.to_string_lossy().to_string();
                         app.save_prefs();
-                    }
+                    });
                 }
             });
             g.end_row();

@@ -18,7 +18,6 @@ cpal = "0.15"
 # MIDI controllers (ALSA).
 midir = "0.10"
 rustfft = "6.4"
-rfd = "0.15"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 serde = { version = "1", features = ["derive"] }
 # Preserve the exact anchor fingerprint of a shifted grid on reload.

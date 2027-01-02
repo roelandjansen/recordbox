@@ -3,6 +3,7 @@
 mod analysis;
 mod app;
 mod app_hooks;
+mod choose;
 mod context;
 mod contrast;
 mod audio;

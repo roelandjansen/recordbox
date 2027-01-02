@@ -567,14 +567,14 @@ fn devices_tree(app: &mut App, ui: &mut Ui) {
     dr.right_menu(|ui| {
         if ui.item("Add a folder as a device…").tip("Export into any folder, for example to prepare a drive image or test an export.").clicked() {
             ui.close_menus();
-            if let Some(d) = rfd::FileDialog::new().pick_folder() {
+            crate::choose::Choose::new("Add a folder as a device").folder(app, move |app, d| {
                 let s = d.to_string_lossy().to_string();
                 if !app.prefs.devices_extra.contains(&s) {
                     app.prefs.devices_extra.push(s);
                     app.save_prefs();
                 }
                 app.scan_devices();
-            }
+            });
         }
         if ui.item("Export to device…").clicked() {
             ui.close_menus();

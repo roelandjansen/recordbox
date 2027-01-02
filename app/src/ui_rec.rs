@@ -1277,7 +1277,7 @@ pub fn prefs_page(app: &mut App, ui: &mut Ui) {
             }
             ui.add_space(4.0);
             if ui.add(btn("Browse").exact(vec2(100.0, 22.0))).clicked() {
-                if let Some(d) = rfd::FileDialog::new().set_title("Location of Files").set_directory(rec_dir(&app.prefs.rec)).pick_folder() {
+                crate::choose::Choose::new("Location of Files").at(rec_dir(&app.prefs.rec)).folder(app, move |app, d| {
                     if forbidden(&d) {
                         app.toast_err("recordbox does not save into rekordbox's own folders. Choose another folder.");
                     } else {
@@ -1286,9 +1286,9 @@ pub fn prefs_page(app: &mut App, ui: &mut Ui) {
                             app.prefs.rec.dirs.push(s.clone());
                         }
                         app.prefs.rec.dir = s;
-                        changed = true;
+                        app.save_prefs();
                     }
-                }
+                });
             }
         });
         separator(ui);

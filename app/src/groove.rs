@@ -1411,19 +1411,10 @@ impl App {
     /// None and the panel is cancelled nothing happens) is unpacked into the factory folder
     /// and its kit goes onto the decks' slots, as the first showing of the panel does.
     pub fn groove_import_pack(&mut self, path: Option<std::path::PathBuf>) {
-        let pack = match path {
-            Some(p) => p,
-            None => {
-                let start = std::path::Path::new(FACTORY_PACK).parent().map(|p| p.to_path_buf()).unwrap_or_default();
-                let mut d = rfd::FileDialog::new().set_title("GROOVE CIRCUIT FACTORY SAMPLES PACK").add_filter("GROOVE CIRCUIT pack", &["spp", "zip"]);
-                if start.is_dir() {
-                    d = d.set_directory(&start);
-                }
-                match d.pick_file() {
-                    Some(p) => p,
-                    None => return,
-                }
-            }
+        let Some(pack) = path else {
+            let start = std::path::Path::new(FACTORY_PACK).parent().unwrap_or(std::path::Path::new(""));
+            crate::choose::Choose::new("GROOVE CIRCUIT FACTORY SAMPLES PACK").only("GROOVE CIRCUIT pack", &["spp", "zip"]).at(start).file(self, |app, f| app.groove_import_pack(Some(f)));
+            return;
         };
         let decks: Vec<usize> = (0..self.deck_count() as usize).collect();
         for d in &decks {

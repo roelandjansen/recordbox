@@ -590,9 +590,9 @@ pub fn handle(app: &mut App, id: &str) {
         "save_info_txt" | "save_info_m3u8" => {
             if let Some(n) = current_node(app).cloned() {
                 let (ext, kind) = if id == "save_info_txt" { ("txt", "Text") } else { ("m3u8", "M3U8 playlist") };
-                if let Some(f) = rfd::FileDialog::new().set_title("Save Playlist Info").set_file_name(format!("{}.{ext}", n.name)).add_filter(kind, &[ext]).save_file() {
+                crate::choose::Choose::new("Save Playlist Info").name(format!("{}.{ext}", n.name)).only(kind, &[ext]).save(app, move |app, f| {
                     app.export_playlist_file(n.id, &f);
-                }
+                });
             }
         }
         "copy_to_playlists" => {
@@ -634,25 +634,25 @@ pub fn handle(app: &mut App, id: &str) {
         },
         "shortcuts" => app.dialogs.ext.shortcuts_open = true,
         "import_track" | "t_import_track" => {
-            if let Some(files) = rfd::FileDialog::new().set_title("Import Track").add_filter("Audio", &AUDIO_EXT).pick_files() {
+            crate::choose::Choose::new("Import Track").only("Audio", &AUDIO_EXT).files(app, move |app, files| {
                 let pl = app.is_manual_playlist();
                 app.import_paths(files, pl);
-            }
+            });
         }
         "import_folder" => {
-            if let Some(d) = rfd::FileDialog::new().set_title("Import Folder").pick_folder() {
+            crate::choose::Choose::new("Import Folder").folder(app, move |app, d| {
                 let pl = app.is_manual_playlist();
                 app.import_paths(vec![d], pl);
-            }
+            });
         }
         "import_playlist" | "p_import_playlist" => {
-            if let Some(f) = rfd::FileDialog::new().set_title("Import Playlist").add_filter("Playlist", &["m3u", "m3u8", "pls", "txt"]).pick_file() {
+            crate::choose::Choose::new("Import Playlist").only("Playlist", &["m3u", "m3u8", "pls", "txt"]).file(app, move |app, f| {
                 let parent = crate::prefs_ext::current_parent(app);
                 if let Some(id) = app.import_playlist_file(&f, parent) {
                     app.side = SideMode::Playlists;
                     app.set_view(View::Playlist(id));
                 }
-            }
+            });
         }
         "backup" => {
             if app.dialogs.ext.backup_job.is_none() {
@@ -661,19 +661,19 @@ pub fn handle(app: &mut App, id: &str) {
         }
         "restore" => {
             if app.dialogs.ext.backup_job.is_none() {
-                if let Some(f) = rfd::FileDialog::new().set_title("Open backup file").add_filter("recordbox library backup", &["zip"]).pick_file() {
+                crate::choose::Choose::new("Open backup file").only("recordbox library backup", &["zip"]).file(app, move |app, f| {
                     match crate::backup::read_contents(&f) {
                         Ok(c) => app.dialogs.ext.restore_ask = Some((f, c)),
                         Err(e) => app.dialogs.ext.backup_done = Some(("Library Restoration".into(), format!("Unable to restore the collection.\n{e}"))),
                     }
-                }
+                });
             }
         }
         "missing" => app.open_missing_file_manager(),
         "relocate_missing" => {
-            if let Some(d) = rfd::FileDialog::new().set_title("Folder to search for the missing files").pick_folder() {
+            crate::choose::Choose::new("Folder to search for the missing files").folder(app, move |app, d| {
                 app.relocate_missing(&d);
-            }
+            });
         }
         "auto_relocate" => {
             // The selected missing tracks, or every missing track when none is selected.
@@ -682,17 +682,14 @@ pub fn handle(app: &mut App, id: &str) {
         }
         "relocate" => {
             if let Some(t) = sel.first().and_then(|t| app.track(*t)).cloned() {
-                let mut d = rfd::FileDialog::new().set_title(format!("Relocate {}", t.display_title())).add_filter("Audio", &AUDIO_EXT);
-                if let Some(p) = std::path::Path::new(&t.path).parent().filter(|p| p.is_dir()) {
-                    d = d.set_directory(p);
-                }
-                if let Some(f) = d.pick_file() {
+                let at = std::path::Path::new(&t.path).parent().unwrap_or(std::path::Path::new("")).to_path_buf();
+                crate::choose::Choose::new(format!("Relocate {}", t.display_title())).only("Audio", &AUDIO_EXT).at(at).file(app, move |app, f| {
                     if app.relocate_track(t.id, &f.to_string_lossy()) {
                         app.toast("Track relocated.");
                     } else {
                         app.toast_err("That file could not be used for this track.");
                     }
-                }
+                });
             }
         }
         "sync_rekordbox" => {
@@ -703,23 +700,18 @@ pub fn handle(app: &mut App, id: &str) {
             }
         }
         "import_xml" => {
-            let mut d = rfd::FileDialog::new().add_filter("XML", &["xml"]);
-            if let Some(p) = app.prefs.rekordbox_xml_path.as_deref().and_then(|p| std::path::Path::new(p).parent()).filter(|p| p.is_dir()) {
-                d = d.set_directory(p);
-            }
-            if let Some(f) = d.pick_file() {
-                app.import_xml(&f);
-            }
+            let at = app.prefs.rekordbox_xml_path.as_deref().and_then(|p| std::path::Path::new(p).parent()).unwrap_or(std::path::Path::new("")).to_path_buf();
+            crate::choose::Choose::new("Import rekordbox xml").only("XML", &["xml"]).at(at).file(app, |app, f| app.import_xml(&f));
         }
         "export_xml" => {
-            if let Some(f) = rfd::FileDialog::new().set_file_name("collection.xml").save_file() {
+            crate::choose::Choose::new("Export Collection in xml format").name("collection.xml").only("XML", &["xml"]).save(app, move |app, f| {
                 app.export_collection_xml(&f);
-            }
+            });
         }
         "export_playlists_info" => {
-            if let Some(d) = rfd::FileDialog::new().set_title("Export Playlists Information").pick_folder() {
+            crate::choose::Choose::new("Export Playlists Information").folder(app, move |app, d| {
                 app.export_all_playlists_info(&d);
-            }
+            });
         }
         "library_folder" => {
             crate::desktop::open(crate::db::data_dir());
@@ -880,9 +872,9 @@ pub fn handle(app: &mut App, id: &str) {
         }
         "save_playlist_info" => {
             if let Some(n) = current_node(app).cloned() {
-                if let Some(f) = rfd::FileDialog::new().set_title("Save Playlist Info").set_file_name(format!("{}.txt", n.name)).add_filter("Text (rekordbox)", &["txt"]).add_filter("M3U8 playlist", &["m3u8"]).add_filter("PLS playlist", &["pls"]).save_file() {
+                crate::choose::Choose::new("Save Playlist Info").name(format!("{}.txt", n.name)).only("Text (rekordbox)", &["txt"]).only("M3U8 playlist", &["m3u8"]).only("PLS playlist", &["pls"]).save(app, move |app, f| {
                     app.export_playlist_file(n.id, &f);
-                }
+                });
             }
         }
         "export_device" => crate::ui_browser::open_export(app, vec![], vec![]),

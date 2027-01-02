@@ -386,42 +386,47 @@ fn project_data(p: &Project) -> ProjectData {
 }
 
 /// The save panel (or, in a scripted run, the file named by PREPDECK_EDIT_SAVE).
-fn choose_save_file(p: &Project, save_as: bool) -> Option<PathBuf> {
+fn choose_save_file(app: &mut App, title: &str, save_as: bool, then: impl FnOnce(&mut App, PathBuf) + 'static) {
     if let Ok(f) = std::env::var("PREPDECK_EDIT_SAVE") {
-        return Some(PathBuf::from(f));
+        return then(app, PathBuf::from(f));
     }
     let dir = proj::project_dir();
     let _ = std::fs::create_dir_all(&dir);
-    let name = proj::default_file(&dir, &p.track.display_title());
-    rfd::FileDialog::new()
-        .set_title(if save_as { "Save project file as" } else { "Save project file" })
-        .add_filter("rekordbox project", &[proj::EXT])
-        .set_directory(&dir)
-        .set_file_name(name.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default())
-        .save_file()
-        .map(|f| if f.extension().is_none() { f.with_extension(proj::EXT) } else { f })
+    let name = proj::default_file(&dir, title);
+    crate::choose::Choose::new(if save_as { "Save project file as" } else { "Save project file" })
+        .only("rekordbox project", &[proj::EXT])
+        .at(&dir)
+        .name(name.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default())
+        .save(app, then);
 }
 
-/// Save the project; `then` runs afterwards when it worked. Returns whether it was saved
-/// now (false also when a tip or a panel is in the way or was cancelled).
-pub fn save_project(app: &mut App, save_as: bool, then: Option<Pending>) -> bool {
-    let Some(p) = &app.edit.project else { return false };
-    let needs_file = p.file.is_none() || save_as;
+/// Save the project; `then` runs afterwards when it worked. A tip or a panel can come first.
+pub fn save_project(app: &mut App, save_as: bool, then: Option<Pending>) {
+    let Some(p) = &app.edit.project else { return };
     if p.file.is_none() && !app.prefs.edit.no_render_tip && !matches!(app.edit.modal, Some(Modal::RenderTip { .. })) {
         app.edit.modal = Some(Modal::RenderTip { save_as, then, dont_show: false });
-        return false;
+        return;
     }
-    let path = if needs_file {
-        match choose_save_file(p, save_as) {
-            Some(f) => f,
-            None => return false,
+    match p.file.clone().filter(|_| !save_as) {
+        Some(path) => write_project(app, path, then),
+        None => {
+            let (title, audio) = (p.track.display_title(), p.audio.clone());
+            choose_save_file(app, &title, save_as, move |app, path| {
+                // (Another track can have been opened meanwhile.)
+                if app.edit.project.as_ref().is_some_and(|p| Arc::ptr_eq(&p.audio, &audio)) {
+                    write_project(app, path, then);
+                } else {
+                    app.toast_err("The project was closed before its file was chosen. It was not saved.");
+                }
+            });
         }
-    } else {
-        p.file.clone().unwrap()
-    };
+    }
+}
+
+fn write_project(app: &mut App, path: PathBuf, then: Option<Pending>) {
+    let Some(p) = app.edit.project.as_mut() else { return };
     match proj::save(&path, &project_data(p)) {
         Ok(()) => {
-            let p = app.edit.project.as_mut().unwrap();
             p.file = Some(path.clone());
             p.session.mark_saved();
             proj::touch_recent(&mut app.prefs.edit.recent, &path);
@@ -429,12 +434,8 @@ pub fn save_project(app: &mut App, save_as: bool, then: Option<Pending>) -> bool
             if let Some(next) = then {
                 run_pending(app, next);
             }
-            true
         }
-        Err(e) => {
-            alert(app, "Save project", e.message());
-            false
-        }
+        Err(e) => alert(app, "Save project", e.message()),
     }
 }
 
@@ -483,13 +484,7 @@ pub fn run_pending(app: &mut App, what: Pending) {
         Pending::OpenFile(f) => open_file(app, &f),
         Pending::OpenDialog => {
             let dir = proj::project_dir();
-            let mut d = rfd::FileDialog::new().set_title("Select project file").add_filter("rekordbox project", &[proj::EXT]);
-            if dir.is_dir() {
-                d = d.set_directory(&dir);
-            }
-            if let Some(f) = d.pick_file() {
-                open_file(app, &f);
-            }
+            crate::choose::Choose::new("Select project file").only("rekordbox project", &[proj::EXT]).at(dir).file(app, |app, f| open_file(app, &f));
         }
         Pending::Close => unload(app),
         Pending::SwitchMode(m) => {

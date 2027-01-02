@@ -535,24 +535,24 @@ pub fn page(app: &mut App, ui: &mut Ui, mode: Mode) {
         }
         Some("reset") => app.dialogs.ext.reset_ask = Some(Some(3)),
         Some("export") => {
-            if let Some(f) = rfd::FileDialog::new().set_file_name(format!("{}.mappings", shown.trim_end_matches(" (Preset)"))).add_filter("rekordbox key mapping", &["mappings"]).save_file() {
+            crate::choose::Choose::new("Export key mapping").name(format!("{}.mappings", shown.trim_end_matches(" (Preset)"))).only("rekordbox key mapping", &["mappings"]).save(app, move |app, f| {
                 if let Err(e) = std::fs::write(&f, to_mappings_file(&app.prefs, mode, &cur, &shown)) {
                     app.toast_err(format!("Could not write {}: {e}", f.display()));
                 }
-            }
+            });
         }
         Some("import") => {
-            if let Some(f) = rfd::FileDialog::new().add_filter("rekordbox key mapping", &["mappings"]).pick_file() {
+            crate::choose::Choose::new("Import key mapping").only("rekordbox key mapping", &["mappings"]).file(app, move |app, f| {
                 match std::fs::read_to_string(&f).ok().and_then(|t| from_mappings_file(&t)) {
                     Some((name, map)) => {
                         let name = if is_preset(&name, mode) || name == OWN || PRESETS.iter().any(|p| p.1 == name) || app.prefs.rb.key_mappings.contains_key(&name) { free_name(&app.prefs, &name) } else { name };
                         app.prefs.rb.key_mappings.insert(name.clone(), map);
                         select(&mut app.prefs, mode, &name);
-                        dirty = true;
+                        app.save_prefs();
                     }
                     None => app.toast_err("The selected file is not a key mapping file."),
                 }
-            }
+            });
         }
         _ => {}
     }

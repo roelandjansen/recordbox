@@ -273,11 +273,12 @@ pub fn page_sampler(app: &mut App, ui: &mut Ui) {
         it.changed
     });
     if browse {
-        if let Some(d) = rfd::FileDialog::new().set_title("Location of Files").pick_folder() {
-            p.sampler.capture_dir = d.to_string_lossy().to_string();
-            changed = true;
-        }
+        crate::choose::Choose::new("Location of Files").folder(app, move |app, d| {
+            app.prefs.sampler.capture_dir = d.to_string_lossy().to_string();
+            app.save_prefs();
+        });
     }
+    let p = &mut app.prefs;
     changed |= item(ui, "ControllerAutoPanelMode", 92.0, |it| {
         it.title("Auto Panel Mode");
         it.hint("Enable: the sampler panel opens by itself when the sampler is played.");
