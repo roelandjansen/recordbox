@@ -39,6 +39,9 @@ computer, and recovering a change that was cut short. `c_tags.rs` reads the tags
 | `src/key_name.[ch]` | the key that a name such as "Am" or "8A" stands for |
 | `src/playlist_file.[ch]` | files with a playlist: m3u, pls and the table of rekordbox |
 | `src/itunes.[ch]` | the library of iTunes, from the XML file that it writes |
+| `src/mounts.[ch]` | the USB drives and cards that are mounted, and taking them out |
+| `src/desktop.[ch]` | what the app asks of the desktop: opening files, its settings, its fonts |
+| `src/run.[ch]` | running other programs |
 | `src/text_number.[ch]` | numbers that people or other programs wrote |
 | `src/backup.[ch]` | backups of that library in one zip file, and putting one back. In the same library |
 | `src/zip.[ch]`, `src/files.[ch]` | making and reading zip files of any size; writing to files, making folders and giving files their name, which several parts do |

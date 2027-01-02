@@ -17,6 +17,7 @@
 #include "notes.h"
 #include "pack.h"
 #include "itunes.h"
+#include "mounts.h"
 #include "playlist_file.h"
 #include "rekordbox_rule.h"
 #include "rule.h"
@@ -82,6 +83,10 @@ const size_t recordbox_layout[] = {
 	SIZE(stored_grid), AT(stored_grid, part_count), AT(stored_grid, beats), AT(stored_grid, beat_count), AT(stored_grid, beats_for), AT(stored_grid, bar_start), AT(stored_grid, memory),
 	SIZE(stored_condition), AT(stored_condition, value2), AT(stored_condition, field), AT(stored_condition, test), AT(stored_condition, months),
 	SIZE(stored_rule), AT(stored_rule, count), AT(stored_rule, all), AT(stored_rule, auto_update), AT(stored_rule, memory), AT(stored_rule, texts),
+	SIZE(mount), AT(mount, point), AT(mount, fs), AT(mount, source), AT(mount, read_only),
+	SIZE(usb_drive), AT(usb_drive, name), AT(usb_drive, fs),
+	SIZE(mounts), AT(mounts, count), AT(mounts, memory), AT(mounts, text),
+	SIZE(usb_drives), AT(usb_drives, drives), AT(usb_drives, folders),
 	SIZE(itunes_track), AT(itunes_track, title), AT(itunes_track, artist), AT(itunes_track, album), AT(itunes_track, genre), AT(itunes_track, composer), AT(itunes_track, grouping), AT(itunes_track, comments), AT(itunes_track, bpm), AT(itunes_track, ms), AT(itunes_track, year), AT(itunes_track, rating),
 	SIZE(itunes_list), AT(itunes_list, folder), AT(itunes_list, parent), AT(itunes_list, tracks), AT(itunes_list, count),
 	SIZE(itunes), AT(itunes, track_count), AT(itunes, lists), AT(itunes, list_count), AT(itunes, xml), AT(itunes, memory),

@@ -1,76 +1,71 @@
 //! What the app asks of the Linux desktop: opening files and folders, showing a file in the
-//! file manager, and a few of the desktop's settings.
+//! file manager, and a few of the desktop's settings. Connecting code for `c/src/desktop.h`.
 
+use crate::export::c_api::{buf_free, Buf};
+use std::ffi::{c_char, c_uint, CStr, CString, OsStr};
+use std::mem::zeroed;
+use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::Path;
-use std::process::{Command, Stdio};
 
-/// Run a program to its end with its output kept quiet; true when it succeeded.
-fn run(cmd: &mut Command) -> bool {
-    cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status().map(|s| s.success()).unwrap_or(false)
+extern "C" {
+    fn desktop_open(target: *const c_char) -> bool;
+    fn desktop_show(path: *const c_char) -> bool;
+    fn desktop_setting(out: *mut Buf, key: *const c_char) -> bool;
+    fn desktop_computer(out: *mut Buf) -> bool;
+    fn desktop_font(file: *mut Buf, pattern: *const c_char, families: *const c_char, number: *mut c_uint) -> bool;
+}
+
+/// What `f` adds to a buffer; None when it says there is nothing.
+fn answer(f: impl FnOnce(*mut Buf) -> bool) -> Option<Vec<u8>> {
+    // SAFETY: a buffer of zeros is an empty one; its bytes are copied before it is freed.
+    unsafe {
+        let mut b: Buf = zeroed();
+        let done = f(&mut b);
+        let bytes = if b.len == 0 { vec![] } else { std::slice::from_raw_parts(b.data, b.len).to_vec() };
+        buf_free(&mut b);
+        done.then_some(bytes)
+    }
+}
+
+/// On a thread of its own, as it waits for another program.
+fn beside(what: &OsStr, f: unsafe extern "C" fn(*const c_char) -> bool) {
+    // (No file has a 0 in its name.)
+    let Ok(what) = CString::new(what.as_bytes()) else { return };
+    // SAFETY: the name is there until the call is done.
+    std::thread::spawn(move || unsafe { f(what.as_ptr()) });
 }
 
 /// Open a file, folder or address with the program the desktop has for it.
-pub fn open(target: impl AsRef<std::ffi::OsStr>) {
-    let target = target.as_ref().to_owned();
-    // On a thread of its own: it waits for the program, so that none stays behind as a zombie.
-    std::thread::spawn(move || run(Command::new("xdg-open").arg(&target)));
+pub fn open(target: impl AsRef<OsStr>) {
+    beside(target.as_ref(), desktop_open);
 }
 
 /// Show a file in the file manager, selected where the file manager can do that; otherwise
 /// its folder is opened.
 pub fn show_in_folder(file: impl AsRef<Path>) {
-    let file = file.as_ref().to_path_buf();
-    std::thread::spawn(move || {
-        let dbus = Command::new("gdbus")
-            .args(["call", "--session", "--timeout", "5", "--dest", "org.freedesktop.FileManager1", "--object-path", "/org/freedesktop/FileManager1", "--method", "org.freedesktop.FileManager1.ShowItems"])
-            .arg(format!("['{}']", file_uri(&file)))
-            .arg("")
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status();
-        if !dbus.is_ok_and(|s| s.success()) {
-            run(Command::new("xdg-open").arg(file.parent().unwrap_or(&file)));
-        }
-    });
-}
-
-/// A path as a `file://` address. Everything but plain characters is escaped, quotes included,
-/// so the result can stand in a quoted argument.
-fn file_uri(path: &Path) -> String {
-    use std::os::unix::ffi::OsStrExt;
-    let mut out = String::from("file://");
-    for &b in path.as_os_str().as_bytes() {
-        if b.is_ascii_alphanumeric() || b"/-_.~".contains(&b) {
-            out.push(b as char);
-        } else {
-            out.push_str(&format!("%{b:02X}"));
-        }
-    }
-    out
+    beside(file.as_ref().as_os_str(), desktop_show);
 }
 
 /// One of the desktop's interface settings (GNOME and the desktops that share its settings).
-fn interface_setting(key: &str) -> Option<String> {
-    let o = Command::new("gsettings").args(["get", "org.gnome.desktop.interface", key]).output().ok()?;
-    o.status.success().then(|| String::from_utf8_lossy(&o.stdout).trim().trim_matches('\'').to_string())
+fn interface_setting(key: &CStr) -> Option<Vec<u8>> {
+    // SAFETY: the name is there during the call.
+    answer(|out| unsafe { desktop_setting(out, key.as_ptr()) })
 }
 
 /// The desktop is set to a dark appearance.
 pub fn dark() -> bool {
-    interface_setting("color-scheme").is_some_and(|v| v == "prefer-dark")
+    interface_setting(c"color-scheme").is_some_and(|v| v == b"prefer-dark")
 }
 
 /// The desktop has interface animations switched off.
 pub fn reduce_motion() -> bool {
-    interface_setting("enable-animations").is_some_and(|v| v == "false")
+    interface_setting(c"enable-animations").is_some_and(|v| v == b"false")
 }
 
 /// The computer's name.
 pub fn computer_name() -> Option<String> {
-    let s = std::fs::read_to_string("/proc/sys/kernel/hostname").ok()?;
-    let s = s.trim();
-    (!s.is_empty()).then(|| s.to_string())
+    // SAFETY: the buffer is there during the call.
+    answer(|out| unsafe { desktop_computer(out) }).map(|b| String::from_utf8_lossy(&b).into_owned())
 }
 
 /// A font file and the face in it.
@@ -81,35 +76,21 @@ pub struct Face {
 
 /// The installed font fontconfig picks for `pattern`; with `families`, only when it is one of
 /// those (fontconfig always answers with something).
-fn font(pattern: &str, families: &[&str]) -> Option<Face> {
-    let o = Command::new("fc-match").args(["-f", "%{file}\n%{index}\n%{family}", pattern]).output().ok()?;
-    let text = String::from_utf8_lossy(&o.stdout).to_string();
-    let mut l = text.lines();
-    let (file, index, family) = (l.next()?, l.next()?.parse::<u32>().ok()?, l.next()?);
-    if !families.is_empty() && !family.split(',').any(|f| families.contains(&f)) {
-        return None;
-    }
-    // (The upper half of the index names an instance of a variable font.)
-    Some(Face { bytes: std::fs::read(file).ok()?, index: index & 0xFFFF })
+fn font(pattern: &CStr, families: &CStr) -> Option<Face> {
+    let mut index = 0;
+    // SAFETY: the names and the number are there during the call.
+    let mut file = answer(|out| unsafe { desktop_font(out, pattern.as_ptr(), families.as_ptr(), &mut index) })?;
+    // (There is a 0 behind it.)
+    file.pop();
+    Some(Face { bytes: std::fs::read(std::ffi::OsString::from_vec(file)).ok()?, index })
 }
 
 /// Arial, or one of the free fonts with the same letter widths.
 pub fn arial(bold: bool) -> Option<Face> {
-    font(if bold { "Arial:bold" } else { "Arial:regular" }, &["Arial", "Liberation Sans", "Arimo"])
+    font(if bold { c"Arial:bold" } else { c"Arial:regular" }, c"Arial,Liberation Sans,Arimo")
 }
 
 /// A font with Japanese letters, for titles the other fonts cannot show.
 pub fn japanese() -> Option<Face> {
-    font("sans-serif:lang=ja", &[])
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn file_addresses_are_escaped() {
-        let uri = |p: &str| super::file_uri(std::path::Path::new(p));
-        assert_eq!(uri("/music/a-b_c.mp3"), "file:///music/a-b_c.mp3");
-        assert_eq!(uri("/music/It's 50%.mp3"), "file:///music/It%27s%2050%25.mp3");
-        assert_eq!(uri("/ü"), "file:///%C3%BC");
-    }
+    font(c"sans-serif:lang=ja", c"")
 }

@@ -327,6 +327,8 @@ pub struct LibExt {
     /// Field being edited in the Information window.
     pub info_edit: Option<(Col, String)>,
     pub sources: [SourceState; 2],
+    /// Devices that are being disconnected: folder, name, and how it went.
+    pub ejecting: Vec<(String, String, Receiver<std::result::Result<(), String>>)>,
     pub history_confirm: Option<Option<i64>>,
     pub related_rename: Option<(usize, String)>,
     pub criteria_open: bool,
@@ -387,6 +389,7 @@ impl Default for LibExt {
             info_tab: 0,
             info_edit: None,
             sources: Default::default(),
+            ejecting: vec![],
             history_confirm: None,
             related_rename: None,
             criteria_open: false,
@@ -724,6 +727,46 @@ impl App {
             self.import_paths(to_import, None);
         }
         Some(id)
+    }
+
+    /// "Disconnect USB Device". What is not yet on the drive is written first, which can take a
+    /// while, so this goes on beside the app; the drive is not looked at any more.
+    pub fn disconnect_device(&mut self, root: &str, name: &str) {
+        if self.export_job.is_some() {
+            self.toast_err("Wait for the export to finish before disconnecting the device.");
+            return;
+        }
+        if self.ext.ejecting.iter().any(|e| e.0 == root) {
+            return;
+        }
+        let (tx, rx) = crossbeam_channel::bounded(1);
+        let (place, ctx) = (root.to_string(), self.ctx.clone());
+        self.ext.ejecting.push((root.to_string(), name.to_string(), rx));
+        self.devices.retain(|d| d.root != root);
+        self.set_view(View::Device { root: String::new(), node: None });
+        self.toast(format!("Disconnecting {name}… Leave it in until it can be removed."));
+        std::thread::spawn(move || {
+            let _ = tx.send(crate::drives::eject(&place));
+            ctx.again();
+        });
+    }
+
+    fn finish_ejecting(&mut self) {
+        let mut done = vec![];
+        self.ext.ejecting.retain(|(_, name, rx)| match rx.try_recv() {
+            Ok(r) => {
+                done.push((name.clone(), r));
+                false
+            }
+            Err(e) => e.is_empty(),
+        });
+        for (name, r) in done {
+            match r {
+                Ok(()) => self.toast(format!("{name} can now be removed safely.")),
+                Err(e) => self.toast_err(format!("Could not disconnect {name}: {e}")),
+            }
+            self.scan_devices();
+        }
     }
 
     /// Give playlists waiting for imported files their final order.
@@ -1234,6 +1277,7 @@ impl App {
             }
         }
         self.finish_pending_playlists();
+        self.finish_ejecting();
     }
 
     /// "Import To Collection": tracks of an outside library by index. rekordbox xml tracks come
