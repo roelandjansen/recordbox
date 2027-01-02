@@ -4,6 +4,7 @@
 
 use crate::wake::Again as _;
 use crate::audio::Decoded;
+use crate::c_sound_out::{SoundOut, SoundOutForm};
 use parking_lot::Mutex;
 use std::sync::Arc;
 
@@ -26,7 +27,7 @@ pub struct PvState {
 
 pub struct Preview {
     pub state: Arc<Mutex<PvState>>,
-    stream: Option<cpal::Stream>,
+    stream: Option<SoundOut>,
     device: Option<String>,
     pub error: Option<String>,
 }
@@ -65,62 +66,20 @@ pub fn render(st: &mut PvState, out: &mut [f32], channels: usize, rate: u32) {
 
 impl Preview {
     fn ensure_stream(&mut self, device: Option<&str>) {
-        if self.stream.is_some() && self.device.as_deref() == device {
+        if self.stream.as_ref().is_some_and(|s| !s.lost()) && self.device.as_deref() == device {
             return;
         }
         self.stream = None;
         self.device = device.map(|s| s.to_string());
-        match Self::open(self.state.clone(), device) {
+        let state = self.state.clone();
+        let make = |form: SoundOutForm| move |data: &mut [f32]| render(&mut state.lock(), data, form.channels as usize, form.rate);
+        match crate::audio::open_or_default(device, 0, 0, make) {
             Ok(s) => {
                 self.stream = Some(s);
                 self.error = None;
             }
-            Err(e) => self.error = Some(e.to_string()),
+            Err(e) => self.error = Some(e),
         }
-    }
-
-    fn open(state: Arc<Mutex<PvState>>, device: Option<&str>) -> anyhow::Result<cpal::Stream> {
-        use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-        let host = cpal::default_host();
-        // Listing devices can block on some systems: look for the named one on another thread
-        // and fall back to the default output after 3 s.
-        let named = device.and_then(|want| {
-            let (tx, rx) = crossbeam_channel::bounded(1);
-            let want = want.to_string();
-            std::thread::spawn(move || {
-                let d = cpal::default_host().output_devices().ok().and_then(|mut it| it.find(|d| d.name().map(|n| n == want).unwrap_or(false)));
-                let _ = tx.send(d);
-            });
-            rx.recv_timeout(std::time::Duration::from_secs(3)).ok().flatten()
-        });
-        let dev = match named {
-            Some(d) => d,
-            None => host.default_output_device().ok_or_else(|| anyhow::anyhow!("no audio output device"))?,
-        };
-        let cfg = dev.default_output_config()?;
-        let rate = cfg.sample_rate().0;
-        let channels = cfg.channels() as usize;
-        let config: cpal::StreamConfig = cfg.clone().into();
-        let stream = match cfg.sample_format() {
-            cpal::SampleFormat::F32 => dev.build_output_stream(&config, move |data: &mut [f32], _| render(&mut state.lock(), data, channels, rate), |e| eprintln!("preview audio error: {e}"), None)?,
-            _ => {
-                let mut tmp: Vec<f32> = Vec::with_capacity(8192);
-                dev.build_output_stream(
-                    &config,
-                    move |data: &mut [i16], _| {
-                        tmp.resize(data.len(), 0.0);
-                        render(&mut state.lock(), &mut tmp, channels, rate);
-                        for (d, s) in data.iter_mut().zip(tmp.iter().copied()) {
-                            *d = (s.clamp(-1.0, 1.0) * 32767.0) as i16;
-                        }
-                    },
-                    |e| eprintln!("preview audio error: {e}"),
-                    None,
-                )?
-            }
-        };
-        stream.play()?;
-        Ok(stream)
     }
 
     /// Play `track` from `frac` (0–1) of its length. The file is decoded on its own thread the

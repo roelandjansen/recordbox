@@ -612,34 +612,6 @@ pub fn stems_entering_solo(on: [bool; 4], three: bool) -> [bool; 4] {
     if sounding == 1 { on } else { [true; 4] }
 }
 
-/// The stream configuration for a device: its default, with the chosen sample rate and
-/// buffer size where the device offers them, and the first channel of the output pair.
-pub fn stream_config(dev: &cpal::Device) -> anyhow::Result<(cpal::SupportedStreamConfig, cpal::StreamConfig, usize)> {
-    use cpal::traits::DeviceTrait;
-    let (rate, buffer, ch) = *STREAM_OPTS.lock();
-    let mut cfg = dev.default_output_config()?;
-    if rate != 0 && rate != cfg.sample_rate().0 {
-        if let Ok(mut ranges) = dev.supported_output_configs() {
-            let (fmt, chans) = (cfg.sample_format(), cfg.channels());
-            if let Some(r) = ranges.find(|r| r.sample_format() == fmt && r.channels() == chans && r.min_sample_rate().0 <= rate && rate <= r.max_sample_rate().0) {
-                cfg = r.with_sample_rate(cpal::SampleRate(rate));
-            }
-        }
-    }
-    let mut config: cpal::StreamConfig = cfg.clone().into();
-    if buffer != 0 {
-        let ok = match cfg.buffer_size() {
-            cpal::SupportedBufferSize::Range { min, max } => (*min..=*max).contains(&buffer),
-            cpal::SupportedBufferSize::Unknown => true,
-        };
-        if ok {
-            config.buffer_size = cpal::BufferSize::Fixed(buffer);
-        }
-    }
-    let first = if (ch as usize) + 1 < cfg.channels() as usize { ch as usize } else { 0 };
-    Ok((cfg, config, first))
-}
-
 /// Render stereo and place it on channels `first` and `first + 1` of a wider device; the
 /// other channels are silent.
 pub fn render_pair(out: &mut [f32], channels: usize, first: usize, tmp: &mut Vec<f32>, mut render: impl FnMut(&mut [f32])) {
@@ -667,34 +639,22 @@ pub struct AudioCaps {
     pub buffer: Option<(u32, u32)>,
 }
 
+#[cfg(test)]
 pub const COMMON_RATES: [u32; 6] = [44100, 48000, 88200, 96000, 176400, 192000];
 
 /// Ask a device (None: the default output) what it offers. Device queries can block on some
 /// systems, so this runs on its own thread and gives up after `timeout`.
 pub fn audio_caps_within(device: Option<String>, timeout: std::time::Duration) -> Option<AudioCaps> {
+    use crate::c_sound_out::ask;
     let (tx, rx) = crossbeam_channel::bounded(1);
     std::thread::spawn(move || {
-        use cpal::traits::{DeviceTrait, HostTrait};
-        let host = cpal::default_host();
-        let dev = device.and_then(|want| host.output_devices().ok().and_then(|mut it| it.find(|d| d.name().map(|n| n == want).unwrap_or(false)))).or_else(|| host.default_output_device());
-        let caps = dev.and_then(|d| {
-            let def = d.default_output_config().ok()?;
-            let mut c = AudioCaps { name: d.name().unwrap_or_default(), default_rate: def.sample_rate().0, channels: def.channels(), ..Default::default() };
-            if let cpal::SupportedBufferSize::Range { min, max } = def.buffer_size() {
-                c.buffer = Some((*min, *max));
-            }
-            for r in d.supported_output_configs().ok()? {
-                if r.sample_format() != def.sample_format() || r.channels() != def.channels() {
-                    continue;
-                }
-                for rate in COMMON_RATES {
-                    if r.min_sample_rate().0 <= rate && rate <= r.max_sample_rate().0 && !c.rates.contains(&rate) {
-                        c.rates.push(rate);
-                    }
-                }
-            }
-            c.rates.sort();
-            Some(c)
+        let named = device.and_then(|d| ask(Some(&d)).ok().map(|o| (d, o)));
+        let caps = named.or_else(|| ask(None).ok().map(|o| ("default".to_string(), o))).map(|(name, o)| AudioCaps {
+            name,
+            default_rate: o.rate,
+            rates: o.rates[..o.rate_count as usize].to_vec(),
+            channels: o.channels as u16,
+            buffer: Some((o.buffer_least, o.buffer_most)),
         });
         let _ = tx.send(caps);
     });

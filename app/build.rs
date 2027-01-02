@@ -30,8 +30,9 @@ fn main() {
     // Sizes and places of the fields, for the test of c_api.rs.
     compiler(&c).file(c.join("tests/layout.c")).compile("crecordbox_layout");
 
-    // The tool c/tests/rustref has no windows.
+    // The tool c/tests/rustref has no windows and no sound.
     if std::env::var("CARGO_PKG_NAME").is_ok_and(|n| n == "recordbox") {
+        sound(&c, makefile.lines().find_map(|l| l.strip_prefix("SOUND_SRC = ")).expect("no SOUND_SRC in c/Makefile"));
         windows(&c, makefile.lines().find_map(|l| l.strip_prefix("UI_SRC = ")).expect("no UI_SRC in c/Makefile"));
     }
 
@@ -73,6 +74,19 @@ fn compiler(c: &Path) -> cc::Build {
 fn stop(why: &str) -> ! {
     eprintln!("\n{why}\n");
     std::process::exit(1);
+}
+
+/// Playing sound, which needs ALSA.
+fn sound(c: &Path, sources: &str) {
+    let found = Command::new(std::env::var_os("PKG_CONFIG").unwrap_or("pkg-config".into())).args(["--cflags-only-I", "alsa"]).output();
+    let Some(out) = found.ok().filter(|o| o.status.success()) else { stop("ALSA was not found. It plays the sound. Install its development package (Ubuntu: libasound2-dev) and build again.") };
+    let mut lib = compiler(c);
+    for f in String::from_utf8(out.stdout).unwrap().split_whitespace().filter_map(|f| f.strip_prefix("-I")) {
+        lib.include(f);
+    }
+    lib.files(sources.split_whitespace().map(|f| c.join(f)));
+    lib.compile("crecordbox_sound");
+    println!("cargo:rustc-link-lib=asound");
 }
 
 /// The app's windows, which need SDL 3: the one that c/ui/get_sdl.sh made, or the one of the system.

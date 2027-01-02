@@ -2359,7 +2359,7 @@ impl App {
 /// The audio device went away (unplugged, switched off): stop, say so once, and try to
     /// reopen the chosen output (else the default) every two seconds until it works.
     pub fn poll_audio_device(&mut self) {
-        if !self.player.lost.load(std::sync::atomic::Ordering::Relaxed) {
+        if !self.player.lost() {
             self.audio_retry = None;
             return;
         }
