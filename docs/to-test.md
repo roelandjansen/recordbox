@@ -98,7 +98,7 @@ What works moves to the second list.
 | Foot of the window while something runs | Analyse or export: the text, and "Stop Analyzing" or "Stop Exporting" | footer in C |
 | Input methods | Type accents, and Chinese or Japanese if installed, in a search field, on Wayland | fields in C |
 | Files from the file manager | Drop music files on the browser | SDL windows |
-| Sound output | Music plays as before, without clicks; Preferences > Audio: another sound card, rate, buffer and channel pair; the delay when pressing PLAY or a hot cue; the small player in the list; pull the plug of a USB sound card while it plays and put it back; playing after the computer slept | sound output in C |
+| Sound output, the rest | Preferences > Audio: another sound card, rate, buffer and channel pair; the small player in the list; pull the plug of a USB sound card while it plays and put it back; playing after the computer slept | sound output in C |
 | Artwork | Tracks with JPEG and with PNG artwork, in the list and in the Information window; Add Artwork; a drive in a player shows the pictures (with the test of the drive) | pictures in C |
 | USB stick in a player | CDJ-3000X: playlists, cues, waveforms, keys, history. Later | export in C |
 
@@ -111,3 +111,4 @@ What works moves to the second list.
 | REC makes a recording, and it shows in Recordings | 2026-12-28 |
 | USB sticks: found and ejected | 2026 |
 | Playing with SDL windows, a second track, dragging the waveform | 2026 |
+| Sound output in C: no clicks, and PLAY, CUE and hot cues react fast | 2027-01-02 |
