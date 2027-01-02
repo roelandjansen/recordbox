@@ -253,38 +253,32 @@ pub fn download(m: &ModelSpec, progress: &mut dyn FnMut(u64, u64, &str), cancel:
             continue;
         }
         let url = format!("{ROOT_URL}{f}");
-        let resp = ureq::get(&url).call().with_context(|| format!("downloading {url}"))?;
-        let total: u64 = resp.header("Content-Length").and_then(|v| v.parse().ok()).unwrap_or(0);
-        let tmp = dest.with_extension("part");
-        let mut out = std::fs::File::create(&tmp)?;
-        let mut reader = resp.into_reader();
+        let mut file = crate::c_download::Download::open(&url, cancel).with_context(|| format!("downloading {url}"))?;
+        let total = file.size();
+        let mut tmp = crate::c_files::Partial::new(&dest)?;
         let mut buf = vec![0u8; 1 << 16];
         let mut done = 0u64;
         loop {
             if cancel.load(std::sync::atomic::Ordering::Relaxed) {
-                drop(out);
-                let _ = std::fs::remove_file(&tmp);
                 return Err(anyhow!("stopped"));
             }
-            let n = reader.read(&mut buf)?;
+            let n = file.read(&mut buf)?;
             if n == 0 {
                 break;
             }
-            out.write_all(&buf[..n])?;
+            tmp.file.write_all(&buf[..n])?;
             done += n as u64;
             progress(done, total, f);
         }
-        out.sync_all()?;
-        drop(out);
+        tmp.file.sync_all()?;
         let ok = match m.sha256.get(k).copied().flatten() {
-            Some(full) => sha_hex(&tmp)? == full,
-            None => sha_prefix_ok(&tmp, f)?,
+            Some(full) => sha_hex(tmp.path())? == full,
+            None => sha_prefix_ok(tmp.path(), f)?,
         };
         if !ok {
-            let _ = std::fs::remove_file(&tmp);
             return Err(anyhow!("{f} did not match its published checksum; it was not used"));
         }
-        std::fs::rename(&tmp, &dest)?;
+        tmp.keep(&dest)?;
     }
     Ok(())
 }

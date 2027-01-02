@@ -33,6 +33,7 @@ fn main() {
     // The tool c/tests/rustref has no windows and no sound.
     if std::env::var("CARGO_PKG_NAME").is_ok_and(|n| n == "recordbox") {
         sound(&c, makefile.lines().find_map(|l| l.strip_prefix("SOUND_SRC = ")).expect("no SOUND_SRC in c/Makefile"));
+        downloads(&c, makefile.lines().find_map(|l| l.strip_prefix("NET_SRC = ")).expect("no NET_SRC in c/Makefile"));
         windows(&c, makefile.lines().find_map(|l| l.strip_prefix("UI_SRC = ")).expect("no UI_SRC in c/Makefile"));
     }
 
@@ -87,6 +88,20 @@ fn sound(c: &Path, sources: &str) {
     lib.files(sources.split_whitespace().map(|f| c.join(f)));
     lib.compile("crecordbox_sound");
     println!("cargo:rustc-link-lib=asound");
+}
+
+/// Downloads, which need OpenSSL. The database has its other library already.
+fn downloads(c: &Path, sources: &str) {
+    let found = Command::new(std::env::var_os("PKG_CONFIG").unwrap_or("pkg-config".into())).args(["--cflags-only-I", "openssl >= 3.0"]).output();
+    let Some(out) = found.ok().filter(|o| o.status.success()) else { stop("OpenSSL 3 was not found. It is for downloads. Install its development package (Ubuntu: libssl-dev) and build again.") };
+    let mut lib = compiler(c);
+    for f in String::from_utf8(out.stdout).unwrap().split_whitespace().filter_map(|f| f.strip_prefix("-I")) {
+        lib.include(f);
+    }
+    lib.files(sources.split_whitespace().map(|f| c.join(f)));
+    lib.compile("crecordbox_net");
+    println!("cargo:rustc-link-lib=ssl");
+    println!("cargo:rustc-link-lib=crypto");
 }
 
 /// The app's windows, which need SDL 3: the one that c/ui/get_sdl.sh made, or the one of the system.

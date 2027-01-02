@@ -28,7 +28,6 @@ rand = "0.8"
 # Stem separation (open HTDemucs models, pure-Rust inference).
 candle-core = "0.9"
 candle-nn = "0.9"
-ureq = "2"
 # Backups use stored entries. Sampler and Groove Circuit packs also use DEFLATE.
 zip = { version = "7", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 # MP3 encoding for stem exports (LAME, built from source by mp3lame-sys; LGPL, linked
