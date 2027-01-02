@@ -42,7 +42,8 @@ computer, and recovering a change that was cut short. `c_tags.rs` reads the tags
 | `src/edit_file.[ch]` | the project files of EDIT mode, which rekordbox has too |
 | `src/order.[ch]` | searching lists and putting them in order |
 | `src/sound_file.[ch]` | writing WAV, AIFF and FLAC files |
-| `src/sound_read.[ch]`, `src/sound_read_flac.[ch]`, `src/sound_read_alac.[ch]` | reading the sound of WAV, AIFF, FLAC and Apple Lossless files |
+| `src/sound_read.[ch]`, `src/sound_read_flac.[ch]`, `src/sound_read_alac.[ch]`, `src/sound_read_mp3.[ch]` | reading the sound of WAV, AIFF, FLAC, Apple Lossless and MP3 files |
+| `src/mp3.[ch]`, `src/mp3_tables.h` | the sound of one MP3 frame, after symphonia (MPL 2.0) |
 | `src/sound_out.[ch]` | playing sound, through ALSA; needs its library |
 | `src/download.[ch]` | files from the internet, over HTTPS; needs OpenSSL 3 |
 | `src/preview.[ch]` | listening to a track from the list of tracks |

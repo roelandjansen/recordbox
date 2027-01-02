@@ -9,6 +9,7 @@
 #include <unistd.h>
 
 #include "alac_files.h"
+#include "mp3_files.h"
 #include "../src/bytes.h"
 #include "../src/sound_file.h"
 #include "../src/sound_read.h"
@@ -262,7 +263,7 @@ static void check_forms(void)
 }
 
 //
-// Apple Lossless
+// Apple Lossless and MP3
 //
 
 // One number for all samples
@@ -277,9 +278,9 @@ static uint64_t sum_of(const struct got *g)
 	return sum;
 }
 
-static void check_alac(void)
+static void check_files(void)
 {
-	// (The sums are those of what ffmpeg reads.)
+	// (For Apple Lossless the sums are those of what ffmpeg reads, for MP3 those of symphonia 0.5.5.)
 	static const struct {
 		const uint8_t *data;
 		size_t len;
@@ -289,12 +290,14 @@ static void check_alac(void)
 		{ alac_16, sizeof(alac_16), { SOUND_ALAC, 44100, 2, 16, 1323 }, 0x4f1cc4fa66e9fe83u },
 		{ alac_24, sizeof(alac_24), { SOUND_ALAC, 44100, 2, 24, 1323 }, 0x4bbdedef2795546cu },
 		{ alac_noise, sizeof(alac_noise), { SOUND_ALAC, 48000, 1, 16, 960 }, 0xb834636a591a2afdu },
+		{ mp3_1, sizeof(mp3_1), { SOUND_MP3, 44100, 2, 0, 6912 }, 0x12071ef3b2b6eecbu },
+		{ mp3_2, sizeof(mp3_2), { SOUND_MP3, 22050, 1, 0, 5760 }, 0x4a3addeef410fb95u },
 	};
 
-	for (size_t i = 0; i < 3; i++) {
+	for (size_t i = 0; i < 5; i++) {
 		struct got g = read_data(files[i].data, files[i].len, 100 + 900 * i);
 
-		CHECK(!g.why && g.info.kind == SOUND_ALAC && g.info.rate == files[i].info.rate && g.info.channels == files[i].info.channels);
+		CHECK(!g.why && g.info.kind == files[i].info.kind && g.info.rate == files[i].info.rate && g.info.channels == files[i].info.channels);
 		CHECK(g.info.bits == files[i].info.bits && g.info.frames == files[i].info.frames && g.count == files[i].info.frames);
 		CHECK(g.damaged == 0 && sum_of(&g) == files[i].sum);
 		free(g.s);
@@ -308,7 +311,7 @@ static void check_random(void)
 	const struct sound sound = { .samples = s, .count = 6000, .channels = 2, .bits = 16, .rate = 44100 };
 	uint32_t seed = 7;
 
-	for (int kind = 0; kind < 6; kind++) {
+	for (int kind = 0; kind < 8; kind++) {
 		struct buf b = { 0 };
 
 		if (kind == 0)
@@ -321,8 +324,12 @@ static void check_random(void)
 			buf_add(&b, alac_16, sizeof(alac_16));
 		else if (kind == 4)
 			buf_add(&b, alac_24, sizeof(alac_24));
-		else
+		else if (kind == 5)
 			buf_add(&b, alac_noise, sizeof(alac_noise));
+		else if (kind == 6)
+			buf_add(&b, mp3_1, sizeof(mp3_1));
+		else
+			buf_add(&b, mp3_2, sizeof(mp3_2));
 		for (int i = 0; i < 1500; i++) {
 			uint8_t *const copy = malloc(b.len);
 			struct got g;
@@ -348,7 +355,7 @@ int main(void)
 	check_own();
 	check_damage();
 	check_forms();
-	check_alac();
+	check_files();
 	check_random();
 	remove(path);
 	printf("%s (reading sound)\n", failures ? "failed" : "ok");

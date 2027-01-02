@@ -140,3 +140,30 @@ fn apple_lossless_is_read_as_before() {
         assert_eq!((s.ch, s.bits), (channels, bits));
     }
 }
+
+/// MP3 files of all rates, made with the encoder of this app
+#[test]
+fn mp3_is_read_as_before() {
+    use mp3lame_encoder::{max_required_buffer_size, Bitrate, Builder, FlushNoGap, InterleavedPcm, MonoPcm};
+    for (rate, channels, bitrate) in [(44100, 2, Bitrate::Kbps320), (48000, 2, Bitrate::Kbps128), (32000, 2, Bitrate::Kbps96), (44100, 1, Bitrate::Kbps64), (22050, 2, Bitrate::Kbps64), (24000, 1, Bitrate::Kbps32), (16000, 2, Bitrate::Kbps48), (11025, 1, Bitrate::Kbps16), (8000, 1, Bitrate::Kbps16)] {
+        // With silence and sudden loud places, for all kinds of blocks
+        let pcm: Vec<i16> = sound(60_000, channels, 16).iter().enumerate().map(|(i, v)| if i / 7000 % 3 == 1 { 0 } else { *v as i16 }).collect();
+        let mut b = Builder::new().unwrap();
+        b.set_num_channels(channels as u8).unwrap();
+        b.set_sample_rate(rate).unwrap();
+        b.set_brate(bitrate).unwrap();
+        let mut e = b.build().unwrap();
+        let mut file = Vec::with_capacity(max_required_buffer_size(pcm.len()) + 7200);
+        if channels == 1 { e.encode_to_vec(MonoPcm(&pcm), &mut file) } else { e.encode_to_vec(InterleavedPcm(&pcm), &mut file) }.unwrap();
+        e.flush_to_vec::<FlushNoGap>(&mut file).unwrap();
+        compare(&format!("{rate} {channels}.mp3"), &file);
+        // Damaged, and without its start
+        for k in 0..20 {
+            let at = 2000 + k * 311;
+            if at < file.len() {
+                file[at] ^= 0x55;
+            }
+        }
+        compare(&format!("{rate} {channels} damaged.mp3"), &file[700..]);
+    }
+}

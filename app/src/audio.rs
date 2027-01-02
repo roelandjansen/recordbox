@@ -190,16 +190,28 @@ fn aiff_tag_after_audio_never_turns_into_samples() -> Result<()> {
 }
 
 fn decode_pcm(path: &str, analysis: bool) -> Result<(Decoded, bool)> {
-    let Some(s) = crate::c_sound_read::read(std::path::Path::new(path))? else { return decode_other(path, analysis) };
+    // (With a library of rekordbox there, its MP3 reader is used.)
+    let skip = |kind| kind == crate::c_sound_read::MP3 && crate::analysis::rb_reader::use_rb_mp3();
+    let file = std::path::Path::new(path);
+    if crate::c_sound_read::probe(file)?.is_none_or(|i| skip(i.kind)) {
+        return decode_other(path, analysis);
+    }
+    let Some(mut s) = crate::c_sound_read::read(file)? else { return decode_other(path, analysis) };
     let frames = s.samples.len() / 2;
     if frames == 0 {
         return Err(anyhow!("no audio decoded"));
     }
     let truncated = (frames as u64 + s.info.rate as u64) < s.info.frames;
-    Ok((Decoded { sr: s.info.rate, samples: s.samples, raw_frames: frames, damaged: s.damaged, truncated }, false))
+    let is_mp3 = s.info.kind == crate::c_sound_read::MP3;
+    // rekordbox puts silence in front of some files (analysis/mp3_timebase.rs).
+    let lead = if is_mp3 { crate::analysis::mp3_timebase::lead_frames(path) } else { 0 };
+    if lead > 0 {
+        s.samples.splice(0..0, std::iter::repeat_n(0.0, lead * 2));
+    }
+    Ok((Decoded { sr: s.info.rate, samples: s.samples, raw_frames: frames + lead, damaged: s.damaged, truncated }, is_mp3))
 }
 
-/// The files that C does not read: MP3, AAC and others.
+/// The files that C does not read: AAC, Ogg and others.
 pub(crate) fn decode_other(path: &str, analysis: bool) -> Result<(Decoded, bool)> {
     let file = std::fs::File::open(path)?;
     let mss = MediaSourceStream::new(Box::new(file), Default::default());
