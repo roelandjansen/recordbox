@@ -575,6 +575,8 @@ mod tests {
     use crate::c_related::{CRelated, RelatedNames, RelatedScores, RelatedTrack};
     use crate::c_sound_file::Sound;
     use crate::drives::{CDrive, Drives, Mount, Mounts};
+    use crate::demo::DemoLoop;
+    use crate::preview::Playing;
     use crate::c_edit_file::{EditBeat, EditCensor, EditCue, EditFile, EditPalette, EditPart, EditReading, EditScore, EditSection};
     use crate::itunes::{Itunes, ItunesList, ItunesTrack};
     use crate::playlist_files::{PlaylistEntry, PlaylistFile};
@@ -653,6 +655,8 @@ mod tests {
             ItunesTrack: title artist album genre composer grouping comments bpm ms year rating;
             ItunesList: folder parent tracks count;
             Itunes: track_count lists list_count xml memory;
+            DemoLoop: tempo root minor breaks bars;
+            Playing: frames rate at gain playing;
             EditPart: count;
             EditSection: end value value_end;
             EditCue: start end library_id status color color_table loop_numerator loop_denominator comment;

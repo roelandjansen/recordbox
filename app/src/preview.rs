@@ -37,36 +37,29 @@ impl Default for Preview {
     }
 }
 
-/// Advance the preview by one output buffer: linear resampling from the file's rate to the
-/// device's; stops at the end of the track. Pure, so it can be tested without a device.
+/// `struct preview` of c/src/preview.h.
+#[repr(C)]
+pub(crate) struct Playing {
+    pub samples: *const f32,
+    pub frames: usize,
+    pub rate: u32,
+    pub at: f64,
+    pub gain: f32,
+    pub playing: bool,
+}
+
+extern "C" {
+    fn preview_fill(p: *mut Playing, out: *mut f32, len: usize, channels: usize, rate: u32);
+}
+
+/// Advance the preview by one output buffer, at the device's rate; it stops at the end of the track.
 pub fn render(st: &mut PvState, out: &mut [f32], channels: usize, rate: u32) {
-    for s in out.iter_mut() {
-        *s = 0.0;
-    }
-    if !st.playing || channels == 0 {
-        return;
-    }
-    let Some(a) = st.audio.clone() else { return };
-    let frames = a.frames();
-    let step = a.sr as f64 / rate.max(1) as f64;
-    let g = st.gain * st.volume;
-    for fr in out.chunks_mut(channels) {
-        let i = st.pos.floor() as usize;
-        if i + 1 >= frames {
-            st.playing = false;
-            break;
-        }
-        let t = (st.pos - i as f64) as f32;
-        let l = a.samples[2 * i] * (1.0 - t) + a.samples[2 * i + 2] * t;
-        let r = a.samples[2 * i + 1] * (1.0 - t) + a.samples[2 * i + 3] * t;
-        match fr.len() {
-            1 => fr[0] = 0.5 * (l + r) * g,
-            _ => {
-                fr[0] = l * g;
-                fr[1] = r * g;
-            }
-        }
-        st.pos += step;
+    let (samples, frames, sr) = st.audio.as_ref().map_or((std::ptr::null(), 0, 1), |a| (a.samples.as_ptr(), a.frames(), a.sr));
+    let mut p = Playing { samples, frames, rate: sr, at: st.pos, gain: st.gain * st.volume, playing: st.playing && st.audio.is_some() };
+    // SAFETY: the sound is there during the call, and C fills just this buffer.
+    unsafe { preview_fill(&mut p, out.as_mut_ptr(), out.len(), channels, rate) }
+    if st.audio.is_some() {
+        (st.pos, st.playing) = (p.at, p.playing);
     }
 }
 

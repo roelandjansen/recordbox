@@ -149,7 +149,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let path = tmp.path().join("stereo.wav");
         let sr = 48000;
-        let mut audio = synth(&DemoSpec { name: "stereo", bpm: 120., root: 9, minor: true, bars: 6 }, sr);
+        let mut audio = synth(&DemoSpec { name: "stereo".into(), bpm: 120., root: 9, minor: true, breaks: false, bars: 6 }, sr);
         // The former mono path loses every note on this deliberately out-of-phase mix.
         for frame in audio.chunks_exact_mut(2) {
             frame[1] = -frame[0];
@@ -173,9 +173,9 @@ mod tests {
     fn explicit_key_only_uses_a_saved_grid_and_leaves_other_analysis_alone() {
         let tmp = tempfile::tempdir().unwrap();
         let path = tmp.path().join("modulation.wav");
-        let mut audio = synth(&DemoSpec { name: "a", bpm: 120., root: 9, minor: true, bars: 6 }, 44100);
+        let mut audio = synth(&DemoSpec { name: "a".into(), bpm: 120., root: 9, minor: true, breaks: false, bars: 6 }, 44100);
         audio.truncate(6 * 2 * 44100 * 2);
-        audio.extend(synth(&DemoSpec { name: "b", bpm: 120., root: 0, minor: true, bars: 8 }, 44100));
+        audio.extend(synth(&DemoSpec { name: "b".into(), bpm: 120., root: 0, minor: true, breaks: false, bars: 8 }, 44100));
         write_wav(&path, 44100, &audio).unwrap();
         let g = BeatGrid::constant(0.0, 120.0, 1);
         let db = Db::open(std::path::Path::new(":memory:")).unwrap();
@@ -224,9 +224,9 @@ mod tests {
     fn missing_beats_and_stored_tempo_choose_different_votes_on_the_same_audio() {
         let tmp = tempfile::tempdir().unwrap();
         let path = tmp.path().join("tempo.wav");
-        let mut audio = synth(&DemoSpec { name: "a", bpm: 120., root: 9, minor: true, bars: 4 }, 44100);
+        let mut audio = synth(&DemoSpec { name: "a".into(), bpm: 120., root: 9, minor: true, breaks: false, bars: 4 }, 44100);
         audio.truncate(4 * 2 * 44100 * 2);
-        audio.extend(synth(&DemoSpec { name: "b", bpm: 120., root: 0, minor: true, bars: 8 }, 44100));
+        audio.extend(synth(&DemoSpec { name: "b".into(), bpm: 120., root: 0, minor: true, breaks: false, bars: 8 }, 44100));
         write_wav(&path, 44100, &audio).unwrap();
         let path = path.to_str().unwrap();
         let beats = BeatGrid::constant(0., 120., 1).beats(25.).iter().map(|b| (b.time, b.bpm, b.beat)).collect();
@@ -313,9 +313,9 @@ mod tests {
         }
         let tmp = tempfile::tempdir().unwrap();
         let path = tmp.path().join("no-beats.wav");
-        let mut audio = synth(&DemoSpec { name: "a", bpm: 120., root: 9, minor: true, bars: 4 }, 44100);
+        let mut audio = synth(&DemoSpec { name: "a".into(), bpm: 120., root: 9, minor: true, breaks: false, bars: 4 }, 44100);
         audio.truncate(4 * 2 * 44100 * 2);
-        audio.extend(synth(&DemoSpec { name: "b", bpm: 120., root: 0, minor: true, bars: 8 }, 44100));
+        audio.extend(synth(&DemoSpec { name: "b".into(), bpm: 120., root: 0, minor: true, breaks: false, bars: 8 }, 44100));
         // Opposite channels cancel in the beat sensor but keep their musical key.
         for frame in audio.chunks_exact_mut(2) {
             frame[1] = -frame[0];

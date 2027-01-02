@@ -115,6 +115,8 @@ mod c_waveform;
 mod cue_tools;
 mod deck;
 mod demo;
+#[cfg(test)]
+mod old_sounds;
 mod desktop;
 mod drives;
 mod dupes;
