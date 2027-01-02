@@ -356,6 +356,42 @@ void xml_read_attributes(struct xml *x)
 	}
 }
 
+bool xml_read_text(struct xml *x, struct text *out)
+{
+	char *const end = end_of(x);
+	char *const start = x->at;
+	size_t len = 0;
+
+	for (;;) {
+		char *const from = x->at;
+		char *const next = from < end ? memchr(from, '<', (size_t)(end - from)) : NULL;
+		struct text part;
+
+		x->at = next ? next : end;
+		if (!next) {
+			wrong(x, "the file ends within an element", (struct text){ 0 }, "");
+			return false;
+		}
+		part = xml_plain(from, (size_t)(next - from), NULL);
+		memmove(start + len, part.s, part.len);
+		len += part.len;
+		if (end - next < 2 || (next[1] != '!' && next[1] != '?'))
+			break;
+		if (!skip_other(x)) {
+			wrong(x, "this has no end: ", text_clip((struct text){ next, (size_t)(end - next) }, 20), "");
+			return false;
+		}
+		if (x->at - next >= 12 && memcmp(next, "<![CDATA[", 9) == 0) {
+			const size_t n = (size_t)(x->at - next) - 12;
+
+			memmove(start + len, next + 9, n);
+			len += n;
+		}
+	}
+	*out = (struct text){ start, len };
+	return xml_next(x) == XML_CLOSE;
+}
+
 //
 // Writing
 //

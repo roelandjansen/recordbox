@@ -2,7 +2,10 @@
 //! iTunes Library XML file, and a rekordbox xml file. Nothing here
 //! ever writes to either.
 
+use crate::c_xml::Xml;
+use crate::export::c_api::{buf_free, given, text, Buf, Text};
 use std::collections::HashMap;
+use std::mem::zeroed;
 
 /// A track of an outside library.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -79,276 +82,88 @@ impl SourceLib {
     }
 }
 
-// ------------------------------------------------------------------------------ property lists
-#[derive(Clone, Debug, PartialEq)]
-pub enum Pl {
-    Dict(Vec<(String, Pl)>),
-    Array(Vec<Pl>),
-    Str(String),
-    Int(i64),
-    Real(f64),
-    Bool(bool),
+// ------------------------------------------------------------------ reading (`c/src/itunes.h`)
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub(crate) struct ItunesTrack {
+    pub path: Text,
+    pub title: Text,
+    pub artist: Text,
+    pub album: Text,
+    pub genre: Text,
+    pub composer: Text,
+    pub grouping: Text,
+    pub comments: Text,
+    pub bpm: i64,
+    pub ms: i64,
+    pub year: i64,
+    pub rating: u8,
 }
 
-impl Pl {
-    pub fn get(&self, key: &str) -> Option<&Pl> {
-        match self {
-            Pl::Dict(v) => v.iter().find(|(k, _)| k == key).map(|(_, v)| v),
-            _ => None,
-        }
-    }
-    pub fn str(&self, key: &str) -> String {
-        match self.get(key) {
-            Some(Pl::Str(s)) => s.clone(),
-            Some(Pl::Int(i)) => i.to_string(),
-            _ => String::new(),
-        }
-    }
-    pub fn int(&self, key: &str) -> i64 {
-        match self.get(key) {
-            Some(Pl::Int(i)) => *i,
-            Some(Pl::Real(r)) => *r as i64,
-            Some(Pl::Str(s)) => s.parse().unwrap_or(0),
-            _ => 0,
-        }
-    }
-    pub fn flag(&self, key: &str) -> bool {
-        matches!(self.get(key), Some(Pl::Bool(true)))
-    }
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub(crate) struct ItunesList {
+    pub name: Text,
+    pub folder: bool,
+    pub parent: i64,
+    pub tracks: *const usize,
+    pub count: usize,
 }
 
-fn unescape(s: &str) -> String {
-    if !s.contains('&') {
-        return s.to_string();
-    }
-    let mut out = String::with_capacity(s.len());
-    let mut rest = s;
-    while let Some(i) = rest.find('&') {
-        out.push_str(&rest[..i]);
-        rest = &rest[i..];
-        let Some(end) = rest.find(';').filter(|e| *e <= 10) else {
-            out.push('&');
-            rest = &rest[1..];
-            continue;
-        };
-        let ent = &rest[1..end];
-        let ch = match ent {
-            "amp" => Some('&'),
-            "lt" => Some('<'),
-            "gt" => Some('>'),
-            "quot" => Some('"'),
-            "apos" => Some('\''),
-            _ => ent.strip_prefix("#x").or_else(|| ent.strip_prefix("#X")).and_then(|h| u32::from_str_radix(h, 16).ok()).or_else(|| ent.strip_prefix('#').and_then(|d| d.parse::<u32>().ok())).and_then(char::from_u32),
-        };
-        match ch {
-            Some(c) => {
-                out.push(c);
-                rest = &rest[end + 1..];
-            }
-            None => {
-                out.push('&');
-                rest = &rest[1..];
-            }
-        }
-    }
-    out.push_str(rest);
-    out
+#[repr(C)]
+pub(crate) struct Itunes {
+    pub tracks: *const ItunesTrack,
+    pub track_count: usize,
+    pub lists: *const ItunesList,
+    pub list_count: usize,
+    pub xml: Xml,
+    pub memory: [Buf; 4],
 }
 
-struct PlParser<'a> {
-    s: &'a str,
-    pos: usize,
-    depth: usize,
+extern "C" {
+    fn itunes_read(xml: Text, l: *mut Itunes, error: *mut Buf) -> bool;
+    fn itunes_free(l: *mut Itunes);
 }
 
-impl<'a> PlParser<'a> {
-    /// The next tag: (name, closing, self-closing), skipping text, comments and declarations.
-    fn next_tag(&mut self) -> anyhow::Result<(&'a str, bool, bool)> {
-        loop {
-            let Some(i) = self.s[self.pos..].find('<') else { anyhow::bail!("the file ends inside an element (truncated?)") };
-            let start = self.pos + i;
-            let rest = &self.s[start..];
-            if rest.starts_with("<!--") {
-                let end = rest.find("-->").ok_or_else(|| anyhow::anyhow!("unterminated comment"))?;
-                self.pos = start + end + 3;
-                continue;
-            }
-            let end = rest.find('>').ok_or_else(|| anyhow::anyhow!("unterminated tag"))?;
-            self.pos = start + end + 1;
-            let inner = &rest[1..end];
-            if inner.starts_with('?') || inner.starts_with('!') {
-                continue;
-            }
-            let closing = inner.starts_with('/');
-            let selfc = inner.ends_with('/');
-            let name = inner.trim_start_matches('/').trim_end_matches('/').split_whitespace().next().unwrap_or("");
-            return Ok((name, closing, selfc));
-        }
-    }
-    /// Text up to the closing tag of `name` (the opening tag was just read).
-    fn text(&mut self, name: &str) -> anyhow::Result<String> {
-        let close = format!("</{name}>");
-        let i = self.s[self.pos..].find(&close).ok_or_else(|| anyhow::anyhow!("<{name}> is not closed"))?;
-        let t = &self.s[self.pos..self.pos + i];
-        self.pos += i + close.len();
-        Ok(unescape(t))
-    }
-    fn value(&mut self, name: &str, selfc: bool) -> anyhow::Result<Pl> {
-        self.depth += 1;
-        if self.depth > 64 {
-            anyhow::bail!("nested too deeply");
-        }
-        let v = match name {
-            "dict" => {
-                let mut items = vec![];
-                while !selfc {
-                    let (n, closing, sc) = self.next_tag()?;
-                    if closing {
-                        break;
-                    }
-                    if n != "key" {
-                        anyhow::bail!("expected <key> in a dictionary, found <{n}>");
-                    }
-                    let key = if sc { String::new() } else { self.text("key")? };
-                    let (vn, vclosing, vsc) = self.next_tag()?;
-                    if vclosing {
-                        anyhow::bail!("the key \"{key}\" has no value");
-                    }
-                    items.push((key, self.value(vn, vsc)?));
-                }
-                Pl::Dict(items)
-            }
-            "array" => {
-                let mut items = vec![];
-                while !selfc {
-                    let (n, closing, sc) = self.next_tag()?;
-                    if closing {
-                        break;
-                    }
-                    items.push(self.value(n, sc)?);
-                }
-                Pl::Array(items)
-            }
-            "true" => Pl::Bool(true),
-            "false" => Pl::Bool(false),
-            "integer" => Pl::Int(if selfc { 0 } else { self.text(name)?.trim().parse().unwrap_or(0) }),
-            "real" => Pl::Real(if selfc { 0.0 } else { self.text(name)?.trim().parse().unwrap_or(0.0) }),
-            "string" | "date" | "data" => Pl::Str(if selfc { String::new() } else { self.text(name)? }),
-            other => anyhow::bail!("unexpected element <{other}>"),
-        };
-        self.depth -= 1;
-        Ok(v)
-    }
-}
-
-/// Parse an XML property list (the format of "iTunes Music Library.xml" / "Library.xml").
-pub fn parse_plist(text: &str) -> anyhow::Result<Pl> {
-    let mut p = PlParser { s: text.trim_start_matches('\u{feff}'), pos: 0, depth: 0 };
-    let (n, closing, selfc) = p.next_tag()?;
-    if n != "plist" || closing {
-        anyhow::bail!("not a property list");
-    }
-    if selfc {
-        anyhow::bail!("empty property list");
-    }
-    let (n, closing, selfc) = p.next_tag()?;
-    if closing {
-        anyhow::bail!("empty property list");
-    }
-    p.value(n, selfc)
-}
-
-/// A `file://` location as a path.
-pub fn location_path(loc: &str) -> String {
-    let Some(rest) = loc.strip_prefix("file://") else { return if loc.starts_with('/') { loc.to_string() } else { String::new() } };
-    let rest = rest.strip_prefix("localhost").unwrap_or(rest);
-    crate::c_xml::read_location(rest)
+unsafe fn list<'a, T>(data: *const T, count: usize) -> &'a [T] {
+    if count == 0 { &[] } else { std::slice::from_raw_parts(data, count) }
 }
 
 /// The library an iTunes Library XML describes: tracks with a local file, and the user's
 /// playlists nested in their folders. The master list and the built-in category lists
 /// (Music, Films, Downloaded…) are left out, as rekordbox does.
-pub fn parse_itunes_xml(text: &str) -> anyhow::Result<SourceLib> {
-    let root = parse_plist(text)?;
-    let Some(Pl::Dict(tracks)) = root.get("Tracks") else { anyhow::bail!("no Tracks in this file") };
-    let mut lib = SourceLib::default();
-    let mut by_id: HashMap<i64, usize> = HashMap::new();
-    for (_, t) in tracks {
-        let path = location_path(&t.str("Location"));
-        if path.is_empty() || t.str("Track Type") == "URL" {
-            continue;
-        }
-        let kind = t.str("Kind").to_ascii_lowercase();
-        if t.flag("Has Video") || t.flag("Podcast") || kind.contains("video") || kind.contains("book") {
-            continue;
-        }
-        by_id.insert(t.int("Track ID"), lib.tracks.len());
-        lib.tracks.push(SrcTrack {
-            title: t.str("Name"),
-            artist: t.str("Artist"),
-            album: t.str("Album"),
-            genre: t.str("Genre"),
-            composer: t.str("Composer"),
-            grouping: t.str("Grouping"),
-            comment: t.str("Comments"),
-            bpm: t.int("BPM") as f64,
-            duration: t.int("Total Time") as f64 / 1000.0,
-            year: t.int("Year") as i32,
-            rating: (t.int("Rating") / 20).clamp(0, 5) as u8,
-            path,
-        });
-    }
-    // Playlists: flat in the file, each naming its parent folder by persistent ID.
-    struct Raw {
-        id: String,
-        parent: String,
-        node: SrcNode,
-    }
-    let mut raws: Vec<Raw> = vec![];
-    if let Some(Pl::Array(pls)) = root.get("Playlists") {
-        for p in pls {
-            if p.flag("Master") || p.get("Distinguished Kind").is_some() {
-                continue;
-            }
-            // "Visible" only ever appears as false (the hidden master list).
-            if matches!(p.get("Visible"), Some(Pl::Bool(false))) {
-                continue;
-            }
-            let tracks: Vec<usize> = match p.get("Playlist Items") {
-                Some(Pl::Array(items)) => items.iter().filter_map(|i| by_id.get(&i.int("Track ID")).copied()).collect(),
-                _ => vec![],
-            };
-            let folder = p.flag("Folder");
-            raws.push(Raw { id: p.str("Playlist Persistent ID"), parent: p.str("Parent Persistent ID"), node: SrcNode { name: p.str("Name"), folder, children: vec![], tracks: if folder { vec![] } else { tracks } } });
-        }
-    }
-    fn build(parent: &str, raws: &[Raw], depth: usize) -> Vec<SrcNode> {
+pub fn parse_itunes_xml(xml: &str) -> anyhow::Result<SourceLib> {
+    /// The playlists in each folder (-1: the top), in the order of the file
+    fn nodes(lists: &[ItunesList], inside: &HashMap<i64, Vec<usize>>, parent: i64, depth: usize) -> Vec<SrcNode> {
         if depth > 32 {
             return vec![];
         }
-        raws.iter()
-            .filter(|r| r.parent == parent)
-            .map(|r| {
-                let mut n = r.node.clone();
-                if n.folder && !r.id.is_empty() {
-                    n.children = build(&r.id, raws, depth + 1);
-                }
-                n
-            })
-            .collect()
+        let found = inside.get(&parent).map(|v| v.as_slice()).unwrap_or_default();
+        // SAFETY: the texts and numbers are there until `itunes_free`.
+        found.iter().map(|i| (*i, &lists[*i])).map(|(i, l)| unsafe { SrcNode { name: given(l.name).into_owned(), folder: l.folder, children: nodes(lists, inside, i as i64, depth + 1), tracks: list(l.tracks, l.count).to_vec() } }).collect()
     }
-    let known: std::collections::HashSet<&str> = raws.iter().map(|r| r.id.as_str()).collect();
-    // A playlist whose parent is not in the file sits at the top level.
-    let mut top = build("", &raws, 0);
-    for r in raws.iter().filter(|r| !r.parent.is_empty() && !known.contains(r.parent.as_str())) {
-        let mut n = r.node.clone();
-        if n.folder {
-            n.children = build(&r.id, &raws, 1);
-        }
-        top.push(n);
+    // SAFETY: what was read is copied before it is freed.
+    unsafe {
+        let (mut l, mut error): (Itunes, Buf) = (zeroed(), zeroed());
+        let result = if itunes_read(text(xml), &mut l, &mut error) {
+            let own = |t| given(t).into_owned();
+            let tracks = list(l.tracks, l.track_count)
+                .iter()
+                .map(|t| SrcTrack { title: own(t.title), artist: own(t.artist), album: own(t.album), genre: own(t.genre), composer: own(t.composer), grouping: own(t.grouping), comment: own(t.comments), bpm: t.bpm as f64, duration: t.ms as f64 / 1000.0, year: t.year as i32, rating: t.rating, path: own(t.path) })
+                .collect();
+            let lists = list(l.lists, l.list_count);
+            let mut inside: HashMap<i64, Vec<usize>> = HashMap::new();
+            for (i, x) in lists.iter().enumerate() {
+                inside.entry(x.parent).or_default().push(i);
+            }
+            Ok(SourceLib { tracks, nodes: nodes(lists, &inside, -1, 0), ..Default::default() })
+        } else {
+            Err(anyhow::anyhow!("{}", String::from_utf8_lossy(list(error.data, error.len))))
+        };
+        itunes_free(&mut l);
+        buf_free(&mut error);
+        result
     }
-    lib.nodes = top;
-    Ok(lib)
 }
 
 /// Where an iTunes Library XML may be: the chosen file first, then the usual places.

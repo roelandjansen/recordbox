@@ -16,6 +16,7 @@
 #include "key.h"
 #include "notes.h"
 #include "pack.h"
+#include "itunes.h"
 #include "playlist_file.h"
 #include "rekordbox_rule.h"
 #include "rule.h"
@@ -81,6 +82,9 @@ const size_t recordbox_layout[] = {
 	SIZE(stored_grid), AT(stored_grid, part_count), AT(stored_grid, beats), AT(stored_grid, beat_count), AT(stored_grid, beats_for), AT(stored_grid, bar_start), AT(stored_grid, memory),
 	SIZE(stored_condition), AT(stored_condition, value2), AT(stored_condition, field), AT(stored_condition, test), AT(stored_condition, months),
 	SIZE(stored_rule), AT(stored_rule, count), AT(stored_rule, all), AT(stored_rule, auto_update), AT(stored_rule, memory), AT(stored_rule, texts),
+	SIZE(itunes_track), AT(itunes_track, title), AT(itunes_track, artist), AT(itunes_track, album), AT(itunes_track, genre), AT(itunes_track, composer), AT(itunes_track, grouping), AT(itunes_track, comments), AT(itunes_track, bpm), AT(itunes_track, ms), AT(itunes_track, year), AT(itunes_track, rating),
+	SIZE(itunes_list), AT(itunes_list, folder), AT(itunes_list, parent), AT(itunes_list, tracks), AT(itunes_list, count),
+	SIZE(itunes), AT(itunes, track_count), AT(itunes, lists), AT(itunes, list_count), AT(itunes, xml), AT(itunes, memory),
 	SIZE(playlist_entry), AT(playlist_entry, title), AT(playlist_entry, artist), AT(playlist_entry, album), AT(playlist_entry, genre), AT(playlist_entry, key), AT(playlist_entry, date_added), AT(playlist_entry, bpm), AT(playlist_entry, duration), AT(playlist_entry, rating),
 	SIZE(playlist), AT(playlist, count), AT(playlist, memory), AT(playlist, text), AT(playlist, paths),
 	SIZE(rule_track), AT(rule_track, path), AT(rule_track, artist), AT(rule_track, album), AT(rule_track, album_artist), AT(rule_track, genre), AT(rule_track, label), AT(rule_track, remixer), AT(rule_track, original_artist), AT(rule_track, composer), AT(rule_track, comments), AT(rule_track, mix_name), AT(rule_track, grouping), AT(rule_track, file_type), AT(rule_track, date_added), AT(rule_track, release_date), AT(rule_track, bpm), AT(rule_track, duration), AT(rule_track, year), AT(rule_track, key), AT(rule_track, bitrate), AT(rule_track, sample_rate), AT(rule_track, play_count), AT(rule_track, rating), AT(rule_track, color), AT(rule_track, tags), AT(rule_track, tag_count),

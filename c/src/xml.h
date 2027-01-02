@@ -51,6 +51,9 @@ enum xml_event xml_next(struct xml *x);
 // character, but that stays as it is written.
 void xml_read_attributes(struct xml *x);
 
+// Reads the text in an element that was opened, up to its end. False when there is another element in it.
+bool xml_read_text(struct xml *x, struct text *out);
+
 // The character that "amp" or "#233" stands for; 0 when it is none.
 uint32_t xml_character(struct text name);
 
