@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 //
-// Reading the sound in files without loss: WAV, AIFF and FLAC
+// Reading the sound in files without loss: WAV, AIFF, FLAC and Apple Lossless
 //
 
 enum sound_kind {
@@ -13,6 +13,7 @@ enum sound_kind {
 	SOUND_WAV,
 	SOUND_AIFF,
 	SOUND_FLAC,
+	SOUND_ALAC,				// in an MP4 file, with one or two channels
 };
 
 struct sound_info {

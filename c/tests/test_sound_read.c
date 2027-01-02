@@ -8,6 +8,7 @@
 #include <string.h>
 #include <unistd.h>
 
+#include "alac_files.h"
 #include "../src/bytes.h"
 #include "../src/sound_file.h"
 #include "../src/sound_read.h"
@@ -260,6 +261,46 @@ static void check_forms(void)
 	CHECK(sound_probe(path, &got.info));
 }
 
+//
+// Apple Lossless
+//
+
+// One number for all samples
+static uint64_t sum_of(const struct got *g)
+{
+	uint64_t sum = 14695981039346656037u;
+
+	for (size_t i = 0; i < g->count * 2 * sizeof(float); i++) {
+		sum ^= ((const uint8_t *)g->s)[i];
+		sum *= 1099511628211u;
+	}
+	return sum;
+}
+
+static void check_alac(void)
+{
+	// (The sums are those of what ffmpeg reads.)
+	static const struct {
+		const uint8_t *data;
+		size_t len;
+		struct sound_info info;
+		uint64_t sum;
+	} files[] = {
+		{ alac_16, sizeof(alac_16), { SOUND_ALAC, 44100, 2, 16, 1323 }, 0x4f1cc4fa66e9fe83u },
+		{ alac_24, sizeof(alac_24), { SOUND_ALAC, 44100, 2, 24, 1323 }, 0x4bbdedef2795546cu },
+		{ alac_noise, sizeof(alac_noise), { SOUND_ALAC, 48000, 1, 16, 960 }, 0xb834636a591a2afdu },
+	};
+
+	for (size_t i = 0; i < 3; i++) {
+		struct got g = read_data(files[i].data, files[i].len, 100 + 900 * i);
+
+		CHECK(!g.why && g.info.kind == SOUND_ALAC && g.info.rate == files[i].info.rate && g.info.channels == files[i].info.channels);
+		CHECK(g.info.bits == files[i].info.bits && g.info.frames == files[i].info.frames && g.count == files[i].info.frames);
+		CHECK(g.damaged == 0 && sum_of(&g) == files[i].sum);
+		free(g.s);
+	}
+}
+
 // Files with a few wrong bytes must not do any harm.
 static void check_random(void)
 {
@@ -267,15 +308,21 @@ static void check_random(void)
 	const struct sound sound = { .samples = s, .count = 6000, .channels = 2, .bits = 16, .rate = 44100 };
 	uint32_t seed = 7;
 
-	for (int kind = 0; kind < 3; kind++) {
+	for (int kind = 0; kind < 6; kind++) {
 		struct buf b = { 0 };
 
 		if (kind == 0)
 			sound_wav(&b, &sound);
 		else if (kind == 1)
 			sound_aiff(&b, &sound);
-		else
+		else if (kind == 2)
 			sound_flac(&b, &sound, 8);
+		else if (kind == 3)
+			buf_add(&b, alac_16, sizeof(alac_16));
+		else if (kind == 4)
+			buf_add(&b, alac_24, sizeof(alac_24));
+		else
+			buf_add(&b, alac_noise, sizeof(alac_noise));
 		for (int i = 0; i < 1500; i++) {
 			uint8_t *const copy = malloc(b.len);
 			struct got g;
@@ -284,7 +331,7 @@ static void check_random(void)
 			for (int k = 0; k < 4; k++) {
 				seed = seed * 1103515245 + 12345;
 				// (Mostly at the start, where the lengths are)
-				copy[(seed >> 8) % (k < 3 ? 80 : b.len)] = (uint8_t)(seed >> 3);
+				copy[(seed >> 8) % (kind < 3 && k < 3 ? 80 : b.len)] = (uint8_t)(seed >> 3);
 			}
 			g = read_data(copy, b.len, 5000);
 			free(g.s);
@@ -301,6 +348,7 @@ int main(void)
 	check_own();
 	check_damage();
 	check_forms();
+	check_alac();
 	check_random();
 	remove(path);
 	printf("%s (reading sound)\n", failures ? "failed" : "ok");

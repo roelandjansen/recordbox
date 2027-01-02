@@ -11,6 +11,8 @@
 #include <unistd.h>
 
 #include "bytes.h"
+#include "sound_read_alac.h"
+#include "sound_read_file.h"
 #include "sound_read_flac.h"
 
 #define CHANNELS_MAX 26
@@ -40,6 +42,7 @@ struct sound_reader {
 	uint8_t part[PART];
 	uint8_t *file;				// FLAC
 	struct flac flac;
+	struct alac alac;
 	uint64_t gap;				// silent frames that come first
 	size_t block;				// frames that came out of the last block
 	size_t used;
@@ -50,8 +53,8 @@ static const char NONSENSE[] = "the file is damaged";
 static const char UNREADABLE[] = "the file cannot be read";
 static const char NO_SOUND[] = "there is no sound in the file";
 
-// How many bytes there are, up to `len`
-static size_t read_at(int fd, uint64_t at, void *out, size_t len)
+
+size_t sound_read_at(int fd, uint64_t at, void *out, size_t len)
 {
 	size_t done = 0;
 
@@ -177,16 +180,16 @@ static const char *read_parts(int fd, uint64_t size, struct sound_info *info, st
 	uint8_t s[40];
 	bool packed;
 
-	read_at(fd, 0, s, 12);
+	sound_read_at(fd, 0, s, 12);
 	packed = memcmp(s + 8, "AIFC", 4) == 0;
-	for (uint64_t at = 12; !(have_form && have_sound) && read_at(fd, at, s, 8) == 8;) {
+	for (uint64_t at = 12; !(have_form && have_sound) && sound_read_at(fd, at, s, 8) == 8;) {
 		uint64_t len = wav ? get_le32(s + 4) : get_be32(s + 4);
 		const bool is_form = memcmp(s, wav ? "fmt " : "COMM", 4) == 0;
 		const bool is_sound = memcmp(s, wav ? "data" : "SSND", 4) == 0;
 
 		at += 8;
 		if (is_form && !have_form) {
-			const size_t n = read_at(fd, at, s, len < sizeof(s) ? (size_t)len : sizeof(s));
+			const size_t n = sound_read_at(fd, at, s, len < sizeof(s) ? (size_t)len : sizeof(s));
 			const char *const why = wav ? read_wav_form(s, n, info, form) : read_aiff_form(s, n, packed, info, form);
 
 			if (why || info->kind == SOUND_OTHER)
@@ -197,7 +200,7 @@ static const char *read_parts(int fd, uint64_t size, struct sound_info *info, st
 			form->at = at;
 			declared = len;
 			if (!wav) {
-				if (len < 8 || read_at(fd, at, s, 8) != 8)
+				if (len < 8 || sound_read_at(fd, at, s, 8) != 8)
 					return NONSENSE;
 				form->at += 8 + (uint64_t)get_be32(s);
 				declared = len - 8 < get_be32(s) ? 0 : len - 8 - get_be32(s);
@@ -255,7 +258,7 @@ static uint64_t flac_start(int fd)
 	uint8_t s[10];
 	uint64_t at = 0;
 
-	while (read_at(fd, at, s, 10) == 10 && memcmp(s, "ID3", 3) == 0)
+	while (sound_read_at(fd, at, s, 10) == 10 && memcmp(s, "ID3", 3) == 0)
 		at += 10 + ((uint64_t)(s[6] & 127) << 21 | (uint64_t)(s[7] & 127) << 14 | (uint64_t)(s[8] & 127) << 7 | (s[9] & 127)) + (s[5] & 0x10 ? 10 : 0);
 	return at;
 }
@@ -265,7 +268,7 @@ static const char *read_flac_form(int fd, uint64_t at, struct sound_info *info, 
 	uint8_t s[26];
 
 	// (The first part always has the same length.)
-	if (read_at(fd, at, s, sizeof(s)) != sizeof(s) || (s[4] & 0x7f) != 0 || (get_be32(s + 4) & 0xffffff) != 34)
+	if (sound_read_at(fd, at, s, sizeof(s)) != sizeof(s) || (s[4] & 0x7f) != 0 || (get_be32(s + 4) & 0xffffff) != 34)
 		return NONSENSE;
 	info->rate = get_be32(s + 18) >> 12;
 	info->channels = (uint16_t)((s[20] >> 1 & 7) + 1);
@@ -287,7 +290,7 @@ static const char *load_flac(struct sound_reader *r, uint64_t start, uint64_t si
 	bool last = false;
 
 	while (!last) {
-		if (read_at(r->fd, at, s, 4) != 4)
+		if (sound_read_at(r->fd, at, s, 4) != 4)
 			return NO_SOUND;
 		last = s[0] & 0x80;
 		at += 4 + (get_be32(s) & 0xffffff);
@@ -299,7 +302,7 @@ static const char *load_flac(struct sound_reader *r, uint64_t start, uint64_t si
 	if (!r->file || !r->flac.samples)
 		return "out of memory";
 	r->flac.data = r->file;
-	r->flac.len = read_at(r->fd, at, r->file, (size_t)(size - at));
+	r->flac.len = sound_read_at(r->fd, at, r->file, (size_t)(size - at));
 	return NULL;
 }
 
@@ -307,7 +310,7 @@ static const char *load_flac(struct sound_reader *r, uint64_t start, uint64_t si
 // Files
 //
 
-static const char *look(int fd, struct sound_info *info, struct form *form, struct flac *flac, uint64_t *start, uint64_t *size)
+static const char *look(int fd, struct sound_info *info, struct form *form, struct flac *flac, struct alac *alac, uint64_t *start, uint64_t *size)
 {
 	struct stat st;
 	uint8_t s[12] = { 0 };
@@ -317,15 +320,23 @@ static const char *look(int fd, struct sound_info *info, struct form *form, stru
 	if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode))
 		return UNREADABLE;
 	*size = (uint64_t)st.st_size;
-	read_at(fd, 0, s, 12);
+	sound_read_at(fd, 0, s, 12);
 	if (memcmp(s, "RIFF", 4) == 0 && memcmp(s + 8, "WAVE", 4) == 0)
 		info->kind = SOUND_WAV;
 	else if (memcmp(s, "FORM", 4) == 0 && (memcmp(s + 8, "AIFF", 4) == 0 || memcmp(s + 8, "AIFC", 4) == 0))
 		info->kind = SOUND_AIFF;
 	if (info->kind)
 		return read_parts(fd, *size, info, form);
+	if (memcmp(s + 4, "ftyp", 4) == 0) {
+		bool damaged;
+
+		if (!alac_find(alac, fd, *size, &damaged))
+			return NULL;
+		*info = (struct sound_info){ SOUND_ALAC, alac->rate, alac->channels, alac->bits, alac->frames };
+		return damaged ? NONSENSE : NULL;
+	}
 	*start = flac_start(fd);
-	if (read_at(fd, *start, s, 4) != 4 || memcmp(s, "fLaC", 4) != 0)
+	if (sound_read_at(fd, *start, s, 4) != 4 || memcmp(s, "fLaC", 4) != 0)
 		return NULL;
 	info->kind = SOUND_FLAC;
 	return read_flac_form(fd, *start, info, flac);
@@ -335,6 +346,7 @@ const char *sound_probe(const char *path, struct sound_info *info)
 {
 	const int fd = open(path, O_RDONLY | O_CLOEXEC);
 	struct flac flac = { 0 };
+	struct alac alac = { 0 };
 	struct form form = { 0 };
 	const char *why;
 	uint64_t start;
@@ -343,7 +355,8 @@ const char *sound_probe(const char *path, struct sound_info *info)
 	*info = (struct sound_info){ 0 };
 	if (fd < 0)
 		return UNREADABLE;
-	why = look(fd, info, &form, &flac, &start, &size);
+	why = look(fd, info, &form, &flac, &alac, &start, &size);
+	alac_free(&alac);
 	close(fd);
 	return why;
 }
@@ -357,7 +370,7 @@ static void share_out(struct sound_reader *r)
 	static const uint32_t low = 0x8 | 0x2000000;
 	static const uint32_t flac[FLAC_CHANNELS] = { 0x1, 0x3, 0x7, 0x33, 0x37, 0x3f, 0x70f, 0x63f };
 	const float g = 0.707106781186547524400844362104849039f;
-	uint32_t places = r->info.kind == SOUND_FLAC ? flac[r->info.channels - 1] : r->form.places;
+	uint32_t places = r->info.kind == SOUND_FLAC || r->info.kind == SOUND_ALAC ? flac[r->info.channels - 1] : r->form.places;
 
 	for (unsigned c = 0; c < r->info.channels; c++) {
 		const uint32_t place = places & (0 - places);
@@ -392,9 +405,11 @@ const char *sound_open(const char *path, struct sound_info *info, struct sound_r
 	if (!r)
 		return "out of memory";
 	r->fd = open(path, O_RDONLY | O_CLOEXEC);
-	why = r->fd < 0 ? UNREADABLE : look(r->fd, &r->info, &r->form, &r->flac, &start, &size);
+	why = r->fd < 0 ? UNREADABLE : look(r->fd, &r->info, &r->form, &r->flac, &r->alac, &start, &size);
 	if (!why && r->info.kind == SOUND_FLAC)
 		why = load_flac(r, start, size);
+	if (!why && r->info.kind == SOUND_ALAC && !alac_begin(&r->alac))
+		why = "out of memory";
 	*info = r->info;
 	if (why || r->info.kind == SOUND_OTHER) {
 		sound_close(r);
@@ -422,7 +437,7 @@ static size_t take_plain(struct sound_reader *r, float *out, size_t room)
 
 	if (r->form.len / width < n)
 		n = (size_t)(r->form.len / width);
-	n = read_at(r->fd, r->form.at, r->part, n * width) / width;
+	n = sound_read_at(r->fd, r->form.at, r->part, n * width) / width;
 	r->form.at += n * width;
 	r->form.len = n ? r->form.len - n * width : 0;
 	for (size_t i = 0; i < n; i++) {
@@ -441,15 +456,21 @@ static size_t take_plain(struct sound_reader *r, float *out, size_t room)
 	return n;
 }
 
-static size_t take_flac(struct sound_reader *r, float *out, size_t room)
+static size_t take_blocks(struct sound_reader *r, float *out, size_t room)
 {
 	const unsigned channels = r->info.channels;
+	const int32_t *samples;
 	float scale;
 	size_t n;
 
 	if (r->gap == 0 && r->used == r->block) {
 		r->used = 0;
-		r->block = flac_next(&r->flac, &r->gap, &r->bits);
+		if (r->info.kind == SOUND_ALAC) {
+			r->block = alac_next(&r->alac, r->fd);
+			r->bits = r->info.bits;
+		} else {
+			r->block = flac_next(&r->flac, &r->gap, &r->bits);
+		}
 	}
 	if (r->gap) {
 		n = r->gap < room ? (size_t)r->gap : room;
@@ -461,8 +482,9 @@ static size_t take_flac(struct sound_reader *r, float *out, size_t room)
 	if (n == 0)
 		return 0;
 	scale = 1.0f / (float)(1u << (r->bits - 1));
+	samples = r->info.kind == SOUND_ALAC ? r->alac.samples : r->flac.samples;
 	for (size_t i = 0; i < n; i++) {
-		const int32_t *const s = r->flac.samples + r->used + i;
+		const int32_t *const s = samples + r->used + i;
 		float one[FLAC_CHANNELS];
 
 		if (channels <= 2) {
@@ -480,12 +502,14 @@ static size_t take_flac(struct sound_reader *r, float *out, size_t room)
 
 size_t sound_take(struct sound_reader *r, float *out, size_t room)
 {
-	return room == 0 ? 0 : r->info.kind == SOUND_FLAC ? take_flac(r, out, room) : take_plain(r, out, room);
+	if (room == 0)
+		return 0;
+	return r->info.kind == SOUND_FLAC || r->info.kind == SOUND_ALAC ? take_blocks(r, out, room) : take_plain(r, out, room);
 }
 
 size_t sound_damaged(const struct sound_reader *r)
 {
-	return r->flac.damaged;
+	return r->flac.damaged + r->alac.damaged;
 }
 
 void sound_close(struct sound_reader *r)
@@ -496,5 +520,6 @@ void sound_close(struct sound_reader *r)
 		close(r->fd);
 	free(r->file);
 	free(r->flac.samples);
+	alac_free(&r->alac);
 	free(r);
 }

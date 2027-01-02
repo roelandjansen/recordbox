@@ -120,3 +120,23 @@ fn real_files_give_the_same_sound_as_before() {
         assert!(same);
     }
 }
+
+/// A file made by ffmpeg, as it is in the C test (`alac_files.h`).
+fn apple_file(name: &str) -> Vec<u8> {
+    let all = include_str!("../../c/tests/alac_files.h");
+    let text = all.split(&format!("{name}[] = {{")).nth(1).unwrap().split('}').next().unwrap();
+    text.split(',').filter_map(|v| v.trim().parse().ok()).collect()
+}
+
+#[test]
+fn apple_lossless_is_read_as_before() {
+    for (name, channels, bits) in [("alac_16", 2, 16), ("alac_24", 2, 24), ("alac_noise", 1, 16)] {
+        let file = apple_file(name);
+        compare(&format!("{name}.m4a"), &file);
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("x.m4a");
+        std::fs::write(&path, file).unwrap();
+        let s = crate::stem_export::probe_source(path.to_str().unwrap(), 0).unwrap();
+        assert_eq!((s.ch, s.bits), (channels, bits));
+    }
+}

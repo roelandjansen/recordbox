@@ -1,4 +1,4 @@
-//! Reading WAV, AIFF and FLAC files: connecting code for `c/src/sound_read.h`.
+//! Reading WAV, AIFF, FLAC and Apple Lossless files: connecting code for `c/src/sound_read.h`.
 
 use anyhow::{anyhow, Result};
 use std::ffi::{c_char, c_int, CStr, CString};
@@ -10,6 +10,7 @@ pub const OTHER: c_int = 0;
 pub const WAV: c_int = 1;
 pub const AIFF: c_int = 2;
 pub const FLAC: c_int = 3;
+pub const ALAC: c_int = 4;
 
 /// What a file says of itself. `frames` is 0 when it does not say that.
 #[repr(C)]
@@ -50,7 +51,7 @@ fn ask(path: &Path, f: impl FnOnce(*const c_char, *mut SoundInfo) -> *const c_ch
     }
 }
 
-/// What kind of sound a file has. None when it is not WAV, AIFF or FLAC, or has something in it that C does not read.
+/// What kind of sound a file has. None when it is none of these kinds, or has something in it that C does not read.
 pub fn probe(path: &Path) -> Result<Option<SoundInfo>> {
     ask(path, |path, info| unsafe { sound_probe(path, info) })
 }
