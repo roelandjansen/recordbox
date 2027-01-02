@@ -46,7 +46,8 @@ pub fn on() -> bool {
 }
 
 fn stamp() -> String {
-    chrono::Local::now().format("%Y-%m-%d %H:%M:%S%.3f").to_string()
+    let now = crate::c_dates::now();
+    format!("{}.{:03}", crate::c_dates::local(c"%Y-%m-%d %H:%M:%S", now), now.rem_euclid(1000))
 }
 
 fn send(line: String) {

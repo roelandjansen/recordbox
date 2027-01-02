@@ -1298,7 +1298,7 @@ impl App {
         let prefs: Prefs = match raw_prefs.as_deref().map(serde_json::from_str::<Prefs>) {
             Some(Ok(p)) => p,
             Some(Err(_)) => {
-                let key = format!("prefs_unreadable_{}", chrono::Local::now().format("%Y%m%d%H%M%S"));
+                let key = format!("prefs_unreadable_{}", crate::c_dates::local(c"%Y%m%d%H%M%S", crate::c_dates::now()));
                 db.set_setting(&key, raw_prefs.as_deref().unwrap_or_default());
                 eprintln!("preferences could not be read; kept as {key}, using defaults");
                 Prefs::default()

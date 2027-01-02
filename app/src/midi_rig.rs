@@ -1746,7 +1746,7 @@ fn report(r: &Rig, app: &App) -> String {
     if std::env::var("PREPDECK_MIDI_NO_OUT").as_deref() == Ok("1") {
         let _ = writeln!(s, "LED bytes captured in memory after the output queue. No MIDI destinations opened.\n");
     }
-    let _ = writeln!(s, "Run: `PREPDECK_SHOT_PLAYER=midirig` at {}. Mappings as the hub loaded them:\n", chrono::Local::now().format("%Y-%m-%d %H:%M"));
+    let _ = writeln!(s, "Run: `PREPDECK_SHOT_PLAYER=midirig` at {}. Mappings as the hub loaded them:\n", crate::c_dates::local(c"%Y-%m-%d %H:%M", crate::c_dates::now()));
     if let Some(h) = app.midi.hub.as_ref() {
         for n in PORTS {
             if let Some(d) = h.device(n) {
