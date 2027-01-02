@@ -2151,8 +2151,7 @@ impl App {
         self.related_built_for = self.related_source();
         let base = self.view_tracks();
         let order: HashMap<i64, usize> = base.iter().enumerate().map(|(i, t)| (*t, i)).collect();
-        let q = crate::smart::fold(self.search.trim());
-        let words: Vec<&str> = q.split_whitespace().collect();
+        let mut search = crate::c_order::Search::new(&self.search);
         // My Tag names once for the whole pass (not once per track looked at).
         let tag_names: HashMap<i64, &str> = self.mytags.iter().map(|t| (t.id, t.name.as_str())).collect();
         let tag_text = |id: i64| -> String {
@@ -2164,31 +2163,19 @@ impl App {
             .into_iter()
             .filter(|id| {
                 let Some(t) = self.track(*id) else { return false };
-                if !words.is_empty() {
-                    let hay = match self.prefs.search_scope {
-                        1 => crate::smart::fold(&t.display_title()),
-                        2 => crate::smart::fold(&format!("{} {} {}", t.artist, t.remixer, t.original_artist)),
-                        3 => crate::smart::fold(&t.album),
-                        4 => crate::smart::fold(&t.genre),
-                        5 => crate::smart::fold(&t.label),
-                        6 => crate::smart::fold(&t.comment),
-                        7 => crate::smart::fold(&tag_text(t.id)),
-                        _ => crate::smart::fold(&format!(
-                        "{} {} {} {} {} {} {} {} {} {} {}",
-                        t.display_title(),
-                        t.artist,
-                        t.album,
-                        t.genre,
-                        t.label,
-                        t.remixer,
-                        t.comment,
-                        t.composer,
-                        t.mix_name,
-                        format!("{} {}", t.key_label(self.prefs.key_alnum), key_name(t.key, self.prefs.key_alnum)),
-                        tag_text(t.id)
-                    )),
+                if !search.is_empty() {
+                    let (alnum, tags) = (self.prefs.key_alnum, || tag_text(t.id));
+                    let found = match self.prefs.search_scope {
+                        1 => search.has(&[&t.display_title()]),
+                        2 => search.has(&[&t.artist, &t.remixer, &t.original_artist]),
+                        3 => search.has(&[&t.album]),
+                        4 => search.has(&[&t.genre]),
+                        5 => search.has(&[&t.label]),
+                        6 => search.has(&[&t.comment]),
+                        7 => search.has(&[&tags()]),
+                        _ => search.has(&[&t.display_title(), &t.artist, &t.album, &t.genre, &t.label, &t.remixer, &t.comment, &t.composer, &t.mix_name, &t.key_label(alnum), &key_name(t.key, alnum), &tags()]),
                     };
-                    if !words.iter().all(|w| hay.contains(w)) {
+                    if !found {
                         return false;
                     }
                 }
@@ -2213,23 +2200,17 @@ impl App {
             .collect();
         // Column browser: each column lists the values left after the columns to its left.
         if self.prefs.column_browser {
-            let field = |t: &Track, i: usize| -> String {
+            fn field(t: &Track, i: usize) -> &str {
                 match i {
-                    0 => t.genre.trim().to_string(),
-                    1 => t.artist.trim().to_string(),
-                    _ => t.album.trim().to_string(),
+                    0 => t.genre.trim(),
+                    1 => t.artist.trim(),
+                    _ => t.album.trim(),
                 }
-            };
+            }
             let mut values: [Vec<(String, usize)>; 3] = Default::default();
             for i in 0..3 {
-                let mut counts: HashMap<String, usize> = HashMap::new();
-                for id in &v {
-                    if let Some(t) = self.track(*id) {
-                        *counts.entry(field(t, i)).or_default() += 1;
-                    }
-                }
-                let mut list: Vec<(String, usize)> = counts.into_iter().collect();
-                list.sort_by(|a, b| (a.0.is_empty(), crate::smart::fold(&a.0)).cmp(&(b.0.is_empty(), crate::smart::fold(&b.0))));
+                let texts: Vec<&str> = v.iter().filter_map(|id| self.track(*id)).map(|t| field(t, i)).collect();
+                let list = crate::c_order::values(&texts);
                 // A selection that no longer exists here falls back to All.
                 if let Some(sel) = &self.colbrowse[i] {
                     if !list.iter().any(|(x, _)| x == sel) {
@@ -2253,88 +2234,54 @@ impl App {
             self.install_list(v, &order);
             return;
         }
-        let tagtexts: HashMap<i64, String> = if col == Col::MyTag { v.iter().map(|id| (*id, tag_text(*id))).collect() } else { HashMap::new() };
-        // Text columns compare case- and accent-folded text: fold each row's text once, not
-        // twice per comparison.
-        let folded: HashMap<i64, String> = v
-            .iter()
-            .filter_map(|id| {
-                let t = self.track(*id)?;
-                let text = match col {
-                    Col::Title => t.display_title(),
-                    Col::Artist => t.artist.clone(),
-                    Col::Album => t.album.clone(),
-                    Col::Genre => t.genre.clone(),
-                    Col::Comments => t.comment.clone(),
-                    Col::Label => t.label.clone(),
-                    Col::Remixer => t.remixer.clone(),
-                    Col::OriginalArtist => t.original_artist.clone(),
-                    Col::Composer => t.composer.clone(),
-                    Col::FileName => t.file_name(),
-                    Col::MixName => t.mix_name.clone(),
-                    Col::AlbumArtist => t.album_artist.clone(),
-                    Col::Grouping => t.grouping.clone(),
-                    Col::Lyricist => t.lyricist.clone(),
-                    Col::Message => t.message.clone(),
-                    _ => return None,
-                };
-                Some((*id, crate::smart::fold(&text)))
-            })
-            .collect();
-        v.sort_by(|a, b| {
-            if let (Some(x), Some(y)) = (folded.get(a), folded.get(b)) {
-                let o = x.cmp(y);
-                let o = if asc { o } else { o.reverse() };
-                return o.then(order[a].cmp(&order[b]));
-            }
-            let ta = self.track(*a).unwrap();
-            let tb = self.track(*b).unwrap();
-            use std::cmp::Ordering;
-            let tc = |x: &str, y: &str| crate::smart::fold(x).cmp(&crate::smart::fold(y));
-            let fc = |x: f64, y: f64| x.partial_cmp(&y).unwrap_or(Ordering::Equal);
-            let o = match col {
-                Col::Num | Col::Status | Col::Preview | Col::Artwork => order[a].cmp(&order[b]),
-                Col::Title => tc(&ta.display_title(), &tb.display_title()),
-                Col::Artist => tc(&ta.artist, &tb.artist),
-                Col::Album => tc(&ta.album, &tb.album),
-                Col::Genre => tc(&ta.genre, &tb.genre),
-                Col::Bpm => fc(ta.bpm, tb.bpm),
-                Col::Rating => ta.rating.cmp(&tb.rating),
-                Col::Time => fc(ta.duration, tb.duration),
-                // By the label on screen (an imported spelling such as "1A" is shown whatever
-                // notation is chosen here, and used to be sorted by the note name under it).
-                Col::Key => unreachable!("sorted by key label above"),
-                Col::DateAdded => ta.date_added.cmp(&tb.date_added).then(ta.id.cmp(&tb.id)),
-                Col::Color => ta.color.cmp(&tb.color),
-                Col::Comments => tc(&ta.comment, &tb.comment),
-                Col::Label => tc(&ta.label, &tb.label),
-                Col::Remixer => tc(&ta.remixer, &tb.remixer),
-                Col::OriginalArtist => tc(&ta.original_artist, &tb.original_artist),
-                Col::Composer => tc(&ta.composer, &tb.composer),
-                Col::Year => ta.year.cmp(&tb.year),
-                Col::Bitrate => ta.bitrate.cmp(&tb.bitrate),
-                Col::SampleRate => ta.sample_rate.cmp(&tb.sample_rate),
-                Col::FileType => ta.file_type.cmp(&tb.file_type),
-                Col::Size => ta.file_size.cmp(&tb.file_size),
-                Col::Location => ta.path.cmp(&tb.path),
-                Col::FileName => tc(&ta.file_name(), &tb.file_name()),
-                Col::PlayCount => ta.play_count.cmp(&tb.play_count),
-                Col::MixName => tc(&ta.mix_name, &tb.mix_name),
-                Col::TrackNumber => ta.track_no.cmp(&tb.track_no),
-                Col::MyTag => tagtexts.get(a).cmp(&tagtexts.get(b)),
-                Col::ReleaseDate => ta.release_date.cmp(&tb.release_date),
-                Col::AlbumArtist => tc(&ta.album_artist, &tb.album_artist),
-                Col::DiscNumber => ta.disc_no.cmp(&tb.disc_no),
-                Col::Bitdepth => ta.bit_depth.cmp(&tb.bit_depth),
-                Col::Grouping => tc(&ta.grouping, &tb.grouping),
-                Col::Lyricist => tc(&ta.lyricist, &tb.lyricist),
-                Col::Message => tc(&ta.message, &tb.message),
-                Col::HotCue => self.cue_counts.get(a).map(|c| c.0).cmp(&self.cue_counts.get(b).map(|c| c.0)),
-                Col::DateCreated => ta.date_created.cmp(&tb.date_created),
-            };
-            let o = if asc { o } else { o.reverse() };
-            o.then(order[a].cmp(&order[b]))
-        });
+        use crate::c_order::Keys;
+        use std::borrow::Cow::{Borrowed, Owned};
+        let rows: Vec<&Track> = v.iter().filter_map(|id| self.track(*id)).collect();
+        let numbers = |f: &dyn Fn(&Track) -> f64| Keys::Numbers(rows.iter().map(|t| f(t)).collect());
+        let letters = |f: for<'t> fn(&'t Track) -> &'t String| Keys::Letters(rows.iter().map(|t| Borrowed(f(t).as_str())).collect());
+        let made = |f: &dyn Fn(&Track) -> String| Keys::Letters(rows.iter().map(|t| Owned(f(t))).collect());
+        let exact = |f: for<'t> fn(&'t Track) -> &'t String, second: fn(&Track) -> f64| Keys::Exact(rows.iter().map(|t| (f(t).as_str(), second(t))).collect());
+        let keys = match col {
+            Col::Num | Col::Status | Col::Preview | Col::Artwork => Keys::Numbers((0..rows.len()).map(|i| i as f64).collect()),
+            Col::Title => made(&|t| t.display_title()),
+            Col::Artist => letters(|t| &t.artist),
+            Col::Album => letters(|t| &t.album),
+            Col::Genre => letters(|t| &t.genre),
+            Col::Bpm => numbers(&|t| t.bpm),
+            Col::Rating => numbers(&|t| t.rating as f64),
+            Col::Time => numbers(&|t| t.duration),
+            // By the label on screen (an imported spelling such as "1A" is shown whatever
+            // notation is chosen here, and used to be sorted by the note name under it).
+            Col::Key => unreachable!("sorted by key label above"),
+            Col::DateAdded => exact(|t| &t.date_added, |t| t.id as f64),
+            Col::Color => numbers(&|t| t.color as f64),
+            Col::Comments => letters(|t| &t.comment),
+            Col::Label => letters(|t| &t.label),
+            Col::Remixer => letters(|t| &t.remixer),
+            Col::OriginalArtist => letters(|t| &t.original_artist),
+            Col::Composer => letters(|t| &t.composer),
+            Col::Year => numbers(&|t| t.year as f64),
+            Col::Bitrate => numbers(&|t| t.bitrate as f64),
+            Col::SampleRate => numbers(&|t| t.sample_rate as f64),
+            Col::FileType => exact(|t| &t.file_type, |_| 0.0),
+            Col::Size => numbers(&|t| t.file_size as f64),
+            Col::Location => exact(|t| &t.path, |_| 0.0),
+            Col::FileName => made(&|t| t.file_name()),
+            Col::PlayCount => numbers(&|t| t.play_count as f64),
+            Col::MixName => letters(|t| &t.mix_name),
+            Col::TrackNumber => numbers(&|t| t.track_no as f64),
+            Col::MyTag => made(&|t| tag_text(t.id)),
+            Col::ReleaseDate => exact(|t| &t.release_date, |_| 0.0),
+            Col::AlbumArtist => letters(|t| &t.album_artist),
+            Col::DiscNumber => numbers(&|t| t.disc_no as f64),
+            Col::Bitdepth => numbers(&|t| t.bit_depth as f64),
+            Col::Grouping => letters(|t| &t.grouping),
+            Col::Lyricist => letters(|t| &t.lyricist),
+            Col::Message => letters(|t| &t.message),
+            Col::HotCue => numbers(&|t| self.cue_counts.get(&t.id).map_or(-1.0, |c| c.0 as f64)),
+            Col::DateCreated => exact(|t| &t.date_created, |_| 0.0),
+        };
+        let v: Vec<i64> = crate::c_order::order(&keys, !asc).into_iter().map(|i| rows[i].id).collect();
         self.install_list(v, &order);
     }
 
