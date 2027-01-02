@@ -1,5 +1,6 @@
-//! Audio decoding (symphonia) and the preview player (cpal).
+//! Audio decoding (symphonia), and the player.
 
+use crate::c_sound_out::{SoundOut, SoundOutForm};
 use anyhow::{anyhow, Result};
 use parking_lot::Mutex;
 use std::sync::Arc;
@@ -515,9 +516,9 @@ pub struct Player {
     /// All four decks' playback states by deck number (0 = deck 1); all are mixed to the
     /// output. `state` is the same object as `decks[active]`: it follows the active deck.
     pub decks: [Arc<Mutex<PlayState>>; 4],
-    /// Set by the stream when its device stops working (unplugged, switched off).
-    pub lost: Arc<std::sync::atomic::AtomicBool>,
-    _stream: Option<cpal::Stream>,
+    stream: Option<SoundOut>,
+    /// It was lost, and no other could be opened yet.
+    gone: bool,
     pub device_rate: u32,
     pub error: Option<String>,
 }
@@ -531,12 +532,14 @@ impl Player {
     /// Open the named output device (None: the system's default output).
     pub fn with_device(device: Option<&str>) -> Player {
         let decks: [Arc<Mutex<PlayState>>; 4] = std::array::from_fn(|_| Arc::new(Mutex::new(PlayState::default())));
-        let state = decks[0].clone();
-        let lost = Arc::new(std::sync::atomic::AtomicBool::new(false));
-        match Self::open_stream(decks.clone(), device, lost.clone()) {
-            Ok((s, rate)) => Player { state, decks, lost, _stream: Some(s), device_rate: rate, error: None },
-            Err(e) => Player { state, decks, lost, _stream: None, device_rate: 44100, error: Some(e.to_string()) },
-        }
+        let mut p = Player { state: decks[0].clone(), decks, stream: None, gone: false, device_rate: 44100, error: None };
+        p.error = p.switch_device(device).err().map(|e| format!("{e}."));
+        p
+    }
+
+    /// The device stopped working (unplugged, switched off).
+    pub fn lost(&self) -> bool {
+        self.gone || self.stream.as_ref().is_some_and(|s| s.lost())
     }
 
     /// Names of the output devices this computer offers. Listing devices can block indefinitely on
@@ -545,64 +548,48 @@ impl Player {
     pub fn output_devices_within(timeout: std::time::Duration) -> Option<Vec<String>> {
         let (tx, rx) = crossbeam_channel::bounded(1);
         std::thread::spawn(move || {
-            use cpal::traits::{DeviceTrait, HostTrait};
-            let names: Vec<String> = cpal::default_host().output_devices().map(|it| it.filter_map(|d| d.name().ok()).collect()).unwrap_or_default();
-            let _ = tx.send(names);
+            let _ = tx.send(crate::c_sound_out::names());
         });
         rx.recv_timeout(timeout).ok()
     }
 
-    /// The named output device, searched on its own thread (see `output_devices_within`).
-    fn find_device(want: &str, timeout: std::time::Duration) -> Option<cpal::Device> {
-        let (tx, rx) = crossbeam_channel::bounded(1);
-        let want = want.to_string();
-        std::thread::spawn(move || {
-            use cpal::traits::{DeviceTrait, HostTrait};
-            let d = cpal::default_host().output_devices().ok().and_then(|mut it| it.find(|d| d.name().map(|n| n == want).unwrap_or(false)));
-            let _ = tx.send(d);
-        });
-        rx.recv_timeout(timeout).ok().flatten()
-    }
-
-    /// Switch to another output device, keeping what is loaded and playing.
+    /// Switch to another output device, keeping what is loaded and playing. Without one that works the old one goes on.
     pub fn switch_device(&mut self, device: Option<&str>) -> Result<()> {
-        let (s, rate) = Self::open_stream(self.decks.clone(), device, self.lost.clone())?;
-        self.lost.store(false, std::sync::atomic::Ordering::Relaxed);
-        self._stream = Some(s);
-        self.device_rate = rate;
+        let stream = match Self::open_stream(&self.decks, device) {
+            // (Some can be open only once, and this may be the same one with other settings.)
+            Err(_) if self.stream.is_some() => {
+                self.stream = None;
+                self.gone = true;
+                Self::open_stream(&self.decks, device)
+            }
+            r => r,
+        };
+        let stream = stream?;
+        self.device_rate = stream.form.rate;
+        self.stream = Some(stream);
+        self.gone = false;
         self.error = None;
         Ok(())
     }
 
-    fn open_stream(state: [Arc<Mutex<PlayState>>; 4], device: Option<&str>, lost: Arc<std::sync::atomic::AtomicBool>) -> Result<(cpal::Stream, u32)> {
-        use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-        let host = cpal::default_host();
-        let named = device.and_then(|want| Self::find_device(want, std::time::Duration::from_secs(3)));
-        // A device that is no longer connected falls back to the default output.
-        let dev = match named {
-            Some(d) => d,
-            None => host.default_output_device().ok_or_else(|| anyhow!("no audio output device"))?,
-        };
+    fn open_stream(decks: &[Arc<Mutex<PlayState>>; 4], device: Option<&str>) -> Result<SoundOut> {
         // Sample rate, buffer size and output channel pair from Preferences > Audio.
-        let (cfg, config, first_ch) = crate::prefs_ext::stream_config(&dev)?;
-        let rate = cfg.sample_rate().0;
-        let channels = cfg.channels() as usize;
-        let st = state.clone();
-        let stream = match cfg.sample_format() {
-            cpal::SampleFormat::F32 => {
-                let lost = lost.clone();
-                let mut pair: Vec<f32> = Vec::with_capacity(8192);
-                let mut phones: Vec<f32> = Vec::with_capacity(8192);
-                // Headphones on their own channel pair of the same device, when it has one
-                // besides the master's (an interface or controller with four outputs).
-                let hp = usize::try_from(HP_CHANNEL.load(std::sync::atomic::Ordering::Relaxed)).ok().filter(|h| h + 1 < channels && *h != first_ch && h + 1 != first_ch && *h != first_ch + 1);
-                HP_ACTIVE.store(hp.is_some(), std::sync::atomic::Ordering::Relaxed);
-                // `PREPDECK_MUTE_OUT=1` (scripted test runs): everything is rendered as usual and the
-                // device gets silence, so a test copy cannot be heard over the user's session.
-                let mute = mute_out();
-                dev.build_output_stream(
-                &config,
-                move |data: &mut [f32], _| { match hp {
+        let (rate, buffer, pair) = *crate::prefs_ext::STREAM_OPTS.lock();
+        let st = decks.clone();
+        let make = move |form: SoundOutForm| {
+            let (rate, channels) = (form.rate, form.channels as usize);
+            let first_ch = if (pair as usize) + 1 < channels { pair as usize } else { 0 };
+            let mut pair: Vec<f32> = Vec::with_capacity(8192);
+            let mut phones: Vec<f32> = Vec::with_capacity(8192);
+            // Headphones on their own channel pair of the same device, when it has one
+            // besides the master's (an interface or controller with four outputs).
+            let hp = usize::try_from(HP_CHANNEL.load(std::sync::atomic::Ordering::Relaxed)).ok().filter(|h| h + 1 < channels && *h != first_ch && h + 1 != first_ch && *h != first_ch + 1);
+            HP_ACTIVE.store(hp.is_some(), std::sync::atomic::Ordering::Relaxed);
+            // `PREPDECK_MUTE_OUT=1` (scripted test runs): everything is rendered as usual and the
+            // device gets silence, so a test copy cannot be heard over the user's session.
+            let mute = mute_out();
+            move |data: &mut [f32]| {
+                match hp {
                     Some(h) => {
                         let frames = data.len() / channels.max(1);
                         pair.clear();
@@ -623,47 +610,24 @@ impl Player {
                 }
                 if mute {
                     data.fill(0.0);
-                } },
-                move |e| {
-                    eprintln!("audio error: {e}");
-                    if matches!(e, cpal::StreamError::DeviceNotAvailable) {
-                        lost.store(true, std::sync::atomic::Ordering::Relaxed);
-                    }
-                },
-                None,
-            )?
-            }
-            _ => {
-                let st2 = st.clone();
-                let mute = mute_out();
-                // Scratch buffer reused across callbacks (no allocation on the audio thread once
-                // it has reached the device's buffer size).
-                let mut tmp: Vec<f32> = Vec::with_capacity(8192);
-                dev.build_output_stream(
-                    &config,
-                    move |data: &mut [i16], _| {
-                        tmp.resize(data.len(), 0.0);
-                        render(&st2, &mut tmp, channels, rate);
-                        for (d, s) in data.iter_mut().zip(tmp.iter().copied()) {
-                            *d = (s.clamp(-1.0, 1.0) * 32767.0) as i16;
-                        }
-                        if mute {
-                            data.fill(0);
-                        }
-                    },
-                    move |e| {
-                        eprintln!("audio error: {e}");
-                        if matches!(e, cpal::StreamError::DeviceNotAvailable) {
-                            lost.store(true, std::sync::atomic::Ordering::Relaxed);
-                        }
-                    },
-                    None,
-                )?
+                }
             }
         };
-        stream.play()?;
-        Ok((stream, rate))
+        open_or_default(device, rate, buffer, make).map_err(|e| anyhow!(e))
     }
+}
+
+/// The named sound card; when that is not there, or does not answer within 3 seconds, the one that the system uses.
+pub fn open_or_default<F: FnMut(&mut [f32]) + Send + 'static>(device: Option<&str>, rate: u32, buffer: u32, make: impl FnOnce(SoundOutForm) -> F) -> Result<SoundOut, String> {
+    let named = device.filter(|d| {
+        let (tx, rx) = crossbeam_channel::bounded(1);
+        let want = d.to_string();
+        std::thread::spawn(move || {
+            let _ = tx.send(crate::c_sound_out::names().contains(&want));
+        });
+        rx.recv_timeout(std::time::Duration::from_secs(3)).unwrap_or(false)
+    });
+    SoundOut::open(named, rate, buffer, make)
 }
 
 /// Catmull-Rom interpolation between y1 (t = 0) and y2 (t = 1).

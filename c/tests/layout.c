@@ -28,6 +28,7 @@
 #include "related.h"
 #include "sound_file.h"
 #include "rule.h"
+#include "sound_out.h"
 #include "stored.h"
 #include "tags.h"
 #include "unused.h"
@@ -109,6 +110,8 @@ const size_t recordbox_layout[] = {
 	SIZE(itunes), AT(itunes, track_count), AT(itunes, lists), AT(itunes, list_count), AT(itunes, xml), AT(itunes, memory),
 	SIZE(demo_loop), AT(demo_loop, tempo), AT(demo_loop, root), AT(demo_loop, minor), AT(demo_loop, breaks), AT(demo_loop, bars),
 	SIZE(preview), AT(preview, frames), AT(preview, rate), AT(preview, at), AT(preview, gain), AT(preview, playing),
+	SIZE(sound_out_offer), AT(sound_out_offer, rate), AT(sound_out_offer, rates), AT(sound_out_offer, rate_count), AT(sound_out_offer, channels), AT(sound_out_offer, buffer_least), AT(sound_out_offer, buffer_most),
+	SIZE(sound_out_form), AT(sound_out_form, rate), AT(sound_out_form, channels), AT(sound_out_form, buffer), AT(sound_out_form, bits),
 	SIZE(edit_part), AT(edit_part, count),
 	SIZE(edit_section), AT(edit_section, end), AT(edit_section, value), AT(edit_section, value_end),
 	SIZE(edit_cue), AT(edit_cue, start), AT(edit_cue, end), AT(edit_cue, library_id), AT(edit_cue, status), AT(edit_cue, color), AT(edit_cue, color_table), AT(edit_cue, loop_numerator), AT(edit_cue, loop_denominator), AT(edit_cue, comment),

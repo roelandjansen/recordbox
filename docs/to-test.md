@@ -98,6 +98,7 @@ What works moves to the second list.
 | Foot of the window while something runs | Analyse or export: the text, and "Stop Analyzing" or "Stop Exporting" | footer in C |
 | Input methods | Type accents, and Chinese or Japanese if installed, in a search field, on Wayland | fields in C |
 | Files from the file manager | Drop music files on the browser | SDL windows |
+| Sound output | Music plays as before, without clicks; Preferences > Audio: another sound card, rate, buffer and channel pair; the delay when pressing PLAY or a hot cue; the small player in the list; pull the plug of a USB sound card while it plays and put it back; playing after the computer slept | sound output in C |
 | USB stick in a player | CDJ-3000X: playlists, cues, waveforms, keys, history. Later | export in C |
 
 ## Works

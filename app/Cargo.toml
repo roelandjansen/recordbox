@@ -14,7 +14,6 @@ rusqlite = { version = "0.40", features = ["bundled-sqlcipher"] }
 # For its sqlite3.h, which the C library needs (see build.rs).
 libsqlite3-sys = "0.38"
 symphonia = { version = "0.5.5", features = ["all"] }
-cpal = "0.15"
 # MIDI controllers (ALSA).
 midir = "0.10"
 rustfft = "6.4"
@@ -54,6 +53,8 @@ quick-xml = "0.41"
 egui = { version = "0.31.1", default-features = false }
 # Another reader of tags, to check the ones the recorder writes.
 lofty = "0.22"
+# The old way to play sound: a test compares what it finds.
+cpal = "0.15"
 # Process CPU and peak memory in the offline analysis benchmarks.
 libc = "0.2"
 

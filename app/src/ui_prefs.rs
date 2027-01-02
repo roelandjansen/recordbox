@@ -691,6 +691,7 @@ fn page_audio(app: &mut App, ui: &mut Ui, tab: usize) {
                 Err(e) => {
                     (app.prefs.audio_rate, app.prefs.audio_buffer, app.prefs.audio_channel) = keep;
                     crate::prefs_ext::set_stream_opts(&app.prefs);
+                    let _ = app.player.switch_device(current.as_deref());
                     app.toast_err(format!("Could not open that audio device: {e}"));
                 }
             }
