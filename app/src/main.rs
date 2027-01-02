@@ -88,6 +88,7 @@ mod c_midi;
 mod c_prefs;
 mod c_track_info;
 mod c_filter;
+mod c_download;
 mod c_edit;
 mod c_edit_file;
 #[cfg(test)]

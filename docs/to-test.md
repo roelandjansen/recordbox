@@ -99,6 +99,7 @@ What works moves to the second list.
 | Input methods | Type accents, and Chinese or Japanese if installed, in a search field, on Wayland | fields in C |
 | Files from the file manager | Drop music files on the browser | SDL windows |
 | Sound output, the rest | Preferences > Audio: another sound card, rate, buffer and channel pair; the small player in the list; pull the plug of a USB sound card while it plays and put it back; playing after the computer slept | sound output in C |
+| Downloads | Analysis settings: fetch the model for the key; fetch the model for the stems, also stop it halfway and start it again; without internet it says why | downloads in C |
 | Artwork | Tracks with JPEG and with PNG artwork, in the list and in the Information window; Add Artwork; a drive in a player shows the pictures (with the test of the drive) | pictures in C |
 | USB stick in a player | CDJ-3000X: playlists, cues, waveforms, keys, history. Later | export in C |
 

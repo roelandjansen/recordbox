@@ -80,11 +80,8 @@ pub fn download(progress: &mut dyn FnMut(u64, u64), cancel: &std::sync::atomic::
     if model_ready() {
         return Ok(());
     }
-    let resp = ureq::get(MODEL.url)
-        .timeout(std::time::Duration::from_secs(60))
-        .call()
-        .with_context(|| format!("downloading {}", MODEL.name))?;
-    install_checkpoint(&dest, resp.into_reader(), progress, cancel)
+    let file = crate::c_download::Download::open(MODEL.url, cancel).with_context(|| format!("downloading {}", MODEL.name))?;
+    install_checkpoint(&dest, file, progress, cancel)
 }
 
 fn install_checkpoint(dest: &Path, mut reader: impl Read, progress: &mut dyn FnMut(u64, u64), cancel: &std::sync::atomic::AtomicBool) -> Result<()> {
