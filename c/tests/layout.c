@@ -16,6 +16,7 @@
 #include "key.h"
 #include "notes.h"
 #include "pack.h"
+#include "edit_file.h"
 #include "found.h"
 #include "itunes.h"
 #include "mounts.h"
@@ -104,6 +105,15 @@ const size_t recordbox_layout[] = {
 	SIZE(itunes_track), AT(itunes_track, title), AT(itunes_track, artist), AT(itunes_track, album), AT(itunes_track, genre), AT(itunes_track, composer), AT(itunes_track, grouping), AT(itunes_track, comments), AT(itunes_track, bpm), AT(itunes_track, ms), AT(itunes_track, year), AT(itunes_track, rating),
 	SIZE(itunes_list), AT(itunes_list, folder), AT(itunes_list, parent), AT(itunes_list, tracks), AT(itunes_list, count),
 	SIZE(itunes), AT(itunes, track_count), AT(itunes, lists), AT(itunes, list_count), AT(itunes, xml), AT(itunes, memory),
+	SIZE(edit_part), AT(edit_part, count),
+	SIZE(edit_section), AT(edit_section, end), AT(edit_section, value), AT(edit_section, value_end),
+	SIZE(edit_cue), AT(edit_cue, start), AT(edit_cue, end), AT(edit_cue, library_id), AT(edit_cue, status), AT(edit_cue, color), AT(edit_cue, color_table), AT(edit_cue, loop_numerator), AT(edit_cue, loop_denominator), AT(edit_cue, comment),
+	SIZE(edit_censor), AT(edit_censor, end), AT(edit_censor, id), AT(edit_censor, effect), AT(edit_censor, on), AT(edit_censor, parameters),
+	SIZE(edit_score), AT(edit_score, beats), AT(edit_score, position), AT(edit_score, volume), AT(edit_score, tempo), AT(edit_score, hot_cues), AT(edit_score, memory_cues), AT(edit_score, censors),
+	SIZE(edit_palette), AT(edit_palette, name), AT(edit_palette, score),
+	SIZE(edit_beat), AT(edit_beat, ms),
+	SIZE(edit_file), AT(edit_file, quantize), AT(edit_file, track), AT(edit_file, uuid), AT(edit_file, title), AT(edit_file, artist), AT(edit_file, album), AT(edit_file, path), AT(edit_file, length_ms), AT(edit_file, tempo), AT(edit_file, bar_offset), AT(edit_file, first_bar), AT(edit_file, beats), AT(edit_file, beat_count), AT(edit_file, score), AT(edit_file, palettes), AT(edit_file, palette_count), AT(edit_file, sections), AT(edit_file, cues), AT(edit_file, censors), AT(edit_file, parameters),
+	SIZE(edit_reading), AT(edit_reading, xml), AT(edit_reading, memory),
 	SIZE(playlist_entry), AT(playlist_entry, title), AT(playlist_entry, artist), AT(playlist_entry, album), AT(playlist_entry, genre), AT(playlist_entry, key), AT(playlist_entry, date_added), AT(playlist_entry, bpm), AT(playlist_entry, duration), AT(playlist_entry, rating),
 	SIZE(playlist), AT(playlist, count), AT(playlist, memory), AT(playlist, text), AT(playlist, paths),
 	SIZE(rule_track), AT(rule_track, path), AT(rule_track, artist), AT(rule_track, album), AT(rule_track, album_artist), AT(rule_track, genre), AT(rule_track, label), AT(rule_track, remixer), AT(rule_track, original_artist), AT(rule_track, composer), AT(rule_track, comments), AT(rule_track, mix_name), AT(rule_track, grouping), AT(rule_track, file_type), AT(rule_track, date_added), AT(rule_track, release_date), AT(rule_track, bpm), AT(rule_track, duration), AT(rule_track, year), AT(rule_track, key), AT(rule_track, bitrate), AT(rule_track, sample_rate), AT(rule_track, play_count), AT(rule_track, rating), AT(rule_track, color), AT(rule_track, tags), AT(rule_track, tag_count),

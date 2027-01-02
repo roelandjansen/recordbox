@@ -39,6 +39,7 @@ computer, and recovering a change that was cut short. `c_tags.rs` reads the tags
 | `src/key_name.[ch]` | the key that a name such as "Am" or "8A" stands for |
 | `src/playlist_file.[ch]` | files with a playlist: m3u, pls and the table of rekordbox |
 | `src/itunes.[ch]` | the library of iTunes, from the XML file that it writes |
+| `src/edit_file.[ch]` | the project files of EDIT mode, which rekordbox has too |
 | `src/order.[ch]` | searching lists and putting them in order |
 | `src/sound_file.[ch]` | writing WAV, AIFF and FLAC files |
 | `src/related.[ch]` | how well tracks go together, for Track Suggestion |

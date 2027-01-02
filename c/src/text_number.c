@@ -26,18 +26,17 @@ bool text_whole(struct text t, int64_t *out)
 	return true;
 }
 
-double text_number(struct text t)
+bool text_read_number(struct text t, double *out)
 {
 	char s[64];
 	size_t len = 0;
 	struct json in = { (const uint8_t *)s, NULL };
-	double n;
 
 	t = text_trim(t);
 	if (t.len && t.s[0] == '+')
 		t = (struct text){ t.s + 1, t.len - 1 };
 	if (!t.len || t.len > sizeof(s) - 2)
-		return 0;
+		return false;
 	if (t.s[0] == '.' || t.s[0] == ',')
 		s[len++] = '0';
 	for (size_t i = 0; i < t.len; i++) {
@@ -49,7 +48,14 @@ double text_number(struct text t)
 	if (s[len - 1] == '.')
 		len--;
 	in.end = (const uint8_t *)s + len;
-	return json_number(&in, &n) && json_end(&in) ? n : 0;
+	return json_number(&in, out) && json_end(&in);
+}
+
+double text_number(struct text t)
+{
+	double n;
+
+	return text_read_number(t, &n) ? n : 0;
 }
 
 double text_time(struct text t)
