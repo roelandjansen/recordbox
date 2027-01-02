@@ -211,7 +211,7 @@ fn decode_pcm(path: &str, analysis: bool) -> Result<(Decoded, bool)> {
     Ok((Decoded { sr: s.info.rate, samples: s.samples, raw_frames: frames + lead, damaged: s.damaged, truncated }, is_mp3))
 }
 
-/// The files that C does not read: AAC, Ogg and others.
+/// The files that C does not read: Ogg and others.
 pub(crate) fn decode_other(path: &str, analysis: bool) -> Result<(Decoded, bool)> {
     let file = std::fs::File::open(path)?;
     let mss = MediaSourceStream::new(Box::new(file), Default::default());

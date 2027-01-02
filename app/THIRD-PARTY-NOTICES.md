@@ -196,6 +196,6 @@ SOFTWARE.
 
 The program has fonts in it: Inter and Noto Emoji (SIL Open Font License 1.1), Ubuntu Light (Ubuntu Font Licence 1.0) and emoji-icon-font (MIT). [assets/fonts/README.md](assets/fonts/README.md) says whose they are; their licences are beside it.
 
-## symphonia-bundle-mp3
+## symphonia-bundle-mp3 and symphonia-codec-aac
 
-`c/src/mp3.c`, `c/src/mp3.h` and `c/src/mp3_tables.h`, which read the sound of MP3 files, are a translation to C of parts of [symphonia-bundle-mp3](https://github.com/pdeljanov/Symphonia) 0.5.5, Copyright (c) 2019-2022 The Project Symphonia Developers. These three files are under the Mozilla Public License 2.0, which is at <https://mozilla.org/MPL/2.0/>.
+`c/src/mp3.c`, `c/src/mp3.h` and `c/src/mp3_tables.h`, which read the sound of MP3 files, and `c/src/aac.c`, `c/src/aac.h` and `c/src/aac_tables.h`, which read that of AAC files, are a translation to C of parts of [symphonia-bundle-mp3 and symphonia-codec-aac](https://github.com/pdeljanov/Symphonia) 0.5.5, Copyright (c) 2019-2022 The Project Symphonia Developers. These six files are under the Mozilla Public License 2.0, which is at <https://mozilla.org/MPL/2.0/>.

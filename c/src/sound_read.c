@@ -11,10 +11,12 @@
 #include <unistd.h>
 
 #include "bytes.h"
+#include "sound_read_aac.h"
 #include "sound_read_alac.h"
 #include "sound_read_file.h"
 #include "sound_read_flac.h"
 #include "sound_read_mp3.h"
+#include "sound_read_mp4.h"
 
 #define CHANNELS_MAX 26
 #define PART 65536
@@ -41,9 +43,11 @@ struct sound_reader {
 	struct form form;
 	float shares[CHANNELS_MAX][2];		// of each channel in left and right
 	uint8_t part[PART];
-	uint8_t *file;				// FLAC and MP3
+	uint8_t *file;				// FLAC, MP3 and AAC on its own
 	struct flac flac;
 	struct alac alac;
+	struct mp4 mp4;				// where Apple Lossless and AAC are
+	struct aac_file aac;
 	struct mp3_file mp3;
 	uint64_t gap;				// silent frames that come first
 	size_t block;				// frames that came out of the last block
@@ -310,35 +314,46 @@ static const char *load_flac(struct sound_reader *r, uint64_t start, uint64_t si
 }
 
 //
-// MP3
+// MP3, and AAC on its own
 //
 
 // How much of a file is looked at to see if it is one
-#define MP3_LOOK (1u << 20)
+#define LOOK (1u << 20)
 
-static void look_mp3(int fd, uint64_t at, struct sound_info *info)
+static void look_packed(int fd, uint64_t at, struct sound_info *info)
 {
-	uint8_t *const data = malloc(MP3_LOOK);
-	struct mp3_file f = { .data = data };
+	uint8_t *const data = malloc(LOOK);
+	struct mp3_file mp3 = { .data = data };
+	struct aac_file aac = { .data = data };
 	const uint8_t *s = data;
 
 	if (!data)
 		return;
-	f.len = sound_read_at(fd, at, data, MP3_LOOK);
+	mp3.len = aac.len = sound_read_at(fd, at, data, LOOK);
+	if (aac_look(&aac, aac.len == LOOK))
+		*info = (struct sound_info){ SOUND_AAC, aac.rate, (uint16_t)aac.channels, 0, 0 };
 	// (Other kinds of files have things in them that look like MP3.)
-	if (f.len >= 4 && memcmp(s, "OggS", 4) != 0 && memcmp(s, "\x1a\x45\xdf\xa3", 4) != 0 && memcmp(s, "caff", 4) != 0 && !(s[0] == 0xff && (s[1] & 0xf6) == 0xf0) && mp3_find(&f, f.len == MP3_LOOK))
-		*info = (struct sound_info){ SOUND_MP3, f.first.rate, (uint16_t)f.first.channels, 0, f.frames };
+	else if (mp3.len >= 4 && memcmp(s, "OggS", 4) != 0 && memcmp(s, "\x1a\x45\xdf\xa3", 4) != 0 && memcmp(s, "caff", 4) != 0 && !(s[0] == 0xff && (s[1] & 0xf6) == 0xf0) && mp3_find(&mp3, mp3.len == LOOK))
+		*info = (struct sound_info){ SOUND_MP3, mp3.first.rate, (uint16_t)mp3.first.channels, 0, mp3.frames };
 	free(data);
 }
 
-static const char *load_mp3(struct sound_reader *r, uint64_t start, uint64_t size)
+static const char *load_packed(struct sound_reader *r, uint64_t start, uint64_t size)
 {
 	r->file = malloc((size_t)(size - start));
+	if (!r->file)
+		return "out of memory";
+	size = sound_read_at(r->fd, start, r->file, (size_t)(size - start));
+	if (r->info.kind == SOUND_AAC) {
+		r->aac.data = r->file;
+		r->aac.len = (size_t)size;
+		return aac_look(&r->aac, false) ? NULL : NO_SOUND;
+	}
 	r->mp3.decoder = calloc(1, sizeof(*r->mp3.decoder));
-	if (!r->file || !r->mp3.decoder)
+	if (!r->mp3.decoder)
 		return "out of memory";
 	r->mp3.data = r->file;
-	r->mp3.len = sound_read_at(r->fd, start, r->file, (size_t)(size - start));
+	r->mp3.len = (size_t)size;
 	return mp3_find(&r->mp3, false) ? NULL : NO_SOUND;
 }
 
@@ -346,8 +361,10 @@ static const char *load_mp3(struct sound_reader *r, uint64_t start, uint64_t siz
 // Files
 //
 
-static const char *look(int fd, struct sound_info *info, struct form *form, struct flac *flac, struct alac *alac, uint64_t *start, uint64_t *size)
+static const char *look(struct sound_reader *r, uint64_t *start, uint64_t *size)
 {
+	struct sound_info *const info = &r->info;
+	const int fd = r->fd;
 	struct stat st;
 	uint8_t s[12] = { 0 };
 
@@ -362,40 +379,44 @@ static const char *look(int fd, struct sound_info *info, struct form *form, stru
 	else if (memcmp(s, "FORM", 4) == 0 && (memcmp(s + 8, "AIFF", 4) == 0 || memcmp(s + 8, "AIFC", 4) == 0))
 		info->kind = SOUND_AIFF;
 	if (info->kind)
-		return read_parts(fd, *size, info, form);
+		return read_parts(fd, *size, info, &r->form);
 	if (memcmp(s + 4, "ftyp", 4) == 0) {
 		bool damaged;
 
-		if (!alac_find(alac, fd, *size, &damaged))
+		if (!mp4_find(&r->mp4, fd, *size))
 			return NULL;
-		*info = (struct sound_info){ SOUND_ALAC, alac->rate, alac->channels, alac->bits, alac->frames };
+		if (aac_look_mp4(&r->aac, &r->mp4)) {
+			*info = (struct sound_info){ SOUND_AAC, r->aac.rate, (uint16_t)r->aac.channels, 0, mp4_frames(&r->mp4, r->aac.rate) };
+			return NULL;
+		}
+		if (!alac_look(&r->alac, &r->mp4, &damaged))
+			return NULL;
+		*info = (struct sound_info){ SOUND_ALAC, r->alac.rate, r->alac.channels, r->alac.bits, r->alac.frames };
 		return damaged ? NONSENSE : NULL;
 	}
 	*start = flac_start(fd);
 	if (sound_read_at(fd, *start, s, 4) != 4 || memcmp(s, "fLaC", 4) != 0) {
-		look_mp3(fd, *start, info);
+		look_packed(fd, *start, info);
 		return NULL;
 	}
 	info->kind = SOUND_FLAC;
-	return read_flac_form(fd, *start, info, flac);
+	return read_flac_form(fd, *start, info, &r->flac);
 }
 
 const char *sound_probe(const char *path, struct sound_info *info)
 {
-	const int fd = open(path, O_RDONLY | O_CLOEXEC);
-	struct flac flac = { 0 };
-	struct alac alac = { 0 };
-	struct form form = { 0 };
+	struct sound_reader *const r = calloc(1, sizeof(*r));
 	const char *why;
 	uint64_t start;
 	uint64_t size;
 
 	*info = (struct sound_info){ 0 };
-	if (fd < 0)
-		return UNREADABLE;
-	why = look(fd, info, &form, &flac, &alac, &start, &size);
-	alac_free(&alac);
-	close(fd);
+	if (!r)
+		return "out of memory";
+	r->fd = open(path, O_RDONLY | O_CLOEXEC);
+	why = r->fd < 0 ? UNREADABLE : look(r, &start, &size);
+	*info = r->info;
+	sound_close(r);
 	return why;
 }
 
@@ -443,12 +464,14 @@ const char *sound_open(const char *path, struct sound_info *info, struct sound_r
 	if (!r)
 		return "out of memory";
 	r->fd = open(path, O_RDONLY | O_CLOEXEC);
-	why = r->fd < 0 ? UNREADABLE : look(r->fd, &r->info, &r->form, &r->flac, &r->alac, &start, &size);
+	why = r->fd < 0 ? UNREADABLE : look(r, &start, &size);
 	if (!why && r->info.kind == SOUND_FLAC)
 		why = load_flac(r, start, size);
-	if (!why && r->info.kind == SOUND_MP3)
-		why = load_mp3(r, start, size);
+	if (!why && (r->info.kind == SOUND_MP3 || (r->info.kind == SOUND_AAC && !r->mp4.moov)))
+		why = load_packed(r, start, size);
 	if (!why && r->info.kind == SOUND_ALAC && !alac_begin(&r->alac))
+		why = "out of memory";
+	if (!why && r->info.kind == SOUND_AAC && !aac_open(&r->aac))
 		why = "out of memory";
 	*info = r->info;
 	if (why || r->info.kind == SOUND_OTHER) {
@@ -502,11 +525,13 @@ static size_t take_blocks(struct sound_reader *r, float *out, size_t room)
 	const int32_t *samples;
 	float scale;
 	size_t n;
+	const uint8_t *data;
+	size_t len;
 
 	if (r->gap == 0 && r->used == r->block) {
 		r->used = 0;
 		if (r->info.kind == SOUND_ALAC) {
-			r->block = alac_next(&r->alac, r->fd);
+			r->block = mp4_next(&r->mp4, r->fd, &data, &len) ? alac_read(&r->alac, data, len) : 0;
 			r->bits = r->info.bits;
 		} else {
 			r->block = flac_next(&r->flac, &r->gap, &r->bits);
@@ -540,19 +565,26 @@ static size_t take_blocks(struct sound_reader *r, float *out, size_t room)
 	return n;
 }
 
-static size_t take_mp3(struct sound_reader *r, float *out, size_t room)
+static size_t take_packed(struct sound_reader *r, float *out, size_t room)
 {
+	const bool aac = r->info.kind == SOUND_AAC;
 	const unsigned second = r->info.channels - 1u;
 	size_t n;
 
 	if (r->used == r->block) {
 		r->used = 0;
-		r->block = mp3_next(&r->mp3, &r->silent);
+		if (aac)
+			r->block = aac_next(&r->aac, &r->mp4, r->fd) ? AAC_BLOCK : 0;
+		else
+			r->block = mp3_next(&r->mp3, &r->silent);
 	}
 	n = r->block - r->used < room ? r->block - r->used : room;
 	for (size_t i = 0; i < n; i++) {
-		out[2 * i] = r->silent ? 0 : r->mp3.decoder->out[0][r->used + i];
-		out[2 * i + 1] = r->silent ? 0 : r->mp3.decoder->out[second][r->used + i];
+		for (unsigned c = 0; c < 2; c++) {
+			const float *const s = aac ? r->aac.decoder->out[c * second] : r->mp3.decoder->out[c * second];
+
+			out[2 * i + c] = r->silent ? 0 : s[r->used + i];
+		}
 	}
 	r->used += n;
 	return n;
@@ -562,14 +594,14 @@ size_t sound_take(struct sound_reader *r, float *out, size_t room)
 {
 	if (room == 0)
 		return 0;
-	if (r->info.kind == SOUND_MP3)
-		return take_mp3(r, out, room);
+	if (r->info.kind == SOUND_MP3 || r->info.kind == SOUND_AAC)
+		return take_packed(r, out, room);
 	return r->info.kind == SOUND_FLAC || r->info.kind == SOUND_ALAC ? take_blocks(r, out, room) : take_plain(r, out, room);
 }
 
 size_t sound_damaged(const struct sound_reader *r)
 {
-	return r->flac.damaged + r->alac.damaged + r->mp3.damaged;
+	return r->flac.damaged + r->alac.damaged + r->mp3.damaged + r->aac.damaged;
 }
 
 void sound_close(struct sound_reader *r)
@@ -580,7 +612,9 @@ void sound_close(struct sound_reader *r)
 		close(r->fd);
 	free(r->file);
 	free(r->mp3.decoder);
+	free(r->aac.decoder);
 	free(r->flac.samples);
 	alac_free(&r->alac);
+	mp4_free(&r->mp4);
 	free(r);
 }

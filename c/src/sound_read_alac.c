@@ -7,93 +7,21 @@
 
 #include "bytes.h"
 #include "sound_read_bits.h"
-#include "sound_read_file.h"
 
-// What describes a file is not longer than this.
-#define MOOV_MAX (256u << 20)
-#define PACKET_MAX (1u << 24)
 #define ORDER_MAX 32
 
 //
-// The parts of the file
+// What the encoder chose
 //
 
-struct part {
-	const uint8_t *at;
-	size_t len;
-};
-
-// The first part with this name among those in `in`
-static struct part find(struct part in, const char *name)
+bool alac_look(struct alac *a, const struct mp4 *m, bool *damaged)
 {
-	while (in.len >= 8) {
-		uint64_t len = get_be32(in.at);
-		size_t head = 8;
+	struct mp4_part s = mp4_setting(m, "alac");
 
-		if (len == 1 && in.len >= 16) {
-			len = (uint64_t)get_be32(in.at + 8) << 32 | get_be32(in.at + 12);
-			head = 16;
-		} else if (len == 0) {
-			len = in.len;
-		}
-		if (len < head || len > in.len)
-			break;
-		if (memcmp(in.at + 4, name, 4) == 0)
-			return (struct part){ in.at + head, (size_t)len - head };
-		in.at += len;
-		in.len -= (size_t)len;
-	}
-	return (struct part){ 0 };
-}
-
-static struct part behind(struct part p, size_t n)
-{
-	return n <= p.len ? (struct part){ p.at + n, p.len - n } : (struct part){ 0 };
-}
-
-static uint8_t *load_moov(int fd, uint64_t size, struct part *moov)
-{
-	uint64_t at = 0;
-	uint8_t s[16];
-
-	while (sound_read_at(fd, at, s, 16) == 16) {
-		uint64_t len = get_be32(s);
-		size_t head = 8;
-		uint8_t *data;
-
-		if (len == 1) {
-			len = (uint64_t)get_be32(s + 8) << 32 | get_be32(s + 12);
-			head = 16;
-		} else if (len == 0) {
-			len = size - at;
-		}
-		if (len < head || len > size - at)
-			break;
-		if (memcmp(s + 4, "moov", 4) == 0) {
-			if (len > MOOV_MAX)
-				break;
-			data = malloc((size_t)len);
-			if (!data)
-				break;
-			*moov = (struct part){ data, sound_read_at(fd, at + head, data, (size_t)len - head) };
-			return data;
-		}
-		at += len;
-	}
-	return NULL;
-}
-
-static bool read_settings(struct alac *a, struct part entry)
-{
-	const unsigned version = entry.len >= 28 ? get_be16(entry.at + 8) : 9;
-	const struct part inside = version > 2 ? (struct part){ 0 } : behind(entry, version == 0 ? 28 : version == 1 ? 44 : 64);
-	struct part s = find(inside, "alac");
-
-	if (!s.at)
-		s = find(find(inside, "wave"), "alac");
-	if (s.len < 28)
+	*damaged = false;
+	if (!mp4_is(m, "alac") || s.len < 28)
 		return false;
-	s = behind(s, 4);
+	s.at += 4;
 	a->block = get_be32(s.at);
 	a->bits = s.at[5];
 	a->change = s.at[6];
@@ -101,81 +29,11 @@ static bool read_settings(struct alac *a, struct part entry)
 	a->most = s.at[8];
 	a->channels = s.at[9];
 	a->rate = get_be32(s.at + 20);
-	return true;
-}
-
-// A table behind `head` bytes, with its number of entries right before it. Not more than there are.
-static const uint8_t *table(struct part p, size_t head, size_t width, uint32_t *count)
-{
-	if (p.len < head)
-		return NULL;
-	*count = get_be32(p.at + head - 4);
-	if (*count > (p.len - head) / width)
-		*count = (uint32_t)((p.len - head) / width);
-	return p.at + head;
-}
-
-static bool read_places(struct alac *a, struct part stbl, uint64_t file)
-{
-	const struct part sizes = find(stbl, "stsz");
-	struct part chunks = find(stbl, "stco");
-
-	if (!chunks.at) {
-		chunks = find(stbl, "co64");
-		a->wide = true;
-	}
-	a->runs = table(find(stbl, "stsc"), 8, 12, &a->run_count);
-	a->chunks = table(chunks, 8, a->wide ? 8 : 4, &a->chunk_count);
-	if (sizes.len < 12 || !a->runs || !a->chunks || !a->run_count)
+	if (a->channels < 1 || a->channels > 2 || (a->bits != 16 && a->bits != 20 && a->bits != 24))
 		return false;
-	a->size = get_be32(sizes.at + 4);
-	a->sizes = table(sizes, 12, 4, &a->size_count);
-	if (a->size)
-		a->size_count = get_be32(sizes.at + 8);
-	// (Not more blocks than the file has room for)
-	if (a->size && a->size_count > file / a->size)
-		a->size_count = (uint32_t)(file / a->size);
-	return a->sizes != NULL;
-}
-
-bool alac_find(struct alac *a, int fd, uint64_t size, bool *damaged)
-{
-	struct part moov = { 0 };
-
-	*damaged = false;
-	a->moov = load_moov(fd, size, &moov);
-	while (a->moov && moov.len) {
-		const struct part trak = find(moov, "trak");
-		const struct part mdia = find(trak, "mdia");
-		const struct part hdlr = find(mdia, "hdlr");
-		const struct part mdhd = find(mdia, "mdhd");
-		const struct part stbl = find(find(mdia, "minf"), "stbl");
-		const struct part entries = behind(find(stbl, "stsd"), 8);
-		uint32_t scale;
-		uint64_t length;
-
-		if (!trak.at)
-			break;
-		moov = behind(moov, (size_t)(trak.at + trak.len - moov.at));
-		if (hdlr.len < 12 || memcmp(hdlr.at + 8, "soun", 4) != 0)
-			continue;
-		if (entries.len < 8 || memcmp(entries.at + 4, "alac", 4) != 0)
-			return false;
-		// (Files that come in pieces have no blocks here.)
-		if (!read_settings(a, find(entries, "alac")) || !read_places(a, stbl, size) || !a->size_count)
-			return false;
-		if (a->channels < 1 || a->channels > 2 || (a->bits != 16 && a->bits != 20 && a->bits != 24))
-			return false;
-		*damaged = a->block == 0 || a->block > ALAC_BLOCK_MAX || a->most == 0 || a->rate == 0 || mdhd.len < 24 || (mdhd.at[0] == 1 && mdhd.len < 32);
-		if (*damaged)
-			return true;
-		scale = get_be32(mdhd.at + (mdhd.at[0] == 1 ? 20 : 12));
-		length = mdhd.at[0] == 1 ? (uint64_t)get_be32(mdhd.at + 24) << 32 | get_be32(mdhd.at + 28) : get_be32(mdhd.at + 16);
-		if (scale && length < UINT32_MAX)
-			a->frames = scale == a->rate ? length : length * a->rate / scale;
-		return true;
-	}
-	return false;
+	*damaged = a->block == 0 || a->block > ALAC_BLOCK_MAX || a->most == 0 || a->rate == 0 || !m->timed;
+	a->frames = mp4_frames(m, a->rate);
+	return true;
 }
 
 //
@@ -414,63 +272,19 @@ bool alac_begin(struct alac *a)
 	return a->samples && a->rest;
 }
 
-// Where the next block is. False when there are no more.
-static bool next_place(struct alac *a, uint64_t *at, uint32_t *len)
+uint32_t alac_read(struct alac *a, const uint8_t *data, size_t len)
 {
-	if (a->index >= a->size_count)
-		return false;
-	// (A chunk can have no blocks in a file with errors.)
-	while (a->in_chunk == 0) {
-		const uint8_t *const place = a->chunks + (size_t)a->chunk * (a->wide ? 8 : 4);
+	const uint32_t frames = data ? read_packet(a, data, len) : 0;
 
-		if (a->chunk >= a->chunk_count)
-			return false;
-		while (a->run + 1 < a->run_count && get_be32(a->runs + (size_t)(a->run + 1) * 12) <= a->chunk + 1)
-			a->run++;
-		a->in_chunk = get_be32(a->runs + (size_t)a->run * 12 + 4);
-		a->at = a->wide ? (uint64_t)get_be32(place) << 32 | get_be32(place + 4) : get_be32(place);
-		a->chunk++;
-	}
-	*at = a->at;
-	*len = a->size ? a->size : get_be32(a->sizes + (size_t)a->index * 4);
-	a->at += *len;
-	a->index++;
-	a->in_chunk--;
-	return true;
-}
-
-size_t alac_next(struct alac *a, int fd)
-{
-	uint32_t frames = 0;
-	uint8_t *packet;
-	uint64_t at;
-	uint32_t len;
-	size_t have = 0;
-
-	if (!next_place(a, &at, &len))
-		return 0;
-	packet = len <= PACKET_MAX ? malloc((size_t)len + 1) : NULL;
-	if (packet)
-		have = sound_read_at(fd, at, packet, len);
-	if (packet && have == len)
-		frames = read_packet(a, packet, len);
-	free(packet);
-	if (have < len && len <= PACKET_MAX) {
-		// The file ends here.
-		a->index = a->size_count;
-		return 0;
-	}
-	if (!frames) {
-		frames = a->block;
-		memset(a->samples, 0, sizeof(int32_t) * ALAC_BLOCK_MAX * a->channels);
-		a->damaged++;
-	}
-	return frames;
+	if (frames)
+		return frames;
+	memset(a->samples, 0, sizeof(int32_t) * ALAC_BLOCK_MAX * a->channels);
+	a->damaged++;
+	return a->block;
 }
 
 void alac_free(struct alac *a)
 {
-	free(a->moov);
 	free(a->samples);
 	free(a->rest);
 }

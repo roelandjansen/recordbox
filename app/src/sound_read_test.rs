@@ -167,3 +167,22 @@ fn mp3_is_read_as_before() {
         compare(&format!("{rate} {channels} damaged.mp3"), &file[700..]);
     }
 }
+
+/// A file made by ffmpeg, as it is in the C test (`aac_files.h`); also with errors in it
+#[test]
+fn aac_is_read_as_before() {
+    let all = include_str!("../../c/tests/aac_files.h");
+    for (name, ext) in [("aac_1", "m4a"), ("aac_2", "aac")] {
+        let text = all.split(&format!("{name}[] = {{")).nth(1).unwrap().split('}').next().unwrap();
+        let file: Vec<u8> = text.split(',').filter_map(|v| v.trim().parse().ok()).collect();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(format!("x.{ext}"));
+        std::fs::write(&path, &file).unwrap();
+        let path = path.to_str().unwrap();
+        assert_eq!(crate::c_sound_read::probe(path.as_ref()).unwrap().unwrap().kind, crate::c_sound_read::AAC);
+        let (new, (old, _)) = (decode_file(path).unwrap(), decode_other(path, false).unwrap());
+        assert_eq!((new.sr, new.raw_frames, new.damaged, new.truncated), (old.sr, old.raw_frames, 0, false));
+        assert!(new.samples == old.samples);
+        assert!(crate::stem_export::probe_source(path, 0).is_some());
+    }
+}
