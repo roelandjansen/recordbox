@@ -564,13 +564,13 @@ impl RbPrefs {
 pub fn relocate_roots(p: &crate::app::Prefs) -> Vec<std::path::PathBuf> {
     let mut v = vec![];
     if p.rb.relocate_music {
-        v.extend(dirs::audio_dir());
+        v.extend(crate::c_folders::music());
     }
     if p.rb.relocate_video {
-        v.extend(dirs::video_dir());
+        v.extend(crate::c_folders::videos());
     }
     if p.rb.relocate_desktop {
-        v.extend(dirs::desktop_dir());
+        v.extend(crate::c_folders::desktop());
     }
     if p.rb.relocate_user {
         v.extend(p.relocate_folders.iter().map(std::path::PathBuf::from));

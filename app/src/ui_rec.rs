@@ -105,8 +105,8 @@ pub fn default_dir() -> PathBuf {
 
 /// rekordbox's folders are never written to.
 fn forbidden(p: &Path) -> bool {
-    let Some(home) = dirs::home_dir() else { return false };
-    p.starts_with(home.join("Music").join("rekordbox")) || dirs::data_dir().is_some_and(|d| p.starts_with(d.join("Pioneer")))
+    let Some(home) = crate::c_folders::home() else { return false };
+    p.starts_with(home.join("Music").join("rekordbox")) || crate::c_folders::data().is_some_and(|d| p.starts_with(d.join("Pioneer")))
 }
 
 /// The folder recordings are saved in.
@@ -1205,7 +1205,7 @@ fn remove_window(app: &mut App, ctx: &crate::context::Context) {
         Some(0) => {
             app.preview_stop();
             // (Moved to the Trash rather than erased, so a slip can be undone.)
-            let trash = dirs::home_dir().map(|h| h.join(".Trash"));
+            let trash = crate::c_folders::home().map(|h| h.join(".Trash"));
             for p in [f.clone(), f.with_extension("cue")] {
                 if !p.exists() {
                     continue;
@@ -1750,13 +1750,13 @@ mod tests {
 
     #[test]
     fn recordings_never_go_into_rekordboxs_folders() {
-        let home = dirs::home_dir().unwrap();
+        let home = crate::c_folders::home().unwrap();
         let mut p = RecPrefs::default();
         assert_eq!(rec_dir(&p), default_dir());
         assert!(default_dir().ends_with("Recordings"));
         p.dir = home.join("Music/rekordbox/Recording").to_string_lossy().to_string();
         assert_eq!(rec_dir(&p), default_dir(), "rekordbox's own recording folder is refused");
-        p.dir = dirs::data_dir().unwrap().join("Pioneer/rekordbox").to_string_lossy().to_string();
+        p.dir = crate::c_folders::data().unwrap().join("Pioneer/rekordbox").to_string_lossy().to_string();
         assert_eq!(rec_dir(&p), default_dir());
         p.dir = "/tmp/my recordings".into();
         assert_eq!(rec_dir(&p), PathBuf::from("/tmp/my recordings"));

@@ -233,7 +233,7 @@ impl App {
         if std::env::var("PREPDECK_DATA").is_ok() {
             return crate::db::data_dir().join("Imported from Devices");
         }
-        dirs::audio_dir().or_else(|| dirs::home_dir().map(|h| h.join("Music"))).unwrap_or_else(crate::db::data_dir).join("Recordbox").join("Imported from Devices")
+        crate::c_folders::music().or_else(|| crate::c_folders::home().map(|h| h.join("Music"))).unwrap_or_else(crate::db::data_dir).join("Recordbox").join("Imported from Devices")
     }
 
     /// "Import To Collection" for device tracks, and "Import as a playlist" when `lists`

@@ -46,6 +46,7 @@ computer, and recovering a change that was cut short. `c_tags.rs` reads the tags
 | `src/demo.[ch]` | the demo loops |
 | `src/picture.[ch]` | pictures: reading JPEG and PNG files with `third_party/stb_image.h`, other sizes, writing |
 | `src/dates.[ch]` | dates and times where the computer is |
+| `src/folders.[ch]` | the folders of the user, as the desktop has them: Music, Documents, and where programs keep their data |
 | `src/related.[ch]` | how well tracks go together, for Track Suggestion |
 | `src/found.[ch]` | finding music, and files that were moved, in folders |
 | `src/mounts.[ch]` | the USB drives and cards that are mounted, and taking them out |

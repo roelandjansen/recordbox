@@ -31,7 +31,7 @@ pub fn data_dir() -> PathBuf {
         let _ = std::fs::create_dir_all(&p);
         return p;
     }
-    let base = dirs::data_dir().unwrap_or_else(|| PathBuf::from("."));
+    let base = crate::c_folders::data().unwrap_or_else(|| PathBuf::from("."));
     let p = base.join("Recordbox");
     // The app was called PrepDeck before: its library folder moves over once, unchanged.
     let old = base.join("PrepDeck");
