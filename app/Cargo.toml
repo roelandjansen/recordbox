@@ -30,7 +30,6 @@ rand = "0.8"
 # Stem separation (open HTDemucs models, pure-Rust inference).
 candle-core = "0.9"
 candle-nn = "0.9"
-sha2 = "0.10"
 ureq = "2"
 tempfile = "3"
 # Backups use stored entries. Sampler and Groove Circuit packs also use DEFLATE.
@@ -58,6 +57,8 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png"]
 chrono = "0.4"
 # The old way to find the folders of the user: a test compares with it.
 dirs = "5"
+# The old code of files: a test compares with it.
+sha2 = "0.10"
 # Process CPU and peak memory in the offline analysis benchmarks.
 libc = "0.2"
 

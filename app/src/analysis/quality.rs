@@ -5,7 +5,7 @@ use super::*;
 use crate::model::key_alnum;
 use anyhow::{ensure, Context};
 use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
+use crate::export::files::{hex, Hash};
 use std::io::{BufRead, BufReader, BufWriter, Write};
 use std::path::{Path, PathBuf};
 
@@ -78,16 +78,16 @@ fn collection_reference() -> Result<()> {
 
 fn audio_id(d: &Decoded) -> String {
     // Distinguish sample rates and ignore tags, artwork, path and container.
-    let mut hash = Sha256::new();
-    hash.update(d.sr.to_le_bytes());
+    let mut hash = Hash::new();
+    hash.add(&d.sr.to_le_bytes());
     let mut block = [0u8; 16384];
     for samples in d.samples.chunks(block.len() / 4) {
         for (out, s) in block.chunks_exact_mut(4).zip(samples) {
             out.copy_from_slice(&s.to_le_bytes());
         }
-        hash.update(&block[..samples.len() * 4]);
+        hash.add(&block[..samples.len() * 4]);
     }
-    format!("{:x}", hash.finalize())
+    hex(hash.end())
 }
 
 #[derive(serde::Deserialize)]
