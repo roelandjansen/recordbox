@@ -23,6 +23,7 @@
 #include "playlist_file.h"
 #include "rekordbox_rule.h"
 #include "related.h"
+#include "sound_file.h"
 #include "rule.h"
 #include "stored.h"
 #include "tags.h"
@@ -89,6 +90,7 @@ const size_t recordbox_layout[] = {
 	SIZE(search), AT(search, memory),
 	SIZE(order_row), AT(order_row, number), AT(order_row, second), AT(order_row, place),
 	SIZE(order_value), AT(order_value, count),
+	SIZE(sound), AT(sound, count), AT(sound, channels), AT(sound, bits), AT(sound, rate),
 	SIZE(related_track), AT(related_track, artist), AT(related_track, remixer), AT(related_track, original_artist), AT(related_track, label), AT(related_track, album), AT(related_track, genre), AT(related_track, release_date), AT(related_track, bpm), AT(related_track, key), AT(related_track, year), AT(related_track, tags), AT(related_track, tag_count), AT(related_track, sound), AT(related_track, has_sound), AT(related_track, matched),
 	SIZE(related_names), AT(related_names, list),
 	SIZE(related), AT(related, other), AT(related, texts), AT(related, memory), AT(related, scratch), AT(related, bpm), AT(related, key), AT(related, year), AT(related, tags), AT(related, tag_count), AT(related, sound), AT(related, has_sound),

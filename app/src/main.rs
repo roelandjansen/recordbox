@@ -92,6 +92,9 @@ mod c_found;
 mod old_found;
 mod c_order;
 mod c_related;
+mod c_sound_file;
+#[cfg(test)]
+mod old_sound_file;
 #[cfg(test)]
 mod old_related;
 #[cfg(test)]

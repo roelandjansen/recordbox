@@ -365,29 +365,12 @@ pub fn loop_samples(samples: &[f32], sr: u32, a: f64, b: f64) -> &[f32] {
 
 /// A 16-bit PCM WAV file's bytes for interleaved samples.
 pub fn wav16_bytes(sr: u32, channels: u16, samples: &[f32]) -> Vec<u8> {
-    let data_len = (samples.len() * 2) as u32;
-    let mut out = Vec::with_capacity(44 + samples.len() * 2);
-    out.extend_from_slice(b"RIFF");
-    out.extend_from_slice(&(36 + data_len).to_le_bytes());
-    out.extend_from_slice(b"WAVEfmt ");
-    out.extend_from_slice(&16u32.to_le_bytes());
-    out.extend_from_slice(&1u16.to_le_bytes());
-    out.extend_from_slice(&channels.to_le_bytes());
-    out.extend_from_slice(&sr.to_le_bytes());
-    out.extend_from_slice(&(sr * channels as u32 * 2).to_le_bytes());
-    out.extend_from_slice(&(channels * 2).to_le_bytes());
-    out.extend_from_slice(&16u16.to_le_bytes());
-    out.extend_from_slice(b"data");
-    out.extend_from_slice(&data_len.to_le_bytes());
-    for s in samples {
-        let v = (s.clamp(-1.0, 1.0) * 32767.0).round() as i16;
-        out.extend_from_slice(&v.to_le_bytes());
-    }
-    out
+    let samples: Vec<i32> = samples.iter().map(|s| (s.clamp(-1.0, 1.0) * 32767.0).round() as i32).collect();
+    crate::c_sound_file::bytes(crate::c_sound_file::Format::Wav, &samples, channels, 16, sr)
 }
 
 pub fn write_wav16(path: &std::path::Path, sr: u32, channels: u16, samples: &[f32]) -> std::io::Result<()> {
-    std::fs::write(path, wav16_bytes(sr, channels, samples))
+    crate::c_xml::save_file(path, &wav16_bytes(sr, channels, samples))
 }
 
 /// Row to load for Previous Track (-1) / Next Track (+1): the neighbour of the loaded track
