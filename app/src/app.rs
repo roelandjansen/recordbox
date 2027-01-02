@@ -2573,7 +2573,7 @@ impl App {
                     }
                 }, &cancel);
                 let ok = r.is_ok();
-                let _ = tx.send(StemMsg::DownloadDone(r.map_err(|e| e.to_string())));
+                let _ = tx.send(StemMsg::DownloadDone(r.map_err(|e| format!("{e:#}"))));
                 ctx.again();
                 if ok && enabled {
                     let _ = crate::stems::warm_up(m);
@@ -2604,7 +2604,7 @@ impl App {
                     last = std::time::Instant::now();
                 }
             }, &cancel);
-            let _ = tx.send(StemMsg::DownloadDone(r.map_err(|e| e.to_string())));
+            let _ = tx.send(StemMsg::DownloadDone(r.map_err(|e| format!("{e:#}"))));
             ctx.again();
         });
     }
